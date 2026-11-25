@@ -1,8 +1,8 @@
 # Adapter Methods
 
 The agent module extends the blökkli adapter with several optional methods. Only
-`getAgentAuthToken()` is required for basic functionality — the others unlock
-additional tools and features.
+`getAuthToken()`, a method of blökkli's own adapter, is required for basic
+functionality — the others unlock additional tools and features.
 
 ## Drupal Adapter
 
@@ -13,14 +13,15 @@ needed.
 1. Enable the `paragraphs_blokkli_agent` Drupal submodule
 2. Add the "Paragraphs Blökkli Agent" extension to your GraphQL server
    configuration
-3. Set its `auth_secret` in `settings.php` (see
+3. Set the `auth_secret` of `paragraphs_blokkli.settings` in `settings.php` (see
    [Quick Start](/modules/agent/quick-start#drupal-adapter))
 4. Grant the "Use blökkli AI agent" permission to the appropriate roles
 
-Once enabled, the Drupal adapter detects the `paragraphsBlokkliAgentToken`
-mutation in the schema and automatically sets up `getAgentAuthToken()` and
-`agentConversations`. `swapBlocks()` and `rearrangeBlocks()` come with the
-`pbSwapParagraphs` and `pbRearrangeParagraphs` mutations of the main extension.
+Once enabled, the Drupal adapter detects the `paragraphsBlokkliAuthToken`
+mutation and the agent's conversation mutations in the schema, and automatically
+sets up `getAuthToken()` and `agentConversations`. `swapBlocks()` and
+`rearrangeBlocks()` come with the `pbSwapParagraphs` and `pbRearrangeParagraphs`
+mutations of the main extension.
 
 The rest of this page documents the adapter methods for **custom adapter**
 implementations.
@@ -38,50 +39,55 @@ visible to users whose adapter returns this permission:
 }
 ```
 
-## `getAgentAuthToken()`
+## `getAuthToken(purpose)`
 
-**Required.** Returns an HMAC authentication token for the WebSocket connection.
+**Required.** Returns an HMAC token for one purpose of Nuxt's server. The agent
+asks for the purpose `agent` (the WebSocket and the agent's routes);
+compositions ask for `composition`.
 
 ```ts
-getAgentAuthToken?: () => Promise<string | null>
+getAuthToken?: (purpose: string) => Promise<string | null>
 ```
 
 ### How It Works
 
-1. The client calls `getAgentAuthToken()` before connecting
-2. Your adapter fetches a token from an authenticated server endpoint
+1. The client calls `getAuthToken('agent')` before connecting
+2. Your adapter fetches a token from an authenticated server endpoint, which
+   makes one only if the user may use the agent (else `null`)
 3. The token is sent in the WebSocket `authenticate` message
-4. The server validates it using the shared `NUXT_BLOKKLI_AGENT_AUTH_SECRET`
+4. The server validates it using the shared `NUXT_BLOKKLI_AUTH_SECRET`, and only
+   for its purpose: a token for `composition` doesn't open the agent
 
 ### Token Format
 
-The token is `timestamp:nonce:hmac_sha256` where:
+The token is `timestamp:nonce:purpose:hmac_sha256` where:
 
 - `timestamp` is the current Unix timestamp in seconds
 - `nonce` is a random string without colons, so that two tokens of the same
   second differ
-- `hmac_sha256` is the HMAC-SHA256 of `timestamp:nonce` using the auth secret
+- `purpose` is the purpose it was made for (`agent`, `composition`)
+- `hmac_sha256` is the HMAC-SHA256 of `timestamp:nonce:purpose` using the auth
+  secret
 
 Tokens expire after 5 minutes. The WebSocket accepts each token once. The client
 fetches a fresh token for each connection and for each request to the agent's
-other routes (streaming, routing, fetching web pages).
-
-Tokens without a nonce (`timestamp:hmac_sha256`, the HMAC of the timestamp) are
-still accepted, but two of them made in the same second are the same token, so
-the second connection is rejected.
+other routes (streaming, routing, fetching web pages). Tokens without a purpose
+are refused.
 
 ### Server Endpoint Example
 
 ```ts
-// server/api/blokkli/agent/token.ts
+// server/api/blokkli/token.ts
 import { createHmac, randomBytes } from 'node:crypto'
 
-export default defineEventHandler(() => {
-  // Verify the user is authenticated and authorized.
-  // This depends on your auth setup (session, JWT, etc.).
+export default defineEventHandler((event) => {
+  const purpose = getQuery(event).purpose
+  // Verify the user is authenticated and has the purpose's permission
+  // (`agent`: may use the agent). This depends on your auth setup (session,
+  // JWT, etc.). Return { token: null } otherwise.
 
   const config = useRuntimeConfig()
-  const authSecret = config.blokkli?.agent?.authSecret
+  const authSecret = config.blokkli?.authSecret
   if (!authSecret) {
     throw createError({
       statusCode: 500,
@@ -89,7 +95,7 @@ export default defineEventHandler(() => {
     })
   }
 
-  const payload = `${Math.floor(Date.now() / 1000)}:${randomBytes(12).toString('base64url')}`
+  const payload = `${Math.floor(Date.now() / 1000)}:${randomBytes(12).toString('base64url')}:${purpose}`
   const hmac = createHmac('sha256', authSecret).update(payload).digest('hex')
   return { token: `${payload}:${hmac}` }
 })
@@ -99,8 +105,8 @@ export default defineEventHandler(() => {
 
 ```ts
 {
-  getAgentAuthToken: async () => {
-    const response = await $fetch('/api/blokkli/agent/token')
+  getAuthToken: async (purpose) => {
+    const response = await $fetch('/api/blokkli/token', { query: { purpose } })
     return response.token
   },
 }

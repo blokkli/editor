@@ -131,10 +131,11 @@ $settings['entity_update_batch_size'] = 50;
 // core.
 $settings['file_scan_ignore_directories'] = ['node_modules', 'bower_components', 'web'];
 
-// Empty turns the feature off, and the editor hides it. Without the agent's
-// secret, Drupal makes no tokens, so the agent server lets nobody in from a
-// sandbox that isn't premium.
-$config['paragraphs_blokkli_agent.settings']['auth_secret'] = $agent ? (getenv('NUXT_BLOKKLI_AGENT_AUTH_SECRET') ?: '') : '';
+// The secret of the tokens for the frontend's server: the agent's, and the
+// compile route's of compositions. Empty turns both off, and the editor hides
+// the agent. Without it, Drupal makes no tokens, so the frontend lets nobody in
+// from a sandbox that isn't premium.
+$config['paragraphs_blokkli.settings']['auth_secret'] = $agent ? (getenv('NUXT_BLOKKLI_AUTH_SECRET') ?: '') : '';
 // Never in an E2E sandbox: without its fake, a translation fails there instead
 // of reaching DeepL.
 $config['paragraphs_blokkli_deepl.settings']['api_key'] = $e2e ? '' : (getenv('DEEPL_AUTH_KEY') ?: '');

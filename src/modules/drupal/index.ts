@@ -336,8 +336,18 @@ fragment blokkliTextFieldValue on ParagraphsBlokkliTextFieldValue {
       disableFeature('notifications')
     }
 
-    // Feature: Agent.
-    if (mutationFields.has('paragraphsBlokkliAgentToken')) {
+    // The tokens for Nuxt's server (the agent, compositions).
+    const hasAuthToken = mutationFields.has('paragraphsBlokkliAuthToken')
+    if (hasAuthToken) {
+      addGraphqlDocument('features/authToken.graphql')
+    }
+
+    // Feature: Agent. Its conversations come from its own Drupal module, the
+    // tokens from paragraphs_blokkli.
+    if (
+      hasAuthToken &&
+      mutationFields.has('paragraphsBlokkliAgentConversationUpsert')
+    ) {
       addGraphqlDocument('features/agent.graphql')
     } else {
       disableFeature('agent')

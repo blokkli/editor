@@ -43,18 +43,20 @@ drush en paragraphs_blokkli_agent
 ```
 
 - **GraphQL:** enable the extension `paragraphs_blokkli_agent` on the server
-  (`schema_configuration.core_composable.extensions`). It adds the token
-  mutation `paragraphsBlokkliAgentToken` and the saved conversations.
+  (`schema_configuration.core_composable.extensions`). It adds the saved
+  conversations; the token mutation `paragraphsBlokkliAuthToken` comes from the
+  main extension, and gives the agent's token (purpose `agent`) to users with
+  "Use blökkli AI agent".
 - **The secret** comes from the environment, in `settings.php`:
 
   ```php
-  $config['paragraphs_blokkli_agent.settings']['auth_secret'] = getenv('NUXT_BLOKKLI_AGENT_AUTH_SECRET') ?: '';
+  $config['paragraphs_blokkli.settings']['auth_secret'] = getenv('NUXT_BLOKKLI_AUTH_SECRET') ?: '';
   ```
 
   - Never put it in exported config: `drush cex` should keep writing
     `auth_secret: ''`.
-  - Don't use the module's settings form (`/admin/config/content/blokkli/agent`)
-    for it: the form stores the secret in config.
+  - Don't use the settings form (`/admin/config/content/blokkli`) for it: the
+    form stores the secret in config.
   - Without a secret, Drupal makes no tokens, and the editor hides the agent
     (`paragraphsBlokkliAvailableFeatures.agent`). That's also how to turn the
     agent off on some instances of a site.
@@ -116,7 +118,7 @@ export default defineNuxtConfig({
 
   ```bash
   NUXT_BLOKKLI_AGENT_API_KEY=…      # the provider's key
-  NUXT_BLOKKLI_AGENT_AUTH_SECRET=…  # the same value as Drupal's auth_secret
+  NUXT_BLOKKLI_AUTH_SECRET=…        # the same value as Drupal's auth_secret
   ```
 
   - **The secret:** a long random string, e.g. `openssl rand -hex 32`.
@@ -133,7 +135,8 @@ export default defineNuxtConfig({
 - **`enableMock` is only for end-to-end tests.** It lets any client replay a
   script without the key. Keep it out of production builds.
 - **The adapter:** nothing to add. Once the schema has the mutation, the Drupal
-  adapter fetches the token (`getAgentAuthToken`) and saves the conversations.
+  adapter fetches the token (`getAuthToken('agent')`) and saves the
+  conversations.
 
 ## 3. The web server
 
@@ -278,10 +281,11 @@ export default defineBlokkliAgentPrompt({
 
 ## 5. Check it
 
-1. The schema has `paragraphsBlokkliAgentToken`, and Nuxt doesn't list `agent`
-   in its "Features disabled because the Drupal GraphQL schema lacks support for
-   them" log line. Without that line, check that the mutation is in the schema
-   file the frontend uses.
+1. The schema has `paragraphsBlokkliAuthToken` and the agent's conversation
+   mutations (`paragraphsBlokkliAgentConversationUpsert`), and Nuxt doesn't list
+   `agent` in its "Features disabled because the Drupal GraphQL schema lacks
+   support for them" log line. Without that line, check that the mutations are
+   in the schema file the frontend uses.
 2. `.nuxt/blokkli/agent-server.js` imports the project's skills and tools.
 3. As a user with the permission, open the editor: the agent's button is in the
    toolbar. A user without it doesn't see it, nor does anyone on an instance

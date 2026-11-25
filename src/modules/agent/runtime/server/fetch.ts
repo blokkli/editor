@@ -2,7 +2,7 @@ import { createError, defineEventHandler, readBody } from 'h3'
 import { useRuntimeConfig } from '#imports'
 import { allowedFetchOrigins } from '#blokkli-build/agent-server'
 import TurndownService from 'turndown'
-import { validateToken } from './helpers/security'
+import { validateAuthToken } from '#blokkli/server/helpers/authToken'
 
 /** Redirects followed before giving up. */
 const MAX_REDIRECTS = 5
@@ -167,8 +167,8 @@ export default defineEventHandler(async (event) => {
 
   // The server fetches for the client: only for clients the backend let in,
   // like the WebSocket and the stream.
-  const authSecret = useRuntimeConfig().blokkli?.agent?.authSecret
-  if (!authSecret || !authToken || !validateToken(authToken, authSecret)) {
+  const authSecret = useRuntimeConfig().blokkli?.authSecret || ''
+  if (!validateAuthToken(authToken, authSecret, 'agent')) {
     throw createError({ statusCode: 401, message: 'Unauthorized' })
   }
 

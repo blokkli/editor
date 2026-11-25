@@ -282,6 +282,15 @@ export default defineNuxtModule<ModuleOptions>({
       '#blokkli/runtime-helpers',
       resolver.resolve('runtime/helpers/runtimeHelpers'),
     )
+    // Code of Nuxt's server that sub-modules share: the tokens' check.
+    helper.addAlias('#blokkli/server', resolver.resolve('runtime/server'))
+    helper.addServerTsInclude(resolver.resolve('runtime/server'))
+
+    // The secret that signs the tokens of the backend (`getAuthToken`), which
+    // the agent and compositions check (NUXT_BLOKKLI_AUTH_SECRET).
+    // @ts-expect-error Can indeed not exist, even if the types say it does.
+    nuxt.options.runtimeConfig.blokkli ||= {}
+    nuxt.options.runtimeConfig.blokkli.authSecret ||= ''
 
     // Add TypeScript includes for user-defined blokkli modules.
     // Node/build context (index.ts, build/) is covered transitively

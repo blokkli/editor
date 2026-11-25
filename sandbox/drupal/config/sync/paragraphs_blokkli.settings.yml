@@ -32,3 +32,4 @@ enabled_fields: {  }
 disable_notifications: false
 validation_types:
   - paragraph
+auth_secret: ''

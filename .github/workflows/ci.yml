@@ -79,7 +79,7 @@ jobs:
       - name: The web container's environment
         run: |
           {
-            printf 'NUXT_BLOKKLI_AGENT_AUTH_SECRET=%s\n' "$(openssl rand -hex 32)"
+            printf 'NUXT_BLOKKLI_AUTH_SECRET=%s\n' "$(openssl rand -hex 32)"
             echo SANDBOX_SERVE_BUILD=true
           } > .ddev/.env.web
 

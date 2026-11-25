@@ -12,12 +12,12 @@ import {
   type ParserEvent,
 } from './classes/FieldStreamParser'
 import { resolveTemplate, type TemplateCall } from './templates'
-import { validateToken } from './helpers/security'
+import { validateAuthToken } from '#blokkli/server/helpers/authToken'
 import { getDefaultModel, createUsageTurn } from './helpers/models'
 import type { MockStreamEntry, UsageTurn } from '../shared/types'
 
 const config = useRuntimeConfig()
-const authSecret = config.blokkli?.agent?.authSecret || ''
+const authSecret = config.blokkli?.authSecret || ''
 const apiKey = config.blokkli?.agent?.apiKey || ''
 
 /**
@@ -64,7 +64,7 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  if (!authSecret || !validateToken(authToken, authSecret)) {
+  if (!validateAuthToken(authToken, authSecret, 'agent')) {
     throw createError({
       statusCode: 401,
       message: 'Unauthorized',

@@ -69,7 +69,7 @@ export default defineNuxtConfig({
     // @ts-expect-error Can indeed not exit, even if the types says it does.
     ctx.helper.nuxt.options.runtimeConfig.blokkli.agent ||= {}
     ctx.helper.nuxt.options.runtimeConfig.blokkli.agent.apiKey ||= ''
-    ctx.helper.nuxt.options.runtimeConfig.blokkli.agent.authSecret ||= ''
+    // The tokens' secret is blökkli's own: runtimeConfig.blokkli.authSecret.
 
     ctx.helper.addAlias(
       '#blokkli/agent/app',

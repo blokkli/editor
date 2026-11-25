@@ -1,0 +1,5 @@
+# A token for one purpose of Nuxt's server: "agent", "composition". Null
+# without the purpose's permission.
+mutation paragraphsBlokkliAuthToken($purpose: String!) {
+  token: paragraphsBlokkliAuthToken(purpose: $purpose)
+}

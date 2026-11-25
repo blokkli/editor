@@ -63,7 +63,9 @@ blokkli: {
 ## Communication Flow
 
 1. Client opens WebSocket to `/api/blokkli/agent`
-2. Client authenticates with HMAC token (from adapter's `getAgentAuthToken()`)
+2. Client authenticates with HMAC token (from the adapter's
+   `getAuthToken('agent')`, checked by `validateAuthToken` in
+   `src/runtime/server/helpers/authToken.ts` for that purpose only)
 3. Client sends page context + available tools (JSON schemas). The tool list is
    capability-filtered (adapter methods, `isAvailable`) but NOT mode filtered —
    the server gates tools by the current edit mode per turn and refuses
@@ -133,8 +135,10 @@ tamper detection, and items are validated with Zod schemas on restore.
 The module extends the blökkli adapter with:
 
 - `swapBlocks(first, second)` — Swap two blocks
-- `getAgentAuthToken()` — Get HMAC auth token for WebSocket
 - `agentConversations` — Conversation CRUD operations
+
+Its token comes from blökkli's own adapter method `getAuthToken(purpose)`, with
+the purpose `agent`.
 
 ## E2E Testing
 

@@ -142,7 +142,7 @@ async function fetchRouting(
 ): Promise<{ tools: string[]; skills: string[]; usage: UsageTurn | null }> {
   const empty = { tools: [], skills: [], usage: null }
   try {
-    const authToken = await adapter.getAgentAuthToken?.()
+    const authToken = await adapter.getAuthToken?.('agent')
     if (!authToken) {
       return empty
     }
@@ -245,9 +245,9 @@ export default function agentProvider({
       }
     }
 
-    if (adapter.getAgentAuthToken) {
+    if (adapter.getAuthToken) {
       try {
-        const authToken = await adapter.getAgentAuthToken()
+        const authToken = await adapter.getAuthToken('agent')
         if (!authToken) {
           conversation.pushError({ errorType: 'unauthorized' })
           disconnect()

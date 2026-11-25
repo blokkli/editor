@@ -676,7 +676,7 @@ host, with ddev running: `bun run test:e2e-drupal` or
 | ------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------- |
 | `NUXT_SANDBOX_LOGIN_SECRET`                                   | settings.php, the control app                                                           | a public fallback (hosted: settings.php throws) |
 | `DRUPAL_HASH_SALT`                                            | settings.php                                                                            | a public fallback (hosted: throws)              |
-| `NUXT_BLOKKLI_AGENT_AUTH_SECRET`                              | settings.php (dev site, premium sandboxes), the frontend                                | no agent                                        |
+| `NUXT_BLOKKLI_AUTH_SECRET`                                    | settings.php (dev site, premium sandboxes), the frontend                                | no agent, no compositions                       |
 | `NUXT_BLOKKLI_AGENT_API_KEY`                                  | the frontend                                                                            | the agent only replays mock scripts             |
 | `DEEPL_AUTH_KEY`                                              | settings.php (not in E2E sandboxes)                                                     | no DeepL translation                            |
 | `ROKKA_API_KEY`, `ROKKA_ORG`                                  | settings.php (not in E2E sandboxes)                                                     | no uploads to Rokka in a sandbox set up for it  |

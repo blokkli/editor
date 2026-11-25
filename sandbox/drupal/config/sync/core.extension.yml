@@ -56,6 +56,7 @@ module:
   paragraphs_blokkli: 0
   paragraphs_blokkli_agent: 0
   paragraphs_blokkli_comment: 0
+  paragraphs_blokkli_composition: 0
   paragraphs_blokkli_conversion: 0
   paragraphs_blokkli_deepl: 0
   paragraphs_blokkli_fragments: 0

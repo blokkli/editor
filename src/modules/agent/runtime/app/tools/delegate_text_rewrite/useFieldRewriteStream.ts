@@ -680,8 +680,8 @@ export function useFieldRewriteStream(options: {
 
       // Get a fresh auth token for the retry.
       let retryToken = authToken
-      if (context.adapter.getAgentAuthToken) {
-        const fresh = await context.adapter.getAgentAuthToken()
+      if (context.adapter.getAuthToken) {
+        const fresh = await context.adapter.getAuthToken('agent')
         if (fresh) retryToken = fresh
       }
 
@@ -712,8 +712,8 @@ export function useFieldRewriteStream(options: {
   async function start(): Promise<{ cancelled: boolean }> {
     // Get auth token.
     let authToken: string | null = null
-    if (context.adapter.getAgentAuthToken) {
-      authToken = await context.adapter.getAgentAuthToken()
+    if (context.adapter.getAuthToken) {
+      authToken = await context.adapter.getAuthToken('agent')
     }
     if (!authToken) {
       phase.value = 'error'

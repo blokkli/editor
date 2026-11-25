@@ -1,6 +1,9 @@
 import { Session } from '../Session'
 import type { ServerToolMetadata } from '../../../shared/types'
-import { validateToken, TOKEN_EXPIRY_SECONDS } from '../../helpers/security'
+import {
+  AUTH_TOKEN_EXPIRY_SECONDS,
+  validateAuthToken,
+} from '#blokkli/server/helpers/authToken'
 
 const SESSION_IDLE_TIMEOUT_MS = 5 * 60 * 1000
 
@@ -39,11 +42,11 @@ export class SessionManager {
   }
 
   /**
-   * Validate an auth token and consume it so it cannot be reused.
+   * Validate an auth token for the agent and consume it so it cannot be reused.
    * Returns true only if the token is valid, not expired, and not previously used.
    */
   authenticate(token: string | undefined, authSecret: string): boolean {
-    if (!token || !validateToken(token, authSecret)) return false
+    if (!token || !validateAuthToken(token, authSecret, 'agent')) return false
 
     // Reject reused tokens (replay protection layered on the shared validator).
     this.pruneTokens()
@@ -73,7 +76,7 @@ export class SessionManager {
   }
 
   private pruneTokens(): void {
-    const cutoff = Math.floor(Date.now() / 1000) - TOKEN_EXPIRY_SECONDS
+    const cutoff = Math.floor(Date.now() / 1000) - AUTH_TOKEN_EXPIRY_SECONDS
     for (const [token, timestamp] of this.usedTokens) {
       if (timestamp < cutoff) {
         this.usedTokens.delete(token)

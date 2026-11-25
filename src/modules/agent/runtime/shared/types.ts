@@ -629,7 +629,7 @@ export type MockScript = z.infer<typeof mockScriptSchema>
  * the listed skills/tools directly. Clients with a mock script always send it.
  */
 export const routingRequestSchema = z.object({
-  /** A fresh token from the adapter's `getAgentAuthToken()`. */
+  /** A fresh token from the adapter's `getAuthToken('agent')`. */
   authToken: z.string(),
   prompt: z.string(),
   toolNames: z.array(z.string()),

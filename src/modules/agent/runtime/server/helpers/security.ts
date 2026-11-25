@@ -5,52 +5,11 @@ import type {
 } from '../../shared/types'
 
 /**
- * HMAC-based verification: agent auth tokens (WebSocket handshake) and
- * conversation-state tamper detection. Both fail closed on a missing secret.
+ * Conversation-state tamper detection: an HMAC of the messages with the
+ * secret of the backend's tokens (`runtimeConfig.blokkli.authSecret`). Fails
+ * closed on a missing secret. The tokens themselves are checked by
+ * `validateAuthToken` (`#blokkli/server/helpers/authToken`).
  */
-
-/** Seconds an agent auth token remains valid after issuance. */
-export const TOKEN_EXPIRY_SECONDS = 300
-
-/**
- * Validate an HMAC auth token: well-formed `<timestamp>:<nonce>:<hmac>`, not
- * expired, and the HMAC of `<timestamp>:<nonce>` matches. The nonce keeps two
- * tokens of the same second apart. Tokens without a nonce
- * (`<timestamp>:<hmac>`, from older backends) are accepted too.
- *
- * Does NOT track one-time use — `SessionManager` layers its replay check on
- * top. Returns false (never throws) on any malformed input.
- */
-export function validateToken(token: string, secret: string): boolean {
-  if (!secret || !token) return false
-
-  const hmacIndex = token.lastIndexOf(':')
-  if (hmacIndex === -1) return false
-
-  const payload = token.substring(0, hmacIndex)
-  const providedHmac = token.substring(hmacIndex + 1)
-
-  const timestamp = parseInt(payload.split(':')[0]!, 10)
-  if (isNaN(timestamp)) return false
-
-  const now = Math.floor(Date.now() / 1000)
-  if (Math.abs(now - timestamp) > TOKEN_EXPIRY_SECONDS) return false
-
-  const expectedHmac = createHmac('sha256', secret)
-    .update(payload)
-    .digest('hex')
-
-  if (providedHmac.length !== expectedHmac.length) return false
-
-  try {
-    return timingSafeEqual(
-      Buffer.from(providedHmac, 'hex'),
-      Buffer.from(expectedHmac, 'hex'),
-    )
-  } catch {
-    return false
-  }
-}
 
 /**
  * Compute an HMAC-SHA256 hash for a conversation state snapshot.

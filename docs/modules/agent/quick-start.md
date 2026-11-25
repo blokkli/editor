@@ -73,7 +73,7 @@ authentication:
 ```bash
 # .env
 NUXT_BLOKKLI_AGENT_API_KEY=sk-ant-...    # Your Anthropic or OpenAI API key
-NUXT_BLOKKLI_AGENT_AUTH_SECRET=my-secret  # Any random string for HMAC signing
+NUXT_BLOKKLI_AUTH_SECRET=my-secret        # Any random string for HMAC signing
 ```
 
 The backend signs the agent's tokens with the same secret (step 4). Keep both
@@ -101,20 +101,21 @@ enabled:
    Nuxt's, never in exported config:
 
    ```php
-   $config['paragraphs_blokkli_agent.settings']['auth_secret'] = getenv('NUXT_BLOKKLI_AGENT_AUTH_SECRET') ?: '';
+   $config['paragraphs_blokkli.settings']['auth_secret'] = getenv('NUXT_BLOKKLI_AUTH_SECRET') ?: '';
    ```
 
    Without a secret, Drupal makes no tokens and the editor hides the agent. A
-   site can turn the agent off on some of its instances this way.
+   site can turn the agent off on some of its instances this way (and
+   compositions with it, which take tokens too).
 
 4. **Grant permission** — assign the "Use blökkli AI agent" permission
    (`use paragraphs blokkli agent`) to the appropriate Drupal roles
 
-Once the GraphQL schema exposes the `paragraphsBlokkliAgentToken` mutation, the
-Drupal adapter automatically registers `getAgentAuthToken()` and
-`agentConversations`. No adapter code changes are needed. `swapBlocks()` and
-`rearrangeBlocks()` come with their own mutations (`pbSwapParagraphs`,
-`pbRearrangeParagraphs`) of the main GraphQL extension.
+Once the GraphQL schema exposes the `paragraphsBlokkliAuthToken` mutation and
+the agent's conversations, the Drupal adapter automatically registers
+`getAuthToken()` and `agentConversations`. No adapter code changes are needed.
+`swapBlocks()` and `rearrangeBlocks()` come with their own mutations
+(`pbSwapParagraphs`, `pbRearrangeParagraphs`) of the main GraphQL extension.
 
 ### Custom Adapter
 
@@ -125,7 +126,7 @@ details.
 In short:
 
 1. Create a server route that generates HMAC tokens for authenticated users
-2. Implement `getAgentAuthToken()` in your adapter to fetch from that endpoint
+2. Implement `getAuthToken(purpose)` in your adapter to fetch from that endpoint
 3. Return `'use_agent'` from your adapter's `getPermissions()` method
 
 ## Step 5: Pass the WebSocket Through

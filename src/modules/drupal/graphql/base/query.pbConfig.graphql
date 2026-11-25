@@ -26,6 +26,7 @@ fragment paragraphsBlokkliCurrentUser on ParagraphsBlokkliUser {
   list_users: hasPermission(permission: "load id and name of blokkli users")
   list_entities: hasPermission(permission: "view any blokkli entity label")
   transfer_blocks: hasPermission(permission: "transfer blokkli paragraphs")
+  write_compositions: hasPermission(permission: "write blokkli compositions")
 }
 
 query pbConfig($entityType: String!, $entityBundle: String!) {

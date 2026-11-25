@@ -116,6 +116,7 @@ const PERMISSION_FIELDS: Record<
   list_users: 'list_users',
   list_entities: 'list_entities',
   transfer_blocks: 'transfer_blocks',
+  write_compositions: 'write_compositions',
 }
 
 function mapUserPermissions(
@@ -2114,11 +2115,11 @@ export default defineBlokkliEditAdapter<ParagraphsBlokkliEditStateFragment>(
         }).then(mapMutation)
     }
 
-    if (hasMutation('paragraphsBlokkliAgentToken')) {
-      adapter.getAgentAuthToken = function () {
-        return useGraphqlMutation('paragraphsBlokkliAgentToken').then(
-          (v) => v.data.token ?? null,
-        )
+    if (hasMutation('paragraphsBlokkliAuthToken')) {
+      adapter.getAuthToken = function (purpose) {
+        return useGraphqlMutation('paragraphsBlokkliAuthToken', {
+          purpose,
+        }).then((v) => v.data.token ?? null)
       }
     }
 
