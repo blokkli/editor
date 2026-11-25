@@ -1,0 +1,458 @@
+# Compositions: the implementation
+
+How the POC becomes the feature that `README.md` decides. The order is the
+agreed one: token and permission, compiler, renderer, tools, mechanics, sandbox.
+Each phase names what it replaces, the files, the tests and when it's done. The
+decisions are referred to by their bullet's name in `README.md`.
+
+The guide that the model tests checked is `model-test/guide.md`, with the four
+briefs next to it (hero, programme, "Mitmachen", Chronik). It is the template of
+the generated guide (phase 4) and the test for every change to it: one Sonnet
+agent per brief, reading only the guide and the brief.
+
+## Ground rules
+
+- **No compatibility with the POC** (POC: no migrations). The POC's options
+  (`{ version: 2, source }`) aren't read and render nothing; the sandbox's
+  compositions are recreated as seeded content (phase 6). "Nothing stored goes
+  blank" applies from the first format the rewrite writes.
+- **Between phases 2 and 3 compositions don't render** (the stored format
+  changes before the renderer reads it). Nothing outside the feature depends on
+  them.
+- **Bundle size:**
+  - the compiler, postcss and the signing key stay on Nuxt's server;
+  - the browser gets the renderer, the tree check (the shared lists, about 4 KB)
+    and WebCrypto, which is native;
+  - the composition paragraph's component is async, so a page without a
+    composition loads none of it;
+  - each mechanic is its own async chunk, the shared "one at a time" engine one
+    more;
+  - the guide and the tools only load in the editor.
+- **Code both sides use goes in one place,** `runtime/shared/`: the element and
+  attribute lists, the id pattern, the format's types, the tree check, the
+  version converter. The compiler and the renderer import it; nothing is copied.
+- **Tests where the safety is,** nothing more:
+  - unit tests for the token, the compiler's refusals and scoping, the signature
+    and the renderer's tree check;
+  - one agent E2E test for the path from writing to rendering;
+  - the rest is tried in the sandbox.
+- `bun run verify` passes at the end of every phase.
+
+## 1. Token and permission
+
+Done on 2026-11-24 (the submodule's branch `compositions`, nothing committed).
+
+Replaces `getAgentAuthToken` / `paragraphsBlokkliAgentToken` outright ("Replaced
+outright"). One token per purpose ("One token per purpose"); the compile route
+only for "write compositions" ("A permission of its own for compositions").
+
+- **blökkli core:** a server helper both modules import (the agent's route, the
+  compile route), moved from `agent/runtime/server/helpers/security.ts`:
+  - `validateAuthToken(token, secret, purpose)`:
+    `<timestamp>:<nonce>:<purpose>:<hmac>`, the HMAC-SHA256 of the first three
+    parts, valid for five minutes, compared timing-safe;
+  - the formats without a purpose are refused;
+  - the runtime config `blokkli.authSecret` (`NUXT_BLOKKLI_AUTH_SECRET`)
+    replaces `blokkli.agent.authSecret`;
+  - `SessionManager` keeps its one-time check and asks for the purpose `agent`.
+- **The adapter:** `getAuthToken?(purpose: string): Promise<string | null>`
+  replaces `getAgentAuthToken`. Its callers:
+  - `agentProvider.ts`;
+  - `delegate_text_rewrite/useFieldRewriteStream.ts`;
+  - `web_fetch`;
+  - the types in `agent/runtime/shared/types.ts` and `features/agent/types.ts`;
+  - the mock playground's adapter (`playground/app/blokkli.editAdapter.ts`);
+  - `docs/modules/agent/adapter.md` and `quick-start.md`.
+- **The Drupal adapter:** `getAuthToken` through
+  `paragraphsBlokkliAuthToken(purpose:)`, in
+  `src/modules/drupal/graphql/features/`.
+- **Drupal** (`paragraphs_blokkli`, the submodule's repository):
+  - the mutation `paragraphsBlokkliAuthToken(purpose: String!): String` in
+    `paragraphs_blokkli_graphql` (the base module has no GraphQL), from
+    `GenerateAgentToken` (the agent module's producer goes);
+  - each module registers its purposes with their permission
+    (`hook_paragraphs_blokkli_auth_token_purposes()`): `agent` with "use
+    paragraphs blokkli agent" (`paragraphs_blokkli_agent`), `composition` with
+    "write blokkli compositions" (a new submodule,
+    `paragraphs_blokkli_composition`, the user's choice, 2026-11-24);
+  - an unknown purpose, one without the user's permission, or no secret gets
+    `null`;
+  - the secret moves to `paragraphs_blokkli.settings:auth_secret`, a field of
+    the core settings form; the agent's settings form goes; no migration of a
+    stored secret (the user, 2026-11-24);
+  - the editor permission `write_compositions` is an alias of the current user's
+    `hasPermission(permission: "write blokkli compositions")`, in
+    `PERMISSION_FIELDS` and in core's `UserPermissionMap` (the composition
+    module isn't in every program the Drupal adapter is checked in).
+- **Sandbox:**
+  - `settings.php` sets `paragraphs_blokkli.settings:auth_secret` from
+    `NUXT_BLOKKLI_AUTH_SECRET`, renamed from `NUXT_BLOKKLI_AGENT_AUTH_SECRET`;
+  - the list of secrets in `.ddev/config.yaml`;
+  - you set the new name with `ddev dotenv set`;
+  - `paragraphs_blokkli_composition` enabled;
+  - "write blokkli compositions" goes to the editor role (Anna Keller), not to
+    the restricted editor (Jonas Weber), the head of department or the
+    translator, then `ddev drush cex`;
+  - CI's environment (`.github/workflows/ci.yml`) and the playground's `.env`
+    get the new name.
+- **Tests:**
+  - `security.spec.ts` moves with the helper and gets the purpose (another
+    purpose refused, expired, tampered, the old formats refused);
+  - in the submodule, one kernel test: the token only for a purpose whose
+    permission the user has.
+- **Done when:**
+  - the agent connects with `getAuthToken('agent')`;
+  - a token for `composition` doesn't open the WebSocket;
+  - Jonas gets `null` for `composition`.
+
+## 2. Compiler
+
+Replaces `runtime/server/compile.ts` (1,392 lines, a POC) with small modules
+under `runtime/server/compiler/`. Each refusal says what to use instead, with
+its line ("Friction for the agent").
+
+- **`parse.ts`:**
+  - splits the source into the markup, `<script setup>` and `<style>`;
+  - unwraps a single `<template>` at the top;
+  - refuses a source over the size limit ("Limits").
+- **`constants.ts`:** `<script setup>` holds only `const name = <literal>`,
+  parsed with `@babel/parser`. Constants are copied into objects without a
+  prototype; `__proto__`, `constructor` and `prototype` are refused as keys
+  ("Checked as it's stored").
+- **`tree.ts`,** from Vue's `parse()`:
+  - **HTML elements:** `ALLOWED_ELEMENTS` with the global and their own
+    attributes.
+  - **Ids:** `ID_PATTERN`, and the reserved ones refused (`bk-`, `blokkli`, `v-`
+    and a digit, the Nuxt app's `rootId` and `teleportId`).
+  - **`<a>`:** `href` only a fragment, no `target`.
+  - **What's refused,** each with its alternative (the list under "Refused"):
+    `v-for`, `v-if`, `v-show`, event handlers, expressions, dynamic attribute
+    names.
+  - **Values:** `{{ name }}` and bindings resolved to the constant, its member,
+    or the inline literal.
+  - **Placed paragraphs:**
+    - **The tags:** a `Paragraph…` tag is a child node of a promoted type. `key`
+      is required and unique within the composition; the other attributes are
+      fields. A link's label between its tags is its `field_title`.
+    - **What passes to the paragraph's root:** its `class`, and an `id`.
+  - **Primitives and mechanics:**
+    - **Props and slots:** props are checked against the definitions.
+      `<template #name>` is only allowed inside a mechanic that declares that
+      slot.
+    - **Triggers:** only phrasing content, nothing interactive inside.
+  - **Styles:**
+    - **How it's stored:** `style` and `:style` become property and value pairs,
+      one declaration per entry.
+    - **The checks:** each pair is checked like a declaration of the `<style>`
+      block, and its names are renamed with the scope.
+- **`css.ts`,** postcss and postcss-selector-parser:
+  - **At-rules:** only those in the allowlist.
+  - **Functions:** checked after vendor prefixes are stripped (`-moz-element(`).
+  - **Values and properties:** `content` takes only `""` and `counter()`, and
+    the refused properties are refused (`view-transition-*`).
+  - **Selectors:** no ids, no escapes, none that is empty or starts with a
+    combinator.
+  - **Scoping:** every selector gets the prefix `[data-bkc="…"] `.
+  - **Renaming:** the names that are global on the page are renamed with the
+    scope: keyframes, counters (not `list-item`), anchors, timelines.
+  - **The last check is structural:** the scope attribute, a descendant
+    combinator, a compound that isn't empty.
+  - **The output** is normalised and stored as rules (`selector`,
+    `declarations`, inside their at-rules), not as a string ("Nothing stored
+    goes blank").
+- **`warnings.ts`:** what the tool returns with a write that succeeded:
+  - raw values equal or close to a token ("Raw values warn");
+  - `display` on a class that's on a panel ("Inactive panels are hidden…").
+- **`scope.ts`:** FNV-1a (32 bits) of the normalised source ("The scope comes
+  from a hash of the normalized source").
+- **`sign.ts`:**
+  - **What's signed:** `compiled` is one string:
+    `{ version, scope, source, tree, css }`.
+  - **How:** ECDSA P-256 with SHA-256, `dsaEncoding: 'ieee-p1363'`.
+  - **What's stored:** `{ compiled, signature, kid }`. The `kid` (the first 8
+    bytes of the SHA-256 of the public key) lets the renderer pick its key and
+    revoke one.
+  - **The private key** is the runtime config's
+    `blokkli.composition.privateKey`, from an environment variable.
+- **The route** `POST /api/blokkli/composition/compile`:
+  - takes the token with the purpose `composition` and `{ source }`;
+  - returns `{ value, warnings }`, or `{ errors }` with lines.
+- **A key script** (`bun run composition:keys`): makes a key pair and prints the
+  two environment variables, the private key and the public key's entry for the
+  list.
+- **Dependencies:** `postcss`, `postcss-selector-parser` and `@babel/parser`
+  become dependencies of the package; `@vue/compiler-dom` is one already.
+- **Tests:** one spec, a table of sources and what comes back:
+  - every refusal under "CSS" and "Refused", with its message and line;
+  - the escapes the reviews found (`-moz-element(`, an empty selector, `~ .x`,
+    `url()`, `@import`, a reserved id, `href="javascript:…"`, `__proto__`);
+  - the scoped and renamed CSS of two sources, as inline snapshots;
+  - signing, then verifying with WebCrypto.
+- **Done when:** the route compiles the four model-test outputs, and refuses
+  without the token.
+
+## 3. Renderer
+
+Rewrites `CompositionRenderer`, `CompositionNodes` and `useCompiledComposition`
+("Rendering", "The renderer checks the tree again").
+
+- **Verifying:**
+  - **How:** `crypto.subtle.verify` (ECDSA P-256, SHA-256), in the browser and
+    in Node.
+  - **The keys:** from the public runtime config:
+    `blokkli.composition.publicKeys` (a list of `{ kid, spki }`) and
+    `revokedKeys`.
+  - **Where:** in `useAsyncData`, keyed by the signature, without a request.
+  - **Caching:** a result is cached per signature, so copies verify once.
+- **What renders** ("Nothing stored goes blank"):
+
+  | Stored output                       | What renders                                                                  |
+  | ----------------------------------- | ----------------------------------------------------------------------------- |
+  | Verified                            | The tree and the CSS                                                          |
+  | Signed with a revoked key           | The tree only                                                                 |
+  | No key verifies it                  | Nothing; permitted editors are offered "Compile again"                        |
+  | Newer than the renderer             | Nothing; the editor says to reload                                            |
+  | Older                               | Converted when read (`runtime/shared/convert.ts`, empty at the first version) |
+  | No `crypto.subtle` (an http origin) | Nothing, a console warning, and a message in the editor                       |
+
+- **The tree check** (`runtime/shared/checkTree.ts`): the list under "The
+  renderer checks the tree again", against the current definitions; anything
+  else is dropped. The CSS is written from its rules, leaving out what a
+  denylist names (empty at first).
+- **Applying the CSS:**
+  `useHead({ style: [{ key: scope, textContent, nonce }] })`. In the browser,
+  the nonce comes from `document.querySelector('[nonce]')?.nonce` ("Applied as a
+  `<style>` with the page's nonce").
+- **The module's stylesheet,** once per page and not signed, generated by a
+  build template from the definitions:
+  - the wrapper: `contain: layout paint`, `container-type: inline-size`,
+    `anchor-scope: all`;
+  - the reduced-motion rule;
+  - `:where([data-part='panel'][data-state='inactive']) { display: none }`;
+  - the tokens' custom properties.
+- **Children:**
+  - each child node renders as a `BlokkliItem`; its class, its id and
+    `data-bkc-child` go to its root;
+  - `useCompositionChild()` gives `{ key, placement }`, the placement computed
+    now from the stored `imageStyle` and the current layout ("The project's
+    definitions stay out of the signed output").
+- **Primitives and mechanics** come from the build's registry, as async
+  components.
+- **While editing:**
+  - every `<details>` renders open;
+  - the CSS is written without `animation-timeline`, `animation-range`,
+    `view-timeline-*` and `scroll-timeline-*`. A scroll-driven animation then
+    has no duration and ends at its end state at once;
+  - the mechanics' editing behaviour comes in phase 5.
+- **The editor's checks:**
+  - at start, the probe for `style-src-attr` ("The editor probes for it"), with
+    a message;
+  - the message for an http origin.
+- **The options overlay** (`SourceEditor.vue`):
+  - it becomes a read-only view of the source (from `compiled`);
+  - "Compile again" appears for users with `write_compositions` when the
+    signature doesn't verify or the key is revoked;
+  - "Compile again" goes through the route and the one mutation.
+- **Tests:** `checkTree` on a tampered tree:
+  - `<script>`, `onclick`, `href="javascript:…"`;
+  - an unknown prop;
+  - a `style` value with `;` or `url(`;
+  - an id from the reserved list.
+
+  Also the outcomes of the table above.
+
+- **Done when:**
+  - a signed output renders on the server and in the SPA, with styles, and with
+    no CSP violation in a build;
+  - a changed byte renders nothing.
+
+## 4. Tools
+
+Rewrites `composition_helpers.ts` (594 lines) and the five tools around the
+route, with one new tool.
+
+- **The token and the compile call:**
+  - the token is `getAuthToken('composition')`, fetched again when it's older
+    than four minutes;
+  - `compile(source)` gives the value and its warnings, or the errors.
+- **Availability:**
+  - `isAvailable(app)`: the user has `write_compositions`;
+  - `requiredAdapterMethods`: `getAuthToken`, `addNewBlocks`,
+    `updateComposition`;
+  - without them the agent never sees the tools ("The editor knows whether the
+    user has it").
+- **The tools:**
+  - `get_composition_guide`;
+  - `get_composition`: the source from `compiled`, with the children's current
+    values in their tags (`media`, `link`, a link's label);
+  - `create_composition`;
+  - `edit_composition`: replaces a snippet in the source;
+  - `update_composition`;
+  - new, `get_composition_html`: the children's rendered HTML from the canvas,
+    without the editor's attributes, texts shortened ("A tool of its own returns
+    the rendered HTML").
+- **Before a write:**
+  - the parse check: the assembled HTML, parsed with `DOMParser` and compared; a
+    difference refuses the write with the node's line ("The tools parse the
+    result again before they write");
+  - `CSS.supports` for each declaration, as warnings ("Values").
+- **The children:**
+  - `ParagraphImage` sets `field_media`;
+  - `ParagraphLink` sets `field_link` (the URI) and `field_title` (the label);
+  - the key goes in `bkCompositionKey`; a child keeps its UUID by its key;
+  - children no tag refers to are deleted by the one mutation.
+- **Translating mode:** the composition tools don't write (the plain texts are
+  the same in every language). A link's label changes through the agent's text
+  tools, like any field.
+- **The guide,** generated from `model-test/guide.md` as the template, with
+  these parts generated:
+  - the elements and attributes, from the shared lists;
+  - the paragraph tags, from the promoted types and each component's template
+    (its root, tags and classes, extracted at build time);
+  - the mechanics, from their definitions;
+  - the icons;
+  - the tokens with their descriptions and the type table (`tokens.ts`);
+  - the breakpoints and the layout.
+
+  The site's own part is a file of the project, `blokkli/composition/site.md`:
+  its base styles, focus rings, its place on the page and the headings'
+  exception. The skill (`skills/composition.ts`) shrinks to a pointer to the
+  guide.
+
+- **The agent module:** `get_page_structure` lists the host's options ("The
+  page's header can be left out").
+- **Test:** one agent E2E test that bypasses the model (the `agent-e2e-testing`
+  skill):
+  - `create_composition` with an image and a link: the page renders it, and both
+    are placed blocks;
+  - an `<a href="https://…">` is refused, with the error pointing to
+    `<ParagraphLink>`.
+- **Done when:** the E2E test passes, and the four model-test sources write as
+  they are.
+
+## 5. Mechanics
+
+Replaces the primitives' class templates. blökkli ships the mechanics; projects
+register their own under the same contract ("Headless mechanics", "Our own,
+minimal").
+
+- **The contract:**
+  - a definition: props, with a schema of string, number, time, boolean and
+    enum; its slots; its root element; its parts; a description for the guide;
+  - a render component;
+  - its editing behaviour.
+  - The PrimitiveCollector collects definitions from blökkli's directory and the
+    project's; the renderer and the compiler check props and slots against them.
+- **The "one at a time" engine:** behind `Tabs`, `Slides` and `Choice`.
+  - **What it gives out:** the index, `data-state`, `--index` and `--count`.
+  - **Keys and roles:** the keys per pattern, each widget with its own roles.
+  - **Slides** follow a scroll-snap track (the scroll sets the index; previous
+    and next scroll). Autoplay pauses on hover and focus and is off under
+    reduced motion. `loop` is a prop.
+- **Overlays:**
+  - **`Dialog`:** a native `<dialog>` opened with `showModal()`. Its root is the
+    trigger, a `<button>`, and it has a close button (`data-part="close"`).
+  - **`Popover`:** the `popover` attribute, with `popovertarget` and an id from
+    `useId()`.
+- **The others:**
+  - **`Steps`:** the child in the middle of the viewport; `--index` and
+    `--progress`.
+  - **`Pointer`:** `--x` and `--y`.
+  - **`Range`:** a native input; its value as `--value`.
+  - **`CountTo` and `Countdown`:** client only, with the hidden fallbacks;
+    numbers through `Intl.NumberFormat` in the page's language; under reduced
+    motion, the number at once ("`<CountTo>` and `<Countdown>` render on the
+    client only").
+  - **`Marquee`:** a copy of its content, hidden from screen readers; `speed` is
+    a prop.
+  - **`Icon`** stays a primitive, with the project's icons.
+- **While editing:**
+  - the triggers of `Tabs`, `Choice` and `Slides` work;
+  - the contents of `Dialog` and `Popover` show inline after their trigger;
+  - `Marquee` doesn't move and renders no copy.
+- **Removed:**
+  - the layout primitives (`box`, `stack`, `grid`, `spacer`, `divider`) and
+    `button`;
+  - the class templates and the safelist (`build/templates/primitives.ts`,
+    `classes.generated.txt`);
+  - the `@source` line in the sandbox's `main.css`.
+- **Size:** each mechanic is measured with esbuild, minified and gzipped, and
+  the sizes go into `README.md`. The aim is a few KB each, with no dependency.
+- **Tests:** unit tests for the engine's state (keys and index, `loop`,
+  `default`); the rest is tried in the sandbox.
+- **Done when:** the programme brief's source works as tabs on a phone and as
+  columns on a wide screen, with the keyboard, on a server-rendered page and in
+  the editor.
+
+## 6. Sandbox
+
+- **Keys:**
+  - `bun run composition:keys`, then
+    `ddev dotenv set .ddev/.env.web --nuxt-blokkli-composition-private-key=… --nuxt-public-blokkli-composition-public-keys=…`,
+    then `ddev restart`;
+  - the list of secrets in `.ddev/config.yaml`;
+  - E2E sandboxes sign with the environment's key too.
+- **CSP:** `style-src-attr 'unsafe-inline'` in `nuxt.config.ts` ("Requirement: a
+  project's CSP allows style attributes"). The XSS validator stays off for the
+  compile route.
+- **Tokens** (`blokkli/composition/tokens.ts`):
+  - the names the guide uses (`--space-*`, `--text-*` with `--line-height`,
+    `--font-weight` and `--letter-spacing`);
+  - a description per token;
+  - the layout (75rem, the gutters).
+- **The guide's site part:** `blokkli/composition/site.md`, from
+  `model-test/guide.md`.
+- **Components for compositions:**
+  - **Image:** always covers its root, at the focal point, with the crop's
+    `width` and `height` ("`ratio` only chooses the image").
+  - **Link:** new. It renders a single `<a>` with the class; the label is
+    `field_title`, edited inline.
+  - **Removed:** `Title/Composition.vue` and `Text/Composition.vue`.
+- **Drupal:**
+  - the composition's `field_paragraphs` allows `image` and `link`, not `title`
+    or `text`;
+  - `UpdateComposition` stores `{ compiled, signature, kid }` as an opaque
+    string;
+  - `ddev drush cex`.
+- **The editorial page:**
+  - the option "Header" gets "None" (`Node/Editorial/index.vue`: no
+    `HostHeader`), with labels in en, de and fr;
+  - then `ddev nuxt restart`, which writes `blokkli-options-schema.json`.
+- **Seeded content:**
+  - the YAML in `sandbox/drupal/content` holds sources;
+  - a bun script compiles and signs them with the environment's key before
+    `blokkli-playground:seed`, in `ddev bake` and `bake-e2e`;
+  - a source that doesn't compile fails the bake ("Seeded content is signed by a
+    script before the seed");
+  - the page "850 Jahre Blockingen", with its header set to "None", is seeded
+    with the model tests' four compositions and the mockup's other five
+    sections.
+- **Done when:**
+  - `ddev bake` seeds the page;
+  - it renders on the server with its styles and no CSP violation;
+  - in the editor, its images and links are placed blocks;
+  - the agent creates a composition there.
+
+## Not in this plan
+
+From "Open" in `README.md`:
+
+- seeing the result (images in tool results);
+- translatable plain texts (a separate feature of blökkli);
+- finished examples for the agent;
+- an analyzer for an image's displayed width.
+
+## Open for the implementation
+
+- **Where the Drupal side of compositions lives:** the permission "write blokkli
+  compositions" and the mutation `update_composition`.
+  - In `paragraphs_blokkli` (a submodule, so other projects get them).
+  - Or in the sandbox's `blokkli_playground` for now, as in the POC.
+
+  The token's mutation goes into `paragraphs_blokkli` either way.
+
+- **The compile route's token:**
+  - reusable within its five minutes (no state in the route);
+  - or single-use like the WebSocket's (used nonces kept in Nitro's memory).
+- **The source's size limit:** a number, from the sizes of the test page's
+  sources.
