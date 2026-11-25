@@ -1,0 +1,284 @@
+<template>
+  <section id="programm" class="programme">
+    <header class="head">
+      <h2 class="title">Programm</h2>
+      <ParagraphLink key="programme-pdf" class="pdf" link="entity:media/405"
+        >Programm als PDF · 1.2 MB</ParagraphLink
+      >
+    </header>
+
+    <Tabs default="fri" class="days">
+      <Tab value="fri" class="day">
+        <template #trigger>
+          <span class="date">11</span>
+          <span class="who"
+            ><span class="weekday">Freitag</span
+            ><span class="motto">Eröffnung</span></span
+          >
+        </template>
+        <h3 class="day-head">
+          <span class="date">11</span>
+          <span class="who"
+            ><span class="weekday">Freitag</span
+            ><span class="motto">Eröffnung</span></span
+          >
+        </h3>
+        <ul class="events">
+          <li>
+            <span class="time">18.00</span>
+            <span class="event"
+              ><span class="what">Offizielle Eröffnung</span
+              ><span class="where">Dorfplatz</span></span
+            >
+          </li>
+          <li>
+            <span class="time">19.30</span>
+            <span class="event"
+              ><span class="what">Konzert der Musikgesellschaft</span
+              ><span class="where">Festzelt</span></span
+            >
+          </li>
+          <li>
+            <span class="time">21.30</span>
+            <span class="event"
+              ><span class="what">Lichterweg durch den Dorfkern</span
+              ><span class="where">Start bei der Kirche</span></span
+            >
+          </li>
+        </ul>
+      </Tab>
+
+      <Tab value="sat" class="day">
+        <template #trigger>
+          <span class="date">12</span>
+          <span class="who"
+            ><span class="weekday">Samstag</span
+            ><span class="motto">Dorf der offenen Türen</span></span
+          >
+        </template>
+        <h3 class="day-head">
+          <span class="date">12</span>
+          <span class="who"
+            ><span class="weekday">Samstag</span
+            ><span class="motto">Dorf der offenen Türen</span></span
+          >
+        </h3>
+        <ul class="events">
+          <li>
+            <span class="time">09.00</span>
+            <span class="event"
+              ><span class="what">Jubiläumsmarkt</span
+              ><span class="where">Schulhausareal</span></span
+            >
+          </li>
+          <li>
+            <span class="time">11.00</span>
+            <span class="event"
+              ><span class="what">Führung: Vom Steinbruch zum Dorf</span
+              ><span class="where">Treffpunkt Gemeindehaus</span></span
+            >
+          </li>
+          <li>
+            <span class="time">14.00</span>
+            <span class="event"
+              ><span class="what">Offene Werkstätten und Vereine</span
+              ><span class="where">Ganzes Dorf</span></span
+            >
+          </li>
+        </ul>
+      </Tab>
+
+      <Tab value="sun" class="day">
+        <template #trigger>
+          <span class="date">13</span>
+          <span class="who"
+            ><span class="weekday">Sonntag</span
+            ><span class="motto">Festumzug</span></span
+          >
+        </template>
+        <h3 class="day-head">
+          <span class="date">13</span>
+          <span class="who"
+            ><span class="weekday">Sonntag</span
+            ><span class="motto">Festumzug</span></span
+          >
+        </h3>
+        <ul class="events">
+          <li>
+            <span class="time">10.00</span>
+            <span class="event"
+              ><span class="what">Ökumenischer Gottesdienst</span
+              ><span class="where">Festzelt</span></span
+            >
+          </li>
+          <li>
+            <span class="time">14.00</span>
+            <span class="event"
+              ><span class="what">Festumzug durch acht Jahrhunderte</span
+              ><span class="where">Dorfstrasse</span></span
+            >
+          </li>
+          <li>
+            <span class="time">17.00</span>
+            <span class="event"
+              ><span class="what">Ausklang mit Apéro</span
+              ><span class="where">Dorfplatz</span></span
+            >
+          </li>
+        </ul>
+      </Tab>
+    </Tabs>
+  </section>
+</template>
+
+<style>
+.programme {
+  --square: calc(var(--space-lg) + var(--space-xs));
+  --time: calc(var(--space-lg) + var(--space-xs));
+  display: grid;
+  gap: var(--space-md);
+}
+
+/* Header row */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-xs) var(--space-md);
+  padding-bottom: var(--space-sm);
+  border-bottom: 2px solid var(--color-ink);
+}
+.title {
+  font-family: var(--font-serif);
+  font-size: var(--text-h2);
+  line-height: var(--text-h2--line-height);
+  font-weight: var(--text-h2--font-weight);
+}
+.pdf {
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.pdf:hover {
+  color: var(--color-primary);
+}
+.pdf:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+/* Day head parts (used in the tab triggers and in the panels) */
+.date {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--square);
+  height: var(--square);
+  background: var(--color-primary);
+  color: var(--color-white);
+  font-family: var(--font-serif);
+  font-size: var(--text-h2);
+  line-height: 1;
+  font-weight: 600;
+}
+.weekday {
+  display: block;
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  font-weight: 700;
+}
+.motto {
+  display: block;
+  font-size: var(--text-small);
+  line-height: var(--text-small--line-height);
+  color: var(--color-muted);
+}
+
+/* Narrow: the day heads are the tabs, side by side */
+.days [data-part='list'] {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-xs);
+  margin-bottom: var(--space-md);
+}
+.days [data-part='trigger'] {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--space-xs);
+  padding-bottom: var(--space-xs);
+  text-align: left;
+  border-bottom-width: 2px;
+  border-color: transparent;
+}
+.days [data-part='trigger'][data-state='active'] {
+  border-color: var(--color-ink);
+}
+.days [data-part='trigger'][data-state='inactive'] {
+  opacity: 0.55;
+}
+.days [data-part='trigger']:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+/* The head inside a panel: only where the tabs are gone */
+.day-head {
+  display: none;
+}
+
+/* Events */
+.events li {
+  display: grid;
+  grid-template-columns: var(--time) 1fr;
+  gap: var(--space-sm);
+  padding: var(--space-sm) 0;
+  border-top: 1px solid var(--color-line);
+}
+.events li:last-child {
+  border-bottom: 1px solid var(--color-line);
+}
+.time {
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  font-weight: 700;
+}
+.what {
+  display: block;
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  font-weight: 600;
+}
+.where {
+  display: block;
+  font-size: var(--text-small);
+  line-height: var(--text-small--line-height);
+  color: var(--color-muted);
+}
+
+/* Wide: three columns, no tabs */
+@container (min-width: 48rem) {
+  .days {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--space-grid);
+    align-items: start;
+  }
+  .days [data-part='list'] {
+    display: none;
+  }
+  .days [data-part='panel'] {
+    display: block;
+  }
+  .day-head {
+    display: grid;
+    grid-template-columns: var(--square) 1fr;
+    align-items: center;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-md);
+  }
+}
+</style>

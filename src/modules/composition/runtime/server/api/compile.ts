@@ -1,15 +1,65 @@
 import { createError, defineEventHandler, readBody } from 'h3'
-import { compileComposition } from '../compile'
+import { useRuntimeConfig } from '#imports'
+import { validateAuthToken } from '#blokkli/server/helpers/authToken'
+import { compositionChildren } from '#blokkli-build/composition-children'
+import { tokens } from '#blokkli-build/composition-definitions'
+import { reservedIds } from '#blokkli-build/composition-server'
+import { compileComposition } from '../compiler'
+import { signComposition } from '../compiler/sign'
+import type { CompilerContext } from '../compiler/types'
+
+/** What the compiler knows of the project: the same for every request. */
+const context: CompilerContext = {
+  paragraphs: Object.fromEntries(
+    Object.entries(compositionChildren).map(([bundle, child]) => [
+      child.tag,
+      { bundle, textField: child.textField, rootTag: child.rootTag },
+    ]),
+  ),
+  // The primitives and mechanics in their new form come with the mechanics.
+  components: {},
+  breakpoints: Object.keys(tokens.breakpoints),
+  tokens: tokens.groups,
+  reservedIds,
+}
 
 /**
- * Compiles a composition's source. Whatever the source holds, the answer is
- * safe to render: the browser never gets CSS that this didn't check. So the
- * route can take any source, also one that didn't come from Drupal.
+ * Compiles, checks and signs a composition's source, for a user the backend
+ * gave a token for compositions ("write blokkli compositions"). The token may
+ * be used again within its five minutes: the route keeps no state. Whatever
+ * the source holds, what it signs is safe to render: what the compiler doesn't
+ * allow is refused, with the line.
  */
 export default defineEventHandler(async (event) => {
-  const body = await readBody<{ source?: unknown }>(event)
-  if (typeof body?.source !== 'string') {
+  const body = await readBody<{ authToken?: unknown; source?: unknown }>(event)
+  const config = useRuntimeConfig()
+
+  if (
+    !validateAuthToken(
+      body?.authToken,
+      config.blokkli?.authSecret || '',
+      'composition',
+    )
+  ) {
+    throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
+  }
+  if (typeof body.source !== 'string') {
     throw createError({ statusCode: 400, statusMessage: 'source is missing' })
   }
-  return compileComposition(body.source)
+  const privateKey = config.blokkli?.composition?.privateKey
+  if (!privateKey) {
+    throw createError({
+      statusCode: 503,
+      statusMessage: 'No key to sign compositions is configured.',
+    })
+  }
+
+  const result = compileComposition(body.source, context)
+  if (!result.success) return result
+  return {
+    success: true as const,
+    value: signComposition(JSON.stringify(result.compiled), privateKey),
+    children: result.children,
+    warnings: result.warnings,
+  }
 })

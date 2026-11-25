@@ -107,6 +107,25 @@ only for "write compositions" ("A permission of its own for compositions").
 
 ## 2. Compiler
 
+Done on 2026-11-25. Decided with the user that day:
+
+- a token is reusable within its five minutes (the route keeps no state);
+- the source limit is 128 KB;
+- the component contract (props, slots, `parent`, `children`, trigger content)
+  is defined and checked now, with fixture definitions in the spec; the
+  definitions themselves (Icon in the new format, the mechanics) and their
+  collector come in phase 5, so until then the route knows no components;
+- token definitions get their resolved values (`cssValue`) and their group a
+  `kind`, in `tokens.ts`, for the raw-value warnings.
+
+Paragraph tags are `Paragraph` and the type (`ParagraphImage`), and the children
+template records each type's root element (`rootTag`), which keeps links out of
+triggers. The app's root and teleport ids come from the server template
+`composition-server`. The compiler's own lists are in `runtime/shared/`
+(`markup.ts`, `format.ts`); the POC's `runtime/helpers/markup.ts` stays for the
+POC's renderer and tools until phases 3 and 4 replace them. Until then the
+renderer and the tools get a 401 from the route.
+
 Replaces `runtime/server/compile.ts` (1,392 lines, a POC) with small modules
 under `runtime/server/compiler/`. Each refusal says what to use instead, with
 its line ("Friction for the agent").
@@ -160,9 +179,10 @@ its line ("Friction for the agent").
   - **The output** is normalised and stored as rules (`selector`,
     `declarations`, inside their at-rules), not as a string ("Nothing stored
     goes blank").
-- **`warnings.ts`:** what the tool returns with a write that succeeded:
-  - raw values equal or close to a token ("Raw values warn");
-  - `display` on a class that's on a panel ("Inactive panels are hidden…").
+- **`warnings.ts`:** what the tool returns with a write that succeeded: raw
+  values equal or close to a token ("Raw values warn"). The warning about
+  `display` on a class that's on a panel needs the mechanics' parts: it moves to
+  phase 5.
 - **`scope.ts`:** FNV-1a (32 bits) of the normalised source ("The scope comes
   from a hash of the normalized source").
 - **`sign.ts`:**
@@ -343,6 +363,10 @@ minimal").
   - its editing behaviour.
   - The PrimitiveCollector collects definitions from blökkli's directory and the
     project's; the renderer and the compiler check props and slots against them.
+    The compiler's part of the contract is `CompositionComponentDefinition`
+    (phase 2); the route then gets the collected definitions instead of none.
+  - The warning about `display` on a class that's on a panel (moved from phase
+    2): the compiler knows which classes are on panels.
 - **The "one at a time" engine:** behind `Tabs`, `Slides` and `Choice`.
   - **What it gives out:** the index, `data-state`, `--index` and `--count`.
   - **Keys and roles:** the keys per pattern, each widget with its own roles.

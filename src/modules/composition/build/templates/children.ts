@@ -2,12 +2,31 @@ import { defineCodeTemplate } from '../../../../build/templates/defineTemplate'
 import { isBlock } from '../../../../build/Collector/Blocks'
 import type { BlockDefinitionInputBase } from '../../../../global/types/definitions'
 
-/** `call_to_action` → `CallToAction`. */
+/**
+ * `call_to_action` → `ParagraphCallToAction`: a placed paragraph never looks
+ * like a primitive or a mechanic.
+ */
 function bundleToTag(bundle: string): string {
-  return bundle
-    .split(/[_-]/)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join('')
+  return (
+    'Paragraph' +
+    bundle
+      .split(/[_-]/)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join('')
+  )
+}
+
+/**
+ * The root element of a component's template, if it's a plain element
+ * (`div`, `a`): the compiler keeps links out of triggers by it. None for a
+ * component or a dynamic root.
+ */
+function rootTagOf(fileContents: string): string | undefined {
+  const tag =
+    /<template(?:\s[^>]*)?>\s*(?:<!--[\s\S]*?-->\s*)*<([a-zA-Z][\w-]*)/.exec(
+      fileContents,
+    )?.[1]
+  return tag && /^[a-z]/.test(tag) && tag !== 'component' ? tag : undefined
 }
 
 /**
@@ -15,7 +34,8 @@ function bundleToTag(bundle: string): string {
  * compositions (`renderFor: { parentBundle: '<a composition type>' }`). A
  * composition type is one with an option of the `composition` data type. A
  * type holds a text if its component edits one (`v-blokkli-editable:<field>`):
- * what's between its tags in the markup is that field's value.
+ * what's between its tags in the markup is that field's value (a link's
+ * label).
  */
 export default defineCodeTemplate(
   'composition-children',
@@ -39,7 +59,10 @@ export default defineCodeTemplate(
       )
       .map((d) => d.bundle)
 
-    const children: Record<string, { tag: string; textField?: string }> = {}
+    const children: Record<
+      string,
+      { tag: string; textField?: string; rootTag?: string }
+    > = {}
     for (const { definition: d, fileContents } of files) {
       const renderFor = d.renderFor
         ? Array.isArray(d.renderFor)
@@ -52,9 +75,11 @@ export default defineCodeTemplate(
       )
       if (isChild) {
         const textField = /v-blokkli-editable:([\w.]+)/.exec(fileContents)?.[1]
+        const rootTag = rootTagOf(fileContents)
         children[d.bundle] = {
           tag: bundleToTag(d.bundle),
           ...(textField ? { textField } : {}),
+          ...(rootTag ? { rootTag } : {}),
         }
       }
     }
@@ -68,12 +93,13 @@ export const compositionChildren = ${JSON.stringify(children, null, 2)}
 export const compositionBundles: string[]
 
 /**
- * The paragraph types a composition can place, by bundle: the tag for each,
- * and the field of its text if it holds one.
+ * The paragraph types a composition can place, by bundle: the tag for each
+ * (\`ParagraphImage\`), the field of its text if it holds one, and the root
+ * element of its component if it's fixed.
  */
 export const compositionChildren: Record<
   string,
-  { tag: string; textField?: string }
+  { tag: string; textField?: string; rootTag?: string }
 >
 `,
   {

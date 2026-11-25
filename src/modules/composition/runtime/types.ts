@@ -30,11 +30,25 @@ export type CompositionToken = {
   swatch?: string
   /** The value of the group's custom property for this token. */
   propertyValue?: string
+  /**
+   * What the token resolves to on the site: a fixed value (`#a3212b`,
+   * `0.5rem`), or the range of one that grows with the window. The compiler
+   * warns when the agent's CSS has a raw value that equals it or comes close.
+   */
+  cssValue?: string | { min: string; max: string }
 }
+
+/**
+ * What a token group is for: the compiler checks raw values in the properties
+ * of its kind (colours, spacing, font sizes, font families).
+ */
+export type CompositionTokenKind = 'color' | 'space' | 'text' | 'font'
 
 export type CompositionTokenGroup = {
   label: string
   description?: string
+  /** For the warnings about raw values. */
+  kind?: CompositionTokenKind
   tokens: Record<string, CompositionToken>
   /**
    * The custom property the agent's CSS uses for a token of the group, e.g.
@@ -147,6 +161,61 @@ export type CompositionPrimitiveDefinition = {
 
 export type CompositionPrimitive = CompositionPrimitiveDefinition & {
   id: string
+}
+
+/**
+ * A prop of a component (a primitive or a mechanic), as the compiler checks
+ * it. Props take literal values only.
+ */
+export type CompositionComponentProp =
+  | { type: 'string'; required?: boolean; default?: string }
+  | {
+      type: 'number'
+      min?: number
+      max?: number
+      required?: boolean
+      default?: number
+    }
+  /** A CSS time: `2s`, `800ms`. */
+  | { type: 'time'; required?: boolean; default?: string }
+  /** Written bare: `<Slides loop>`. */
+  | { type: 'boolean'; default?: boolean }
+  | {
+      type: 'enum'
+      values: string[]
+      required?: boolean
+      default?: string
+    }
+
+/**
+ * A slot of a component: `default` is what's between its tags, the others are
+ * `<template #name>`.
+ */
+export type CompositionComponentSlot = {
+  /**
+   * `flow`: any markup. `trigger`: it renders inside a `<button>`, so only
+   * phrasing elements and placed paragraphs that aren't interactive, nothing
+   * that is a link or has a trigger itself.
+   */
+  content: 'flow' | 'trigger'
+  /** A prop the slot replaces: either the prop or the slot, not both. */
+  replaces?: string
+}
+
+/**
+ * A component a composition can use (a primitive or a mechanic): what the
+ * compiler checks. The definitions themselves come with the mechanics.
+ */
+export type CompositionComponentDefinition = {
+  /** What it's for. The agent reads it. */
+  description: string
+  props: Record<string, CompositionComponentProp>
+  /** Without slots, nothing goes between its tags. */
+  slots?: Record<string, CompositionComponentSlot>
+  /** Only directly inside this component (`Tab` in `Tabs`). */
+  parent?: string
+  /** The only components directly inside it (whitespace aside). */
+  children?: string[]
 }
 
 export function defineCompositionPrimitive(

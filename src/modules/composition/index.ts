@@ -5,6 +5,7 @@ import { defineBlokkliModule } from '../defineBlokkliModule'
 import { PrimitiveCollector } from './build/PrimitiveCollector'
 import createPrimitivesTemplate from './build/templates/primitives'
 import childrenTemplate from './build/templates/children'
+import serverTemplate from './build/templates/server'
 
 export type CompositionModuleOptions = {
   /**
@@ -52,6 +53,7 @@ export default defineBlokkliModule<CompositionModuleOptions>({
       typesPath: typesPath + '.ts',
     }).forEach((template) => context.addTemplate(template))
     context.addTemplate(childrenTemplate)
+    context.addTemplate(serverTemplate)
     helper.addAppTsInclude(projectDir)
     helper.addAlias(
       '#blokkli/composition/adapter',
@@ -73,8 +75,17 @@ export default defineBlokkliModule<CompositionModuleOptions>({
       nestsBlocks: true,
     })
 
-    // The server compiles and checks a composition's source: the browser only
-    // gets what this accepted.
+    // The key that signs compiled compositions (PKCS#8, DER, base64), from
+    // NUXT_BLOKKLI_COMPOSITION_PRIVATE_KEY. Only Nuxt's server has it.
+    const runtimeConfig = helper.nuxt.options.runtimeConfig as {
+      blokkli?: { composition?: { privateKey?: string } }
+    }
+    runtimeConfig.blokkli ||= {}
+    runtimeConfig.blokkli.composition ||= {}
+    runtimeConfig.blokkli.composition.privateKey ||= ''
+
+    // The server compiles, checks and signs a composition's source, for those
+    // who may write compositions: the browser only renders what it signed.
     addServerHandler({
       route: '/api/blokkli/composition/compile',
       method: 'post',

@@ -1,0 +1,200 @@
+<script setup>
+const cardImage = { width: { base: '100%', md: '33%' }, ratio: '8/5' }
+</script>
+
+<template>
+  <section id="mitmachen" class="mitmachen">
+    <header class="head">
+      <h2 class="heading">Mitmachen</h2>
+      <p class="intro">
+        Das Fest lebt von allen, die im Dorf wohnen und arbeiten. So können Sie
+        sich beteiligen.
+      </p>
+    </header>
+
+    <div class="cards">
+      <article class="card">
+        <ParagraphImage
+          key="card-1-image"
+          class="card-image"
+          media="321"
+          :image-style="cardImage"
+        />
+        <div class="card-body">
+          <p class="eyebrow">Freiwillige</p>
+          <h3 class="card-title">
+            <ParagraphLink
+              key="card-1-link"
+              class="card-link"
+              link="entity:node/52"
+              >Helfen am Festwochenende</ParagraphLink
+            >
+          </h3>
+          <p class="card-text">
+            Aufbau, Festwirtschaft, Umzug: Schon ein Einsatz von drei Stunden
+            hilft.
+          </p>
+        </div>
+      </article>
+
+      <article class="card">
+        <ParagraphImage
+          key="card-2-image"
+          class="card-image"
+          media="322"
+          :image-style="cardImage"
+        />
+        <div class="card-body">
+          <p class="eyebrow">Vereine und Gewerbe</p>
+          <h3 class="card-title">
+            <ParagraphLink
+              key="card-2-link"
+              class="card-link"
+              link="entity:node/53"
+              >Einen Stand am Jubiläumsmarkt</ParagraphLink
+            >
+          </h3>
+          <p class="card-text">
+            Anmeldung für Marktstände bis Ende Februar 2027.
+          </p>
+        </div>
+      </article>
+
+      <article class="card">
+        <ParagraphImage
+          key="card-3-image"
+          class="card-image"
+          media="323"
+          :image-style="cardImage"
+        />
+        <div class="card-body">
+          <p class="eyebrow">Aufruf</p>
+          <h3 class="card-title">
+            <ParagraphLink
+              key="card-3-link"
+              class="card-link"
+              link="entity:node/54"
+              >Fotos für die Dorfchronik</ParagraphLink
+            >
+          </h3>
+          <p class="card-text">
+            Haben Sie alte Aufnahmen aus Blockingen? Wir digitalisieren sie für
+            die Ausstellung.
+          </p>
+        </div>
+      </article>
+    </div>
+  </section>
+</template>
+
+<style>
+.mitmachen {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.head {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.heading {
+  font-family: var(--font-serif);
+  font-size: var(--text-h2);
+  line-height: var(--text-h2--line-height);
+  font-weight: var(--text-h2--font-weight);
+  color: var(--color-ink);
+}
+
+.intro {
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  color: var(--color-ink);
+}
+
+.cards {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.card {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.card-image {
+  height: 15rem;
+  overflow: hidden;
+}
+
+.card-body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-xs);
+  padding: var(--space-sm);
+}
+
+.eyebrow {
+  font-family: var(--font-sans);
+  font-size: var(--text-label);
+  line-height: var(--text-label--line-height);
+  font-weight: var(--text-label--font-weight);
+  letter-spacing: var(--text-label--letter-spacing);
+  text-transform: uppercase;
+  color: var(--color-primary);
+}
+
+.card-title {
+  font-family: var(--font-serif);
+  font-size: calc(var(--text-h3) * 1.25);
+  line-height: var(--text-h3--line-height);
+  font-weight: var(--text-h2--font-weight);
+}
+
+.card-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.card-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.card-link:focus-visible::after {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.card:hover .card-link {
+  text-decoration: underline;
+}
+
+.card-text {
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  color: var(--color-muted);
+}
+
+@container (min-width: 48rem) {
+  .head {
+    grid-template-columns: repeat(12, 1fr);
+    column-gap: var(--space-grid);
+    align-items: end;
+  }
+  .heading {
+    grid-column: 1 / span 5;
+  }
+  .intro {
+    grid-column: 7 / -1;
+  }
+  .cards {
+    grid-template-columns: repeat(3, 1fr);
+    column-gap: var(--space-grid);
+  }
+}
+</style>
