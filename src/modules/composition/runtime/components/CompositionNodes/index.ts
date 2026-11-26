@@ -6,17 +6,17 @@ import {
   inject,
   provide,
 } from '#imports'
-import type { Component, PropType, VNodeChild } from 'vue'
+import type { PropType, VNodeChild } from 'vue'
 import type {
-  CompositionImagePlacement,
-  CompositionPrimitive,
-  CompositionRenderNode,
-} from '../../types'
+  CompositionChildNode,
+  CompositionNode,
+  CompositionStyle,
+} from '../../shared/format'
 import type { FieldListItem } from '#blokkli/types'
-import { primitives, tokens } from '#blokkli-build/composition-definitions'
-import { primitiveComponents } from '#blokkli-build/composition-components'
-import { getNodeClasses, resolveBaseValue } from '../../helpers'
-import { CHILD_KEY_OPTION } from '../../helpers/markup'
+import { tokens } from '#blokkli-build/composition-definitions'
+import { CHILD_KEY_OPTION } from '../../shared/markup'
+import { computePlacement } from '../../shared/placement'
+import type { CompositionImagePlacement } from '../../shared/placement'
 import {
   INJECT_FIELD_PARENT_TYPE,
   INJECT_IS_EDITING,
@@ -31,8 +31,8 @@ const EditingBlokkliItem = defineAsyncComponent(
 )
 
 /**
- * A child of the composition: where its placement and its element come from,
- * for the paragraph type's component for compositions.
+ * A child of the composition: its key and its placement, for the paragraph
+ * type's component for compositions.
  */
 const CompositionChild = defineComponent({
   name: 'CompositionChild',
@@ -42,70 +42,34 @@ const CompositionChild = defineComponent({
       type: Object as PropType<CompositionImagePlacement | null>,
       default: null,
     },
-    as: { type: String as PropType<string | null>, default: null },
   },
   setup(props, { slots }) {
     provide(
       INJECT_COMPOSITION_CHILD,
-      computed(() => ({
-        key: props.childKey,
-        placement: props.placement,
-        as: props.as,
-      })),
+      computed(() => ({ key: props.childKey, placement: props.placement })),
     )
     return () => slots.default?.()
   },
 })
 
-/**
- * The props the render component declares. Values for any other prop would
- * fall through as attributes: `variant="primary"` in the markup, and
- * `onDark` taken for an event listener.
- */
-function getDeclaredProps(component: Component): Set<string> {
-  const props = (component as { props?: unknown }).props
-  if (Array.isArray(props)) return new Set(props as string[])
-  if (props && typeof props === 'object') return new Set(Object.keys(props))
-  return new Set()
+/** Declarations as a style object, the form Vue's `style` binding takes. */
+function toStyle(
+  style: CompositionStyle | undefined,
+): Record<string, string> | undefined {
+  return style ? Object.fromEntries(style) : undefined
 }
 
 /**
- * The values of a primitive's props that aren't classes: texts, urls,
- * booleans, and the enums' base value. Only those the component declares.
- */
-function getValues(
-  props: Record<string, unknown>,
-  primitive: CompositionPrimitive,
-  component: Component,
-): Record<string, unknown> {
-  const declared = getDeclaredProps(component)
-  const result: Record<string, unknown> = {}
-  for (const [key, prop] of Object.entries(primitive.props)) {
-    if (!declared.has(key)) continue
-    const value = props[key] ?? prop.default
-    if (prop.type === 'text' || prop.type === 'url') {
-      result[key] = typeof value === 'string' ? value : ''
-    } else if (prop.type === 'boolean') {
-      result[key] = value === true
-    } else if (prop.type === 'enum') {
-      result[key] = resolveBaseValue(value)
-    }
-  }
-  return result
-}
-
-/**
- * Renders the server's tree. It holds only what the server accepted; every
- * element gets the scope attribute, so that the composition's CSS reaches it.
+ * Renders a composition's tree, already checked again by the renderer. The
+ * CSS reaches it through the wrapper's scope: no attribute per element.
  */
 export default defineComponent({
   name: 'CompositionNodes',
   props: {
     nodes: {
-      type: Array as PropType<CompositionRenderNode[]>,
+      type: Array as PropType<CompositionNode[]>,
       required: true,
     },
-    scope: { type: String, required: true },
     /** The paragraphs of the composition's field. */
     children: {
       type: Array as PropType<FieldListItem[]>,
@@ -117,99 +81,77 @@ export default defineComponent({
     const parentType = inject(INJECT_FIELD_PARENT_TYPE, '')
 
     /**
-     * A child: its paragraph, without a box. The class, the scope and the key
-     * pass through `BlokkliItem` to the root of the paragraph's component,
-     * which is the element the markup placed. Without its paragraph, nothing.
+     * A placed paragraph, found by its key: no box around it. Its class, its
+     * id and its key pass through `BlokkliItem` to the root of the paragraph's
+     * component, the element the markup placed. Without its paragraph,
+     * nothing.
      */
-    function renderChild(
-      node: Extract<CompositionRenderNode, { kind: 'child' }>,
-      common: Record<string, unknown>,
-    ): VNodeChild {
+    function renderChild(node: CompositionChildNode): VNodeChild {
       const index = props.children.findIndex(
-        (child) => child.options?.[CHILD_KEY_OPTION] === node.id,
+        (child) => child.options?.[CHILD_KEY_OPTION] === node.key,
       )
       const item = props.children[index]
       if (!item || item.bundle !== node.bundle) return null
-      const attrs = { ...common, 'data-bkc-child': node.id }
-      return h(
-        CompositionChild,
-        {
-          childKey: node.id,
-          placement: node.placement ?? null,
-          as: node.as ?? null,
-        },
-        () =>
-          isEditing
-            ? h(EditingBlokkliItem, {
-                ...attrs,
-                key: item.uuid,
-                uuid: item.uuid,
-                bundle: item.bundle,
-                options: item.options,
-                props: item.props,
-                isEditing: true,
-                index,
-                parentType,
-                class: [node.class, 'bk-field-list-item'],
-                'data-bk-uuid': item.uuid,
-              })
-            : h(BlokkliItem, {
-                ...attrs,
-                key: item.uuid,
-                uuid: item.uuid,
-                bundle: item.bundle,
-                options: item.options,
-                props: item.props,
-                index,
-                parentType,
-                class: node.class,
-              }),
+      const placement = node.imageStyle
+        ? computePlacement(node.imageStyle, tokens.layout, tokens.breakpoints)
+        : null
+      const attrs = { id: node.id, 'data-bkc-child': node.key }
+      return h(CompositionChild, { childKey: node.key, placement }, () =>
+        isEditing
+          ? h(EditingBlokkliItem, {
+              ...attrs,
+              key: item.uuid,
+              uuid: item.uuid,
+              bundle: item.bundle,
+              options: item.options,
+              props: item.props,
+              isEditing: true,
+              index,
+              parentType,
+              class: [node.class, 'bk-field-list-item'],
+              'data-bk-uuid': item.uuid,
+            })
+          : h(BlokkliItem, {
+              ...attrs,
+              key: item.uuid,
+              uuid: item.uuid,
+              bundle: item.bundle,
+              options: item.options,
+              props: item.props,
+              index,
+              parentType,
+              class: node.class,
+            }),
       )
     }
 
-    function render(nodes: CompositionRenderNode[]): VNodeChild[] {
+    function render(nodes: CompositionNode[]): VNodeChild[] {
       return nodes.map((node) => {
-        if (node.kind === 'text') {
-          return node.text
-        }
-        const common: Record<string, unknown> = { [props.scope]: '' }
-        if (node.kind === 'child') {
-          return renderChild(node, common)
-        }
+        if (node.kind === 'text') return node.text
+        if (node.kind === 'child') return renderChild(node)
         if (node.kind === 'element') {
+          const attrs: Record<string, unknown> = { ...node.attrs }
+          // While editing, every panel can be reached: all of them open, and
+          // none closes another (an exclusive group shares a name).
+          if (isEditing && node.tag === 'details') {
+            attrs.open = ''
+            delete attrs.name
+          }
           const children = render(node.children)
           return h(
             node.tag,
-            { ...node.attrs, class: node.class, ...common },
+            {
+              ...attrs,
+              class: node.class,
+              id: node.id,
+              style: toStyle(node.style),
+            },
             children.length ? children : undefined,
           )
         }
-        const primitive = primitives[node.type]
-        const component = primitiveComponents[node.type]
-        if (!primitive || !component) {
-          return null
-        }
-        const classes = [
-          ...getNodeClasses(node.props, primitive, tokens),
-          node.class,
-        ]
-          .filter(Boolean)
-          .join(' ')
-        const slots = Object.fromEntries(
-          Object.entries(node.slots).map(([name, children]) => [
-            name,
-            () => render(children),
-          ]),
-        )
-        return h(
-          component,
-          {
-            ...getValues(node.props, primitive, component),
-            class: classes,
-            ...common,
-          },
-          slots,
-        )
+        // Primitives and mechanics: none is defined yet, so the renderer's
+        // check drops them before they get here.
+        return null
       })
     }
 

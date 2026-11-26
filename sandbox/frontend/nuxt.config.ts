@@ -60,6 +60,11 @@ const contentSecurityPolicy = {
   'style-src': devServer
     ? ["'self'", "'unsafe-inline'"]
     : ["'self'", "'nonce-{{nonce}}'", "'report-sample'"],
+  // Style attributes, which compositions render on the server (a value per
+  // element, `style="--i: 3"`). A browser ignores 'unsafe-inline' next to a
+  // nonce in style-src, so it's a directive of its own. An attribute only
+  // styles its own element: it has no selectors to read the page with.
+  'style-src-attr': ["'unsafe-inline'"],
   'img-src': ["'self'", 'blob:', 'https://i.ytimg.com'],
   'font-src': ["'self'"],
   'connect-src': ["'self'"],

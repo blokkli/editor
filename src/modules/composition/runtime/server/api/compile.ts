@@ -3,10 +3,11 @@ import { useRuntimeConfig } from '#imports'
 import { validateAuthToken } from '#blokkli/server/helpers/authToken'
 import { compositionChildren } from '#blokkli-build/composition-children'
 import { tokens } from '#blokkli-build/composition-definitions'
-import { reservedIds } from '#blokkli-build/composition-server'
+import { reservedIds } from '#blokkli-build/composition-config'
 import { compileComposition } from '../compiler'
 import { signComposition } from '../compiler/sign'
 import type { CompilerContext } from '../compiler/types'
+import type { CompositionCompileResponse } from '../../shared/format'
 
 /** What the compiler knows of the project: the same for every request. */
 const context: CompilerContext = {
@@ -30,36 +31,40 @@ const context: CompilerContext = {
  * the source holds, what it signs is safe to render: what the compiler doesn't
  * allow is refused, with the line.
  */
-export default defineEventHandler(async (event) => {
-  const body = await readBody<{ authToken?: unknown; source?: unknown }>(event)
-  const config = useRuntimeConfig()
-
-  if (
-    !validateAuthToken(
-      body?.authToken,
-      config.blokkli?.authSecret || '',
-      'composition',
+export default defineEventHandler(
+  async (event): Promise<CompositionCompileResponse> => {
+    const body = await readBody<{ authToken?: unknown; source?: unknown }>(
+      event,
     )
-  ) {
-    throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
-  }
-  if (typeof body.source !== 'string') {
-    throw createError({ statusCode: 400, statusMessage: 'source is missing' })
-  }
-  const privateKey = config.blokkli?.composition?.privateKey
-  if (!privateKey) {
-    throw createError({
-      statusCode: 503,
-      statusMessage: 'No key to sign compositions is configured.',
-    })
-  }
+    const config = useRuntimeConfig()
 
-  const result = compileComposition(body.source, context)
-  if (!result.success) return result
-  return {
-    success: true as const,
-    value: signComposition(JSON.stringify(result.compiled), privateKey),
-    children: result.children,
-    warnings: result.warnings,
-  }
-})
+    if (
+      !validateAuthToken(
+        body?.authToken,
+        config.blokkli?.authSecret || '',
+        'composition',
+      )
+    ) {
+      throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
+    }
+    if (typeof body.source !== 'string') {
+      throw createError({ statusCode: 400, statusMessage: 'source is missing' })
+    }
+    const privateKey = config.blokkli?.composition?.privateKey
+    if (!privateKey) {
+      throw createError({
+        statusCode: 503,
+        statusMessage: 'No key to sign compositions is configured.',
+      })
+    }
+
+    const result = compileComposition(body.source, context)
+    if (!result.success) return result
+    return {
+      success: true,
+      value: signComposition(JSON.stringify(result.compiled), privateKey),
+      children: result.children,
+      warnings: result.warnings,
+    }
+  },
+)

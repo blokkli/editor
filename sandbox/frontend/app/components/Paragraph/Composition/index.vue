@@ -1,8 +1,8 @@
 <template>
   <div :class="[spacing, { 'container-wide': hasContainer }]">
     <CompositionRenderer
-      v-if="hasSource"
-      :document="options.document"
+      v-if="hasValue"
+      :value="options.document"
       :children="paragraphs"
       field-name="field_paragraphs"
     />
@@ -21,9 +21,10 @@
 import type { ParagraphCompositionFragment } from '#graphql-operations'
 import { CompositionRenderer } from '#blokkli/composition/components'
 
-// A bespoke section: markup with the primitives of blokkli/composition and
-// HTML elements, and its CSS, in a block option that the server compiles and
-// checks before it renders. The paragraphs it places (images) are in
+// A bespoke section: markup with HTML elements, the primitives and mechanics
+// of blokkli/composition and the paragraphs it places, and its CSS. The block
+// option holds what Nuxt's server compiled and signed; the renderer verifies
+// the signature. The paragraphs it places (images, links) are in
 // field_paragraphs; the markup places each by its key.
 defineProps<ParagraphCompositionFragment>()
 
@@ -33,7 +34,7 @@ const block = defineBlokkli({
     document: {
       type: 'json',
       label: { en: 'Composition', de: 'Komposition', fr: 'Composition' },
-      default: '{"version":2,"source":""}',
+      default: '{}',
       dataType: 'composition',
     },
   },
@@ -52,5 +53,5 @@ const isEditing = import.meta.blokkliEditing
 const spacing = useBlockSpacing(block)
 const hasContainer = useHasContainer(block)
 
-const hasSource = computed(() => !!options.value.document?.source?.trim())
+const hasValue = computed(() => !!options.value.document?.compiled)
 </script>

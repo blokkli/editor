@@ -33,6 +33,10 @@ working_dir:
 #   NUXT_BLOKKLI_COMPOSITION_PRIVATE_KEY
 #                                   signs compiled compositions (Nuxt; make a
 #                                   pair with `bun run composition:keys`)
+#   NUXT_PUBLIC_BLOKKLI_COMPOSITION_PUBLIC_KEYS
+#                                   the public half, as a JSON list: the
+#                                   renderer verifies with it (not secret, but
+#                                   one per environment)
 #   NUXT_BLOKKLI_AGENT_API_KEY      the agent's LLM key (optional: mock provider)
 #   DRUPAL_HASH_SALT                required when hosted (IS_DDEV_HOSTED=true)
 #   NUXT_SANDBOX_LOGIN_SECRET       signs sandbox logins (Drupal and the control

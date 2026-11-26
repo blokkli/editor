@@ -1,40 +1,18 @@
 import postcss from 'postcss'
 import type { AtRule, ChildNode, Container, Declaration, Rule } from 'postcss'
 import selectorParser from 'postcss-selector-parser'
+import { ALLOWED_AT_RULES, FORBIDDEN_SELECTORS } from '../../shared/markup'
 import {
-  ALLOWED_AT_RULES,
-  FORBIDDEN_FUNCTIONS,
-  FORBIDDEN_SELECTORS,
-  REFUSED_PROPERTIES,
-} from '../../shared/markup'
+  FORBIDDEN_FUNCTION,
+  SCOPE_ATTRIBUTE,
+  checkDeclaration,
+  normalizeValue,
+} from '../../shared/css'
 import type { CompositionCssNode, CompositionStyle } from '../../shared/format'
 import type { CompositionTokenGroup } from '../../types'
 import type { StyleBlock } from './parse'
 import type { Messages, SourcePosition } from './types'
 import { rawValueWarning } from './warnings'
-
-/** The attribute on the composition's wrapper that every selector starts with. */
-export const SCOPE_ATTRIBUTE = 'data-bkc'
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-/**
- * A forbidden function, after a vendor prefix (`-moz-element(` is
- * `element(`). Longer names first, so that `image-set` isn't read as `image`.
- */
-const FORBIDDEN_FUNCTION = new RegExp(
-  `(?:^|[^a-z0-9_-])(?:-[a-z]+-)?(${[...FORBIDDEN_FUNCTIONS]
-    .sort((a, b) => b.length - a.length)
-    .map(escapeRegExp)
-    .join('|')})\\(`,
-  'i',
-)
-
-/** What `content` takes: no text, which couldn't be edited or translated. */
-const CONTENT_VALUE =
-  /^(?:""|''|none|normal|counter\(\s*[a-z_][\w-]*\s*(?:,\s*[a-z][\w-]*\s*)?\))$/i
 
 /** Properties whose dashed names (`--menu`) are global on the page. */
 const DASHED_NAME_PROPERTIES = new Set([
@@ -56,14 +34,6 @@ const COUNTER_PROPERTIES = new Set([
 
 const KEYFRAME_SELECTOR = /^(?:from|to|\d+(?:\.\d+)?%)$/i
 
-/** Without comments, whitespace collapsed: what's stored. */
-export function normalizeValue(value: string): string {
-  return value
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
 /** Where a place in a `<style>` block is in the source. */
 function positionIn(
   start: SourcePosition,
@@ -75,33 +45,6 @@ function positionIn(
     line: start.line + line - 1,
     column: line === 1 ? start.column + column - 1 : column,
   }
-}
-
-/**
- * Why a declaration is refused, or null. For the `<style>` blocks and the
- * `style` attributes alike.
- */
-export function checkDeclaration(prop: string, value: string): string | null {
-  if (prop.includes('\\') || value.includes('\\')) {
-    return `${prop}: no escapes.`
-  }
-  const name = prop.toLowerCase()
-  if (REFUSED_PROPERTIES.includes(name)) {
-    return name.startsWith('view-transition')
-      ? `${prop} isn't allowed: two copies of a composition on a page would give two elements one name, and the page's transition would be skipped.`
-      : `${prop} isn't allowed.`
-  }
-  const normalized = normalizeValue(value)
-  if (name === 'content' && !CONTENT_VALUE.test(normalized)) {
-    return 'content may only be "", none, normal or counter(name). Text belongs in the markup, where it can be edited and translated.'
-  }
-  const fn = FORBIDDEN_FUNCTION.exec(normalized)?.[1]?.toLowerCase()
-  if (fn) {
-    return fn === 'url' || fn.startsWith('image') || fn === 'cross-fade'
-      ? `${prop}: ${fn}() isn't allowed. Images are image paragraphs.`
-      : `${prop}: ${fn}() isn't allowed.`
-  }
-  return null
 }
 
 /**

@@ -116,3 +116,23 @@ export type CompositionMessage = {
   line?: number
   column?: number
 }
+
+/** Where Nuxt's server compiles, checks and signs a source. */
+export const COMPOSITION_COMPILE_ROUTE = '/api/blokkli/composition/compile'
+
+/**
+ * The compile route's answer: the signed value with the placed paragraphs'
+ * values, or the errors with their lines.
+ */
+export type CompositionCompileResponse =
+  | {
+      success: true
+      value: StoredComposition
+      children: CompositionChildValues[]
+      warnings: CompositionMessage[]
+    }
+  | {
+      success: false
+      errors: CompositionMessage[]
+      warnings: CompositionMessage[]
+    }

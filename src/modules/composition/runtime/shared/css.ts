@@ -1,0 +1,65 @@
+// What the compiler refuses in a declaration, and the renderer again: one
+// check for both. No imports outside this folder.
+
+import { FORBIDDEN_FUNCTIONS, REFUSED_PROPERTIES } from './markup'
+
+/** The attribute on the composition's wrapper that every selector starts with. */
+export const SCOPE_ATTRIBUTE = 'data-bkc'
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+/**
+ * A forbidden function, after a vendor prefix (`-moz-element(` is
+ * `element(`). Longer names first, so that `image-set` isn't read as `image`.
+ */
+export const FORBIDDEN_FUNCTION = new RegExp(
+  `(?:^|[^a-z0-9_-])(?:-[a-z]+-)?(${[...FORBIDDEN_FUNCTIONS]
+    .sort((a, b) => b.length - a.length)
+    .map(escapeRegExp)
+    .join('|')})\\(`,
+  'i',
+)
+
+/** What `content` takes: no text, which couldn't be edited or translated. */
+export const CONTENT_VALUE =
+  /^(?:""|''|none|normal|counter\(\s*[a-z_][\w-]*\s*(?:,\s*[a-z][\w-]*\s*)?\))$/i
+
+/** A property's name: a custom property, or a plain or prefixed one. */
+export const PROPERTY_NAME = /^(?:--[\w-]+|-?[a-z][a-z0-9-]*)$/i
+
+/** Without comments, whitespace collapsed: what's stored. */
+export function normalizeValue(value: string): string {
+  return value
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/**
+ * Why a declaration is refused, or null. For the `<style>` blocks and the
+ * `style` attributes alike.
+ */
+export function checkDeclaration(prop: string, value: string): string | null {
+  if (prop.includes('\\') || value.includes('\\')) {
+    return `${prop}: no escapes.`
+  }
+  const name = prop.toLowerCase()
+  if (REFUSED_PROPERTIES.includes(name)) {
+    return name.startsWith('view-transition')
+      ? `${prop} isn't allowed: two copies of a composition on a page would give two elements one name, and the page's transition would be skipped.`
+      : `${prop} isn't allowed.`
+  }
+  const normalized = normalizeValue(value)
+  if (name === 'content' && !CONTENT_VALUE.test(normalized)) {
+    return 'content may only be "", none, normal or counter(name). Text belongs in the markup, where it can be edited and translated.'
+  }
+  const fn = FORBIDDEN_FUNCTION.exec(normalized)?.[1]?.toLowerCase()
+  if (fn) {
+    return fn === 'url' || fn.startsWith('image') || fn === 'cross-fade'
+      ? `${prop}: ${fn}() isn't allowed. Images are image paragraphs.`
+      : `${prop}: ${fn}() isn't allowed.`
+  }
+  return null
+}

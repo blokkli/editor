@@ -1,0 +1,363 @@
+// The renderer's second check of a verified composition: what doesn't pass is
+// dropped, so a hole in the compiler, which signs any source, or a leaked key
+// can't put a script or an event handler on a page. And the CSS, written from
+// its rules. No imports outside this folder (types aside).
+
+import type { CompositionComponentDefinition } from '../types'
+import {
+  ALLOWED_AT_RULES,
+  ALLOWED_ELEMENTS,
+  CLASS_PATTERN,
+  FRAGMENT_PATTERN,
+  GLOBAL_ATTRIBUTES,
+  ID_PATTERN,
+  isReservedId,
+} from './markup'
+import {
+  FORBIDDEN_FUNCTION,
+  PROPERTY_NAME,
+  SCOPE_ATTRIBUTE,
+  checkDeclaration,
+} from './css'
+import type {
+  CompositionCssNode,
+  CompositionImageStyle,
+  CompositionNode,
+  CompositionStyle,
+} from './format'
+
+/** What the renderer checks against: the current definitions. */
+export type CheckContext = {
+  /** The bundles of the paragraph types a composition places. */
+  bundles: string[]
+  /** The components, by tag. */
+  components: Record<string, CompositionComponentDefinition>
+  breakpoints: string[]
+  reservedIds: string[]
+}
+
+/**
+ * What a hole found later lets through: dropped from the CSS when it's
+ * written, so a composition loses a declaration, not its whole look ("Nothing
+ * stored goes blank"). Empty so far.
+ */
+export const CSS_DENYLIST: { properties: string[]; values: RegExp[] } = {
+  properties: [],
+  values: [],
+}
+
+/** Properties of scroll-driven animations, left out while editing. */
+const TIMELINE_PROPERTY =
+  /^(?:animation-timeline|animation-range(?:-start|-end)?|view-timeline(?:-.+)?|scroll-timeline(?:-.+)?|timeline-scope)$/
+
+const SHARE = /^(?:\d+(?:\.\d+)?%|\d+(?:\.\d+)?(?:px|rem))$/
+const RATIO = /^\d+(?:\.\d+)?\/\d+(?:\.\d+)?$/
+const KEYFRAME_SELECTOR = /^(?:from|to|\d+(?:\.\d+)?%)$/i
+
+function isString(value: unknown): value is string {
+  return typeof value === 'string'
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value)
+}
+
+function checkClass(value: unknown): string | undefined {
+  if (!isString(value)) return undefined
+  const classes = value.split(/\s+/).filter((c) => CLASS_PATTERN.test(c))
+  return classes.length ? classes.join(' ') : undefined
+}
+
+function checkId(value: unknown, ctx: CheckContext): string | undefined {
+  return isString(value) &&
+    ID_PATTERN.test(value) &&
+    !isReservedId(value, ctx.reservedIds)
+    ? value
+    : undefined
+}
+
+/** A declaration of the CSS or of a `style` attribute: only what passes. */
+function checkPair(prop: unknown, value: unknown): [string, string] | null {
+  if (!isString(prop) || !isString(value)) return null
+  if (!PROPERTY_NAME.test(prop) || /[;{}]/.test(value)) return null
+  if (checkDeclaration(prop, value)) return null
+  if (CSS_DENYLIST.properties.includes(prop.toLowerCase())) return null
+  if (CSS_DENYLIST.values.some((pattern) => pattern.test(value))) return null
+  return [prop, value]
+}
+
+function checkStyle(value: unknown): CompositionStyle | undefined {
+  if (!Array.isArray(value)) return undefined
+  const pairs = value
+    .map((pair) => (Array.isArray(pair) ? checkPair(pair[0], pair[1]) : null))
+    .filter((pair): pair is [string, string] => !!pair)
+  return pairs.length ? pairs : undefined
+}
+
+function checkImageStyle(
+  value: unknown,
+  ctx: CheckContext,
+): CompositionImageStyle | undefined {
+  if (!isRecord(value)) return undefined
+  const result: CompositionImageStyle = {}
+  if (isString(value.width) && SHARE.test(value.width)) {
+    result.width = value.width
+  } else if (isRecord(value.width)) {
+    const widths: Record<string, string> = {}
+    for (const [breakpoint, width] of Object.entries(value.width)) {
+      if (
+        (breakpoint === 'base' || ctx.breakpoints.includes(breakpoint)) &&
+        isString(width) &&
+        SHARE.test(width)
+      ) {
+        widths[breakpoint] = width
+      }
+    }
+    result.width = widths
+  }
+  if (isString(value.ratio) && RATIO.test(value.ratio)) {
+    result.ratio = value.ratio
+  }
+  if (typeof value.priority === 'boolean') result.priority = value.priority
+  return result
+}
+
+function checkProps(
+  value: unknown,
+  definition: CompositionComponentDefinition,
+): Record<string, string | number | boolean> {
+  const result: Record<string, string | number | boolean> = {}
+  if (!isRecord(value)) return result
+  for (const [name, prop] of Object.entries(definition.props)) {
+    const v = value[name]
+    if (v === undefined) continue
+    if (
+      (prop.type === 'string' && isString(v)) ||
+      (prop.type === 'time' &&
+        isString(v) &&
+        /^(?:\d+(?:\.\d+)?|\.\d+)(?:ms|s)$/.test(v)) ||
+      (prop.type === 'enum' && isString(v) && prop.values.includes(v)) ||
+      (prop.type === 'boolean' && typeof v === 'boolean') ||
+      (prop.type === 'number' && typeof v === 'number' && Number.isFinite(v))
+    ) {
+      result[name] = v
+    }
+  }
+  return result
+}
+
+function checkNode(node: unknown, ctx: CheckContext): CompositionNode | null {
+  if (!isRecord(node)) return null
+  switch (node.kind) {
+    case 'text':
+      return isString(node.text) ? { kind: 'text', text: node.text } : null
+    case 'element': {
+      const tag = node.tag
+      if (!isString(tag) || !Object.hasOwn(ALLOWED_ELEMENTS, tag)) return null
+      const allowed = new Set([...GLOBAL_ATTRIBUTES, ...ALLOWED_ELEMENTS[tag]!])
+      const attrs: Record<string, string> = {}
+      if (isRecord(node.attrs)) {
+        for (const [name, value] of Object.entries(node.attrs)) {
+          if (!allowed.has(name) || !isString(value)) continue
+          if (name === 'href' && !FRAGMENT_PATTERN.test(value)) continue
+          attrs[name] = value
+        }
+      }
+      const result: CompositionNode = {
+        kind: 'element',
+        tag,
+        children: checkTree(node.children, ctx),
+      }
+      if (Object.keys(attrs).length) result.attrs = attrs
+      const className = checkClass(node.class)
+      if (className) result.class = className
+      const id = checkId(node.id, ctx)
+      if (id) result.id = id
+      const style = checkStyle(node.style)
+      if (style) result.style = style
+      return result
+    }
+    case 'child': {
+      if (
+        !isString(node.key) ||
+        !ID_PATTERN.test(node.key) ||
+        !isString(node.bundle) ||
+        !ctx.bundles.includes(node.bundle)
+      ) {
+        return null
+      }
+      const result: CompositionNode = {
+        kind: 'child',
+        key: node.key,
+        bundle: node.bundle,
+      }
+      const className = checkClass(node.class)
+      if (className) result.class = className
+      const id = checkId(node.id, ctx)
+      if (id) result.id = id
+      const imageStyle = checkImageStyle(node.imageStyle, ctx)
+      if (imageStyle) result.imageStyle = imageStyle
+      return result
+    }
+    case 'component': {
+      const definition = isString(node.name)
+        ? ctx.components[node.name]
+        : undefined
+      if (!definition || !isString(node.name)) return null
+      const slots: Record<string, CompositionNode[]> = {}
+      if (isRecord(node.slots)) {
+        for (const [name, nodes] of Object.entries(node.slots)) {
+          if (definition.slots?.[name]) slots[name] = checkTree(nodes, ctx)
+        }
+      }
+      const result: CompositionNode = {
+        kind: 'component',
+        name: node.name,
+        props: checkProps(node.props, definition),
+        slots,
+      }
+      const className = checkClass(node.class)
+      if (className) result.class = className
+      const id = checkId(node.id, ctx)
+      if (id) result.id = id
+      const style = checkStyle(node.style)
+      if (style) result.style = style
+      return result
+    }
+  }
+  return null
+}
+
+/**
+ * The tree, checked again with the compiler's lists and the current
+ * definitions: anything else is dropped.
+ */
+export function checkTree(
+  nodes: unknown,
+  ctx: CheckContext,
+): CompositionNode[] {
+  if (!Array.isArray(nodes)) return []
+  return nodes
+    .map((node) => checkNode(node, ctx))
+    .filter((node): node is CompositionNode => !!node)
+}
+
+/**
+ * A selector list's top-level parts: commas inside `()`, `[]` and strings
+ * don't split it.
+ */
+function splitSelectors(selector: string): string[] {
+  const parts: string[] = []
+  let depth = 0
+  let quote: string | null = null
+  let start = 0
+  for (let i = 0; i < selector.length; i++) {
+    const c = selector[i]!
+    if (quote) {
+      if (c === quote) quote = null
+    } else if (c === '"' || c === "'") {
+      quote = c
+    } else if (c === '(' || c === '[') {
+      depth++
+    } else if (c === ')' || c === ']') {
+      depth--
+    } else if (c === ',' && depth === 0) {
+      parts.push(selector.slice(start, i))
+      start = i + 1
+    }
+  }
+  parts.push(selector.slice(start))
+  return parts.map((part) => part.trim())
+}
+
+/**
+ * Whether a selector stays inside the composition: every part starts with the
+ * scope attribute and a space, and goes on with a compound, not a combinator.
+ */
+function isScopedSelector(selector: string, scope: string): boolean {
+  if (/[\\{};]/.test(selector)) return false
+  const prefix = `[${SCOPE_ATTRIBUTE}="${scope}"] `
+  return splitSelectors(selector).every(
+    (part) =>
+      part.startsWith(prefix) && /^[^\s>+~,]/.test(part.slice(prefix.length)),
+  )
+}
+
+function checkParams(params: unknown): params is string {
+  return (
+    isString(params) &&
+    !/[\\{};]/.test(params) &&
+    !FORBIDDEN_FUNCTION.test(params)
+  )
+}
+
+/** The CSS rules, checked again: a rule or at-rule that doesn't pass goes. */
+export function checkCss(
+  nodes: unknown,
+  scope: string,
+  inKeyframes = false,
+): CompositionCssNode[] {
+  if (!Array.isArray(nodes)) return []
+  const result: CompositionCssNode[] = []
+  for (const node of nodes) {
+    if (!isRecord(node)) continue
+    if (node.type === 'rule') {
+      if (!isString(node.selector)) continue
+      const valid = inKeyframes
+        ? node.selector
+            .split(',')
+            .every((s) => KEYFRAME_SELECTOR.test(s.trim()))
+        : isScopedSelector(node.selector, scope)
+      if (!valid) continue
+      const declarations = Array.isArray(node.declarations)
+        ? node.declarations
+            .map((pair) =>
+              Array.isArray(pair) ? checkPair(pair[0], pair[1]) : null,
+            )
+            .filter((pair): pair is [string, string] => !!pair)
+        : []
+      result.push({ type: 'rule', selector: node.selector, declarations })
+    } else if (node.type === 'at' && !inKeyframes) {
+      if (
+        !isString(node.name) ||
+        !ALLOWED_AT_RULES.includes(node.name) ||
+        !checkParams(node.params)
+      ) {
+        continue
+      }
+      const keyframes = node.name === 'keyframes'
+      if (keyframes && !/^-?[a-z_][\w-]*$/i.test(node.params)) continue
+      result.push({
+        type: 'at',
+        name: node.name,
+        params: node.params,
+        children: checkCss(node.children, scope, keyframes),
+      })
+    }
+  }
+  return result
+}
+
+/**
+ * The CSS text of checked rules. While editing, scroll-driven animations are
+ * left out: the editor moves the page with transforms, not by scrolling, so a
+ * view() timeline would never run, and what it reveals would stay hidden. An
+ * animation without its timeline ends at once, at its end state.
+ */
+export function writeCss(
+  nodes: CompositionCssNode[],
+  options: { editing?: boolean } = {},
+): string {
+  return nodes
+    .map((node) => {
+      if (node.type === 'at') {
+        return `@${node.name} ${node.params} { ${writeCss(node.children, options)} }`
+      }
+      const declarations = node.declarations
+        .filter(([prop]) => !options.editing || !TIMELINE_PROPERTY.test(prop))
+        .map(([prop, value]) => `${prop}: ${value};`)
+        .join(' ')
+      return `${node.selector} { ${declarations} }`
+    })
+    .join('\n')
+}

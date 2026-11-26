@@ -1,36 +1,29 @@
 <template>
-  <div
-    v-if="compiled"
-    ref="root"
-    class="bk-composition"
-    :class="tokens.rootClass"
-    v-bind="{ [compiled.scope]: '' }"
-  >
-    <CompositionNodes
-      :nodes="compiled.tree"
-      :scope="compiled.scope"
-      :children="childList"
-    />
+  <CompositionNotice v-if="isEditing && notice" :reason="notice" />
+  <div v-if="rendered" ref="root" :data-bkc="rendered.scope">
+    <CompositionNodes :nodes="rendered.tree" :children="childList" />
   </div>
 </template>
 
 <script setup lang="ts">
 import {
   computed,
+  defineAsyncComponent,
   inject,
   onBeforeUnmount,
   provide,
+  useAsyncData,
   useBlokkli,
   useHead,
-  useId,
+  useRuntimeConfig,
   useTemplateRef,
   watch,
 } from '#imports'
-import type { CompositionDocument } from '../../types'
 import type { FieldListItem } from '#blokkli/types'
 import type { FieldListItemTyped } from '#blokkli-build/generated-types'
-import { parseDocument } from '../../helpers'
 import { tokens } from '#blokkli-build/composition-definitions'
+import { compositionChildren } from '#blokkli-build/composition-children'
+import { reservedIds } from '#blokkli-build/composition-config'
 import {
   INJECT_EDIT_CONTEXT,
   INJECT_ENTITY_CONTEXT,
@@ -43,22 +36,42 @@ import {
   INJECT_MUTATED_FIELDS_MAP,
   INJECT_NESTING_LEVEL,
 } from '#blokkli/helpers/injections'
-import { useCompiledComposition } from '../../composables/useCompiledComposition'
+import { getTokenProperties } from '../../helpers'
+import { asStoredComposition, verifyComposition } from '../../shared/verify'
+import type { CompositionPublicKey, VerifyOutcome } from '../../shared/verify'
+import { readCompiled } from '../../shared/convert'
+import { checkCss, checkTree, writeCss } from '../../shared/check'
+import type { CheckContext } from '../../shared/check'
+import { moduleCss } from '../../shared/styles'
 import CompositionNodes from '../CompositionNodes'
 
+// Only while editing: it brings the editor's icon and texts.
+const CompositionNotice = defineAsyncComponent(
+  () => import('../CompositionNotice/index.vue'),
+)
+
 const props = defineProps<{
-  document: CompositionDocument | string | null | undefined
+  /** The stored value: the compiled composition and its signature. */
+  value: unknown
   /** The paragraphs the composition places: its field's list. */
   children?: Array<FieldListItem | null | undefined> | null
   /** The field that holds them. */
   fieldName?: string
 }>()
 
-const id = useId()
-const root = useTemplateRef('root')
-const source = computed(() => parseDocument(props.document).source)
-const compiled = useCompiledComposition(source, 'bk-composition:' + id)
+/** The module's own rules, the same on every page. */
+const MODULE_CSS = moduleCss(getTokenProperties(tokens))
 
+/** What the renderer checks against: the current definitions. */
+const CHECK_CONTEXT: CheckContext = {
+  bundles: Object.keys(compositionChildren),
+  // No primitive or mechanic is defined yet.
+  components: {},
+  breakpoints: Object.keys(tokens.breakpoints),
+  reservedIds,
+}
+
+const root = useTemplateRef('root')
 const entity = inject(INJECT_ENTITY_CONTEXT, null)
 const isEditing = inject(INJECT_IS_EDITING, false)
 const isPreview = inject(INJECT_IS_PREVIEW, null)
@@ -67,6 +80,72 @@ const editContext = inject(INJECT_EDIT_CONTEXT, null)
 const nestingLevel = inject(INJECT_NESTING_LEVEL, 0)
 const fieldKey =
   entity && props.fieldName ? entity.uuid + ':' + props.fieldName : ''
+
+const config = useRuntimeConfig().public.blokkli?.composition as
+  | { publicKeys?: CompositionPublicKey[]; revokedKeys?: string[] }
+  | undefined
+const publicKeys = config?.publicKeys ?? []
+const revokedKeys = config?.revokedKeys ?? []
+
+const stored = computed(() => {
+  if (typeof props.value !== 'string') return asStoredComposition(props.value)
+  try {
+    return asStoredComposition(JSON.parse(props.value))
+  } catch {
+    return null
+  }
+})
+
+// The signature is verified without a request: on the server, whose answer
+// the payload carries to the browser, or in the browser (the SPA, the editor).
+// Only the outcome is in the payload, not the composition again.
+const { data: outcome } = useAsyncData<VerifyOutcome | null>(
+  () => 'bkc:' + (stored.value?.signature ?? ''),
+  async () => {
+    if (!stored.value) return null
+    const result = await verifyComposition(
+      stored.value,
+      publicKeys,
+      revokedKeys,
+    )
+    if (import.meta.client && result === 'unsupported') warnUnsupported()
+    return result
+  },
+)
+
+const compiled = computed(() =>
+  stored.value ? readCompiled(stored.value.compiled) : null,
+)
+
+/** What renders: the checked tree, and the CSS unless the key was revoked. */
+const rendered = computed(() => {
+  const value = compiled.value
+  if (
+    !value ||
+    value === 'newer' ||
+    (outcome.value !== 'verified' && outcome.value !== 'revoked')
+  ) {
+    return null
+  }
+  return {
+    scope: value.scope,
+    tree: checkTree(value.tree, CHECK_CONTEXT),
+    css:
+      outcome.value === 'verified'
+        ? writeCss(checkCss(value.css, value.scope), { editing: isEditing })
+        : '',
+  }
+})
+
+/** Why it isn't shown (or shown without its CSS), for the editor's notice. */
+const notice = computed(() => {
+  if (!stored.value || !outcome.value) return null
+  if (outcome.value === 'unsupported') return 'unsupported'
+  if (outcome.value === 'invalid' || !compiled.value) return 'invalid'
+  if (compiled.value === 'newer') return 'newer'
+  if (outcome.value === 'revoked') return 'revoked'
+  return null
+})
 
 // While editing and in the preview, the field's blocks as the edit state has
 // them; else the visible ones.
@@ -140,12 +219,40 @@ if (isEditing && entity && props.fieldName) {
   })
 }
 
-// The CSS comes from the server, checked and scoped.
+// The page's nonce, for the <style> elements made in the browser: under a
+// strict Content-Security-Policy they need it. On the server, nuxt-security
+// adds it to every <style> itself.
+const nonce = import.meta.client
+  ? document.querySelector<HTMLElement>('[nonce]')?.nonce || undefined
+  : undefined
+
+// One element per scope: copies of a composition share their CSS.
 useHead({
-  style: computed(() =>
-    compiled.value?.css
-      ? [{ key: 'bk-composition-' + id, textContent: compiled.value.css }]
-      : [],
-  ),
+  style: computed(() => {
+    const styles: { key: string; textContent: string; nonce?: string }[] = [
+      { key: 'bkc', textContent: MODULE_CSS, ...(nonce ? { nonce } : {}) },
+    ]
+    if (rendered.value?.css) {
+      styles.push({
+        key: 'bkc-' + rendered.value.scope,
+        textContent: rendered.value.css,
+        ...(nonce ? { nonce } : {}),
+      })
+    }
+    return styles
+  }),
 })
+</script>
+
+<script lang="ts">
+let warned = false
+
+/** Once per page: on an http origin, the browser can't verify signatures. */
+function warnUnsupported() {
+  if (warned) return
+  warned = true
+  console.warn(
+    'blökkli: compositions are not shown, because this browser has no crypto.subtle to verify their signatures. It only has it on https (or localhost).',
+  )
+}
 </script>

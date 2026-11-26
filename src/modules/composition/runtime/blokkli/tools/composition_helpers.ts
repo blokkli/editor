@@ -19,9 +19,17 @@ import {
   primitiveIdToTag,
   propToAttribute,
 } from '../../helpers/markup'
-import { compileOnServer } from '../../composables/useCompiledComposition'
 import type { CompiledComposition, CompositionDocument } from '../../types'
 import type { UpdateCompositionEvent } from '../../helpers/adapterTypes'
+
+// The POC's call of the compile route, which phase 4 replaces: the route now
+// takes a token for compositions and answers with a signed value.
+function compileOnServer(source: string) {
+  return $fetch<CompiledComposition>('/api/blokkli/composition/compile', {
+    method: 'POST',
+    body: { source },
+  })
+}
 
 /**
  * The first bundle of the given ones with a composition option.

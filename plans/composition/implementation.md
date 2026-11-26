@@ -213,6 +213,22 @@ its line ("Friction for the agent").
 
 ## 3. Renderer
 
+Done on 2026-11-26. The shared code is `runtime/shared/` (`verify.ts`,
+`convert.ts`, `check.ts`, `placement.ts`, `styles.ts`, and `css.ts` with the
+declaration check the compiler now imports). Decided with the user that day:
+
+- three sandbox pieces of phase 6 came here, where the renderer needs them: the
+  image component covers its root with the crop's width and height, the Title
+  and Text components for compositions are gone (no `as`), and the CSP has
+  `style-src-attr 'unsafe-inline'`;
+- the module's own rules are written at runtime from the tokens, one `useHead`
+  style per page, not by a build template (it would have to evaluate `tokens.ts`
+  with jiti);
+- the template with the app's ids is `composition-config`, for both contexts.
+
+The POC tools keep their own `compileOnServer` until phase 4 (they still get a
+401).
+
 Rewrites `CompositionRenderer`, `CompositionNodes` and `useCompiledComposition`
 ("Rendering", "The renderer checks the tree again").
 
@@ -416,9 +432,8 @@ minimal").
     then `ddev restart`;
   - the list of secrets in `.ddev/config.yaml`;
   - E2E sandboxes sign with the environment's key too.
-- **CSP:** `style-src-attr 'unsafe-inline'` in `nuxt.config.ts` ("Requirement: a
-  project's CSP allows style attributes"). The XSS validator stays off for the
-  compile route.
+- **CSP:** `style-src-attr 'unsafe-inline'` in `nuxt.config.ts` (done in phase
+  3). The XSS validator stays off for the compile route.
 - **Tokens** (`blokkli/composition/tokens.ts`):
   - the names the guide uses (`--space-*`, `--text-*` with `--line-height`,
     `--font-weight` and `--letter-spacing`);
@@ -427,11 +442,10 @@ minimal").
 - **The guide's site part:** `blokkli/composition/site.md`, from
   `model-test/guide.md`.
 - **Components for compositions:**
-  - **Image:** always covers its root, at the focal point, with the crop's
-    `width` and `height` ("`ratio` only chooses the image").
+  - **Image:** done in phase 3.
   - **Link:** new. It renders a single `<a>` with the class; the label is
     `field_title`, edited inline.
-  - **Removed:** `Title/Composition.vue` and `Text/Composition.vue`.
+  - **Removed:** `Title/Composition.vue` and `Text/Composition.vue` (phase 3).
 - **Drupal:**
   - the composition's `field_paragraphs` allows `image` and `link`, not `title`
     or `text`;

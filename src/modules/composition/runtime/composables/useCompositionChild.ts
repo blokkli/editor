@@ -1,14 +1,15 @@
 import { computed, inject } from '#imports'
 import type { ComputedRef, InjectionKey } from 'vue'
-import type { CompositionImagePlacement } from '../types'
+import type { CompositionImagePlacement } from '../shared/placement'
 
 export type CompositionChildContext = {
-  /** The child's key: its id in the composition's markup. */
+  /** The child's key in the composition's markup. */
   key: string
-  /** How its image is shown, if the markup says (`:image-style`). */
+  /**
+   * How its image is shown: its sizes from the composition's markup
+   * (`:image-style`) and the site's layout. Null without one.
+   */
   placement: CompositionImagePlacement | null
-  /** The element it renders as, if the markup says (`as="h2"`). */
-  as: string | null
 }
 
 export const INJECT_COMPOSITION_CHILD = Symbol(
@@ -20,7 +21,7 @@ export const INJECT_COMPOSITION_CHILD = Symbol(
  * placed it. The image's placement turns into the site's image style.
  *
  * The component's root is the element the markup placed: the composition's
- * class, its scope and the child's key arrive on it as attributes, so it has a
+ * class and id and the child's key arrive on it as attributes, so it has a
  * single root.
  */
 export function useCompositionChild(): ComputedRef<CompositionChildContext | null> {

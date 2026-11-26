@@ -1,11 +1,11 @@
 import { defineCodeTemplate } from '../../../../build/templates/defineTemplate'
 
 /**
- * What only the compile route needs: the app's root and teleport ids, which a
- * composition's id may not take (it would capture them).
+ * What the compile route and the renderer both need: the app's root and
+ * teleport ids, which a composition's id may not take (it would capture them).
  */
 export default defineCodeTemplate(
-  'composition-server',
+  'composition-config',
   (ctx) => {
     const app = ctx.helper.nuxt.options.app
     const ids = [app.rootId, app.teleportId].filter(
@@ -16,5 +16,5 @@ export default defineCodeTemplate(
   () => `/** The app's root and teleport ids: a composition's id may not take them. */
 export const reservedIds: string[]
 `,
-  { write: true, context: 'server' },
+  { write: true, context: 'both' },
 )

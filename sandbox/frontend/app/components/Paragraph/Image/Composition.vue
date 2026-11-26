@@ -5,13 +5,12 @@
       :src
       :srcset
       :sizes="placement?.sizes"
-      :width="sources?.image?.content?.width ?? undefined"
-      :height="sources?.image?.content?.height ?? undefined"
+      :width="dimensions?.width"
+      :height="dimensions?.height"
       :alt="media?.image?.alt ?? ''"
       :loading="placement?.priority ? 'eager' : 'lazy'"
       :fetchpriority="placement?.priority ? 'high' : undefined"
-      class="block w-full"
-      :class="placement?.cover ? 'h-full object-cover' : 'h-auto'"
+      class="block h-full w-full object-cover"
       :style="objectPosition"
     />
   </div>
@@ -21,10 +20,13 @@
 import type { ParagraphImageFragment } from '#graphql-operations'
 import { useCompositionChild } from '#blokkli/composition/child'
 
-// An image in a composition. The root is its box: the composition puts its
-// class and its ratio on it, and the image fills it. The composition says how
-// wide it's shown (`sizes`); the srcset offers the site's image styles, and
-// the browser picks the smallest that's enough.
+// An image in a composition. The root is its box: the composition's CSS sizes
+// it (a grid cell, a height, an aspect ratio), and the image covers it, at the
+// media's focal point. The image carries the ratio of the crop the composition
+// asked for (`:image-style`), so a box without a height shows that ratio, its
+// space reserved before the image loads. The composition says how wide it's
+// shown (`sizes`); the srcset offers the site's image styles, and the browser
+// picks the smallest that's enough.
 const props = defineProps<ParagraphImageFragment>()
 
 defineBlokkli({
@@ -61,11 +63,21 @@ const srcset = computed(() => {
     .join(', ')
 })
 
-// A cropped image keeps its focal point in view.
+// The crop's ratio if the composition chose one, else the image's own.
+const dimensions = computed(() => {
+  const largest = props.sources?.image?.content
+  const ratio = placement.value?.ratio
+  if (ratio) {
+    const width = largest?.width ?? placement.value?.maxWidth ?? 1200
+    return { width, height: Math.round(width / ratio) }
+  }
+  return largest?.width && largest.height
+    ? { width: largest.width, height: largest.height }
+    : undefined
+})
+
 const objectPosition = computed(() => {
   const point = props.media?.image?.focalPoint
-  return placement.value?.cover && point
-    ? { objectPosition: `${point.x}% ${point.y}%` }
-    : undefined
+  return point ? { objectPosition: `${point.x}% ${point.y}%` } : undefined
 })
 </script>

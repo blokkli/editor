@@ -5,7 +5,7 @@ import { defineBlokkliModule } from '../defineBlokkliModule'
 import { PrimitiveCollector } from './build/PrimitiveCollector'
 import createPrimitivesTemplate from './build/templates/primitives'
 import childrenTemplate from './build/templates/children'
-import serverTemplate from './build/templates/server'
+import configTemplate from './build/templates/config'
 
 export type CompositionModuleOptions = {
   /**
@@ -23,6 +23,11 @@ export default defineBlokkliModule<CompositionModuleOptions>({
   alterOptions(options) {
     options.blokkliDirs ??= []
     options.blokkliDirs.push(resolve('./runtime/blokkli'))
+    // The editor's checks at start: style attributes and WebCrypto.
+    options.featureImports ||= []
+    options.featureImports.push(
+      resolve('./runtime/editor/features/composition/index.vue'),
+    )
   },
   setup({ context, helper, $t }, options = {}) {
     const typesPath = resolve('./runtime/types')
@@ -53,7 +58,7 @@ export default defineBlokkliModule<CompositionModuleOptions>({
       typesPath: typesPath + '.ts',
     }).forEach((template) => context.addTemplate(template))
     context.addTemplate(childrenTemplate)
-    context.addTemplate(serverTemplate)
+    context.addTemplate(configTemplate)
     helper.addAppTsInclude(projectDir)
     helper.addAlias(
       '#blokkli/composition/adapter',
@@ -66,8 +71,9 @@ export default defineBlokkliModule<CompositionModuleOptions>({
 
     context.registerComplexOptionType({
       id: 'composition',
-      typeName: 'CompositionDocument',
-      typePath: typesPath,
+      // The signed output of the compiler.
+      typeName: 'StoredComposition',
+      typePath: resolve('./runtime/shared/format'),
       editorComponentPath: resolve('./runtime/editor/SourceEditor.vue'),
       editTitle: $t('compositionEditSourceTitle', 'Composition (source)'),
       editorIcon: 'bk_mdi_dashboard',
@@ -83,6 +89,20 @@ export default defineBlokkliModule<CompositionModuleOptions>({
     runtimeConfig.blokkli ||= {}
     runtimeConfig.blokkli.composition ||= {}
     runtimeConfig.blokkli.composition.privateKey ||= ''
+
+    // The public keys the renderer verifies with, in the browser too
+    // (NUXT_PUBLIC_BLOKKLI_COMPOSITION_PUBLIC_KEYS, a JSON list of
+    // { kid, spki }), and the ids of revoked ones: what they signed renders
+    // without its CSS.
+    const publicConfig = helper.nuxt.options.runtimeConfig.public as {
+      blokkli?: {
+        composition?: { publicKeys?: unknown[]; revokedKeys?: string[] }
+      }
+    }
+    publicConfig.blokkli ||= {}
+    publicConfig.blokkli.composition ||= {}
+    publicConfig.blokkli.composition.publicKeys ||= []
+    publicConfig.blokkli.composition.revokedKeys ||= []
 
     // The server compiles, checks and signs a composition's source, for those
     // who may write compositions: the browser only renders what it signed.

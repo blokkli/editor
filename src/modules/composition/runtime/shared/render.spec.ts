@@ -1,0 +1,361 @@
+import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { generateKeyPairSync } from 'node:crypto'
+import { compileComposition } from '../server/compiler'
+import { signComposition, keyIdOf } from '../server/compiler/sign'
+import type { CompilerContext } from '../server/compiler/types'
+import { verifyComposition, asStoredComposition } from './verify'
+import type { CompositionPublicKey } from './verify'
+import { readCompiled } from './convert'
+import { checkCss, checkTree, writeCss } from './check'
+import type { CheckContext } from './check'
+import { computePlacement } from './placement'
+import type { CompiledComposition, StoredComposition } from './format'
+
+const compilerContext: CompilerContext = {
+  paragraphs: {
+    ParagraphImage: { bundle: 'image', rootTag: 'div' },
+    ParagraphLink: { bundle: 'link', textField: 'field_title', rootTag: 'a' },
+  },
+  components: {},
+  breakpoints: ['sm', 'md', 'lg'],
+  tokens: {},
+  reservedIds: ['nuxt-root', 'teleports'],
+}
+
+const checkContext: CheckContext = {
+  bundles: ['image', 'link'],
+  components: {},
+  breakpoints: ['sm', 'md', 'lg'],
+  reservedIds: ['nuxt-root', 'teleports'],
+}
+
+const fixture = (name: string) =>
+  readFileSync(
+    new URL(
+      `../server/compiler/__fixtures__/${name}.composition`,
+      import.meta.url,
+    ),
+    'utf8',
+  )
+
+function compile(source: string): CompiledComposition {
+  const result = compileComposition(source, compilerContext)
+  if (!result.success) throw new Error(JSON.stringify(result.errors))
+  return result.compiled
+}
+
+/** A key pair, as the key script makes it. */
+function keyPair() {
+  const { privateKey, publicKey } = generateKeyPairSync('ec', {
+    namedCurve: 'P-256',
+  })
+  const spki = publicKey.export({ type: 'spki', format: 'der' })
+  return {
+    privateKey: privateKey
+      .export({ type: 'pkcs8', format: 'der' })
+      .toString('base64'),
+    publicKey: {
+      kid: keyIdOf(spki),
+      spki: spki.toString('base64'),
+    } satisfies CompositionPublicKey,
+  }
+}
+
+describe('verifyComposition', () => {
+  const keys = keyPair()
+  const stored = signComposition(
+    JSON.stringify(compile('<p class="a">Hello</p>')),
+    keys.privateKey,
+  )
+
+  it('verifies what the compiler signed', async () => {
+    expect(await verifyComposition(stored, [keys.publicKey], [])).toBe(
+      'verified',
+    )
+  })
+
+  it("doesn't verify a changed byte, another key or another signature", async () => {
+    const other = keyPair()
+    const changed = {
+      ...stored,
+      compiled: stored.compiled.replace('Hello', 'Hallo'),
+    }
+    expect(await verifyComposition(changed, [keys.publicKey], [])).toBe(
+      'invalid',
+    )
+    expect(await verifyComposition(stored, [other.publicKey], [])).toBe(
+      'invalid',
+    )
+    const resigned = signComposition(stored.compiled, other.privateKey)
+    expect(
+      await verifyComposition(
+        { ...stored, signature: resigned.signature },
+        [keys.publicKey],
+        [],
+      ),
+    ).toBe('invalid')
+  })
+
+  it('renders a revoked key as revoked', async () => {
+    expect(
+      await verifyComposition(stored, [keys.publicKey], [keys.publicKey.kid]),
+    ).toBe('revoked')
+  })
+
+  it("can't verify without crypto.subtle", async () => {
+    expect(await verifyComposition(stored, [keys.publicKey], [], null)).toBe(
+      'unsupported',
+    )
+  })
+
+  it('takes only the stored shape', () => {
+    expect(
+      asStoredComposition({ compiled: 'x', signature: 'y', kid: 'z' }),
+    ).toEqual({
+      compiled: 'x',
+      signature: 'y',
+      kid: 'z',
+    })
+    expect(asStoredComposition({ version: 2, source: '<p />' })).toBeNull()
+    expect(asStoredComposition(null)).toBeNull()
+  })
+})
+
+describe('readCompiled', () => {
+  it('reads the current version, and knows a newer one', () => {
+    const compiled = compile('<p>x</p>')
+    expect(readCompiled(JSON.stringify(compiled))).toEqual(compiled)
+    expect(readCompiled(JSON.stringify({ ...compiled, version: 99 }))).toBe(
+      'newer',
+    )
+    expect(readCompiled('{')).toBeNull()
+    expect(readCompiled(JSON.stringify({ version: 1 }))).toBeNull()
+  })
+})
+
+describe('checkTree', () => {
+  it('drops exactly what was tampered with', () => {
+    const tree = checkTree(
+      [
+        {
+          kind: 'element',
+          tag: 'script',
+          children: [{ kind: 'text', text: 'alert(1)' }],
+        },
+        {
+          kind: 'element',
+          tag: 'a',
+          attrs: { href: 'javascript:alert(1)', onclick: 'x()', title: 'Ok' },
+          class: 'ok md:w-1/2',
+          id: 'bk-toolbar',
+          style: [
+            ['--i', '1'],
+            ['color', 'red; position: fixed'],
+            ['background', 'url(/user/logout)'],
+          ],
+          children: [{ kind: 'text', text: 'Link' }],
+        },
+        {
+          kind: 'element',
+          tag: 'a',
+          attrs: { href: '#programm' },
+          children: [],
+        },
+        {
+          kind: 'child',
+          key: 'hero',
+          bundle: 'image',
+          imageStyle: { ratio: '4/3', width: { md: '50%', xl: '10%' } },
+        },
+        { kind: 'child', key: 'x', bundle: 'script' },
+        { kind: 'component', name: 'Tabs', props: {}, slots: {} },
+        { kind: 'whatever' },
+      ],
+      checkContext,
+    )
+    expect(tree).toEqual([
+      {
+        kind: 'element',
+        tag: 'a',
+        attrs: { title: 'Ok' },
+        class: 'ok',
+        style: [['--i', '1']],
+        children: [{ kind: 'text', text: 'Link' }],
+      },
+      { kind: 'element', tag: 'a', attrs: { href: '#programm' }, children: [] },
+      {
+        kind: 'child',
+        key: 'hero',
+        bundle: 'image',
+        imageStyle: { ratio: '4/3', width: { md: '50%' } },
+      },
+    ])
+  })
+})
+
+describe('checkCss and writeCss', () => {
+  const scope = 'c1x9z'
+  const p = `[data-bkc="${scope}"]`
+
+  it('drops what leaves the composition or loads something', () => {
+    const css = checkCss(
+      [
+        {
+          type: 'rule',
+          selector: `${p} .a`,
+          declarations: [
+            ['color', 'red'],
+            ['background', 'url(/x)'],
+            ['top', '0;}body{color:red'],
+          ],
+        },
+        { type: 'rule', selector: 'body', declarations: [['color', 'red']] },
+        {
+          type: 'rule',
+          selector: `${p} .a, body`,
+          declarations: [['color', 'red']],
+        },
+        {
+          type: 'rule',
+          selector: `${p} ~ .a`,
+          declarations: [['color', 'red']],
+        },
+        {
+          type: 'rule',
+          selector: `${p} .a:is(.b, .c)`,
+          declarations: [['color', 'blue']],
+        },
+        { type: 'at', name: 'import', params: '"x.css"', children: [] },
+        {
+          type: 'at',
+          name: 'media',
+          params: '(min-width: 1px) and (background: url(x))',
+          children: [],
+        },
+        {
+          type: 'at',
+          name: 'keyframes',
+          params: `rise-${scope}`,
+          children: [
+            {
+              type: 'rule',
+              selector: 'from',
+              declarations: [['opacity', '0']],
+            },
+            {
+              type: 'rule',
+              selector: `${p} .a`,
+              declarations: [['opacity', '0']],
+            },
+          ],
+        },
+      ],
+      scope,
+    )
+    expect(css).toEqual([
+      { type: 'rule', selector: `${p} .a`, declarations: [['color', 'red']] },
+      {
+        type: 'rule',
+        selector: `${p} .a:is(.b, .c)`,
+        declarations: [['color', 'blue']],
+      },
+      {
+        type: 'at',
+        name: 'keyframes',
+        params: `rise-${scope}`,
+        children: [
+          { type: 'rule', selector: 'from', declarations: [['opacity', '0']] },
+        ],
+      },
+    ])
+  })
+
+  it('writes the CSS, without the timelines while editing', () => {
+    const css = checkCss(
+      [
+        {
+          type: 'at',
+          name: 'supports',
+          params: '(animation-timeline: view())',
+          children: [
+            {
+              type: 'rule',
+              selector: `${p} .moment`,
+              declarations: [
+                ['animation', `rise-${scope} linear both`],
+                ['animation-timeline', 'view()'],
+                ['animation-range', 'entry 0% cover 30%'],
+              ],
+            },
+          ],
+        },
+      ],
+      scope,
+    )
+    expect(writeCss(css)).toBe(
+      `@supports (animation-timeline: view()) { ${p} .moment { animation: rise-${scope} linear both; animation-timeline: view(); animation-range: entry 0% cover 30%; } }`,
+    )
+    expect(writeCss(css, { editing: true })).toBe(
+      `@supports (animation-timeline: view()) { ${p} .moment { animation: rise-${scope} linear both; } }`,
+    )
+  })
+})
+
+describe('the round trip', () => {
+  it.each(['mitmachen', 'chronik'])(
+    '%s comes through the renderer unchanged',
+    async (name) => {
+      const keys = keyPair()
+      const compiled = compile(fixture(name))
+      const stored: StoredComposition = signComposition(
+        JSON.stringify(compiled),
+        keys.privateKey,
+      )
+      expect(await verifyComposition(stored, [keys.publicKey], [])).toBe(
+        'verified',
+      )
+      const read = readCompiled(stored.compiled) as CompiledComposition
+      expect(checkTree(read.tree, checkContext)).toEqual(compiled.tree)
+      expect(checkCss(read.css, read.scope)).toEqual(compiled.css)
+    },
+  )
+})
+
+describe('computePlacement', () => {
+  // The sandbox's layout: 75rem at most, less gutters of 16, 32 and 48 px.
+  const layout = {
+    maxWidth: 1200,
+    inset: [
+      { from: 0, inset: 32 },
+      { from: 768, inset: 64 },
+      { from: 1024, inset: 96 },
+    ],
+  }
+  const breakpoints = {
+    sm: { label: 'S', variant: '', minWidth: '30rem' },
+    md: { label: 'M', variant: '', minWidth: '48rem' },
+    lg: { label: 'L', variant: '', minWidth: '64rem' },
+  }
+
+  it('gives a share per breakpoint in window widths', () => {
+    const placement = computePlacement(
+      { width: { base: '100%', md: '50%' }, ratio: '4/3' },
+      layout,
+      breakpoints,
+    )
+    expect(placement.sizes).toBe(
+      '(min-width: 1296px) 600px, (min-width: 1024px) calc(50vw - 48px), (min-width: 832px) calc(50vw - 32px), (min-width: 768px) calc(100vw - 64px), calc(100vw - 32px)',
+    )
+    expect(placement.maxWidth).toBe(768)
+    expect(placement.ratio).toBe(1.3333)
+    expect(placement.priority).toBe(false)
+  })
+
+  it('takes a fixed length', () => {
+    const placement = computePlacement({ width: '20rem' }, layout, breakpoints)
+    expect(placement.sizes).toBe('320px')
+    expect(placement.maxWidth).toBe(320)
+    expect(placement.ratio).toBeUndefined()
+  })
+})

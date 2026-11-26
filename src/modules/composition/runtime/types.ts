@@ -243,38 +243,6 @@ export type CompositionDocument = {
 export type CompositionSourceRange = { start: number; end: number }
 
 /**
- * How an image is shown, as the agent writes it (`:image-style`): its share of
- * the composition's width and its ratio, per breakpoint.
- */
-export type CompositionImageStyle = {
-  /** A percentage of the composition's width, e.g. `50%`. */
-  width?: CompositionResponsiveValue<string>
-  /** Width over height, e.g. `4/3`. The image is cropped to fill it. */
-  ratio?: CompositionResponsiveValue<string>
-  /** Above the fold: loaded first, not lazily. */
-  priority?: boolean
-}
-
-/**
- * What a child's component gets for its image: the sizes in window widths,
- * which the site's image style turns into sources.
- */
-export type CompositionImagePlacement = {
-  /** The `sizes` attribute. */
-  sizes: string
-  /**
-   * From a window width on: the largest width the image is shown at, in CSS
-   * pixels, and its ratio (width over height) if it's cropped.
-   */
-  widths: { from: number; width: number; ratio?: number }[]
-  /** The largest width it's shown at, in CSS pixels. */
-  maxWidth: number
-  /** Cropped to a ratio: the image covers its box. */
-  cover: boolean
-  priority: boolean
-}
-
-/**
  * The tree the renderer gets from the server. It only holds what the server
  * accepted: known primitives with checked props, allowed elements with allowed
  * attributes, and text.
@@ -311,7 +279,6 @@ export type CompositionRenderNode =
       /** The element the child renders, if the markup says (`as="h2"`). */
       as?: string
       loc: CompositionSourceRange
-      placement?: CompositionImagePlacement
     }
 
 export type CompositionError = {
