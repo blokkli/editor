@@ -14,7 +14,7 @@ export type TemplateDependency =
   | 'agent-prompts'
   | 'module-css'
   | 'chart-types'
-  | 'composition-primitives'
+  | 'composition-components'
 
 /**
  * Where the template should be available:

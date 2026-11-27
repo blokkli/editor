@@ -167,3 +167,30 @@ export function isReservedId(id: string, reservedIds: string[]): boolean {
 
 /** The option of a placed paragraph that holds its key. */
 export const CHILD_KEY_OPTION = 'bkCompositionKey'
+
+/**
+ * The mechanics that hold state the agent styles (`<Tabs>`): those with
+ * children or a trigger of their own, not the items inside them. For the
+ * compiler's messages and the guide.
+ */
+export function statefulComponents(
+  components: Record<
+    string,
+    {
+      parent?: string
+      children?: string[]
+      slots?: Record<string, { content: string }>
+    }
+  >,
+): string[] {
+  return Object.entries(components)
+    .filter(
+      ([, definition]) =>
+        !definition.parent &&
+        (!!definition.children ||
+          Object.values(definition.slots ?? {}).some(
+            (slot) => slot.content === 'trigger',
+          )),
+    )
+    .map(([tag]) => tag)
+}

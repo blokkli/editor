@@ -195,3 +195,11 @@ export function rawValueWarning(
   }
   return warning ? `${prop}: ${warning}` : null
 }
+
+/**
+ * A `display` on a class that's on a panel: it outweighs the module's rule
+ * that hides inactive panels, so they all show.
+ */
+export function panelDisplayWarning(className: string, tag: string): string {
+  return `.${className} is on a <${tag}>'s panel: a display here shows the inactive panels too. Put a <div> inside the panel for the layout, or select .${className}[data-state='active'].`
+}

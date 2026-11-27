@@ -18,6 +18,8 @@ const props = defineProps<ParagraphLinkFragment>()
 defineBlokkli({
   bundle: 'link',
   renderFor: [{ parentBundle: 'composition' }],
+  // Only inside a composition: it loads with it.
+  chunkName: 'composition',
   editor: {
     icon: 'bk_mdi_link',
     editTitle: (el) => el.textContent,

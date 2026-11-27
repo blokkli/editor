@@ -1,15 +1,12 @@
 import { defineCompositionTokens } from '#blokkli/composition/types'
 
 // The design tokens of the site (app/assets/css/main.css) that compositions
-// may use. Each value is the suffix of the Tailwind utility: the prop decides
-// the utility (bg-, text-, gap-, …). The agent's own CSS uses them as custom
-// properties (`property`): the theme's, or ones every composition defines
-// (`propertyValue`). `cssValue` is what a token resolves to (main.css again):
-// the compiler names the token a raw value equals or comes close to.
+// may use. The agent's CSS uses them as custom properties (`property`): the
+// theme's, or ones every composition defines (`propertyValue`, with the
+// token's `value` for `{token}`). `cssValue` is what a token resolves to
+// (main.css again): the compiler names the token a raw value equals or comes
+// close to.
 export default defineCompositionTokens({
-  // Breakpoints follow the composition's own width (container queries): a
-  // composition in a narrow column stays narrow.
-  rootClass: '@container',
   // How wide a composition is: the page's widest container (container-wide in
   // main.css), 75rem at most, less the gutters on both sides (1rem, 2rem from
   // md, 3rem from lg). For the sizes of its images.
@@ -24,19 +21,16 @@ export default defineCompositionTokens({
   breakpoints: {
     sm: {
       label: 'Small',
-      variant: '@min-[30rem]',
       minWidth: '30rem',
       description: 'From 480 px',
     },
     md: {
       label: 'Medium',
-      variant: '@min-[48rem]',
       minWidth: '48rem',
       description: 'From 768 px',
     },
     lg: {
       label: 'Large',
-      variant: '@min-[64rem]',
       minWidth: '64rem',
       description: 'From 1024 px',
     },
@@ -50,35 +44,30 @@ export default defineCompositionTokens({
         white: {
           value: 'white',
           label: 'White',
-          swatch: 'var(--color-white)',
           cssValue: '#ffffff',
         },
         ink: {
           value: 'ink',
           label: 'Ink',
           description: 'Text, rules and the dark ground.',
-          swatch: 'var(--color-ink)',
           cssValue: '#1e1c1b',
         },
         muted: {
           value: 'muted',
           label: 'Muted',
           description: 'Secondary text.',
-          swatch: 'var(--color-muted)',
           cssValue: '#5c5652',
         },
         line: {
           value: 'line',
           label: 'Line',
           description: 'Borders and dividers.',
-          swatch: 'var(--color-line)',
           cssValue: '#d9d4cf',
         },
         surface: {
           value: 'surface',
           label: 'Surface',
           description: 'A light ground for boxes and sections.',
-          swatch: 'var(--color-surface)',
           cssValue: '#f5f2ee',
         },
         primary: {
@@ -86,50 +75,42 @@ export default defineCompositionTokens({
           label: 'Red',
           description:
             'The red of the coat of arms, used sparingly: one accent per section, white text on it.',
-          swatch: 'var(--color-primary)',
           cssValue: '#a3212b',
         },
         'primary-dark': {
           value: 'primary-dark',
           label: 'Dark red',
-          swatch: 'var(--color-primary-dark)',
           cssValue: '#7a1820',
         },
         'primary-light': {
           value: 'primary-light',
           label: 'Light red',
           description: 'A light, warm ground; ink text on it.',
-          swatch: 'var(--color-primary-light)',
           cssValue: '#f6e7e8',
         },
         info: {
           value: 'info',
           label: 'Blue',
-          swatch: 'var(--color-info)',
           cssValue: '#1f5a8c',
         },
         'info-light': {
           value: 'info-light',
           label: 'Light blue',
-          swatch: 'var(--color-info-light)',
           cssValue: '#e6eef6',
         },
         success: {
           value: 'success',
           label: 'Green',
-          swatch: 'var(--color-success)',
           cssValue: '#2c6b3f',
         },
         'success-light': {
           value: 'success-light',
           label: 'Light green',
-          swatch: 'var(--color-success-light)',
           cssValue: '#e5f0e8',
         },
         'warning-light': {
           value: 'warning-light',
           label: 'Light yellow',
-          swatch: 'var(--color-warning-light)',
           cssValue: '#fbf1dc',
         },
       },

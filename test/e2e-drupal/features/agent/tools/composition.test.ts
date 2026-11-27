@@ -174,5 +174,49 @@ describe.skipIf(process.env.GITHUB_ACTIONS === 'true')(
         // The first test's two, and "Mitmachen"'s three images and links.
         .toBe(2 + 6)
     })
+
+    test('writes the hero and the programme, whose mechanics work while editing', async () => {
+      const hero = fixture('hero').replace(
+        /media="31\d"/g,
+        `media="${mediaId}"`,
+      )
+      // Seeded media have no fixed ids.
+      const programme = fixture('programme').replace(
+        'link="entity:media/405"',
+        'link="internal:/en"',
+      )
+      for (const source of [hero, programme]) {
+        const result = await runAgentTool(page, 'create_composition', {
+          parent,
+          position: 'end',
+          source,
+        })
+        expect(result).toMatchObject({ success: true })
+      }
+
+      // The programme's tabs: Friday first. A click from the page (the
+      // editor's canvas takes the pointer, and at its width the list is
+      // hidden): the second trigger shows its panel.
+      const panels = page.locator('[data-bkc] [data-part="panel"]')
+      await expect.poll(() => panels.count()).toBe(3)
+      await expect
+        .poll(() => panels.nth(0).getAttribute('data-state'))
+        .toBe('active')
+      await page
+        .locator('[data-bkc] [data-part="trigger"]')
+        .nth(1)
+        .evaluate((el) => (el as HTMLElement).click())
+      await expect
+        .poll(() => panels.nth(1).getAttribute('data-state'))
+        .toBe('active')
+      expect(await panels.nth(0).getAttribute('data-state')).toBe('inactive')
+
+      // The hero's number: shown at once while editing.
+      const number = page.locator('[data-bkc] .years-number > span')
+      await expect.poll(() => number.textContent()).toBe('850')
+      await expect
+        .poll(() => number.getAttribute('style'))
+        .not.toContain('hidden')
+    })
   },
 )

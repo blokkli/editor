@@ -9,6 +9,7 @@
 <script lang="ts" setup>
 import { defineBlokkliFeature, onMounted, ref, useBlokkli } from '#imports'
 import { Banner, BannerInner } from '#blokkli/editor/components'
+import { onBlokkliEvent } from '#blokkli/editor/composables'
 import { escapeHtml } from '#blokkli/editor/helpers/string'
 
 defineBlokkliFeature({
@@ -16,7 +17,21 @@ defineBlokkliFeature({
   label: 'Compositions',
   icon: 'bk_mdi_dashboard',
   description:
-    'Checks at the start whether compositions can be shown: WebCrypto to verify their signatures, and style attributes under the Content-Security-Policy.',
+    'Checks at the start whether compositions can be shown: WebCrypto to verify their signatures, and style attributes under the Content-Security-Policy. Passes clicks on the triggers of mechanics (tabs) through to them.',
+})
+
+/** A trigger of a mechanic in a composition: only ours carry data-part. */
+const TRIGGER = "[data-bkc] [data-part='trigger']"
+
+// The editor's canvas lies over the page and takes every click, so a tab's
+// trigger would never get one: a click (not a drag) on one is passed on. The
+// composition is selected as usual.
+onBlokkliEvent('mouse:up', (e) => {
+  if (e.distance > 7) return
+  const trigger = document
+    .elementsFromPoint(e.x, e.y)
+    .find((el) => el.matches(TRIGGER))
+  if (trigger instanceof HTMLElement) trigger.click()
 })
 
 const { $t } = useBlokkli()

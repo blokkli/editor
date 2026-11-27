@@ -2,7 +2,7 @@ import { createError, defineEventHandler, readBody } from 'h3'
 import { useRuntimeConfig } from '#imports'
 import { validateAuthToken } from '#blokkli/server/helpers/authToken'
 import { compositionChildren } from '#blokkli-build/composition-children'
-import { tokens } from '#blokkli-build/composition-definitions'
+import { components, tokens } from '#blokkli-build/composition-definitions'
 import { reservedIds } from '#blokkli-build/composition-config'
 import { compileComposition } from '../compiler'
 import { signComposition } from '../compiler/sign'
@@ -17,8 +17,7 @@ const context: CompilerContext = {
       { bundle, textField: child.textField, rootTag: child.rootTag },
     ]),
   ),
-  // The primitives and mechanics in their new form come with the mechanics.
-  components: {},
+  components,
   breakpoints: Object.keys(tokens.breakpoints),
   tokens: tokens.groups,
   reservedIds,

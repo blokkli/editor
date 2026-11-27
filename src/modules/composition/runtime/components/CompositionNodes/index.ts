@@ -9,11 +9,18 @@ import {
 import type { PropType, VNodeChild } from 'vue'
 import type {
   CompositionChildNode,
+  CompositionComponentNode,
   CompositionNode,
   CompositionStyle,
 } from '../../shared/format'
 import type { FieldListItem } from '#blokkli/types'
-import { tokens } from '#blokkli-build/composition-definitions'
+import { components, tokens } from '#blokkli-build/composition-definitions'
+import { componentRenderers } from '#blokkli-build/composition-components'
+import type {
+  CompositionComponentDefinition,
+  CompositionComponentItem,
+  CompositionPropValue,
+} from '../../types'
 import { CHILD_KEY_OPTION } from '../../shared/markup'
 import { computePlacement } from '../../shared/placement'
 import type { CompositionImagePlacement } from '../../shared/placement'
@@ -57,6 +64,19 @@ function toStyle(
   style: CompositionStyle | undefined,
 ): Record<string, string> | undefined {
   return style ? Object.fromEntries(style) : undefined
+}
+
+/** A component's props, with its definition's defaults. */
+function withDefaults(
+  definition: CompositionComponentDefinition,
+  props: Record<string, CompositionPropValue>,
+): Record<string, CompositionPropValue> {
+  const result: Record<string, CompositionPropValue> = {}
+  for (const [name, prop] of Object.entries(definition.props)) {
+    const value = props[name] ?? prop.default
+    if (value !== undefined) result[name] = value
+  }
+  return result
 }
 
 /**
@@ -125,6 +145,66 @@ export default defineComponent({
       )
     }
 
+    function renderSlots(
+      node: CompositionComponentNode,
+    ): Record<string, () => VNodeChild[]> {
+      return Object.fromEntries(
+        Object.entries(node.slots).map(([name, nodes]) => [
+          name,
+          () => render(nodes),
+        ]),
+      )
+    }
+
+    /**
+     * A component: its render component, with its props, its slots and, for
+     * a component with children (`Tabs`), the children as `items`, which it
+     * renders itself. A child without its parent renders nothing.
+     */
+    function renderComponent(node: CompositionComponentNode): VNodeChild {
+      const definition = components[node.name]
+      const renderer = componentRenderers[node.name]
+      if (!definition || !renderer) return null
+
+      const slots = renderSlots(node)
+      let items: CompositionComponentItem[] | undefined
+      if (definition.children) {
+        // The tree check doesn't check what's inside: anything but the
+        // children the definition names is left out.
+        const children = definition.children
+        items = (node.slots.default ?? []).flatMap((child) => {
+          if (child.kind !== 'component' || !children.includes(child.name)) {
+            return []
+          }
+          const childDefinition = components[child.name]
+          if (!childDefinition) return []
+          return [
+            {
+              tag: child.name,
+              props: withDefaults(childDefinition, child.props),
+              class: child.class,
+              id: child.id,
+              style: toStyle(child.style),
+              slots: renderSlots(child),
+            },
+          ]
+        })
+        delete slots.default
+      }
+
+      return h(
+        renderer,
+        {
+          ...withDefaults(definition, node.props),
+          class: node.class,
+          id: node.id,
+          style: toStyle(node.style),
+          ...(items ? { items } : {}),
+        },
+        slots,
+      )
+    }
+
     function render(nodes: CompositionNode[]): VNodeChild[] {
       return nodes.map((node) => {
         if (node.kind === 'text') return node.text
@@ -149,9 +229,7 @@ export default defineComponent({
             children.length ? children : undefined,
           )
         }
-        // Primitives and mechanics: none is defined yet, so the renderer's
-        // check drops them before they get here.
-        return null
+        return renderComponent(node)
       })
     }
 

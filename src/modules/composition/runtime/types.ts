@@ -1,33 +1,15 @@
-// The composition module: editors and the agent compose bespoke sections from
-// the primitives and the design tokens a project defines.
-//
-// This file has no imports: the build evaluates the project's definitions with
-// jiti to write the class safelist, and they import their helpers from here.
+// The composition module: the agent composes bespoke sections from HTML, the
+// site's paragraphs, the components (mechanics and the project's primitives)
+// and the design tokens a project defines.
 
-/**
- * A value that may differ per breakpoint: either one value for all widths, or
- * an object with a `base` value and overrides keyed by breakpoint id.
- */
-export type CompositionResponsiveValue<T = string> =
-  | T
-  | ({ base?: T } & Record<string, T | undefined>)
-
-/**
- * A text: a plain string, or a value per language code.
- */
-export type CompositionText = string | Record<string, string>
+import type { VNodeChild } from 'vue'
 
 export type CompositionToken = {
-  /**
-   * What replaces `{token}` in a prop's class template, e.g. `surface` for
-   * `bg-{token}`.
-   */
+  /** What replaces `{token}` in the group's `propertyValue`. */
   value: string
   label?: string
   /** What the token is for. The agent reads it. */
   description?: string
-  /** A CSS colour for the editor's swatch, e.g. `var(--color-surface)`. */
-  swatch?: string
   /** The value of the group's custom property for this token. */
   propertyValue?: string
   /**
@@ -71,8 +53,6 @@ export type CompositionTokenGroup = {
 
 export type CompositionBreakpoint = {
   label: string
-  /** The Tailwind variant that applies a class from this width on. */
-  variant: string
   /** The width it starts at, for the agent's `@container` rules. */
   minWidth?: string
   description?: string
@@ -89,8 +69,6 @@ export type CompositionLayout = {
 }
 
 export type CompositionTokens = {
-  /** Classes on the element around a composition, e.g. `@container`. */
-  rootClass?: string
   /** From the smallest to the largest. */
   breakpoints: Record<string, CompositionBreakpoint>
   groups: Record<string, CompositionTokenGroup>
@@ -98,80 +76,9 @@ export type CompositionTokens = {
   layout?: CompositionLayout
 }
 
-type PropBase = {
-  label: string
-  /** What the prop does. The agent reads it. */
-  description?: string
-}
-
-export type CompositionPropToken = PropBase & {
-  type: 'token'
-  /** The token group the values come from. */
-  group: string
-  /** The class template, e.g. `gap-{token}` or `px-{token} py-{token}`. */
-  class: string
-  responsive?: boolean
-  default?: string
-}
-
-export type CompositionPropEnum = PropBase & {
-  type: 'enum'
-  options: Record<
-    string,
-    { label: string; description?: string; class?: string }
-  >
-  responsive?: boolean
-  default?: string
-}
-
-export type CompositionPropText = PropBase & {
-  type: 'text'
-  multiline?: boolean
-  default?: string
-}
-
-export type CompositionPropUrl = PropBase & {
-  type: 'url'
-  default?: string
-}
-
-export type CompositionPropBoolean = PropBase & {
-  type: 'boolean'
-  /** Applied while the value is true. */
-  class?: string
-  default?: boolean
-}
-
-export type CompositionProp =
-  | CompositionPropToken
-  | CompositionPropEnum
-  | CompositionPropText
-  | CompositionPropUrl
-  | CompositionPropBoolean
-
-export type CompositionSlot = {
-  label: string
-  description?: string
-  /** The primitives the slot takes. All of them when not set. */
-  allowed?: string[]
-}
-
-export type CompositionPrimitiveDefinition = {
-  label: string
-  /** What the primitive is for. The agent reads it. */
-  description: string
-  icon?: string
-  props: Record<string, CompositionProp>
-  slots?: Record<string, CompositionSlot>
-}
-
-export type CompositionPrimitive = CompositionPrimitiveDefinition & {
-  id: string
-}
-
 /**
- * A prop of a component (a primitive or a mechanic), as the compiler checks
- * it. Props take literal values only.
+ * A prop of a component, as the compiler checks it. Props take literal values
+ * only.
  */
 export type CompositionComponentProp =
   | { type: 'string'; required?: boolean; default?: string }
@@ -209,26 +116,64 @@ export type CompositionComponentSlot = {
 }
 
 /**
- * A component a composition can use (a primitive or a mechanic): what the
- * compiler checks. The definitions themselves come with the mechanics.
+ * A component a composition can use: one of blökkli's mechanics (`<Tabs>`), or
+ * a primitive of the project's (`<Icon>`). What the compiler and the renderer
+ * check. Its text for the agent is the `guide.md` beside the definition.
  */
 export type CompositionComponentDefinition = {
-  /** What it's for. The agent reads it. */
-  description: string
   props: Record<string, CompositionComponentProp>
   /** Without slots, nothing goes between its tags. */
   slots?: Record<string, CompositionComponentSlot>
-  /** Only directly inside this component (`Tab` in `Tabs`). */
+  /**
+   * Only directly inside this component (`Tab` in `Tabs`). It has no render
+   * component: its parent renders it, from its `items`.
+   */
   parent?: string
-  /** The only components directly inside it (whitespace aside). */
+  /**
+   * The only components directly inside it (whitespace aside). Its render
+   * component gets them as its `items`.
+   */
   children?: string[]
+  /** The element it renders as its root, for the agent's checks and guide. */
+  root: string
+  /**
+   * Its class goes on a panel that the module hides while inactive (`Tab`):
+   * the compiler warns about a `display` on that class.
+   */
+  panel?: true
 }
 
-export function defineCompositionPrimitive(
-  id: string,
-  definition: CompositionPrimitiveDefinition,
-): CompositionPrimitive {
-  return { id, ...definition }
+export type CompositionComponent = CompositionComponentDefinition & {
+  /** Its tag in a composition's markup: `Tabs`. */
+  tag: string
+}
+
+/** A prop's value, as the compiler stores it. */
+export type CompositionPropValue = string | number | boolean
+
+/**
+ * A component that its parent renders (a `<Tab>` of `<Tabs>`): what the parent's
+ * render component gets in its `items` prop, one per child.
+ */
+export type CompositionComponentItem = {
+  tag: string
+  /** Its props, with the definition's defaults. */
+  props: Record<string, CompositionPropValue>
+  class?: string
+  id?: string
+  style?: Record<string, string>
+  /**
+   * Its slots, rendered by the composition's renderer: render one with
+   * `<ItemSlot :render="item.slots.trigger" />`.
+   */
+  slots: Partial<Record<string, () => VNodeChild[]>>
+}
+
+export function defineCompositionComponent(
+  tag: string,
+  definition: CompositionComponentDefinition,
+): CompositionComponent {
+  return { tag, ...definition }
 }
 
 export function defineCompositionTokens(

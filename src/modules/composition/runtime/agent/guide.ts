@@ -1,9 +1,13 @@
 // The agent's guide to compositions: the rules of the compiler, the paragraph
-// types a composition places, the tokens, the breakpoints and the site's own
-// part (`blokkli/composition/site.md`). What the compiler checks comes from
-// its lists, so the guide can't say otherwise.
+// types a composition places, the components, the tokens, the breakpoints and
+// the site's own part (`blokkli/composition/site.md`). What the compiler checks
+// comes from its lists and the definitions, so the guide can't say otherwise.
 
-import type { CompositionTokens } from '../types'
+import type {
+  CompositionComponent,
+  CompositionComponentProp,
+  CompositionTokens,
+} from '../types'
 import {
   ALLOWED_AT_RULES,
   ALLOWED_ELEMENTS,
@@ -11,6 +15,7 @@ import {
   FORBIDDEN_FUNCTIONS,
   GLOBAL_ATTRIBUTES,
   REFUSED_PROPERTIES,
+  statefulComponents,
 } from '../shared/markup'
 import type { ChildType } from './composition'
 
@@ -23,11 +28,45 @@ export type GuideInput = {
   reservedIds: string[]
   /** The project's `site.md`. */
   site: string
+  /** The components (mechanics and the project's primitives), by tag. */
+  components: Record<string, CompositionComponent>
+  /** Each component's `guide.md`, by tag. */
+  componentGuides: Record<string, string>
 }
 
 const code = (value: string) => '`' + value + '`'
 
-const INTRO = `# Compositions
+/**
+ * The introduction: what's refused and the way instead, naming the mechanics
+ * and components only where the project has them.
+ */
+function intro(components: Record<string, CompositionComponent>): string {
+  const mechanics = statefulComponents(components)
+    .map((tag) => code(`<${tag}>`))
+    .join(', ')
+  const tags = Object.values(components)
+    .filter((component) => !component.parent)
+    .map((component) => code(`<${component.tag}>`))
+    .join(', ')
+  const rows = mechanics
+    ? {
+        state: `State at runtime belongs to the mechanics (${mechanics}, below): style their \`data-state\` in CSS. Open and closed parts are \`<details>\`/\`<summary>\`.`,
+        events: `A mechanic's trigger (${mechanics}), or \`<details>\`/\`<summary>\`.`,
+        classes:
+          "A plain `class`, and `:nth-child()`, `:has()` or a mechanic's `data-state` in CSS.",
+        elements:
+          "Images and links are the site's paragraphs, buttons a mechanic's triggers (below). No forms.",
+      }
+    : {
+        state:
+          'Nothing changes at runtime: open and closed parts are `<details>`/`<summary>`, hover and focus are CSS.',
+        events:
+          '`<details>`/`<summary>`, or `:hover`, `:focus-within` and `:target` in CSS.',
+        classes: 'A plain `class`, and `:nth-child()` or `:has()` in CSS.',
+        elements:
+          "Images and links are the site's paragraphs (below). No forms.",
+      }
+  return `# Compositions
 
 A composition is a bespoke section of a page that you design: markup that looks
 like a Vue single-file component, with a \`<style>\` block. Use it when the site's
@@ -41,13 +80,13 @@ never executed. These are refused, with the alternative:
 | Vue | Here |
 | --- | --- |
 | \`v-for\` | Write every element out. A value per element: a custom property in its \`style\` (\`style="--i: 3"\`) or \`:nth-child()\`. |
-| \`v-if\`, \`v-show\` | Nothing changes at runtime: open and closed parts are \`<details>\`/\`<summary>\`, hover and focus are CSS. |
-| \`@click\`, any event handler | \`<details>\`/\`<summary>\`, or \`:hover\`, \`:focus-within\` and \`:target\` in CSS. |
+| \`v-if\`, \`v-show\` | ${rows.state} |
+| \`@click\`, any event handler | ${rows.events} |
 | Expressions (\`i * 2\`, \`a + 'px'\`, \`x ? a : b\`) | CSS computes: \`calc()\`, \`min()\`, \`clamp()\`, \`sin()\`, \`round()\`, \`mod()\`. |
-| \`:class="{ big: x }"\` | A plain \`class\`, and \`:nth-child()\` or \`:has()\` in CSS. |
+| \`:class="{ big: x }"\` | ${rows.classes} |
 | \`v-bind="obj"\`, \`:[name]\` | Write every attribute name out. |
 | \`ref()\`, \`computed()\`, functions, imports | \`<script setup>\` holds constants only: \`const name = { … }\` with literal values. |
-| \`<button>\`, \`<img>\`, \`<input>\`, forms, \`<script>\` | Images and links are the site's paragraphs (below). No forms. |
+| \`<button>\`, \`<img>\`, \`<input>\`, forms, \`<script>\` | ${rows.elements} |
 
 A binding names a value, nothing more: \`:image-style="hero"\` (a constant),
 \`:image-style="cards.first"\` (a member of one), or a literal
@@ -55,11 +94,18 @@ A binding names a value, nothing more: \`:image-style="hero"\` (a constant),
 
 \`<template>\` around the markup is optional.
 
-There are two kinds of tags:
+There are ${tags ? 'three' : 'two'} kinds of tags:
 
 - **HTML elements** (lowercase): the structure and the texts, yours to style.
 - **Paragraphs** (\`<Paragraph…>\`): the site's own paragraphs, placed in your
-  markup. Their content is a field the site manages (an image, a link).`
+  markup. Their content is a field the site manages (an image, a link).${
+    tags
+      ? `
+- **Components** (capitalised, the rest): ${tags}. The mechanics among them
+  bring behaviour.`
+      : ''
+  }`
+}
 
 const MEDIA_TEXT = `  - **Your CSS sizes its root**, like any other element: a grid cell, a
     height, an \`aspect-ratio\`. The image covers it, cropped around the media's
@@ -240,6 +286,111 @@ function describeParagraphs(
   return lines.join('\n')
 }
 
+const COMPONENTS_TEXT = `## Components
+
+Components bring behaviour, keyboard handling and ARIA, but no look: the
+mechanics give out their state as \`data-*\` attributes and custom properties,
+and your CSS does the rest. Their props take literal values; a time is a CSS
+time (\`duration="2s"\`, \`"800ms"\`), and a boolean prop is written bare. The
+class you give a component goes on its root element, named with each one below.
+The other elements it renders carry \`data-part\`, so you can select them:
+\`.programme [data-part='trigger']\`. Their first state is rendered on the
+server.`
+
+const TRIGGER_TEXT = `Where a trigger needs more than text (an image, an icon), a named slot replaces
+\`label\`: \`<template #trigger>…</template>\`, inside the item it triggers,
+instead of \`label\`. The slot's text is then the trigger's accessible name. A
+trigger is a \`<button>\`: select it by its \`data-part\`. Only phrasing content
+inside it: no links, no block elements, no other mechanics.`
+
+function describeProp(name: string, prop: CompositionComponentProp): string {
+  const type =
+    prop.type === 'string'
+      ? 'a text'
+      : prop.type === 'number'
+        ? `a number${prop.min !== undefined ? `, at least ${prop.min}` : ''}${prop.max !== undefined ? `, at most ${prop.max}` : ''}`
+        : prop.type === 'time'
+          ? 'a CSS time'
+          : prop.type === 'boolean'
+            ? 'written bare'
+            : `one of ${prop.values.map(code).join(', ')}`
+  const extra =
+    'required' in prop && prop.required
+      ? ', required'
+      : prop.default !== undefined
+        ? `, default ${code(String(prop.default))}`
+        : ''
+  return `${code(name)} (${type}${extra})`
+}
+
+/** One component: its tag with its props, slots and root, then its guide. */
+function describeComponent(
+  component: CompositionComponent,
+  guide: string | undefined,
+): string {
+  const props = Object.keys(component.props)
+  const open = [component.tag, ...props].join(' ')
+  const between = component.slots?.default
+  const signature = between ? `<${open}>…</${component.tag}>` : `<${open} />`
+  const facts: string[] = []
+  if (props.length) {
+    facts.push(
+      `Props: ${Object.entries(component.props)
+        .map(([name, prop]) => describeProp(name, prop))
+        .join(', ')}.`,
+    )
+  }
+  if (component.parent) {
+    facts.push(`Only directly inside ${code(`<${component.parent}>`)}.`)
+  }
+  if (component.children) {
+    facts.push(
+      `Between its tags only ${component.children.map((tag) => code(`<${tag}>`)).join(', ')}.`,
+    )
+  }
+  for (const [name, slot] of Object.entries(component.slots ?? {})) {
+    if (name === 'default') continue
+    facts.push(
+      `${code(`<template #${name}>`)}${slot.replaces ? ` instead of ${code(slot.replaces)}` : ''}${slot.content === 'trigger' ? ": a trigger's content" : ''}.`,
+    )
+  }
+  facts.push(
+    component.panel
+      ? `Its class goes on its panel (${code(`<${component.root}>`)}).`
+      : `Root: ${code(`<${component.root}>`)}, with its class.`,
+  )
+  return [`### ${code(signature)}`, facts.join(' '), guide?.trim()]
+    .filter(Boolean)
+    .join('\n\n')
+}
+
+/**
+ * The components, each item after its parent (`<Tab>` after `<Tabs>`), with
+ * the mechanics' general text first.
+ */
+function describeComponents(
+  components: Record<string, CompositionComponent>,
+  guides: Record<string, string>,
+): string {
+  const all = Object.values(components)
+  if (!all.length) return ''
+  const sections = [COMPONENTS_TEXT]
+  const hasTriggers = all.some((component) =>
+    Object.values(component.slots ?? {}).some(
+      (slot) => slot.content === 'trigger',
+    ),
+  )
+  if (hasTriggers) sections.push(TRIGGER_TEXT)
+  for (const component of all.filter((c) => !c.parent)) {
+    sections.push(describeComponent(component, guides[component.tag]))
+    for (const tag of component.children ?? []) {
+      const child = components[tag]
+      if (child) sections.push(describeComponent(child, guides[tag]))
+    }
+  }
+  return sections.join('\n\n')
+}
+
 function toPx(value: string): string {
   const rem = /^([\d.]+)rem$/.exec(value)
   if (rem) return `${Math.round(Number(rem[1]) * 16)}px`
@@ -350,10 +501,11 @@ function describeTokens(t: CompositionTokens): string {
 /** The guide, for the agent: read once before writing a composition. */
 export function writeGuide(input: GuideInput): string {
   return [
-    INTRO,
+    intro(input.components),
     input.site.trim(),
     describeElements(input.reservedIds),
     describeParagraphs(input.types, input.tokens),
+    describeComponents(input.components, input.componentGuides),
     [
       CSS_RULES,
       describeLayoutAndBreakpoints(input.tokens),

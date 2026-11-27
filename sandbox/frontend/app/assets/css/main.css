@@ -1,7 +1,4 @@
 @import 'tailwindcss';
-/* The compositions' primitives, and every class a composition can render
-   (written by the composition module). */
-@source '../../../blokkli/composition';
 
 /*
  * The design system of Blockingen / Bloquens, shown at /<lang>/design-system.

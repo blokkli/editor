@@ -66,6 +66,23 @@ function renameStyles(
   }
 }
 
+/** The classes on panels (a `<Tab>`'s), with their component's tag. */
+function collectPanelClasses(
+  tree: CompositionNode[],
+  context: CompilerContext,
+): Map<string, string> {
+  const result = new Map<string, string>()
+  for (const node of nodesInOrder(tree)) {
+    if (node.kind !== 'component' || !context.components[node.name]?.panel) {
+      continue
+    }
+    for (const name of node.class?.split(/\s+/) ?? []) {
+      if (name) result.set(name, node.name)
+    }
+  }
+  return result
+}
+
 /**
  * Compiles a composition's source: checks the markup, the constants and the
  * CSS, and scopes the CSS to the composition. Pure: everything the project
@@ -100,6 +117,7 @@ export function compileComposition(
     keyframes,
     tokens: context.tokens,
     messages,
+    panelClasses: collectPanelClasses(tree, context),
   })
 
   if (messages.errors.length) {

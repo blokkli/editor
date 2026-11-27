@@ -204,6 +204,14 @@ function checkNode(node: unknown, ctx: CheckContext): CompositionNode | null {
         ? ctx.components[node.name]
         : undefined
       if (!definition || !isString(node.name)) return null
+      const props = checkProps(node.props, definition)
+      // A required prop that doesn't pass (an icon the sprite no longer has):
+      // the component renders nothing, rather than without it.
+      const missing = Object.entries(definition.props).some(
+        ([name, prop]) =>
+          'required' in prop && prop.required && props[name] === undefined,
+      )
+      if (missing) return null
       const slots: Record<string, CompositionNode[]> = {}
       if (isRecord(node.slots)) {
         for (const [name, nodes] of Object.entries(node.slots)) {
@@ -213,7 +221,7 @@ function checkNode(node: unknown, ctx: CheckContext): CompositionNode | null {
       const result: CompositionNode = {
         kind: 'component',
         name: node.name,
-        props: checkProps(node.props, definition),
+        props,
         slots,
       }
       const className = checkClass(node.class)

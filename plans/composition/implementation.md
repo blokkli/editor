@@ -396,20 +396,70 @@ route, with one new tool.
 
 Replaces the primitives' class templates. blökkli ships the mechanics; projects
 register their own under the same contract ("Headless mechanics", "Our own,
-minimal").
+minimal"). In two steps (the user, 2026-11-27): the foundations with the first
+mechanics, then the rest.
 
-- **The contract:**
-  - a definition: props, with a schema of string, number, time, boolean and
-    enum; its slots; its root element; its parts; a description for the guide;
-  - a render component;
-  - its editing behaviour.
-  - The PrimitiveCollector collects definitions from blökkli's directory and the
-    project's; the renderer and the compiler check props and slots against them.
-    The compiler's part of the contract is `CompositionComponentDefinition`
-    (phase 2); the route then gets the collected definitions instead of none.
-  - The warning about `display` on a class that's on a panel (moved from phase
-    2): the compiler knows which classes are on panels.
-- **The "one at a time" engine:** behind `Tabs`, `Slides` and `Choice`.
+### 5a. The foundations, Tabs, CountTo and Icon
+
+Done on 2026-11-27. Decided with the user that day:
+
+- **The first mechanics are `<Tabs>` and `<CountTo>`,** the two the leftover
+  model-test sources use (the programme and the hero). Tabs brings the shared
+  engine, CountTo the client-only case.
+- **`<Icon>` is the sandbox's own component,** the test of the project's side of
+  the contract. Its names are every symbol of the sprite (`allSymbolNames` of
+  `#nuxt-svg-icon-sprite/runtime`, which Nitro gets too), so the list never
+  drifts. The agent learns them from the guide and from the compiler's error.
+
+What came of it:
+
+- **The contract** (`runtime/types.ts`): `defineCompositionComponent(tag, …)`
+  with the props, slots, `parent`, `children`, the root element (`root`, for the
+  nesting check and the guide) and `panel` (its class is on a panel). The
+  agent's text is a `guide.md` beside the definition: the definitions reach
+  every page, the guide only the editor.
+- **The render contract:** the props with the definition's defaults, the slots
+  as Vue slots, and for a component with `children` (Tabs) the children as
+  `items`, data it renders itself (`<ItemSlot :render>` renders a slot). So the
+  triggers come before the panels on the server. A child (Tab) has no render
+  component.
+- **Collected** by the `CompositionCollector` (`components/<Tag>/` with
+  `definition.ts`, `render.vue`, `guide.md`, from blökkli's
+  `runtime/blokkli/composition` and the project's directory; the project's
+  replace blökkli's). The templates: `composition-definitions` (both, eager),
+  `composition-components` (app, one async chunk each), `composition-guide` (the
+  texts).
+- **Tabs** follows the WAI-ARIA tabs pattern with automatic activation (an arrow
+  key shows its tab): a roving tab stop, `aria-selected`, `aria-controls`,
+  panels with `aria-labelledby` and `tabindex="0"`, ids from `useId()`. The
+  engine (`runtime/mechanics/oneAtATime.ts`) gives the first index and the keys'
+  targets, arrows swapped from right to left. In the column layout every panel
+  is a tab stop: accepted.
+- **CountTo** renders the final number hidden on the server and at hydration,
+  then counts after `onMounted`, in the provider's language; at once while
+  editing and under reduced motion.
+- **The renderer's check drops a component whose required prop doesn't pass**
+  (an `<Icon>` whose symbol the sprite no longer has): it renders nothing,
+  instead of breaking the page.
+- **The warning about `display` on a panel's class** is in `css.ts`, outside
+  `@media`/`@container`, unless the compound selects `[data-state]` or a
+  pseudo-element.
+- **The compiler's messages and the guide name only the components there are**
+  (the mechanics with state, `<Icon>` only where a project has one).
+- **The editor:** its canvas takes every click, so the composition feature
+  passes a click on a trigger (`[data-bkc] [data-part='trigger']`, which the
+  agent can't write) on to it. The keyboard is tried on the public page.
+- **The agent's nesting check** writes a component as its root, a trigger slot
+  inside a `<button>`, and compares the text per slot.
+- **Removed:** the layout primitives and `button`, the class templates, the
+  safelist and the `@source` line, the token fields only they read (`rootClass`,
+  the breakpoints' `variant`, `swatch`). With them went the `jiti` lint error
+  and the typecheck:build failure.
+- **Sizes:** in `README.md` ("Our own, minimal").
+
+### 5b. The rest
+
+- **The "one at a time" engine** for `Slides` and `Choice`:
   - **What it gives out:** the index, `data-state`, `--index` and `--count`.
   - **Keys and roles:** the keys per pattern, each widget with its own roles.
   - **Slides** follow a scroll-snap track (the scroll sets the index; previous
@@ -425,30 +475,21 @@ minimal").
     `--progress`.
   - **`Pointer`:** `--x` and `--y`.
   - **`Range`:** a native input; its value as `--value`.
-  - **`CountTo` and `Countdown`:** client only, with the hidden fallbacks;
-    numbers through `Intl.NumberFormat` in the page's language; under reduced
-    motion, the number at once ("`<CountTo>` and `<Countdown>` render on the
-    client only").
+  - **`Countdown`:** client only, like CountTo, with the target date as its
+    hidden fallback ("`<CountTo>` and `<Countdown>` render on the client only").
   - **`Marquee`:** a copy of its content, hidden from screen readers; `speed` is
     a prop.
-  - **`Icon`** stays a primitive, with the project's icons.
 - **While editing:**
-  - the triggers of `Tabs`, `Choice` and `Slides` work;
+  - the triggers of `Choice` and `Slides` work (the forwarder of 5a);
   - the contents of `Dialog` and `Popover` show inline after their trigger;
-  - `Marquee` doesn't move and renders no copy.
-- **Removed:**
-  - the layout primitives (`box`, `stack`, `grid`, `spacer`, `divider`) and
-    `button`;
-  - the class templates and the safelist (`build/templates/primitives.ts`,
-    `classes.generated.txt`);
-  - the `@source` line in the sandbox's `main.css`.
-- **Size:** each mechanic is measured with esbuild, minified and gzipped, and
-  the sizes go into `README.md`. The aim is a few KB each, with no dependency.
-- **Tests:** unit tests for the engine's state (keys and index, `loop`,
-  `default`); the rest is tried in the sandbox.
-- **Done when:** the programme brief's source works as tabs on a phone and as
-  columns on a wide screen, with the keyboard, on a server-rendered page and in
-  the editor.
+  - `Marquee` doesn't move and renders no copy;
+  - a placed paragraph in an inactive panel has no rectangle: selecting it (from
+    the structure panel) could show its tab.
+- **Size:** each mechanic measured as in 5a, into `README.md`.
+- **Tests:** the engine's state for `loop` and the slides; the rest is tried in
+  the sandbox.
+- **Done when:** the model tests' briefs that use them write and work, with the
+  keyboard, on a server-rendered page and in the editor.
 
 ## 6. Sandbox
 

@@ -309,8 +309,11 @@ export default defineNuxtConfig({
       },
     },
     // The blocks of the rare group load only on pages that have one. The chart
-    // has `hydrate` instead, which gives it a chunk of its own.
-    chunkNames: ['global', 'rare'],
+    // has `hydrate` instead, which gives it a chunk of its own. The composition
+    // group holds the composition paragraph (its renderer, the signature check
+    // and the components' definitions) and the link it places: a page without
+    // a composition loads none of it.
+    chunkNames: ['global', 'rare', 'composition'],
     // The fields outside the main content: the page's sidebar, the footer, the
     // site-wide notice, the header's service links, the home page's
     // frequently searched links and the detail page's related topics.

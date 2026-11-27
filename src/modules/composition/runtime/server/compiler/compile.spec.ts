@@ -5,6 +5,9 @@ import { compileComposition } from './index'
 import { signComposition } from './sign'
 import type { CompilerContext } from './types'
 import type { CompiledComposition } from '../../shared/format'
+import Tabs from '../../blokkli/composition/components/Tabs/definition'
+import Tab from '../../blokkli/composition/components/Tab/definition'
+import CountTo from '../../blokkli/composition/components/CountTo/definition'
 
 const context: CompilerContext = {
   paragraphs: {
@@ -12,8 +15,9 @@ const context: CompilerContext = {
     ParagraphLink: { bundle: 'link', textField: 'field_title', rootTag: 'a' },
   },
   components: {
+    // A project's primitive, as the sandbox's <Icon>.
     Icon: {
-      description: 'An icon.',
+      tag: 'Icon',
       props: {
         name: {
           type: 'enum',
@@ -21,33 +25,11 @@ const context: CompilerContext = {
           required: true,
         },
       },
+      root: 'svg',
     },
-    Tabs: {
-      description: 'Tabs.',
-      props: { default: { type: 'string' } },
-      slots: { default: { content: 'flow' } },
-      children: ['Tab'],
-    },
-    Tab: {
-      description: 'A tab.',
-      props: {
-        value: { type: 'string', required: true },
-        label: { type: 'string' },
-      },
-      slots: {
-        default: { content: 'flow' },
-        trigger: { content: 'trigger', replaces: 'label' },
-      },
-      parent: 'Tabs',
-    },
-    CountTo: {
-      description: 'A number that counts up.',
-      props: {
-        to: { type: 'number', required: true },
-        from: { type: 'number' },
-        duration: { type: 'time' },
-      },
-    },
+    Tabs,
+    Tab,
+    CountTo,
   },
   breakpoints: ['sm', 'md', 'lg'],
   tokens: {
@@ -405,6 +387,35 @@ describe('warnings', () => {
     expect(
       warningsOf('color: var(--color-ink); gap: calc(var(--space-md) + 1px)'),
     ).toBe('')
+  })
+
+  describe("a display on a panel's class", () => {
+    function panelWarnings(css: string) {
+      const result = compile(
+        `<Tabs class="days"><Tab value="a" label="A" class="day">x</Tab></Tabs>\n<style>\n${css}\n</style>`,
+      )
+      return result.warnings.map((w) => w.message).join('\n')
+    }
+
+    it('warns: it shows the inactive panels too', () => {
+      expect(panelWarnings('.days .day { display: grid }')).toContain(
+        ".day is on a <Tab>'s panel",
+      )
+    })
+
+    it("doesn't warn where the panels are shown anyway, or for a state or a pseudo-element", () => {
+      expect(
+        panelWarnings(
+          [
+            '@container (min-width: 48rem) { .day { display: block } }',
+            ".day[data-state='active'] { display: grid }",
+            '.day::before { display: block }',
+            '.day { display: none }',
+            '.days { display: grid }',
+          ].join('\n'),
+        ),
+      ).toBe('')
+    })
   })
 })
 

@@ -1568,6 +1568,9 @@ X when Y is pressed" and animations, light and wild, should be possible.
   `<body>`, out of the composition's scoped CSS, and without the portal they
   stay clipped by the containment; it has no carousel and no scroll or pointer
   mechanics.
+  - **Ours, measured** (2026-11-27, phase 5a; compiled with compiler-sfc,
+    esbuild, minified, without Vue): `<Tabs>` with the engine 2.4 KB, 1.1 KB
+    gzip; `<CountTo>` 1.6 KB, 0.9 KB gzip.
 - **The parts: one component per item, the triggers rendered by the widget**
   (the user, 2026-11-24). `<Tabs>` with `<Tab label="Samstag">…</Tab>`,
   `<Dialog label="Open gallery">…</Dialog>`: the widget renders the list, the

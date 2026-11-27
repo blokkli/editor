@@ -2,6 +2,7 @@ import type { McpToolContext } from '#blokkli/agent/app/types'
 import type { AddNewBlocksEventBlock } from '#blokkli/editor/events'
 import type { BlokkliApp } from '#blokkli/editor/types/app'
 import type { FieldListItem } from '#blokkli/types'
+import { components } from '#blokkli-build/composition-definitions'
 import { compileSource } from '../helpers/compile'
 import { readCompiled } from '../shared/convert'
 import { CHILD_KEY_OPTION } from '../shared/markup'
@@ -118,15 +119,19 @@ export async function prepareWrite(
   )
   if ('error' in built) return built
 
-  const nesting = checkNesting(compiled.tree, response.lines, (node) =>
-    paragraphMarkup(
-      ctx.app,
-      node,
-      types[node.bundle],
-      built.children,
-      response.children,
-      current,
-    ),
+  const nesting = checkNesting(
+    compiled.tree,
+    response.lines,
+    (node) =>
+      paragraphMarkup(
+        ctx.app,
+        node,
+        types[node.bundle],
+        built.children,
+        response.children,
+        current,
+      ),
+    components,
   )
   if (nesting.length) {
     return refuse(

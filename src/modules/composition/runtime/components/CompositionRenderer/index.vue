@@ -21,7 +21,7 @@ import {
 } from '#imports'
 import type { FieldListItem } from '#blokkli/types'
 import type { FieldListItemTyped } from '#blokkli-build/generated-types'
-import { tokens } from '#blokkli-build/composition-definitions'
+import { components, tokens } from '#blokkli-build/composition-definitions'
 import { compositionChildren } from '#blokkli-build/composition-children'
 import { reservedIds } from '#blokkli-build/composition-config'
 import {
@@ -65,8 +65,7 @@ const MODULE_CSS = moduleCss(getTokenProperties(tokens))
 /** What the renderer checks against: the current definitions. */
 const CHECK_CONTEXT: CheckContext = {
   bundles: Object.keys(compositionChildren),
-  // No primitive or mechanic is defined yet.
-  components: {},
+  components,
   breakpoints: Object.keys(tokens.breakpoints),
   reservedIds,
 }

@@ -30,6 +30,7 @@ defineProps<ParagraphCompositionFragment>()
 
 const block = defineBlokkli({
   bundle: 'composition',
+  chunkName: 'composition',
   options: {
     document: {
       type: 'json',

@@ -12,13 +12,18 @@ import { buildChildren } from './children'
 import { checkNesting } from './nesting'
 import { writeGuide } from './guide'
 import type { ChildType } from './composition'
+import Tabs from '../blokkli/composition/components/Tabs/definition'
+import Tab from '../blokkli/composition/components/Tab/definition'
+import CountTo from '../blokkli/composition/components/CountTo/definition'
+
+const components = { Tabs, Tab, CountTo }
 
 const context: CompilerContext = {
   paragraphs: {
     ParagraphImage: { bundle: 'image', rootTag: 'div' },
     ParagraphLink: { bundle: 'link', textField: 'field_title', rootTag: 'a' },
   },
-  components: {},
+  components,
   breakpoints: ['sm', 'md', 'lg'],
   tokens: {},
   reservedIds: ['__nuxt'],
@@ -201,7 +206,7 @@ describe('checkNesting', () => {
       : { html: '<a href="/x"><span>Label</span></a>', tag: 'ParagraphLink' }
   const messagesOf = (source: string) => {
     const result = compile(source)
-    return checkNesting(result.compiled.tree, result.lines, markup)
+    return checkNesting(result.compiled.tree, result.lines, markup, components)
   }
 
   it('refuses what the parser moves, splits or adds, with the line', () => {
@@ -230,16 +235,28 @@ describe('checkNesting', () => {
     ])
   })
 
+  it('writes a component as its root, and its trigger in a <button>', () => {
+    expect(
+      messagesOf('<p>\n  <Tabs><Tab value="a" label="A">x</Tab></Tabs>\n</p>'),
+    ).toMatchObject([{ line: 2 }])
+    expect(
+      messagesOf(
+        '<Tabs><Tab value="mon"><template #trigger>Monday</template><h3>Monday</h3></Tab></Tabs>',
+      ),
+    ).toEqual([])
+  })
+
   it('passes a composition the parser keeps', () => {
-    expect(messagesOf(fixture('mitmachen'))).toEqual([])
-    expect(messagesOf(fixture('chronik'))).toEqual([])
+    for (const name of ['hero', 'programme', 'mitmachen', 'chronik']) {
+      expect(messagesOf(fixture(name))).toEqual([])
+    }
   })
 })
 
 describe('writeGuide', () => {
   const tokens: CompositionTokens = {
     breakpoints: {
-      md: { label: 'M', variant: '', minWidth: '48rem' },
+      md: { label: 'M', minWidth: '48rem' },
     },
     groups: {
       text: {
@@ -271,6 +288,8 @@ describe('writeGuide', () => {
       types,
       reservedIds: ['__nuxt'],
       site: '## This site\n\nThe site part.',
+      components,
+      componentGuides: { Tabs: 'One panel at a time.' },
     })
     for (const tag of Object.keys(ALLOWED_ELEMENTS)) {
       expect(guide).toContain('`' + tag + '`')
@@ -286,5 +305,10 @@ describe('writeGuide', () => {
     expect(guide).toContain('`@container (min-width: 48rem)` (md)')
     expect(guide).toContain('at most 1200px wide')
     expect(guide).toContain('`__nuxt`')
+    expect(guide).toContain('### `<Tabs default>…</Tabs>`')
+    expect(guide).toContain('### `<Tab value label>…</Tab>`')
+    expect(guide).toContain('### `<CountTo to from duration />`')
+    expect(guide).toContain('One panel at a time.')
+    expect(guide).toContain('mechanics (`<Tabs>`, below)')
   })
 })

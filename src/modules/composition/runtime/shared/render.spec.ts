@@ -11,13 +11,18 @@ import { checkCss, checkTree, writeCss } from './check'
 import type { CheckContext } from './check'
 import { computePlacement } from './placement'
 import type { CompiledComposition, StoredComposition } from './format'
+import Tabs from '../blokkli/composition/components/Tabs/definition'
+import Tab from '../blokkli/composition/components/Tab/definition'
+import CountTo from '../blokkli/composition/components/CountTo/definition'
+
+const components = { Tabs, Tab, CountTo }
 
 const compilerContext: CompilerContext = {
   paragraphs: {
     ParagraphImage: { bundle: 'image', rootTag: 'div' },
     ParagraphLink: { bundle: 'link', textField: 'field_title', rootTag: 'a' },
   },
-  components: {},
+  components,
   breakpoints: ['sm', 'md', 'lg'],
   tokens: {},
   reservedIds: ['nuxt-root', 'teleports'],
@@ -25,7 +30,7 @@ const compilerContext: CompilerContext = {
 
 const checkContext: CheckContext = {
   bundles: ['image', 'link'],
-  components: {},
+  components,
   breakpoints: ['sm', 'md', 'lg'],
   reservedIds: ['nuxt-root', 'teleports'],
 }
@@ -169,7 +174,7 @@ describe('checkTree', () => {
           imageStyle: { ratio: '4/3', width: { md: '50%', xl: '10%' } },
         },
         { kind: 'child', key: 'x', bundle: 'script' },
-        { kind: 'component', name: 'Tabs', props: {}, slots: {} },
+        { kind: 'component', name: 'Slides', props: {}, slots: {} },
         { kind: 'whatever' },
       ],
       checkContext,
@@ -190,6 +195,20 @@ describe('checkTree', () => {
         bundle: 'image',
         imageStyle: { ratio: '4/3', width: { md: '50%' } },
       },
+    ])
+  })
+
+  it("drops a component whose required prop doesn't pass", () => {
+    // An enum's value the definition no longer has (an icon gone from the
+    // sprite) fails the same way.
+    const countTo = (to: unknown) => ({
+      kind: 'component',
+      name: 'CountTo',
+      props: { to },
+      slots: {},
+    })
+    expect(checkTree([countTo('many'), countTo(850)], checkContext)).toEqual([
+      countTo(850),
     ])
   })
 })
@@ -303,7 +322,7 @@ describe('checkCss and writeCss', () => {
 })
 
 describe('the round trip', () => {
-  it.each(['mitmachen', 'chronik'])(
+  it.each(['hero', 'programme', 'mitmachen', 'chronik'])(
     '%s comes through the renderer unchanged',
     async (name) => {
       const keys = keyPair()
@@ -333,9 +352,9 @@ describe('computePlacement', () => {
     ],
   }
   const breakpoints = {
-    sm: { label: 'S', variant: '', minWidth: '30rem' },
-    md: { label: 'M', variant: '', minWidth: '48rem' },
-    lg: { label: 'L', variant: '', minWidth: '64rem' },
+    sm: { label: 'S', minWidth: '30rem' },
+    md: { label: 'M', minWidth: '48rem' },
+    lg: { label: 'L', minWidth: '64rem' },
   }
 
   it('gives a share per breakpoint in window widths', () => {

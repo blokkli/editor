@@ -12,7 +12,7 @@ import type { CompositionCssNode, CompositionStyle } from '../../shared/format'
 import type { CompositionTokenGroup } from '../../types'
 import type { StyleBlock } from './parse'
 import type { Messages, SourcePosition } from './types'
-import { rawValueWarning } from './warnings'
+import { panelDisplayWarning, rawValueWarning } from './warnings'
 
 /** Properties whose dashed names (`--menu`) are global on the page. */
 const DASHED_NAME_PROPERTIES = new Set([
@@ -128,6 +128,44 @@ type CssContext = {
   keyframes: Set<string>
   tokens: Record<string, CompositionTokenGroup>
   messages: Messages
+  /**
+   * The classes on panels that the module hides while inactive, with the tag
+   * of their component (`day` → `Tab`): for the warning about `display`.
+   */
+  panelClasses?: Map<string, string>
+  /** Inside an `@media` or `@container`: a `display` there is deliberate. */
+  conditional?: boolean
+}
+
+/** Pseudo-elements, the legacy ones written with one colon too. */
+const PSEUDO_ELEMENT = /^::|^:(?:before|after|first-line|first-letter)$/i
+
+/**
+ * The panel class a selector's last compound styles, by its own nodes (not
+ * inside a pseudo-class): null when the compound selects a state
+ * (`[data-state]`) or a pseudo-element, which keeps the hiding rule intact.
+ */
+function panelClassOf(
+  selector: selectorParser.Selector,
+  panelClasses: Map<string, string>,
+): string | null {
+  const nodes = selector.nodes
+  let start = nodes.length
+  while (start > 0 && nodes[start - 1]!.type !== 'combinator') start--
+  const compound = nodes.slice(start)
+  if (
+    compound.some(
+      (node) =>
+        (node.type === 'attribute' && node.attribute === 'data-state') ||
+        (node.type === 'pseudo' && PSEUDO_ELEMENT.test(node.value)),
+    )
+  ) {
+    return null
+  }
+  const found = compound.find(
+    (node) => node.type === 'class' && panelClasses.has(node.value),
+  )
+  return found?.value ?? null
 }
 
 /**
@@ -307,11 +345,16 @@ function compileAtRule(
     }
   }
 
+  const conditional = name === 'media' || name === 'container'
   return {
     type: 'at',
     name,
     params,
-    children: compileChildren(node, ctx, start),
+    children: compileChildren(
+      node,
+      conditional ? { ...ctx, conditional } : ctx,
+      start,
+    ),
   }
 }
 
@@ -358,6 +401,18 @@ function compileRule(
     return null
   }
 
+  // A display on a panel's class outweighs the module's rule and shows the
+  // inactive panels too, unless it's inside a query that shows them anyway.
+  const panelClasses = ctx.conditional ? null : ctx.panelClasses
+  const displays =
+    !!panelClasses?.size &&
+    node.nodes.some(
+      (child) =>
+        child.type === 'decl' &&
+        child.prop.toLowerCase() === 'display' &&
+        !/^none\b/i.test(child.value.trim()),
+    )
+
   const scoped: string[] = []
   for (const selector of root.nodes) {
     selector.walkComments((comment) => {
@@ -367,6 +422,14 @@ function compileRule(
     if (message) {
       ctx.messages.error(`CSS: ${message}`, at)
       return null
+    }
+    const panelClass =
+      displays && panelClasses ? panelClassOf(selector, panelClasses) : null
+    if (panelClass) {
+      ctx.messages.warn(
+        `CSS: ${panelDisplayWarning(panelClass, panelClasses!.get(panelClass)!)}`,
+        at,
+      )
     }
     const written = `[${SCOPE_ATTRIBUTE}="${ctx.scope}"] ${normalizeValue(selector.toString())}`
     if (!isScoped(written, ctx.scope)) {

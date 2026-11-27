@@ -12,11 +12,14 @@ import {
   type CompositionMessage,
   type CompositionNode,
 } from '../shared/format'
+import type { CompositionComponentDefinition } from '../types'
 
 /** A placed paragraph's root element, as HTML, and its tag. */
 export type ParagraphMarkup = { html: string; tag: string }
 
 const MARKER = 'data-bkc-n'
+/** The `<button>` a trigger slot renders in: not the agent's, not numbered. */
+const SLOT_MARKER = 'data-bkc-slot'
 const VOID_ELEMENTS = new Set(['br', 'hr'])
 
 type Numbered = Exclude<CompositionNode, { kind: 'text' }>
@@ -29,12 +32,30 @@ function normalize(text: string): string {
   return text.replace(/\s+/g, ' ').trim()
 }
 
-/** The composition's HTML, every node numbered by its place in document order. */
+type Components = Record<string, CompositionComponentDefinition>
+
+/** Whether a component's slot renders inside a `<button>` (a trigger). */
+function isTrigger(
+  components: Components,
+  node: Extract<CompositionNode, { kind: 'component' }>,
+  slot: string,
+): boolean {
+  return components[node.name]?.slots?.[slot]?.content === 'trigger'
+}
+
+/**
+ * The composition's HTML, every node numbered by its place in document order.
+ * A component renders as its root element, with its trigger slots inside a
+ * `<button>`.
+ */
 function writeHtml(
   nodes: CompositionNode[],
   index: Map<Numbered, number>,
   paragraph: (node: CompositionChildNode) => ParagraphMarkup,
+  components: Components,
 ): string {
+  const write = (children: CompositionNode[]) =>
+    writeHtml(children, index, paragraph, components)
   return nodes
     .map((node) => {
       if (node.kind === 'text') return escapeText(node.text)
@@ -47,30 +68,57 @@ function writeHtml(
         )
       }
       if (node.kind === 'component') {
-        const slots = Object.values(node.slots)
-          .map((slot) => writeHtml(slot, index, paragraph))
+        const root = components[node.name]?.root ?? 'div'
+        const slots = Object.entries(node.slots)
+          .map(([name, slot]) =>
+            isTrigger(components, node, name)
+              ? `<button ${SLOT_MARKER}="${name}">${write(slot)}</button>`
+              : write(slot),
+          )
           .join('')
-        return `<div ${MARKER}="${n}">${slots}</div>`
+        return `<${root} ${MARKER}="${n}">${slots}</${root}>`
       }
       const open = `<${node.tag} ${MARKER}="${n}">`
       return VOID_ELEMENTS.has(node.tag)
         ? open
-        : `${open}${writeHtml(node.children, index, paragraph)}</${node.tag}>`
+        : `${open}${write(node.children)}</${node.tag}>`
     })
     .join('')
 }
 
-/** A node's children that a parent holds directly: nodes and text runs. */
-function expectedChildren(node: Numbered | null, tree: CompositionNode[]) {
-  const nodes =
-    node === null
-      ? tree
-      : node.kind === 'element'
-        ? node.children
-        : node.kind === 'component'
-          ? Object.values(node.slots).flat()
-          : []
-  return nodes
+/** The nodes inside a node, all of its slots for a component. */
+function childrenOf(node: Numbered | null, tree: CompositionNode[]) {
+  if (node === null) return tree
+  if (node.kind === 'element') return node.children
+  if (node.kind === 'component') return Object.values(node.slots).flat()
+  return []
+}
+
+/**
+ * What a node holds directly, as the HTML has it: a component's trigger slots
+ * are inside their `<button>`, and are compared there.
+ */
+function directChildren(node: Numbered, components: Components) {
+  if (node.kind !== 'component') return childrenOf(node, [])
+  return Object.entries(node.slots)
+    .filter(([name]) => !isTrigger(components, node, name))
+    .flatMap(([, slot]) => slot)
+}
+
+/** The text runs of nodes, with a space for each node between them. */
+function textOf(nodes: CompositionNode[]): string {
+  return normalize(
+    nodes.map((c) => (c.kind === 'text' ? c.text : ' ')).join(''),
+  )
+}
+
+/** The text an element holds directly, with a space for each element. */
+function domTextOf(el: Element): string {
+  return normalize(
+    [...el.childNodes]
+      .map((c) => (c.nodeType === 3 ? (c.textContent ?? '') : ' '))
+      .join(''),
+  )
 }
 
 /**
@@ -83,6 +131,7 @@ export function checkNesting(
   tree: CompositionNode[],
   lines: number[],
   paragraph: (node: CompositionChildNode) => ParagraphMarkup,
+  components: Components,
 ): CompositionMessage[] {
   const ordered = nodesInOrder(tree)
   const index = new Map<Numbered, number>(ordered.map((node, i) => [node, i]))
@@ -94,12 +143,12 @@ export function checkNesting(
       if (node.kind === 'text') continue
       const n = index.get(node)!
       parentOf.set(n, parent)
-      visit(expectedChildren(node, tree), n)
+      visit(childrenOf(node, tree), n)
     }
   }
   visit(tree, null)
 
-  const html = writeHtml(tree, index, paragraph)
+  const html = writeHtml(tree, index, paragraph, components)
   const doc = parseHtmlDocument(
     `<!doctype html><html><body><div ${MARKER}="root">${html}</div></body></html>`,
   )
@@ -167,6 +216,17 @@ export function checkNesting(
     if (node.kind === 'child') continue
     const el = elements.get(n)![0]!
     for (const child of el.children) {
+      const slot = child.getAttribute(SLOT_MARKER)
+      if (slot !== null && node.kind === 'component') {
+        // A trigger's button: its text is the slot's.
+        if (domTextOf(child) !== textOf(node.slots[slot] ?? [])) {
+          messages.push({
+            message: `the browser's HTML parser moves text out of the trigger of ${describe(n)}: a trigger may not hold text there.`,
+            line: at(n),
+          })
+        }
+        continue
+      }
       if (!child.hasAttribute(MARKER)) {
         messages.push({
           message: `the browser's HTML parser adds a <${child.tagName.toLowerCase()}> inside ${describe(n)}: write it out.`,
@@ -174,17 +234,7 @@ export function checkNesting(
         })
       }
     }
-    const expectedText = normalize(
-      expectedChildren(node, tree)
-        .map((c) => (c.kind === 'text' ? c.text : ' '))
-        .join(''),
-    )
-    const actualText = normalize(
-      [...el.childNodes]
-        .map((c) => (c.nodeType === 3 ? (c.textContent ?? '') : ' '))
-        .join(''),
-    )
-    if (expectedText !== actualText) {
+    if (domTextOf(el) !== textOf(directChildren(node, components))) {
       messages.push({
         message: `the browser's HTML parser moves text out of ${describe(n)}: ${describe(n)} may not hold text there.`,
         line: at(n),

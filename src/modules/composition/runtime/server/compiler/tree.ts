@@ -14,6 +14,7 @@ import {
   ID_PATTERN,
   PHRASING_ELEMENTS,
   isReservedId,
+  statefulComponents,
 } from '../../shared/markup'
 import type {
   CompositionChildNode,
@@ -57,36 +58,50 @@ export type TreeResult = {
   lines: WeakMap<CompositionNode, number>
 }
 
-const STATE =
-  'state at runtime belongs to the mechanics (<Tabs>, <Dialog>, …): style their data-state in CSS.'
-
-const DIRECTIVE_MESSAGES: Record<string, string> = {
-  for: 'v-for isn\'t allowed: write every element out. A value per element: a custom property in its style (style="--i: 3") or :nth-child().',
-  if: `v-if isn't allowed: ${STATE}`,
-  'else-if': `v-else-if isn't allowed: ${STATE}`,
-  else: `v-else isn't allowed: ${STATE}`,
-  show: `v-show isn't allowed: ${STATE}`,
-  on: "Event handlers aren't allowed: a mechanic's trigger (<Tabs>, <Dialog>, …) does it.",
-  model: "v-model isn't allowed: no forms.",
-  html: "v-html isn't allowed: write the markup itself.",
-  text: "v-text isn't allowed: write the text itself.",
-  slot: '#name only goes on a <template> directly inside a component that has that slot.',
-}
-
-/** Elements an agent reaches for that a composition has another way for. */
-const OTHER_WAYS: Record<string, string> = {
-  button:
-    "<button> isn't allowed: a button is a <ParagraphLink>, or a mechanic's trigger.",
-  img: "<img> isn't allowed: images are image paragraphs (<ParagraphImage>).",
-  picture:
-    "<picture> isn't allowed: images are image paragraphs (<ParagraphImage>).",
-  svg: "<svg> isn't allowed: icons are <Icon>.",
-  form: "<form> isn't allowed: no forms.",
-  input: "<input> isn't allowed: no forms.",
-  select: "<select> isn't allowed: no forms.",
-  textarea: "<textarea> isn't allowed: no forms.",
-  iframe: "<iframe> isn't allowed: embeds are paragraphs of the site.",
-  video: "<video> isn't allowed: videos are paragraphs of the site.",
+/**
+ * What a directive or an element the agent reaches for is refused with, and
+ * the way a composition has instead: the mechanics and the icon the project
+ * has, nothing it hasn't.
+ */
+function otherWays(context: CompilerContext) {
+  const mechanics = statefulComponents(context.components)
+    .map((tag) => `<${tag}>`)
+    .join(', ')
+  const state = mechanics
+    ? `state at runtime belongs to the mechanics (${mechanics}): style their data-state in CSS. Open and closed parts are <details>/<summary>.`
+    : 'nothing changes at runtime: open and closed parts are <details>/<summary>, hover and focus are CSS.'
+  const directives: Record<string, string> = {
+    for: 'v-for isn\'t allowed: write every element out. A value per element: a custom property in its style (style="--i: 3") or :nth-child().',
+    if: `v-if isn't allowed: ${state}`,
+    'else-if': `v-else-if isn't allowed: ${state}`,
+    else: `v-else isn't allowed: ${state}`,
+    show: `v-show isn't allowed: ${state}`,
+    on: mechanics
+      ? `Event handlers aren't allowed: a mechanic's trigger (${mechanics}) does it, or <details>/<summary>.`
+      : "Event handlers aren't allowed: <details>/<summary>, or :hover, :focus-within and :target in CSS.",
+    model: "v-model isn't allowed: no forms.",
+    html: "v-html isn't allowed: write the markup itself.",
+    text: "v-text isn't allowed: write the text itself.",
+    slot: '#name only goes on a <template> directly inside a component that has that slot.',
+  }
+  const elements: Record<string, string> = {
+    button: mechanics
+      ? "<button> isn't allowed: a button is a <ParagraphLink>, or a mechanic's trigger."
+      : "<button> isn't allowed: a button is a <ParagraphLink>.",
+    img: "<img> isn't allowed: images are image paragraphs (<ParagraphImage>).",
+    picture:
+      "<picture> isn't allowed: images are image paragraphs (<ParagraphImage>).",
+    svg: context.components.Icon
+      ? "<svg> isn't allowed: icons are <Icon>."
+      : "<svg> isn't allowed.",
+    form: "<form> isn't allowed: no forms.",
+    input: "<input> isn't allowed: no forms.",
+    select: "<select> isn't allowed: no forms.",
+    textarea: "<textarea> isn't allowed: no forms.",
+    iframe: "<iframe> isn't allowed: embeds are paragraphs of the site.",
+    video: "<video> isn't allowed: videos are paragraphs of the site.",
+  }
+  return { directives, elements }
 }
 
 const TRIGGER =
@@ -123,6 +138,7 @@ export function buildTree(
 
   const paragraphTags = Object.keys(context.paragraphs)
   const componentTags = Object.keys(context.components)
+  const refusals = otherWays(context)
 
   /** An attribute's range, with the whitespace before it: it leaves the source. */
   function removeAttribute(node: AttributeNode | DirectiveNode) {
@@ -148,7 +164,7 @@ export function buildTree(
       }
       if (prop.name !== 'bind') {
         messages.error(
-          DIRECTIVE_MESSAGES[prop.name] ??
+          refusals.directives[prop.name] ??
             `${prop.rawName} isn't allowed: nothing runs in a composition.`,
           prop.loc.start,
         )
@@ -408,7 +424,7 @@ export function buildTree(
     const own = ALLOWED_ELEMENTS[tag]
     if (!own) {
       messages.error(
-        OTHER_WAYS[tag] ??
+        refusals.elements[tag] ??
           `<${tag}> isn't allowed. HTML elements: ${Object.keys(ALLOWED_ELEMENTS).join(', ')}.`,
         el.loc.start,
       )
