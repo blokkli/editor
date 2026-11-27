@@ -12,6 +12,14 @@ than it saves, and the model loses what it needs.
 
 ## Today
 
+**Done since, on 2026-11-27,** after the agent looped on the icons test (the
+guide and four compositions, about 9,700 tokens, pushed each other out of the
+6,000): the budget is 50,000 tokens, and the Anthropic provider marks the last
+message for the cache (`withCacheBreakpoint`), the fourth breakpoint. The same
+test then read 93,803 tokens from the cache and sent 33 without it. What follows
+describes the state before; the stale markers and the age limit still rewrite
+the history.
+
 ### The pruning
 
 `ConversationHistory.projectForLlm()`

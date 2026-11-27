@@ -60,6 +60,32 @@ function convertMessages(messages: GenericMessage[]): MessageParam[] {
 }
 
 /**
+ * Places a cache breakpoint on the last block of the last message, so that the
+ * conversation up to it is read from the cache on the next request: within a
+ * turn's tool loop, every call but the newest. The fourth breakpoint, after the
+ * system prompt's two and the tools' one (Anthropic allows four).
+ */
+function withCacheBreakpoint(messages: MessageParam[]): MessageParam[] {
+  const last = messages.at(-1)
+  if (!last) return messages
+  const content =
+    typeof last.content === 'string'
+      ? [{ type: 'text' as const, text: last.content }]
+      : last.content
+  const block = content.at(-1)
+  // An empty text block takes no breakpoint (the API refuses it).
+  if (!block || (block.type === 'text' && !block.text)) return messages
+  const marked = {
+    ...block,
+    cache_control: { type: 'ephemeral' as const },
+  } as (typeof content)[number]
+  return [
+    ...messages.slice(0, -1),
+    { ...last, content: [...content.slice(0, -1), marked] },
+  ]
+}
+
+/**
  * Convert system prompt blocks to Anthropic's TextBlockParam format.
  * Blocks with cacheHint get cache_control for prompt caching.
  */
@@ -108,7 +134,7 @@ export class AnthropicProvider implements AIProvider {
   ): AsyncIterable<StreamEvent> {
     const client = new Anthropic({ apiKey: config.apiKey })
 
-    const messages = convertMessages(options.messages)
+    const messages = withCacheBreakpoint(convertMessages(options.messages))
     const tools = convertTools(options.tools)
 
     const requestParams: MessageStreamParams = {
