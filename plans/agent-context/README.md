@@ -62,6 +62,12 @@ Compressed means:
   the guide becomes `{"summary":"composition guide"}`, while the agent is still
   writing.
 
+- **Seen on 2026-11-27** (the hero brief, after the programme, Sonnet 5.5): the
+  agent read the guide four times in one turn, by then 19,309 characters (about
+  4,800 tokens). Each next tool result pushed it out again, and the agent asked
+  for it again. It searched the media library fourteen times in the same turn,
+  its earlier results compressed to their summaries in the same way.
+
 ### Caching
 
 - **The provider marks only the tools and the system prompt** (`convertTools`
