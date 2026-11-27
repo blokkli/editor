@@ -5,6 +5,7 @@
         v-for="(item, index) in items"
         :id="tabId(index)"
         :key="index"
+        v-blokkli-clickable
         type="button"
         role="tab"
         data-part="trigger"

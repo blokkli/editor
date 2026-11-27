@@ -21,6 +21,7 @@
       </div>
     </div>
     <button
+      v-blokkli-clickable
       type="button"
       data-part="prev"
       :aria-label="slots.prev ? texts.prev : undefined"
@@ -30,6 +31,7 @@
       <slot name="prev">{{ texts.prev }}</slot>
     </button>
     <button
+      v-blokkli-clickable
       type="button"
       data-part="next"
       :aria-label="slots.next ? texts.next : undefined"
@@ -43,6 +45,7 @@
         v-for="(item, index) in items"
         :id="dotId(index)"
         :key="index"
+        v-blokkli-clickable
         type="button"
         data-part="dot"
         :data-state="stateOf(index)"

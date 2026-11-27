@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 import { openSidebar } from '../../../support/sidebar'
+import { pointAt } from '../../../support/blocks'
 import { runAgentTool } from '../../../support/agent'
 import {
   resetSandbox,
@@ -243,37 +244,11 @@ describe.skipIf(process.env.GITHUB_ACTIONS === 'true')(
         .locator('[data-bkc]')
         .filter({ has: page.locator('[data-part="track"]') })
       await expect.poll(() => composition.count()).toBe(1)
-      // Where to click a button for real, through the editor's canvas, once
-      // the artboard shows it.
-      const pointAt = async (selector: string) => {
-        const target = composition.locator(selector)
-        // Centre its rectangle, in the artboard's coordinates, in the
-        // viewport.
-        await target.evaluate((el) => {
-          const app = window.__BLOKKLI__!.app!
-          const r = el.getBoundingClientRect()
-          const scale = app.ui.artboardScale.value
-          app.eventBus.emit('scrollIntoView', {
-            rect: {
-              ...app.ui.toArtboardCoords({ x: r.x, y: r.y }),
-              width: r.width / scale,
-              height: r.height / scale,
-            },
-            immediate: true,
-          })
-        })
-        const height = page.viewportSize()!.height
-        await expect
-          .poll(async () => {
-            const box = await target.boundingBox()
-            return !!box && box.y > 0 && box.y + box.height < height
-          })
-          .toBe(true)
-        const box = (await target.boundingBox())!
-        return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-      }
+      const pointAtPart = (selector: string) =>
+        pointAt(page, composition.locator(selector))
+      // A real click, through the editor's canvas.
       const click = async (selector: string) => {
-        const { x, y } = await pointAt(selector)
+        const { x, y } = await pointAtPart(selector)
         await page.mouse.click(x, y)
       }
       const isSelected = () =>
@@ -313,7 +288,7 @@ describe.skipIf(process.env.GITHUB_ACTIONS === 'true')(
           document.body.dataset.testSourceOpened = 'true'
         })
       })
-      const prev = await pointAt('[data-part="prev"]')
+      const prev = await pointAtPart('[data-part="prev"]')
       await page.mouse.dblclick(prev.x, prev.y)
       await expect
         .poll(() => slides.nth(0).getAttribute('data-state'))

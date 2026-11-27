@@ -1,4 +1,5 @@
-import type { Page } from 'playwright-core'
+import type { Locator, Page } from 'playwright-core'
+import { expect } from 'vitest'
 import { withApp } from './session'
 import { emitEvent } from './events'
 // Pull the dragging-overlay's event-bus augmentation into the e2e TS program so
@@ -460,4 +461,37 @@ export async function dragNewBlockIntoPage(
   await page.mouse.move(center.x, center.y, { steps: 12 })
   await nextFrames(page)
   await page.mouse.up()
+}
+
+/**
+ * Where to click an element for real, through the editor's canvas: its
+ * rectangle centred in the viewport (in the artboard's coordinates), once it's
+ * on screen. Returns its centre.
+ */
+export async function pointAt(
+  page: Page,
+  target: Locator,
+): Promise<{ x: number; y: number }> {
+  await target.evaluate((el) => {
+    const app = window.__BLOKKLI__!.app!
+    const r = el.getBoundingClientRect()
+    const scale = app.ui.artboardScale.value
+    app.eventBus.emit('scrollIntoView', {
+      rect: {
+        ...app.ui.toArtboardCoords({ x: r.x, y: r.y }),
+        width: r.width / scale,
+        height: r.height / scale,
+      },
+      immediate: true,
+    })
+  })
+  const height = page.viewportSize()!.height
+  await expect
+    .poll(async () => {
+      const box = await target.boundingBox()
+      return !!box && box.y > 0 && box.y + box.height < height
+    })
+    .toBe(true)
+  const box = (await target.boundingBox())!
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }

@@ -18,6 +18,7 @@ import {
   calculateIntersection,
   getBounds,
   intersects,
+  isInsideRect,
 } from '#blokkli/editor/helpers/geometry'
 import { modulo } from '#blokkli/editor/helpers/math'
 import {
@@ -31,8 +32,10 @@ import {
 import { itemEntityType } from '#blokkli-build/config'
 import {
   defineItemDropdownAction,
+  defineRenderer,
   onBlokkliEvent,
 } from '#blokkli/editor/composables'
+import { CLICKABLE_ATTRIBUTE } from '#blokkli/helpers/directiveEntity'
 import type { Rectangle } from '#blokkli/editor/types/geometry'
 import type { RenderedFieldListItem } from '#blokkli/editor/types/field'
 
@@ -45,7 +48,8 @@ defineBlokkliFeature({
   id: 'selection',
   icon: 'bk_mdi_select',
   label: 'Selection',
-  description: 'Renders an overlay that highlights the selected blocks.',
+  description:
+    'Renders an overlay that highlights the selected blocks, and passes clicks on their v-blokkli-clickable elements to them.',
 })
 
 const {
@@ -60,7 +64,72 @@ const {
   state,
   blocks,
   permissions,
+  keyboard,
 } = useBlokkli()
+
+/**
+ * The `v-blokkli-clickable` element under the point, in a selected block: the
+ * first click selects the block, as for any. Found by its rectangle: while
+ * editing, the page takes no pointer events. The point must be inside the
+ * block's own rectangle too, since a clickable clipped by an `overflow` keeps
+ * its full one.
+ */
+function clickableAt(x: number, y: number): HTMLElement | null {
+  for (const uuid of selection.uuids.value) {
+    const element = dom.registeredBlocks.value[uuid]
+    if (!element || !isInsideRect(x, y, element.getBoundingClientRect())) {
+      continue
+    }
+    let found: HTMLElement | null = null
+    for (const candidate of element.querySelectorAll<HTMLElement>(
+      `[${CLICKABLE_ATTRIBUTE}]:not(:disabled)`,
+    )) {
+      // A nested block's clickables wait for that block to be selected; a
+      // link would take the editor away.
+      if (
+        candidate.closest('[data-bk-uuid]')?.getAttribute('data-bk-uuid') !==
+          uuid ||
+        candidate.closest('a[href]')
+      ) {
+        continue
+      }
+      // The last: the inner one of nested clickables, and the one on top.
+      if (isInsideRect(x, y, candidate.getBoundingClientRect())) {
+        found = candidate
+      }
+    }
+    if (found) return found
+  }
+  return null
+}
+
+// The canvas takes every click. A renderer that draws nothing claims the
+// clicks on clickables of selected blocks, before the canvas selects or counts
+// a double click: only the element gets them. With Ctrl or Shift, the canvas
+// selects as usual. Every edit mode: it only changes what's visible.
+void defineRenderer('clickables', {
+  // Above the hover's `grab`, below the add buttons.
+  zIndex: 500,
+  collector: () => null,
+  render: () => {},
+  enabled: () =>
+    !selection.isDragging.value &&
+    !selection.isMultiSelecting.value &&
+    !selection.activeFieldLabel.value,
+  cursor: () => {
+    const { x, y } = animation.getMouseCoords()
+    return clickableAt(x, y) ? 'pointer' : null
+  },
+  onClick: ({ mouse }) => {
+    if (keyboard.isPressingControl.value || keyboard.isPressingShift.value) {
+      return false
+    }
+    const clickable = clickableAt(mouse.x, mouse.y)
+    if (!clickable) return false
+    clickable.click()
+    return true
+  },
+})
 
 const originatesFromTextInput = (e: Event): boolean =>
   e.target instanceof HTMLInputElement ||

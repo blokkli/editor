@@ -319,6 +319,7 @@ export default defineConfig({
             { text: 'Hydration', link: '/define-blokkli/hydration' },
             { text: 'Block Context', link: '/define-blokkli/block-context' },
             { text: 'Editable / Droppable', link: '/define-blokkli/editable' },
+            { text: 'Clickable', link: '/define-blokkli/clickable' },
             { text: 'Editor behaviour', link: '/define-blokkli/editor' },
             { text: 'Icons', link: '/define-blokkli/icons' },
             { text: 'Proxy Mode', link: '/define-blokkli/proxy-mode' },

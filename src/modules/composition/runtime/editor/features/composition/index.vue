@@ -9,7 +9,6 @@
 <script lang="ts" setup>
 import { defineBlokkliFeature, onMounted, ref, useBlokkli } from '#imports'
 import { Banner, BannerInner } from '#blokkli/editor/components'
-import { defineRenderer } from '#blokkli/editor/composables'
 import { escapeHtml } from '#blokkli/editor/helpers/string'
 
 defineBlokkliFeature({
@@ -17,63 +16,10 @@ defineBlokkliFeature({
   label: 'Compositions',
   icon: 'bk_mdi_dashboard',
   description:
-    'Checks at the start whether compositions can be shown: WebCrypto to verify their signatures, and style attributes under the Content-Security-Policy. Passes clicks on the buttons of mechanics (triggers, previous, next, dots) of a selected composition through to them.',
+    'Checks at the start whether compositions can be shown: WebCrypto to verify their signatures, and style attributes under the Content-Security-Policy.',
 })
 
-/**
- * A button of a mechanic in a composition (a trigger, previous, next, a dot):
- * the agent writes no <button> and no data-* attribute, so only ours carry
- * data-part. Not one inside a placed paragraph, whose component may use the
- * attribute too.
- */
-const BUTTON = '[data-bkc] button[data-part]:not([data-bkc-child] *)'
-
-const { $t, selection, animation } = useBlokkli()
-
-/**
- * The button of ours under the pointer, in a selected composition: the first
- * click selects the composition, as for any block. Found by its rectangle:
- * while editing, the page takes no pointer events, so elementsFromPoint()
- * doesn't see it.
- */
-function buttonAt(x: number, y: number): HTMLElement | null {
-  for (const button of document.querySelectorAll<HTMLElement>(BUTTON)) {
-    const r = button.getBoundingClientRect()
-    if (
-      !r.width ||
-      !r.height ||
-      x < r.left ||
-      x > r.right ||
-      y < r.top ||
-      y > r.bottom
-    ) {
-      continue
-    }
-    const uuid = button.closest('[data-bk-uuid]')?.getAttribute('data-bk-uuid')
-    return uuid && selection.uuids.value.includes(uuid) ? button : null
-  }
-  return null
-}
-
-// The editor's canvas lies over the page and takes every click, so a
-// mechanic's button would never get one. A renderer that draws nothing claims
-// the clicks on them, before the canvas selects or counts a double click (which
-// would open the composition's source): only the button gets them.
-void defineRenderer('composition-buttons', {
-  zIndex: 0,
-  collector: () => null,
-  render: () => {},
-  cursor: () => {
-    const { x, y } = animation.getMouseCoords()
-    return buttonAt(x, y) ? 'pointer' : null
-  },
-  onClick: ({ mouse }) => {
-    const button = buttonAt(mouse.x, mouse.y)
-    if (!button) return false
-    button.click()
-    return true
-  },
-})
+const { $t } = useBlokkli()
 
 /** What keeps compositions from being shown as they should, escaped. */
 const problem = ref<string | null>(null)

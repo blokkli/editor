@@ -1,6 +1,7 @@
 import type { BlokkliApp } from '#blokkli/editor/types/app'
 import { fromLibraryBlockBundle, itemEntityType } from '#blokkli-build/config'
 import {
+  CLICKABLE_ATTRIBUTE,
   findSlotItem,
   resolveDirectiveEntity,
 } from '#blokkli/helpers/directiveEntity'
@@ -171,10 +172,27 @@ function createDirective(
   }
 }
 
+/**
+ * `v-blokkli-clickable`: while editing, the canvas passes clicks on the element
+ * to it once its block is selected (the selection feature's `clickables`
+ * renderer), instead of selecting or counting a double click. For a block's
+ * own controls: a slider's arrows, a tab, a `<summary>`. Nothing when not
+ * editing. It needs no state of its own, so no check for being outside it: a
+ * block reused from the library is outside the state, and its controls work.
+ */
+const clickable: ObjectDirective<HTMLElement> = {
+  created(el) {
+    if (isEditing()) {
+      el.setAttribute(CLICKABLE_ATTRIBUTE, '')
+    }
+  },
+}
+
 export default defineNuxtPlugin({
   name: 'blokkli:directives',
   setup(nuxtApp) {
     nuxtApp.vueApp.directive('blokkli-editable', createDirective('editable'))
     nuxtApp.vueApp.directive('blokkli-droppable', createDirective('droppable'))
+    nuxtApp.vueApp.directive('blokkli-clickable', clickable)
   },
 })

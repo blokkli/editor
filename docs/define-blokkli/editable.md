@@ -3,6 +3,9 @@
 You can make text fields directly editable within blökkli. Currently there are
 two ways to do that: Editable fields and droppable areas.
 
+For a block's own controls (a slider's arrows, a tab), see
+[Clickable Elements](/define-blokkli/clickable).
+
 ## Editable Fields
 
 Using the `v-blokkli-editable` directive you can annotate a DOM element that

@@ -10,6 +10,12 @@ export const SLOT_ITEM_ATTRIBUTE = 'data-bk-slot-item'
 export const SLOT_ITEM_SHOWN_ATTRIBUTE = 'data-bk-slot-shown'
 
 /**
+ * The attribute `v-blokkli-clickable` puts on an element while editing: the
+ * canvas passes clicks on it to it, once its block is selected.
+ */
+export const CLICKABLE_ATTRIBUTE = 'data-blokkli-clickable'
+
+/**
  * The closest element that a block in such a slot rendered.
  */
 export type SlotItemMarker = {

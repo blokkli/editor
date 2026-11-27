@@ -4,6 +4,7 @@
       <button
         v-for="(item, index) in items"
         :key="index"
+        v-blokkli-clickable
         type="button"
         role="radio"
         data-part="trigger"

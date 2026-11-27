@@ -478,14 +478,14 @@ editing (`README.md`, "`<Slides>`").
   slide's `#trigger`; `#prev`/`#next` take an icon. While editing, a pager.
 - **The module's rules** skip what's inside a placed paragraph
   (`:not([data-bkc-child] *)`): a paragraph's component may use `data-part` too.
-- **The editor passes clicks on every button of ours** (`button[data-part]`) of
-  a selected composition to it, through a renderer that draws nothing and claims
-  those clicks (`animation.handleClick`): the first click selects the
-  composition as for any block, and quick clicks on a button aren't a double
-  click on the block (which opens its source). The button is found by its
-  rectangle: while editing the page takes no pointer events. The tabs of 5a
-  hadn't worked in the editor (they used `elementsFromPoint()` on `mouse:up`);
-  the E2E test now clicks through the canvas.
+- **Clicks on the mechanics' buttons while editing** go through the core's
+  `v-blokkli-clickable` (`docs/define-blokkli/clickable.md`): once the
+  composition is selected, a click on a trigger, previous, next or a dot goes to
+  it, and quick clicks aren't a double click on the block (which opens its
+  source). A project that replaces a mechanic puts the directive on its buttons.
+  The tabs of 5a hadn't worked in the editor (`elementsFromPoint()` on
+  `mouse:up`, while the page takes no pointer events); the E2E test now clicks
+  through the canvas.
 - **The compiler** keeps whitespace in a named slot of a component with children
   (the space beside an icon in `#prev`).
 
