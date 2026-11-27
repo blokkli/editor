@@ -732,6 +732,11 @@ export type ServerMessage =
       params: Record<string, unknown>
     }
   | { type: 'thinking'; content?: string }
+  /**
+   * The model started a tool call: its input is still streaming. The client
+   * shows the tool until the call arrives (`tool_call`) or the turn ends.
+   */
+  | { type: 'tool_start'; tool: string }
   | { type: 'text_delta'; content: string }
   | { type: 'done'; message?: string }
   | {

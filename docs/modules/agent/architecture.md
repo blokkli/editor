@@ -54,6 +54,7 @@ Client                          Server
 | `authenticated`               | Auth token accepted                          |
 | `text`                        | Complete text block                          |
 | `text_delta`                  | Streaming text chunk                         |
+| `tool_start`                  | The LLM started a tool call (input streams)  |
 | `tool_call`                   | Request tool execution from the client       |
 | `server_tool_result`          | Result of a server-side tool (skills, plans) |
 | `done`                        | Turn complete                                |

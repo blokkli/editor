@@ -63,6 +63,8 @@ export type AgentOrchestrator = {
   hasBeenReady: Ref<boolean>
   isProcessing: Ref<boolean>
   isThinking: Ref<boolean>
+  /** What the agent is doing while it thinks: a tool whose call it writes. */
+  thinkingLabel: Ref<string | null>
 
   connect: () => void
   disconnect: () => void
@@ -195,6 +197,7 @@ export default function agentProvider({
   const hasBeenReady = ref(false)
   const isProcessing = ref(false)
   const isThinking = ref(false)
+  const thinkingLabel = ref<string | null>(null)
 
   let pendingPrompt: SendPromptOptions | null = null
   let pendingInit: PendingInit | null = null
@@ -209,6 +212,7 @@ export default function agentProvider({
   function resetActivityFlags(): void {
     isProcessing.value = false
     isThinking.value = false
+    thinkingLabel.value = null
   }
 
   // Cleanup applied on both intentional disconnect and unexpected close.
@@ -329,15 +333,26 @@ export default function agentProvider({
         // do not finalize, the partial text is incomplete.
         conversation.setActive(null)
         isThinking.value = true
+        thinkingLabel.value = null
         break
 
       case 'text_delta':
         isThinking.value = false
+        thinkingLabel.value = null
         conversation.appendToActive(data.content)
+        break
+
+      case 'tool_start':
+        // The model writes the call's input, which can take a while: show
+        // the tool meanwhile. The text before it is complete.
+        conversation.finalizeActive()
+        isThinking.value = true
+        thinkingLabel.value = tools.getToolLabel(data.tool)
         break
 
       case 'tool_call':
         conversation.finalizeActive()
+        thinkingLabel.value = null
         tools.dispatch(data.callId, data.tool, data.params)
         break
 
@@ -709,6 +724,7 @@ export default function agentProvider({
     hasBeenReady,
     isProcessing,
     isThinking,
+    thinkingLabel,
 
     connect,
     disconnect,

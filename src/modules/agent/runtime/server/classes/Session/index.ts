@@ -806,6 +806,9 @@ export class Session {
     let planRetryCount = 0
     let streamRetryCount = 0
     const MAX_STREAM_RETRIES = 1
+    // What the model may write in one response: a tool call with a long input
+    // (a composition's source) has to fit in it.
+    const MAX_OUTPUT_TOKENS = 16384
 
     // Track consecutive identical tool calls to detect loops
     let lastToolCallKey = ''
@@ -841,6 +844,9 @@ export class Session {
           is_error?: boolean
         }> = []
         const extraBlocks: (GenericTextBlock | GenericSkillBlock)[] = []
+        // The tool calls of this round whose input didn't parse: cut off, if
+        // the response ended at its token limit.
+        const malformedResults: (typeof toolResults)[number][] = []
 
         // Flag set by create_plan: messages already committed, skip normal commit
         let messagesCommittedByPlanTool = false
@@ -917,7 +923,7 @@ export class Session {
             // and eager volatile-staleness without ever mutating the source).
             messages: this.history.projectForLlm(this.volatileLookup()),
             tools: allTools,
-            maxTokens: 4096,
+            maxTokens: MAX_OUTPUT_TOKENS,
             signal: this.abortController.signal,
           },
         )
@@ -953,6 +959,9 @@ export class Session {
 
               case 'tool_use_start':
                 accumulator.startToolUse(event.id, event.name)
+                // The editor shows the tool while the model writes its input,
+                // which can take a while (a composition's source).
+                send(peer, { type: 'tool_start', tool: event.name })
                 break
 
               case 'tool_use_delta':
@@ -965,16 +974,19 @@ export class Session {
                   if (!finished.ok) {
                     // Malformed JSON from the model — the tool_use block was
                     // recorded so the message structure stays valid; return an
-                    // error result so the LLM can retry.
-                    toolResults.push({
-                      type: 'tool_result',
+                    // error result so the LLM can retry. message_end says
+                    // whether it was cut off instead.
+                    const result = {
+                      type: 'tool_result' as const,
                       tool_use_id: finished.id,
                       content: JSON.stringify({
                         error:
                           'Your tool call produced malformed JSON input. Please try again.',
                       }),
                       is_error: true,
-                    })
+                    }
+                    toolResults.push(result)
+                    malformedResults.push(result)
                     break
                   }
                   const { id: toolUseId, name: toolName, input } = finished
@@ -1100,6 +1112,15 @@ export class Session {
                 break
 
               case 'message_end': {
+                // The response ended at its token limit in the middle of a
+                // tool call: the same call again would end the same way.
+                if (event.stop_reason === 'max_tokens') {
+                  for (const result of malformedResults) {
+                    result.content = JSON.stringify({
+                      error: `Your tool call was cut off: the response reached its limit of ${MAX_OUTPUT_TOKENS} tokens before the input was complete, so the tool didn't run. Don't repeat it as it was: make the input shorter, or split the work into several calls (create a smaller part first, then add to it).`,
+                    })
+                  }
+                }
                 const usage = createUsageTurn(event, getDefaultModel(models))
                 if (usage) {
                   send(peer, { type: 'usage', usage })

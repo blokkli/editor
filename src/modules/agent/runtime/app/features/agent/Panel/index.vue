@@ -28,6 +28,7 @@
           :history="conversation"
           :active-item="activeItem"
           :is-thinking="isThinking"
+          :thinking-label
           :tool-details
           @retry="agent.retry"
         />
@@ -172,7 +173,7 @@ const app = useBlokkli()
 const { $t } = app
 
 const agent = useAgent()
-const { isThinking, isProcessing, hasBeenReady } = agent
+const { isThinking, thinkingLabel, isProcessing, hasBeenReady } = agent
 const { isConnected } = agent.socket
 const {
   items: conversation,
