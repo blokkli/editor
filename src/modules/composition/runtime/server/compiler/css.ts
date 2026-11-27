@@ -7,12 +7,17 @@ import {
   SCOPE_ATTRIBUTE,
   checkDeclaration,
   normalizeValue,
+  scopedClass,
 } from '../../shared/css'
 import type { CompositionCssNode, CompositionStyle } from '../../shared/format'
 import type { CompositionTokenGroup } from '../../types'
 import type { StyleBlock } from './parse'
 import type { Messages, SourcePosition } from './types'
-import { panelDisplayWarning, rawValueWarning } from './warnings'
+import {
+  panelDisplayWarning,
+  rawValueWarning,
+  unknownTokenWarning,
+} from './warnings'
 
 /** Properties whose dashed names (`--menu`) are global on the page. */
 const DASHED_NAME_PROPERTIES = new Set([
@@ -106,6 +111,21 @@ export function renameValue(
   return result
 }
 
+/** The custom properties the `<style>` blocks set (`--i`, `--tilt`). */
+export function collectCustomProperties(styles: StyleBlock[]): Set<string> {
+  const names = new Set<string>()
+  for (const style of styles) {
+    try {
+      postcss.parse(style.css).walkDecls((decl) => {
+        if (decl.prop.startsWith('--')) names.add(decl.prop)
+      })
+    } catch {
+      // The syntax error is reported when the block is compiled.
+    }
+  }
+  return names
+}
+
 /** The keyframes the `<style>` blocks define. */
 export function collectKeyframes(styles: StyleBlock[]): Set<string> {
   const names = new Set<string>()
@@ -135,6 +155,13 @@ type CssContext = {
   panelClasses?: Map<string, string>
   /** Inside an `@media` or `@container`: a `display` there is deliberate. */
   conditional?: boolean
+  /** The classes the markup sets: renamed with the scope in the selectors. */
+  classes?: Set<string>
+  /**
+   * The custom properties the composition sets itself: a `var()` of one isn't
+   * a token it got wrong.
+   */
+  ownProperties?: Set<string>
 }
 
 /** Pseudo-elements, the legacy ones written with one colon too. */
@@ -239,7 +266,9 @@ function compileDeclaration(
   }
   const prop = decl.prop.startsWith('--') ? decl.prop : decl.prop.toLowerCase()
   const value = normalizeValue(decl.value)
-  const warning = rawValueWarning(prop, value, ctx.tokens)
+  const warning =
+    rawValueWarning(prop, value, ctx.tokens) ??
+    unknownTokenWarning(value, ctx.tokens, ctx.ownProperties)
   if (warning) ctx.messages.warn(`CSS: ${warning}`, at)
   const renamed = renameValue(prop, value, ctx.keyframes, ctx.scope)
   return [prop, decl.important ? `${renamed} !important` : renamed]
@@ -431,6 +460,14 @@ function compileRule(
         at,
       )
     }
+    // The markup's classes take the scope, as the tree's did: a class of the
+    // site's with the same name stays out. Others (a placed paragraph's own)
+    // stay as written.
+    selector.walkClasses((node) => {
+      if (ctx.classes?.has(node.value)) {
+        node.value = scopedClass(node.value, ctx.scope)
+      }
+    })
     const written = `[${SCOPE_ATTRIBUTE}="${ctx.scope}"] ${normalizeValue(selector.toString())}`
     if (!isScoped(written, ctx.scope)) {
       ctx.messages.error(

@@ -8,7 +8,7 @@ import {
   type CompositionCssNode,
   type CompositionMessage,
 } from '../shared/format'
-import { SCOPE_ATTRIBUTE } from '../shared/css'
+import { SCOPE_ATTRIBUTE, withoutScope } from '../shared/css'
 
 type Supports = (property: string, value: string) => boolean
 
@@ -57,14 +57,17 @@ export function checkDeclarations(
         visit(
           node.children,
           node.name === 'keyframes'
-            ? node.params.replace(`-${compiled.scope}`, '')
+            ? withoutScope(node.params, compiled.scope)
             : null,
         )
         continue
       }
       const where = keyframes
         ? `@keyframes ${keyframes} ${node.selector}`
-        : node.selector.split(prefix).join('').trim()
+        : withoutScope(
+            node.selector.split(prefix).join(''),
+            compiled.scope,
+          ).trim()
       for (const [property, value] of node.declarations) {
         if (isUnknown(supports, property, value)) warn(where, property, value)
       }

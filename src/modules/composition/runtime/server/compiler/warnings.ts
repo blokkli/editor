@@ -203,3 +203,61 @@ export function rawValueWarning(
 export function panelDisplayWarning(className: string, tag: string): string {
   return `.${className} is on a <${tag}>'s panel: a display here shows the inactive panels too. Put a <div> inside the panel for the layout, or select .${className}[data-state='active'].`
 }
+
+/** Whether a name is a token of the group, or a property one comes with. */
+function isTokenName(group: CompositionTokenGroup, name: string): boolean {
+  if (group.tokens[name]) return true
+  // A property that comes with a token: `h1--line-height`.
+  return Object.entries(group.tokens).some(([token, definition]) =>
+    Object.keys(definition.properties ?? {}).some(
+      (suffix) => name === `${token}--${suffix}`,
+    ),
+  )
+}
+
+/**
+ * A `var()` of a name that looks like a token but is none: it fits a group's
+ * property (`--text-base` for `--text-{name}`), no group has it, and the
+ * composition doesn't set it itself.
+ */
+export function unknownTokenWarning(
+  value: string,
+  groups: Record<string, CompositionTokenGroup>,
+  own: Set<string> = new Set(),
+): string | null {
+  for (const match of value.matchAll(/var\(\s*(--[\w-]+)/gi)) {
+    const name = match[1]!
+    if (own.has(name)) continue
+    let fits: CompositionTokenGroup | null = null
+    let known = false
+    for (const group of Object.values(groups)) {
+      const [prefix, suffix] = group.property?.split('{name}') ?? []
+      if (prefix === undefined || suffix === undefined) continue
+      if (
+        name.length <= prefix.length + suffix.length ||
+        !name.startsWith(prefix) ||
+        !name.endsWith(suffix)
+      ) {
+        continue
+      }
+      fits ??= group
+      if (
+        isTokenName(
+          group,
+          name.slice(prefix.length, name.length - suffix.length),
+        )
+      ) {
+        known = true
+        break
+      }
+    }
+    if (fits && !known) {
+      const property = fits.property!
+      const tokens = Object.keys(fits.tokens)
+        .map((token) => `var(${property.split('{name}').join(token)})`)
+        .join(', ')
+      return `var(${name}) isn't one of the site's tokens. ${fits.label}: ${tokens}.`
+    }
+  }
+  return null
+}

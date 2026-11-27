@@ -6,7 +6,13 @@ import type {
   CompositionNode,
 } from '../../shared/format'
 import { readConstants } from './constants'
-import { collectKeyframes, compileStyles, renameValue } from './css'
+import { scopedClass } from '../../shared/css'
+import {
+  collectCustomProperties,
+  collectKeyframes,
+  compileStyles,
+  renameValue,
+} from './css'
 import { parseSource } from './parse'
 import { scopeOf } from './scope'
 import { buildTree } from './tree'
@@ -66,6 +72,33 @@ function renameStyles(
   }
 }
 
+/**
+ * The classes the markup sets, renamed with the scope: in the CSS too, so the
+ * site's classes of the same name don't reach the composition's elements.
+ */
+function renameClasses(tree: CompositionNode[], scope: string): Set<string> {
+  const classes = new Set<string>()
+  for (const node of nodesInOrder(tree)) {
+    if (!node.class) continue
+    const names = node.class.split(/\s+/).filter(Boolean)
+    names.forEach((name) => classes.add(name))
+    node.class = names.map((name) => scopedClass(name, scope)).join(' ')
+  }
+  return classes
+}
+
+/** The custom properties the `style` attributes set (`--i`). */
+function collectStyleProperties(tree: CompositionNode[]): Set<string> {
+  const result = new Set<string>()
+  for (const node of nodesInOrder(tree)) {
+    if (node.kind === 'child') continue
+    for (const [prop] of node.style ?? []) {
+      if (prop.startsWith('--')) result.add(prop)
+    }
+  }
+  return result
+}
+
 /** The classes on panels (a `<Tab>`'s), with their component's tag. */
 function collectPanelClasses(
   tree: CompositionNode[],
@@ -112,12 +145,18 @@ export function compileComposition(
   const scope = scopeOf(source)
   const keyframes = collectKeyframes(parsed.styles)
   renameStyles(tree, keyframes, scope)
+  const panelClasses = collectPanelClasses(tree, context)
+  const ownProperties = collectCustomProperties(parsed.styles)
+  collectStyleProperties(tree).forEach((prop) => ownProperties.add(prop))
+  const classes = renameClasses(tree, scope)
   const css = compileStyles(parsed.styles, {
     scope,
     keyframes,
     tokens: context.tokens,
     messages,
-    panelClasses: collectPanelClasses(tree, context),
+    panelClasses,
+    classes,
+    ownProperties,
   })
 
   if (messages.errors.length) {

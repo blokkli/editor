@@ -63,3 +63,17 @@ export function checkDeclaration(prop: string, value: string): string | null {
   }
   return null
 }
+
+/**
+ * A class the composition's markup sets, renamed with its scope (`day` →
+ * `day-<scope>`), in the tree and the CSS: a class of the site's with the same
+ * name (`.button`) doesn't reach its elements.
+ */
+export function scopedClass(name: string, scope: string): string {
+  return `${name}-${scope}`
+}
+
+/** Names as the agent wrote them: without the scope they were renamed with. */
+export function withoutScope(text: string, scope: string): string {
+  return text.split(`-${scope}`).join('')
+}

@@ -138,8 +138,9 @@ const LABEL_TEXT = `  - The label goes between the tags, and editors can edit an
 const CSS_RULES = `## CSS
 
 Write plain CSS for this section. Comments are fine. Every selector is scoped to
-the composition: \`.card\` only matches inside it. You can style the paragraphs'
-elements too (\`.hero img\`).
+the composition: \`.card\` only matches inside it. Your classes are your own: a
+class of the site's with the same name (\`.button\`) doesn't reach your
+elements. You can style the paragraphs' elements too (\`.hero img\`).
 
 - **Your outermost element is yours:** the site's wrapper is around it (and is
   the container of your container queries), so style it, give it an id and

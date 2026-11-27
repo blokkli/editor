@@ -212,7 +212,8 @@ describe.skipIf(process.env.GITHUB_ACTIONS === 'true')(
       expect(await panels.nth(0).getAttribute('data-state')).toBe('inactive')
 
       // The hero's number: shown at once while editing.
-      const number = page.locator('[data-bkc] .years-number > span')
+      // Its class carries the composition's scope: years-number-<scope>.
+      const number = page.locator("[data-bkc] [class^='years-number-'] > span")
       await expect.poll(() => number.textContent()).toBe('850')
       await expect
         .poll(() => number.getAttribute('style'))

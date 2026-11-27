@@ -57,7 +57,11 @@ const context: CompilerContext = {
       kind: 'text',
       property: '--text-{name}',
       tokens: {
-        h2: { value: 'h2', cssValue: { min: '1.625rem', max: '2rem' } },
+        h2: {
+          value: 'h2',
+          cssValue: { min: '1.625rem', max: '2rem' },
+          properties: { 'line-height': '1.2' },
+        },
         h3: { value: 'h3', cssValue: { min: '1.1875rem', max: '1.3125rem' } },
       },
     },
@@ -245,15 +249,16 @@ describe('the stored source', () => {
         text: 'Find a bathing spot',
       },
     ])
+    const scope = result.compiled.scope
     expect(result.compiled.tree.filter((n) => n.kind === 'child')).toEqual([
       {
         kind: 'child',
         key: 'hero',
         bundle: 'image',
-        class: 'media',
+        class: `media-${scope}`,
         imageStyle: { ratio: '4/3' },
       },
-      { kind: 'child', key: 'cta', bundle: 'link', class: 'cta' },
+      { kind: 'child', key: 'cta', bundle: 'link', class: `cta-${scope}` },
     ])
   })
 
@@ -305,18 +310,19 @@ describe('scoping and renaming', () => {
     expect(result.css).toEqual([
       {
         type: 'rule',
-        selector: `[data-bkc="${s}"] .steps`,
+        selector: `[data-bkc="${s}"] .steps-${s}`,
         declarations: [['counter-reset', `step-${s} list-item`]],
       },
       {
         type: 'rule',
-        selector: `[data-bkc="${s}"] .step::before, [data-bkc="${s}"] .step:hover`,
+        selector: `[data-bkc="${s}"] .step-${s}::before, [data-bkc="${s}"] .step-${s}:hover`,
         declarations: [
           ['content', `counter(step-${s})`],
           ['animation', `pop-${s} 1s both`],
         ],
       },
       {
+        // Not in the markup (a placed paragraph's own class): as written.
         type: 'rule',
         selector: `[data-bkc="${s}"] .tip`,
         declarations: [
@@ -340,18 +346,30 @@ describe('scoping and renaming', () => {
         children: [
           {
             type: 'rule',
-            selector: `[data-bkc="${s}"] .steps`,
+            selector: `[data-bkc="${s}"] .steps-${s}`,
             declarations: [['display', 'grid']],
           },
         ],
       },
     ])
-    const li = (result.tree[0] as { children: { style?: unknown }[] })
-      .children[0]
+    const li = (
+      result.tree[0] as { children: { class?: string; style?: unknown }[] }
+    ).children[0]
+    expect(li?.class).toBe(`step-${s}`)
     expect(li?.style).toEqual([
       ['anchor-name', `--menu-${s}`],
       ['counter-increment', `step-${s}`],
     ])
+  })
+
+  it('renames the classes in :has() and :not() too', () => {
+    const result = compiled(
+      `<div class="card"><p class="note">x</p></div>\n<style>\n.card:has(.note):not(.card-wide) { gap: 0 }\n</style>`,
+    )
+    const s = result.scope
+    expect(result.css[0]).toMatchObject({
+      selector: `[data-bkc="${s}"] .card-${s}:has(.note-${s}):not(.card-wide)`,
+    })
   })
 })
 
@@ -386,6 +404,17 @@ describe('warnings', () => {
   it("doesn't warn about tokens", () => {
     expect(
       warningsOf('color: var(--color-ink); gap: calc(var(--space-md) + 1px)'),
+    ).toBe('')
+  })
+
+  it("names a token's group when a var() fits it but names none", () => {
+    expect(warningsOf('color: var(--color-red)')).toContain(
+      "var(--color-red) isn't one of the site's tokens. Colours: var(--color-primary), var(--color-ink).",
+    )
+    expect(
+      warningsOf(
+        '--tilt: 2deg; rotate: var(--tilt); line-height: var(--text-h2--line-height); color: var(--focus-color)',
+      ),
     ).toBe('')
   })
 

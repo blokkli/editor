@@ -4,9 +4,11 @@ import {
   canWriteCompositions,
   findComposition,
   getCurrentChildren,
+  readStored,
   tagOf,
 } from '../../../agent/composition'
 import { cleanParagraphHtml } from '../../../agent/html'
+import { readCompiled } from '../../../shared/convert'
 import { CHILD_KEY_OPTION } from '../../../shared/markup'
 
 export default defineBlokkliAgentTool({
@@ -43,6 +45,10 @@ export default defineBlokkliAgentTool({
   execute(ctx, params) {
     const target = findComposition(ctx.app, params.uuid)
     if ('error' in target) return target
+    // The classes it renders carry the scope: the agent gets its own names.
+    const stored = readStored(ctx.app, params.uuid, target.optionKey)
+    const compiled = stored ? readCompiled(stored.compiled) : null
+    const scope = compiled && compiled !== 'newer' ? compiled.scope : ''
     const children = getCurrentChildren(
       ctx.app,
       params.uuid,
@@ -55,7 +61,7 @@ export default defineBlokkliAgentTool({
         {
           key,
           tag: tagOf(child.bundle),
-          html: element ? cleanParagraphHtml(element) : '',
+          html: element ? cleanParagraphHtml(element, scope) : '',
         },
       ]
     })
