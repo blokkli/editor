@@ -219,5 +219,118 @@ describe.skipIf(process.env.GITHUB_ACTIONS === 'true')(
         .poll(() => number.getAttribute('style'))
         .not.toContain('hidden')
     })
+
+    test('writes slides and a choice, whose buttons work through the canvas', async () => {
+      const result = await runAgentTool(page, 'create_composition', {
+        parent,
+        // At the top: the real clicks need its buttons on screen.
+        position: 'start',
+        source: `<section class="demo">
+  <Slides class="gallery">
+    <Slide label="Eins">Erste Folie</Slide>
+    <Slide label="Zwei">Zweite Folie</Slide>
+    <Slide label="Drei">Dritte Folie</Slide>
+  </Slides>
+  <Choice label="Ansicht" default="map" class="views">
+    <Option value="map" label="Karte">Kartenansicht</Option>
+    <Option value="list" label="Liste">Listenansicht</Option>
+  </Choice>
+</section>`,
+      })
+      expect(result).toMatchObject({ success: true })
+
+      const composition = page
+        .locator('[data-bkc]')
+        .filter({ has: page.locator('[data-part="track"]') })
+      await expect.poll(() => composition.count()).toBe(1)
+      // Where to click a button for real, through the editor's canvas, once
+      // the artboard shows it.
+      const pointAt = async (selector: string) => {
+        const target = composition.locator(selector)
+        // Centre its rectangle, in the artboard's coordinates, in the
+        // viewport.
+        await target.evaluate((el) => {
+          const app = window.__BLOKKLI__!.app!
+          const r = el.getBoundingClientRect()
+          const scale = app.ui.artboardScale.value
+          app.eventBus.emit('scrollIntoView', {
+            rect: {
+              ...app.ui.toArtboardCoords({ x: r.x, y: r.y }),
+              width: r.width / scale,
+              height: r.height / scale,
+            },
+            immediate: true,
+          })
+        })
+        const height = page.viewportSize()!.height
+        await expect
+          .poll(async () => {
+            const box = await target.boundingBox()
+            return !!box && box.y > 0 && box.y + box.height < height
+          })
+          .toBe(true)
+        const box = (await target.boundingBox())!
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+      }
+      const click = async (selector: string) => {
+        const { x, y } = await pointAt(selector)
+        await page.mouse.click(x, y)
+      }
+      const isSelected = () =>
+        composition.evaluate((el) =>
+          window.__BLOKKLI__!.app!.selection.uuids.value.includes(
+            el.closest('[data-bk-uuid]')!.getAttribute('data-bk-uuid')!,
+          ),
+        )
+
+      // While editing, the slides are a pager: one shown at a time.
+      const slides = composition.locator('[data-part="slide"]')
+      await expect
+        .poll(() => slides.nth(0).getAttribute('data-state'))
+        .toBe('active')
+
+      // Not selected: the first click selects the composition, as for any
+      // block, and the slide stays.
+      await page.evaluate(() => {
+        window.__BLOKKLI__!.app!.eventBus.emit('select:host')
+      })
+      await expect.poll(isSelected).toBe(false)
+      await click('[data-part="next"]')
+      await expect.poll(isSelected).toBe(true)
+      expect(await slides.nth(0).getAttribute('data-state')).toBe('active')
+
+      // Selected: the click is the button's.
+      await click('[data-part="next"]')
+      await expect
+        .poll(() => slides.nth(1).getAttribute('data-state'))
+        .toBe('active')
+      expect(await slides.nth(0).isVisible()).toBe(false)
+
+      // Clicks in quick succession are clicks on the button, never a double
+      // click on the block, which would open the composition's source.
+      await page.evaluate(() => {
+        window.__BLOKKLI__!.app!.eventBus.on('option:edit-complex', () => {
+          document.body.dataset.testSourceOpened = 'true'
+        })
+      })
+      const prev = await pointAt('[data-part="prev"]')
+      await page.mouse.dblclick(prev.x, prev.y)
+      await expect
+        .poll(() => slides.nth(0).getAttribute('data-state'))
+        .toBe('active')
+      expect(
+        await page.evaluate(() => document.body.dataset.testSourceOpened),
+      ).toBeUndefined()
+
+      const radios = composition.locator('[role="radio"]')
+      const panels = composition.locator('[data-part="panel"]')
+      await click('[role="radio"] >> nth=1')
+      await expect
+        .poll(() => radios.nth(1).getAttribute('aria-checked'))
+        .toBe('true')
+      await expect
+        .poll(() => panels.nth(1).getAttribute('data-state'))
+        .toBe('active')
+    })
   },
 )

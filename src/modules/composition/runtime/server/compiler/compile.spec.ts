@@ -8,6 +8,8 @@ import type { CompiledComposition } from '../../shared/format'
 import Tabs from '../../blokkli/composition/components/Tabs/definition'
 import Tab from '../../blokkli/composition/components/Tab/definition'
 import CountTo from '../../blokkli/composition/components/CountTo/definition'
+import Slides from '../../blokkli/composition/components/Slides/definition'
+import Slide from '../../blokkli/composition/components/Slide/definition'
 
 const context: CompilerContext = {
   paragraphs: {
@@ -30,6 +32,8 @@ const context: CompilerContext = {
     Tabs,
     Tab,
     CountTo,
+    Slides,
+    Slide,
   },
   breakpoints: ['sm', 'md', 'lg'],
   tokens: {
@@ -156,7 +160,7 @@ describe('refusals', () => {
       1,
     ],
     ['<ParagraphVideo key="a" />', "isn't a paragraph type", 1],
-    ['<Slides />', "isn't a component", 1],
+    ['<Marquee />', "isn't a component", 1],
     ['<Icon name="nope" />', 'one of check', 1],
     ['<Icon />', 'needs name', 1],
     ['<Icon name="check">x</Icon>', 'takes nothing between its tags', 1],
@@ -175,6 +179,11 @@ describe('refusals', () => {
     ],
     [
       '<Tabs><Tab value="a"><template #trigger><ParagraphLink key="l" link="x">y</ParagraphLink></template></Tab></Tabs>',
+      'in a trigger',
+      1,
+    ],
+    [
+      '<Slides><template #prev><div>x</div></template><Slide label="A">a</Slide></Slides>',
       'in a trigger',
       1,
     ],
@@ -227,6 +236,26 @@ describe('refusals', () => {
   it('refuses a source over 128 KB', () => {
     const errors = errorsOf('<p>' + 'x'.repeat(128 * 1024) + '</p>')
     expect(errors[0]?.message).toContain('too long')
+  })
+})
+
+describe('named slots of a component with children', () => {
+  it('keeps the space beside an icon, and only the items between them', () => {
+    const result = compiled(
+      '<Slides>\n  <template #prev><Icon name="arrow-right" /> <span>Back</span></template>\n  <Slide label="A">a</Slide>\n  <Slide label="B">b</Slide>\n</Slides>',
+    )
+    const slides = result.tree[0] as {
+      slots: Record<string, { kind: string; text?: string }[]>
+    }
+    expect(slides.slots.prev!.map((n) => n.kind)).toEqual([
+      'component',
+      'text',
+      'element',
+    ])
+    expect(slides.slots.default!.map((n) => n.kind)).toEqual([
+      'component',
+      'component',
+    ])
   })
 })
 

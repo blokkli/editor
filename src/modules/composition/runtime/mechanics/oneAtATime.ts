@@ -13,6 +13,13 @@ export function initialIndex(
   return index === -1 ? 0 : index
 }
 
+export type KeyOptions = {
+  loop: boolean
+  rtl?: boolean
+  /** `both`: ArrowDown and ArrowUp move too, as in a radio group. */
+  arrows?: 'horizontal' | 'both'
+}
+
 /**
  * Where a key moves to from `index`: the arrows to the next or previous item
  * (swapped from right to left), Home and End to the first and last. Without
@@ -22,18 +29,21 @@ export function keyTarget(
   index: number,
   count: number,
   key: string,
-  options: { loop: boolean; rtl?: boolean },
+  options: KeyOptions,
 ): number | null {
   if (count < 1) return null
-  const next = options.rtl ? 'ArrowLeft' : 'ArrowRight'
-  const previous = options.rtl ? 'ArrowRight' : 'ArrowLeft'
+  const forward = options.rtl ? 'ArrowLeft' : 'ArrowRight'
+  const back = options.rtl ? 'ArrowRight' : 'ArrowLeft'
+  const both = options.arrows === 'both'
+  const next = key === forward || (both && key === 'ArrowDown')
+  const previous = key === back || (both && key === 'ArrowUp')
   if (key === 'Home') return 0
   if (key === 'End') return count - 1
-  if (key === next) {
+  if (next) {
     if (index + 1 < count) return index + 1
     return options.loop ? 0 : index
   }
-  if (key === previous) {
+  if (previous) {
     if (index > 0) return index - 1
     return options.loop ? count - 1 : index
   }

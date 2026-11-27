@@ -867,10 +867,13 @@ export function buildTree(
         }
       }
       const converted = convertNodes(nodes, { mode, parent: name })
-      // Between a mechanic's items (the <Tab>s of <Tabs>), only the items.
-      node.slots[slotName] = definition.children
-        ? converted.filter((n) => n.kind !== 'text' || n.text.trim())
-        : converted
+      // Between a mechanic's items (the <Tab>s of <Tabs>), only the items:
+      // whitespace there is nothing. In a named slot (an icon beside a text)
+      // it's a space.
+      node.slots[slotName] =
+        slotName === 'default' && definition.children
+          ? converted.filter((n) => n.kind !== 'text' || n.text.trim())
+          : converted
     }
     for (const [slotName, template] of named) {
       convertSlot(slotName, template.children)

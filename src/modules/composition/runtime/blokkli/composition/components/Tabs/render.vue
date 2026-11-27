@@ -37,10 +37,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useId, useTemplateRef } from '#imports'
+import { useId, useTemplateRef } from '#imports'
 import type { CompositionComponentItem } from '../../../../types'
 import ItemSlot from '../../../../components/ItemSlot'
-import { initialIndex, keyTarget } from '../../../../mechanics/oneAtATime'
+import { useOneAtATime } from '../../../../mechanics/useOneAtATime'
 
 // The WAI-ARIA tabs pattern, with automatic activation: an arrow key moves the
 // focus and shows its tab, since every panel is already there.
@@ -53,27 +53,14 @@ const props = withDefaults(
   { items: () => [] },
 )
 
-const root = useTemplateRef('root')
-const list = useTemplateRef('list')
 const id = useId()
 
-/** Each tab's value: a tab without one stands for its index. */
-const values = computed(() =>
-  props.items.map((item, index) =>
-    typeof item.props.value === 'string' ? item.props.value : String(index),
-  ),
-)
-
-const active = ref(initialIndex(values.value, props.default))
-
-/** The active tab, within the tabs there are (while editing, they change). */
-const current = computed(() =>
-  Math.min(active.value, Math.max(props.items.length - 1, 0)),
-)
-
-function stateOf(index: number) {
-  return index === current.value ? 'active' : 'inactive'
-}
+const { active, current, stateOf, onKeydown } = useOneAtATime({
+  values: () => props.items.map((item) => String(item.props.value)),
+  initial: props.default,
+  list: useTemplateRef('list'),
+  root: useTemplateRef('root'),
+})
 
 function tabId(index: number) {
   return `${id}-tab-${index}`
@@ -81,21 +68,5 @@ function tabId(index: number) {
 
 function panelId(item: CompositionComponentItem, index: number) {
   return item.id ?? `${id}-panel-${index}`
-}
-
-function onKeydown(e: KeyboardEvent, index: number) {
-  const rtl = root.value
-    ? getComputedStyle(root.value).direction === 'rtl'
-    : false
-  const target = keyTarget(index, props.items.length, e.key, {
-    loop: true,
-    rtl,
-  })
-  if (target === null) return
-  e.preventDefault()
-  active.value = target
-  // By index: the list's children are the triggers, in order.
-  const trigger = list.value?.children[target]
-  if (trigger instanceof HTMLElement) trigger.focus()
 }
 </script>

@@ -27,6 +27,12 @@ describe('keyTarget', () => {
     expect(keyTarget(0, 3, 'ArrowLeft', { loop: false })).toBe(0)
   })
 
+  test('up and down move only with both arrows', () => {
+    expect(keyTarget(0, 3, 'ArrowDown', { loop: true })).toBeNull()
+    expect(keyTarget(0, 3, 'ArrowDown', { loop: true, arrows: 'both' })).toBe(1)
+    expect(keyTarget(0, 3, 'ArrowUp', { loop: true, arrows: 'both' })).toBe(2)
+  })
+
   test('the arrows swap from right to left', () => {
     const rtl = { loop: false, rtl: true }
     expect(keyTarget(0, 3, 'ArrowLeft', rtl)).toBe(1)

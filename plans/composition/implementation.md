@@ -457,39 +457,69 @@ What came of it:
   and the typecheck:build failure.
 - **Sizes:** in `README.md` ("Our own, minimal").
 
-### 5b. The rest
+### 5b. Slides and Choice
 
-- **The "one at a time" engine** for `Slides` and `Choice`:
-  - **What it gives out:** the index, `data-state`, `--index` and `--count`.
-  - **Keys and roles:** the keys per pattern, each widget with its own roles.
-  - **Slides** follow a scroll-snap track (the scroll sets the index; previous
-    and next scroll). Autoplay pauses on hover and focus and is off under
-    reduced motion. `loop` is a prop.
-- **Overlays:**
-  - **`Dialog`:** a native `<dialog>` opened with `showModal()`. Its root is the
-    trigger, a `<button>`, and it has a close button (`data-part="close"`).
-  - **`Popover`:** the `popover` attribute, with `popovertarget` and an id from
-    `useId()`.
-- **The others:**
-  - **`Steps`:** the child in the middle of the viewport; `--index` and
-    `--progress`.
-  - **`Pointer`:** `--x` and `--y`.
-  - **`Range`:** a native input; its value as `--value`.
-  - **`Countdown`:** client only, like CountTo, with the target date as its
-    hidden fallback ("`<CountTo>` and `<Countdown>` render on the client only").
-  - **`Marquee`:** a copy of its content, hidden from screen readers; `speed` is
-    a prop.
-- **While editing:**
-  - the triggers of `Choice` and `Slides` work (the forwarder of 5a);
-  - the contents of `Dialog` and `Popover` show inline after their trigger;
-  - `Marquee` doesn't move and renders no copy;
-  - a placed paragraph in an inactive panel has no rectangle: selecting it (from
-    the structure panel) could show its tab.
-- **Size:** each mechanic measured as in 5a, into `README.md`.
-- **Tests:** the engine's state for `loop` and the slides; the rest is tried in
-  the sandbox.
-- **Done when:** the model tests' briefs that use them write and work, with the
-  keyboard, on a server-rendered page and in the editor.
+Done on 2026-11-27. The other two widgets on the engine; the rest of the
+mechanics are 5c and 5d. Decided with the user that day: no autoplay, the
+controls' texts built in, the module's rules for the track, the pager while
+editing (`README.md`, "`<Slides>`").
+
+- **The engine:** `keyTarget` takes `arrows: 'both'` (up and down too, for the
+  radio group). `useOneAtATime` (`runtime/mechanics/`) holds the state and keys
+  Tabs and Choice share.
+- **`<Choice>`/`<Option>`:** the WAI-ARIA radio group pattern (`role=radio`,
+  `aria-checked`, a roving tab stop, the arrows check), `label` required as the
+  group's name, panels hidden by the module's rule.
+- **`<Slides>`/`<Slide>`:** on the page, the scroll sets the index (an
+  `IntersectionObserver` on the slides, the ends from the first and last slide
+  fully in view); previous, next and the dots only scroll the track, by the
+  rectangles (safe from right to left). The ends without `loop` are
+  `aria-disabled`, not `disabled` (the focus would drop). A dot shows its
+  slide's `#trigger`; `#prev`/`#next` take an icon. While editing, a pager.
+- **The module's rules** skip what's inside a placed paragraph
+  (`:not([data-bkc-child] *)`): a paragraph's component may use `data-part` too.
+- **The editor passes clicks on every button of ours** (`button[data-part]`) of
+  a selected composition to it, through a renderer that draws nothing and claims
+  those clicks (`animation.handleClick`): the first click selects the
+  composition as for any block, and quick clicks on a button aren't a double
+  click on the block (which opens its source). The button is found by its
+  rectangle: while editing the page takes no pointer events. The tabs of 5a
+  hadn't worked in the editor (they used `elementsFromPoint()` on `mouse:up`);
+  the E2E test now clicks through the canvas.
+- **The compiler** keeps whitespace in a named slot of a component with children
+  (the space beside an icon in `#prev`).
+
+### 5c. Dialog and Popover
+
+As for 5a and 5b: each mechanic measured into `README.md`; done when the model
+tests' briefs that use them write and work, with the keyboard, on a
+server-rendered page and in the editor.
+
+- **`Dialog`:** a native `<dialog>` opened with `showModal()`. Its root is the
+  trigger, a `<button>`, and it has a close button (`data-part="close"`).
+- **`Popover`:** the `popover` attribute, with `popovertarget` and an id from
+  `useId()`.
+- **While editing,** their contents show inline after their trigger.
+- The texts ("Close") move out of `Slides` into a shared module then.
+
+### 5d. Steps, Pointer, Range, Countdown, Marquee
+
+Measured and done as 5c.
+
+- **`Steps`:** the child in the middle of the viewport; `--index` and
+  `--progress`.
+- **`Pointer`:** `--x` and `--y`.
+- **`Range`:** a native input; its value as `--value`.
+- **`Countdown`:** client only, like CountTo, with the target date as its hidden
+  fallback ("`<CountTo>` and `<Countdown>` render on the client only").
+- **`Marquee`:** a copy of its content, hidden from screen readers; `speed` is a
+  prop. While editing it doesn't move and renders no copy.
+
+### Left for later
+
+- A placed paragraph in an inactive panel or slide has no rectangle in the
+  editor: selecting it elsewhere (the structure panel) could show its panel or
+  slide.
 
 ## 6. Sandbox
 

@@ -1568,9 +1568,31 @@ X when Y is pressed" and animations, light and wild, should be possible.
   `<body>`, out of the composition's scoped CSS, and without the portal they
   stay clipped by the containment; it has no carousel and no scroll or pointer
   mechanics.
-  - **Ours, measured** (2026-11-27, phase 5a; compiled with compiler-sfc,
-    esbuild, minified, without Vue): `<Tabs>` with the engine 2.4 KB, 1.1 KB
+  - **Ours, measured** (2026-11-27, phases 5a and 5b; compiled with
+    compiler-sfc, esbuild, minified, without Vue): `<Tabs>` with the engine 2.6
+    KB, 1.2 KB gzip; `<Choice>` 2.5 KB, 1.2 KB gzip; `<Slides>` 4.0 KB, 1.8 KB
     gzip; `<CountTo>` 1.6 KB, 0.9 KB gzip.
+- **`<Slides>`** (the user, 2026-11-27, phase 5b):
+  - **No autoplay.** Slides that move on their own need a control to stop them
+    (WCAG 2.2.2); pausing on hover and focus isn't one for touch and
+    screen-reader users. Not chosen: a pause button; pause on hover and focus
+    only.
+  - **The controls' texts are built in** ("Previous slide", "Next slide", the
+    role descriptions "carousel" and "slide"), in en, de, fr and it, by the
+    page's language, English otherwise. A project changes them by replacing
+    `Slides`. The agent writes only the slides' labels; `#prev`/`#next` take an
+    icon, and then the text is the button's name. Not chosen: props the agent
+    writes.
+  - **The module's rules make the track scroll and snap,** at zero specificity
+    like the hidden panels: a carousel works without the agent's CSS, and the
+    agent's `width` on a slide makes a peek. Not chosen: the agent writing that
+    CSS each time.
+  - **While editing it's a pager:** one slide at a time, the buttons switch it.
+    The editor follows no nested scrolling, so blocks in a scrolled track would
+    get stale rectangles; the site's gallery does the same with proxy mode.
+  - **Showing the slide or panel of a block selected elsewhere** (the structure
+    panel) is left for later. Proxy mode doesn't fit: a composition's slides and
+    panels are markup of one block, not the blocks of a field.
 - **The parts: one component per item, the triggers rendered by the widget**
   (the user, 2026-11-24). `<Tabs>` with `<Tab label="Samstag">…</Tab>`,
   `<Dialog label="Open gallery">…</Dialog>`: the widget renders the list, the
@@ -1723,17 +1745,17 @@ and the hover transitions (programme, parade, "Mitmachen", info) are plain CSS.
 Candidates it didn't use: tabs for the programme's three days on narrow widths,
 the three "Mitmachen" cards as slides, the hero's figures counting up.
 
-| Mechanic                                                                          | Gives out                                                             | Patterns                                                                                          |
-| --------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| One at a time (previous/next, loop, autoplay, swipe; follows a scroll-snap track) | `data-state` on triggers, panels and slides; `--index`, `--count`     | tabs, sliders and carousels, rotating quotes, steppers, image switchers, a filter by one category |
-| Open or closed (one or many)                                                      | `data-state`                                                          | accordions, "show more", menus, dialogs, lightboxes (with one at a time)                          |
-| On or off, many at once                                                           | `data-state` on each toggle                                           | filters by several categories (with `:has()`)                                                     |
-| Steps (the child in the middle of the viewport)                                   | `data-state`, `--index`, `--progress`                                 | scrollytelling: a sticky visual that changes with the text beside it                              |
-| Pointer                                                                           | `--x`, `--y` (0–1 inside the element)                                 | spotlights, tilting cards, magnetic buttons, gradients that follow the cursor                     |
-| Range (a native `<input type="range">`)                                           | `--value` (0–1)                                                       | before/after comparisons, reveals by dragging                                                     |
-| Count to                                                                          | the number, formatted for the language; `--progress`                  | figures that count up ("850 Jahre")                                                               |
-| Countdown                                                                         | the numbers; `--days`, `--hours`, …                                   | a countdown to the festival                                                                       |
-| Marquee                                                                           | a copy of its content (hidden from screen readers, not while editing) | tickers, logo walls                                                                               |
+| Mechanic                                                                                             | Gives out                                                             | Patterns                                                                                          |
+| ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| One at a time (previous/next, loop, swipe; follows a scroll-snap track; no autoplay, see `<Slides>`) | `data-state` on triggers, panels and slides; `--index`, `--count`     | tabs, sliders and carousels, rotating quotes, steppers, image switchers, a filter by one category |
+| Open or closed (one or many)                                                                         | `data-state`                                                          | accordions, "show more", menus, dialogs, lightboxes (with one at a time)                          |
+| On or off, many at once                                                                              | `data-state` on each toggle                                           | filters by several categories (with `:has()`)                                                     |
+| Steps (the child in the middle of the viewport)                                                      | `data-state`, `--index`, `--progress`                                 | scrollytelling: a sticky visual that changes with the text beside it                              |
+| Pointer                                                                                              | `--x`, `--y` (0–1 inside the element)                                 | spotlights, tilting cards, magnetic buttons, gradients that follow the cursor                     |
+| Range (a native `<input type="range">`)                                                              | `--value` (0–1)                                                       | before/after comparisons, reveals by dragging                                                     |
+| Count to                                                                                             | the number, formatted for the language; `--progress`                  | figures that count up ("850 Jahre")                                                               |
+| Countdown                                                                                            | the numbers; `--days`, `--hours`, …                                   | a countdown to the festival                                                                       |
+| Marquee                                                                                              | a copy of its content (hidden from screen readers, not while editing) | tickers, logo walls                                                                               |
 
 **Overlays on purpose** (the user, 2026-11-23, review finding 14): the
 containment exists so that nothing in a composition covers the page, and a
