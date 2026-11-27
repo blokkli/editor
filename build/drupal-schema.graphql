@@ -6711,27 +6711,6 @@ type ParagraphsBlokkliTranslationResult {
 
 ""
 type ParagraphsEditMutationState {
-  "Sets a composition's source and its children."
-  update_composition(
-    "The UUID of the composition."
-    uuid: String!
-
-    "The language of the children's texts."
-    langcode: String
-
-    "The option that holds the source."
-    optionKey: String!
-
-    "The option's value."
-    value: String!
-
-    "The field of the children."
-    fieldName: String!
-
-    "The children as JSON: uuid, bundle, values and options of each."
-    children: String!
-  ): ParagraphsBlokkliMutationResult
-
   "Adds a new paragraph of type Video (Remote)."
   add_video_remote(
     "The video URL."
@@ -7303,6 +7282,27 @@ type ParagraphsEditMutationState {
 
     "The UUID of the paragraph after which to insert."
     afterUuid: String
+  ): ParagraphsBlokkliMutationResult
+
+  "Sets a composition's source and its children."
+  update_composition(
+    "The UUID of the composition."
+    uuid: String!
+
+    "The language of the children's texts."
+    langcode: String
+
+    "The option that holds the source."
+    optionKey: String!
+
+    "The option's value."
+    value: String!
+
+    "The field of the children."
+    fieldName: String!
+
+    "The children as JSON: uuid, bundle, values and options of each."
+    children: String!
   ): ParagraphsBlokkliMutationResult
 
   "Converts existing paragraphs to another type."

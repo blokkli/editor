@@ -2,6 +2,7 @@
   <NodeEditorial v-if="node" v-bind="node" front-page>
     <template #header="{ entity, isEditing, options }">
       <HomeHero
+        v-if="options.header !== 'none'"
         :title="entity.title"
         :lead="entity.lead"
         :image="entity.hero"

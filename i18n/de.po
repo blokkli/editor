@@ -447,11 +447,11 @@ msgstr "Diagramm wird erstellt"
 
 msgctxt "aiAgentCreateCompositionDone"
 msgid "Added composition"
-msgstr ""
+msgstr "Komposition hinzugefügt"
 
 msgctxt "aiAgentCreateCompositionRunning"
 msgid "Creating composition"
-msgstr ""
+msgstr "Komposition wird erstellt"
 
 msgctxt "aiAgentCreatePlan"
 msgid "Plan: @label"
@@ -535,11 +535,11 @@ msgstr "@count Blöcke nach @field dupliziert"
 
 msgctxt "aiAgentEditCompositionDone"
 msgid "Edited composition"
-msgstr ""
+msgstr "Komposition bearbeitet"
 
 msgctxt "aiAgentEditCompositionRunning"
 msgid "Editing composition"
-msgstr ""
+msgstr "Komposition wird bearbeitet"
 
 msgctxt "aiAgentErrorAuthentication"
 msgid "API authentication failed. Please check your API key."
@@ -707,19 +707,27 @@ msgstr "@bundle hat keine Kind-Felder"
 
 msgctxt "aiAgentGetCompositionDone"
 msgid "Read the composition"
-msgstr ""
+msgstr "Komposition gelesen"
 
 msgctxt "aiAgentGetCompositionGuideDone"
 msgid "Read the style guide"
-msgstr ""
+msgstr "Styleguide gelesen"
 
 msgctxt "aiAgentGetCompositionGuideRunning"
 msgid "Reading the style guide"
-msgstr ""
+msgstr "Styleguide wird gelesen"
+
+msgctxt "aiAgentGetCompositionHtmlDone"
+msgid "Read the composition's markup"
+msgstr "Markup der Komposition gelesen"
+
+msgctxt "aiAgentGetCompositionHtmlRunning"
+msgid "Reading the composition's markup"
+msgstr "Markup der Komposition wird gelesen"
 
 msgctxt "aiAgentGetCompositionRunning"
 msgid "Reading the composition"
-msgstr ""
+msgstr "Komposition wird gelesen"
 
 msgctxt "aiAgentGetContentFieldsDone"
 msgid "Got content fields of @bundle block"
@@ -1023,11 +1031,11 @@ msgstr "Diagramm wird aktualisiert"
 
 msgctxt "aiAgentUpdateCompositionDone"
 msgid "Updated composition"
-msgstr ""
+msgstr "Komposition aktualisiert"
 
 msgctxt "aiAgentUpdateCompositionRunning"
 msgid "Updating composition"
-msgstr ""
+msgstr "Komposition wird aktualisiert"
 
 msgctxt "aiAgentUpdateOptionsOnBlockDone"
 msgid "Updated @count option(s) on block"
@@ -2216,7 +2224,7 @@ msgid "Y-axis start"
 msgstr "Y-Achsen-Startwert"
 
 msgctxt "checkingReadability"
-msgid "Checking readability..."
+msgid "Checking readability"
 msgstr "Lesbarkeit wird geprüft"
 
 msgctxt "clearInput"

@@ -3,8 +3,7 @@ fragment paragraphComposition on ParagraphComposition {
     ...paragraphsFieldItem
     props {
       ...paragraphImage
-      ...paragraphTitle
-      ...paragraphText
+      ...paragraphLink
     }
   }
 }

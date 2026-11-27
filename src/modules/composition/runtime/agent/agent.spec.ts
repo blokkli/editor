@@ -1,0 +1,290 @@
+// @vitest-environment jsdom
+import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { compileComposition } from '../server/compiler'
+import type { CompilerContext } from '../server/compiler/types'
+import type { CompositionTokens } from '../types'
+import { ALLOWED_ELEMENTS } from '../shared/markup'
+import type { CompositionChildNode } from '../shared/format'
+import { findParagraphTags, writeParagraphValues } from './tags'
+import { buildChildren } from './children'
+import { checkNesting } from './nesting'
+import { writeGuide } from './guide'
+import type { ChildType } from './composition'
+
+const context: CompilerContext = {
+  paragraphs: {
+    ParagraphImage: { bundle: 'image', rootTag: 'div' },
+    ParagraphLink: { bundle: 'link', textField: 'field_title', rootTag: 'a' },
+  },
+  components: {},
+  breakpoints: ['sm', 'md', 'lg'],
+  tokens: {},
+  reservedIds: ['__nuxt'],
+}
+
+const types: Record<string, ChildType> = {
+  image: {
+    tag: 'ParagraphImage',
+    label: 'Image',
+    fields: [
+      {
+        attribute: 'media',
+        name: 'field_media',
+        label: 'Media',
+        kind: 'reference',
+        targetType: 'media',
+      },
+    ],
+    rootTag: 'div',
+    template: { tags: ['div', 'img'], classes: ['photo'], dynamic: true },
+  },
+  link: {
+    tag: 'ParagraphLink',
+    label: 'Link',
+    fields: [
+      { attribute: 'link', name: 'field_link', label: 'Link', kind: 'link' },
+    ],
+    textField: { name: 'field_title', maxLength: 20 },
+    rootTag: 'a',
+    template: { tags: ['a', 'span'], classes: [], dynamic: false },
+  },
+}
+
+// jsdom's import.meta.url isn't a file URL.
+const fixture = (name: string) =>
+  readFileSync(
+    resolve(__dirname, `../server/compiler/__fixtures__/${name}.composition`),
+    'utf8',
+  )
+
+function compile(source: string) {
+  const result = compileComposition(source, context)
+  if (!result.success) throw new Error(JSON.stringify(result.errors))
+  return result
+}
+
+describe('the source with the values', () => {
+  it('compiles to the same tree and paragraphs as the source written', () => {
+    const written = compile(fixture('mitmachen'))
+    const values = Object.fromEntries(
+      written.children.map((child) => [
+        child.key,
+        { attributes: Object.entries(child.fields), text: child.text },
+      ]),
+    )
+    const read = compile(writeParagraphValues(written.compiled.source, values))
+    expect(read.compiled.source).toBe(written.compiled.source)
+    expect(read.compiled.tree).toEqual(written.compiled.tree)
+    expect(read.children).toEqual(written.children)
+  })
+
+  it('gives a self-closing tag its label, and escapes it', () => {
+    const source = writeParagraphValues(
+      '<!-- <ParagraphLink key="no" /> -->\n<p><ParagraphLink key="cta" class="cta" /></p>',
+      {
+        cta: {
+          attributes: [['link', 'entity:node/1']],
+          text: 'Fish & <chips>',
+        },
+      },
+    )
+    expect(source).toBe(
+      '<!-- <ParagraphLink key="no" /> -->\n<p><ParagraphLink key="cta" class="cta" link="entity:node/1" >Fish &amp; &lt;chips></ParagraphLink></p>',
+    )
+    expect(compile(source).children).toEqual([
+      {
+        key: 'cta',
+        bundle: 'link',
+        fields: { link: 'entity:node/1' },
+        text: 'Fish & <chips>',
+      },
+    ])
+    expect(findParagraphTags(source).map((tag) => tag.key)).toEqual(['cta'])
+  })
+})
+
+describe('buildChildren', () => {
+  const image = (fields: Record<string, string>) => ({
+    key: 'hero',
+    bundle: 'image',
+    fields,
+  })
+  const link = (value: string) => ({
+    key: 'cta',
+    bundle: 'link',
+    fields: { link: value },
+    text: 'Read more',
+  })
+  const errorOf = (result: ReturnType<typeof buildChildren>) =>
+    'error' in result ? result.error : ''
+
+  it('needs every field of a new paragraph', () => {
+    expect(errorOf(buildChildren(types, ['image'], [image({})], []))).toContain(
+      '<ParagraphImage key="hero"> is new: it needs media',
+    )
+  })
+
+  it('takes the forms of a link, and refuses anything else', () => {
+    for (const value of [
+      'entity:node/12',
+      'entity:media/405',
+      'internal:/de/baden',
+      'https://example.com',
+      'mailto:info@example.com',
+      'tel:+41000000000',
+    ]) {
+      expect(
+        buildChildren(types, ['link'], [link(value)], []),
+        value,
+      ).toHaveProperty('children')
+    }
+    for (const value of ['/de/baden', 'javascript:alert(1)', 'entity:node/x']) {
+      expect(
+        errorOf(buildChildren(types, ['link'], [link(value)], [])),
+      ).toContain(`link="${value}": a link URI`)
+    }
+  })
+
+  it("keeps a paragraph by its key, and leaves out what isn't written", () => {
+    const result = buildChildren(
+      types,
+      ['image'],
+      [image({})],
+      [
+        {
+          uuid: 'u1',
+          bundle: 'image',
+          isVisible: true,
+          options: { bkCompositionKey: 'hero' },
+        },
+      ],
+    )
+    expect(result).toEqual({
+      children: [
+        {
+          bundle: 'image',
+          blockUuid: 'u1',
+          values: [],
+          options: { bkCompositionKey: 'hero' },
+        },
+      ],
+    })
+  })
+
+  it("refuses an unknown attribute and a type the field doesn't take", () => {
+    const error = errorOf(
+      buildChildren(
+        types,
+        ['image'],
+        [image({ media: '4', src: 'x.jpg' }), link('entity:node/1')],
+        [],
+      ),
+    )
+    expect(error).toContain(
+      '<ParagraphImage key="hero"> has no attribute "src". It takes: key, class, id, media, :image-style.',
+    )
+    expect(error).toContain(
+      '<ParagraphLink key="cta">: this composition doesn\'t take ParagraphLink paragraphs.',
+    )
+  })
+})
+
+describe('checkNesting', () => {
+  const markup = (node: CompositionChildNode) =>
+    node.bundle === 'image'
+      ? {
+          html: '<div class="photo"><img src="x.jpg"></div>',
+          tag: 'ParagraphImage',
+        }
+      : { html: '<a href="/x"><span>Label</span></a>', tag: 'ParagraphLink' }
+  const messagesOf = (source: string) => {
+    const result = compile(source)
+    return checkNesting(result.compiled.tree, result.lines, markup)
+  }
+
+  it('refuses what the parser moves, splits or adds, with the line', () => {
+    expect(
+      messagesOf(
+        '<div>\n  <p class="lead">Text <ParagraphImage key="hero" media="1" /></p>\n</div>',
+      ),
+    ).toEqual([
+      {
+        message:
+          'the browser\'s HTML parser moves the <div> of <ParagraphImage key="hero"> out of <p>: <p> may not hold it. Use another element.',
+        line: 2,
+      },
+    ])
+    expect(
+      messagesOf(
+        '<a href="#x">\n  <ParagraphLink key="cta" link="entity:node/1">Read</ParagraphLink>\n</a>',
+      )[0],
+    ).toMatchObject({ line: 2 })
+    expect(messagesOf('<table>\n  <tr><td>Cell</td></tr>\n</table>')).toEqual([
+      {
+        message:
+          "the browser's HTML parser adds a <tbody> inside <table>: write it out.",
+        line: 1,
+      },
+    ])
+  })
+
+  it('passes a composition the parser keeps', () => {
+    expect(messagesOf(fixture('mitmachen'))).toEqual([])
+    expect(messagesOf(fixture('chronik'))).toEqual([])
+  })
+})
+
+describe('writeGuide', () => {
+  const tokens: CompositionTokens = {
+    breakpoints: {
+      md: { label: 'M', variant: '', minWidth: '48rem' },
+    },
+    groups: {
+      text: {
+        label: 'Text sizes',
+        kind: 'text',
+        property: '--text-{name}',
+        tokens: {
+          h1: {
+            value: 'h1',
+            description: 'The page title size.',
+            cssValue: { min: '2.125rem', max: '3.5rem' },
+            properties: { 'line-height': '1.08' },
+          },
+        },
+      },
+    },
+    layout: {
+      maxWidth: 1200,
+      inset: [
+        { from: 0, inset: 32 },
+        { from: 768, inset: 64 },
+      ],
+    },
+  }
+
+  it('writes the rules, the paragraphs, the tokens and the site', () => {
+    const guide = writeGuide({
+      tokens,
+      types,
+      reservedIds: ['__nuxt'],
+      site: '## This site\n\nThe site part.',
+    })
+    for (const tag of Object.keys(ALLOWED_ELEMENTS)) {
+      expect(guide).toContain('`' + tag + '`')
+    }
+    expect(guide).toContain('The site part.')
+    expect(guide).toContain('`<ParagraphImage key media :image-style />`')
+    expect(guide).toContain('`<ParagraphLink key link>label</ParagraphLink>`')
+    expect(guide).toContain('A card that is one link')
+    expect(guide).toContain('`--text-{name}--line-height`')
+    expect(guide).toContain(
+      '| `h1` | 34px–56px | 1.08 | The page title size. |',
+    )
+    expect(guide).toContain('`@container (min-width: 48rem)` (md)')
+    expect(guide).toContain('at most 1200px wide')
+    expect(guide).toContain('`__nuxt`')
+  })
+})

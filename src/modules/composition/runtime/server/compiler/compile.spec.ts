@@ -275,6 +275,16 @@ describe('the stored source', () => {
     ])
   })
 
+  it("gives each node's line, in document order", () => {
+    const result = compile(`<div class="a">
+  <p>Text <strong>bold</strong></p>
+  ${source}
+</div>`)
+    if (!result.success) throw new Error(JSON.stringify(result.errors))
+    // div, p, strong, the image, the link.
+    expect(result.lines).toEqual([1, 2, 2, 3, 4])
+  })
+
   it('keeps the scope when only field values change', () => {
     const other = source
       .replace('media="42"', 'media="43"')

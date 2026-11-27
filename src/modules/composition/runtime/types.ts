@@ -36,6 +36,12 @@ export type CompositionToken = {
    * warns when the agent's CSS has a raw value that equals it or comes close.
    */
   cssValue?: string | { min: string; max: string }
+  /**
+   * The custom properties that come with the token, by their suffix, with
+   * their values: `{ 'line-height': '1.08' }` for `--text-h1--line-height`.
+   * The agent's guide lists them.
+   */
+  properties?: Record<string, string>
 }
 
 /**
@@ -229,95 +235,4 @@ export function defineCompositionTokens(
   tokens: CompositionTokens,
 ): CompositionTokens {
   return tokens
-}
-
-/**
- * What's stored: the markup the agent wrote, with its `<style>` blocks.
- */
-export type CompositionDocument = {
-  version: 2
-  source: string
-}
-
-/** Where a part is in the source: offsets of its first and after its last character. */
-export type CompositionSourceRange = { start: number; end: number }
-
-/**
- * The tree the renderer gets from the server. It only holds what the server
- * accepted: known primitives with checked props, allowed elements with allowed
- * attributes, and text.
- */
-export type CompositionRenderNode =
-  | { kind: 'text'; text: string }
-  | {
-      kind: 'element'
-      id?: string
-      tag: string
-      attrs: Record<string, string>
-      class?: string
-      loc: CompositionSourceRange
-      children: CompositionRenderNode[]
-    }
-  | {
-      kind: 'primitive'
-      id: string
-      /** The id of a primitive. */
-      type: string
-      props: Record<string, unknown>
-      class?: string
-      loc: CompositionSourceRange
-      slots: Record<string, CompositionRenderNode[]>
-    }
-  | {
-      /** A paragraph in the composition's field, placed here. */
-      kind: 'child'
-      /** The child's key. */
-      id: string
-      /** The paragraph type. */
-      bundle: string
-      class?: string
-      /** The element the child renders, if the markup says (`as="h2"`). */
-      as?: string
-      loc: CompositionSourceRange
-    }
-
-export type CompositionError = {
-  message: string
-  line?: number
-  column?: number
-}
-
-/** A child as the source places it, with the field values it sets. */
-export type CompositionChildReference = {
-  /** The child's key. */
-  id: string
-  bundle: string
-  /** Attributes other than the structure's, e.g. `media="42"`: field values. */
-  fields: Record<string, string>
-  /**
-   * What's between its tags: the value of its text field. `html` as written,
-   * `text` the plain text, or null if it holds elements. Null without content.
-   */
-  content: { html: string; text: string | null } | null
-  /**
-   * Where its content goes in the stored source, which has none: the offset
-   * between its tags.
-   */
-  contentAt: number
-}
-
-export type CompiledComposition = {
-  /**
-   * The source as it's stored: an id on every part that had none, and the
-   * children's field values taken out (they belong to the children).
-   */
-  source: string
-  /** Every child the source places, in order. */
-  children: CompositionChildReference[]
-  tree: CompositionRenderNode[]
-  /** The scoped, checked CSS. */
-  css: string
-  /** The attribute every element of the composition has, e.g. `data-v-c1x9z`. */
-  scope: string
-  errors: CompositionError[]
 }

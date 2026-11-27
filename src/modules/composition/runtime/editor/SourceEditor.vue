@@ -29,11 +29,8 @@ import {
   useBlokkli,
   useRuntimeConfig,
 } from '#imports'
-import {
-  COMPOSITION_COMPILE_ROUTE,
-  type CompositionCompileResponse,
-  type StoredComposition,
-} from '../shared/format'
+import type { StoredComposition } from '../shared/format'
+import { compileSource } from '../helpers/compile'
 import {
   asStoredComposition,
   verifyComposition,
@@ -124,8 +121,8 @@ async function compile() {
   isCompiling.value = true
   errors.value = []
   try {
-    const authToken = await adapter.getAuthToken?.('composition')
-    if (!authToken) {
+    const result = await compileSource(adapter, source.value)
+    if (!result) {
       errors.value = [
         $t(
           'compositionCompileNoToken',
@@ -134,10 +131,6 @@ async function compile() {
       ]
       return
     }
-    const result = await $fetch<CompositionCompileResponse>(
-      COMPOSITION_COMPILE_ROUTE,
-      { method: 'POST', body: { authToken, source: source.value } },
-    )
     if (result.success) {
       value.value = result.value
       await verify()

@@ -1,0 +1,83 @@
+## This site
+
+### An example
+
+```vue
+<script setup>
+const heroImage = {
+  width: { base: '100%', lg: '50%' },
+  ratio: '4/3',
+  priority: true,
+}
+</script>
+
+<template>
+  <div class="hero">
+    <div class="copy">
+      <p class="eyebrow">Summer 2026</p>
+      <h2 class="title">Swim in the Aare this summer</h2>
+      <p class="lead">
+        Four new bathing spots, <strong>supervised</strong> every weekend.
+      </p>
+      <ParagraphLink key="spots" class="cta" link="entity:node/12"
+        >Find a bathing spot</ParagraphLink
+      >
+    </div>
+    <ParagraphImage
+      key="hero-image"
+      class="media"
+      media="42"
+      :image-style="heroImage"
+    />
+  </div>
+</template>
+
+<style>
+.hero {
+  display: grid;
+  gap: var(--space-md);
+  padding: var(--space-lg) var(--space-sm);
+  background: var(--color-primary);
+  color: var(--color-white);
+  --focus-color: var(--color-white);
+}
+@container (min-width: 64rem) {
+  .hero {
+    grid-template-columns: 1fr 1fr;
+    align-items: end;
+  }
+}
+.title {
+  font-family: var(--font-serif);
+  font-size: var(--text-h1);
+  line-height: var(--text-h1--line-height);
+}
+</style>
+```
+
+### Headings
+
+The page's title is its `<h1>`, in the site's header above every section. Start
+your headings at `<h2>`, and don't repeat the title.
+
+The exception: the page's option "Header" is "None" (**get_page_structure**
+shows it as `<PageOption name="header" value="none">`) and yours is the page's
+first section. Then the header is gone, and your section writes the title as its
+`<h1>`. If a brief puts the title into your section while the header is on,
+don't repeat it: ask the editor to switch the header off.
+
+### Its base styles
+
+- **Elements start bare:** no margins and padding, headings in the surrounding
+  font size and weight, lists without bullets, buttons without background or
+  border, borders `0 solid` (only a width is needed), images as blocks. Text is
+  ink, in the sans font, at the body size: set these only where yours differ.
+  Don't reset any of this again.
+- **Focus rings are the site's:** every link and button gets an outline on
+  `:focus-visible`. Don't draw your own. On a dark or coloured ground, set
+  `--focus-color: var(--color-white)` on the element with the ground.
+- **Its place on the page:** the site puts the section in the page's content
+  column and spaces it from the sections around it: no outer margin, and no
+  padding for that. Padding is for a section with its own ground (a coloured
+  box). The section has no columns of its own: draw your grid, with
+  `--space-grid` as the page's column gap if it should line up.

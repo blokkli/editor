@@ -30,6 +30,29 @@ function rootTagOf(fileContents: string): string | undefined {
 }
 
 /**
+ * What the agent's guide shows of a component's template: its elements, its
+ * static classes (the guide keeps those it can select), and whether it's no
+ * picture of the result (`v-if`, `v-html`, a dynamic element).
+ */
+function templateSummary(fileContents: string) {
+  const template =
+    /<template(?:\s[^>]*)?>([\s\S]*)<\/template>/.exec(fileContents)?.[1] ?? ''
+  const tags = new Set<string>()
+  for (const match of template.matchAll(/<([a-z][\w-]*)/g)) {
+    if (match[1] !== 'template' && match[1] !== 'component') tags.add(match[1]!)
+  }
+  const classes = new Set<string>()
+  for (const match of template.matchAll(/\sclass="([^"]*)"/g)) {
+    for (const name of match[1]!.split(/\s+/)) if (name) classes.add(name)
+  }
+  return {
+    tags: [...tags],
+    classes: [...classes],
+    dynamic: /\s(?:v-if|v-else|v-else-if|v-html|:is)[\s=>]/.test(template),
+  }
+}
+
+/**
  * The paragraph types a composition can place: those with a component for
  * compositions (`renderFor: { parentBundle: '<a composition type>' }`). A
  * composition type is one with an option of the `composition` data type. A
@@ -61,7 +84,12 @@ export default defineCodeTemplate(
 
     const children: Record<
       string,
-      { tag: string; textField?: string; rootTag?: string }
+      {
+        tag: string
+        textField?: string
+        rootTag?: string
+        template: ReturnType<typeof templateSummary>
+      }
     > = {}
     for (const { definition: d, fileContents } of files) {
       const renderFor = d.renderFor
@@ -80,6 +108,7 @@ export default defineCodeTemplate(
           tag: bundleToTag(d.bundle),
           ...(textField ? { textField } : {}),
           ...(rootTag ? { rootTag } : {}),
+          template: templateSummary(fileContents),
         }
       }
     }
@@ -94,12 +123,25 @@ export const compositionBundles: string[]
 
 /**
  * The paragraph types a composition can place, by bundle: the tag for each
- * (\`ParagraphImage\`), the field of its text if it holds one, and the root
- * element of its component if it's fixed.
+ * (\`ParagraphImage\`), the field of its text if it holds one, the root
+ * element of its component if it's fixed, and what the guide shows of its
+ * template.
  */
 export const compositionChildren: Record<
   string,
-  { tag: string; textField?: string; rootTag?: string }
+  {
+    tag: string
+    textField?: string
+    rootTag?: string
+    template: {
+      /** Its elements. */
+      tags: string[]
+      /** Its static classes. */
+      classes: string[]
+      /** Whether it's no picture of the result: v-if, v-html, :is. */
+      dynamic: boolean
+    }
+  }
 >
 `,
   {

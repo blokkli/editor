@@ -117,6 +117,26 @@ export type CompositionMessage = {
   column?: number
 }
 
+/**
+ * A tree's elements, placed paragraphs and components in document order:
+ * depth first, a component's slots in their order. The compile route's `lines`
+ * follow it.
+ */
+export function nodesInOrder(
+  nodes: CompositionNode[],
+  result: Exclude<CompositionNode, CompositionTextNode>[] = [],
+): Exclude<CompositionNode, CompositionTextNode>[] {
+  for (const node of nodes) {
+    if (node.kind === 'text') continue
+    result.push(node)
+    if (node.kind === 'element') nodesInOrder(node.children, result)
+    else if (node.kind === 'component') {
+      for (const slot of Object.values(node.slots)) nodesInOrder(slot, result)
+    }
+  }
+  return result
+}
+
 /** Where Nuxt's server compiles, checks and signs a source. */
 export const COMPOSITION_COMPILE_ROUTE = '/api/blokkli/composition/compile'
 
@@ -129,6 +149,11 @@ export type CompositionCompileResponse =
       success: true
       value: StoredComposition
       children: CompositionChildValues[]
+      /**
+       * The line of each element, placed paragraph and component, in the
+       * order of `nodesInOrder`: for the tools' messages. Not signed.
+       */
+      lines: number[]
       warnings: CompositionMessage[]
     }
   | {

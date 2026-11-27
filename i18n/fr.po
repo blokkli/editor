@@ -434,11 +434,11 @@ msgstr ""
 
 msgctxt "aiAgentCreateCompositionDone"
 msgid "Added composition"
-msgstr ""
+msgstr "Composition ajoutée"
 
 msgctxt "aiAgentCreateCompositionRunning"
 msgid "Creating composition"
-msgstr ""
+msgstr "Création de la composition"
 
 msgctxt "aiAgentCreatePlan"
 msgid "Plan: @label"
@@ -522,11 +522,11 @@ msgstr ""
 
 msgctxt "aiAgentEditCompositionDone"
 msgid "Edited composition"
-msgstr ""
+msgstr "Composition modifiée"
 
 msgctxt "aiAgentEditCompositionRunning"
 msgid "Editing composition"
-msgstr ""
+msgstr "Modification de la composition"
 
 msgctxt "aiAgentErrorAuthentication"
 msgid "API authentication failed. Please check your API key."
@@ -686,19 +686,27 @@ msgstr ""
 
 msgctxt "aiAgentGetCompositionDone"
 msgid "Read the composition"
-msgstr ""
+msgstr "Composition lue"
 
 msgctxt "aiAgentGetCompositionGuideDone"
 msgid "Read the style guide"
-msgstr ""
+msgstr "Guide de style lu"
 
 msgctxt "aiAgentGetCompositionGuideRunning"
 msgid "Reading the style guide"
-msgstr ""
+msgstr "Lecture du guide de style"
+
+msgctxt "aiAgentGetCompositionHtmlDone"
+msgid "Read the composition's markup"
+msgstr "Balisage de la composition lu"
+
+msgctxt "aiAgentGetCompositionHtmlRunning"
+msgid "Reading the composition's markup"
+msgstr "Lecture du balisage de la composition"
 
 msgctxt "aiAgentGetCompositionRunning"
 msgid "Reading the composition"
-msgstr ""
+msgstr "Lecture de la composition"
 
 msgctxt "aiAgentGetContentFieldsDone"
 msgid "Got content fields of @bundle block"
@@ -1000,11 +1008,11 @@ msgstr ""
 
 msgctxt "aiAgentUpdateCompositionDone"
 msgid "Updated composition"
-msgstr ""
+msgstr "Composition mise à jour"
 
 msgctxt "aiAgentUpdateCompositionRunning"
 msgid "Updating composition"
-msgstr ""
+msgstr "Mise à jour de la composition"
 
 msgctxt "aiAgentUpdateOptionsOnBlockDone"
 msgid "Updated @count option(s) on block"
@@ -2124,7 +2132,7 @@ msgid "Y-axis start"
 msgstr "Début de l'axe Y"
 
 msgctxt "checkingReadability"
-msgid "Checking readability..."
+msgid "Checking readability"
 msgstr ""
 
 msgctxt "clearInput"

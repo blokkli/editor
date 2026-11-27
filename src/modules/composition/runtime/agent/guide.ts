@@ -1,0 +1,370 @@
+// The agent's guide to compositions: the rules of the compiler, the paragraph
+// types a composition places, the tokens, the breakpoints and the site's own
+// part (`blokkli/composition/site.md`). What the compiler checks comes from
+// its lists, so the guide can't say otherwise.
+
+import type { CompositionTokens } from '../types'
+import {
+  ALLOWED_AT_RULES,
+  ALLOWED_ELEMENTS,
+  CLASS_PATTERN,
+  FORBIDDEN_FUNCTIONS,
+  GLOBAL_ATTRIBUTES,
+  REFUSED_PROPERTIES,
+} from '../shared/markup'
+import type { ChildType } from './composition'
+
+/** What the guide is written from: the project's definitions. */
+export type GuideInput = {
+  tokens: CompositionTokens
+  /** The types a composition can place, by bundle. */
+  types: Record<string, ChildType>
+  /** The app's ids, which a composition's id may not take. */
+  reservedIds: string[]
+  /** The project's `site.md`. */
+  site: string
+}
+
+const code = (value: string) => '`' + value + '`'
+
+const INTRO = `# Compositions
+
+A composition is a bespoke section of a page that you design: markup that looks
+like a Vue single-file component, with a \`<style>\` block. Use it when the site's
+regular paragraph types can't express what the user wants.
+
+## It looks like Vue, but nothing runs
+
+Read this first. The markup is parsed with Vue's template parser, but it is
+never executed. These are refused, with the alternative:
+
+| Vue | Here |
+| --- | --- |
+| \`v-for\` | Write every element out. A value per element: a custom property in its \`style\` (\`style="--i: 3"\`) or \`:nth-child()\`. |
+| \`v-if\`, \`v-show\` | Nothing changes at runtime: open and closed parts are \`<details>\`/\`<summary>\`, hover and focus are CSS. |
+| \`@click\`, any event handler | \`<details>\`/\`<summary>\`, or \`:hover\`, \`:focus-within\` and \`:target\` in CSS. |
+| Expressions (\`i * 2\`, \`a + 'px'\`, \`x ? a : b\`) | CSS computes: \`calc()\`, \`min()\`, \`clamp()\`, \`sin()\`, \`round()\`, \`mod()\`. |
+| \`:class="{ big: x }"\` | A plain \`class\`, and \`:nth-child()\` or \`:has()\` in CSS. |
+| \`v-bind="obj"\`, \`:[name]\` | Write every attribute name out. |
+| \`ref()\`, \`computed()\`, functions, imports | \`<script setup>\` holds constants only: \`const name = { … }\` with literal values. |
+| \`<button>\`, \`<img>\`, \`<input>\`, forms, \`<script>\` | Images and links are the site's paragraphs (below). No forms. |
+
+A binding names a value, nothing more: \`:image-style="hero"\` (a constant),
+\`:image-style="cards.first"\` (a member of one), or a literal
+(\`:image-style="{ ratio: '1/1' }"\`). \`{{ name }}\` the same.
+
+\`<template>\` around the markup is optional.
+
+There are two kinds of tags:
+
+- **HTML elements** (lowercase): the structure and the texts, yours to style.
+- **Paragraphs** (\`<Paragraph…>\`): the site's own paragraphs, placed in your
+  markup. Their content is a field the site manages (an image, a link).`
+
+const MEDIA_TEXT = `  - **Your CSS sizes its root**, like any other element: a grid cell, a
+    height, an \`aspect-ratio\`. The image covers it, cropped around the media's
+    focal point. In a box without a height, the image shows at its ratio.
+  - **\`:image-style\`** says how the image is shown, so the site loads the right
+    file:
+    - \`width\`: its share of the composition's width, per breakpoint
+      (BREAKPOINTS: \`{ base: '100%', md: '50%' }\`), matching your CSS, or a
+      length (\`'20rem'\`). Roughly is enough: leave the gaps out;
+    - \`ratio\`: one value (\`'4/3'\`, \`'1/1'\`), the crop the site loads. Match it
+      to the shape of the box at its largest; without it, the media's own ratio;
+    - \`priority: true\` for the first image of the page (loads at once).
+  - The alt text comes from the media item: you don't write one.`
+
+const LINK_TEXT = `  - \`ATTRIBUTE\` is a link URI: a page or another entity from **search_content**
+    (\`entity:node/12\`, \`entity:taxonomy_term/7\`), a document or other media
+    from **search_media** (\`entity:media/405\`), \`internal:/path\` for a path
+    without an entity, or another site (\`https://…\`, \`mailto:\`, \`tel:\`).
+  - It has no style of its own: style it as a button or a link yourself.`
+
+const LABEL_TEXT = `  - The label goes between the tags, and editors can edit and translate it.
+    Write a document's type and size into it if the editor wants them shown
+    (\`Programm als PDF · 1.2 MB\`).
+  - **A card that is one link:** the label is plain text, so the link can't wrap
+    the card. Put it on the card's title and stretch it over the card:
+    \`.card { position: relative }\` and
+    \`.card-link::after { content: ""; position: absolute; inset: 0 }\`. The title
+    is then the link's name, the card's other texts aren't.`
+
+const CSS_RULES = `## CSS
+
+Write plain CSS for this section. Comments are fine. Every selector is scoped to
+the composition: \`.card\` only matches inside it. You can style the paragraphs'
+elements too (\`.hero img\`).
+
+- **Your outermost element is yours:** the site's wrapper is around it (and is
+  the container of your container queries), so style it, give it an id and
+  query it like any other element.
+- **Select by class and element,** with any pseudo-class (\`:hover\`,
+  \`:focus-visible\`, \`:nth-child()\`, \`:has()\`). No ids in selectors, no escapes
+  (\`\\:\`), no selector that is empty or starts with a combinator (\`> .x\`,
+  \`~ .x\`).`
+
+const CSS_MORE = `- **\`content\`** only takes \`""\`, \`counter(name)\` and \`counter(name, <style>)\`:
+  no text in CSS.
+- **Pseudo-elements** (\`::before\`, \`::after\`) are fine for decoration: rules,
+  markers, overlays.
+- **\`position\`:** \`relative\` and \`absolute\` work as usual. \`fixed\` stays inside
+  the composition: it's clipped there.
+- **Your own custom properties** are fine, for a value several rules share.
+- **Raw values** are allowed but warned about: use the tokens for colours,
+  spacing, type sizes and fonts. The tool tells you when a value equals a token
+  or comes close, and when the browser doesn't understand a declaration.
+- **Motion:** animations and transitions are turned off for visitors who prefer
+  reduced motion. Never hide content in the base style (\`opacity: 0\` on the
+  element): put the start state in the keyframes (\`from { opacity: 0 }\`) with
+  \`animation-fill-mode: backwards\` or \`both\`, so the content is there without
+  the animation.
+- **Reveals** (content that appears as it scrolls into view) are scroll-driven
+  animations, inside \`@supports\`: browsers without them show the content without
+  the animation. A stagger is an offset per element, with \`--i\` in each
+  element's \`style\`:
+
+  \`\`\`css
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: 0 1rem;
+    }
+  }
+  @supports (animation-timeline: view()) {
+    .moment {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry calc(var(--i) * 10%) cover
+        calc(30% + var(--i) * 10%);
+    }
+  }
+  \`\`\`
+
+  \`animation-timeline\` comes after the \`animation\` shorthand, which resets it;
+  no duration or delay (the scroll drives it). A reveal follows the scroll both
+  ways: scrolling back up runs it backwards, in the lower part of the viewport.
+  So content can't appear once and stay: if the editor asks for that, say that a
+  reveal follows the scroll. Other scroll effects (parallax, progress bars) work
+  the same way, with \`view()\` or \`scroll()\`. In the editor they're off: the
+  sections show their end state.`
+
+const DESIGN = `## Design
+
+- **Only tokens** for colours, spacing and type sizes: they are the site's
+  design system. Pick by their description.
+- **Mobile first,** with container queries.
+- **Contrast:** light text on a dark or coloured ground.
+- **One clear hierarchy per section.**
+- **Motion with care:** the section looks complete without it.
+- **Align with layout, not offsets:** the sizes grow with the window, so a
+  marker placed with \`top: 14px\` next to a heading drifts. Use grid or flex
+  alignment (\`align-items: center\`, a shared row) instead.`
+
+function describeElements(reservedIds: string[]): string {
+  const elements = Object.entries(ALLOWED_ELEMENTS)
+    .map(([tag, attrs]) =>
+      attrs.length ? `${code(tag)} (${attrs.map(code).join(', ')})` : code(tag),
+    )
+    .join(', ')
+  const reserved = ['`bk-`', '`blokkli`', '`v-` and a digit']
+  return `## HTML elements
+
+${elements}.
+
+Every element takes ${['class', 'id', 'style', ...GLOBAL_ATTRIBUTES].map(code).join(', ')}.
+
+- **Texts** are plain text in the markup, in the page's language. They are not
+  translated.
+- **\`<a href>\`** only for anchors on the page (\`href="#programm"\`). Every other
+  link, to this site or another, is a link paragraph (below): the tool refuses
+  any other \`href\`.
+- **\`style\`** takes declarations (\`style="--i: 3; grid-column: span 2"\`), and
+  \`:style\` an object of constants. Prefer classes; use \`style\` for a value per
+  element.
+- **Ids** are rendered as written. Give an element one only where something
+  should jump to it, from this composition or from anywhere else on the page
+  (\`id="programm"\` for \`href="#programm"\`). Ids starting with ${reserved.join(', ')} are refused${reservedIds.length ? `, and so are ${reservedIds.map(code).join(', ')}` : ''}.
+- **Nesting** must survive the browser's HTML parser: no block elements (\`div\`,
+  \`p\`, \`figure\`, an image paragraph) inside a \`<p>\`, a heading or an \`<a>\`, no
+  \`<a>\` inside an \`<a>\`. The tool refuses what the parser would move.`
+}
+
+function describeParagraphs(
+  types: Record<string, ChildType>,
+  tokens: CompositionTokens,
+): string {
+  const entries = Object.values(types)
+  if (!entries.length) return ''
+  const breakpoints = ['base', ...Object.keys(tokens.breakpoints)]
+    .map(code)
+    .join(', ')
+  const lines = [
+    '## Paragraphs',
+    '',
+    "The class you give the tag (and an `id`, if something jumps to it) goes on the paragraph's root element. `key` is the paragraph's identity, unique within the composition, never rendered: keep it when you edit, or the paragraph is replaced. The other attributes are its fields: leave one out when you edit, and the paragraph keeps what it has.",
+    '',
+  ]
+  for (const child of entries) {
+    const fields = child.fields
+    const attributes = ['key', ...fields.map((f) => f.attribute)]
+    const media = fields.find(
+      (f) => f.kind === 'reference' && f.targetType === 'media',
+    )
+    if (media) attributes.push(':image-style')
+    const signature = child.textField
+      ? `<${child.tag} ${attributes.join(' ')}>label</${child.tag}>`
+      : `<${child.tag} ${attributes.join(' ')} />`
+    lines.push(`- **${code(signature)}**: ${child.label}.`)
+    const root = child.rootTag
+    const classes = child.template.classes.filter((c) => CLASS_PATTERN.test(c))
+    const markup = `Its markup: ${child.template.tags.map((t) => code(`<${t}>`)).join(', ')}${classes.length ? `, with the classes ${classes.map(code).join(', ')}` : ''}${child.template.dynamic ? ', depending on its content (**get_composition_html** shows what renders)' : ''}.`
+    lines.push(
+      `  - ${root ? `Its root is a ${code(`<${root}>`)}, with your class.` : 'Its root element depends on its content.'} ${markup}`,
+    )
+    for (const field of fields) {
+      if (field === media) {
+        lines.push(
+          `  - \`${field.attribute}\` is the ID of a media item, from **search_media**.`,
+        )
+        lines.push(MEDIA_TEXT.replace('BREAKPOINTS', breakpoints))
+      } else if (field.kind === 'link') {
+        lines.push(LINK_TEXT.replace('ATTRIBUTE', field.attribute))
+      } else {
+        lines.push(
+          `  - \`${field.attribute}\` is the ID of a ${field.targetType ?? 'referenced'} entity (${field.label}).`,
+        )
+      }
+    }
+    if (child.textField) lines.push(LABEL_TEXT)
+  }
+  return lines.join('\n')
+}
+
+function toPx(value: string): string {
+  const rem = /^([\d.]+)rem$/.exec(value)
+  if (rem) return `${Math.round(Number(rem[1]) * 16)}px`
+  return value
+}
+
+function describeLayoutAndBreakpoints(t: CompositionTokens): string {
+  const lines: string[] = []
+  const breakpoints = Object.entries(t.breakpoints).filter(
+    ([, b]) => b.minWidth,
+  )
+  if (breakpoints.length) {
+    lines.push(
+      `- **Breakpoints are container queries** on the composition's own width (its wrapper is the container): ${breakpoints.map(([id, b]) => `${code(`@container (min-width: ${b.minWidth})`)} (${id})`).join(', ')}. Mobile first: the base styles are the narrowest. Check what fits at each one.`,
+    )
+  }
+  const layout = t.layout
+  if (layout) {
+    const gutters = layout.inset
+      .map((step) =>
+        step.from
+          ? `${step.inset / 2}px from ${step.from}px`
+          : `${step.inset / 2}px`,
+      )
+      .join(', ')
+    lines.push(
+      `- **Its width:** the composition is at most ${layout.maxWidth}px wide; on narrower windows, the window less a gutter on each side (${gutters}).`,
+    )
+  }
+  return lines.join('\n')
+}
+
+function describeCssLists(): string {
+  return [
+    `- **At-rules:** ${ALLOWED_AT_RULES.map((r) => code('@' + r)).join(', ')}. Refused: \`@import\`, \`@font-face\`, \`@layer\`, \`@property\`, \`@counter-style\`.`,
+    `- **Refused functions:** ${FORBIDDEN_FUNCTIONS.filter(
+      (f) => f !== 'expression' && f !== 'src',
+    )
+      .map((f) => code(f + '()'))
+      .join(', ')}. Images are paragraphs.`,
+    `- **Refused properties:** ${REFUSED_PROPERTIES.filter(
+      (p) => !p.includes('binding') && p !== 'behavior',
+    )
+      .map(code)
+      .join(', ')}.`,
+  ].join('\n')
+}
+
+function describeValue(value: string | { min: string; max: string }): string {
+  if (typeof value === 'string') return toPx(value)
+  return `${toPx(value.min)}–${toPx(value.max)}`
+}
+
+function describeTokens(t: CompositionTokens): string {
+  const lines = ['## Design tokens', '', 'Use them as custom properties.', '']
+  for (const group of Object.values(t.groups)) {
+    if (!group.property) continue
+    const entries = Object.entries(group.tokens)
+    const property = (name: string) => group.property!.replace('{name}', name)
+    lines.push(
+      `- **${group.label}** (${code(group.property)})${group.description ? `: ${group.description}` : ''}`,
+    )
+    const suffixes = [
+      ...new Set(
+        entries.flatMap(([, token]) => Object.keys(token.properties ?? {})),
+      ),
+    ]
+    if (suffixes.length) {
+      // A table: each token with the properties that come with it.
+      lines.push(
+        '',
+        `  Each comes with its own properties, named ${suffixes.map((s) => code(`${property('{name}')}--${s}`)).join(', ')}, where the table has a value:`,
+        '',
+        `  | Token | ${group.kind === 'text' ? 'font-size' : 'value'} | ${suffixes.join(' | ')} | Use |`,
+        `  | --- | --- | ${suffixes.map(() => '---').join(' | ')} | --- |`,
+      )
+      for (const [name, token] of entries) {
+        const cells = suffixes.map((s) => token.properties?.[s] ?? '')
+        lines.push(
+          `  | ${code(name)} | ${token.cssValue ? describeValue(token.cssValue) : ''} | ${cells.join(' | ')} | ${token.description ?? ''} |`,
+        )
+      }
+      lines.push('')
+      continue
+    }
+    lines.push(
+      '  ' +
+        entries
+          .map(([name, token]) => {
+            const label =
+              token.label && token.label.toLowerCase() !== name.toLowerCase()
+                ? ` (${token.label})`
+                : ''
+            const what =
+              token.description ??
+              (token.cssValue && group.kind !== 'font'
+                ? describeValue(token.cssValue)
+                : '')
+            return `${code(name)}${label}${what ? `: ${what}` : ''}`
+          })
+          .join('; ') +
+        '.',
+    )
+  }
+  return lines.join('\n')
+}
+
+/** The guide, for the agent: read once before writing a composition. */
+export function writeGuide(input: GuideInput): string {
+  return [
+    INTRO,
+    input.site.trim(),
+    describeElements(input.reservedIds),
+    describeParagraphs(input.types, input.tokens),
+    [
+      CSS_RULES,
+      describeLayoutAndBreakpoints(input.tokens),
+      describeCssLists(),
+      CSS_MORE,
+    ]
+      .filter(Boolean)
+      .join('\n'),
+    describeTokens(input.tokens),
+    DESIGN,
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+}

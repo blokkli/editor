@@ -176,7 +176,7 @@ export default defineCompositionTokens({
       label: 'Text sizes',
       kind: 'text',
       description:
-        'Each size comes with its line height, and some with a weight and a letter spacing: --text-h1--line-height, --text-h1--font-weight, --text-h1--letter-spacing. Set the font size and its line height together. h1, h2 and lead are in the serif font on this site.',
+        'Set the font size and its line height together. h1, h2 and lead are in the serif font on this site.',
       property: '--text-{name}',
       tokens: {
         // The ranges of the clamp()s, between a 375 and a 1440 px window.
@@ -185,35 +185,54 @@ export default defineCompositionTokens({
           label: 'H1',
           description: 'The page title size.',
           cssValue: { min: '2.125rem', max: '3.5rem' },
+          properties: {
+            'line-height': '1.08',
+            'font-weight': '600',
+            'letter-spacing': '-0.01em',
+          },
         },
         h2: {
           value: 'h2',
           label: 'H2',
           description: 'Section headings.',
           cssValue: { min: '1.625rem', max: '2rem' },
+          properties: { 'line-height': '1.2', 'font-weight': '600' },
         },
         h3: {
           value: 'h3',
           label: 'H3',
           cssValue: { min: '1.1875rem', max: '1.3125rem' },
+          properties: { 'line-height': '1.3', 'font-weight': '700' },
         },
         lead: {
           value: 'lead',
           label: 'Lead',
           description: 'An introduction below a heading.',
           cssValue: { min: '1.1875rem', max: '1.375rem' },
+          properties: { 'line-height': '1.5' },
         },
         body: {
           value: 'body',
           label: 'Body',
           cssValue: { min: '1.0625rem', max: '1.125rem' },
+          properties: { 'line-height': '1.6' },
         },
-        small: { value: 'small', label: 'Small', cssValue: '0.9375rem' },
+        small: {
+          value: 'small',
+          label: 'Small',
+          cssValue: '0.9375rem',
+          properties: { 'line-height': '1.5' },
+        },
         label: {
           value: 'label',
           label: 'Label',
           description: 'Eyebrows above headings, in uppercase.',
           cssValue: '0.875rem',
+          properties: {
+            'line-height': '1.3',
+            'font-weight': '700',
+            'letter-spacing': '0.08em',
+          },
         },
       },
     },

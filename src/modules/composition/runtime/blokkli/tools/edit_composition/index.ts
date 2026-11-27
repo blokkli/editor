@@ -2,10 +2,11 @@ import { z } from 'zod'
 import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
 import { mutationResultSchema } from '#blokkli/agent/app/tools/schemas'
 import {
-  prepareCompositionUpdate,
-  findCompositionOptionKey,
-  readAgentSource,
-} from '../composition_helpers'
+  canWriteCompositions,
+  findComposition,
+} from '../../../agent/composition'
+import { readSource } from '../../../agent/source'
+import { prepareWrite } from '../../../agent/write'
 
 function countOccurrences(haystack: string, needle: string): number {
   let count = 0
@@ -20,11 +21,12 @@ function countOccurrences(haystack: string, needle: string): number {
 export default defineBlokkliAgentTool({
   name: 'edit_composition',
   description:
-    'Change part of a composition: replaces old_string in its source with new_string. old_string must match the source exactly (whitespace included) and occur exactly once, unless replace_all is set. Call get_composition first. In a translation, only the texts between the tags change.',
+    'Change part of a composition: replaces old_string in its source (as get_composition returns it) with new_string. old_string must match the source exactly (whitespace included) and occur exactly once, unless replace_all is set. Call get_composition first. The result lists warnings worth fixing.',
   category: 'mutation',
   prunedSummary: (r) => (r.success ? 'edited composition' : 'rejected'),
-  modes: ['editing', 'translating'],
+  modes: ['editing'],
   lazy: true,
+  isAvailable: canWriteCompositions,
   label($t) {
     return $t('aiAgentEditCompositionRunning', 'Editing composition', {
       more: true,
@@ -42,16 +44,15 @@ export default defineBlokkliAgentTool({
       .describe('Replace every occurrence instead of exactly one'),
   }),
   resultSchema: mutationResultSchema,
-  requiredAdapterMethods: ['updateComposition'],
+  requiredAdapterMethods: ['getAuthToken', 'updateComposition'],
   async execute(ctx, params) {
-    const option = findCompositionOptionKey(ctx, params.uuid)
-    if ('error' in option) return option
+    const target = findComposition(ctx.app, params.uuid)
+    if ('error' in target) return target
+    if (!params.old_string) return { error: 'old_string is empty.' }
 
-    const source = await readAgentSource(ctx.app, params.uuid, option.key)
-    if (!params.old_string) {
-      return { error: 'old_string is empty.' }
-    }
-    const count = countOccurrences(source, params.old_string)
+    const read = readSource(ctx.app, params.uuid, target)
+    if ('error' in read) return read
+    const count = countOccurrences(read.source, params.old_string)
     if (count === 0) {
       return {
         error:
@@ -63,23 +64,26 @@ export default defineBlokkliAgentTool({
         error: `old_string occurs ${count} times. Add more of the surrounding text so that it occurs once, or set replace_all.`,
       }
     }
-    const next = params.replace_all
-      ? source.split(params.old_string).join(params.new_string)
-      : source.replace(params.old_string, () => params.new_string)
+    const source = params.replace_all
+      ? read.source.split(params.old_string).join(params.new_string)
+      : read.source.replace(params.old_string, () => params.new_string)
 
-    const result = await prepareCompositionUpdate(
-      ctx.app,
-      params.uuid,
-      option.key,
-      next,
-    )
-    if ('error' in result) return result
+    const write = await prepareWrite(ctx, target, params.uuid, source)
+    if ('error' in write) return write
 
     return {
       type: 'options' as const,
       label: ctx.app.$t('aiAgentEditCompositionDone', 'Edited composition'),
+      result: { warnings: write.warnings },
       affectedUuids: [params.uuid],
-      apply: (adapter) => adapter.updateComposition(result.event),
+      apply: (adapter) =>
+        adapter.updateComposition({
+          uuid: params.uuid,
+          optionKey: target.optionKey,
+          value: write.value,
+          fieldName: target.fieldName ?? '',
+          children: write.children,
+        }),
     }
   },
 })

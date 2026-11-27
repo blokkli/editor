@@ -54,7 +54,9 @@ import { toValidNotificationType } from '#blokkli/editor/features/notifications/
 import type { BlokkliUser } from '#blokkli/editor/types/user'
 import type { BlockTransferImportSummary } from '#blokkli/editor/features/block-transfer/types'
 import { isFileAccepted } from '../helpers/clipboard'
-import { mapBlockToGraphQL } from '../helpers/addNewBlocks'
+import { mapBlockToGraphQL, mapBlockValues } from '../helpers/addNewBlocks'
+// The composition module declares updateComposition on the adapter.
+import type { UpdateCompositionEvent } from '../../../composition/runtime/helpers/adapterTypes'
 
 type DrupalAdapter = FullBlokkliAdapter<ParagraphsBlokkliEditStateFragment>
 
@@ -2111,6 +2113,29 @@ export default defineBlokkliEditAdapter<ParagraphsBlokkliEditStateFragment>(
           afterUuid: data.afterUuid,
           items: data.blocks.map((block) =>
             mapBlockToGraphQL(block, config.droppableFieldConfig),
+          ),
+        }).then(mapMutation)
+    }
+
+    // A composition's signed output and the paragraphs it places, in one
+    // mutation (paragraphs_blokkli_composition). The values as for new blocks.
+    if (hasMutation('pbUpdateComposition')) {
+      adapter.updateComposition = (e: UpdateCompositionEvent) =>
+        useGraphqlMutation('pbUpdateComposition', {
+          entityType: ctx.value.entityType,
+          entityUuid: ctx.value.entityUuid,
+          langcode: ctx.value.langcode,
+          uuid: e.uuid,
+          optionKey: e.optionKey,
+          value: e.value,
+          fieldName: e.fieldName,
+          children: JSON.stringify(
+            e.children.map((child) => ({
+              uuid: child.blockUuid,
+              bundle: child.bundle,
+              options: child.options ?? {},
+              values: mapBlockValues(child, config.droppableFieldConfig),
+            })),
           ),
         }).then(mapMutation)
     }

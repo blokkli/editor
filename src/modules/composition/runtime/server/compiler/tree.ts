@@ -53,6 +53,8 @@ export type TreeResult = {
   children: CompositionChildValues[]
   /** What leaves the stored source: the paragraphs' field values and texts. */
   removals: { start: number; end: number }[]
+  /** The line each element, paragraph and component starts on. */
+  lines: WeakMap<CompositionNode, number>
 }
 
 const STATE =
@@ -115,6 +117,7 @@ export function buildTree(
 ): TreeResult {
   const children: CompositionChildValues[] = []
   const removals: TreeResult['removals'] = []
+  const lines: TreeResult['lines'] = new WeakMap()
   const usedIds = new Set<string>()
   const usedKeys = new Set<string>()
 
@@ -330,7 +333,10 @@ export function buildTree(
       }
       if (!isElement(node)) continue
       const converted = convertTag(node, scope)
-      if (converted) result.push(converted)
+      if (converted) {
+        lines.set(converted, node.loc.start.line)
+        result.push(converted)
+      }
     }
     return result
   }
@@ -860,5 +866,5 @@ export function buildTree(
   }
 
   const tree = convertNodes(markup, { mode: 'flow' })
-  return { tree, children, removals }
+  return { tree, children, removals, lines }
 }

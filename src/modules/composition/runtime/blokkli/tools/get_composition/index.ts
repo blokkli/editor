@@ -1,19 +1,37 @@
 import { z } from 'zod'
+import { useRuntimeConfig } from '#imports'
 import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
 import {
-  findCompositionOptionKey,
-  readAgentSource,
-} from '../composition_helpers'
+  canWriteCompositions,
+  findComposition,
+  readStored,
+} from '../../../agent/composition'
+import { readSource } from '../../../agent/source'
+import {
+  verifyComposition,
+  type CompositionPublicKey,
+} from '../../../shared/verify'
+
+/** What the agent should know when the page doesn't show the composition. */
+const NOTICES = {
+  invalid:
+    "Its signature doesn't verify, so the page doesn't show it. Writing it again (update_composition with this source) compiles and signs it again.",
+  revoked:
+    'It was signed with a key that has been revoked, so the page shows it without its styles. Writing it again (update_composition with this source) signs it again.',
+  unsupported:
+    "This browser can't check signatures (the editor isn't on an https address), so the page doesn't show it here.",
+}
 
 export default defineBlokkliAgentTool({
   name: 'get_composition',
   description:
-    'Get the source of a composition paragraph: its markup and <style> blocks, with the texts of the paragraphs it places between their tags, in the current language. Call this before edit_composition or update_composition.',
+    "Get the source of a composition paragraph: its markup and <style> block, with the current values of the paragraphs it places in their tags (an image's media, a link's link and label). Call this before edit_composition or update_composition.",
   category: 'query',
   volatile: true,
   lazy: true,
   prunedSummary: () => 'composition source',
   modes: ['editing', 'readonly', 'translating', 'review'],
+  isAvailable: canWriteCompositions,
   label($t) {
     return $t('aiAgentGetCompositionRunning', 'Reading the composition', {
       more: true,
@@ -22,14 +40,36 @@ export default defineBlokkliAgentTool({
   paramsSchema: z.object({
     uuid: z.string().describe('UUID of the composition paragraph'),
   }),
-  resultSchema: z.object({ source: z.string() }),
+  resultSchema: z.object({
+    source: z.string(),
+    notice: z
+      .string()
+      .optional()
+      .describe("Why the page doesn't show the composition as written"),
+  }),
   async execute(ctx, params) {
-    const option = findCompositionOptionKey(ctx, params.uuid)
-    if ('error' in option) return option
+    const target = findComposition(ctx.app, params.uuid)
+    if ('error' in target) return target
+    const read = readSource(ctx.app, params.uuid, target)
+    if ('error' in read) return read
+
+    const stored = readStored(ctx.app, params.uuid, target.optionKey)
+    const config = useRuntimeConfig().public.blokkli?.composition as
+      | { publicKeys?: CompositionPublicKey[]; revokedKeys?: string[] }
+      | undefined
+    const outcome = stored
+      ? await verifyComposition(
+          stored,
+          config?.publicKeys ?? [],
+          config?.revokedKeys ?? [],
+        )
+      : 'verified'
+
     return {
       label: ctx.app.$t('aiAgentGetCompositionDone', 'Read the composition'),
       result: {
-        source: await readAgentSource(ctx.app, params.uuid, option.key),
+        source: read.source,
+        ...(outcome !== 'verified' ? { notice: NOTICES[outcome] } : {}),
       },
       affectedUuids: [params.uuid],
     }

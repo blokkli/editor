@@ -106,6 +106,8 @@ fragment blokkliParagraphType on ParagraphsBlokkliParagraphType {
         '../src/runtime/types/**/*',
         '../src/global/**/*',
         '../src/modules/drupal/runtime/**/*',
+        // The Drupal adapter implements the composition module's method.
+        '../src/modules/composition/runtime/helpers/adapterTypes.ts',
         '../src/modules/agent/runtime/app/**/*',
         '../src/modules/agent/runtime/shared/**/*',
         '../src/modules/table-of-contents/runtime/**/*',

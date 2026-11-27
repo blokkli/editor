@@ -304,6 +304,32 @@ Rewrites `CompositionRenderer`, `CompositionNodes` and `useCompiledComposition`
 
 ## 4. Tools
 
+Done on 2026-11-26. The helpers are `runtime/agent/` (`composition.ts`,
+`tags.ts`, `source.ts`, `children.ts`, `nesting.ts`, `declarations.ts`,
+`html.ts`, `guide.ts`, `write.ts`), the compile call with its token
+`runtime/helpers/compile.ts` (the source overlay uses it too). Decided with the
+user that day:
+
+- the placed paragraphs' current values come with the edit state, no request of
+  their own: `droppableFieldValues` has a reference field's target IDs and a
+  link field's URIs (`fieldValue.getDroppableFieldIds()`), `textFieldValues` the
+  labels;
+- `update_composition` is in `paragraphs_blokkli_composition` (with a kernel
+  test), and the Drupal adapter has `updateComposition`; the sandbox's override
+  is gone;
+- three sandbox pieces of phase 6 came here: the link component for compositions
+  with `field_paragraphs` taking `image` and `link`, the guide's site part
+  (`site.md`, the text sizes' `properties` in `tokens.ts`), and the header
+  "None";
+- the keys for CI stay in phase 6: until then the composition E2E test skips
+  itself on GitHub;
+- hero and programme use `<CountTo>` and `<Tabs>`, so they're written in phase
+  5; "Mitmachen" and the Chronik are written here, in the E2E test.
+
+The compiler also returns each node's line (`lines`, unsigned), for the nesting
+check's messages. The guide and the children are built from plain inputs, so the
+unit tests need no build files.
+
 Rewrites `composition_helpers.ts` (594 lines) and the five tools around the
 route, with one new tool.
 
@@ -364,7 +390,7 @@ route, with one new tool.
   - an `<a href="https://…">` is refused, with the error pointing to
     `<ParagraphLink>`.
 - **Done when:** the E2E test passes, and the four model-test sources write as
-  they are.
+  they are (hero and programme in phase 5, with their mechanics).
 
 ## 5. Mechanics
 
@@ -431,31 +457,20 @@ minimal").
     `ddev dotenv set .ddev/.env.web --nuxt-blokkli-composition-private-key=… --nuxt-public-blokkli-composition-public-keys=…`,
     then `ddev restart`;
   - the list of secrets in `.ddev/config.yaml`;
-  - E2E sandboxes sign with the environment's key too.
+  - E2E sandboxes sign with the environment's key too: ci.yml makes a pair for
+    the E2E run, and the composition E2E test (phase 4) no longer skips itself
+    on GitHub.
 - **CSP:** `style-src-attr 'unsafe-inline'` in `nuxt.config.ts` (done in phase
   3). The XSS validator stays off for the compile route.
-- **Tokens** (`blokkli/composition/tokens.ts`):
-  - the names the guide uses (`--space-*`, `--text-*` with `--line-height`,
-    `--font-weight` and `--letter-spacing`);
-  - a description per token;
-  - the layout (75rem, the gutters).
-- **The guide's site part:** `blokkli/composition/site.md`, from
-  `model-test/guide.md`.
-- **Components for compositions:**
-  - **Image:** done in phase 3.
-  - **Link:** new. It renders a single `<a>` with the class; the label is
-    `field_title`, edited inline.
-  - **Removed:** `Title/Composition.vue` and `Text/Composition.vue` (phase 3).
-- **Drupal:**
-  - the composition's `field_paragraphs` allows `image` and `link`, not `title`
-    or `text`;
-  - `UpdateComposition` stores `{ compiled, signature, kid }` as an opaque
-    string;
-  - `ddev drush cex`.
-- **The editorial page:**
-  - the option "Header" gets "None" (`Node/Editorial/index.vue`: no
-    `HostHeader`), with labels in en, de and fr;
-  - then `ddev nuxt restart`, which writes `blokkli-options-schema.json`.
+- **Tokens** (`blokkli/composition/tokens.ts`): the names, a description per
+  token, the text sizes' `properties` and the layout (done in phases 2 and 4).
+- **The guide's site part:** `blokkli/composition/site.md` (done in phase 4).
+- **Components for compositions:** the image (phase 3) and the link (phase 4);
+  `Title/Composition.vue` and `Text/Composition.vue` are gone (phase 3).
+- **Drupal:** `field_paragraphs` allows `image` and `link`, and
+  `update_composition` stores the signed value as an opaque string (done in
+  phase 4).
+- **The editorial page:** the option "Header" has "None" (done in phase 4).
 - **Seeded content:**
   - the YAML in `sandbox/drupal/content` holds sources;
   - a bun script compiles and signs them with the environment's key before
@@ -481,13 +496,6 @@ From "Open" in `README.md`:
 - an analyzer for an image's displayed width.
 
 ## Open for the implementation
-
-- **Where the Drupal side of compositions lives:** the permission "write blokkli
-  compositions" and the mutation `update_composition`.
-  - In `paragraphs_blokkli` (a submodule, so other projects get them).
-  - Or in the sandbox's `blokkli_playground` for now, as in the POC.
-
-  The token's mutation goes into `paragraphs_blokkli` either way.
 
 - **The compile route's token:**
   - reusable within its five minutes (no state in the route);

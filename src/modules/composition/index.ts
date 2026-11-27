@@ -6,6 +6,7 @@ import { PrimitiveCollector } from './build/PrimitiveCollector'
 import createPrimitivesTemplate from './build/templates/primitives'
 import childrenTemplate from './build/templates/children'
 import configTemplate from './build/templates/config'
+import createGuideTemplate from './build/templates/guide'
 
 export type CompositionModuleOptions = {
   /**
@@ -57,6 +58,7 @@ export default defineBlokkliModule<CompositionModuleOptions>({
         options.safelistPath ?? path.join(projectDir, 'classes.generated.txt'),
       typesPath: typesPath + '.ts',
     }).forEach((template) => context.addTemplate(template))
+    context.addTemplate(createGuideTemplate(collector))
     context.addTemplate(childrenTemplate)
     context.addTemplate(configTemplate)
     helper.addAppTsInclude(projectDir)

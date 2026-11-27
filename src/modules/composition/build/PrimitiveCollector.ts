@@ -9,6 +9,7 @@ import { extractFirstStringArg } from '../../../build/helpers'
 const DEFINITION = 'definition.ts'
 const RENDER = 'render.vue'
 const TOKENS = 'tokens.ts'
+const SITE = 'site.md'
 
 export type PrimitiveItem = {
   id: string
@@ -19,14 +20,20 @@ export type PrimitiveItem = {
 
 class CollectedPrimitiveFile extends CollectedFile {
   public id: string | null = null
-  public readonly kind: 'definition' | 'render' | 'tokens'
+  public readonly kind: 'definition' | 'render' | 'tokens' | 'site'
   public readonly dir: string
 
   constructor(filePath: string, fileContents: string) {
     super(filePath, fileContents)
     const base = path.basename(filePath)
     this.kind =
-      base === DEFINITION ? 'definition' : base === RENDER ? 'render' : 'tokens'
+      base === DEFINITION
+        ? 'definition'
+        : base === RENDER
+          ? 'render'
+          : base === SITE
+            ? 'site'
+            : 'tokens'
     this.dir = path.dirname(filePath)
   }
 
@@ -42,8 +49,9 @@ class CollectedPrimitiveFile extends CollectedFile {
 }
 
 /**
- * Collects the primitives (`primitives/<id>/definition.ts` and `render.vue`)
- * and the tokens (`tokens.ts`) of each composition directory.
+ * Collects the primitives (`primitives/<id>/definition.ts` and `render.vue`),
+ * the tokens (`tokens.ts`) and the guide's site part (`site.md`) of each
+ * composition directory.
  */
 export class PrimitiveCollector extends Collector<CollectedPrimitiveFile> {
   protected override needsFileContents = true
@@ -64,7 +72,7 @@ export class PrimitiveCollector extends Collector<CollectedPrimitiveFile> {
       }
       const files = await resolveFiles(
         dir,
-        [`primitives/*/${DEFINITION}`, `primitives/*/${RENDER}`, TOKENS],
+        [`primitives/*/${DEFINITION}`, `primitives/*/${RENDER}`, TOKENS, SITE],
         { followSymbolicLinks: false },
       )
       for (const filePath of files) {
@@ -79,7 +87,12 @@ export class PrimitiveCollector extends Collector<CollectedPrimitiveFile> {
 
   override async applies(filePath: string): Promise<boolean> {
     const base = path.basename(filePath)
-    if (base !== DEFINITION && base !== RENDER && base !== TOKENS) {
+    if (
+      base !== DEFINITION &&
+      base !== RENDER &&
+      base !== TOKENS &&
+      base !== SITE
+    ) {
       return false
     }
     return this.dirs.some((dir) => filePath.startsWith(dir))
@@ -109,13 +122,29 @@ export class PrimitiveCollector extends Collector<CollectedPrimitiveFile> {
     return found
   }
 
+  /**
+   * The guide's part about the site (its base styles, its place on the page):
+   * the project's `site.md`, the last directory's.
+   */
+  getSiteGuide(): string {
+    let found = ''
+    for (const dir of this.dirs) {
+      for (const file of this.files.values()) {
+        if (file.kind === 'site' && file.dir === dir) {
+          found = file.fileContents
+        }
+      }
+    }
+    return found
+  }
+
   getItems(): PrimitiveItem[] {
     const byDir = new Map<
       string,
       { definition?: CollectedPrimitiveFile; render?: CollectedPrimitiveFile }
     >()
     for (const file of this.files.values()) {
-      if (file.kind === 'tokens') continue
+      if (file.kind !== 'definition' && file.kind !== 'render') continue
       const entry = byDir.get(file.dir) ?? {}
       entry[file.kind] = file
       byDir.set(file.dir, entry)

@@ -284,6 +284,7 @@ ${configInputFocalPoint}
     addMutation('update_host_entity_field_value')
     addMutation('update_host_options')
     addMutation('add_multiple')
+    addMutation('update_composition')
     addMutation('replace_entity_reference')
     addMutation('update_droppable_field')
     addMutation('bulk_update_field_values')

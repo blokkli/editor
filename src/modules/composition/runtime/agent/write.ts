@@ -1,0 +1,146 @@
+import type { McpToolContext } from '#blokkli/agent/app/types'
+import type { AddNewBlocksEventBlock } from '#blokkli/editor/events'
+import type { BlokkliApp } from '#blokkli/editor/types/app'
+import type { FieldListItem } from '#blokkli/types'
+import { compileSource } from '../helpers/compile'
+import { readCompiled } from '../shared/convert'
+import { CHILD_KEY_OPTION } from '../shared/markup'
+import type {
+  CompositionChildNode,
+  CompositionChildValues,
+  CompositionMessage,
+} from '../shared/format'
+import { buildChildren } from './children'
+import {
+  getAllowedBundles,
+  getChildTypes,
+  getCurrentChildren,
+  type ChildType,
+  type CompositionTarget,
+} from './composition'
+import { checkDeclarations } from './declarations'
+import { checkNesting, type ParagraphMarkup } from './nesting'
+
+/** What a write stores, and what the agent should look at. */
+export type PreparedWrite = {
+  /** The option's value: the signed composition, as JSON. */
+  value: string
+  children: AddNewBlocksEventBlock[]
+  warnings: string[]
+}
+
+function formatMessage(m: CompositionMessage): string {
+  if (!m.line) return m.message.charAt(0).toUpperCase() + m.message.slice(1)
+  return `Line ${m.line}${m.column ? `, column ${m.column}` : ''}: ${m.message}`
+}
+
+function refuse(intro: string, messages: CompositionMessage[]) {
+  return {
+    error:
+      `${intro} Fix all of these and try again:\n` +
+      messages.map((m) => '- ' + formatMessage(m)).join('\n'),
+  }
+}
+
+function escapeText(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+}
+
+/**
+ * A placed paragraph's root as it will render: the one on the canvas for a
+ * paragraph the composition has, its component's root for a new one.
+ */
+function paragraphMarkup(
+  app: BlokkliApp,
+  node: CompositionChildNode,
+  type: ChildType | undefined,
+  children: AddNewBlocksEventBlock[],
+  values: CompositionChildValues[],
+  current: FieldListItem[],
+): ParagraphMarkup {
+  const tag = type?.tag ?? node.bundle
+  const child = children.find(
+    (c) =>
+      c.bundle === node.bundle && c.options?.[CHILD_KEY_OPTION] === node.key,
+  )
+  const existing =
+    child && current.find((item) => item.uuid === child.blockUuid)
+  const element = existing && app.dom.registeredBlocks.value[existing.uuid]
+  if (element) return { html: element.outerHTML, tag }
+  const root = type?.rootTag ?? 'div'
+  const text = values.find((v) => v.key === node.key)?.text ?? ''
+  return { html: `<${root}>${escapeText(text)}</${root}>`, tag }
+}
+
+/**
+ * Compiles a composition's source and prepares its write: the signed value,
+ * the paragraphs it places, and the warnings. Refused, with every message, when
+ * the source doesn't compile, a placed paragraph's values don't fit, or the
+ * browser's HTML parser would change the structure.
+ */
+export async function prepareWrite(
+  ctx: McpToolContext,
+  target: CompositionTarget,
+  uuid: string | null,
+  source: string,
+): Promise<PreparedWrite | { error: string }> {
+  if (!source.trim()) return { error: 'The source is empty.' }
+
+  let response
+  try {
+    response = await compileSource(ctx.adapter, source)
+  } catch {
+    return {
+      error:
+        "The composition could not be compiled: the server didn't answer. Tell the user.",
+    }
+  }
+  if (!response) {
+    return { error: 'The user may not write compositions.' }
+  }
+  if (!response.success) {
+    return refuse('The composition was not saved.', response.errors)
+  }
+  const compiled = readCompiled(response.value.compiled)
+  if (!compiled || compiled === 'newer') {
+    return { error: 'The server compiled a format this editor cannot read.' }
+  }
+
+  const current = uuid
+    ? getCurrentChildren(ctx.app, uuid, target.fieldName)
+    : []
+  const types = getChildTypes(ctx.app)
+  const built = buildChildren(
+    types,
+    getAllowedBundles(ctx.app, target),
+    response.children,
+    current,
+  )
+  if ('error' in built) return built
+
+  const nesting = checkNesting(compiled.tree, response.lines, (node) =>
+    paragraphMarkup(
+      ctx.app,
+      node,
+      types[node.bundle],
+      built.children,
+      response.children,
+      current,
+    ),
+  )
+  if (nesting.length) {
+    return refuse(
+      'The composition was not saved: on the server-rendered page, the browser would build another structure than the editor shows, and the page would jump as it loads.',
+      nesting,
+    )
+  }
+
+  return {
+    value: JSON.stringify(response.value),
+    children: built.children,
+    warnings: [
+      ...response.warnings,
+      ...checkDeclarations(compiled, response.lines),
+    ].map(formatMessage),
+  }
+}

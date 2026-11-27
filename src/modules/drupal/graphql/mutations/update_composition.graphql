@@ -1,6 +1,6 @@
-# A composition's whole state: its source and the paragraphs it places
-# (blokkli_playground's update_composition mutation). The children's texts are
-# written in the editor's language.
+# A composition's whole state: its signed output and the paragraphs it places
+# (update_composition, from paragraphs_blokkli_composition). The children come
+# as JSON; their texts are written in the editor's language.
 mutation pbUpdateComposition(
   $entityType: EntityType!
   $entityUuid: String!

@@ -1,4 +1,4 @@
-import { COMPOSITION_FORMAT_VERSION } from '../../shared/format'
+import { COMPOSITION_FORMAT_VERSION, nodesInOrder } from '../../shared/format'
 import type {
   CompiledComposition,
   CompositionChildValues,
@@ -19,6 +19,8 @@ export type CompileResult =
       compiled: CompiledComposition
       /** The placed paragraphs' values, which the tools set on them. */
       children: CompositionChildValues[]
+      /** Each node's line, in the order of `nodesInOrder`. */
+      lines: number[]
       warnings: CompositionMessage[]
     }
   | {
@@ -81,7 +83,7 @@ export function compileComposition(
   }
 
   const constants = readConstants(parsed.scripts, messages)
-  const { tree, children, removals } = buildTree(
+  const { tree, children, removals, lines } = buildTree(
     parsed.markup,
     parsed.source,
     constants,
@@ -117,6 +119,7 @@ export function compileComposition(
       css,
     },
     children,
+    lines: nodesInOrder(tree).map((node) => lines.get(node) ?? 0),
     warnings: messages.warnings,
   }
 }

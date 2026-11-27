@@ -1,15 +1,20 @@
 import { z } from 'zod'
 import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
-import { getGuide } from '../composition_helpers'
+import { tokens } from '#blokkli-build/composition-definitions'
+import { reservedIds } from '#blokkli-build/composition-config'
+import { site } from '#blokkli-build/composition-guide'
+import { writeGuide } from '../../../agent/guide'
+import { canWriteCompositions, getChildTypes } from '../../../agent/composition'
 
 export default defineBlokkliAgentTool({
   name: 'get_composition_guide',
   description:
-    "Get the style guide for compositions: the components and their attributes, the allowed HTML elements, the design tokens as CSS custom properties, the breakpoints, and the rules of a composition's CSS. Call it once before you write a composition.",
+    "Get the guide to compositions: what the markup may hold, the site's paragraphs a composition places (images, links), the rules of its CSS, the design tokens, the breakpoints and the site's own conventions. Call it once before you write a composition.",
   category: 'query',
   lazy: true,
-  prunedSummary: () => 'composition style guide',
+  prunedSummary: () => 'composition guide',
   modes: ['editing', 'readonly', 'translating', 'review'],
+  isAvailable: canWriteCompositions,
   label($t) {
     return $t('aiAgentGetCompositionGuideRunning', 'Reading the style guide', {
       more: true,
@@ -23,7 +28,14 @@ export default defineBlokkliAgentTool({
         'aiAgentGetCompositionGuideDone',
         'Read the style guide',
       ),
-      result: { guide: getGuide(ctx.app) },
+      result: {
+        guide: writeGuide({
+          tokens,
+          types: getChildTypes(ctx.app),
+          reservedIds,
+          site,
+        }),
+      },
     }
   },
 })

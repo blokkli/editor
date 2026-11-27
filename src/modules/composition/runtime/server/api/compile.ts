@@ -64,6 +64,7 @@ export default defineEventHandler(
       success: true,
       value: signComposition(JSON.stringify(result.compiled), privateKey),
       children: result.children,
+      lines: result.lines,
       warnings: result.warnings,
     }
   },
