@@ -397,6 +397,10 @@ describe('warnings', () => {
     expect(warningsOf('font-size: 28px')).toContain('within var(--text-h2)')
   })
 
+  it("doesn't compare a size relative to the parent's", () => {
+    expect(warningsOf('font-size: 1.25em; gap: 0.5em')).toBe('')
+  })
+
   it("doesn't warn about hairlines", () => {
     expect(warningsOf('top: -1px; border-width: 2px')).toBe('')
   })

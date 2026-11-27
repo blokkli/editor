@@ -36,9 +36,12 @@ function parseColor(value: string): Rgb | null {
   return rgb ? [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])] : null
 }
 
-/** A length in CSS pixels (16 to the rem), or null. */
+/**
+ * A length in CSS pixels (16 to the rem), or null. Not `em` or `%`: they're
+ * relative to the parent (an icon's `font-size: 1.25em`), no raw token value.
+ */
 function toPx(value: string): number | null {
-  const match = /^(-?(?:\d+(?:\.\d+)?|\.\d+))(px|rem|em)?$/i.exec(value.trim())
+  const match = /^(-?(?:\d+(?:\.\d+)?|\.\d+))(px|rem)?$/i.exec(value.trim())
   if (!match) return null
   const amount = Number(match[1])
   if (!match[2]) return amount === 0 ? 0 : null
