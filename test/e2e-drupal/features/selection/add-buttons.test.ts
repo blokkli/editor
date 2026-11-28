@@ -367,6 +367,7 @@ describe('The selection add buttons', async () => {
         'call_to_action',
         'chart',
         'columns',
+        'composition',
         'contact',
         'embed',
         'gallery',
@@ -403,12 +404,13 @@ describe('The selection add buttons', async () => {
     await bundleSelectorSearch(page).fill('links')
 
     // Paragraph types match fuzzily, on their label and description: "Link
-    // list", and "Call to action" ("… up to four links."). Fragments match on
-    // a substring: "Frequently searched" ("… frequently searched links.").
-    // No action matches, so the actions group is hidden entirely.
+    // list", "Call to action" ("… up to four links.") and "Composition" ("…
+    // buiLt from prImitives aNd design toKenS"). Fragments match on a
+    // substring: "Frequently searched" ("… frequently searched links."). No
+    // action matches, so the actions group is hidden entirely.
     await expect
       .poll(async () => (await bundleSelectorItemIds(page, 'blocks')).sort())
-      .toEqual(['call_to_action', 'link_list'])
+      .toEqual(['call_to_action', 'composition', 'link_list'])
     await expect
       .poll(() => bundleSelectorItemIds(page, 'fragments'))
       .toEqual(['fragment:quick_links'])
