@@ -77,7 +77,6 @@ fragment blokkliParagraphType on ParagraphsBlokkliParagraphType {
         include: [
           '../src/modules/agent/runtime/server/**/*',
           '../src/modules/agent/runtime/shared/**/*',
-          '../src/modules/charts/runtime/blokkli/skills/**/*',
         ],
       },
     },

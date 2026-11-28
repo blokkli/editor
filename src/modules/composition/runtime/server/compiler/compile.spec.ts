@@ -21,7 +21,6 @@ const context: CompilerContext = {
   components: {
     // A project's primitive, as the sandbox's <Icon>.
     Icon: {
-      tag: 'Icon',
       props: {
         name: {
           type: 'enum',

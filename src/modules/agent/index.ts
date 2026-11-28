@@ -125,11 +125,13 @@ export default defineNuxtConfig({
     })
     ctx.context.addCollector(promptsCollector)
 
-    // Add project tools and prompts directories to app TypeScript includes.
+    // The tools and prompts directories, the project's and the modules', in the
+    // app's TypeScript includes.
     ctx.helper.addAppTsInclude(projectToolsDir)
     ctx.helper.addAppTsInclude(projectPromptsDir)
     for (const dir of moduleBlokkliDirs) {
       ctx.helper.addAppTsInclude(path.join(dir, 'tools'))
+      ctx.helper.addAppTsInclude(path.join(dir, 'prompts'))
     }
 
     // Initialize skills collector with both module and project directories
@@ -233,9 +235,14 @@ export default defineNuxtConfig({
       handler: moduleResolver.resolve('./runtime/server/route'),
     })
 
-    // Add project skills and system-prompts directories to Nitro TypeScript includes.
+    // The skills and system-prompts directories, the project's and the
+    // modules', in Nitro's TypeScript includes.
     ctx.helper.addServerTsInclude(projectSkillsDir)
     ctx.helper.addServerTsInclude(projectSystemPromptsDir)
+    for (const dir of moduleBlokkliDirs) {
+      ctx.helper.addServerTsInclude(path.join(dir, 'skills'))
+      ctx.helper.addServerTsInclude(path.join(dir, 'system-prompts'))
+    }
 
     nuxt.hook('nitro:config', (nitroConfig) => {
       // Register the agent tool strip plugin for Nitro's Rollup build.

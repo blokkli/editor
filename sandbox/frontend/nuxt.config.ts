@@ -424,6 +424,15 @@ export default defineNuxtConfig({
       // The agent talks to its server over a WebSocket.
       websocket: true,
     },
+    typescript: {
+      tsConfig: {
+        // The composition module's server code: only this app installs it.
+        include: [
+          '../../../src/modules/composition/runtime/server/**/*',
+          '../../../src/modules/composition/runtime/shared/**/*',
+        ],
+      },
+    },
   },
 
   typescript: {
@@ -432,10 +441,20 @@ export default defineNuxtConfig({
       // The E2E tests against the sandboxes run against this app, and use the
       // test-cases feature's `window.__BLOKKLI__.test`. So does the script
       // that takes the pictures of the blocks.
+      //
+      // The composition module's code, which only this app installs. The
+      // typecheck reaches most of it through imports, but an editor (through
+      // the repository's tsconfig.json) finds a project only for the files
+      // listed here.
       include: [
         '../blokkli/features/**/*',
         '../../../test/e2e-drupal/**/*',
         '../../../scripts/block-images/**/*',
+        '../../../src/modules/composition/runtime/**/*',
+      ],
+      exclude: [
+        '../../../src/modules/composition/runtime/server/**/*',
+        '../../../src/modules/composition/runtime/blokkli/skills/**/*',
       ],
     },
   },
