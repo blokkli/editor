@@ -460,7 +460,7 @@ What came of it:
 ### 5b. Slides and Choice
 
 Done on 2026-11-27. The other two widgets on the engine; the rest of the
-mechanics are 5c and 5d. Decided with the user that day: no autoplay, the
+mechanics are 5c to 5e. Decided with the user that day: no autoplay, the
 controls' texts built in, the module's rules for the track, the pager while
 editing (`README.md`, "`<Slides>`").
 
@@ -535,14 +535,68 @@ agent's CSS.
     missed the button.
 - **Sizes:** in `README.md` ("Ours, measured").
 
-### 5d. Steps, Pointer, Range, Countdown, Marquee
+### 5d. Steps, Pointer and Range
 
-Measured and done as 5c.
+Done on 2026-11-28. Three mechanics that give out custom properties for the
+agent's CSS. Decided with the user that day: Steps serves a range of patterns
+(an image per step, one graphic that changes, a progress bar, the active text, a
+sticky table of contents), not one; no `--progress`; Pointer's values stay where
+the pointer left; Range takes a scale of its own.
 
-- **`Steps`:** the child in the middle of the viewport; `--index` and
-  `--progress`.
-- **`Pointer`:** `--x` and `--y`.
-- **`Range`:** a native input; its value as `--value`.
+- **`<Steps>` and `<Step>`:** any markup between the tags of `<Steps>`, with
+  `<Step>`s at any depth inside (a column, an `<li>`). The step whose top has
+  crossed a line across the viewport (`offset`, 0.5 by default) is active:
+  `data-state` on each step, `--index` and `--count` on the root, for everything
+  inside it. A visual compares its own `--i` with `--index`.
+  - **"Somewhere inside":** a definition's `inside` (`Step` in `Steps`). The
+    compiler refuses a Step outside its Steps or inside another Step, and a
+    Steps with no Step written inside. The renderer counts the steps of a Steps
+    in document order before its slots render (`shared/inside.ts`) and passes
+    each Step its `index` and the Steps the `count`: the server renders the
+    first state, before the steps' setup runs. A nested Steps has its own.
+  - **The line:** an `IntersectionObserver` with a root of no height at the line
+    (`root: document`, whole percentages) sees a step's edge cross it. While the
+    root is near the viewport, scroll events catch the jumps it can't see (from
+    above the first step to below the last, Home, an anchor, a restored
+    position), and a `ResizeObserver` catches steps that get a box (a tab or a
+    dialog opening). A step without a box doesn't count.
+  - **While editing it stays on its first step** (the user, 2026-11-28, after
+    the agent tests): the artboard moves the page with transforms, not by
+    scrolling, so a sticky visual stays at the top of the steps. Following the
+    artboard (the observer sees the transformed boxes), it switched while out of
+    view, and the steps' look changed with the artboard's position.
+  - **No re-render of the content on a step change:** the root's `--index` is
+    set directly, a plain object keeps the value for a render from the parent.
+- **`<Pointer>`:** `--x` and `--y` from 0 to 1 inside the root, 0.5 at first,
+  where the pointer left. A mouse or a pen only, not while editing, not under
+  reduced motion (movement from an interaction, WCAG 2.3.3).
+- **`<Range>`:** a native slider after the content (`data-part="input"`),
+  `label` required, `min`, `max` and `step` (0 to 100 in ones by default), the
+  start in the middle or at `value`, snapped as the browser does. `--value` from
+  0 to 1 on the root. The input's value is bound as its attribute: hydration
+  sets an input's value property, which would undo a drag made before it. While
+  editing it shows its start.
+- **Values that survive a render:** Vue's `patchStyle` writes every key of a
+  style on each patch, and a mechanic patches whenever its parent renders its
+  slot. Pointer and Range set their properties directly and keep them in a plain
+  object that the template's style reads.
+- **The compiler:**
+  - in a trigger, a component whose root isn't phrasing is refused (only those
+    with a trigger slot were): a Range would put an `<input>` in a `<button>`;
+    `<Icon>` and `<CountTo>` stay allowed;
+  - the event and button messages name the mechanics with triggers
+    (`triggeringComponents`), the state messages Steps too;
+  - `<input>` and `v-model` point to `<Range>`.
+- **Tests:** E2E, while editing, the three keep their first state, the steps too
+  when the artboard brings the last one to the middle; in the preview, the steps
+  follow the scroll and a jump past the end, the pointer's place stays when it
+  leaves, and the slider moves one step per arrow key.
+- **Sizes:** in `README.md` ("Ours, measured").
+
+### 5e. Countdown, Marquee
+
+Measured and done as 5d.
+
 - **`Countdown`:** client only, like CountTo, with the target date as its hidden
   fallback ("`<CountTo>` and `<Countdown>` render on the client only").
 - **`Marquee`:** a copy of its content, hidden from screen readers; `speed` is a
@@ -552,7 +606,9 @@ Measured and done as 5c.
 
 - A placed paragraph in an inactive panel or slide, or in a closed dialog or
   popover, has no rectangle in the editor: selecting it elsewhere (the structure
-  panel) could show its panel, slide or overlay.
+  panel) could show its panel, slide or overlay. The visuals of a `<Steps>`'s
+  later steps aren't shown while editing at all: the mechanic doesn't know which
+  element belongs to which step (the agent's `--i`).
 - A gallery whose thumbnails open one lightbox at their image (`<Slides>` in a
   `<Dialog>`, opened at an index): each `<Dialog>` has one trigger so far.
 

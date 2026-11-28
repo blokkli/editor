@@ -168,29 +168,76 @@ export function isReservedId(id: string, reservedIds: string[]): boolean {
 /** The option of a placed paragraph that holds its key. */
 export const CHILD_KEY_OPTION = 'bkCompositionKey'
 
+/** What the lists of mechanics below read of a definition. */
+type ComponentShape = {
+  parent?: string
+  inside?: string
+  children?: string[]
+  slots?: Record<string, { content: string }>
+}
+
 /**
- * The mechanics that hold state the agent styles (`<Tabs>`): those with
- * children or a trigger of their own, not the items inside them. For the
- * compiler's messages and the guide.
+ * The containers: the components another one goes inside, at any depth
+ * (`Steps` for `Step`).
  */
-export function statefulComponents(
-  components: Record<
-    string,
-    {
-      parent?: string
-      children?: string[]
-      slots?: Record<string, { content: string }>
-    }
-  >,
+export function containers(components: Record<string, ComponentShape>) {
+  return new Set(
+    Object.values(components)
+      .map((definition) => definition.inside)
+      .filter((tag): tag is string => !!tag && !!components[tag]),
+  )
+}
+
+/**
+ * The mechanics with a trigger of their own or children (`<Tabs>`): what
+ * handles a click. For the messages about events and buttons.
+ */
+export function triggeringComponents(
+  components: Record<string, ComponentShape>,
 ): string[] {
   return Object.entries(components)
     .filter(
       ([, definition]) =>
         !definition.parent &&
+        !definition.inside &&
         (!!definition.children ||
           Object.values(definition.slots ?? {}).some(
             (slot) => slot.content === 'trigger',
           )),
     )
     .map(([tag]) => tag)
+}
+
+/**
+ * The mechanics that hold state the agent styles: those that handle a click
+ * (`<Tabs>`), and the containers (`<Steps>`), not the items inside them. For
+ * the compiler's messages and the guide.
+ */
+export function statefulComponents(
+  components: Record<string, ComponentShape>,
+): string[] {
+  const triggering = new Set(triggeringComponents(components))
+  const inside = containers(components)
+  return Object.keys(components).filter(
+    (tag) => triggering.has(tag) || inside.has(tag),
+  )
+}
+
+/**
+ * Whether a component can stand in a trigger, inside a `<button>`: its root
+ * is phrasing content (`<Icon>`'s `<svg>`, `<CountTo>`'s `<span>`), and it has
+ * no trigger of its own.
+ */
+export function fitsInTrigger(definition: {
+  root: string
+  slots?: Record<string, { content: string }>
+}): boolean {
+  if (
+    Object.values(definition.slots ?? {}).some(
+      (slot) => slot.content === 'trigger',
+    )
+  ) {
+    return false
+  }
+  return PHRASING_ELEMENTS.has(definition.root) || definition.root === 'svg'
 }

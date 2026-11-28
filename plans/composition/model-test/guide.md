@@ -253,13 +253,16 @@ mechanics.
 - **`<Popover label>…</Popover>`**: a tooltip or a small menu next to its
   trigger. Root: a `<span>` with the trigger (`data-part="trigger"`) and the
   popover (`data-part="popover"`).
-- **`<Steps>`**: scrollytelling. Root: a `<div>`; the direct child in the middle
-  of the viewport gets `data-state="active"`; `--index` and `--progress` on the
-  root.
-- **`<Pointer>`**: root: a `<div>`. `--x` and `--y` (0–1) on it while the
-  pointer is over it.
-- **`<Range min max default label>`**: a slider. Root: a `<div>` with the input
-  (`data-part="input"`); its value as `--value` on the root.
+- **`<Steps offset>` with `<Step>…</Step>`**: scrollytelling. Root: a `<div>`,
+  with any markup inside and the `<Step>`s at any depth (in a column, in an
+  `<li>`); each Step's root is a `<div>`. The step whose top has crossed a line
+  across the viewport (`offset`, 0.5) gets `data-state="active"`; `--index` and
+  `--count` on the root, for everything inside it.
+- **`<Pointer>`**: root: a `<div>`. `--x` and `--y` (0–1) on it, 0.5 at first,
+  where the pointer left.
+- **`<Range label min max step value>`**: a slider. Root: a `<div>` with the
+  content, then the input (`data-part="input"`); its value as `--value` (0–1) on
+  the root.
 - **`<CountTo to from duration>`**: a number that counts up from `from`
   (default 0) when it comes into view, in `duration` (default `1.5s`). Root: a
   `<span>`, so it can stand inside a `<p>` or a heading. Only the number, in the

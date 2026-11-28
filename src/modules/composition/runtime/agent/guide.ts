@@ -16,6 +16,7 @@ import {
   GLOBAL_ATTRIBUTES,
   REFUSED_PROPERTIES,
   statefulComponents,
+  triggeringComponents,
 } from '../shared/markup'
 import type { ChildType } from './composition'
 
@@ -41,21 +42,26 @@ const code = (value: string) => '`' + value + '`'
  * and components only where the project has them.
  */
 function intro(components: Record<string, CompositionComponent>): string {
-  const mechanics = statefulComponents(components)
-    .map((tag) => code(`<${tag}>`))
-    .join(', ')
-  const tags = Object.values(components)
-    .filter((component) => !component.parent)
-    .map((component) => code(`<${component.tag}>`))
-    .join(', ')
+  const list = (tags: string[]) =>
+    tags.map((tag) => code(`<${tag}>`)).join(', ')
+  const mechanics = list(statefulComponents(components))
+  const triggering = list(triggeringComponents(components))
+  const tags = list(
+    Object.values(components)
+      .filter((component) => !component.parent && !component.inside)
+      .map((component) => component.tag),
+  )
   const rows = mechanics
     ? {
         state: `State at runtime belongs to the mechanics (${mechanics}, below): style their \`data-state\` in CSS. Open and closed parts are \`<details>\`/\`<summary>\`.`,
-        events: `A mechanic's trigger (${mechanics}), or \`<details>\`/\`<summary>\`.`,
+        events: triggering
+          ? `A mechanic's trigger (${triggering}), or \`<details>\`/\`<summary>\`.`
+          : '`<details>`/`<summary>`, or `:hover`, `:focus-within` and `:target` in CSS.',
         classes:
           "A plain `class`, and `:nth-child()`, `:has()` or a mechanic's `data-state` in CSS.",
-        elements:
-          "Images and links are the site's paragraphs, buttons a mechanic's triggers (below). No forms.",
+        elements: triggering
+          ? "Images and links are the site's paragraphs, buttons a mechanic's triggers (below). No forms."
+          : "Images and links are the site's paragraphs (below). No forms.",
       }
     : {
         state:
@@ -329,6 +335,8 @@ function describeProp(name: string, prop: CompositionComponentProp): string {
 function describeComponent(
   component: CompositionComponent,
   guide: string | undefined,
+  /** The components that go inside it at any depth (`Step` in `Steps`). */
+  items: string[] = [],
 ): string {
   const props = Object.keys(component.props)
   const open = [component.tag, ...props].join(' ')
@@ -345,9 +353,17 @@ function describeComponent(
   if (component.parent) {
     facts.push(`Only directly inside ${code(`<${component.parent}>`)}.`)
   }
+  if (component.inside) {
+    facts.push(`Only inside ${code(`<${component.inside}>`)}, at any depth.`)
+  }
   if (component.children) {
     facts.push(
       `Between its tags only ${component.children.map((tag) => code(`<${tag}>`)).join(', ')}.`,
+    )
+  }
+  if (items.length) {
+    facts.push(
+      `Between its tags any markup, with ${items.map((tag) => code(`<${tag}>`)).join(', ')} anywhere inside.`,
     )
   }
   for (const [name, slot] of Object.entries(component.slots ?? {})) {
@@ -367,8 +383,8 @@ function describeComponent(
 }
 
 /**
- * The components, each item after its parent (`<Tab>` after `<Tabs>`), with
- * the mechanics' general text first.
+ * The components, each item after its parent (`<Tab>` after `<Tabs>`, `<Step>`
+ * after `<Steps>`), with the mechanics' general text first.
  */
 function describeComponents(
   components: Record<string, CompositionComponent>,
@@ -383,9 +399,12 @@ function describeComponents(
     ),
   )
   if (hasTriggers) sections.push(TRIGGER_TEXT)
-  for (const component of all.filter((c) => !c.parent)) {
-    sections.push(describeComponent(component, guides[component.tag]))
-    for (const tag of component.children ?? []) {
+  for (const component of all.filter((c) => !c.parent && !c.inside)) {
+    const items = all
+      .filter((c) => c.inside === component.tag)
+      .map((c) => c.tag)
+    sections.push(describeComponent(component, guides[component.tag], items))
+    for (const tag of [...(component.children ?? []), ...items]) {
       const child = components[tag]
       if (child) sections.push(describeComponent(child, guides[tag]))
     }

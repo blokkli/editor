@@ -1568,11 +1568,13 @@ X when Y is pressed" and animations, light and wild, should be possible.
   `<body>`, out of the composition's scoped CSS, and without the portal they
   stay clipped by the containment; it has no carousel and no scroll or pointer
   mechanics.
-  - **Ours, measured** (2026-11-27, phases 5a to 5c; compiled with compiler-sfc,
+  - **Ours, measured** (2026-11-28, phases 5a to 5d; compiled with compiler-sfc,
     esbuild, minified, without Vue): `<Tabs>` with the engine 2.6 KB, 1.2 KB
     gzip; `<Choice>` 2.5 KB, 1.2 KB gzip; `<Slides>` with the texts 4.3 KB, 1.9
     KB gzip; `<CountTo>` 1.6 KB, 0.9 KB gzip; `<Dialog>` with the texts 2.6 KB,
-    1.3 KB gzip; `<Popover>` 1.3 KB, 0.8 KB gzip.
+    1.3 KB gzip; `<Popover>` 1.3 KB, 0.8 KB gzip; `<Steps>` 1.9 KB, 1.0 KB gzip,
+    `<Step>` 0.7 KB, 0.4 KB gzip; `<Pointer>` 1.1 KB, 0.7 KB gzip; `<Range>` 1.6
+    KB, 0.8 KB gzip.
 - **`<Slides>`** (the user, 2026-11-27, phase 5b):
   - **No autoplay.** Slides that move on their own need a control to stop them
     (WCAG 2.2.2); pausing on hover and focus isn't one for touch and
@@ -1594,6 +1596,40 @@ X when Y is pressed" and animations, light and wild, should be possible.
   - **Showing the slide or panel of a block selected elsewhere** (the structure
     panel) is left for later. Proxy mode doesn't fit: a composition's slides and
     panels are markup of one block, not the blocks of a field.
+- **`<Steps>`, `<Pointer>`, `<Range>`** (the user, 2026-11-28, phase 5d):
+  - **Steps serves a range of patterns, not one:** an image per step, one
+    graphic that changes, a progress bar, the active text highlighted, a sticky
+    table of contents. So `<Steps>` wraps any markup, with `<Step>`s at any
+    depth inside (a column, an `<li>`); `--index` and `--count` on the root
+    reach everything inside it, and a visual compares its own `--i` with
+    `--index`, or uses `:has()`. A definition's `inside` says so; the renderer
+    counts the steps before rendering, so the server renders the first state.
+    Not chosen: a `#visual` per `<Step>` (one pattern only); `<Steps>` holding
+    only `<Step>`s and a `#visual` slot, like Tabs (no wrapper, no list).
+  - **No `--progress`:** continuous effects are a `view()` timeline in CSS, as
+    for reveals (no `<InView>`): no effect in Firefox until it has them, nor
+    while editing. Steps only switches state, on an `IntersectionObserver`. Not
+    chosen: `--progress` on the root or on each step, with a scroll listener.
+  - **Still while editing, on its first step** (after the agent tests): the
+    artboard moves the page with transforms, so a sticky visual stays at the top
+    of the steps, and following the artboard switched it out of view. The
+    preview shows it working. Not chosen: a click on a step showing it, as a
+    tab's trigger does (a click on a placed paragraph inside a step would then
+    switch the step instead of selecting it); following the artboard.
+  - **Pointer's values stay where the pointer left:** the agent gates its
+    effects with `:hover`. A tilt returns with its transition; reset to the
+    centre, a spotlight fading out would jump, since custom properties don't
+    animate. Nothing on touch screens, while editing, or under reduced motion
+    (movement from an interaction, WCAG 2.3.3).
+  - **Range takes a scale of its own** (`min`, `max`, `step`), so screen readers
+    announce the real value (a year); `--value` stays 0 to 1. While editing it
+    shows its start: the canvas takes the pointer. The guide centres a handle on
+    the value and keeps a knob inside at the ends with `clamp()`: the agent left
+    the handle's edge at the value, and the composition cut off its half at 0
+    and 1.
+  - **A trigger takes only components with a phrasing root** (`<Icon>`,
+    `<CountTo>`): before, only those with a trigger slot were refused there, and
+    a `<Range>` would have put an `<input>` in a `<button>`.
 - **The parts: one component per item, the triggers rendered by the widget**
   (the user, 2026-11-24). `<Tabs>` with `<Tab label="Samstag">…</Tab>`,
   `<Dialog label="Open gallery">…</Dialog>`: the widget renders the list, the
@@ -1751,9 +1787,9 @@ the three "Mitmachen" cards as slides, the hero's figures counting up.
 | One at a time (previous/next, loop, swipe; follows a scroll-snap track; no autoplay, see `<Slides>`) | `data-state` on triggers, panels and slides; `--index`, `--count`     | tabs, sliders and carousels, rotating quotes, steppers, image switchers, a filter by one category |
 | Open or closed (one or many)                                                                         | `data-state`                                                          | accordions, "show more", menus, dialogs, lightboxes (with one at a time)                          |
 | On or off, many at once                                                                              | `data-state` on each toggle                                           | filters by several categories (with `:has()`)                                                     |
-| Steps (the child in the middle of the viewport)                                                      | `data-state`, `--index`, `--progress`                                 | scrollytelling: a sticky visual that changes with the text beside it                              |
+| Steps (the step at a line across the viewport, at any depth inside)                                  | `data-state` on the steps; `--index`, `--count` (phase 5d)            | scrollytelling: a sticky visual that changes with the text beside it, progress, a sticky contents |
 | Pointer                                                                                              | `--x`, `--y` (0–1 inside the element)                                 | spotlights, tilting cards, magnetic buttons, gradients that follow the cursor                     |
-| Range (a native `<input type="range">`)                                                              | `--value` (0–1)                                                       | before/after comparisons, reveals by dragging                                                     |
+| Range (a native `<input type="range">`, a scale of its own)                                          | `--value` (0–1)                                                       | before/after comparisons, reveals by dragging, a scale of years                                   |
 | Count to                                                                                             | the number, formatted for the language; `--progress`                  | figures that count up ("850 Jahre")                                                               |
 | Countdown                                                                                            | the numbers; `--days`, `--hours`, …                                   | a countdown to the festival                                                                       |
 | Marquee                                                                                              | a copy of its content (hidden from screen readers, not while editing) | tickers, logo walls                                                                               |

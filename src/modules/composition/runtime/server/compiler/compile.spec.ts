@@ -12,6 +12,10 @@ import Slides from '../../blokkli/composition/components/Slides/definition'
 import Slide from '../../blokkli/composition/components/Slide/definition'
 import Dialog from '../../blokkli/composition/components/Dialog/definition'
 import Popover from '../../blokkli/composition/components/Popover/definition'
+import Steps from '../../blokkli/composition/components/Steps/definition'
+import Step from '../../blokkli/composition/components/Step/definition'
+import Pointer from '../../blokkli/composition/components/Pointer/definition'
+import Range from '../../blokkli/composition/components/Range/definition'
 
 const context: CompilerContext = {
   paragraphs: {
@@ -37,6 +41,10 @@ const context: CompilerContext = {
     Slide,
     Dialog,
     Popover,
+    Steps,
+    Step,
+    Pointer,
+    Range,
   },
   breakpoints: ['sm', 'md', 'lg'],
   tokens: {
@@ -207,6 +215,33 @@ describe('refusals', () => {
       1,
     ],
     ['<dialog open>x</dialog>', 'a dialog is <Dialog>', 1],
+    ['<input type="range">', 'a slider is <Range>', 1],
+    ['<div v-model="x" />', 'a slider is <Range>', 1],
+    ['<div>\n<Step>a</Step>\n</div>', 'only goes inside <Steps>', 2],
+    ['<Steps>\n<p>a</p>\n</Steps>', 'needs at least one <Step>', 1],
+    [
+      '<Steps><Step>a\n<Step>b</Step></Step></Steps>',
+      "doesn't go inside another <Step>",
+      2,
+    ],
+    [
+      '<Tabs><Tab value="a"><template #trigger><Steps><Step>b</Step></Steps></template>c</Tab></Tabs>',
+      'in a trigger',
+      1,
+    ],
+    [
+      '<Tabs><Tab value="a"><template #trigger><Pointer>b</Pointer></template>c</Tab></Tabs>',
+      'in a trigger',
+      1,
+    ],
+    [
+      '<Tabs><Tab value="a"><template #trigger><Range label="b">c</Range></template>d</Tab></Tabs>',
+      'in a trigger',
+      1,
+    ],
+    ['<Range>\n<p>a</p>\n</Range>', 'needs label', 1],
+    ['<Range label="a" min="low" />', 'a number', 1],
+    ['<Steps offset="2"><Step>a</Step></Steps>', 'between 0 and 1', 1],
     ['<div popover>x</div>', 'a popover is <Popover>', 1],
     ['<span popovertarget="x">y</span>', 'a popover is <Popover>', 1],
     ['<CountTo to="many" />', 'a number', 1],
@@ -298,6 +333,53 @@ describe('overlays', () => {
       'trigger',
     ])
     expect(dialog!.slots.default!.map((n) => n.kind)).toContain('element')
+  })
+})
+
+describe('steps, pointer and range', () => {
+  it('takes steps at any depth, in a list, beside a visual', () => {
+    const result = compiled(
+      '<Steps class="chronik" offset="0.4">\n  <div class="pics"><Pointer><p>a</p></Pointer></div>\n  <ol>\n    <li><Step class="moment"><h3>1850</h3></Step></li>\n    <li><Step class="moment"><h3>1912</h3></Step></li>\n  </ol>\n  <Range label="Then and now" min="1850" max="2025" step="25"><p>b</p></Range>\n</Steps>',
+    )
+    const [steps] = result.tree as {
+      name: string
+      props: Record<string, unknown>
+    }[]
+    expect(steps!.name).toBe('Steps')
+    expect(steps!.props).toEqual({ offset: 0.4 })
+    expect(JSON.stringify(result.tree).match(/"name":"Step"/g)).toHaveLength(2)
+  })
+
+  it('takes a nested Steps, and a Step in a mechanic inside it', () => {
+    expect(
+      errorsOf(
+        '<Steps><Step>a</Step><Steps><Step>b</Step></Steps><Tabs><Tab value="t" label="T"><Step>c</Step></Tab></Tabs></Steps>',
+      ),
+    ).toEqual([])
+  })
+
+  it('takes the icon and a counter in a trigger', () => {
+    expect(
+      errorsOf(
+        '<Tabs><Tab value="a"><template #trigger><Icon name="check" /> <CountTo to="3" /></template>b</Tab></Tabs>',
+      ),
+    ).toEqual([])
+  })
+
+  it("doesn't also miss the steps when the only one is refused", () => {
+    const errors = errorsOf(
+      '<Steps><Tabs><Tab value="a"><template #trigger><Step>b</Step></template>c</Tab></Tabs></Steps>',
+    )
+    expect(errors.map((e) => e.message)).toEqual([
+      expect.stringContaining('<Step> in a trigger'),
+    ])
+  })
+
+  it('names only the mechanics with triggers for event handlers', () => {
+    const message = errorsOf('<div @click="x" />')[0]?.message ?? ''
+    expect(message).toContain('<Tabs>')
+    expect(message).not.toContain('<Steps>')
+    expect(errorsOf('<div v-if="x" />')[0]?.message).toContain('<Steps>')
   })
 })
 

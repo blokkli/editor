@@ -17,8 +17,22 @@ import Tab from '../blokkli/composition/components/Tab/definition'
 import CountTo from '../blokkli/composition/components/CountTo/definition'
 import Dialog from '../blokkli/composition/components/Dialog/definition'
 import Popover from '../blokkli/composition/components/Popover/definition'
+import Steps from '../blokkli/composition/components/Steps/definition'
+import Step from '../blokkli/composition/components/Step/definition'
+import Pointer from '../blokkli/composition/components/Pointer/definition'
+import Range from '../blokkli/composition/components/Range/definition'
 
-const components = { Tabs, Tab, CountTo, Dialog, Popover }
+const components = {
+  Tabs,
+  Tab,
+  CountTo,
+  Dialog,
+  Popover,
+  Steps,
+  Step,
+  Pointer,
+  Range,
+}
 
 const context: CompilerContext = {
   paragraphs: {
@@ -269,6 +283,17 @@ describe('checkNesting', () => {
     ).toEqual([])
   })
 
+  it('keeps steps out of a <p>, and in a list item', () => {
+    expect(
+      messagesOf('<p>\n  <Steps><Step>One</Step></Steps>\n</p>'),
+    ).toMatchObject([{ line: 2 }])
+    expect(
+      messagesOf(
+        '<Steps><ol><li><Step><h3>1850</h3><p>A fire.</p></Step></li></ol></Steps>',
+      ),
+    ).toEqual([])
+  })
+
   it('passes a composition the parser keeps', () => {
     for (const name of ['hero', 'programme', 'mitmachen', 'chronik']) {
       expect(messagesOf(fixture(name))).toEqual([])
@@ -333,7 +358,34 @@ describe('writeGuide', () => {
     expect(guide).toContain('### `<CountTo to from duration />`')
     expect(guide).toContain('One panel at a time.')
     expect(guide).toContain(
-      'mechanics (`<Tabs>`, `<Dialog>`, `<Popover>`, below)',
+      'mechanics (`<Tabs>`, `<Dialog>`, `<Popover>`, `<Steps>`, below)',
     )
+    // Only the mechanics with triggers handle events.
+    const events = guide
+      .split('\n')
+      .find((l) => l.includes("A mechanic's trigger ("))
+    expect(events).toContain('`<Tabs>`')
+    expect(events).not.toContain('`<Steps>`')
+  })
+
+  it('writes an item that goes inside at any depth after its container, once', () => {
+    const guide = writeGuide({
+      tokens,
+      types,
+      reservedIds: [],
+      site: '',
+      components,
+      componentGuides: {},
+    })
+    const steps = guide.indexOf('### `<Steps offset>…</Steps>`')
+    const step = guide.indexOf('### `<Step>…</Step>`')
+    expect(steps).toBeGreaterThan(-1)
+    expect(step).toBeGreaterThan(steps)
+    expect(guide.split('### `<Step>…</Step>`')).toHaveLength(2)
+    expect(guide).toContain(
+      'Between its tags any markup, with `<Step>` anywhere inside.',
+    )
+    expect(guide).toContain('Only inside `<Steps>`, at any depth.')
+    expect(guide).toContain('### `<Range label min max step value>…</Range>`')
   })
 })

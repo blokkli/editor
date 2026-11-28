@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 import { openSidebar } from '../../../support/sidebar'
-import { pointAt, selectBlock } from '../../../support/blocks'
+import { nextFrames, pointAt, selectBlock } from '../../../support/blocks'
 import { runAgentTool } from '../../../support/agent'
 import {
   resetSandbox,
@@ -485,6 +485,139 @@ describe.skipIf(process.env.GITHUB_ACTIONS === 'true')(
           .poll(() => tipPopover.getAttribute('data-state'))
           .toBe('closed')
         expect(await tipPopover.isVisible()).toBe(false)
+      } finally {
+        await preview.close()
+      }
+    })
+
+    test('writes steps, a pointer and a slider: still while editing, live in the preview', async () => {
+      const result = await runAgentTool(page, 'create_composition', {
+        parent,
+        position: 'start',
+        source: `<Steps class="story">
+  <div class="intro">Blockingen</div>
+  <div class="pics">
+    <div class="pic" style="--i: 0">1850</div>
+    <div class="pic" style="--i: 1">1912</div>
+    <div class="pic" style="--i: 2">1987</div>
+  </div>
+  <ol class="moments">
+    <li><Step class="moment"><h3>1850</h3><p>Die Brücke.</p></Step></li>
+    <li><Step class="moment"><h3>1912</h3><p>Der Bahnhof.</p></Step></li>
+    <li><Step class="moment"><h3>1987</h3><p>Das Fest.</p></Step></li>
+  </ol>
+</Steps>
+<Pointer class="card"><p>Licht</p></Pointer>
+<Range class="years" label="Jahre" min="1850" max="2025" step="25"><p>Damals</p></Range>
+<style>
+.intro { height: 120vh; }
+.moment { min-height: 80vh; }
+.pics { position: sticky; top: 0; align-self: start; }
+.pic { opacity: calc(1 - min(1, max(var(--index) - var(--i), var(--i) - var(--index)))); }
+.card { height: 200px; }
+</style>`,
+      })
+      expect(result).toMatchObject({ success: true })
+
+      const composition = page
+        .locator('[data-bkc]')
+        .filter({ has: page.locator('[data-part="step"]') })
+      await expect.poll(() => composition.count()).toBe(1)
+      const property = (target: typeof composition, name: string) =>
+        target.evaluate(
+          (el, n) => getComputedStyle(el).getPropertyValue(n),
+          name,
+        )
+
+      // While editing, all three keep their first state: the steps too, when
+      // the artboard brings the last one to the middle (it moves the page
+      // with transforms, so nothing sticks there).
+      const story = composition.locator("[class^='story-']")
+      const steps = composition.locator('[data-part="step"]')
+      expect(await property(story, '--count')).toBe('3')
+      expect(await property(story, '--index')).toBe('0')
+      expect(await steps.nth(0).getAttribute('data-state')).toBe('active')
+      await pointAt(page, steps.nth(2))
+      await nextFrames(page)
+      expect(await steps.nth(2).getAttribute('data-state')).toBe('inactive')
+      expect(await steps.nth(0).getAttribute('data-state')).toBe('active')
+      expect(await property(story, '--index')).toBe('0')
+      expect(
+        await property(composition.locator("[class^='card-']"), '--x'),
+      ).toBe('0.5')
+      const years = composition.locator("[class^='years-']")
+      expect(await years.locator('input').inputValue()).toBe('1950')
+      expect(await property(years, '--value')).toBe('0.5714')
+
+      const preview = await openPage(
+        sandbox,
+        'Anna Keller',
+        `/en/blank?blokkliPreview=${seedUuid('node', 'blank')}`,
+      )
+      try {
+        const live = preview
+          .locator('[data-bkc]')
+          .filter({ has: preview.locator('[data-part="step"]') })
+        await live.waitFor()
+        const liveStory = live.locator("[class^='story-']")
+        const liveSteps = live.locator('[data-part="step"]')
+        const scroll = (top: number | 'end') =>
+          preview.evaluate((t) => {
+            window.scrollTo({
+              top: t === 'end' ? document.documentElement.scrollHeight : t,
+              behavior: 'instant',
+            })
+          }, top)
+
+        // The window's scroll: the step at the middle is active.
+        await liveSteps.nth(1).evaluate((el) => {
+          el.scrollIntoView({ block: 'center', behavior: 'instant' })
+        })
+        await expect
+          .poll(() => liveSteps.nth(1).getAttribute('data-state'))
+          .toBe('active')
+        expect(await property(liveStory, '--index')).toBe('1')
+        await scroll(0)
+        await expect
+          .poll(() => liveSteps.nth(0).getAttribute('data-state'))
+          .toBe('active')
+
+        // A jump from above the first step to below the last changes no
+        // step's intersection with the line: the scroll events catch it.
+        await scroll('end')
+        await expect
+          .poll(() => liveSteps.nth(2).getAttribute('data-state'))
+          .toBe('active')
+        expect(await property(liveStory, '--index')).toBe('2')
+
+        // The pointer's place inside the card, which stays when it leaves.
+        const card = live.locator("[class^='card-']")
+        await card.scrollIntoViewIfNeeded()
+        const box = (await card.boundingBox())!
+        await preview.mouse.move(box.x + box.width / 4, box.y + box.height / 2)
+        await preview.mouse.move(
+          box.x + box.width / 4,
+          box.y + (box.height * 3) / 4,
+        )
+        await expect
+          .poll(async () => Number(await property(card, '--y')))
+          .toBeCloseTo(0.75, 1)
+        expect(Number(await property(card, '--x'))).toBeCloseTo(0.25, 1)
+        await preview.mouse.move(2, 2)
+        await expect
+          .poll(async () => Number(await property(card, '--y')))
+          .toBeCloseTo(0.75, 1)
+
+        // The slider: named, on its scale, one step per arrow key.
+        const slider = live.locator("[class^='years-'] input")
+        expect(await slider.getAttribute('aria-label')).toBe('Jahre')
+        expect(await slider.inputValue()).toBe('1950')
+        await slider.focus()
+        await preview.keyboard.press('ArrowRight')
+        await expect.poll(() => slider.inputValue()).toBe('1975')
+        expect(
+          await property(live.locator("[class^='years-']"), '--value'),
+        ).toBe('0.7143')
       } finally {
         await preview.close()
       }

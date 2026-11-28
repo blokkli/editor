@@ -130,6 +130,12 @@ export type CompositionComponentDefinition = {
    */
   parent?: string
   /**
+   * Only somewhere inside this component, at any depth (`Step` in `Steps`).
+   * It renders itself: the renderer gives it its `index` among those inside
+   * the same container, and the container their `count`.
+   */
+  inside?: string
+  /**
    * The only components directly inside it (whitespace aside). Its render
    * component gets them as its `items`.
    */

@@ -13,12 +13,20 @@ import { computePlacement } from './placement'
 import { moduleCss } from './styles'
 import postcss from 'postcss'
 import type { Rule } from 'postcss'
-import type { CompiledComposition, StoredComposition } from './format'
+import type {
+  CompiledComposition,
+  CompositionComponentNode,
+  CompositionNode,
+  StoredComposition,
+} from './format'
 import Tabs from '../blokkli/composition/components/Tabs/definition'
 import Tab from '../blokkli/composition/components/Tab/definition'
 import CountTo from '../blokkli/composition/components/CountTo/definition'
+import Steps from '../blokkli/composition/components/Steps/definition'
+import Step from '../blokkli/composition/components/Step/definition'
+import { countInside } from './inside'
 
-const components = { Tabs, Tab, CountTo }
+const components = { Tabs, Tab, CountTo, Steps, Step }
 
 const compilerContext: CompilerContext = {
   paragraphs: {
@@ -408,5 +416,67 @@ describe('moduleCss', () => {
         "[data-part='popover']:not([data-bkc-child] *)[data-state='closed']:not(:popover-open)",
       ),
     ])
+  })
+})
+
+describe('countInside', () => {
+  /** The components of a tree with a tag, in document order. */
+  function find(nodes: CompositionNode[], name: string) {
+    const found: CompositionComponentNode[] = []
+    const walk = (list: CompositionNode[]) => {
+      for (const node of list) {
+        if (node.kind === 'element') walk(node.children)
+        if (node.kind !== 'component') continue
+        if (node.name === name) found.push(node)
+        Object.values(node.slots).forEach(walk)
+      }
+    }
+    walk(nodes)
+    return found
+  }
+
+  /** Each step's text and its index. */
+  function stepsOf(container: CompositionComponentNode) {
+    const { indices, count } = countInside(container, components)
+    const texts = [...indices].map(([node, index]) => [
+      JSON.stringify(node.slots.default).match(/"text":"(\w+)"/)?.[1],
+      index,
+    ])
+    return { texts, count }
+  }
+
+  it('counts the steps in document order, across wrappers and a tab', () => {
+    const { tree } = compile(
+      '<Steps><div><ol><li><Step>a</Step></li><li><Step>b</Step></li></ol></div><Tabs><Tab value="t" label="T"><Step>c</Step></Tab></Tabs></Steps>',
+    )
+    expect(stepsOf(find(tree, 'Steps')[0]!)).toEqual({
+      texts: [
+        ['a', 0],
+        ['b', 1],
+        ['c', 2],
+      ],
+      count: 3,
+    })
+  })
+
+  it('leaves the steps of a nested Steps to it', () => {
+    const { tree } = compile(
+      '<Steps><Step>a</Step><Steps><Step>b</Step><Step>c</Step></Steps><Step>d</Step></Steps>',
+    )
+    const [outer, inner] = find(tree, 'Steps')
+    expect(stepsOf(outer!)).toEqual({
+      texts: [
+        ['a', 0],
+        ['d', 1],
+      ],
+      count: 2,
+    })
+    expect(stepsOf(inner!)).toEqual({
+      texts: [
+        ['b', 0],
+        ['c', 1],
+      ],
+      count: 2,
+    })
   })
 })

@@ -13,8 +13,11 @@ import {
   GLOBAL_ATTRIBUTES,
   ID_PATTERN,
   PHRASING_ELEMENTS,
+  containers,
+  fitsInTrigger,
   isReservedId,
   statefulComponents,
+  triggeringComponents,
 } from '../../shared/markup'
 import type {
   CompositionChildNode,
@@ -35,8 +38,15 @@ import { parseStyleAttribute } from './css'
 import { isDirective, isElement } from './parse'
 import type { CompilerContext, Messages, SourcePosition } from './types'
 
-/** Where the nodes are: any markup, or a trigger (inside a `<button>`). */
-type Scope = { mode: 'flow' | 'trigger'; parent?: string }
+/**
+ * Where the nodes are: any markup, or a trigger (inside a `<button>`); the
+ * component they are directly in, and every component around them.
+ */
+type Scope = {
+  mode: 'flow' | 'trigger'
+  parent?: string
+  ancestors: string[]
+}
 
 /** An attribute, written or bound, with its value. */
 type Attr = {
@@ -64,9 +74,12 @@ export type TreeResult = {
  * has, nothing it hasn't.
  */
 function otherWays(context: CompilerContext) {
-  const mechanics = statefulComponents(context.components)
-    .map((tag) => `<${tag}>`)
-    .join(', ')
+  const list = (tags: string[]) => tags.map((tag) => `<${tag}>`).join(', ')
+  const mechanics = list(statefulComponents(context.components))
+  const triggering = list(triggeringComponents(context.components))
+  const slider = context.components.Range
+    ? 'no forms, and a slider is <Range>.'
+    : 'no forms.'
   const state = mechanics
     ? `state at runtime belongs to the mechanics (${mechanics}): style their data-state in CSS. Open and closed parts are <details>/<summary>.`
     : 'nothing changes at runtime: open and closed parts are <details>/<summary>, hover and focus are CSS.'
@@ -76,16 +89,16 @@ function otherWays(context: CompilerContext) {
     'else-if': `v-else-if isn't allowed: ${state}`,
     else: `v-else isn't allowed: ${state}`,
     show: `v-show isn't allowed: ${state}`,
-    on: mechanics
-      ? `Event handlers aren't allowed: a mechanic's trigger (${mechanics}) does it, or <details>/<summary>.`
+    on: triggering
+      ? `Event handlers aren't allowed: a mechanic's trigger (${triggering}) does it, or <details>/<summary>.`
       : "Event handlers aren't allowed: <details>/<summary>, or :hover, :focus-within and :target in CSS.",
-    model: "v-model isn't allowed: no forms.",
+    model: `v-model isn't allowed: ${slider}`,
     html: "v-html isn't allowed: write the markup itself.",
     text: "v-text isn't allowed: write the text itself.",
     slot: '#name only goes on a <template> directly inside a component that has that slot.',
   }
   const elements: Record<string, string> = {
-    button: mechanics
+    button: triggering
       ? "<button> isn't allowed: a button is a <ParagraphLink>, or a mechanic's trigger."
       : "<button> isn't allowed: a button is a <ParagraphLink>.",
     img: "<img> isn't allowed: images are image paragraphs (<ParagraphImage>).",
@@ -95,7 +108,7 @@ function otherWays(context: CompilerContext) {
       ? "<svg> isn't allowed: icons are <Icon>."
       : "<svg> isn't allowed.",
     form: "<form> isn't allowed: no forms.",
-    input: "<input> isn't allowed: no forms.",
+    input: `<input> isn't allowed: ${slider}`,
     select: "<select> isn't allowed: no forms.",
     textarea: "<textarea> isn't allowed: no forms.",
     iframe: "<iframe> isn't allowed: embeds are paragraphs of the site.",
@@ -148,7 +161,22 @@ export function buildTree(
 
   const paragraphTags = Object.keys(context.paragraphs)
   const componentTags = Object.keys(context.components)
+  const containerTags = containers(context.components)
   const refusals = otherWays(context)
+
+  /**
+   * The items a container's source has inside it (the `<Step>`s of a
+   * `<Steps>`), written at any depth, a nested container's aside: whether
+   * they compile is checked where they are.
+   */
+  function writesItems(nodes: TemplateChildNode[], container: string): boolean {
+    return nodes.some((child) => {
+      if (!isElement(child)) return false
+      if (context.components[child.tag]?.inside === container) return true
+      if (child.tag === container) return false
+      return writesItems(child.children, container)
+    })
+  }
 
   /** An attribute's range, with the whitespace before it: it leaves the source. */
   function removeAttribute(node: AttributeNode | DirectiveNode) {
@@ -747,12 +775,37 @@ export function buildTree(
       )
       return null
     }
+    if (definition.inside) {
+      const at = scope.ancestors.lastIndexOf(definition.inside)
+      if (at === -1) {
+        messages.error(
+          `${label} only goes inside <${definition.inside}>.`,
+          el.loc.start,
+        )
+        return null
+      }
+      if (scope.ancestors.slice(at + 1).includes(name)) {
+        messages.error(
+          `${label} doesn't go inside another ${label}.`,
+          el.loc.start,
+        )
+        return null
+      }
+    }
     const slots = definition.slots ?? {}
-    if (
-      scope.mode === 'trigger' &&
-      Object.values(slots).some((s) => s.content === 'trigger')
-    ) {
+    if (scope.mode === 'trigger' && !fitsInTrigger(definition)) {
       messages.error(`${label} in a trigger: ${TRIGGER}`, el.loc.start)
+      return null
+    }
+    if (containerTags.has(name) && !writesItems(el.children, name)) {
+      const items = componentTags
+        .filter((tag) => context.components[tag]!.inside === name)
+        .map((tag) => `<${tag}>`)
+        .join(', ')
+      messages.error(
+        `${label} needs at least one ${items} inside.`,
+        el.loc.start,
+      )
       return null
     }
 
@@ -877,7 +930,11 @@ export function buildTree(
           }
         }
       }
-      const converted = convertNodes(nodes, { mode, parent: name })
+      const converted = convertNodes(nodes, {
+        mode,
+        parent: name,
+        ancestors: [...scope.ancestors, name],
+      })
       // Between a mechanic's items (the <Tab>s of <Tabs>), only the items:
       // whitespace there is nothing. In a named slot (an icon beside a text)
       // it's a space.
@@ -895,6 +952,6 @@ export function buildTree(
     return node
   }
 
-  const tree = convertNodes(markup, { mode: 'flow' })
+  const tree = convertNodes(markup, { mode: 'flow', ancestors: [] })
   return { tree, children, removals, lines }
 }

@@ -21,7 +21,8 @@ import type {
   CompositionComponentItem,
   CompositionPropValue,
 } from '../../types'
-import { CHILD_KEY_OPTION } from '../../shared/markup'
+import { CHILD_KEY_OPTION, containers } from '../../shared/markup'
+import { countInside } from '../../shared/inside'
 import { computePlacement } from '../../shared/placement'
 import type { CompositionImagePlacement } from '../../shared/placement'
 import {
@@ -30,6 +31,9 @@ import {
 } from '#blokkli/helpers/injections'
 import BlokkliItem from '../../../../../runtime/components/BlokkliItem.vue'
 import { INJECT_COMPOSITION_CHILD } from '../../composables/useCompositionChild'
+
+/** The components others go inside, at any depth (`Steps`). */
+const containerTags = containers(components)
 
 // The editor's variant, which registers the block: only loaded while editing.
 const EditingBlokkliItem = defineAsyncComponent(
@@ -101,6 +105,12 @@ export default defineComponent({
     const parentType = inject(INJECT_FIELD_PARENT_TYPE, '')
 
     /**
+     * Each item's index in its container (a `<Step>` in its `<Steps>`), set
+     * when the container renders, before its slots do.
+     */
+    const insideIndex = new WeakMap<CompositionComponentNode, number>()
+
+    /**
      * A placed paragraph, found by its key: no box around it. Its class, its
      * id and its key pass through `BlokkliItem` to the root of the paragraph's
      * component, the element the markup placed. Without its paragraph,
@@ -159,7 +169,9 @@ export default defineComponent({
     /**
      * A component: its render component, with its props, its slots and, for
      * a component with children (`Tabs`), the children as `items`, which it
-     * renders itself. A child without its parent renders nothing.
+     * renders itself. A child without its parent renders nothing. A container
+     * (`Steps`) gets the `count` of its items, each item its `index`: the
+     * server renders them before the items' setup runs.
      */
     function renderComponent(node: CompositionComponentNode): VNodeChild {
       const definition = components[node.name]
@@ -192,6 +204,14 @@ export default defineComponent({
         delete slots.default
       }
 
+      let count: number | undefined
+      if (containerTags.has(node.name)) {
+        const inside = countInside(node, components)
+        inside.indices.forEach((index, item) => insideIndex.set(item, index))
+        count = inside.count
+      }
+      const index = definition.inside ? insideIndex.get(node) : undefined
+
       return h(
         renderer,
         {
@@ -200,6 +220,8 @@ export default defineComponent({
           id: node.id,
           style: toStyle(node.style),
           ...(items ? { items } : {}),
+          ...(count !== undefined ? { count } : {}),
+          ...(index !== undefined ? { index } : {}),
         },
         slots,
       )
