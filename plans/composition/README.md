@@ -1568,10 +1568,11 @@ X when Y is pressed" and animations, light and wild, should be possible.
   `<body>`, out of the composition's scoped CSS, and without the portal they
   stay clipped by the containment; it has no carousel and no scroll or pointer
   mechanics.
-  - **Ours, measured** (2026-11-27, phases 5a and 5b; compiled with
-    compiler-sfc, esbuild, minified, without Vue): `<Tabs>` with the engine 2.6
-    KB, 1.2 KB gzip; `<Choice>` 2.5 KB, 1.2 KB gzip; `<Slides>` 4.0 KB, 1.8 KB
-    gzip; `<CountTo>` 1.6 KB, 0.9 KB gzip.
+  - **Ours, measured** (2026-11-27, phases 5a to 5c; compiled with compiler-sfc,
+    esbuild, minified, without Vue): `<Tabs>` with the engine 2.6 KB, 1.2 KB
+    gzip; `<Choice>` 2.5 KB, 1.2 KB gzip; `<Slides>` with the texts 4.3 KB, 1.9
+    KB gzip; `<CountTo>` 1.6 KB, 0.9 KB gzip; `<Dialog>` with the texts 2.6 KB,
+    1.3 KB gzip; `<Popover>` 1.3 KB, 0.8 KB gzip.
 - **`<Slides>`** (the user, 2026-11-27, phase 5b):
   - **No autoplay.** Slides that move on their own need a control to stop them
     (WCAG 2.2.2); pausing on hover and focus isn't one for touch and
@@ -1763,11 +1764,13 @@ lightbox, a video in a modal or a "read more" overlay must do exactly that. Two
 mechanics of ours put content in the top layer, which escapes the containment:
 
 - **`<Dialog>`:** a native `<dialog>` opened with `showModal()`, for lightboxes
-  and modals.
+  and modals. Its root is a `<div>` with the trigger and the `<dialog>`: a
+  `<dialog>` closes an open `<p>`, so the nesting check keeps it out of one.
 - **`<Popover>`:** the `popover` attribute, for tooltips and menus. The mechanic
   renders the trigger and the popover and links them itself (`popovertarget`
   with an id from `useId()`, safe when rendered on the server): no id of the
-  agent's.
+  agent's. Its root and the popover are `<span>`s, so it stands in running text;
+  the nesting check refuses a block in it there.
 
 The guards:
 
@@ -1778,13 +1781,23 @@ The guards:
   iPhones have no Esc: accepted, the guide mentions the close button (the user,
   2026-11-24, second review, finding 9). Not chosen: guard rules in a `@layer`
   of ours with `!important` (the agent can't write `@layer`; no agent `style` on
-  the `<dialog>` and the button); a click on the backdrop that always closes;
+  the `<dialog>` and the button). A click on the backdrop closes a dialog too,
+  in every browser, by the mechanic's own check (the user, 2026-11-27, phase 5c:
+  what a lightbox does; `closedby="any"` isn't in Safari): a convenience, not
+  one of the guards, since the agent's CSS decides the box;
+- a closed dialog or popover stays hidden: the module's rule with `!important`,
+  since the agent's `display` on one would show it for good, inside the
+  composition (phase 5c);
 - the content is composition markup, which the agent styles (`::backdrop`
   included). Once clicked, it could imitate the site's login or a cookie banner:
   accepted, whoever writes compositions is trusted by their permission (as in
   review finding 7);
-- in the editor, the content stays reachable for editing (shown inline, or
-  opened by a button of the editor).
+- in the editor, the content stays reachable for editing: a modal or a popover
+  would cover the editor's canvas and toolbar, so both show inline after their
+  trigger, closed at first; once the composition is selected, the trigger shows
+  and hides them, as Tabs and Slides switch (the user, 2026-11-27, phase 5c).
+  Not chosen: always open inline, like `<details>` (a grid of lightbox
+  thumbnails would get each full image in between).
 
 Not chosen: no overlays (lightboxes only from the project's components); a
 dialog without popovers.

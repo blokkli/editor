@@ -299,10 +299,11 @@ The other elements it renders carry \`data-part\`, so you can select them:
 server.`
 
 const TRIGGER_TEXT = `Where a trigger needs more than text (an image, an icon), a named slot replaces
-\`label\`: \`<template #trigger>…</template>\`, inside the item it triggers,
-instead of \`label\`. The slot's text is then the trigger's accessible name. A
-trigger is a \`<button>\`: select it by its \`data-part\`. Only phrasing content
-inside it: no links, no block elements, no other mechanics.`
+\`label\`: \`<template #trigger>…</template>\`, inside the component or the
+item it triggers, instead of \`label\`. The slot's text is then the trigger's
+accessible name. A trigger is a \`<button>\`: select it by its \`data-part\`.
+Only phrasing content inside it: no links, no block elements, no other
+mechanics.`
 
 function describeProp(name: string, prop: CompositionComponentProp): string {
   const type =

@@ -246,12 +246,13 @@ mechanics.
   `<Tabs>`: root `<div>`, triggers, a `<div>` per option, the inactive ones
   hidden for you.
 - **`<Dialog label>…</Dialog>`**: a modal dialog (a lightbox, a video, a "read
-  more"). Root: its trigger, a `<button>`. Opens only on a click on it; Esc and
-  a close button of ours (`data-part="close"`) close it. Style the dialog
+  more"). Root: a `<div>` with the trigger (`data-part="trigger"`) and the
+  dialog. Opens only on a click on the trigger; Esc, a close button of ours
+  (`data-part="close"`) and a click on the backdrop close it. Style the dialog
   (`data-part="dialog"`, a `<dialog>`) and its `::backdrop`.
 - **`<Popover label>…</Popover>`**: a tooltip or a small menu next to its
-  trigger. Root: its trigger, a `<button>`; the popover is
-  `data-part="popover"`.
+  trigger. Root: a `<span>` with the trigger (`data-part="trigger"`) and the
+  popover (`data-part="popover"`).
 - **`<Steps>`**: scrollytelling. Root: a `<div>`; the direct child in the middle
   of the viewport gets `data-state="active"`; `--index` and `--progress` on the
   root.

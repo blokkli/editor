@@ -3,14 +3,20 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 import { openSidebar } from '../../../support/sidebar'
-import { pointAt } from '../../../support/blocks'
+import { pointAt, selectBlock } from '../../../support/blocks'
 import { runAgentTool } from '../../../support/agent'
 import {
   resetSandbox,
   sandboxHost,
+  seedUuid,
   workerSandbox,
 } from '../../../support/sandbox'
-import { editorPath, openEditor, withApp } from '../../../support/session'
+import {
+  editorPath,
+  openEditor,
+  openPage,
+  withApp,
+} from '../../../support/session'
 
 const fixture = (name: string) =>
   readFileSync(
@@ -306,6 +312,182 @@ describe.skipIf(process.env.GITHUB_ACTIONS === 'true')(
       await expect
         .poll(() => panels.nth(1).getAttribute('data-state'))
         .toBe('active')
+    })
+
+    // Last: it adds triggers at the top, before the programme's.
+    test('writes a dialog and a popover: inline while editing, over the page in the preview', async () => {
+      const result = await runAgentTool(page, 'create_composition', {
+        parent,
+        position: 'start',
+        source: `<section class="overlays">
+  <Dialog class="lightbox" label="Bild zeigen">
+    <ParagraphImage key="big" media="${mediaId}" />
+    <p>Der See im Sommer.</p>
+  </Dialog>
+  <p class="note">Das <Popover class="tip" label="Sechseläuten">Frühlingsfest im April.</Popover> beginnt.</p>
+</section>
+<style>
+.lightbox [data-part='dialog'] { display: grid; gap: 1rem; }
+.tip [data-part='popover'] { display: block; }
+</style>`,
+      })
+      expect(result).toMatchObject({ success: true })
+
+      const composition = page
+        .locator('[data-bkc]')
+        .filter({ has: page.locator('[data-part="dialog"]') })
+      await expect.poll(() => composition.count()).toBe(1)
+      // The classes carry the composition's scope: lightbox-<scope>.
+      const dialogTrigger = composition.locator(
+        "[class^='lightbox-'] > [data-part='trigger']",
+      )
+      const popoverTrigger = composition.locator(
+        "[class^='tip-'] > [data-part='trigger']",
+      )
+      const dialog = composition.locator('[data-part="dialog"]')
+      const popover = composition.locator('[data-part="popover"]')
+      const click = async (target: typeof dialog) => {
+        const { x, y } = await pointAt(page, target)
+        await page.mouse.click(x, y)
+      }
+      const isSelected = () =>
+        composition.evaluate((el) =>
+          window.__BLOKKLI__!.app!.selection.uuids.value.includes(
+            el.closest('[data-bk-uuid]')!.getAttribute('data-bk-uuid')!,
+          ),
+        )
+
+      // Closed, though the agent's CSS gives both a display.
+      expect(await dialog.isVisible()).toBe(false)
+      expect(await popover.isVisible()).toBe(false)
+
+      // Selected (the first click selecting is the slides' test), a click on
+      // the trigger shows the dialog.
+      await selectBlock(
+        page,
+        await composition.evaluate(
+          (el) => el.closest('[data-bk-uuid]')!.getAttribute('data-bk-uuid')!,
+        ),
+      )
+      await expect.poll(isSelected).toBe(true)
+      await click(dialogTrigger)
+      await expect.poll(() => dialog.getAttribute('data-state')).toBe('open')
+      expect(
+        await dialog.evaluate(
+          (el) => (el as HTMLDialogElement).open && !el.matches(':modal'),
+        ),
+      ).toBe(true)
+
+      // Inline, its placed image is a block with a box.
+      const image = dialog.locator('[data-bkc-child="big"][data-bk-uuid]')
+      await expect
+        .poll(async () => (await image.boundingBox())?.height ?? 0)
+        .toBeGreaterThan(0)
+      expect(
+        await image.evaluate(
+          (el) =>
+            window.__BLOKKLI__!.app!.dom.registeredBlocks.value[
+              el.getAttribute('data-bk-uuid')!
+            ] === el,
+        ),
+      ).toBe(true)
+
+      await click(dialog.locator('[data-part="close"]'))
+      await expect.poll(() => dialog.isVisible()).toBe(false)
+
+      await click(popoverTrigger)
+      await expect.poll(() => popover.isVisible()).toBe(true)
+      expect(await popover.getAttribute('popover')).toBeNull()
+      await click(popoverTrigger)
+      await expect.poll(() => popover.isVisible()).toBe(false)
+
+      // The preview renders the edit state as the page does.
+      const preview = await openPage(
+        sandbox,
+        'Anna Keller',
+        `/en/blank?blokkliPreview=${seedUuid('node', 'blank')}`,
+      )
+      try {
+        const overlays = preview
+          .locator('[data-bkc]')
+          .filter({ has: preview.locator('[data-part="dialog"]') })
+        // The signature is checked before it renders.
+        await overlays.waitFor()
+        const trigger = overlays.locator(
+          "[class^='lightbox-'] > [data-part='trigger']",
+        )
+        const modal = overlays.locator('[data-part="dialog"]')
+        const isOpen = () =>
+          modal.evaluate((el) => (el as HTMLDialogElement).open)
+        expect(await modal.isVisible()).toBe(false)
+
+        // The keyboard: Enter opens it, with the focus on the close button;
+        // Esc closes it, and gives the focus back.
+        await trigger.focus()
+        await preview.keyboard.press('Enter')
+        await expect
+          .poll(() => modal.evaluate((el) => el.matches(':modal')))
+          .toBe(true)
+        expect(await modal.getAttribute('data-state')).toBe('open')
+        expect(
+          await preview.evaluate(() =>
+            document.activeElement?.getAttribute('data-part'),
+          ),
+        ).toBe('close')
+        await preview.keyboard.press('Escape')
+        await expect.poll(isOpen).toBe(false)
+        // The close event comes in a task of its own.
+        await expect.poll(() => modal.getAttribute('data-state')).toBe('closed')
+        expect(
+          await trigger.evaluate((el) => el === document.activeElement),
+        ).toBe(true)
+
+        // A click inside its box keeps it, one on the backdrop closes it.
+        // Once its image is there: the dialog grows with it.
+        await trigger.click()
+        await expect.poll(isOpen).toBe(true)
+        await expect
+          .poll(() =>
+            modal
+              .locator('img')
+              .evaluate((img) => (img as HTMLImageElement).naturalWidth > 0),
+          )
+          .toBe(true)
+        // Centred, despite the site's reset.
+        const box = (await modal.boundingBox())!
+        expect(box.x).toBeGreaterThan(8)
+        expect(box.y).toBeGreaterThan(8)
+        await modal.locator('p').click()
+        expect(await isOpen()).toBe(true)
+        await preview.mouse.click(2, 2)
+        await expect.poll(isOpen).toBe(false)
+
+        // The popover opens below its trigger, and closes on a click
+        // elsewhere.
+        const tip = overlays.locator("[class^='tip-'] > [data-part='trigger']")
+        const tipPopover = overlays.locator('[data-part="popover"]')
+        await tip.click()
+        await expect
+          .poll(() => tipPopover.evaluate((el) => el.matches(':popover-open')))
+          .toBe(true)
+        // The toggle event comes in a task of its own.
+        await expect
+          .poll(() => tipPopover.getAttribute('data-state'))
+          .toBe('open')
+        const t = (await tip.boundingBox())!
+        const p = (await tipPopover.boundingBox())!
+        expect(Math.abs(p.y - (t.y + t.height))).toBeLessThan(2)
+        expect(Math.abs(p.x - t.x)).toBeLessThan(2)
+        await overlays
+          .locator("[class^='note-']")
+          .click({ position: { x: 2, y: 2 } })
+        await expect
+          .poll(() => tipPopover.getAttribute('data-state'))
+          .toBe('closed')
+        expect(await tipPopover.isVisible()).toBe(false)
+      } finally {
+        await preview.close()
+      }
     })
   },
 )

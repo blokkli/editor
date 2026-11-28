@@ -1,0 +1,133 @@
+<template>
+  <div>
+    <button
+      :id="triggerId"
+      ref="trigger"
+      v-blokkli-clickable
+      type="button"
+      data-part="trigger"
+      aria-haspopup="dialog"
+      :data-state="state"
+      @click="onTriggerClick"
+    >
+      <slot name="trigger">{{ label }}</slot>
+    </button>
+    <dialog
+      ref="dialog"
+      v-bind="editingAttrs"
+      data-part="dialog"
+      :data-state="state"
+      :aria-labelledby="triggerId"
+      @close="onClose"
+      @pointerdown="onPointerdown"
+      @click="onClick"
+    >
+      <button
+        v-blokkli-clickable
+        type="button"
+        data-part="close"
+        :aria-label="slots.close ? texts.close : undefined"
+        @click="close"
+      >
+        <slot name="close">{{ texts.close }}</slot>
+      </button>
+      <slot />
+    </dialog>
+  </div>
+</template>
+
+<script setup lang="ts">
+import {
+  computed,
+  inject,
+  ref,
+  useId,
+  useSlots,
+  useTemplateRef,
+} from '#imports'
+import { INJECT_IS_EDITING } from '#blokkli/helpers/injections'
+import { useMechanicTexts } from '../../../../mechanics/texts'
+import { EDITING_BOX_STYLE } from '../../../../mechanics/overlay'
+
+// A modal dialog: a native <dialog>, opened with showModal() on a click on its
+// trigger, never on its own. It's in the top layer, out of the composition's
+// containment. Esc, the close button and a click on the backdrop close it.
+// While editing, a modal would cover the editor: the dialog shows inline after
+// its trigger, which toggles it.
+
+defineProps<{ label?: string }>()
+
+const slots = useSlots()
+const isEditing = inject(INJECT_IS_EDITING, false)
+const texts = useMechanicTexts()
+const trigger = useTemplateRef('trigger')
+const dialog = useTemplateRef('dialog')
+const triggerId = `${useId()}-trigger`
+
+const isOpen = ref(false)
+const state = computed(() => (isOpen.value ? 'open' : 'closed'))
+
+/** While editing, open without the top layer, and in the flow. */
+const editingAttrs = computed(() =>
+  isEditing ? { open: isOpen.value, style: EDITING_BOX_STYLE } : {},
+)
+
+function onTriggerClick() {
+  if (isEditing) {
+    isOpen.value = !isOpen.value
+    return
+  }
+  const el = dialog.value
+  if (!el || el.open) return
+  el.showModal()
+  isOpen.value = true
+}
+
+function close() {
+  if (isEditing) {
+    isOpen.value = false
+    return
+  }
+  dialog.value?.close()
+}
+
+/**
+ * However it closed (Esc too). The browser has given the focus back by now:
+ * where the trigger never had it (Safari doesn't focus a clicked button), the
+ * trigger gets it.
+ */
+function onClose() {
+  isOpen.value = false
+  if (isEditing) return
+  const active = document.activeElement
+  if (!active || active === document.body) {
+    trigger.value?.focus({ preventScroll: true })
+  }
+}
+
+/** A click on the backdrop: on the dialog itself, outside its box. */
+function isOnBackdrop(event: MouseEvent): boolean {
+  const el = dialog.value
+  if (!el || event.target !== el) return false
+  const rect = el.getBoundingClientRect()
+  return (
+    event.clientX < rect.left ||
+    event.clientX > rect.right ||
+    event.clientY < rect.top ||
+    event.clientY > rect.bottom
+  )
+}
+
+// Only a press and a release both on the backdrop close it: a text selection
+// dragged out of the dialog ends with a click on it too.
+let pressedOnBackdrop = false
+
+function onPointerdown(event: PointerEvent) {
+  pressedOnBackdrop = !isEditing && isOnBackdrop(event)
+}
+
+function onClick(event: MouseEvent) {
+  if (pressedOnBackdrop && isOnBackdrop(event)) dialog.value?.close()
+  pressedOnBackdrop = false
+}
+</script>

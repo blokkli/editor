@@ -70,49 +70,16 @@ import {
   useSlots,
   useTemplateRef,
 } from '#imports'
-import {
-  INJECT_IS_EDITING,
-  INJECT_PROVIDER_CONTEXT,
-} from '#blokkli/helpers/injections'
+import { INJECT_IS_EDITING } from '#blokkli/helpers/injections'
 import type { CompositionComponentItem } from '../../../../types'
 import ItemSlot from '../../../../components/ItemSlot'
+import { useMechanicTexts } from '../../../../mechanics/texts'
 
 // A carousel. On the page, a scroll-snap track: the scroll sets the index,
 // and previous, next and the dots only scroll it. While editing, a pager: the
 // track doesn't scroll, the inactive slides are hidden, the buttons set the
 // index. The editor follows no nested scrolling, so blocks in a scrolled
 // track would get stale rectangles.
-
-/** The built-in texts: a project changes them by replacing `Slides`. */
-const TEXTS: Record<
-  string,
-  { carousel: string; slide: string; prev: string; next: string }
-> = {
-  en: {
-    carousel: 'carousel',
-    slide: 'slide',
-    prev: 'Previous slide',
-    next: 'Next slide',
-  },
-  de: {
-    carousel: 'Karussell',
-    slide: 'Folie',
-    prev: 'Vorherige Folie',
-    next: 'Nächste Folie',
-  },
-  fr: {
-    carousel: 'carrousel',
-    slide: 'diapositive',
-    prev: 'Diapositive précédente',
-    next: 'Diapositive suivante',
-  },
-  it: {
-    carousel: 'carosello',
-    slide: 'diapositiva',
-    prev: 'Diapositiva precedente',
-    next: 'Diapositiva successiva',
-  },
-}
 
 const props = withDefaults(
   defineProps<{
@@ -124,15 +91,9 @@ const props = withDefaults(
 
 const slots = useSlots()
 const isEditing = inject(INJECT_IS_EDITING, false)
-const provider = inject(INJECT_PROVIDER_CONTEXT, null)
+const texts = useMechanicTexts()
 const track = useTemplateRef('track')
 const id = useId()
-
-/** In the page's language (`de` for `de-CH`), English without one we have. */
-const texts = computed(() => {
-  const language = (provider?.value.language ?? '').split(/[-_]/)[0] ?? ''
-  return TEXTS[language.toLowerCase()] ?? TEXTS.en!
-})
 
 const index = ref(0)
 const current = computed(() =>

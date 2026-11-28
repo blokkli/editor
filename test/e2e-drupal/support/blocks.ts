@@ -466,7 +466,7 @@ export async function dragNewBlockIntoPage(
 /**
  * Where to click an element for real, through the editor's canvas: its
  * rectangle centred in the viewport (in the artboard's coordinates), once it's
- * on screen. Returns its centre.
+ * on screen and the artboard has stopped moving. Returns its centre.
  */
 export async function pointAt(
   page: Page,
@@ -486,10 +486,16 @@ export async function pointAt(
     })
   })
   const height = page.viewportSize()!.height
+  let last = ''
   await expect
     .poll(async () => {
       const box = await target.boundingBox()
-      return !!box && box.y > 0 && box.y + box.height < height
+      const inView = !!box && box.y > 0 && box.y + box.height < height
+      // The same box twice: the artboard's scroll may still be on its way.
+      const key = JSON.stringify(box)
+      const settled = inView && key === last
+      last = key
+      return settled
     })
     .toBe(true)
   const box = (await target.boundingBox())!

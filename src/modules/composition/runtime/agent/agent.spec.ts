@@ -15,8 +15,10 @@ import type { ChildType } from './composition'
 import Tabs from '../blokkli/composition/components/Tabs/definition'
 import Tab from '../blokkli/composition/components/Tab/definition'
 import CountTo from '../blokkli/composition/components/CountTo/definition'
+import Dialog from '../blokkli/composition/components/Dialog/definition'
+import Popover from '../blokkli/composition/components/Popover/definition'
 
-const components = { Tabs, Tab, CountTo }
+const components = { Tabs, Tab, CountTo, Dialog, Popover }
 
 const context: CompilerContext = {
   paragraphs: {
@@ -246,6 +248,27 @@ describe('checkNesting', () => {
     ).toEqual([])
   })
 
+  it('keeps a dialog out of a <p>, and a popover in it with phrasing content', () => {
+    expect(
+      messagesOf('<p>\n  Read <Dialog label="more">The story.</Dialog>\n</p>'),
+    ).toMatchObject([{ line: 2 }])
+    expect(
+      messagesOf(
+        '<p>The <Popover label="Sechseläuten">spring <em>festival</em></Popover> in April.</p>',
+      ),
+    ).toEqual([])
+    expect(
+      messagesOf(
+        '<p>\n  The <Popover label="Sechseläuten"><div>A festival.</div></Popover>\n</p>',
+      ),
+    ).not.toEqual([])
+    expect(
+      messagesOf(
+        '<div><Popover label="Menu"><ul><li>One</li></ul></Popover></div>',
+      ),
+    ).toEqual([])
+  })
+
   it('passes a composition the parser keeps', () => {
     for (const name of ['hero', 'programme', 'mitmachen', 'chronik']) {
       expect(messagesOf(fixture(name))).toEqual([])
@@ -309,6 +332,8 @@ describe('writeGuide', () => {
     expect(guide).toContain('### `<Tab value label>…</Tab>`')
     expect(guide).toContain('### `<CountTo to from duration />`')
     expect(guide).toContain('One panel at a time.')
-    expect(guide).toContain('mechanics (`<Tabs>`, below)')
+    expect(guide).toContain(
+      'mechanics (`<Tabs>`, `<Dialog>`, `<Popover>`, below)',
+    )
   })
 })

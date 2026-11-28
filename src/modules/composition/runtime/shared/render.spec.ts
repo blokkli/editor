@@ -10,6 +10,9 @@ import { readCompiled } from './convert'
 import { checkCss, checkTree, writeCss } from './check'
 import type { CheckContext } from './check'
 import { computePlacement } from './placement'
+import { moduleCss } from './styles'
+import postcss from 'postcss'
+import type { Rule } from 'postcss'
 import type { CompiledComposition, StoredComposition } from './format'
 import Tabs from '../blokkli/composition/components/Tabs/definition'
 import Tab from '../blokkli/composition/components/Tab/definition'
@@ -376,5 +379,34 @@ describe('computePlacement', () => {
     expect(placement.sizes).toBe('320px')
     expect(placement.maxWidth).toBe(320)
     expect(placement.ratio).toBeUndefined()
+  })
+})
+
+describe('moduleCss', () => {
+  const rules: Rule[] = []
+  postcss.parse(moduleCss(['--x: 1'])).walkRules((rule) => {
+    rules.push(rule)
+  })
+  const mechanics = rules.filter((rule) => rule.selector.startsWith(':where('))
+
+  it("puts the mechanics' rules at zero specificity", () => {
+    // The wrapper's own rules, and the reduced motion, aside.
+    expect(mechanics.length).toBe(rules.length - 2)
+  })
+
+  it('keeps a closed dialog or popover hidden, whatever display the agent sets', () => {
+    const closed = mechanics.filter((rule) =>
+      rule.nodes.some(
+        (d) => d.type === 'decl' && d.prop === 'display' && d.important,
+      ),
+    )
+    expect(closed.map((rule) => rule.selector)).toEqual([
+      expect.stringContaining(
+        "[data-part='dialog']:not([data-bkc-child] *):not([open])",
+      ),
+      expect.stringContaining(
+        "[data-part='popover']:not([data-bkc-child] *)[data-state='closed']:not(:popover-open)",
+      ),
+    ])
   })
 })

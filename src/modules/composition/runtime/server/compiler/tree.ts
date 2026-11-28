@@ -100,8 +100,18 @@ function otherWays(context: CompilerContext) {
     textarea: "<textarea> isn't allowed: no forms.",
     iframe: "<iframe> isn't allowed: embeds are paragraphs of the site.",
     video: "<video> isn't allowed: videos are paragraphs of the site.",
+    dialog: context.components.Dialog
+      ? "<dialog> isn't allowed: a dialog is <Dialog>."
+      : "<dialog> isn't allowed.",
   }
-  return { directives, elements }
+  const popover = context.components.Popover
+    ? 'a popover is <Popover>.'
+    : 'nothing opens over the page.'
+  const attributes: Record<string, string> = {
+    popover: `popover isn't allowed: ${popover}`,
+    popovertarget: `popovertarget isn't allowed: ${popover}`,
+  }
+  return { directives, elements, attributes }
 }
 
 const TRIGGER =
@@ -449,7 +459,8 @@ export function buildTree(
       }
       if (!allowed.has(attr.name)) {
         messages.error(
-          `${label} doesn't take "${attr.name}". It takes: ${['class', 'id', 'style', ...allowed].join(', ')}.`,
+          refusals.attributes[attr.name] ??
+            `${label} doesn't take "${attr.name}". It takes: ${['class', 'id', 'style', ...allowed].join(', ')}.`,
           attr.at,
         )
         continue

@@ -491,16 +491,49 @@ editing (`README.md`, "`<Slides>`").
 
 ### 5c. Dialog and Popover
 
-As for 5a and 5b: each mechanic measured into `README.md`; done when the model
-tests' briefs that use them write and work, with the keyboard, on a
-server-rendered page and in the editor.
+Done on 2026-11-27. The two overlays, the only content of a composition in the
+top layer (`README.md`, "Overlays on purpose"). Decided with the user that day:
+closed while editing, the trigger showing them inline; a click on the backdrop
+closes a dialog in every browser; a popover opens at its trigger without the
+agent's CSS.
 
-- **`Dialog`:** a native `<dialog>` opened with `showModal()`. Its root is the
-  trigger, a `<button>`, and it has a close button (`data-part="close"`).
-- **`Popover`:** the `popover` attribute, with `popovertarget` and an id from
-  `useId()`.
-- **While editing,** their contents show inline after their trigger.
-- The texts ("Close") move out of `Slides` into a shared module then.
+- **`<Dialog>`:** a native `<dialog>`, opened by `showModal()` on a click on its
+  trigger. Root: a `<div>` with the trigger (`aria-haspopup="dialog"`) and the
+  `<dialog>`, which holds our close button first (`data-part="close"`, `#close`
+  for an icon; `showModal()` focuses it). The trigger names the dialog
+  (`aria-labelledby`). The backdrop: a press and a release both on the dialog
+  itself and outside its box, so a text selection dragged out of it doesn't
+  close it. On `close`, the trigger gets the focus where the browser gave it to
+  `<body>` (Safari doesn't focus a clicked button).
+- **`<Popover>`:** the `popover` attribute and `popovertarget`, so it works
+  before hydration (`onMounted` reads `:popover-open` for one opened by then).
+  Root and popover are `<span>`s, for running text. Anchored by a name of its
+  own on the trigger (`anchor-name`, `position-anchor`, inline): implicit
+  anchors from `popovertarget` aren't in Safari and Firefox yet.
+- **The module's rules:**
+  - a closed dialog or popover is hidden with `!important`, since the agent's
+    `display` on one would show it for good; a transition of `display`
+    (`allow-discrete`) still runs;
+  - both are centred with `margin: auto`, as the browser has them: the site's
+    Tailwind reset (`margin: 0` on every element) put the modal in the corner;
+  - a popover goes below its trigger (`position-area`, flipped where there's no
+    room), under `@supports (position-area: block-end)`.
+- **While editing:** a modal or a popover would cover the editor. Both show
+  inline after their trigger, closed at first, and the trigger toggles them
+  (`v-blokkli-clickable`). Inline styles keep them in the flow, without
+  scrolling of their own (`mechanics/overlay.ts`), and the popover is a block.
+- **The texts** of Slides and Dialog are in `mechanics/texts.ts`.
+- **The compiler** answers `<dialog>`, `popover` and `popovertarget` with the
+  mechanic's name.
+- **Tests:**
+  - the nesting check keeps a Dialog out of a `<p>`, and lets a Popover with
+    phrasing content in;
+  - E2E: while editing, both toggle inline and the dialog's placed image is a
+    block; in the preview, the keyboard, Esc and the focus, the backdrop, and
+    the popover under its trigger (Chromium).
+  - `pointAt` waits for the artboard to stop moving: a click during its scroll
+    missed the button.
+- **Sizes:** in `README.md` ("Ours, measured").
 
 ### 5d. Steps, Pointer, Range, Countdown, Marquee
 
@@ -517,9 +550,11 @@ Measured and done as 5c.
 
 ### Left for later
 
-- A placed paragraph in an inactive panel or slide has no rectangle in the
-  editor: selecting it elsewhere (the structure panel) could show its panel or
-  slide.
+- A placed paragraph in an inactive panel or slide, or in a closed dialog or
+  popover, has no rectangle in the editor: selecting it elsewhere (the structure
+  panel) could show its panel, slide or overlay.
+- A gallery whose thumbnails open one lightbox at their image (`<Slides>` in a
+  `<Dialog>`, opened at an index): each `<Dialog>` has one trigger so far.
 
 ## 6. Sandbox
 

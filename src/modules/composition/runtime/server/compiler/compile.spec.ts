@@ -10,6 +10,8 @@ import Tab from '../../blokkli/composition/components/Tab/definition'
 import CountTo from '../../blokkli/composition/components/CountTo/definition'
 import Slides from '../../blokkli/composition/components/Slides/definition'
 import Slide from '../../blokkli/composition/components/Slide/definition'
+import Dialog from '../../blokkli/composition/components/Dialog/definition'
+import Popover from '../../blokkli/composition/components/Popover/definition'
 
 const context: CompilerContext = {
   paragraphs: {
@@ -34,6 +36,8 @@ const context: CompilerContext = {
     CountTo,
     Slides,
     Slide,
+    Dialog,
+    Popover,
   },
   breakpoints: ['sm', 'md', 'lg'],
   tokens: {
@@ -187,6 +191,25 @@ describe('refusals', () => {
       'in a trigger',
       1,
     ],
+    ['<Dialog>x</Dialog>', 'needs a label, or a <template #trigger>', 1],
+    [
+      '<Dialog label="Open"><template #trigger>Open</template>x</Dialog>',
+      'not both',
+      1,
+    ],
+    [
+      '<Dialog label="Open"><template #close><div>x</div></template>y</Dialog>',
+      'in a trigger',
+      1,
+    ],
+    [
+      '<Tabs><Tab value="a"><template #trigger><Popover label="b">c</Popover></template></Tab></Tabs>',
+      'in a trigger',
+      1,
+    ],
+    ['<dialog open>x</dialog>', 'a dialog is <Dialog>', 1],
+    ['<div popover>x</div>', 'a popover is <Popover>', 1],
+    ['<span popovertarget="x">y</span>', 'a popover is <Popover>', 1],
     ['<CountTo to="many" />', 'a number', 1],
     ['<CountTo to="1" duration="2" />', 'a CSS time', 1],
     ['<div><template #x>y</template></div>', '<template> only wraps a slot', 1],
@@ -256,6 +279,26 @@ describe('named slots of a component with children', () => {
       'component',
       'component',
     ])
+  })
+})
+
+describe('overlays', () => {
+  it('takes a trigger and a close button, and stands in running text', () => {
+    const result = compiled(
+      '<Dialog class="lightbox">\n  <template #trigger><Icon name="check" /> Zoom</template>\n  <template #close><Icon name="arrow-right" /></template>\n  <h2>Title</h2>\n</Dialog>\n<p>The <Popover label="Sechseläuten">spring festival</Popover>.</p>',
+    )
+    const [dialog] = result.tree as {
+      kind: string
+      name: string
+      slots: Record<string, { kind: string }[]>
+    }[]
+    expect(dialog!.name).toBe('Dialog')
+    expect(Object.keys(dialog!.slots).sort()).toEqual([
+      'close',
+      'default',
+      'trigger',
+    ])
+    expect(dialog!.slots.default!.map((n) => n.kind)).toContain('element')
   })
 })
 
