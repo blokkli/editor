@@ -645,14 +645,39 @@ the user that day (`README.md`, "The site's controls"):
   both edges (the knob inside, the line at the value), by keyboard with the
   focus ring, right to left, and while editing at its start, as on the page.
 
-### 5f. Countdown, Marquee
+### 5f. Countdown
 
-Measured and done as 5d.
+Done on 2026-11-29. The last mechanic; Marquee was dropped that day ("a bit too
+cheesy"). Decided with the user: the time zone is the composition adapter's,
+units down to `smallest` with the language's names, `#ended` (`README.md`,
+"`<Countdown>`"). A Plan agent reviewed the plan; its findings are in.
 
-- **`Countdown`:** client only, like CountTo, with the target date as its hidden
-  fallback ("`<CountTo>` and `<Countdown>` render on the client only").
-- **`Marquee`:** a copy of its content, hidden from screen readers; `speed` is a
-  prop. While editing it doesn't move and renders no copy.
+- **`datetime` props** (`types.ts`, `shared/datetime.ts`, shared by the
+  compiler, the renderer's check and the mechanic): a date, or a date and time
+  with an optional offset, HTML's syntax; a moment that doesn't exist is an
+  error ("there's no 2027-02-29"). Stored as written. `toInstant()` reads a
+  local time in a zone through `Intl` (`longOffset`), Temporal's "compatible"
+  way: a time skipped in spring moves forward, a repeated one is the first. With
+  `future`, a moment that has passed everywhere is a warning naming today.
+- **The adapter's `timeZone`** (the sandbox: Europe/Zurich), read in the browser
+  only: the server renders the units at zero, hidden, so nothing it renders
+  depends on the clock or the zone.
+- **`<Countdown to smallest labels>`:** a `<span role="timer">` with a span per
+  unit, the number and the unit's name from `Intl.NumberFormat`'s parts
+  (`labels="none"`: two digits, `aria-hidden`, the words visually hidden for
+  screen readers). Rounded up to the smallest unit; leading zero units marked,
+  never the last; `--days` etc.; `data-state` `running` or `ended`, and `#ended`
+  instead of the units. A tick when the shown number next changes, and on
+  `visibilitychange`. The module's rules: `tabular-nums`, a unit kept on one
+  line, the hidden words.
+- **A slot's `paragraphs: false`:** a placed paragraph in `#ended` is an error,
+  as it can't be edited before the moment.
+- **The enum warning's wording** is general now ("isn't one of its values (any
+  more)"): Countdown's are the first fixed enums on the lenient path.
+- **Tests:** unit (parsing, zones and their changes, the compiler's messages,
+  the renderer's check), and E2E in an editor whose browser is in New York: a
+  countdown written in Zurich's local time three days ahead reads three days, a
+  clock with two digits and its spoken units, an ended one with its slot.
 
 ### Left for later
 

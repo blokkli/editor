@@ -17,6 +17,7 @@ import Step from '../../blokkli/composition/components/Step/definition'
 import Pointer from '../../blokkli/composition/components/Pointer/definition'
 import Range from '../../blokkli/composition/components/Range/definition'
 import Compare from '../../blokkli/composition/components/Compare/definition'
+import Countdown from '../../blokkli/composition/components/Countdown/definition'
 
 const context: CompilerContext = {
   paragraphs: {
@@ -47,6 +48,7 @@ const context: CompilerContext = {
     Pointer,
     Range,
     Compare,
+    Countdown,
   },
   breakpoints: ['sm', 'md', 'lg'],
   tokens: {
@@ -574,6 +576,79 @@ describe("the site's controls", () => {
   })
 })
 
+describe('countdown', () => {
+  const messages = (source: string) => {
+    const result = compile(source)
+    return {
+      errors: result.success ? [] : result.errors.map((e) => e.message),
+      warnings: result.warnings.map((w) => w.message),
+    }
+  }
+
+  it('stands in a sentence and in a trigger', () => {
+    expect(
+      messages(
+        '<p>Noch <Countdown to="2999-06-11T10:00" smallest="days" /> bis zum Fest</p>',
+      ).errors,
+    ).toEqual([])
+    expect(
+      messages(
+        '<Tabs><Tab value="a"><template #trigger>In <Countdown to="2999-06-11" smallest="minutes" /></template>a</Tab></Tabs>',
+      ).errors,
+    ).toEqual([])
+  })
+
+  it('stores the moment as written, and says nothing while it lies ahead', () => {
+    const result = compile('<Countdown to="2999-06-11T10:00+02:00" />')
+    expect(result.warnings).toEqual([])
+    expect(
+      result.success && (result.compiled.tree[0] as { props: object }).props,
+    ).toMatchObject({ to: '2999-06-11T10:00+02:00' })
+  })
+
+  it.each([
+    ['<Countdown to="11.06.2027" />', 'a date and time ("2027-06-11T10:00")'],
+    ['<Countdown to="2027-02-29" />', "there's no 2027-02-29"],
+    ['<Countdown to="2027-06-11T25:00" />', "there's no 2027-06-11T25:00"],
+    ['<Countdown />', 'needs to'],
+  ])('refuses %s', (source, message) => {
+    expect(messages(source).errors.join('\n')).toContain(message)
+  })
+
+  it('warns about a moment that has passed, naming today', () => {
+    const { errors, warnings } = messages('<Countdown to="2020-01-01" />')
+    expect(errors).toEqual([])
+    const today = new Date().toISOString().slice(0, 10)
+    expect(warnings.join('\n')).toContain(
+      `2020-01-01 has passed (today is ${today}), so it shows its end: right if the event is over, otherwise check the year.`,
+    )
+  })
+
+  it('takes the default for labels it has no', () => {
+    expect(
+      messages('<Countdown to="2999-01-01" labels="loud" />').warnings.join(
+        '\n',
+      ),
+    ).toContain(
+      `"loud" isn't one of its values (any more), so it takes its default. It's one of long, short, none.`,
+    )
+  })
+
+  it('refuses a paragraph in #ended, which never shows while editing', () => {
+    const { errors } = messages(
+      '<Countdown to="2999-01-01"><template #ended><ParagraphImage key="x" media="1" /></template></Countdown>',
+    )
+    expect(errors.join('\n')).toContain(
+      "<template #ended> isn't shown while editing",
+    )
+    expect(
+      messages(
+        '<Countdown to="2999-01-01"><template #ended>Das Fest läuft!</template></Countdown>',
+      ).errors,
+    ).toEqual([])
+  })
+})
+
 describe('drift: stored as written, left out by the renderer', () => {
   // What a project may remove while compositions still use it: a warning, so
   // that an edit elsewhere still compiles.
@@ -607,7 +682,7 @@ describe('drift: stored as written, left out by the renderer', () => {
   it('keeps an icon the site has no more, which shows nothing', () => {
     const { result, warnings } = drift('<Icon name="nope" />')
     expect(warnings.join('\n')).toContain(
-      'the site has no "nope" (any more), so <Icon> shows nothing',
+      '"nope" isn\'t one of its values (any more), so <Icon> shows nothing',
     )
     expect(
       result.success && (result.compiled.tree[0] as { props: object }).props,

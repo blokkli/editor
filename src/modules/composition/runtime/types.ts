@@ -91,6 +91,18 @@ export type CompositionComponentProp =
     }
   /** A CSS time: `2s`, `800ms`. */
   | { type: 'time'; required?: boolean; default?: string }
+  /**
+   * A date (`2027-06-11`), or a date and time (`2027-06-11T10:00`), in the
+   * site's time zone (the composition adapter's `timeZone`) unless it has an
+   * offset (`Z`, `+02:00`). Stored as written.
+   */
+  | {
+      type: 'datetime'
+      required?: boolean
+      default?: string
+      /** The compiler warns when the moment has passed. */
+      future?: boolean
+    }
   /** Written bare: `<Slides loop>`. */
   | { type: 'boolean'; default?: boolean }
   | {
@@ -118,6 +130,12 @@ export type CompositionComponentSlot = {
    * out (`#prev` shows only on a mechanic whose controls aren't the site's).
    */
   requires?: string
+  /**
+   * A named slot whose content isn't shown while editing (`#ended` before its
+   * date): a placed paragraph there couldn't be edited, so the compiler
+   * refuses one.
+   */
+  paragraphs?: false
 }
 
 /**

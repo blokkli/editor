@@ -52,10 +52,13 @@ describe.skipIf(process.env.GITHUB_ACTIONS === 'true')(
 
     beforeAll(async () => {
       resetSandbox(sandbox)
+      // Not Zurich, the site's time zone (the sandbox's composition adapter):
+      // a countdown read in the browser's zone would be hours off.
       page = await openEditor(
         sandbox,
         'Anna Keller',
         editorPath('/en/blank', 'blank'),
+        { timezoneId: 'America/New_York' },
       )
       await openSidebar(page, 'test-cases')
       parent = await withApp(page, (app) => ({
@@ -818,6 +821,92 @@ describe.skipIf(process.env.GITHUB_ACTIONS === 'true')(
       } finally {
         await preview.close()
       }
+    })
+
+    test("counts down in the site's time zone, and shows its end", async () => {
+      // Three days ahead, to the minute, as Zurich's clocks read it.
+      const target = Math.floor((Date.now() + 3 * 86_400_000) / 60_000) * 60_000
+      const parts = Object.fromEntries(
+        new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Europe/Zurich',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          hourCycle: 'h23',
+        })
+          .formatToParts(target)
+          .map((p) => [p.type, p.value]),
+      )
+      const local = `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`
+      const inAnHour = new Date(Date.now() + 3_600_000)
+        .toISOString()
+        .slice(0, 16)
+
+      const result = await runAgentTool(page, 'create_composition', {
+        parent,
+        position: 'start',
+        source: `<section>
+  <p>Noch <Countdown class="fest" to="${local}" smallest="minutes" /> bis zum Fest</p>
+  <Countdown class="clock" to="${inAnHour}Z" labels="none" />
+  <Countdown class="done" to="2020-01-01"><template #ended>Das Fest läuft!</template></Countdown>
+</section>`,
+      })
+      expect(result).toMatchObject({ success: true })
+
+      const composition = page
+        .locator('[data-bkc]')
+        .filter({ has: page.locator('[data-part="countdown"]') })
+      await expect.poll(() => composition.count()).toBe(1)
+
+      // Read in Zurich: three days left, give or take the write.
+      const fest = composition.locator("[class^='fest-']")
+      await expect.poll(() => fest.getAttribute('data-state')).toBe('running')
+      expect(await fest.getAttribute('role')).toBe('timer')
+      expect(await fest.evaluate((el) => getComputedStyle(el).visibility)).toBe(
+        'visible',
+      )
+      const minutes = await fest.evaluate((el) => {
+        const style = getComputedStyle(el)
+        const n = (name: string) => Number(style.getPropertyValue(name))
+        return n('--days') * 1440 + n('--hours') * 60 + n('--minutes')
+      })
+      expect(Math.abs(minutes - 3 * 1440)).toBeLessThanOrEqual(3)
+      expect(
+        await fest
+          .locator('[data-part="days"] [data-part="unit"]')
+          .textContent(),
+      ).toBe('days')
+      expect(await fest.locator('[data-part="seconds"]').count()).toBe(0)
+
+      // A clock: two digits to see, the units to hear; leading zeros marked.
+      const clock = composition.locator("[class^='clock-']")
+      await expect.poll(() => clock.getAttribute('data-state')).toBe('running')
+      const number = clock.locator('[data-part="number"]')
+      const numbers = await number.allTextContents()
+      expect(numbers).toHaveLength(4)
+      for (const n of numbers) expect(n).toMatch(/^\d{2}$/)
+      expect(await number.first().getAttribute('aria-hidden')).toBe('true')
+      expect(
+        await clock.locator('[data-part="days"]').getAttribute('data-state'),
+      ).toBe('zero')
+      const spoken = clock.locator('[data-part="minutes"] [data-bkc-spoken]')
+      expect(await spoken.textContent()).toMatch(/^\d+ minutes?$/)
+      expect((await spoken.boundingBox())!.width).toBeLessThanOrEqual(1)
+      const seconds = clock.locator(
+        '[data-part="seconds"] [data-part="number"]',
+      )
+      const first = await seconds.textContent()
+      await expect
+        .poll(() => seconds.textContent(), { timeout: 2500 })
+        .not.toBe(first)
+
+      // Its moment has passed: the end, instead of the units.
+      const done = composition.locator("[class^='done-']")
+      await expect.poll(() => done.getAttribute('data-state')).toBe('ended')
+      expect(await done.textContent()).toContain('Das Fest läuft!')
+      expect(await done.locator('[data-part="days"]').count()).toBe(0)
     })
   },
 )

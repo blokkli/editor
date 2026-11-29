@@ -25,10 +25,11 @@ import CountTo from '../blokkli/composition/components/CountTo/definition'
 import Steps from '../blokkli/composition/components/Steps/definition'
 import Step from '../blokkli/composition/components/Step/definition'
 import Dialog from '../blokkli/composition/components/Dialog/definition'
+import Countdown from '../blokkli/composition/components/Countdown/definition'
 import { DEFAULT_CONTROL_STYLES, controlCss } from './controls'
 import { countInside } from './inside'
 
-const components = { Tabs, Tab, CountTo, Steps, Step, Dialog }
+const components = { Tabs, Tab, CountTo, Steps, Step, Dialog, Countdown }
 
 const compilerContext: CompilerContext = {
   paragraphs: {
@@ -223,6 +224,27 @@ describe('checkTree', () => {
     expect(checkTree([countTo('many'), countTo(850)], checkContext)).toEqual([
       countTo(850),
     ])
+  })
+
+  it('keeps a date and time as written, and drops a Countdown without one', () => {
+    const countdown = (to: unknown) => ({
+      kind: 'component',
+      name: 'Countdown',
+      props: { to },
+      slots: {},
+    })
+    expect(
+      checkTree(
+        [
+          countdown('2027-06-11T10:00'),
+          countdown('2027-06-11T08:00Z'),
+          countdown('2027-02-29'),
+          countdown('soon'),
+          countdown(20270611),
+        ],
+        checkContext,
+      ),
+    ).toEqual([countdown('2027-06-11T10:00'), countdown('2027-06-11T08:00Z')])
   })
 
   it('leaves out a slot whose prop is missing: #close needs unstyled', () => {

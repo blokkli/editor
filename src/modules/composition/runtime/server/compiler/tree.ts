@@ -29,6 +29,7 @@ import type {
   CompositionStyle,
 } from '../../shared/format'
 import { nodesInOrder } from '../../shared/format'
+import { isPast, looksLikeDateTime, parseDateTime } from '../../shared/datetime'
 import type {
   CompositionComponentDefinition,
   CompositionComponentProp,
@@ -758,6 +759,28 @@ export function buildTree(
         }
         messages.error(`${where}: a CSS time ("2s", "800ms").`, attr.at)
         return undefined
+      case 'datetime': {
+        const fields = typeof value === 'string' ? parseDateTime(value) : null
+        if (!fields) {
+          messages.error(
+            typeof value === 'string' && looksLikeDateTime(value)
+              ? `${where}: there's no ${value}.`
+              : `${where}: a date and time ("2027-06-11T10:00"), or a date ("2027-06-11").`,
+            attr.at,
+          )
+          return undefined
+        }
+        // The agent doesn't know today's date: it says so, and when that's
+        // right, or it would move the year after the event.
+        if (prop.future && isPast(fields, Date.now())) {
+          const today = new Date().toISOString().slice(0, 10)
+          messages.warn(
+            `${where}: ${value} has passed (today is ${today}), so it shows its end: right if the event is over, otherwise check the year.`,
+            attr.at,
+          )
+        }
+        return value as string
+      }
       case 'enum': {
         if (typeof value === 'string' && prop.values.includes(value)) {
           return value
@@ -773,7 +796,7 @@ export function buildTree(
               ? `so ${label} shows nothing`
               : 'so it takes its default'
           messages.warn(
-            `${where}: the site has no "${value}" (any more), ${outcome}. It's ${values}.`,
+            `${where}: "${value}" isn't one of its values (any more), ${outcome}. It's ${values}.`,
             attr.at,
           )
           return value
@@ -981,6 +1004,15 @@ export function buildTree(
     }
     for (const [slotName, template] of named) {
       convertSlot(slotName, template.children)
+      if (
+        slots[slotName]!.paragraphs === false &&
+        nodesInOrder(node.slots[slotName] ?? []).some((n) => n.kind === 'child')
+      ) {
+        messages.error(
+          `${label}: <template #${slotName}> isn't shown while editing, so a paragraph in it couldn't be edited. Text only.`,
+          template.loc.start,
+        )
+      }
       const requires = slots[slotName]!.requires
       if (!requires || node.props[requires] === true) continue
       // Stored as written, left out by the renderer: nothing in it may be

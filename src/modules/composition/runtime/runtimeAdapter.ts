@@ -32,6 +32,14 @@ export type CompositionAdapter = {
    * of blökkli's neutral look for that mechanic.
    */
   styles?: Partial<Record<ControlMechanic, string>>
+  /**
+   * The site's time zone (`Europe/Zurich`): a date and time a composition
+   * writes without an offset (`<Countdown to="2027-06-11T10:00">`) is in it.
+   * Without one, or with one the browser doesn't know, the visitor's. The same
+   * on the server and in the browser: from the site's config, never from the
+   * browser's `Intl`.
+   */
+  timeZone?: string
 }
 
 /**

@@ -329,9 +329,11 @@ function describeProp(name: string, prop: CompositionComponentProp): string {
         ? `a number${prop.min !== undefined ? `, at least ${prop.min}` : ''}${prop.max !== undefined ? `, at most ${prop.max}` : ''}`
         : prop.type === 'time'
           ? 'a CSS time'
-          : prop.type === 'boolean'
-            ? 'written bare'
-            : `one of ${prop.values.map(code).join(', ')}`
+          : prop.type === 'datetime'
+            ? `a date and time, the site's local time (${code('2027-06-11T10:00')})`
+            : prop.type === 'boolean'
+              ? 'written bare'
+              : `one of ${prop.values.map(code).join(', ')}`
   const extra =
     'required' in prop && prop.required
       ? ', required'

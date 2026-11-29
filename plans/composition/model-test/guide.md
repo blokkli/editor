@@ -275,12 +275,13 @@ mechanics.
   page's language's format (`1’177` in Swiss German): write units and words
   around it. It renders in the browser only: until then its space is held,
   empty. Under reduced motion it shows the number at once.
-- **`<Countdown to>`**: days, hours, minutes and seconds to a date
-  (`to="2027-06-11T10:00"`). Root: a `<span>` with a `<span>` each
-  (`data-part="days"`, `"hours"`, `"minutes"`, `"seconds"`), numbers only.
-  Renders in the browser only, like `<CountTo>`.
-- **`<Marquee speed>`**: content that scrolls endlessly; pauses on hover. Root:
-  a `<div>`; `speed` is a time for one pass.
+- **`<Countdown to smallest labels>`**: the time left to a moment in the site's
+  local time (`to="2027-06-11T10:00"`), from days down to `smallest`. Root: a
+  `<span>` (`role="timer"`) with a `<span>` per unit (`data-part="days"`,
+  `"hours"`, `"minutes"`, `"seconds"`), each with its number and the unit's name
+  in the page's language ("2 Tage"); `labels="none"` for numbers only. `#ended`
+  (text only) shows once the time is up. Renders in the browser only, like
+  `<CountTo>`.
 
 For open and closed panels (an accordion, "show more"), use plain
 `<details>`/`<summary>`: `name` on several makes them exclusive. Animate the

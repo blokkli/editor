@@ -19,6 +19,7 @@ import {
   SCOPE_ATTRIBUTE,
   checkDeclaration,
 } from './css'
+import { parseDateTime } from './datetime'
 import type {
   CompositionCssNode,
   CompositionImageStyle,
@@ -136,6 +137,7 @@ function checkProps(
       (prop.type === 'time' &&
         isString(v) &&
         /^(?:\d+(?:\.\d+)?|\.\d+)(?:ms|s)$/.test(v)) ||
+      (prop.type === 'datetime' && isString(v) && parseDateTime(v) !== null) ||
       (prop.type === 'enum' && isString(v) && prop.values.includes(v)) ||
       (prop.type === 'boolean' && typeof v === 'boolean') ||
       (prop.type === 'number' && typeof v === 'number' && Number.isFinite(v))

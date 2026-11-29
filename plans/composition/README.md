@@ -1543,14 +1543,14 @@ X when Y is pressed" and animations, light and wild, should be possible.
   `:style` does in the browser), which no CSP stops.
 - **Named widgets on shared engines** (the user, 2026-11-23): `<Tabs>`,
   `<Slides>`, `<Choice>`, `<Dialog>`, `<Popover>`, and those without a pattern
-  (`<Steps>`, `<Pointer>`, `<Range>`, `<CountTo>`, `<Countdown>`, `<Marquee>`).
-  "One at a time" needs other roles and keys for tabs, a carousel or a radio
-  group; each widget brings its own, written and tested once, so a composition
-  can't get them almost right. The names are the ones agents know from Radix,
-  Reka UI and shadcn; the parts are as few as possible (see "Our own, minimal"
-  below). Still headless: they give out `data-state` and custom properties, the
-  agent styles everything. The engines stay shared (one behind `Tabs`, `Slides`,
-  `Choice`). Not chosen: generic mechanics with a pattern prop
+  (`<Steps>`, `<Pointer>`, `<Range>`, `<CountTo>`, `<Countdown>`). "One at a
+  time" needs other roles and keys for tabs, a carousel or a radio group; each
+  widget brings its own, written and tested once, so a composition can't get
+  them almost right. The names are the ones agents know from Radix, Reka UI and
+  shadcn; the parts are as few as possible (see "Our own, minimal" below). Still
+  headless: they give out `data-state` and custom properties, the agent styles
+  everything. The engines stay shared (one behind `Tabs`, `Slides`, `Choice`).
+  Not chosen: generic mechanics with a pattern prop
   (`<OneAtATime pattern="tabs">`); generic mechanics with the roles left to the
   agent.
 - **Our own, minimal** (the user, 2026-11-23): no headless library, and not Reka
@@ -1772,16 +1772,42 @@ X when Y is pressed" and animations, light and wild, should be possible.
     load); under reduced motion it shows the number at once. Why: rendered on
     the server, the number jumped from 850 back to 0 at hydration, and the hero
     is always in view at load.
-  - `<Countdown>`: the fallback is the target date (a `<time datetime>`), hidden
-    the same way; the client shows the time left from its first frame. Why: the
-    seconds change between the server's render and hydration (a mismatch), and a
-    page from a cache would show days already past.
+  - `<Countdown>`: the server renders its units at zero, hidden the same way;
+    the client shows the time left from its first frame. Why: the seconds change
+    between the server's render and hydration (a mismatch), and a page from a
+    cache would show days already past. Amended in phase 5f (the user,
+    2026-11-29): not the target date in a `<time datetime>`, which held the
+    wrong space and whose attribute wouldn't match a duration in its content;
+    the root is a `<span role="timer">`.
   - Costs: until hydration the number isn't visible, and screen readers get it
     only then; visitors without JavaScript, crawlers that don't run scripts,
     link previews and reader modes don't see it.
   - Not chosen: no counting for what's in view when the mechanic starts;
     counting in CSS (an integer custom property shown with `counter()`, which
     can't format numbers); dropping `<CountTo>`.
+- **`<Countdown>`** (the user, 2026-11-29, phase 5f):
+  - **The site's time zone is the composition adapter's** (`timeZone`): the
+    agent writes the brief's local time (`to="2027-06-11T10:00"`), the compiler
+    checks it and stores it as written (a `datetime` prop), and the countdown
+    reads it in the adapter's zone in the browser. A site can take the zone from
+    its config, and changing it needs no recompile; the server renders nothing
+    that depends on it. Without one, the visitor's; an offset always wins. Not
+    chosen: converting at compile time with a zone in the module's options (the
+    compiler can't read the adapter, and a change would need every composition
+    compiled again).
+  - **Units from days down to `smallest`,** each with its number and the
+    language's unit name from `Intl` ("1 Tag", "2 Tage"), `labels` long, short
+    or none (two digits, the unit still there for screen readers). The time left
+    is rounded up to the smallest unit, so it reads zero only at the end.
+    Leading zero units are marked (`data-state="zero"`), never the last.
+  - **The end:** `data-state="ended"`, and `#ended` in place of the units, text
+    only: before the moment nothing in it renders, so a paragraph there couldn't
+    be edited (a slot's `paragraphs: false`).
+  - **A moment that has passed is a warning** that names today's date and says
+    it's right when the event is over: the agent's prompts don't have the date,
+    and the write tools tell it to fix warnings.
+  - It ticks while editing.
+- **Not chosen: `<Marquee>`** (the user, 2026-11-29: "a bit too cheesy").
 
 Not chosen for now (2026-11-22):
 
@@ -1816,18 +1842,17 @@ and the hover transitions (programme, parade, "Mitmachen", info) are plain CSS.
 Candidates it didn't use: tabs for the programme's three days on narrow widths,
 the three "Mitmachen" cards as slides, the hero's figures counting up.
 
-| Mechanic                                                                                             | Gives out                                                             | Patterns                                                                                          |
-| ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| One at a time (previous/next, loop, swipe; follows a scroll-snap track; no autoplay, see `<Slides>`) | `data-state` on triggers, panels and slides; `--index`, `--count`     | tabs, sliders and carousels, rotating quotes, steppers, image switchers, a filter by one category |
-| Open or closed (one or many)                                                                         | `data-state`                                                          | accordions, "show more", menus, dialogs, lightboxes (with one at a time)                          |
-| On or off, many at once                                                                              | `data-state` on each toggle                                           | filters by several categories (with `:has()`)                                                     |
-| Steps (the step at a line across the viewport, at any depth inside)                                  | `data-state` on the steps; `--index`, `--count` (phase 5d)            | scrollytelling: a sticky visual that changes with the text beside it, progress, a sticky contents |
-| Pointer                                                                                              | `--x`, `--y` (0–1 inside the element)                                 | spotlights, tilting cards, magnetic buttons, gradients that follow the cursor                     |
-| Range (a native `<input type="range">`, a scale of its own)                                          | `--value` (0–1)                                                       | reveals by dragging, a scale of years                                                             |
-| Compare (before and after, the site's handle)                                                        | `--value` (0–1)                                                       | before/after comparisons                                                                          |
-| Count to                                                                                             | the number, formatted for the language; `--progress`                  | figures that count up ("850 Jahre")                                                               |
-| Countdown                                                                                            | the numbers; `--days`, `--hours`, …                                   | a countdown to the festival                                                                       |
-| Marquee                                                                                              | a copy of its content (hidden from screen readers, not while editing) | tickers, logo walls                                                                               |
+| Mechanic                                                                                             | Gives out                                                           | Patterns                                                                                          |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| One at a time (previous/next, loop, swipe; follows a scroll-snap track; no autoplay, see `<Slides>`) | `data-state` on triggers, panels and slides; `--index`, `--count`   | tabs, sliders and carousels, rotating quotes, steppers, image switchers, a filter by one category |
+| Open or closed (one or many)                                                                         | `data-state`                                                        | accordions, "show more", menus, dialogs, lightboxes (with one at a time)                          |
+| On or off, many at once                                                                              | `data-state` on each toggle                                         | filters by several categories (with `:has()`)                                                     |
+| Steps (the step at a line across the viewport, at any depth inside)                                  | `data-state` on the steps; `--index`, `--count` (phase 5d)          | scrollytelling: a sticky visual that changes with the text beside it, progress, a sticky contents |
+| Pointer                                                                                              | `--x`, `--y` (0–1 inside the element)                               | spotlights, tilting cards, magnetic buttons, gradients that follow the cursor                     |
+| Range (a native `<input type="range">`, a scale of its own)                                          | `--value` (0–1)                                                     | reveals by dragging, a scale of years                                                             |
+| Compare (before and after, the site's handle)                                                        | `--value` (0–1)                                                     | before/after comparisons                                                                          |
+| Count to                                                                                             | the number, formatted for the language; `--progress`                | figures that count up ("850 Jahre")                                                               |
+| Countdown                                                                                            | the units, in the language's words; `--days`, `--hours`, …; `ended` | a countdown to the festival, a deadline                                                           |
 
 **Overlays on purpose** (the user, 2026-11-23, review finding 14): the
 containment exists so that nothing in a composition covers the page, and a

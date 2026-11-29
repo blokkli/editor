@@ -58,6 +58,18 @@ function compareCss(): string[] {
   ]
 }
 
+function countdownCss(): string[] {
+  const root = part('countdown')
+  return [
+    // Digits of one width, so the text doesn't shift with every tick; the
+    // number and its unit together.
+    `:where(${root}) { font-variant-numeric: tabular-nums; }`,
+    `:where(${root} > [data-part]) { white-space: nowrap; }`,
+    // The unit for screen readers, when the numbers show without one.
+    `:where(${root} [data-bkc-spoken]) { position: absolute !important; width: 1px !important; height: 1px !important; margin: -1px !important; padding: 0 !important; border: 0 !important; overflow: hidden !important; clip-path: inset(50%) !important; white-space: nowrap !important; }`,
+  ]
+}
+
 export function moduleCss(tokenProperties: string[]): string {
   const properties = tokenProperties.map((p) => ` ${p};`).join('')
   return [
@@ -80,5 +92,6 @@ export function moduleCss(tokenProperties: string[]): string {
     // (Chrome 125 to 128 had it by another name), the browser centres it.
     `@supports (position-area: block-end) { :where(${part('popover')}[popover]) { margin: 0; position-area: block-end span-inline-end; position-try-fallbacks: flip-block, flip-inline; } }`,
     ...compareCss(),
+    ...countdownCss(),
   ].join('\n')
 }

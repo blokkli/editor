@@ -22,6 +22,7 @@ import Step from '../blokkli/composition/components/Step/definition'
 import Pointer from '../blokkli/composition/components/Pointer/definition'
 import Range from '../blokkli/composition/components/Range/definition'
 import Compare from '../blokkli/composition/components/Compare/definition'
+import Countdown from '../blokkli/composition/components/Countdown/definition'
 
 const components = {
   Tabs,
@@ -34,6 +35,7 @@ const components = {
   Pointer,
   Range,
   Compare,
+  Countdown,
 }
 
 const context: CompilerContext = {
@@ -358,6 +360,10 @@ describe('writeGuide', () => {
     expect(guide).toContain('### `<Tabs default>…</Tabs>`')
     expect(guide).toContain('### `<Tab value label>…</Tab>`')
     expect(guide).toContain('### `<CountTo to from duration />`')
+    expect(guide).toContain('### `<Countdown to smallest labels />`')
+    expect(guide).toContain(
+      "`to` (a date and time, the site's local time (`2027-06-11T10:00`), required)",
+    )
     expect(guide).toContain('One panel at a time.')
     expect(guide).toContain(
       'mechanics (`<Tabs>`, `<Dialog>`, `<Popover>`, `<Steps>`, below)',
