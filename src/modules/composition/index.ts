@@ -7,6 +7,7 @@ import createComponentsTemplates from './build/templates/components'
 import childrenTemplate from './build/templates/children'
 import configTemplate from './build/templates/config'
 import createGuideTemplate from './build/templates/guide'
+import createAdapterTemplate from './build/templates/adapter'
 
 const resolve = createResolver(
   fileURLToPath(new URL('./', import.meta.url)),
@@ -24,6 +25,11 @@ export default defineBlokkliModule({
   },
   setup({ context, helper, $t }) {
     helper.addAlias('#blokkli/composition/types', resolve('./runtime/types'))
+    // The project's runtime adapter: defineCompositionAdapter().
+    helper.addAlias(
+      '#blokkli/composition/runtime-adapter',
+      resolve('./runtime/runtimeAdapter'),
+    )
     helper.addAlias(
       '#blokkli/composition/helpers',
       resolve('./runtime/helpers'),
@@ -46,6 +52,7 @@ export default defineBlokkliModule({
       context.addTemplate(template),
     )
     context.addTemplate(createGuideTemplate(collector))
+    context.addTemplate(createAdapterTemplate(collector))
     context.addTemplate(childrenTemplate)
     context.addTemplate(configTemplate)
     // The app's typecheck covers the components, blökkli's and the project's:

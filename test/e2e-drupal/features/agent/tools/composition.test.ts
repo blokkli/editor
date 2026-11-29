@@ -622,5 +622,202 @@ describe.skipIf(process.env.GITHUB_ACTIONS === 'true')(
         await preview.close()
       }
     })
+
+    test("gives the site's look to the controls, and compares before and after", async () => {
+      const result = await runAgentTool(page, 'create_composition', {
+        parent,
+        position: 'start',
+        source: `<section class="controls">
+  <Slides class="site">
+    <Slide label="Eins">Eins</Slide>
+    <Slide label="Zwei">Zwei</Slide>
+  </Slides>
+  <Slides class="own" unstyled>
+    <template #prev><Icon name="arrow-left" /></template>
+    <Slide label="Drei">Drei</Slide>
+    <Slide label="Vier">Vier</Slide>
+  </Slides>
+  <Dialog class="box" label="Öffnen"><p>Inhalt</p></Dialog>
+  <Compare class="seefeld" label="Seefeld damals und heute" value="30">
+    <template #before><ParagraphImage key="then" media="${mediaId}" /></template>
+    <template #after><ParagraphImage key="now" media="${mediaId}" /></template>
+    <p class="tag">Damals</p>
+  </Compare>
+</section>
+<style>
+.seefeld { aspect-ratio: 3 / 2; max-width: 40rem; overflow: hidden; }
+.seefeld img { display: block; width: 100%; object-fit: cover; }
+</style>`,
+      })
+      expect(result).toMatchObject({ success: true })
+
+      const composition = page
+        .locator('[data-bkc]')
+        .filter({ has: page.locator('[data-part="compare"]') })
+      await expect.poll(() => composition.count()).toBe(1)
+
+      // The site's controls: marked, with the sprite's icons. The unstyled
+      // carousel's are the composition's, with its slot.
+      const site = composition.locator("[class^='site-']")
+      const own = composition.locator("[class^='own-']")
+      const prev = site.locator('[data-part="prev"]')
+      expect(await prev.getAttribute('data-bkc-control')).toBe('prev')
+      expect(await prev.getAttribute('aria-label')).toBe('Previous slide')
+      expect(await prev.locator('svg').count()).toBe(1)
+      expect(
+        await site
+          .locator('[data-part="dot"]')
+          .first()
+          .getAttribute('data-bkc-control'),
+      ).toBe('dot')
+      const ownPrev = own.locator('[data-part="prev"]')
+      expect(await ownPrev.getAttribute('data-bkc-control')).toBeNull()
+      expect(await ownPrev.locator('svg').count()).toBe(1)
+      expect(await own.locator('[data-part="next"]').textContent()).toContain(
+        'Next slide',
+      )
+      const close = composition.locator('[data-part="close"]')
+      expect(await close.getAttribute('data-bkc-control')).toBe('close')
+      expect(await close.locator('svg').count()).toBe(1)
+      expect(
+        await composition
+          .locator('[data-part="dialog"]')
+          .getAttribute('data-bkc-control'),
+      ).toBe('dialog')
+
+      // The sandbox's look, after the module's rules.
+      const order = await page.evaluate(() => {
+        const styles = [...document.head.querySelectorAll('style')].map(
+          (s) => s.textContent ?? '',
+        )
+        return {
+          module: styles.findIndex((t) => t.includes('contain: layout paint')),
+          controls: styles.findIndex((t) =>
+            t.includes("[data-bkc-control='prev']"),
+          ),
+        }
+      })
+      expect(order.controls).toBeGreaterThan(order.module)
+      expect(order.module).toBeGreaterThan(-1)
+
+      // While editing: as on the page, at its start. The pictures lie on top
+      // of each other in the root's frame, the handle at the value.
+      const seefeld = composition.locator("[class^='seefeld-']")
+      expect(
+        await seefeld.evaluate((el) =>
+          getComputedStyle(el).getPropertyValue('--value'),
+        ),
+      ).toBe('0.3')
+      const seefeldBox = (await seefeld.boundingBox())!
+      expect(
+        Math.abs(seefeldBox.height - (seefeldBox.width * 2) / 3),
+      ).toBeLessThan(2)
+      for (const side of ['before', 'after']) {
+        const box = (await seefeld
+          .locator(`[data-part="${side}"]`)
+          .boundingBox())!
+        expect(Math.abs(box.x - seefeldBox.x)).toBeLessThan(2)
+        expect(Math.abs(box.width - seefeldBox.width)).toBeLessThan(2)
+      }
+      const lineBox = (await seefeld
+        .locator('[data-part="line"]')
+        .boundingBox())!
+      expect(
+        Math.abs(
+          lineBox.x + lineBox.width / 2 - seefeldBox.x - seefeldBox.width * 0.3,
+        ),
+      ).toBeLessThan(2)
+      // The caption, without CSS of its own: on the pictures, at the start, as
+      // wide as its text.
+      const tagBox = (await seefeld.locator("[class^='tag-']").boundingBox())!
+      expect(Math.abs(tagBox.x - seefeldBox.x)).toBeLessThan(2)
+      expect(tagBox.y).toBeLessThan(seefeldBox.y + seefeldBox.height / 4)
+      expect(tagBox.width).toBeLessThan(seefeldBox.width / 2)
+
+      const preview = await openPage(
+        sandbox,
+        'Anna Keller',
+        `/en/blank?blokkliPreview=${seedUuid('node', 'blank')}`,
+      )
+      try {
+        const live = preview
+          .locator('[data-bkc]')
+          .filter({ has: preview.locator('[data-part="compare"]') })
+        await live.waitFor()
+        const root = live.locator("[class^='seefeld-']")
+        const input = root.locator('[data-part="input"]')
+        const knob = root.locator('[data-part="knob"]')
+        const line = root.locator('[data-part="line"]')
+        const value = async () =>
+          Number(
+            await root.evaluate((el) =>
+              getComputedStyle(el).getPropertyValue('--value'),
+            ),
+          )
+        await root.scrollIntoViewIfNeeded()
+        expect(await value()).toBeCloseTo(0.3, 2)
+        expect(await input.getAttribute('aria-valuetext')).toBe('30%')
+        expect(await knob.locator('svg').count()).toBe(1)
+
+        const press = async (fraction: number) => {
+          const box = (await root.boundingBox())!
+          await preview.mouse.move(
+            box.x + box.width * fraction,
+            box.y + box.height / 2,
+          )
+          await preview.mouse.down()
+          await preview.mouse.up()
+        }
+        const inside = async () => {
+          const r = (await root.boundingBox())!
+          const k = (await knob.boundingBox())!
+          return k.x >= r.x - 0.5 && k.x + k.width <= r.x + r.width + 0.5
+        }
+
+        // At the edges the value reaches its end, and the knob stays inside.
+        await press(0.002)
+        await expect.poll(value).toBeLessThan(0.02)
+        expect(await inside()).toBe(true)
+        // The after picture now covers the caption's place: the caption lies
+        // above it.
+        expect(
+          await root.locator("[class^='tag-']").evaluate((el) => {
+            const r = el.getBoundingClientRect()
+            return el.contains(
+              document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+            )
+          }),
+        ).toBe(true)
+        await press(0.998)
+        await expect.poll(value).toBeGreaterThan(0.98)
+        expect(await inside()).toBe(true)
+
+        // The line's centre is at the value.
+        await press(0.5)
+        await expect.poll(value).toBeCloseTo(0.5, 1)
+        const r = (await root.boundingBox())!
+        const l = (await line.boundingBox())!
+        expect(
+          Math.abs(l.x + l.width / 2 - (r.x + r.width * (await value()))),
+        ).toBeLessThan(1.5)
+
+        // The keyboard, through the native slider, with the knob's focus ring.
+        await input.focus()
+        await preview.keyboard.press('Home')
+        await preview.keyboard.press('ArrowRight')
+        await expect.poll(value).toBeCloseTo(0.01, 3)
+        expect(await input.getAttribute('aria-valuetext')).toBe('1%')
+        expect(
+          await knob.evaluate((el) => getComputedStyle(el).outlineStyle),
+        ).toBe('solid')
+
+        // Right to left, the start is on the right.
+        await root.evaluate((el) => el.setAttribute('dir', 'rtl'))
+        await press(0.998)
+        await expect.poll(value).toBeLessThan(0.02)
+      } finally {
+        await preview.close()
+      }
+    })
   },
 )

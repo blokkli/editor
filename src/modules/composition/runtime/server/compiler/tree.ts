@@ -28,6 +28,7 @@ import type {
   CompositionNode,
   CompositionStyle,
 } from '../../shared/format'
+import { nodesInOrder } from '../../shared/format'
 import type {
   CompositionComponentDefinition,
   CompositionComponentProp,
@@ -302,10 +303,12 @@ export function buildTree(
           attr.at,
         )
       } else if (isReservedId(value, context.reservedIds)) {
-        messages.error(
-          `${label} id "${value}" is taken by the site or the editor: choose another one.`,
+        // Stored as written: the renderer leaves the id out.
+        messages.warn(
+          `${label} id "${value}" is taken by the site or the editor, so it's left out: choose another one.`,
           attr.at,
         )
+        target.id = value
       } else if (usedIds.has(value)) {
         messages.error(
           `${label} id "${value}" is used twice in this composition.`,
@@ -648,22 +651,24 @@ export function buildTree(
         } else if (isPlainObject(value)) {
           const widths: Record<string, string> = {}
           for (const [breakpoint, width] of Object.entries(value)) {
-            if (
-              breakpoint !== 'base' &&
-              !context.breakpoints.includes(breakpoint)
-            ) {
-              messages.error(
-                `${where} width.${breakpoint}: breakpoints are base, ${context.breakpoints.join(', ')}.`,
-                attr.at,
-              )
-            } else if (typeof width !== 'string' || !share.test(width)) {
+            if (typeof width !== 'string' || !share.test(width)) {
               messages.error(
                 `${where} width.${breakpoint}: a percentage (50%) or a length.`,
                 attr.at,
               )
-            } else {
-              widths[breakpoint] = width
+              continue
             }
+            if (
+              breakpoint !== 'base' &&
+              !context.breakpoints.includes(breakpoint)
+            ) {
+              // Stored as written: the renderer leaves the width out.
+              messages.warn(
+                `${where} width.${breakpoint}: the site has no breakpoint "${breakpoint}" (any more), so it's left out. Breakpoints: base, ${context.breakpoints.join(', ')}.`,
+                attr.at,
+              )
+            }
+            widths[breakpoint] = width
           }
           result.width = widths
         } else {
@@ -698,11 +703,17 @@ export function buildTree(
     return result
   }
 
-  /** A prop's value, checked against its definition. Undefined after an error. */
+  /**
+   * A prop's value, checked against its definition. Undefined after an error.
+   * `lenient`: an enum value not in the list is stored with a warning (the
+   * renderer leaves it out), so a composition that names an icon the site has
+   * since removed can still be edited.
+   */
   function propValue(
     attr: Attr,
     prop: CompositionComponentProp,
     label: string,
+    lenient = false,
   ): string | number | boolean | undefined {
     const value = attr.value
     const where = `${label} ${attr.name}`
@@ -747,12 +758,29 @@ export function buildTree(
         }
         messages.error(`${where}: a CSS time ("2s", "800ms").`, attr.at)
         return undefined
-      case 'enum':
+      case 'enum': {
         if (typeof value === 'string' && prop.values.includes(value)) {
           return value
         }
-        messages.error(`${where}: one of ${prop.values.join(', ')}.`, attr.at)
+        // A long list (a site's icons) is in the guide, not in the message.
+        const values =
+          prop.values.length > 20
+            ? `one of the ${prop.values.length} values the guide lists`
+            : `one of ${prop.values.join(', ')}`
+        if (lenient && typeof value === 'string' && value) {
+          const outcome =
+            'required' in prop && prop.required
+              ? `so ${label} shows nothing`
+              : 'so it takes its default'
+          messages.warn(
+            `${where}: the site has no "${value}" (any more), ${outcome}. It's ${values}.`,
+            attr.at,
+          )
+          return value
+        }
+        messages.error(`${where}: ${values}.`, attr.at)
         return undefined
+      }
       case 'string':
         if (typeof value === 'string') return value
         if (typeof value === 'number') return String(value)
@@ -820,14 +848,22 @@ export function buildTree(
       const propName = camelize(attr.name)
       const prop = definition.props[propName]
       if (!prop) {
+        // Left out: nothing but this prop is lost.
         const names = Object.keys(definition.props)
-        messages.error(
-          `${label} has no prop "${attr.name}". ${names.length ? `Props: ${names.join(', ')}.` : 'It takes none.'}`,
+        messages.warn(
+          `${label} has no prop "${attr.name}", so it's left out. ${names.length ? `Props: ${names.join(', ')}.` : 'It takes none.'}`,
           attr.at,
         )
         continue
       }
-      const value = propValue(attr, prop, label)
+      // An unknown value can be stored where the renderer leaves out no
+      // content: a prop with a default, or a component without slots (an
+      // icon). Without its required prop, the renderer drops the component,
+      // with what's in its slots.
+      const lenient =
+        !('required' in prop && prop.required) ||
+        !Object.keys(definition.slots ?? {}).length
+      const value = propValue(attr, prop, label, lenient)
       if (value !== undefined) node.props[propName] = value
     }
 
@@ -945,6 +981,23 @@ export function buildTree(
     }
     for (const [slotName, template] of named) {
       convertSlot(slotName, template.children)
+      const requires = slots[slotName]!.requires
+      if (!requires || node.props[requires] === true) continue
+      // Stored as written, left out by the renderer: nothing in it may be
+      // content that then never shows.
+      if (
+        nodesInOrder(node.slots[slotName] ?? []).some((n) => n.kind === 'child')
+      ) {
+        messages.error(
+          `${label}: <template #${slotName}> only shows with ${requires}, so a paragraph in it would never show.`,
+          template.loc.start,
+        )
+      } else {
+        messages.warn(
+          `${label}: <template #${slotName}> only shows with ${requires} (the site's controls show the site's icon), so it's left out.`,
+          template.loc.start,
+        )
+      }
     }
     if (slots.default && !named.has('default') && restContent.length) {
       convertSlot('default', rest)

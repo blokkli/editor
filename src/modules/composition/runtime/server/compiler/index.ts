@@ -14,6 +14,7 @@ import {
   renameValue,
 } from './css'
 import { parseSource } from './parse'
+import { unknownTokenWarning } from './warnings'
 import { scopeOf } from './scope'
 import { buildTree } from './tree'
 import type { CompilerContext } from './types'
@@ -148,6 +149,20 @@ export function compileComposition(
   const panelClasses = collectPanelClasses(tree, context)
   const ownProperties = collectCustomProperties(parsed.styles)
   collectStyleProperties(tree).forEach((prop) => ownProperties.add(prop))
+  // The tokens of the style attributes: only now are the composition's own
+  // properties known.
+  for (const node of nodesInOrder(tree)) {
+    if (node.kind === 'child' || !node.style) continue
+    for (const [prop, value] of node.style) {
+      const warning = unknownTokenWarning(value, context.tokens, ownProperties)
+      if (warning) {
+        messages.warn(`style ${prop}: ${warning}`, {
+          line: lines.get(node) ?? 0,
+          column: 0,
+        })
+      }
+    }
+  }
   const classes = renameClasses(tree, scope)
   const css = compileStyles(parsed.styles, {
     scope,

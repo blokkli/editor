@@ -25,8 +25,39 @@ function part(name: string): string {
  * Except that a closed dialog or popover stays hidden: the agent's `display`
  * on one would show it for good, inside the composition. A transition of
  * `display` (`allow-discrete`) still runs, since transitions come before
- * `!important` in the cascade.
+ * `!important` in the cascade. And `<Compare>`'s native input stays
+ * invisible over the pictures.
+ *
+ * The look of the site's controls is another style block (`controlCss`): it
+ * sets colours, sizes and shapes, these rules places and states.
  */
+/**
+ * What makes `<Compare>` work: the two pictures stacked, the after clipped at
+ * the handle, the handle at the value (its knob kept inside by half its
+ * size), the native input invisible over everything. `--bkc-x` is the
+ * handle's place from the left: a range runs right to left under rtl.
+ */
+function compareCss(): string[] {
+  const root = part('compare')
+  const child = (name: string) => `${root} > [data-part='${name}']`
+  const knob = 'var(--bkc-knob-size, 2.5rem)'
+  return [
+    `:where(${root}) { position: relative; display: grid; touch-action: pan-y; --bkc-x: var(--value); }`,
+    `:where(${root}:dir(rtl)) { --bkc-x: calc(1 - var(--value)); }`,
+    `:where(${child('before')}, ${child('after')}) { grid-area: 1 / 1; min-width: 0; }`,
+    `:where(${child('after')}) { clip-path: inset(0 0 0 calc(var(--bkc-x) * 100%)); }`,
+    // Captions: on top of the pictures, at the start, as large as their text.
+    // Positioned, or the clipped picture (a stacking context) would cover them.
+    `:where(${root} > :not([data-part])) { grid-area: 1 / 1; place-self: start; position: relative; }`,
+    `:where(${root}:dir(rtl) > [data-part='after']) { clip-path: inset(0 calc((1 - var(--bkc-x)) * 100%) 0 0); }`,
+    `:where(${child('handle')}) { position: absolute; inset: 0; pointer-events: none; }`,
+    `:where(${child('handle')} > [data-part='line']) { position: absolute; inset-block: 0; left: calc(var(--bkc-x) * 100%); translate: -50% 0; }`,
+    `:where(${child('handle')} > [data-part='knob']) { position: absolute; top: 50%; left: clamp(calc(${knob} / 2), calc(var(--bkc-x) * 100%), calc(100% - ${knob} / 2)); width: ${knob}; height: ${knob}; translate: -50% -50%; display: grid; place-items: center; }`,
+    // A site's rules for range inputs would show it otherwise.
+    `:where(${child('input')}) { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; margin: 0 !important; opacity: 0 !important; pointer-events: none !important; }`,
+  ]
+}
+
 export function moduleCss(tokenProperties: string[]): string {
   const properties = tokenProperties.map((p) => ` ${p};`).join('')
   return [
@@ -48,5 +79,6 @@ export function moduleCss(tokenProperties: string[]): string {
     // Below its trigger, flipped where there's no room. Without position-area
     // (Chrome 125 to 128 had it by another name), the browser centres it.
     `@supports (position-area: block-end) { :where(${part('popover')}[popover]) { margin: 0; position-area: block-end span-inline-end; position-try-fallbacks: flip-block, flip-inline; } }`,
+    ...compareCss(),
   ].join('\n')
 }

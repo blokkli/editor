@@ -460,7 +460,7 @@ What came of it:
 ### 5b. Slides and Choice
 
 Done on 2026-11-27. The other two widgets on the engine; the rest of the
-mechanics are 5c to 5e. Decided with the user that day: no autoplay, the
+mechanics are 5c to 5f. Decided with the user that day: no autoplay, the
 controls' texts built in, the module's rules for the track, the pager while
 editing (`README.md`, "`<Slides>`").
 
@@ -593,7 +593,59 @@ the pointer left; Range takes a scale of its own.
   leaves, and the slider moves one step per arrow key.
 - **Sizes:** in `README.md` ("Ours, measured").
 
-### 5e. Countdown, Marquee
+### 5e. The site's controls, Icon, the composition adapter, Compare
+
+Done on 2026-11-28. Every composition styled the mechanics' controls from
+scratch, so two carousels on one page had different arrows, and the agent got a
+before/after handle almost right twice (not centred, then clipped). Decided with
+the user that day (`README.md`, "The site's controls"):
+
+- **The site's controls:** Slides' previous, next and plain dots, the Dialog's
+  close button and backdrop, Compare's handle. They carry `data-bkc-control`;
+  `unstyled` on the mechanic leaves them to the agent (its icon slots,
+  `#prev`/`#next`/`#close`, show only then: `requires` on a slot, dropped by
+  `checkTree` otherwise, a warning in the compiler). Tab triggers, Choice's
+  options, the overlays' triggers and boxes stay the agent's.
+- **Their look:** blökkli's neutral one (`shared/controls.ts`, `:where()`, the
+  chevrons and the cross drawn on `:empty`), or the project's per mechanic, in a
+  second head style (`bkc-controls`). Functional rules (places, clips) stay in
+  the module's and set other properties, so the order doesn't matter.
+- **The composition adapter** (`blokkli/composition/adapter.ts`,
+  `defineCompositionAdapter` from `#blokkli/composition/runtime-adapter`): the
+  icons' rendering, the controls' icons, the mechanics' texts in other
+  languages, the controls' CSS per mechanic. Its own template
+  (`composition-adapter`, app only), since the edit adapter only loads while
+  editing; made once per app in `nuxtApp.runWithContext` and a detached effect
+  scope (`useCompositionAdapter`).
+- **A core `<Icon>`:** the names from the project's `icons.ts`
+  (`defineCompositionIcons`, server-safe: the compiler checks them), filled in
+  by the definitions' template; without `icons.ts` there's no `<Icon>`. The
+  sandbox's `components/Icon/` is gone.
+- **`<Compare>`:** `#before`, `#after`, captions between the tags (on the
+  pictures at the top start by default, in their grid cell, positioned: the
+  clipped picture is a stacking context), a built-in handle. The pointer is
+  handled on the root (iOS doesn't move a range to a tapped point); the native
+  input, hidden, is there for the keyboard and screen readers. One physical
+  place, `--bkc-x`, mirrored under `:dir(rtl)`. While editing it renders as on
+  the page, at its start, and nothing moves. The covered picture can't be
+  selected by pointing (the editor picks by a block's box, which a clip doesn't
+  change): left for later, with the slides and panels (README, "Showing the
+  slide or panel of a block selected elsewhere"). Not chosen: the pictures side
+  by side while editing (the agent's `aspect-ratio` on the root left an empty
+  half below them, and the layout wasn't the page's).
+- **The rule:** what the renderer can safely leave out is a warning, what can't
+  be stored is an error. An enum value not in the list (an icon the site no
+  longer has, where no content would go), a width at a missing breakpoint, a
+  reserved id and a prop the definition doesn't have are now warnings; an
+  unknown component, paragraph type or slot, and a required enum on a component
+  with slots, stay errors. Tokens in `style` attributes are checked too, every
+  unknown `var()` is named, and a failed compile gives its warnings.
+- **Tests:** E2E, the site's controls with their icons and the sandbox's look
+  after the module's rules, an `unstyled` carousel with its slot, Compare at
+  both edges (the knob inside, the line at the value), by keyboard with the
+  focus ring, right to left, and while editing at its start, as on the page.
+
+### 5f. Countdown, Marquee
 
 Measured and done as 5d.
 

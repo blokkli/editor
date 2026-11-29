@@ -12,27 +12,54 @@ export default function (collector: CompositionCollector) {
           ctx.helper.toModuleBuildRelative(p).replace(/\.ts$/, '')
         const items = collector.getItems()
         const tokensPath = collector.getTokensPath()
+        const iconsPath = collector.getIconsPath()
 
         const imports = items.map(
           (it) => `import ${it.importName} from '${rel(it.definitionPath)}'`,
         )
+        // blökkli's <Icon> takes the project's names.
+        const entry = (it: (typeof items)[number]) =>
+          it.isOwn && it.tag === 'Icon'
+            ? `  '${it.tag}': withIconNames(${it.importName}),`
+            : `  '${it.tag}': ${it.importName},`
 
         return `${imports.join('\n')}
 ${tokensPath ? `import tokensDefinition from '${rel(tokensPath)}'` : `const tokensDefinition = { breakpoints: {}, groups: {} }`}
+${iconsPath ? `import iconsDefinition from '${rel(iconsPath)}'` : `const iconsDefinition = { names: [] }`}
+
+function withIconNames(definition) {
+  const name = { ...definition.props.name, values: [...iconsDefinition.names] }
+  return { ...definition, props: { ...definition.props, name } }
+}
 
 export const components = {
-${items.map((it) => `  '${it.tag}': ${it.importName},`).join('\n')}
+${items.map(entry).join('\n')}
 }
 
 export const tokens = tokensDefinition
+
+/** The project's icons' names. */
+export const iconNames = [...iconsDefinition.names]
 `
       },
-      () => `import type { CompositionComponent, CompositionTokens } from '#blokkli/composition/types'
+      (ctx) => {
+        const iconsPath = collector.getIconsPath()
+        const rel = (p: string) =>
+          ctx.helper.toModuleBuildRelative(p).replace(/\.ts$/, '')
+        return `import type { CompositionComponent, CompositionTokens } from '#blokkli/composition/types'
+${iconsPath ? `import type iconsDefinition from '${rel(iconsPath)}'` : ''}
 
 /** The components a composition can use, by tag. */
 export const components: Record<string, CompositionComponent>
 export const tokens: CompositionTokens
-`,
+
+/** An icon of the project's (blokkli/composition/icons.ts). */
+export type CompositionIconName = ${iconsPath ? `(typeof iconsDefinition)['names'][number]` : 'string'}
+
+/** The project's icons' names. */
+export const iconNames: CompositionIconName[]
+`
+      },
       {
         dependencies: ['composition-components'],
         write: true,

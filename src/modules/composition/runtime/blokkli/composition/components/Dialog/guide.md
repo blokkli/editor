@@ -8,15 +8,17 @@ image's alt text in `<template #trigger>`) is the dialog's name.
 
 - **A block:** never inside a `<p>`, which the parser closes before it. Put the
   Dialog after the paragraph that mentions it.
-- **The close button's name is built in,** in the page's language. Without
-  `<template #close>` it shows that text; with one it shows it instead (an icon:
-  `<template #close><Icon name="close" /></template>`). Never hide it: phones
-  have no Esc.
-- **The dialog is the box:** give it its size (`width`, `max-width`,
-  `max-height`), a padding, a background and a border or shadow (the site's
-  reset may have removed the browser's), and the dim behind it with `::backdrop`
-  (`.lightbox [data-part='dialog']::backdrop { background: rgb(0 0 0 / 0.7) }`).
-  It's centred over the page: leave its position as it is. Don't make it fill
-  the viewport: what's outside its box is what closes it on a click.
+- **The close button and the dim behind the dialog are the site's:** the same in
+  every composition, with the site's icon. Place the button
+  (`position: absolute` at a corner of the box), but don't restyle it, and never
+  hide it: phones have no Esc. Its name is built in, in the page's language.
+  With `unstyled` both are yours: `<template #close>` gives the button an icon,
+  or it shows its name as text, and `::backdrop` is yours to style.
+- **The dialog is the box, and yours:** give it its size (`width`, `max-width`,
+  `max-height`), the padding its content needs and a background (the site's
+  reset may have removed the browser's). Keep it restrained: a lightbox needs no
+  frame around its image. It's centred over the page: leave its position as it
+  is. Don't make it fill the viewport: what's outside its box is what closes it
+  on a click.
 - **A closed dialog is hidden for you:** your `display` on it applies while it's
   open.

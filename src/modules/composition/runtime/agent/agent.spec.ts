@@ -21,6 +21,7 @@ import Steps from '../blokkli/composition/components/Steps/definition'
 import Step from '../blokkli/composition/components/Step/definition'
 import Pointer from '../blokkli/composition/components/Pointer/definition'
 import Range from '../blokkli/composition/components/Range/definition'
+import Compare from '../blokkli/composition/components/Compare/definition'
 
 const components = {
   Tabs,
@@ -32,6 +33,7 @@ const components = {
   Step,
   Pointer,
   Range,
+  Compare,
 }
 
 const context: CompilerContext = {
@@ -387,5 +389,24 @@ describe('writeGuide', () => {
     )
     expect(guide).toContain('Only inside `<Steps>`, at any depth.')
     expect(guide).toContain('### `<Range label min max step value>…</Range>`')
+  })
+
+  it("names the site's controls, and the slots that only show with unstyled", () => {
+    const guide = writeGuide({
+      tokens,
+      types,
+      reservedIds: [],
+      site: '',
+      components,
+      componentGuides: {},
+    })
+    expect(guide).toContain(
+      "**The site's controls look the same in every composition:**",
+    )
+    expect(guide).toMatch(/styles the controls of `<Dialog>`, `<Compare>`/)
+    expect(guide).toContain(
+      "`<template #close>`: a trigger's content, only with `unstyled`.",
+    )
+    expect(guide).toContain('### `<Compare label value unstyled>…</Compare>`')
   })
 })

@@ -215,7 +215,12 @@ function checkNode(node: unknown, ctx: CheckContext): CompositionNode | null {
       const slots: Record<string, CompositionNode[]> = {}
       if (isRecord(node.slots)) {
         for (const [name, nodes] of Object.entries(node.slots)) {
-          if (definition.slots?.[name]) slots[name] = checkTree(nodes, ctx)
+          const slot = definition.slots?.[name]
+          // A slot that needs a prop (`#prev` needs `unstyled`).
+          if (!slot || (slot.requires && props[slot.requires] !== true)) {
+            continue
+          }
+          slots[name] = checkTree(nodes, ctx)
         }
       }
       const result: CompositionNode = {

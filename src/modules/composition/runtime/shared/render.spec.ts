@@ -24,9 +24,11 @@ import Tab from '../blokkli/composition/components/Tab/definition'
 import CountTo from '../blokkli/composition/components/CountTo/definition'
 import Steps from '../blokkli/composition/components/Steps/definition'
 import Step from '../blokkli/composition/components/Step/definition'
+import Dialog from '../blokkli/composition/components/Dialog/definition'
+import { DEFAULT_CONTROL_STYLES, controlCss } from './controls'
 import { countInside } from './inside'
 
-const components = { Tabs, Tab, CountTo, Steps, Step }
+const components = { Tabs, Tab, CountTo, Steps, Step, Dialog }
 
 const compilerContext: CompilerContext = {
   paragraphs: {
@@ -222,6 +224,26 @@ describe('checkTree', () => {
       countTo(850),
     ])
   })
+
+  it('leaves out a slot whose prop is missing: #close needs unstyled', () => {
+    const dialog = (props: Record<string, unknown>) => ({
+      kind: 'component',
+      name: 'Dialog',
+      props: { label: 'Open', ...props },
+      slots: {
+        default: [{ kind: 'text', text: 'Body' }],
+        close: [{ kind: 'text', text: 'x' }],
+      },
+    })
+    const slotsOf = (props: Record<string, unknown>) =>
+      Object.keys(
+        (checkTree([dialog(props)], checkContext)[0] as { slots: object })
+          .slots,
+      )
+    expect(slotsOf({})).toEqual(['default'])
+    expect(slotsOf({ unstyled: 'yes' })).toEqual(['default'])
+    expect(slotsOf({ unstyled: true })).toEqual(['default', 'close'])
+  })
 })
 
 describe('checkCss and writeCss', () => {
@@ -416,6 +438,25 @@ describe('moduleCss', () => {
         "[data-part='popover']:not([data-bkc-child] *)[data-state='closed']:not(:popover-open)",
       ),
     ])
+  })
+})
+
+describe("the site's controls", () => {
+  it("puts blökkli's look at zero specificity, a pseudo-element after it", () => {
+    for (const css of Object.values(DEFAULT_CONTROL_STYLES)) {
+      postcss.parse(css).walkRules((rule) => {
+        for (const selector of rule.selectors) {
+          expect(selector).toMatch(/^:where\(.*\)(::[a-z-]+)?$/)
+        }
+      })
+    }
+  })
+
+  it("takes a project's look of a mechanic in place of blökkli's", () => {
+    const css = controlCss({ Slides: '/* the site */' })
+    expect(css).toContain('/* the site */')
+    expect(css).not.toContain(DEFAULT_CONTROL_STYLES.Slides)
+    expect(css).toContain(DEFAULT_CONTROL_STYLES.Dialog)
   })
 })
 

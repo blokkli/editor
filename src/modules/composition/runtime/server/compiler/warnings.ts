@@ -228,6 +228,7 @@ export function unknownTokenWarning(
   groups: Record<string, CompositionTokenGroup>,
   own: Set<string> = new Set(),
 ): string | null {
+  const found: string[] = []
   for (const match of value.matchAll(/var\(\s*(--[\w-]+)/gi)) {
     const name = match[1]!
     if (own.has(name)) continue
@@ -259,8 +260,10 @@ export function unknownTokenWarning(
       const tokens = Object.keys(fits.tokens)
         .map((token) => `var(${property.split('{name}').join(token)})`)
         .join(', ')
-      return `var(${name}) isn't one of the site's tokens. ${fits.label}: ${tokens}.`
+      found.push(
+        `var(${name}) isn't one of the site's tokens. ${fits.label}: ${tokens}.`,
+      )
     }
   }
-  return null
+  return found.length ? found.join(' ') : null
 }

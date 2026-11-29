@@ -100,7 +100,14 @@ export async function prepareWrite(
     return { error: 'The user may not write compositions.' }
   }
   if (!response.success) {
-    return refuse('The composition was not saved.', response.errors)
+    const refused = refuse('The composition was not saved.', response.errors)
+    if (!response.warnings.length) return refused
+    return {
+      error:
+        refused.error +
+        '\nAnd these warnings, about what would be left out:\n' +
+        response.warnings.map((m) => '- ' + formatMessage(m)).join('\n'),
+    }
   }
   const compiled = readCompiled(response.value.compiled)
   if (!compiled || compiled === 'newer') {

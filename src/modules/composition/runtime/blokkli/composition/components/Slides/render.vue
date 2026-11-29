@@ -24,21 +24,25 @@
       v-blokkli-clickable
       type="button"
       data-part="prev"
-      :aria-label="slots.prev ? texts.prev : undefined"
+      :data-bkc-control="unstyled ? undefined : 'prev'"
+      :aria-label="!unstyled || slots.prev ? texts.prev : undefined"
       :aria-disabled="isBlocked(-1) ? 'true' : undefined"
       @click="step(-1)"
     >
-      <slot name="prev">{{ texts.prev }}</slot>
+      <slot v-if="unstyled" name="prev">{{ texts.prev }}</slot>
+      <ControlIcon v-else control="prev" />
     </button>
     <button
       v-blokkli-clickable
       type="button"
       data-part="next"
-      :aria-label="slots.next ? texts.next : undefined"
+      :data-bkc-control="unstyled ? undefined : 'next'"
+      :aria-label="!unstyled || slots.next ? texts.next : undefined"
       :aria-disabled="isBlocked(1) ? 'true' : undefined"
       @click="step(1)"
     >
-      <slot name="next">{{ texts.next }}</slot>
+      <slot v-if="unstyled" name="next">{{ texts.next }}</slot>
+      <ControlIcon v-else control="next" />
     </button>
     <div data-part="dots">
       <button
@@ -48,6 +52,7 @@
         v-blokkli-clickable
         type="button"
         data-part="dot"
+        :data-bkc-control="unstyled || item.slots.trigger ? undefined : 'dot'"
         :data-state="stateOf(index)"
         :aria-current="index === current ? 'true' : undefined"
         :aria-label="item.slots.trigger ? undefined : String(item.props.label)"
@@ -73,7 +78,8 @@ import {
 import { INJECT_IS_EDITING } from '#blokkli/helpers/injections'
 import type { CompositionComponentItem } from '../../../../types'
 import ItemSlot from '../../../../components/ItemSlot'
-import { useMechanicTexts } from '../../../../mechanics/texts'
+import ControlIcon from '../../../../mechanics/ControlIcon'
+import { useMechanicTexts } from '../../../../mechanics/useMechanicTexts'
 
 // A carousel. On the page, a scroll-snap track: the scroll sets the index,
 // and previous, next and the dots only scroll it. While editing, a pager: the
@@ -84,9 +90,11 @@ import { useMechanicTexts } from '../../../../mechanics/texts'
 const props = withDefaults(
   defineProps<{
     loop?: boolean
+    /** The buttons and dots are the agent's: no site look, the slots show. */
+    unstyled?: boolean
     items?: CompositionComponentItem[]
   }>(),
-  { loop: false, items: () => [] },
+  { loop: false, unstyled: false, items: () => [] },
 )
 
 const slots = useSlots()

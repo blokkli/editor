@@ -239,8 +239,10 @@ mechanics.
 - **`<Slides>` with `<Slide label>…</Slide>`**: one slide at a time, follows a
   scroll-snap track. Root: a `<div>`; the track (`data-part="track"`), a `<div>`
   per slide (its class), previous/next (`data-part="prev"`, `"next"`), one dot
-  per slide (`data-part="dot"`). Props: `autoplay` (a time per slide), `loop`.
-  `data-state` on slides and dots; `--index` and `--count` on the root.
+  per slide (`data-part="dot"`). Props: `loop`, `unstyled`. `data-state` on
+  slides and dots; `--index` and `--count` on the root. The buttons and plain
+  dots are the site's (its look, its icons): place them, don't restyle them;
+  `unstyled` makes them yours, with `#prev`/`#next` for icons.
 - **`<Choice default>` with `<Option value label>…</Option>`**: one option at a
   time, as a radio group (a filter by one category, an image switcher). Like
   `<Tabs>`: root `<div>`, triggers, a `<div>` per option, the inactive ones
@@ -248,8 +250,9 @@ mechanics.
 - **`<Dialog label>…</Dialog>`**: a modal dialog (a lightbox, a video, a "read
   more"). Root: a `<div>` with the trigger (`data-part="trigger"`) and the
   dialog. Opens only on a click on the trigger; Esc, a close button of ours
-  (`data-part="close"`) and a click on the backdrop close it. Style the dialog
-  (`data-part="dialog"`, a `<dialog>`) and its `::backdrop`.
+  (`data-part="close"`) and a click on the backdrop close it. The close button
+  and the backdrop are the site's (`unstyled` makes them yours); style the
+  dialog's box (`data-part="dialog"`, a `<dialog>`), restrained.
 - **`<Popover label>…</Popover>`**: a tooltip or a small menu next to its
   trigger. Root: a `<span>` with the trigger (`data-part="trigger"`) and the
   popover (`data-part="popover"`).
@@ -263,6 +266,9 @@ mechanics.
 - **`<Range label min max step value>`**: a slider. Root: a `<div>` with the
   content, then the input (`data-part="input"`); its value as `--value` (0–1) on
   the root.
+- **`<Compare label value unstyled>`** with `#before` and `#after`: before and
+  after. Root: a `<div>` (`data-part="compare"`) with both pictures stacked,
+  captions between its tags, and the site's handle; a press or a drag moves it.
 - **`<CountTo to from duration>`**: a number that counts up from `from`
   (default 0) when it comes into view, in `duration` (default `1.5s`). Root: a
   `<span>`, so it can stand inside a `<p>` or a heading. Only the number, in the

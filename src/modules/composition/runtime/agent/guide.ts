@@ -295,14 +295,24 @@ function describeParagraphs(
 
 const COMPONENTS_TEXT = `## Components
 
-Components bring behaviour, keyboard handling and ARIA, but no look: the
-mechanics give out their state as \`data-*\` attributes and custom properties,
-and your CSS does the rest. Their props take literal values; a time is a CSS
+Components bring behaviour, keyboard handling and ARIA, and the look is yours
+(but for the site's controls, below): the mechanics give out their state as
+\`data-*\` attributes and custom properties, and your CSS does the rest. Their props take literal values; a time is a CSS
 time (\`duration="2s"\`, \`"800ms"\`), and a boolean prop is written bare. The
 class you give a component goes on its root element, named with each one below.
 The other elements it renders carry \`data-part\`, so you can select them:
 \`.programme [data-part='trigger']\`. Their first state is rendered on the
 server.`
+
+/** The site's controls: the mechanics with an `unstyled` prop. */
+function siteControlsText(tags: string[]): string {
+  return `**The site's controls look the same in every composition:** the site
+styles the controls of ${tags.map((tag) => code(`<${tag}>`)).join(', ')} (each one
+below says which). Place and order them (their position, the gap between them, a
+grid for them), but don't give them colours, sizes or shapes. Only when the brief asks for a control unlike the site's, write the
+mechanic \`unstyled\`: then all of its controls are yours to style, and its icon
+slots show.`
+}
 
 const TRIGGER_TEXT = `Where a trigger needs more than text (an image, an icon), a named slot replaces
 \`label\`: \`<template #trigger>…</template>\`, inside the component or the
@@ -369,7 +379,7 @@ function describeComponent(
   for (const [name, slot] of Object.entries(component.slots ?? {})) {
     if (name === 'default') continue
     facts.push(
-      `${code(`<template #${name}>`)}${slot.replaces ? ` instead of ${code(slot.replaces)}` : ''}${slot.content === 'trigger' ? ": a trigger's content" : ''}.`,
+      `${code(`<template #${name}>`)}${slot.replaces ? ` instead of ${code(slot.replaces)}` : ''}${slot.content === 'trigger' ? ": a trigger's content" : ''}${slot.requires ? `, only with ${code(slot.requires)}` : ''}.`,
     )
   }
   facts.push(
@@ -399,6 +409,10 @@ function describeComponents(
     ),
   )
   if (hasTriggers) sections.push(TRIGGER_TEXT)
+  const withControls = all
+    .filter((component) => component.props.unstyled?.type === 'boolean')
+    .map((component) => component.tag)
+  if (withControls.length) sections.push(siteControlsText(withControls))
   for (const component of all.filter((c) => !c.parent && !c.inside)) {
     const items = all
       .filter((c) => c.inside === component.tag)

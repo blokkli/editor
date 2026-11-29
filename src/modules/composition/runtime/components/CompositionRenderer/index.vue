@@ -43,6 +43,8 @@ import { readCompiled } from '../../shared/convert'
 import { checkCss, checkTree, writeCss } from '../../shared/check'
 import type { CheckContext } from '../../shared/check'
 import { moduleCss } from '../../shared/styles'
+import { controlCss } from '../../shared/controls'
+import { useCompositionAdapter } from '../../composables/useCompositionAdapter'
 import CompositionNodes from '../CompositionNodes'
 
 // Only while editing: it brings the editor's icon and texts.
@@ -71,6 +73,8 @@ const CHECK_CONTEXT: CheckContext = {
 }
 
 const root = useTemplateRef('root')
+/** The look of the site's controls: the project's, or blökkli's. */
+const controlStyles = controlCss(useCompositionAdapter().styles)
 const entity = inject(INJECT_ENTITY_CONTEXT, null)
 const isEditing = inject(INJECT_IS_EDITING, false)
 const isPreview = inject(INJECT_IS_PREVIEW, null)
@@ -225,11 +229,18 @@ const nonce = import.meta.client
   ? document.querySelector<HTMLElement>('[nonce]')?.nonce || undefined
   : undefined
 
-// One element per scope: copies of a composition share their CSS.
+// One element per scope: copies of a composition share their CSS. Their
+// order doesn't matter: the module's rules and the controls' look set other
+// properties, and the composition's selectors outweigh both.
 useHead({
   style: computed(() => {
     const styles: { key: string; textContent: string; nonce?: string }[] = [
       { key: 'bkc', textContent: MODULE_CSS, ...(nonce ? { nonce } : {}) },
+      {
+        key: 'bkc-controls',
+        textContent: controlStyles,
+        ...(nonce ? { nonce } : {}),
+      },
     ]
     if (rendered.value?.css) {
       styles.push({

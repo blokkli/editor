@@ -113,6 +113,11 @@ export type CompositionComponentSlot = {
   content: 'flow' | 'trigger'
   /** A prop the slot replaces: either the prop or the slot, not both. */
   replaces?: string
+  /**
+   * A boolean prop the slot needs (`unstyled`): without it, the slot is left
+   * out (`#prev` shows only on a mechanic whose controls aren't the site's).
+   */
+  requires?: string
 }
 
 /**
@@ -186,4 +191,19 @@ export function defineCompositionTokens(
   tokens: CompositionTokens,
 ): CompositionTokens {
   return tokens
+}
+
+/**
+ * The project's icons (`blokkli/composition/icons.ts`): the names `<Icon>`
+ * and the controls take. The server's compiler loads it too: import only what
+ * Nitro resolves (a list, a JSON file, a module's runtime export).
+ */
+export type CompositionIcons<N extends string = string> = {
+  names: readonly N[]
+}
+
+export function defineCompositionIcons<const N extends string>(
+  icons: CompositionIcons<N>,
+): CompositionIcons<N> {
+  return icons
 }

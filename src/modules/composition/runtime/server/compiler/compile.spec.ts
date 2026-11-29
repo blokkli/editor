@@ -16,6 +16,7 @@ import Steps from '../../blokkli/composition/components/Steps/definition'
 import Step from '../../blokkli/composition/components/Step/definition'
 import Pointer from '../../blokkli/composition/components/Pointer/definition'
 import Range from '../../blokkli/composition/components/Range/definition'
+import Compare from '../../blokkli/composition/components/Compare/definition'
 
 const context: CompilerContext = {
   paragraphs: {
@@ -45,6 +46,7 @@ const context: CompilerContext = {
     Step,
     Pointer,
     Range,
+    Compare,
   },
   breakpoints: ['sm', 'md', 'lg'],
   tokens: {
@@ -102,8 +104,14 @@ function compiled(source: string): CompiledComposition {
   return result.compiled
 }
 
-function errorsOf(source: string) {
-  const result = compile(source)
+function errorsOf(
+  source: string,
+  components: CompilerContext['components'] = {},
+) {
+  const result = compileComposition(source, {
+    ...context,
+    components: { ...context.components, ...components },
+  })
   return result.success ? [] : result.errors
 }
 
@@ -147,9 +155,6 @@ describe('refusals', () => {
     ['<a href="javascript:alert(1)">x</a>', 'only for anchors', 1],
     ['<a href="#ok" target="_blank">x</a>', 'no target', 1],
     ['<div onclick="x()" />', 'doesn\'t take "onclick"', 1],
-    ['<div id="bk-toolbar" />', 'taken by the site', 1],
-    ['<div id="nuxt-root" />', 'taken by the site', 1],
-    ['<div id="v-0" />', 'taken by the site', 1],
     ['<div id="a" /><p id="a" />', 'used twice', 1],
     ['<div class="md:w-1/2" />', 'class name', 1],
     ['<ParagraphImage media="1" />', 'needs a key', 1],
@@ -165,14 +170,8 @@ describe('refusals', () => {
       1,
     ],
     ['<ParagraphImage key="a" :image-style="{ ratio: 3 }" />', 'ratio', 1],
-    [
-      '<ParagraphImage key="a" :image-style="{ width: { xl: \'50%\' } }" />',
-      'breakpoints are',
-      1,
-    ],
     ['<ParagraphVideo key="a" />', "isn't a paragraph type", 1],
     ['<Marquee />', "isn't a component", 1],
-    ['<Icon name="nope" />', 'one of check', 1],
     ['<Icon />', 'needs name', 1],
     ['<Icon name="check">x</Icon>', 'takes nothing between its tags', 1],
     ['<Tab value="a" label="A" />', 'only goes directly inside <Tabs>', 1],
@@ -523,6 +522,136 @@ describe('scoping and renaming', () => {
     expect(result.css[0]).toMatchObject({
       selector: `[data-bkc="${s}"] .card-${s}:has(.note-${s}):not(.card-wide)`,
     })
+  })
+})
+
+describe("the site's controls", () => {
+  const messages = (source: string) => {
+    const result = compile(source)
+    return {
+      errors: result.success ? [] : result.errors.map((e) => e.message),
+      warnings: result.warnings.map((w) => w.message),
+    }
+  }
+
+  it("leaves out an icon slot without unstyled: the site's controls show the site's icon", () => {
+    const { errors, warnings } = messages(
+      '<Slides>\n<template #prev><Icon name="arrow-right" /></template>\n<Slide label="A">a</Slide>\n</Slides>',
+    )
+    expect(errors).toEqual([])
+    expect(warnings.join('\n')).toContain(
+      '<template #prev> only shows with unstyled',
+    )
+  })
+
+  it('shows it with unstyled', () => {
+    const { errors, warnings } = messages(
+      '<Slides unstyled>\n<template #prev><Icon name="arrow-right" /></template>\n<Slide label="A">a</Slide>\n</Slides>',
+    )
+    expect(errors).toEqual([])
+    expect(warnings).toEqual([])
+  })
+
+  it('refuses a paragraph in a slot that would never show', () => {
+    const { errors } = messages(
+      '<Dialog label="Open">\n<template #close><ParagraphImage key="x" media="1" /></template>\nText\n</Dialog>',
+    )
+    expect(errors.join('\n')).toContain('a paragraph in it would never show')
+  })
+
+  it('compiles a before and after', () => {
+    const { errors } = messages(
+      '<Compare class="seefeld" label="Then and now" value="30">\n<template #before><ParagraphImage key="a" media="1" /></template>\n<template #after><ParagraphImage key="b" media="2" /></template>\n<p>Then</p>\n</Compare>',
+    )
+    expect(errors).toEqual([])
+  })
+
+  it.each([
+    ['<Compare><template #before>a</template></Compare>', 'needs label'],
+    ['<Compare label="x" value="120" />', 'between 0 and 100'],
+  ])('refuses %s', (source, message) => {
+    expect(messages(source).errors.join('\n')).toContain(message)
+  })
+})
+
+describe('drift: stored as written, left out by the renderer', () => {
+  // What a project may remove while compositions still use it: a warning, so
+  // that an edit elsewhere still compiles.
+  function drift(source: string) {
+    const result = compile(source)
+    expect(result.success ? [] : result.errors).toEqual([])
+    return { result, warnings: result.warnings.map((w) => w.message) }
+  }
+
+  it.each([
+    ['<div id="bk-toolbar" />'],
+    ['<div id="nuxt-root" />'],
+    ['<div id="v-0" />'],
+  ])('keeps a reserved id %s, with a warning', (source) => {
+    const { result, warnings } = drift(source)
+    expect(warnings.join('\n')).toContain(
+      "taken by the site or the editor, so it's left out",
+    )
+    expect(
+      result.success && (result.compiled.tree[0] as { id?: string }).id,
+    ).toBeTruthy()
+  })
+
+  it('keeps a width at a breakpoint the site has no more', () => {
+    const { warnings } = drift(
+      '<ParagraphImage key="a" media="1" :image-style="{ width: { base: \'100%\', xl: \'50%\' } }" />',
+    )
+    expect(warnings.join('\n')).toContain('no breakpoint "xl" (any more)')
+  })
+
+  it('keeps an icon the site has no more, which shows nothing', () => {
+    const { result, warnings } = drift('<Icon name="nope" />')
+    expect(warnings.join('\n')).toContain(
+      'the site has no "nope" (any more), so <Icon> shows nothing',
+    )
+    expect(
+      result.success && (result.compiled.tree[0] as { props: object }).props,
+    ).toEqual({ name: 'nope' })
+  })
+
+  it('leaves out a prop the component has no more', () => {
+    const { result, warnings } = drift('<CountTo to="3" speed="fast" />')
+    expect(warnings.join('\n')).toContain(
+      'has no prop "speed", so it\'s left out',
+    )
+    expect(
+      result.success && (result.compiled.tree[0] as { props: object }).props,
+    ).toEqual({ to: 3 })
+  })
+
+  it('names every unknown token of a value, also in a style attribute', () => {
+    const { warnings } = drift(
+      '<div style="margin: var(--space-huge) var(--space-tiny)" />',
+    )
+    expect(warnings.join('\n')).toContain('var(--space-huge)')
+    expect(warnings.join('\n')).toContain('var(--space-tiny)')
+  })
+
+  it("doesn't take the composition's own properties in a style for tokens", () => {
+    const { warnings } = drift(
+      '<div class="a" style="color: var(--color-accent)" />\n<style>\n.a { --color-accent: red }\n</style>',
+    )
+    expect(warnings.join('\n')).not.toContain('var(--color-accent)')
+  })
+
+  it("refuses an enum value where the renderer would drop the component's content", () => {
+    const errors = errorsOf('<Badge tone="loud"><p>Text</p></Badge>', {
+      Badge: {
+        props: {
+          tone: { type: 'enum', values: ['calm', 'warm'], required: true },
+        },
+        slots: { default: { content: 'flow' } },
+        root: 'span',
+      },
+    })
+    expect(errors.map((e) => e.message).join('\n')).toContain(
+      '<Badge> tone: one of calm, warm',
+    )
   })
 })
 

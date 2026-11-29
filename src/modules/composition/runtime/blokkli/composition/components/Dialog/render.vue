@@ -16,6 +16,7 @@
       ref="dialog"
       v-bind="editingAttrs"
       data-part="dialog"
+      :data-bkc-control="unstyled ? undefined : 'dialog'"
       :data-state="state"
       :aria-labelledby="triggerId"
       @close="onClose"
@@ -26,10 +27,12 @@
         v-blokkli-clickable
         type="button"
         data-part="close"
-        :aria-label="slots.close ? texts.close : undefined"
+        :data-bkc-control="unstyled ? undefined : 'close'"
+        :aria-label="!unstyled || slots.close ? texts.close : undefined"
         @click="close"
       >
-        <slot name="close">{{ texts.close }}</slot>
+        <slot v-if="unstyled" name="close">{{ texts.close }}</slot>
+        <ControlIcon v-else control="close" />
       </button>
       <slot />
     </dialog>
@@ -46,8 +49,9 @@ import {
   useTemplateRef,
 } from '#imports'
 import { INJECT_IS_EDITING } from '#blokkli/helpers/injections'
-import { useMechanicTexts } from '../../../../mechanics/texts'
+import { useMechanicTexts } from '../../../../mechanics/useMechanicTexts'
 import { EDITING_BOX_STYLE } from '../../../../mechanics/overlay'
+import ControlIcon from '../../../../mechanics/ControlIcon'
 
 // A modal dialog: a native <dialog>, opened with showModal() on a click on its
 // trigger, never on its own. It's in the top layer, out of the composition's
@@ -55,7 +59,11 @@ import { EDITING_BOX_STYLE } from '../../../../mechanics/overlay'
 // While editing, a modal would cover the editor: the dialog shows inline after
 // its trigger, which toggles it.
 
-defineProps<{ label?: string }>()
+defineProps<{
+  label?: string
+  /** The close button and the backdrop are the agent's: no site look. */
+  unstyled?: boolean
+}>()
 
 const slots = useSlots()
 const isEditing = inject(INJECT_IS_EDITING, false)

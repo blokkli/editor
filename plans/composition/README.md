@@ -1595,7 +1595,10 @@ X when Y is pressed" and animations, light and wild, should be possible.
     get stale rectangles; the site's gallery does the same with proxy mode.
   - **Showing the slide or panel of a block selected elsewhere** (the structure
     panel) is left for later. Proxy mode doesn't fit: a composition's slides and
-    panels are markup of one block, not the blocks of a field.
+    panels are markup of one block, not the blocks of a field. `<Compare>`'s
+    covered picture belongs here too (phase 5e): while editing it renders as on
+    the page, and the editor picks by a block's box, which a clip doesn't
+    change, so pointing can't reach the picture underneath.
 - **`<Steps>`, `<Pointer>`, `<Range>`** (the user, 2026-11-28, phase 5d):
   - **Steps serves a range of patterns, not one:** an image per step, one
     graphic that changes, a progress bar, the active text highlighted, a sticky
@@ -1630,6 +1633,37 @@ X when Y is pressed" and animations, light and wild, should be possible.
   - **A trigger takes only components with a phrasing root** (`<Icon>`,
     `<CountTo>`): before, only those with a trigger slot were refused there, and
     a `<Range>` would have put an `<input>` in a `<button>`.
+- **The site's controls** (the user, 2026-11-28, phase 5e): the agent styled
+  every mechanic's controls from scratch, so they looked different on every
+  page, and got a before/after handle almost right twice.
+  - **Which:** the controls a visitor learns once: Slides' previous, next and
+    plain dots, the Dialog's close button and its backdrop, Compare's handle.
+    Tab triggers, Choice's options, the overlays' triggers and boxes belong to
+    the section's design and stay the agent's (a lightbox wants no frame, a
+    "read more" a padded box). This changes "Still headless" for those controls:
+    the site gives their look, the agent places and orders them.
+  - **Their look:** blökkli's neutral one, or the project's CSS per mechanic,
+    written with its selectors in `:where()` (zero specificity, as the module's
+    rules, so the agent's selectors outweigh it). Not chosen: an `@layer` (its
+    order against the site's Tailwind layers depends on which stylesheet comes
+    first); colour ids of blökkli's colour options.
+  - **The opt-out:** `unstyled` per mechanic, for a control unlike the site's;
+    then all its controls and its icon slots are the agent's. No warning when
+    the agent restyles a control without it. Not chosen: per control; the icon
+    slots as a quiet icon-only opt-out.
+  - **The composition adapter:** a runtime adapter of the project's (the colours
+    approach: values it may read at runtime), for the icons' rendering, the
+    controls' icons, the mechanics' texts in other languages and the controls'
+    CSS. Build-time facts that the compiler and the guide share stay files
+    (`tokens.ts`, `site.md`, `icons.ts`); how things render is the adapter's.
+  - **A core `<Icon>`:** icons are used across components, so blökkli owns
+    `<Icon>`; the project gives the names (`icons.ts`) and their rendering (the
+    adapter).
+  - **`<Compare>`** for before and after, with the site's handle; `<Range>`
+    stays the raw slider.
+  - **Drift:** what the renderer can safely leave out is a warning, what can't
+    be stored is an error (an icon the site removed no longer blocks every edit
+    of a composition that names it).
 - **The parts: one component per item, the triggers rendered by the widget**
   (the user, 2026-11-24). `<Tabs>` with `<Tab label="Samstag">…</Tab>`,
   `<Dialog label="Open gallery">…</Dialog>`: the widget renders the list, the
@@ -1789,7 +1823,8 @@ the three "Mitmachen" cards as slides, the hero's figures counting up.
 | On or off, many at once                                                                              | `data-state` on each toggle                                           | filters by several categories (with `:has()`)                                                     |
 | Steps (the step at a line across the viewport, at any depth inside)                                  | `data-state` on the steps; `--index`, `--count` (phase 5d)            | scrollytelling: a sticky visual that changes with the text beside it, progress, a sticky contents |
 | Pointer                                                                                              | `--x`, `--y` (0–1 inside the element)                                 | spotlights, tilting cards, magnetic buttons, gradients that follow the cursor                     |
-| Range (a native `<input type="range">`, a scale of its own)                                          | `--value` (0–1)                                                       | before/after comparisons, reveals by dragging, a scale of years                                   |
+| Range (a native `<input type="range">`, a scale of its own)                                          | `--value` (0–1)                                                       | reveals by dragging, a scale of years                                                             |
+| Compare (before and after, the site's handle)                                                        | `--value` (0–1)                                                       | before/after comparisons                                                                          |
 | Count to                                                                                             | the number, formatted for the language; `--progress`                  | figures that count up ("850 Jahre")                                                               |
 | Countdown                                                                                            | the numbers; `--days`, `--hours`, …                                   | a countdown to the festival                                                                       |
 | Marquee                                                                                              | a copy of its content (hidden from screen readers, not while editing) | tickers, logo walls                                                                               |

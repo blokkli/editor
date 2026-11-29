@@ -1,6 +1,4 @@
-import { computed, inject } from '#imports'
-import type { ComputedRef } from 'vue'
-import { INJECT_PROVIDER_CONTEXT } from '#blokkli/helpers/injections'
+// No imports: the unit tests and the adapter's type use it.
 
 /** The texts the mechanics write themselves: names of their own controls. */
 export type MechanicTexts = {
@@ -14,7 +12,10 @@ export type MechanicTexts = {
   close: string
 }
 
-/** The built-in texts: a project changes them by replacing the mechanic. */
+/**
+ * The built-in texts. A project's composition adapter gives others, and texts
+ * in other languages (`texts`).
+ */
 const TEXTS: Record<string, MechanicTexts> = {
   en: {
     carousel: 'carousel',
@@ -46,11 +47,21 @@ const TEXTS: Record<string, MechanicTexts> = {
   },
 }
 
-/** In the page's language (`de` for `de-CH`), English without one we have. */
-export function useMechanicTexts(): ComputedRef<MechanicTexts> {
-  const provider = inject(INJECT_PROVIDER_CONTEXT, null)
-  return computed(() => {
-    const language = (provider?.value.language ?? '').split(/[-_]/)[0] ?? ''
-    return TEXTS[language.toLowerCase()] ?? TEXTS.en!
-  })
+/**
+ * The texts of a language (`de` for `de-CH`): the project's over the built-in
+ * ones, English where neither has the language.
+ */
+export function mergeTexts(
+  language: string,
+  project?: (language: string) => Partial<MechanicTexts>,
+): MechanicTexts {
+  const base = language.split(/[-_]/)[0]?.toLowerCase() ?? ''
+  const own = project?.(language) ?? {}
+  const result = { ...(TEXTS[base] ?? TEXTS.en!) }
+  for (const [key, value] of Object.entries(own)) {
+    if (typeof value === 'string' && value) {
+      result[key as keyof MechanicTexts] = value
+    }
+  }
+  return result
 }

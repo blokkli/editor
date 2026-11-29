@@ -11,8 +11,27 @@ const RENDER = 'render.vue'
 const GUIDE = 'guide.md'
 const TOKENS = 'tokens.ts'
 const SITE = 'site.md'
+const ICONS = 'icons.ts'
+const ADAPTER = 'adapter.ts'
 
-type FileKind = 'definition' | 'render' | 'guide' | 'tokens' | 'site'
+type FileKind =
+  | 'definition'
+  | 'render'
+  | 'guide'
+  | 'tokens'
+  | 'site'
+  | 'icons'
+  | 'adapter'
+
+/** The files of a whole directory, not of a component. */
+type DirectoryFileKind = 'tokens' | 'site' | 'icons' | 'adapter'
+
+const DIRECTORY_KINDS: DirectoryFileKind[] = [
+  'tokens',
+  'site',
+  'icons',
+  'adapter',
+]
 
 const KINDS: Record<string, FileKind> = {
   [DEFINITION]: 'definition',
@@ -20,6 +39,8 @@ const KINDS: Record<string, FileKind> = {
   [GUIDE]: 'guide',
   [TOKENS]: 'tokens',
   [SITE]: 'site',
+  [ICONS]: 'icons',
+  [ADAPTER]: 'adapter',
 }
 
 export type CollectedComponent = {
@@ -31,6 +52,8 @@ export type CollectedComponent = {
   renderPath: string | null
   /** The agent's text about it. */
   guide: string
+  /** One of blökkli's own, not the project's. */
+  isOwn: boolean
 }
 
 class CollectedCompositionFile extends CollectedFile {
@@ -85,6 +108,8 @@ export class CompositionCollector extends Collector<CollectedCompositionFile> {
           `components/*/${GUIDE}`,
           TOKENS,
           SITE,
+          ICONS,
+          ADAPTER,
         ],
         { followSymbolicLinks: false },
       )
@@ -117,7 +142,7 @@ export class CompositionCollector extends Collector<CollectedCompositionFile> {
   }
 
   /** The last directory's file of this kind: the project's come last. */
-  private findLast(kind: 'tokens' | 'site'): CollectedCompositionFile | null {
+  private findLast(kind: DirectoryFileKind): CollectedCompositionFile | null {
     let found: CollectedCompositionFile | null = null
     for (const dir of this.dirs) {
       for (const file of this.files.values()) {
@@ -131,6 +156,16 @@ export class CompositionCollector extends Collector<CollectedCompositionFile> {
 
   getTokensPath(): string | null {
     return this.findLast('tokens')?.filePath ?? null
+  }
+
+  /** The project's icons (`icons.ts`): their names, for `<Icon>`. */
+  getIconsPath(): string | null {
+    return this.findLast('icons')?.filePath ?? null
+  }
+
+  /** The project's runtime adapter (`adapter.ts`). */
+  getAdapterPath(): string | null {
+    return this.findLast('adapter')?.filePath ?? null
   }
 
   /**
@@ -147,7 +182,7 @@ export class CompositionCollector extends Collector<CollectedCompositionFile> {
       Partial<Record<FileKind, CollectedCompositionFile>>
     >()
     for (const file of this.files.values()) {
-      if (file.kind === 'tokens' || file.kind === 'site') continue
+      if ((DIRECTORY_KINDS as FileKind[]).includes(file.kind)) continue
       const entry = byDir.get(file.dir) ?? {}
       entry[file.kind] = file
       byDir.set(file.dir, entry)
@@ -162,14 +197,22 @@ export class CompositionCollector extends Collector<CollectedCompositionFile> {
       .sort(
         (a, b) => order(a.definition!.filePath) - order(b.definition!.filePath),
       )
+    const ownDir = this.dirs[0]
+    const hasIcons = !!this.getIconsPath()
     for (const { definition, render, guide } of entries) {
       const tag = definition!.tag!
+      const isOwn =
+        !!ownDir && definition!.filePath.startsWith(ownDir + path.sep)
+      // blökkli's <Icon> shows the project's icons: without them, there's
+      // none. A project's own <Icon> replaces it either way.
+      if (isOwn && tag === 'Icon' && !hasIcons) continue
       byTag.set(tag, {
         tag,
         importName: 'component_' + tag.replace(/[^a-z0-9]/gi, '_'),
         definitionPath: definition!.filePath,
         renderPath: render?.filePath ?? null,
         guide: guide?.fileContents.trim() ?? '',
+        isOwn,
       })
     }
     return [...byTag.values()].sort((a, b) => a.tag.localeCompare(b.tag))
