@@ -51,15 +51,16 @@ final class SeedCommands extends DrushCommands {
   #[CLI\Command(name: 'blokkli-playground:seed')]
   #[CLI\Option(name: 'source', description: 'The original language of the content (en, de or fr); the others are translations.')]
   #[CLI\Option(name: 'content', description: 'The content directory, if not sandbox/drupal/content.')]
+  #[CLI\Option(name: 'compositions', description: 'The compiled sources of the content\'s compositions/, as `blokkli composition compile --out` writes them (the bake does).')]
   #[CLI\Usage(name: 'drush blokkli-playground:seed --source=de', description: 'Seed the content with German as its original language.')]
-  public function seed(array $options = ['source' => 'en', 'content' => NULL]): void {
+  public function seed(array $options = ['source' => 'en', 'content' => NULL, 'compositions' => NULL]): void {
     $nodes = $this->entityTypeManager->getStorage('node')->getQuery()->accessCheck(FALSE)->count()->execute();
     if ($nodes) {
       throw new \RuntimeException('The site has content already: seed a freshly installed site.');
     }
     $directory = $options['content'] ?? dirname(\DRUPAL_ROOT) . '/content';
     try {
-      $counts = $this->seeder->seed($directory, (string) $options['source']);
+      $counts = $this->seeder->seed($directory, (string) $options['source'], $options['compositions'] ?? NULL);
     }
     catch (SeedException $e) {
       foreach ($e->messages as $message) {

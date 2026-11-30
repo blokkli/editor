@@ -72,14 +72,17 @@ jobs:
       - name: Prepare the module and the playground
         run: bun run dev:prepare
 
-      # The agent's secret, for its E2E tests in premium sandboxes. The others
-      # have local defaults. No key for DeepL, Rokka or a model: E2E sandboxes
-      # never use them. The Nuxt daemons serve the builds, without the rest of
+      # The auth secret, for the agent's E2E tests in premium sandboxes and the
+      # compositions' tokens, and a key pair that signs the compositions of
+      # this run (the bakes' seeded ones and the E2E tests'). The others have
+      # local defaults. No key for DeepL, Rokka or a model: E2E sandboxes never
+      # use them. The Nuxt daemons serve the builds, without the rest of
       # hosting (.ddev/nuxt-daemon.sh).
       - name: The web container's environment
         run: |
           {
             printf 'NUXT_BLOKKLI_AUTH_SECRET=%s\n' "$(openssl rand -hex 32)"
+            bun ./src/cli/index.ts composition keys
             echo SANDBOX_SERVE_BUILD=true
           } > .ddev/.env.web
 

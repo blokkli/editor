@@ -1,0 +1,124 @@
+import { setup, url } from '@nuxt/test-utils/e2e'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import { readFileSync } from 'node:fs'
+import type { Page } from 'playwright-core'
+import { runAgentTool } from '../../support/agent'
+import { selectBlock } from '../../support/blocks'
+import { recordHydrationMessages } from '../../support/hydration'
+import {
+  resetSandbox,
+  sandboxHost,
+  seedUuid,
+  workerSandbox,
+} from '../../support/sandbox'
+import { selectedUuids } from '../../support/selection'
+import { openSidebar } from '../../support/sidebar'
+import {
+  editorPath,
+  openAnonymousPage,
+  openEditor,
+} from '../../support/session'
+
+const PATH = '/en/seeded-composition'
+
+const SOURCE = readFileSync(
+  new URL('../../content/compositions/seeded.composition', import.meta.url),
+  'utf8',
+)
+
+const CHILDREN = {
+  picture: seedUuid('paragraph', 'seeded-picture'),
+  more: seedUuid('paragraph', 'seeded-more'),
+}
+
+/**
+ * A composition from the bake (content/nodes/seeded-composition.yml): its
+ * source is compiled and signed with the environment's key before the seed
+ * (.ddev/compile-compositions.sh), and its image and link are paragraphs of the
+ * content files.
+ *
+ * Page lifecycle: an anonymous page for the server's HTML, then one editor
+ * page for the other two tests, which the second one changes.
+ */
+describe('composition: seeded', async () => {
+  const sandbox = workerSandbox()
+  await setup({ host: sandboxHost(sandbox) })
+
+  beforeAll(() => {
+    resetSandbox(sandbox)
+  })
+
+  test('renders on the server, signed, with its paragraphs', async () => {
+    const page = await openAnonymousPage(sandbox, { public: true })
+    const messages = recordHydrationMessages(page)
+    const response = await page.goto(url(PATH), { waitUntil: 'hydration' })
+    expect(response?.status()).toBe(200)
+    const html = (await response?.text()) ?? ''
+
+    // Its rules come only with a verified signature.
+    const scope = /data-bkc="([^"]+)"/.exec(html)?.[1]
+    expect(scope).toBeTruthy()
+    expect(html).toMatch(
+      new RegExp(
+        `<style[^>]*>[^<]*\\[data-bkc="${scope}"\\] \\.title-${scope}\\b`,
+      ),
+    )
+    expect(html).toContain('A seeded composition')
+    expect(html).toContain('data-bkc-child="picture"')
+    expect(html).toContain('data-bkc-child="more"')
+    expect(html).toContain('More')
+
+    await expect
+      .poll(() => page.locator('[data-bkc-child="picture"] img').count())
+      .toBe(1)
+    expect(messages).toEqual([])
+    await page.close()
+  })
+
+  let page: Page
+
+  afterAll(async () => {
+    await page?.close()
+  })
+
+  test('in the editor, its image and link are blocks', async () => {
+    page = await openEditor(
+      sandbox,
+      'Anna Keller',
+      editorPath(PATH, 'seeded-composition'),
+    )
+    for (const [key, uuid] of Object.entries(CHILDREN)) {
+      const child = page.locator(`[data-bkc-child="${key}"]`)
+      await expect.poll(() => child.getAttribute('data-bk-uuid')).toBe(uuid)
+      expect(
+        await child.evaluate(
+          (el, uuid) =>
+            window.__BLOKKLI__!.app!.dom.registeredBlocks.value[uuid] === el,
+          uuid,
+        ),
+      ).toBe(true)
+      await selectBlock(page, uuid)
+      await expect.poll(() => selectedUuids(page)).toEqual([uuid])
+    }
+  })
+
+  test('a changed source keeps them', async () => {
+    await openSidebar(page, 'test-cases')
+    const result = await runAgentTool(page, 'update_composition', {
+      uuid: seedUuid('paragraph', 'seeded-composition'),
+      source: SOURCE.replace('A seeded composition', 'A changed composition'),
+    })
+    expect(result).toMatchObject({ success: true })
+
+    await expect
+      .poll(() => page.locator('[data-bkc] h2').textContent())
+      .toBe('A changed composition')
+    for (const [key, uuid] of Object.entries(CHILDREN)) {
+      expect(
+        await page
+          .locator(`[data-bkc-child="${key}"]`)
+          .getAttribute('data-bk-uuid'),
+      ).toBe(uuid)
+    }
+  })
+})

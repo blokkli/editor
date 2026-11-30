@@ -7,5 +7,15 @@ fragment menuLink on MenuLinkTreeElement {
     url {
       path
     }
+    # Its languages: a link isn't in the menu of a language it has no
+    # translation in (translatedMenu() in utils/menu.ts). The entity is loaded
+    # in its original language, so its langcode doesn't tell.
+    content {
+      ... on EntityTranslatable {
+        translations {
+          langcode
+        }
+      }
+    }
   }
 }

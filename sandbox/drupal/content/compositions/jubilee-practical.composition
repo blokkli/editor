@@ -1,0 +1,197 @@
+<template>
+  <section class="practical">
+    <h2 class="title">Praktisch</h2>
+
+    <div class="arrival">
+      <h3 class="subtitle">Anreise</h3>
+      <p class="arrival-intro">
+        Blockingen ist autofrei während des Festes. Mit dem
+        <Popover class="term" label="Festpass">
+          Das Festbändel für alle drei Tage, für 20 Franken an den Kassen beim
+          Bahnhof und am Hafen. Kinder bis 16 Jahre feiern gratis.
+        </Popover>
+        fahren Sie mit Zug und Schiff zum halben Preis.
+      </p>
+
+      <Choice class="ways" label="Anreise" default="train">
+        <Option value="train" label="Zug" class="way">
+          <p class="way-lead">Alle 15 Minuten ab Biel und ab Neuchâtel.</p>
+          <p>
+            Vom Bahnhof sind es fünf Minuten zu Fuss bis zum Dorfplatz. Am
+            Samstag fahren bis 1.30 Uhr Extrazüge.
+          </p>
+          <p class="way-link"><ParagraphLink key="timetable" class="link" /></p>
+        </Option>
+        <Option value="boat" label="Schiff" class="way">
+          <p class="way-lead">Stündlich vom anderen Ufer, direkt zum Fest.</p>
+          <p>
+            Das Kursschiff legt am Festhafen an. Am Samstagabend fährt nach dem
+            Feuerwerk ein Extraschiff.
+          </p>
+        </Option>
+        <Option value="bike" label="Velo" class="way">
+          <p class="way-lead">Gratis Veloparking beim Schulhaus Seefeld.</p>
+          <p>
+            Der Uferweg ist während des Festes für Velos gesperrt: Bitte nehmen
+            Sie die Seestrasse.
+          </p>
+        </Option>
+      </Choice>
+    </div>
+
+    <div class="faq">
+      <h3 class="subtitle">Gut zu wissen</h3>
+      <details class="item">
+        <summary class="question">
+          Gibt es einen Shuttle?<Icon name="chevron-down" class="chevron" />
+        </summary>
+        <p class="answer">
+          Ein Shuttlebus fährt alle zehn Minuten zwischen Bahnhof, Dorfplatz und
+          Strandbad, gratis mit dem Festpass.
+        </p>
+      </details>
+      <details class="item">
+        <summary class="question">
+          Ist das Fest barrierefrei?<Icon name="chevron-down" class="chevron" />
+        </summary>
+        <p class="answer">
+          Alle Festplätze sind stufenlos erreichbar. Beim Rathaus und beim
+          Festzelt gibt es rollstuhlgängige Toiletten.
+        </p>
+      </details>
+      <details class="item">
+        <summary class="question">
+          Wo kann ich übernachten?<Icon name="chevron-down" class="chevron" />
+        </summary>
+        <p class="answer">
+          Die Hotels sind früh ausgebucht. Der Campingplatz am See öffnet für
+          das Fest eine zusätzliche Wiese.
+        </p>
+      </details>
+    </div>
+  </section>
+</template>
+
+<style>
+.practical {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.title {
+  font-family: var(--font-serif);
+  font-size: var(--text-h2);
+  line-height: var(--text-h2--line-height);
+  font-weight: var(--text-h2--font-weight);
+}
+
+.subtitle {
+  font-size: var(--text-h3);
+  line-height: var(--text-h3--line-height);
+  font-weight: var(--text-h3--font-weight);
+}
+
+.arrival,
+.faq {
+  display: grid;
+  align-content: start;
+  gap: var(--space-sm);
+}
+
+.term [data-part='trigger'] {
+  font-weight: 700;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+  cursor: help;
+}
+.term [data-part='popover'] {
+  width: min(20rem, 80vw);
+  margin-top: var(--space-xs);
+  padding: var(--space-sm);
+  background: var(--color-ink);
+  color: var(--color-white);
+  font-size: var(--text-small);
+  line-height: var(--text-small--line-height);
+}
+
+.ways [data-part='list'] {
+  display: flex;
+  gap: var(--space-xs);
+}
+.ways [data-part='trigger'] {
+  padding: var(--space-xs) var(--space-sm);
+  border: 2px solid var(--color-line);
+  font-weight: 700;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+.ways [data-part='trigger']:hover {
+  border-color: var(--color-ink);
+}
+.ways [data-part='trigger'][data-state='active'] {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-white);
+}
+
+.way {
+  margin-top: var(--space-sm);
+  padding: var(--space-sm);
+  background: var(--color-surface);
+}
+.way > * + * {
+  margin-top: var(--space-xs);
+}
+.way-lead {
+  font-weight: 700;
+}
+
+.link {
+  color: var(--color-primary);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.item {
+  border-bottom: 1px solid var(--color-line);
+}
+
+.question {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-none);
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.question::-webkit-details-marker {
+  display: none;
+}
+
+.chevron {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-primary);
+  transition: rotate 0.2s;
+}
+.item[open] .chevron {
+  rotate: 180deg;
+}
+
+.answer {
+  padding-bottom: var(--space-sm);
+}
+
+@container (min-width: 64rem) {
+  .practical {
+    grid-template-columns: 1fr 1fr;
+    column-gap: var(--space-lg);
+  }
+  .title {
+    grid-column: 1 / -1;
+  }
+}
+</style>

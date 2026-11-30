@@ -1,0 +1,73 @@
+<template>
+  <section class="numbers">
+    <h2 class="title">Das Jubiläum in Zahlen</h2>
+    <ul class="figures">
+      <li class="figure">
+        <span class="value"><CountTo to="800" /></span>
+        <span class="label">Jahre seit der ersten Urkunde</span>
+      </li>
+      <li class="figure">
+        <span class="value"><CountTo to="3" duration="0.6s" /></span>
+        <span class="label">Festtage am See</span>
+      </li>
+      <li class="figure">
+        <span class="value"><CountTo to="120" /></span>
+        <span class="label">Programmpunkte</span>
+      </li>
+      <li class="figure">
+        <span class="value"><CountTo to="600" /></span>
+        <span class="label">Helferinnen und Helfer</span>
+      </li>
+    </ul>
+  </section>
+</template>
+
+<style>
+.numbers {
+  display: grid;
+  gap: var(--space-md);
+  padding: var(--space-lg) var(--space-md);
+  background: var(--color-primary-light);
+}
+
+.title {
+  font-family: var(--font-serif);
+  font-size: var(--text-h2);
+  line-height: var(--text-h2--line-height);
+  font-weight: var(--text-h2--font-weight);
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-md) var(--space-sm);
+}
+
+.figure {
+  display: grid;
+  align-content: start;
+  gap: var(--space-xs);
+  padding-top: var(--space-sm);
+  border-top: 3px solid var(--color-primary);
+}
+
+.value {
+  color: var(--color-primary-dark);
+  font-family: var(--font-serif);
+  font-size: calc(var(--text-h1) * 1.2);
+  line-height: 1;
+  font-weight: var(--text-h1--font-weight);
+  font-variant-numeric: tabular-nums;
+}
+
+.label {
+  font-size: var(--text-small);
+  line-height: var(--text-small--line-height);
+}
+
+@container (min-width: 48rem) {
+  .figures {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+</style>

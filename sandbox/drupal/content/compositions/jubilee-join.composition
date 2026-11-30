@@ -1,0 +1,280 @@
+<script setup>
+const card = { width: { base: '85%', md: '35%' }, ratio: '3/2' }
+</script>
+
+<template>
+  <section id="mitmachen" class="join">
+    <header class="head">
+      <h2 class="title">Mitmachen</h2>
+      <p class="intro">
+        Das Jubiläum ist ein Fest von allen für alle. Drei Wege, wie Sie dabei
+        sein können.
+      </p>
+    </header>
+
+    <Slides class="cards">
+      <Slide class="card" label="Helfen">
+        <ParagraphImage key="help-image" class="card-image" :image-style="card" />
+        <div class="card-body">
+          <h3 class="card-title">Helfen</h3>
+          <p>
+            Am Festzelt, beim Umzug oder am Strand: Für drei Tage braucht das
+            Fest rund 600 Helferinnen und Helfer.
+          </p>
+          <Dialog class="details" label="Was Helfen bedeutet">
+            <h3 class="dialog-title">Was Helfen bedeutet</h3>
+            <ul class="facts">
+              <li>Einsätze von vier Stunden, einzeln oder als Verein</li>
+              <li>Verpflegung und ein Jubiläums-T-Shirt für alle</li>
+              <li>Ab 16 Jahren, an der Bar ab 18</li>
+              <li>Anmeldung bis 30. Juni 2027</li>
+            </ul>
+            <p class="dialog-link">
+              <ParagraphLink key="help-mail" class="btn" />
+            </p>
+          </Dialog>
+        </div>
+      </Slide>
+
+      <Slide class="card" label="Im Umzug mitlaufen">
+        <ParagraphImage key="parade-image" class="card-image" :image-style="card" />
+        <div class="card-body">
+          <h3 class="card-title">Im Umzug mitlaufen</h3>
+          <p>
+            40 Bilder aus 800 Jahren: Vereine, Schulklassen und Familien zeigen,
+            wie Blockingen früher lebte. Eine Gruppe meldet sich über ihren
+            Verein an.
+          </p>
+          <p class="card-link"><ParagraphLink key="clubs" class="link" /></p>
+        </div>
+      </Slide>
+
+      <Slide class="card" label="Erinnerungen teilen">
+        <ParagraphImage key="memories-image" class="card-image" :image-style="card" />
+        <div class="card-body">
+          <h3 class="card-title">Erinnerungen teilen</h3>
+          <p>
+            Alte Fotos, Briefe, Geschichten: Die schönsten zeigt die Ausstellung
+            «Blockingen erzählt» im Rathaus.
+          </p>
+          <p class="card-link"><ParagraphLink key="memories-mail" class="link" /></p>
+        </div>
+      </Slide>
+    </Slides>
+
+    <Pointer class="banner">
+      <div class="banner-glow"></div>
+      <p class="banner-number">600</p>
+      <p class="banner-text">
+        Hände machen das Fest möglich. Sind Ihre dabei?
+      </p>
+      <ParagraphLink key="help-banner" class="btn btn-light" />
+    </Pointer>
+  </section>
+</template>
+
+<style>
+.join {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.head {
+  display: grid;
+  gap: var(--space-xs);
+  max-width: 48rem;
+}
+
+.title {
+  font-family: var(--font-serif);
+  font-size: var(--text-h2);
+  line-height: var(--text-h2--line-height);
+  font-weight: var(--text-h2--font-weight);
+}
+
+.cards {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.cards [data-part='slide'] {
+  width: 85%;
+}
+
+/* The controls share the row below the track. */
+.cards [data-part='prev'],
+.cards [data-part='next'],
+.cards [data-part='dots'] {
+  grid-area: 2 / 1;
+  align-self: center;
+}
+.cards [data-part='prev'] {
+  justify-self: start;
+}
+.cards [data-part='next'] {
+  justify-self: end;
+}
+.cards [data-part='dots'] {
+  justify-self: center;
+}
+
+.card {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  margin-right: var(--space-sm);
+  background: var(--color-surface);
+}
+
+.card-image {
+  aspect-ratio: 3 / 2;
+}
+
+.card-body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-xs);
+  padding: var(--space-sm);
+}
+
+.card-title {
+  font-size: var(--text-h3);
+  line-height: var(--text-h3--line-height);
+  font-weight: var(--text-h3--font-weight);
+}
+
+.link {
+  color: var(--color-primary);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.details [data-part='trigger'] {
+  color: var(--color-primary);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.details [data-part='dialog'] {
+  width: min(32rem, 90vw);
+  padding: var(--space-md);
+  background: var(--color-white);
+  box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.25);
+}
+.details [data-part='dialog'][data-state='open'] {
+  display: grid;
+  gap: var(--space-sm);
+}
+.details [data-part='close'] {
+  position: absolute;
+  top: var(--space-xs);
+  right: var(--space-xs);
+}
+
+.dialog-title {
+  padding-right: var(--space-lg);
+  font-family: var(--font-serif);
+  font-size: var(--text-h2);
+  line-height: var(--text-h2--line-height);
+  font-weight: var(--text-h2--font-weight);
+}
+
+.facts {
+  display: grid;
+  gap: var(--space-xs);
+}
+.facts li {
+  padding-left: var(--space-sm);
+  border-left: 3px solid var(--color-primary);
+}
+
+.btn {
+  display: inline-block;
+  padding: var(--space-xs) var(--space-md);
+  background: var(--color-primary);
+  color: var(--color-white);
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 0.2s;
+}
+.btn:hover {
+  background: var(--color-primary-dark);
+}
+
+.banner {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: var(--space-sm);
+  padding: var(--space-lg) var(--space-md);
+  overflow: hidden;
+  background: var(--color-ink);
+  color: var(--color-white);
+  --focus-color: var(--color-white);
+}
+
+.banner-glow {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.4s;
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .banner:hover .banner-glow {
+    opacity: 1;
+    background: radial-gradient(
+      circle at calc(var(--x) * 100%) calc(var(--y) * 100%),
+      color-mix(in srgb, var(--color-primary) 55%, transparent),
+      transparent 45%
+    );
+  }
+}
+
+.banner-number {
+  position: relative;
+  font-family: var(--font-serif);
+  font-size: calc(var(--text-h1) * 1.6);
+  line-height: 1;
+  font-weight: var(--text-h1--font-weight);
+}
+
+.banner-text {
+  position: relative;
+  max-width: 30rem;
+  font-family: var(--font-serif);
+  font-size: var(--text-lead);
+  line-height: var(--text-lead--line-height);
+}
+
+.btn-light {
+  position: relative;
+  background: var(--color-white);
+  color: var(--color-ink);
+}
+.btn-light:hover {
+  background: var(--color-primary-light);
+}
+
+@container (min-width: 48rem) {
+  /* Still one per view, with the next one peeking: the dots follow it. */
+  .cards [data-part='slide'] {
+    width: 70%;
+  }
+  .card {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto;
+  }
+  .card-body {
+    align-content: center;
+    padding: var(--space-md);
+  }
+  .banner {
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: var(--space-md);
+  }
+}
+</style>

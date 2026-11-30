@@ -1,0 +1,201 @@
+<script setup>
+const picture = { width: { base: '100%', md: '50%' }, ratio: '4/3' }
+</script>
+
+<template>
+  <section class="chronicle">
+    <h2 class="title">800 Jahre in sechs Momenten</h2>
+
+    <Steps class="steps" offset="0.6">
+      <div class="visual">
+        <div class="pics">
+          <div class="pic" style="--i: 0">
+            <ParagraphImage key="year-1227" class="pic-image" :image-style="picture" />
+          </div>
+          <div class="pic" style="--i: 1">
+            <ParagraphImage key="year-1476" class="pic-image" :image-style="picture" />
+          </div>
+          <div class="pic" style="--i: 2">
+            <ParagraphImage key="year-1652" class="pic-image" :image-style="picture" />
+          </div>
+          <div class="pic" style="--i: 3">
+            <ParagraphImage key="year-1864" class="pic-image" :image-style="picture" />
+          </div>
+          <div class="pic" style="--i: 4">
+            <ParagraphImage key="year-1911" class="pic-image" :image-style="picture" />
+          </div>
+          <div class="pic" style="--i: 5">
+            <ParagraphImage key="year-2027" class="pic-image" :image-style="picture" />
+          </div>
+        </div>
+        <div class="progress"></div>
+      </div>
+
+      <ol class="moments">
+        <li>
+          <Step class="moment">
+            <p class="year">1227</p>
+            <h3 class="moment-title">Ein Dorf am See</h3>
+            <p>
+              Eine Urkunde nennt «Bloquingen» zum ersten Mal: ein Fischerdorf mit
+              einer Kapelle und einer Fähre über den See.
+            </p>
+          </Step>
+        </li>
+        <li>
+          <Step class="moment">
+            <p class="year">1476</p>
+            <h3 class="moment-title">Das Marktrecht</h3>
+            <p>
+              Weinbauern vom Hang und Fischer vom See verkaufen ihre Waren auf
+              dem Dorfplatz, Händler aus beiden Sprachgebieten kommen dazu.
+            </p>
+          </Step>
+        </li>
+        <li>
+          <Step class="moment">
+            <p class="year">1652</p>
+            <h3 class="moment-title">Das Rathaus am See</h3>
+            <p>
+              Das Rathaus erhält seine heutige Gestalt. Bis heute tagt hier der
+              Gemeinderat.
+            </p>
+          </Step>
+        </li>
+        <li>
+          <Step class="moment">
+            <p class="year">1864</p>
+            <h3 class="moment-title">Die Eisenbahn kommt</h3>
+            <p>
+              Mit dem Bahnhof kommt die Industrie. In wenigen Jahrzehnten wächst
+              Blockingen von 2000 auf über 5000 Einwohnerinnen und Einwohner.
+            </p>
+          </Step>
+        </li>
+        <li>
+          <Step class="moment">
+            <p class="year">1911</p>
+            <h3 class="moment-title">Das Strandbad öffnet</h3>
+            <p>
+              Wo früher die Boote lagen, baden nun die Familien. Das Strandbad ist
+              bis heute der beliebteste Ort im Sommer.
+            </p>
+          </Step>
+        </li>
+        <li>
+          <Step class="moment">
+            <p class="year">2027</p>
+            <h3 class="moment-title">800 Jahre</h3>
+            <p>
+              Rund 15 000 Menschen leben heute in Blockingen, auf Deutsch und auf
+              Französisch. Im August feiern sie gemeinsam.
+            </p>
+          </Step>
+        </li>
+      </ol>
+    </Steps>
+  </section>
+</template>
+
+<style>
+.chronicle {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.title {
+  font-family: var(--font-serif);
+  font-size: var(--text-h2);
+  line-height: var(--text-h2--line-height);
+  font-weight: var(--text-h2--font-weight);
+}
+
+.steps {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.visual {
+  position: sticky;
+  top: var(--space-sm);
+  z-index: 1;
+  align-self: start;
+  display: grid;
+  gap: var(--space-xs);
+  padding-bottom: var(--space-xs);
+  background: var(--color-white);
+}
+
+.pics {
+  display: grid;
+  aspect-ratio: 4 / 3;
+  max-height: 40vh;
+  overflow: hidden;
+}
+
+.pic {
+  grid-area: 1 / 1;
+  min-height: 0;
+  opacity: calc(
+    1 - min(1, max(var(--index) - var(--i), var(--i) - var(--index)))
+  );
+  transition: opacity 0.5s;
+}
+
+.pic-image {
+  height: 100%;
+}
+
+.progress {
+  height: 4px;
+  background: linear-gradient(var(--color-primary), var(--color-primary))
+    no-repeat left / calc((var(--index) + 1) / var(--count) * 100%) 100%,
+    var(--color-line);
+  transition: background-size 0.4s;
+}
+
+.moments {
+  display: grid;
+  gap: 40vh;
+  padding-bottom: 20vh;
+}
+
+.moment {
+  display: grid;
+  gap: var(--space-xs);
+  transition: opacity 0.3s;
+}
+.moment[data-state='inactive'] {
+  opacity: 0.35;
+}
+
+.year {
+  color: var(--color-primary);
+  font-family: var(--font-serif);
+  font-size: var(--text-h1);
+  line-height: 1;
+  font-weight: var(--text-h1--font-weight);
+}
+
+.moment-title {
+  font-size: var(--text-h3);
+  line-height: var(--text-h3--line-height);
+  font-weight: var(--text-h3--font-weight);
+}
+
+@container (min-width: 48rem) {
+  .steps {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-lg);
+  }
+  .visual {
+    top: 15vh;
+  }
+  .pics {
+    max-height: none;
+  }
+  .moments {
+    padding: 20vh var(--space-none);
+  }
+}
+</style>

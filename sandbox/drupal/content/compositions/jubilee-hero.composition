@@ -1,0 +1,245 @@
+<script setup>
+const large = {
+  width: { base: '100%', md: '66%' },
+  ratio: '4/3',
+  priority: true,
+}
+const small = { width: { base: '50%', md: '33%' }, ratio: '1/1' }
+</script>
+
+<template>
+  <div class="hero">
+    <div class="copy">
+      <p class="eyebrow">Jubiläum 1227–2027</p>
+      <h1 class="title">800 Jahre Blockingen</h1>
+      <p class="lead">
+        1227 erscheint «Bloquingen» zum ersten Mal in einer Urkunde: ein
+        Fischerdorf mit einer Kapelle und einer Fähre über den See. Vom 27. bis
+        29. August 2027 feiert der Ort sein Jubiläum – mit Festumzug, Seefest,
+        Konzerten und offenen Türen.
+      </p>
+      <div class="actions">
+        <a class="btn btn-solid" href="#programm">Zum Programm</a>
+        <a class="btn btn-outline" href="#mitmachen">Mitmachen</a>
+      </div>
+    </div>
+
+    <div class="mosaic">
+      <ParagraphImage
+        key="old-town"
+        class="photo photo-large"
+        :image-style="large"
+      />
+      <div class="tile tile-countdown">
+        <p class="tile-label">Bis zur Eröffnung</p>
+        <Countdown class="countdown" to="2027-08-27T18:00" smallest="minutes">
+          <template #ended>Das Fest läuft!</template>
+        </Countdown>
+        <p class="tile-note">Freitag, 27. August, 18 Uhr, Dorfplatz</p>
+      </div>
+      <ParagraphImage key="regatta" class="photo" :image-style="small" />
+      <ParagraphImage key="band" class="photo photo-band" :image-style="small" />
+      <div class="tile tile-years">
+        <p class="years-number">800</p>
+        <p class="years-label">Jahre am See</p>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style>
+.hero {
+  display: grid;
+  gap: var(--space-lg);
+}
+
+.copy {
+  display: grid;
+  gap: var(--space-sm);
+  justify-items: start;
+  max-width: 48rem;
+}
+
+.eyebrow {
+  color: var(--color-primary);
+  font-size: var(--text-label);
+  line-height: var(--text-label--line-height);
+  font-weight: var(--text-label--font-weight);
+  letter-spacing: var(--text-label--letter-spacing);
+  text-transform: uppercase;
+}
+
+.title {
+  font-family: var(--font-serif);
+  font-size: calc(var(--text-h1) * 1.25);
+  line-height: var(--text-h1--line-height);
+  font-weight: var(--text-h1--font-weight);
+  letter-spacing: var(--text-h1--letter-spacing);
+  text-wrap: balance;
+}
+
+.lead {
+  font-family: var(--font-serif);
+  font-size: var(--text-lead);
+  line-height: var(--text-lead--line-height);
+  color: var(--color-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-top: var(--space-xs);
+}
+
+.btn {
+  padding: var(--space-xs) var(--space-md);
+  border: 2px solid var(--color-ink);
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 0.2s, color 0.2s;
+}
+.btn-solid {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-white);
+}
+.btn-solid:hover {
+  border-color: var(--color-primary-dark);
+  background: var(--color-primary-dark);
+}
+.btn-outline:hover {
+  background: var(--color-ink);
+  color: var(--color-white);
+}
+
+.mosaic {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-xs);
+}
+
+.photo {
+  aspect-ratio: 1;
+}
+.photo-large {
+  grid-column: 1 / -1;
+  aspect-ratio: 4 / 3;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  padding: var(--space-sm);
+}
+
+.tile-countdown {
+  grid-column: 1 / -1;
+  background: var(--color-ink);
+  color: var(--color-white);
+}
+
+.tile-label,
+.tile-note {
+  font-size: var(--text-small);
+  line-height: var(--text-small--line-height);
+}
+.tile-label {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: var(--text-label--letter-spacing);
+}
+
+.countdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+.countdown [data-part='days'],
+.countdown [data-part='hours'],
+.countdown [data-part='minutes'] {
+  display: grid;
+}
+.countdown [data-part='number'] {
+  font-family: var(--font-serif);
+  font-size: var(--text-h1);
+  line-height: 1;
+  font-weight: var(--text-h1--font-weight);
+}
+.countdown [data-part='unit'] {
+  font-size: var(--text-small);
+  line-height: var(--text-small--line-height);
+}
+.countdown[data-state='ended'] {
+  font-family: var(--font-serif);
+  font-size: var(--text-h2);
+  line-height: var(--text-h2--line-height);
+}
+
+.tile-years {
+  grid-column: 1 / -1;
+  background: var(--color-primary);
+  color: var(--color-white);
+}
+.years-number {
+  font-family: var(--font-serif);
+  font-size: calc(var(--text-h1) * 1.6);
+  line-height: 1;
+  font-weight: var(--text-h1--font-weight);
+}
+.years-label {
+  font-size: var(--text-small);
+  line-height: var(--text-small--line-height);
+}
+
+@container (min-width: 48rem) {
+  .mosaic {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .photo-large {
+    grid-column: 1 / span 2;
+    grid-row: 1 / span 2;
+    aspect-ratio: auto;
+  }
+  .tile-countdown {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .tile-years {
+    grid-column: 1 / span 2;
+    grid-row: 3;
+    flex-direction: row;
+    justify-content: start;
+    align-items: end;
+    gap: var(--space-sm);
+  }
+  /* The row's height: an image without one shows at its own ratio. */
+  .photo-band {
+    grid-column: 3;
+    grid-row: 3;
+    aspect-ratio: auto;
+    height: 11rem;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 1rem;
+  }
+}
+.copy > * {
+  animation: rise 0.6s ease-out both;
+}
+.copy > :nth-child(2) {
+  animation-delay: 0.1s;
+}
+.copy > :nth-child(3) {
+  animation-delay: 0.2s;
+}
+.copy > :nth-child(4) {
+  animation-delay: 0.3s;
+}
+</style>

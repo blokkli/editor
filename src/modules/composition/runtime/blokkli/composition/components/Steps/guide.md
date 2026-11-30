@@ -13,8 +13,8 @@ inside it.
   ```vue
   <Steps class="chronik">
     <div class="pics">
-      <div class="pic" style="--i: 0"><ParagraphImage key="1850" /></div>
-      <div class="pic" style="--i: 1"><ParagraphImage key="1912" /></div>
+      <div class="pic" style="--i: 0"><ParagraphImage key="year-1850" /></div>
+      <div class="pic" style="--i: 1"><ParagraphImage key="year-1912" /></div>
     </div>
     <ol class="moments">
       <li><Step class="moment"><h3>1850</h3><p>…</p></Step></li>

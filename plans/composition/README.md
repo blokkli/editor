@@ -471,17 +471,21 @@ guide the model tests checked, and their briefs: `model-test/`.
       the compiler on the render path, a request from the SPA and the editor); a
       batch command for admins (every composition through the adapter, written
       back in every revision, outside edit states); compiling again one by one.
-  - **Seeded content is signed by a script before the seed** (the user,
-    2026-11-23, second review, finding 4). Every developer, CI and the hosted
-    instance has its own key (`.env.web`), so the YAML in
-    `sandbox/drupal/content` holds sources. A bun script in `ddev bake` (and
-    `bake-e2e`) compiles them and signs them with the environment's key, then
-    hands them to `blokkli-playground:seed`; no Nuxt daemon needed, a source
-    that doesn't compile fails the bake. Later perhaps part of the feature: a
-    command the module ships, so a deploy hook can sign sources the same way.
-    Not chosen: the seeder posting each source to the compile route with a token
-    it mints (needs the daemon); a committed key pair for the sandbox (its
-    private key public, the YAML's sources and outputs drifting apart).
+  - **Seeded content is signed before the seed** (the user, 2026-11-23, second
+    review, finding 4). Every developer, CI and the hosted instance has its own
+    key (`.env.web`), so the content holds sources (`content/compositions/`).
+    `ddev bake` (and `bake-e2e`) compiles them and signs them with the
+    environment's key, then hands them to `blokkli-playground:seed`; a source
+    that doesn't compile fails the bake. Not chosen: a committed key pair for
+    the sandbox (its private key public, the sources and outputs drifting
+    apart).
+    - **Through the running app, with blökkli's CLI** (the user, 2026-11-29,
+      phase 6a): `blokkli composition compile` posts each source to the compile
+      route with a token it mints, so the bake needs the frontend's daemon (the
+      hosted deploy starts its new build on a port of its own for the bakes).
+      Replaces "no Nuxt daemon needed": a project's `icons.ts` may import
+      virtual Nitro modules (the sandbox's reads the sprite's names), which only
+      the app has, and no project should copy its icon names.
   - **The signature's format:** Node signs EC keys in DER by default, WebCrypto
     verifies the raw form (r‖s, IEEE P1363): the route signs with
     `dsaEncoding: 'ieee-p1363'` (review finding 9).

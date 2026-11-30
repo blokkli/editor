@@ -1,0 +1,141 @@
+# The jubilee "800 Jahre Blockingen", 27 to 29 August 2027: a page of
+# compositions, one per section, with every mechanic but Range. Their sources
+# are in compositions/jubilee-*.composition; the bake signs them, and their
+# images and links are the paragraphs here, by the key of their tag
+# (bkCompositionKey).
+#
+# German only: a composition's texts are in its source, the same in every
+# language. The header is off, so the hero has the h1. Once 27 August 2027 has
+# passed, the countdown's date fails the bake: move the jubilee then.
+key: jubilee
+type: editorial
+source: de
+title: 800 Jahre Blockingen
+field_lead: Vom 27. bis 29. August 2027 feiert Blockingen sein Jubiläum.
+field_host_options:
+  - { key: header, value: none }
+field_paragraphs:
+  - type: composition
+    key: jubilee-hero
+    composition: jubilee-hero
+    field_paragraphs:
+      - type: image
+        key: jubilee-hero-old-town
+        options: { bkCompositionKey: old-town }
+        field_media: { media: old-town }
+      - type: image
+        key: jubilee-hero-regatta
+        options: { bkCompositionKey: regatta }
+        field_media: { media: regatta }
+      - type: image
+        key: jubilee-hero-band
+        options: { bkCompositionKey: band }
+        field_media: { media: band-concert }
+
+  - type: composition
+    key: jubilee-numbers
+    composition: jubilee-numbers
+
+  - type: composition
+    key: jubilee-then-now
+    composition: jubilee-then-now
+    field_paragraphs:
+      - type: image
+        key: jubilee-then
+        options: { bkCompositionKey: then }
+        field_media: { media: lakeshore-1900 }
+      - type: image
+        key: jubilee-now
+        options: { bkCompositionKey: now }
+        field_media: { media: town-from-lake }
+
+  - type: composition
+    key: jubilee-programme
+    composition: jubilee-programme
+    field_paragraphs:
+      - type: link
+        key: jubilee-programme-pool
+        options: { bkCompositionKey: pool }
+        field_link: { node: lakeside-pool }
+        field_title: Strandbad
+      - type: link
+        key: jubilee-programme-events
+        options: { bkCompositionKey: events }
+        field_link: { node: events }
+        field_title: Alle Veranstaltungen in Blockingen
+
+  - type: composition
+    key: jubilee-chronicle
+    composition: jubilee-chronicle
+    field_paragraphs:
+      - type: image
+        key: jubilee-chronicle-1227
+        options: { bkCompositionKey: year-1227 }
+        field_media: { media: jetty-view }
+      - type: image
+        key: jubilee-chronicle-1476
+        options: { bkCompositionKey: year-1476 }
+        field_media: { media: market }
+      - type: image
+        key: jubilee-chronicle-1652
+        options: { bkCompositionKey: year-1652 }
+        field_media: { media: town-hall }
+      - type: image
+        key: jubilee-chronicle-1864
+        options: { bkCompositionKey: year-1864 }
+        field_media: { media: station-opening }
+      - type: image
+        key: jubilee-chronicle-1911
+        options: { bkCompositionKey: year-1911 }
+        field_media: { media: pool-opening }
+      - type: image
+        key: jubilee-chronicle-2027
+        options: { bkCompositionKey: year-2027 }
+        field_media: { media: village-square }
+
+  - type: composition
+    key: jubilee-join
+    composition: jubilee-join
+    field_paragraphs:
+      - type: image
+        key: jubilee-join-help-image
+        options: { bkCompositionKey: help-image }
+        field_media: { media: welcome-evening }
+      - type: link
+        key: jubilee-join-help-mail
+        options: { bkCompositionKey: help-mail }
+        field_link: 'mailto:fest@blockingen.ch'
+        field_title: Als Helferin oder Helfer melden
+      - type: image
+        key: jubilee-join-parade-image
+        options: { bkCompositionKey: parade-image }
+        field_media: { media: games-afternoon }
+      - type: link
+        key: jubilee-join-clubs
+        options: { bkCompositionKey: clubs }
+        field_link: { node: clubs }
+        field_title: Vereine in Blockingen
+      - type: image
+        key: jubilee-join-memories-image
+        options: { bkCompositionKey: memories-image }
+        field_media: { media: older-residents }
+      - type: link
+        key: jubilee-join-memories-mail
+        options: { bkCompositionKey: memories-mail }
+        field_link: 'mailto:erinnerungen@blockingen.ch'
+        field_title: Erinnerungen einsenden
+      - type: link
+        key: jubilee-join-help-banner
+        options: { bkCompositionKey: help-banner }
+        field_link: 'mailto:fest@blockingen.ch'
+        field_title: Jetzt melden
+
+  - type: composition
+    key: jubilee-practical
+    composition: jubilee-practical
+    field_paragraphs:
+      - type: link
+        key: jubilee-practical-timetable
+        options: { bkCompositionKey: timetable }
+        field_link: 'https://www.sbb.ch'
+        field_title: Fahrplan auf sbb.ch

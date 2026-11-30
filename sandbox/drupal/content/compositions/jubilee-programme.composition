@@ -1,0 +1,243 @@
+<template>
+  <section id="programm" class="programme">
+    <header class="head">
+      <h2 class="title">Programm</h2>
+      <p class="intro">
+        Drei Tage, drei Schwerpunkte: Eröffnung im Dorf, Seefest am Ufer und
+        offene Türen in Vereinen, Werkstätten und im Rathaus.
+      </p>
+    </header>
+
+    <Tabs default="fri" class="days">
+      <Tab value="fri" class="day">
+        <template #trigger>
+          <span class="date">Fr 27.</span><span class="motto">Eröffnung</span>
+        </template>
+        <h3 class="day-head">
+          <span class="date">Freitag, 27. August</span
+          ><span class="motto">Eröffnung</span>
+        </h3>
+        <ul class="events">
+          <li class="event">
+            <span class="time">18.00</span>
+            <span class="what">Eröffnung mit dem Gemeinderat</span>
+            <span class="where">Dorfplatz</span>
+          </li>
+          <li class="event">
+            <span class="time">19.30</span>
+            <span class="what">Jubiläumskonzert der Musikgesellschaft</span>
+            <span class="where">Festzelt am See</span>
+          </li>
+          <li class="event">
+            <span class="time">21.30</span>
+            <span class="what">Lichterweg durch die Altstadt</span>
+            <span class="where">Start beim Rathaus</span>
+          </li>
+        </ul>
+      </Tab>
+
+      <Tab value="sat" class="day">
+        <template #trigger>
+          <span class="date">Sa 28.</span><span class="motto">Seefest</span>
+        </template>
+        <h3 class="day-head">
+          <span class="date">Samstag, 28. August</span
+          ><span class="motto">Seefest</span>
+        </h3>
+        <ul class="events">
+          <li class="event">
+            <span class="time">10.00</span>
+            <span class="what">Festumzug: 800 Jahre in 40 Bildern</span>
+            <span class="where">Bahnhof bis Seepromenade</span>
+          </li>
+          <li class="event">
+            <span class="time">13.00</span>
+            <span class="what">Regatta der Ruder- und Segelclubs</span>
+            <span class="where">Hafen</span>
+          </li>
+          <li class="event">
+            <span class="time">15.00</span>
+            <span class="what">Seeüberquerung zum Mitschwimmen</span>
+            <span class="where"
+              ><ParagraphLink key="pool" class="inline-link"
+            /></span>
+          </li>
+          <li class="event">
+            <span class="time">22.00</span>
+            <span class="what">Feuerwerk über dem See</span>
+            <span class="where">Uferpromenade</span>
+          </li>
+        </ul>
+      </Tab>
+
+      <Tab value="sun" class="day">
+        <template #trigger>
+          <span class="date">So 29.</span
+          ><span class="motto">Offene Türen</span>
+        </template>
+        <h3 class="day-head">
+          <span class="date">Sonntag, 29. August</span
+          ><span class="motto">Offene Türen</span>
+        </h3>
+        <ul class="events">
+          <li class="event">
+            <span class="time">10.00</span>
+            <span class="what">Zweisprachiger Festgottesdienst</span>
+            <span class="where">Kirche</span>
+          </li>
+          <li class="event">
+            <span class="time">11.00</span>
+            <span class="what">Offene Türen in Vereinen und Werkstätten</span>
+            <span class="where">Ganzer Ort</span>
+          </li>
+          <li class="event">
+            <span class="time">14.00</span>
+            <span class="what">Führung: 800 Jahre in 80 Minuten</span>
+            <span class="where">Treffpunkt Rathaus</span>
+          </li>
+        </ul>
+      </Tab>
+    </Tabs>
+
+    <p class="more">
+      <ParagraphLink key="events" class="more-link" />
+    </p>
+  </section>
+</template>
+
+<style>
+.programme {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.head {
+  display: grid;
+  gap: var(--space-xs);
+  max-width: 48rem;
+}
+
+.title {
+  font-family: var(--font-serif);
+  font-size: var(--text-h2);
+  line-height: var(--text-h2--line-height);
+  font-weight: var(--text-h2--font-weight);
+}
+
+.days {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.days [data-part='list'] {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-bottom: 2px solid var(--color-line);
+}
+
+.days [data-part='trigger'] {
+  display: grid;
+  justify-items: start;
+  padding: var(--space-xs);
+  border-bottom: 4px solid transparent;
+  margin-bottom: -2px;
+  text-align: start;
+  transition: border-color 0.2s;
+}
+.days [data-part='trigger'][data-state='active'] {
+  border-color: var(--color-primary);
+}
+.days [data-part='trigger']:hover {
+  border-color: var(--color-line);
+}
+.days [data-part='trigger'][data-state='active']:hover {
+  border-color: var(--color-primary-dark);
+}
+
+.date {
+  font-weight: 700;
+}
+.motto {
+  color: var(--color-muted);
+  font-size: var(--text-small);
+  line-height: var(--text-small--line-height);
+}
+
+.day-head {
+  display: none;
+}
+
+.events {
+  display: grid;
+}
+
+.event {
+  display: grid;
+  grid-template-columns: 4rem 1fr;
+  gap: var(--space-none) var(--space-sm);
+  padding: var(--space-sm) var(--space-none);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.time {
+  grid-row: span 2;
+  color: var(--color-primary);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.what {
+  font-weight: 600;
+}
+
+.where {
+  color: var(--color-muted);
+  font-size: var(--text-small);
+  line-height: var(--text-small--line-height);
+}
+
+.inline-link {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.more-link {
+  font-weight: 700;
+  color: var(--color-primary);
+  text-decoration: none;
+}
+.more-link::after {
+  content: "";
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
+  margin-left: 0.4em;
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  rotate: 45deg;
+  translate: 0 -0.1em;
+  transition: translate 0.2s;
+}
+.more-link:hover::after {
+  translate: 0.2em -0.1em;
+}
+
+@container (min-width: 48rem) {
+  .days {
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--space-md);
+  }
+  .days [data-part='list'] {
+    display: none;
+  }
+  .days [data-part='panel'] {
+    display: block;
+  }
+  .day-head {
+    display: grid;
+    padding-bottom: var(--space-xs);
+    border-bottom: 4px solid var(--color-primary);
+  }
+}
+</style>

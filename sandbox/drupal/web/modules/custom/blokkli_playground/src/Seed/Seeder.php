@@ -68,7 +68,15 @@ final class Seeder {
     'frontend_route',
     'invalid',
     'deleted',
+    'composition',
   ];
+
+  /**
+   * The option of a composition's paragraph: its tag's key in the source.
+   *
+   * CHILD_KEY_OPTION in src/modules/composition/runtime/shared/markup.ts.
+   */
+  private const COMPOSITION_KEY_OPTION = 'bkCompositionKey';
 
   /**
    * How the files refer to other entities, e.g. `{ node: town-hall }`.
@@ -141,6 +149,16 @@ final class Seeder {
    */
   private array $frontendRoutes = [];
 
+  /**
+   * The bake's compiled compositions by name, or NULL without them.
+   */
+  private ?array $compositions = NULL;
+
+  /**
+   * The compositions the paragraphs use: [name => TRUE].
+   */
+  private array $usedCompositions = [];
+
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly EntityFieldManagerInterface $entityFieldManager,
@@ -162,18 +180,29 @@ final class Seeder {
   /**
    * Seeds the content of a directory with the given original language.
    *
+   * @param string $directory
+   *   The content directory.
+   * @param string $source
+   *   The original language.
+   * @param string|null $compositions
+   *   The compiled sources of compositions/, as the bake writes them
+   *   (`blokkli composition compile --out`).
+   *
    * @return int[]
    *   The number of created entities by entity type.
    *
    * @throws \Drupal\blokkli_playground\Seed\SeedException
    */
-  public function seed(string $directory, string $source): array {
+  public function seed(string $directory, string $source, ?string $compositions = NULL): array {
     $this->directory = rtrim($directory, '/');
     $this->source = $source;
     $this->languages = array_keys($this->languageManager->getLanguages());
     $this->timezone = new \DateTimeZone($this->configFactory->get('system.date')->get('timezone.default') ?: 'UTC');
     if (!in_array($source, $this->languages, TRUE)) {
       throw new SeedException(["The source language '$source' isn't a language of the site (" . implode(', ', $this->languages) . ').']);
+    }
+    if ($compositions !== NULL) {
+      $this->compositions = $this->readCompositions($compositions);
     }
     // The admin comes from the installation.
     $this->keys['user']['admin'] = TRUE;
@@ -197,6 +226,9 @@ final class Seeder {
       if (!isset($this->keys[$ref->entityType][$ref->key])) {
         $this->error("$path: there's no $ref->entityType '$ref->key'");
       }
+    }
+    foreach (array_keys(array_diff_key($this->compositions ?? [], $this->usedCompositions)) as $name) {
+      $this->error("compositions/$name.composition: no paragraph uses it (composition: $name)");
     }
     $this->reserveNodeIds($items['node']);
     $items['node'] = $this->sortNodes($items['node']);
@@ -467,6 +499,14 @@ final class Seeder {
         $options = $this->options($bundle, $data['options'], $source, $this->at($path, 'options'));
       }
     }
+    if (array_key_exists('composition', $data)) {
+      if ($entityType !== 'paragraph') {
+        $this->error("$path: only paragraphs have a composition");
+      }
+      else {
+        $options = $this->composition($bundle, $data['composition'], $options, $paragraphs, $path);
+      }
+    }
 
     return new Item(
       entityType: $entityType,
@@ -664,6 +704,123 @@ final class Seeder {
         is_bool($value) => $value ? '1' : '0',
         default => (string) $value,
       };
+    }
+    return $options;
+  }
+
+  /**
+   * Reads the bake's compiled compositions: { name: { value, children } }.
+   */
+  private function readCompositions(string $file): array {
+    $json = is_file($file) ? file_get_contents($file) : FALSE;
+    if ($json === FALSE) {
+      $this->error("--compositions: can't read $file");
+      return [];
+    }
+    try {
+      $data = json_decode($json, TRUE, 512, JSON_THROW_ON_ERROR);
+    }
+    catch (\JsonException $e) {
+      $this->error("--compositions: $file isn't JSON: " . $e->getMessage());
+      return [];
+    }
+    if (!is_array($data) || ($data && array_is_list($data))) {
+      $this->error("--compositions: $file isn't what `blokkli composition compile --out` writes");
+      return [];
+    }
+    return $data;
+  }
+
+  /**
+   * Gives a composition its signed value, and checks its paragraphs.
+   *
+   * The value comes from the bake's compiled sources. The source only places
+   * the paragraphs, by key; their fields are in the files. Each tag the
+   * source places needs one of the composition's paragraphs, with its key in
+   * the option bkCompositionKey and the tag's paragraph type.
+   *
+   * @param string $bundle
+   *   The paragraph type.
+   * @param mixed $name
+   *   The source's name: compositions/<name>.composition.
+   * @param array $options
+   *   The paragraph's options, converted.
+   * @param array $paragraphs
+   *   The paragraph's own paragraphs by field, as items.
+   * @param string $path
+   *   Where it is, for messages.
+   *
+   * @return array
+   *   The options, with the signed value.
+   */
+  private function composition(string $bundle, mixed $name, array $options, array $paragraphs, string $path): array {
+    $at = $this->at($path, 'composition');
+    if (!is_string($name) || $name === '') {
+      $this->error("$at: expected the name of a source in compositions/");
+      return $options;
+    }
+    if ($this->compositions === NULL) {
+      $this->error("$at: the sources in compositions/ are compiled by the bake (blokkli-playground:seed --compositions=<file>)");
+      return $options;
+    }
+    $entry = $this->compositions[$name] ?? NULL;
+    if (!is_array($entry) || !is_array($entry['value'] ?? NULL) || !is_array($entry['children'] ?? NULL)) {
+      $this->error("$at: there's no compiled source '$name' (compositions/$name.composition)");
+      return $options;
+    }
+    $this->usedCompositions[$name] = TRUE;
+    $option = NULL;
+    foreach ($this->optionsSchema->getOptionsForBundle($bundle) as $optionName => $definition) {
+      if (is_array($definition) && ($definition['dataType'] ?? NULL) === 'composition') {
+        $option = (string) $optionName;
+        break;
+      }
+    }
+    if ($option === NULL) {
+      $this->error("$at: the paragraph type '$bundle' has no composition option");
+      return $options;
+    }
+    if (array_key_exists($option, $options)) {
+      $this->error("$at: the option '$option' is the source's, not one of the options");
+      return $options;
+    }
+    // The string the editor stores. The signature covers `compiled`, which
+    // decoding and encoding keep as it is.
+    $options[$option] = json_encode($entry['value'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+
+    $placed = [];
+    foreach ($paragraphs as $items) {
+      foreach ($items as $item) {
+        $key = $item->options[self::COMPOSITION_KEY_OPTION] ?? NULL;
+        if ($key === NULL) {
+          $this->error("$item->path: a composition's paragraph needs the option " . self::COMPOSITION_KEY_OPTION . ', the key of its tag in the source');
+        }
+        elseif (isset($placed[$key])) {
+          $this->error("$item->path: another paragraph has the key '$key'");
+        }
+        else {
+          $placed[$key] = $item;
+        }
+      }
+    }
+    foreach ($entry['children'] as $child) {
+      $key = is_array($child) ? (string) ($child['key'] ?? '') : '';
+      $type = is_array($child) ? (string) ($child['bundle'] ?? '') : '';
+      if (is_array($child) && (!empty($child['fields']) || isset($child['text']))) {
+        $this->error("compositions/$name.composition: '$key' has fields in the source: write them in the files, on its paragraph");
+      }
+      $item = $placed[$key] ?? NULL;
+      if (!$item) {
+        $this->error("$path: the source places '$key', a paragraph of type '$type' with " . self::COMPOSITION_KEY_OPTION . ": $key");
+        continue;
+      }
+      if ($item->bundle !== $type) {
+        $this->error("$item->path: the source places '$key' as a paragraph of type '$type'");
+      }
+      unset($placed[$key]);
+    }
+    foreach ($placed as $key => $item) {
+      $this->error("$item->path: compositions/$name.composition places no '$key'");
     }
     return $options;
   }

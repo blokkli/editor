@@ -1,0 +1,21 @@
+# A composition from the bake, at /en/seeded-composition
+# (features/composition/seeded). Its source is
+# compositions/seeded.composition; the bake signs it with the environment's
+# key, and its image and link are paragraphs here.
+key: seeded-composition
+type: editorial
+title: Seeded composition
+field_paragraphs:
+  - type: composition
+    key: seeded-composition
+    composition: seeded
+    field_paragraphs:
+      - type: image
+        key: seeded-picture
+        options: { bkCompositionKey: picture }
+        field_media: { media: lake }
+      - type: link
+        key: seeded-more
+        options: { bkCompositionKey: more }
+        field_link: { node: blank }
+        field_title: More

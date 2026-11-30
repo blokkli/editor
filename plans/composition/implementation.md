@@ -726,39 +726,57 @@ without a loaded Nuxt either. A Plan agent reviewed the plan.
 
 ### 6b. Keys, the seeded page
 
-- **Keys:**
-  - `bun run composition:keys`, then
-    `ddev dotenv set .ddev/.env.web --nuxt-blokkli-composition-private-key=… --nuxt-public-blokkli-composition-public-keys=…`,
-    then `ddev restart`;
-  - the list of secrets in `.ddev/config.yaml`;
-  - E2E sandboxes sign with the environment's key too: ci.yml makes a pair for
-    the E2E run, and the composition E2E test (phase 4) no longer skips itself
-    on GitHub.
-- **CSP:** `style-src-attr 'unsafe-inline'` in `nuxt.config.ts` (done in phase
-  3). The XSS validator stays off for the compile route.
-- **Tokens** (`blokkli/composition/tokens.ts`): the names, a description per
-  token, the text sizes' `properties` and the layout (done in phases 2 and 4).
-- **The guide's site part:** `blokkli/composition/site.md` (done in phase 4).
-- **Components for compositions:** the image (phase 3) and the link (phase 4);
-  `Title/Composition.vue` and `Text/Composition.vue` are gone (phase 3).
-- **Drupal:** `field_paragraphs` allows `image` and `link`, and
-  `update_composition` stores the signed value as an opaque string (done in
-  phase 4).
-- **The editorial page:** the option "Header" has "None" (done in phase 4).
-- **Seeded content:**
-  - the YAML in `sandbox/drupal/content` holds sources;
-  - a bun script compiles and signs them with the environment's key before
-    `blokkli-playground:seed`, in `ddev bake` and `bake-e2e`;
-  - a source that doesn't compile fails the bake ("Seeded content is signed by a
-    script before the seed");
-  - the page "850 Jahre Blockingen", with its header set to "None", is seeded
-    with the model tests' four compositions and the mockup's other five
-    sections.
-- **Done when:**
-  - `ddev bake` seeds the page;
-  - it renders on the server with its styles and no CSP violation;
-  - in the editor, its images and links are placed blocks;
-  - the agent creates a composition there.
+Done on 2026-11-30. Decided with the user that day, then planned (a Plan agent
+reviewed the plan):
+
+- **Sources** are `.composition` files in `content/compositions/`. A composition
+  paragraph names one (`composition: <name>`, a reserved key of the seed) and
+  lists the paragraphs it places, each with its key in `bkCompositionKey` and
+  its fields in the YAML: the source only places them, a field there is an
+  error.
+- **The bakes compile first** (`.ddev/compile-compositions.sh`):
+  `bun run blokkli composition compile --strict` through the frontend's compile
+  route, into a temp file for `blokkli-playground:seed --compositions`. Before
+  the database goes, so a failing source (warnings included) changes nothing.
+  The seed checks each source's placed paragraphs against the YAML's (missing,
+  extra, the wrong type, a duplicate key, fields in the source), and refuses a
+  compiled source that no paragraph uses. Signed values are never committed:
+  each environment signs with its own key.
+- **The hosted deploy** starts its new frontend build on 127.0.0.1:3002 for the
+  bakes (`--compile-url`): the running one is the previous release, whose
+  compiler may not know what the content uses. It refuses to run without the
+  auth secret and the key pair.
+- **CI** makes a key pair per run, in `.ddev/.env.web`; the composition E2E
+  (phase 4) no longer skips itself on GitHub.
+- **The page** "800 Jahre Blockingen" (`nodes/jubilee.yml`, `/de/800-jahre`), 27
+  to 29 August 2027 (the history's first mention is now 1227). Seven
+  compositions written by hand, with every mechanic but Range: the hero with a
+  countdown, the figures (CountTo), then and now (Compare), the programme (Tabs,
+  columns on wide screens), the chronicle (Steps), joining in (Slides, Dialog,
+  Pointer), and the practical part (Choice for the way there, a Popover,
+  `<details>`). Choice isn't a filter of the programme, as first said: a choice
+  that repeats content in several panels isn't one (its guide). Its header is
+  "None". German only, since a composition's texts are the same in every
+  language: the node and its menu link have `source: de` and German values. Once
+  27 August 2027 has passed, the countdown's `future` check fails the strict
+  bake: move the date then.
+- **The menu in other languages:** Drupal shows a link in every language, with
+  its original title. The frontend leaves out a main menu link without a
+  translation in the page's language (`translatedMenu()`, `useInitData()`), from
+  the link entity's translations; `blokkli_playground` lets everyone view the
+  main menu's link entities, which only "administer menu" could.
+- **E2E:** a fixture (`test/e2e-drupal/content/compositions/seeded`, the page
+  "Seeded composition") and `features/composition/seeded.test.ts`: it renders on
+  the server, signed, with its placed paragraphs, its image and link are blocks,
+  and a changed source keeps them. The template's fingerprint covers the
+  compiler, the sandbox's composition config and the public keys.
+- **Found on the way:** the Steps and Compare guides' examples had keys that
+  start with a digit, which the compiler refuses.
+- **Left open:** every page rendered on the server with a `useId()` component in
+  its content (the front page's search field, the mechanics) has hydration
+  mismatches: the server's ids start `v-0-1`, the client's `v-0-3` (two more
+  async boundaries at the root on the client). Not the compositions'; the hosted
+  sandboxes render in the browser only.
 
 ## Not in this plan
 

@@ -14,7 +14,7 @@ describe('readEnvFile', () => {
   ]
 
   afterEach(() => {
-    for (const key of keys) delete process.env[key]
+    for (const key of keys) Reflect.deleteProperty(process.env, key)
   })
 
   it('reads .env lines as process.loadEnvFile does, and keeps what is set', () => {

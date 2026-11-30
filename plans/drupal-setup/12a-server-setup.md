@@ -80,8 +80,19 @@ ddev dotenv set .ddev/.env.web \
   --drupal-hash-salt="$(openssl rand -hex 32)" \
   --nuxt-sandbox-login-secret="$(openssl rand -hex 32)" \
   --nuxt-admin-password="<password for /admin>" \
-  --nuxt-blokkli-agent-auth-secret="$(openssl rand -hex 32)"
+  --nuxt-blokkli-auth-secret="$(openssl rand -hex 32)"
 ```
+
+The key pair that signs compositions (the bakes' seeded ones too), once the
+project runs and `bun install` has run in it. It's appended without showing the
+private key, then the container needs a restart:
+
+```bash
+ddev exec -d /var/www/html bun run --silent composition:keys | tr -d '\r' >> .ddev/.env.web
+ddev restart
+```
+
+`ddev deploy` refuses to run without the auth secret and the pair.
 
 Optional: `--nuxt-blokkli-agent-api-key` (a key of its own, with a spend limit),
 `--deepl-auth-key`, the Turnstile keys.

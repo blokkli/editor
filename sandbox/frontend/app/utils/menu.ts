@@ -3,6 +3,27 @@ import type { MenuLinkFragment } from '#graphql-operations'
 export type MenuTree = MenuLinkFragment & { subtree?: MenuTree[] }
 
 /**
+ * The links that have a translation in the language. Drupal shows a link in
+ * every language, with its original title in those it has none in: a page in
+ * one language (the jubilee's, in German) would be in every language's menu.
+ * A link without its entity (a static link) stays.
+ */
+export function translatedMenu(tree: MenuTree[], language: string): MenuTree[] {
+  return tree.flatMap((element) => {
+    const translations = element.link.content?.translations
+    if (translations && !translations.some((t) => t?.langcode === language)) {
+      return []
+    }
+    return [
+      {
+        ...element,
+        subtree: element.subtree && translatedMenu(element.subtree, language),
+      },
+    ]
+  })
+}
+
+/**
  * The children of the menu link with the given path, e.g. the sub-pages of an
  * editorial page.
  */

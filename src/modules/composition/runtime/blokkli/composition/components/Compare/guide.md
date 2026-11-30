@@ -10,7 +10,7 @@ is where the handle starts.
 
 ```vue
 <Compare class="seefeld" label="Seefeld around 1900 and today">
-  <template #before><ParagraphImage key="1900" media="22" /></template>
+  <template #before><ParagraphImage key="then" media="22" /></template>
   <template #after><ParagraphImage key="today" media="1" /></template>
   <p class="tag tag-then">Around 1900</p>
   <p class="tag tag-now">Today</p>

@@ -46,19 +46,31 @@ bun run dev          # http://localhost:3000
    '.nuxt/tsconfig.app.json'") and the compiled editor CSS
    `src/runtime/editor/css/output.css` (without it: "ENOENT … output.css"). Both
    are gitignored.
-5. `ddev bake` installs the site from `sandbox/drupal/config/sync`, with the
+5. The secrets the bake needs, on the host: the auth secret, which Drupal and
+   Nuxt share (the agent's and the compositions' tokens), and a key pair that
+   signs compositions. The second command appends the pair to the file without
+   showing the private key.
+
+   ```bash
+   ddev dotenv set .ddev/.env.web --nuxt-blokkli-auth-secret="$(openssl rand -hex 32)"
+   ddev exec -d /var/www/html bun run --silent composition:keys | tr -d '\r' >> .ddev/.env.web
+   ddev restart
+   ```
+
+6. `ddev bake` installs the site from `sandbox/drupal/config/sync`, with the
    German and French interface translations from drupal.org, and seeds the
-   content of `sandbox/drupal/content`. It takes about 20 seconds. The first
-   install logs "Couldn't write .htaccess file" for `public://` once, which is
-   harmless.
-6. `ddev drush uli` prints a login link for the admin. The test users log in
+   content of `sandbox/drupal/content`. It first compiles and signs the
+   content's compositions with the frontend, so the frontend must run. It takes
+   about 35 seconds. The first install logs "Couldn't write .htaccess file" for
+   `public://` once, which is harmless.
+7. `ddev drush uli` prints a login link for the admin. The test users log in
    with `ddev drush uli --name="Anna Keller"` (editor), `Marc Brunner` (head of
    department, reviews), `Élodie Favre` (French translator) and `Jonas Weber`
    (restricted editor: no new sections, and he may not add, change or delete
    charts). Logged in, a page shows Drupal's toolbar and its tabs (Edit,
    Translate…) above it; Drupal renders everything with Gin, also the pages that
    aren't admin pages (the login, a user's page).
-7. Visitors who aren't logged in get "This sandbox is private", on the dev site
+8. Visitors who aren't logged in get "This sandbox is private", on the dev site
    as in a sandbox. The link of "Preview (with smartphone)" lets them see that
    page. Only for them does Nuxt render on the server: to see real pages
    rendered that way, put `$settings['blokkli_playground_public'] = TRUE;` in
@@ -142,13 +154,12 @@ changing them.
 
 ```bash
 ddev dotenv set .ddev/.env.web --deepl-auth-key=…
-ddev dotenv set .ddev/.env.web --nuxt-blokkli-agent-auth-secret=<random string>
 ddev dotenv set .ddev/.env.web --nuxt-blokkli-agent-api-key=…
 ```
 
-- **The agent** needs both: the auth secret, which Drupal and Nuxt share, and an
-  API key. Without the key, it only replays scripts (its mock provider, for the
-  E2E tests); typing to it fails. Give the key a spend limit at the provider.
+- **The agent** needs the auth secret (setup, step 5) and an API key. Without
+  the key, it only replays scripts (its mock provider, for the E2E tests);
+  typing to it fails. Give the key a spend limit at the provider.
 - **The control app's settings** are all optional locally, and required when
   hosted:
   - `--nuxt-sandbox-login-secret` signs the sandbox logins.

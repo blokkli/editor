@@ -1,0 +1,95 @@
+<script setup>
+const picture = { width: { base: '100%', lg: '60%' }, ratio: '3/2' }
+</script>
+
+<template>
+  <section class="then-now">
+    <div class="copy">
+      <h2 class="title">Damals und heute</h2>
+      <p class="text">
+        Wo um 1900 die Fischerfamilien ihre Netze trockneten, liegen heute das
+        Strandbad und die Uferpromenade. Ziehen Sie den Regler und sehen Sie,
+        was aus dem Seeufer geworden ist – und was geblieben ist.
+      </p>
+      <blockquote class="quote">
+        <p>
+          «Blockingen ist mit dem See gewachsen. Das Jubiläum feiern wir dort,
+          wo alles angefangen hat: am Ufer.»
+        </p>
+        <footer class="quote-by">Claudia Rüfenacht, Gemeindepräsidentin</footer>
+      </blockquote>
+    </div>
+
+    <Compare class="compare" label="Das Seeufer um 1900 und heute" value="40">
+      <template #before>
+        <ParagraphImage key="then" :image-style="picture" />
+      </template>
+      <template #after>
+        <ParagraphImage key="now" :image-style="picture" />
+      </template>
+      <p class="tag tag-then">Um 1900</p>
+      <p class="tag tag-now">Heute</p>
+    </Compare>
+  </section>
+</template>
+
+<style>
+.then-now {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.copy {
+  display: grid;
+  align-content: start;
+  gap: var(--space-sm);
+}
+
+.title {
+  font-family: var(--font-serif);
+  font-size: var(--text-h2);
+  line-height: var(--text-h2--line-height);
+  font-weight: var(--text-h2--font-weight);
+}
+
+.quote {
+  display: grid;
+  gap: var(--space-xs);
+  margin-top: var(--space-xs);
+  padding-left: var(--space-sm);
+  border-left: 4px solid var(--color-primary);
+  font-family: var(--font-serif);
+  font-size: var(--text-lead);
+  line-height: var(--text-lead--line-height);
+}
+.quote-by {
+  color: var(--color-muted);
+  font-family: var(--font-sans);
+  font-size: var(--text-small);
+  line-height: var(--text-small--line-height);
+}
+
+.compare {
+  aspect-ratio: 3 / 2;
+}
+
+.tag {
+  margin: var(--space-sm);
+  padding: var(--space-none) var(--space-xs);
+  background: var(--color-ink);
+  color: var(--color-white);
+  font-size: var(--text-small);
+  line-height: var(--text-small--line-height);
+  font-weight: 700;
+}
+.tag-now {
+  justify-self: end;
+}
+
+@container (min-width: 64rem) {
+  .then-now {
+    grid-template-columns: 2fr 3fr;
+    align-items: center;
+  }
+}
+</style>

@@ -1,0 +1,18 @@
+<template>
+  <section class="intro">
+    <h2 class="title">A seeded composition</h2>
+    <ParagraphImage key="picture" class="picture" :image-style="{ ratio: '3/2' }" />
+    <ParagraphLink key="more" />
+  </section>
+</template>
+
+<style>
+.intro {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.title {
+  color: var(--color-primary);
+}
+</style>

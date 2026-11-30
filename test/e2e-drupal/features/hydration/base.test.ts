@@ -2,6 +2,7 @@ import { setup, url, type NuxtPage } from '@nuxt/test-utils/e2e'
 import { afterEach, beforeAll, describe, expect, test } from 'vitest'
 import { resetSandbox, sandboxHost, workerSandbox } from '../../support/sandbox'
 import { openAnonymousPage } from '../../support/session'
+import { recordHydrationMessages } from '../../support/hydration'
 
 /**
  * The test fragments: `default` has no `hydrate`, the others have theirs
@@ -87,25 +88,6 @@ function recordDownloads(page: NuxtPage) {
       return found.has(literal)
     },
   }
-}
-
-/** Vue's warnings and errors about the hydration. */
-function recordHydrationMessages(page: NuxtPage): string[] {
-  const messages: string[] = []
-  page.on('console', (message) => {
-    if (
-      ['warning', 'error'].includes(message.type()) &&
-      /hydrat/i.test(message.text())
-    ) {
-      messages.push(message.text())
-    }
-  })
-  page.on('pageerror', (error) => {
-    if (/hydrat/i.test(error.message)) {
-      messages.push(error.message)
-    }
-  })
-  return messages
 }
 
 /** The scripts that the server's HTML has links of the kind to. */

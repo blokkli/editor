@@ -23,6 +23,16 @@ const SOURCES = [
   'sandbox/drupal/web/modules/custom/blokkli_playground/tests/modules',
   'test/e2e-drupal/content',
   '.ddev/commands/web/bake-e2e',
+  // The hooks: the template caches the container.
+  'sandbox/drupal/web/modules/custom/blokkli_playground/src/Hook',
+  // The fixtures' compositions are compiled and signed by the bake, with the
+  // compiler and what it checks them against.
+  '.ddev/compile-compositions.sh',
+  'src/modules/composition/runtime/server/compiler',
+  'src/modules/composition/runtime/shared',
+  'sandbox/frontend/blokkli/composition',
+  'sandbox/frontend/app/components/Paragraph/Image/Composition.vue',
+  'sandbox/frontend/app/components/Paragraph/Link/Composition.vue',
   // The template caches the GraphQL schema; a change to it is dumped here.
   'build/drupal-schema.graphql',
 ]
@@ -61,6 +71,23 @@ function files(path: string): string[] {
     .map((entry) => `${entry.parentPath}/${entry.name}`)
 }
 
+/**
+ * The web container's public keys for compositions: the template's are signed
+ * with the private one. Not set, it's empty.
+ */
+function compositionKeys(): string {
+  try {
+    return execSync(
+      'ddev exec printenv NUXT_PUBLIC_BLOKKLI_COMPOSITION_PUBLIC_KEYS',
+      { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] },
+    )
+      .toString()
+      .trim()
+  } catch {
+    return ''
+  }
+}
+
 function fingerprint(): string {
   const hash = createHash('sha256')
   for (const source of [...SOURCES, ...pluginDirectories()]) {
@@ -68,6 +95,7 @@ function fingerprint(): string {
       hash.update(file.slice(ROOT.length)).update(readFileSync(file))
     }
   }
+  hash.update(compositionKeys())
   // The seeded dates are relative to the bake.
   hash.update(new Date().toISOString().slice(0, 10))
   return hash.digest('hex')
