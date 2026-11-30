@@ -427,9 +427,14 @@ export default defineNuxtConfig({
     typescript: {
       tsConfig: {
         // The composition module's server code: only this app installs it.
+        // And the CLI (`bun run blokkli`), which posts to its compile route:
+        // the root's build typecheck can't take it (composite, without the
+        // runtime code it imports).
         include: [
           '../../../src/modules/composition/runtime/server/**/*',
           '../../../src/modules/composition/runtime/shared/**/*',
+          '../../../src/cli/**/*',
+          '../../../src/modules/*/cli/**/*',
         ],
       },
     },

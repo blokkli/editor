@@ -137,6 +137,10 @@ fragment blokkliParagraphType on ParagraphsBlokkliParagraphType {
         '../playground/.config/blokkli.ts',
       ],
       exclude: [
+        // The CLI imports runtime code, which this composite project
+        // excludes: the sandbox's server typecheck covers it.
+        '../src/cli/**/*',
+        '../src/modules/*/cli/**/*',
         '../src/runtime/**/*',
         '../src/modules/*/runtime/**/*',
         '../src/modules/agent/runtime/**/*',

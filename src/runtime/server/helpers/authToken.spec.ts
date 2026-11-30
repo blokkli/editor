@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createHmac } from 'node:crypto'
-import { validateAuthToken } from './authToken'
+import { createAuthToken, validateAuthToken } from './authToken'
 
 describe('validateAuthToken', () => {
   const SECRET = 's3cr3t'
@@ -79,5 +79,20 @@ describe('validateAuthToken', () => {
     expect(validateAuthToken(undefined, SECRET, 'agent')).toBe(false)
     expect(validateAuthToken('no-colon', SECRET, 'agent')).toBe(false)
     expect(validateAuthToken('x:n0nce:agent:abcd', SECRET, 'agent')).toBe(false)
+  })
+})
+
+describe('createAuthToken', () => {
+  it('makes a token that validates, for its purpose only', () => {
+    const token = createAuthToken('s3cr3t', 'composition')
+    expect(validateAuthToken(token, 's3cr3t', 'composition')).toBe(true)
+    expect(validateAuthToken(token, 's3cr3t', 'agent')).toBe(false)
+    expect(validateAuthToken(token, 'other', 'composition')).toBe(false)
+  })
+
+  it('makes a new one each time', () => {
+    expect(createAuthToken('s3cr3t', 'composition')).not.toBe(
+      createAuthToken('s3cr3t', 'composition'),
+    )
   })
 })

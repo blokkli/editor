@@ -147,6 +147,7 @@ bun run docs:preview           # Preview built docs
 ```bash
 bun run texts                  # Sync translation PO/JSON files (see /translations skill)
 bun run material-icons         # Regenerate used-icons list (see /icons skill)
+bun run blokkli <module> <cmd> # blökkli's CLI (src/cli/), e.g. `composition compile`
 ```
 
 ## Architecture Overview

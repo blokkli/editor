@@ -691,6 +691,41 @@ units down to `smallest` with the language's names, `#ended` (`README.md`,
 
 ## 6. Sandbox
 
+### 6a. The CLI
+
+Done on 2026-11-29. Decided with the user that day: seeded compositions are
+compiled and signed outside the editor by a CLI that posts them to a running
+app's compile route. Not in Node alone: a project's `icons.ts` may import
+virtual Nitro modules (the sandbox's reads the sprite's names), and no project
+should copy its icon names. Not "trusted" unsigned values: the renderer can't
+tell a seeded value from one written through the editor. One generic CLI with a
+namespace per module; not nuxi's `nuxt-<name>` hook, which spawns the binary
+without a loaded Nuxt either. A Plan agent reviewed the plan.
+
+- **`src/cli/`:** `blokkli`, with citty 0.2 (what nuxi uses; 0.1 takes a flag's
+  value for the subcommand); the modules' namespaces load lazily. In this
+  repository `bun run blokkli <module> <command>`. `--cwd` is the project's
+  directory, for its `.env` (`process.loadEnvFile`, or a small reader on Bun
+  before 1.4, the container's).
+- **`blokkli composition compile [--url] [--out] [--strict] <files…>`:** a token
+  from `NUXT_BLOKKLI_AUTH_SECRET` (`createAuthToken()`, beside
+  `validateAuthToken()`), one request per file to `COMPOSITION_COMPILE_ROUTE`,
+  `{ "<name>": { value, children, warnings } }` out. The compiler's messages as
+  `path:line:column`; the app's failures (401, 404, 503, a 400 from
+  nuxt-security's XSS validator, 413, a redirect, no answer) explained, and the
+  rest of the files left. `--strict` fails on warnings; nothing is written on a
+  failure. The private key stays in the app.
+- **`blokkli composition keys`:** the key pair (`createKeyPair()` in `sign.ts`),
+  replacing `scripts/composition-keys.ts`; `bun run composition:keys` runs it.
+- **Typecheck:** the CLI imports runtime code, which the root's composite build
+  config excludes, so the sandbox's server typecheck covers it.
+- **Published later,** with the composition module: a `bin/blokkli.mjs` (a
+  shebang file importing `dist/cli/index.mjs`), `files: ['bin']`, the build
+  entry `./src/cli/index.ts`, `docs/cli.md` (`npx -p @blokkli/editor blokkli`),
+  and `engines` raised to what `@nuxt/kit` needs.
+
+### 6b. Keys, the seeded page
+
 - **Keys:**
   - `bun run composition:keys`, then
     `ddev dotenv set .ddev/.env.web --nuxt-blokkli-composition-private-key=… --nuxt-public-blokkli-composition-public-keys=…`,
@@ -733,11 +768,3 @@ From "Open" in `README.md`:
 - translatable plain texts (a separate feature of blökkli);
 - finished examples for the agent;
 - an analyzer for an image's displayed width.
-
-## Open for the implementation
-
-- **The compile route's token:**
-  - reusable within its five minutes (no state in the route);
-  - or single-use like the WebSocket's (used nonces kept in Nitro's memory).
-- **The source's size limit:** a number, from the sizes of the test page's
-  sources.

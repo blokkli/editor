@@ -1,11 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { generateKeyPairSync } from 'node:crypto'
 import { compileComposition } from '../server/compiler'
-import { signComposition, keyIdOf } from '../server/compiler/sign'
+import { createKeyPair, signComposition } from '../server/compiler/sign'
 import type { CompilerContext } from '../server/compiler/types'
 import { verifyComposition, asStoredComposition } from './verify'
-import type { CompositionPublicKey } from './verify'
 import { readCompiled } from './convert'
 import { checkCss, checkTree, writeCss } from './check'
 import type { CheckContext } from './check'
@@ -64,22 +62,8 @@ function compile(source: string): CompiledComposition {
   return result.compiled
 }
 
-/** A key pair, as the key script makes it. */
-function keyPair() {
-  const { privateKey, publicKey } = generateKeyPairSync('ec', {
-    namedCurve: 'P-256',
-  })
-  const spki = publicKey.export({ type: 'spki', format: 'der' })
-  return {
-    privateKey: privateKey
-      .export({ type: 'pkcs8', format: 'der' })
-      .toString('base64'),
-    publicKey: {
-      kid: keyIdOf(spki),
-      spki: spki.toString('base64'),
-    } satisfies CompositionPublicKey,
-  }
-}
+/** A key pair, as `blokkli composition keys` makes it. */
+const keyPair = createKeyPair
 
 describe('verifyComposition', () => {
   const keys = keyPair()

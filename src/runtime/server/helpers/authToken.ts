@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 
 /**
  * The tokens with which the backend lets a user into a route of Nuxt's server:
@@ -11,6 +11,18 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 
 /** Seconds a token remains valid after it was made. */
 export const AUTH_TOKEN_EXPIRY_SECONDS = 300
+
+/**
+ * A token for a purpose, as the backend makes it: for a tool that holds the
+ * secret itself (the CLI's `composition compile`).
+ */
+export function createAuthToken(secret: string, purpose: string): string {
+  const timestamp = Math.floor(Date.now() / 1000)
+  const nonce = randomBytes(8).toString('hex')
+  const payload = `${timestamp}:${nonce}:${purpose}`
+  const hmac = createHmac('sha256', secret).update(payload).digest('hex')
+  return `${payload}:${hmac}`
+}
 
 /**
  * Validate a token for a purpose: `<timestamp>:<nonce>:<purpose>:<hmac>`, the

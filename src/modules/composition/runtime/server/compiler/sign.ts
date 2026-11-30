@@ -2,10 +2,12 @@ import {
   createHash,
   createPrivateKey,
   createPublicKey,
+  generateKeyPairSync,
   sign,
 } from 'node:crypto'
 import type { KeyObject } from 'node:crypto'
 import type { StoredComposition } from '../../shared/format'
+import type { CompositionPublicKey } from '../../shared/verify'
 
 /**
  * A key's id: the first 8 bytes of the SHA-256 of its public key (SPKI, DER),
@@ -17,6 +19,27 @@ export function keyIdOf(spki: Buffer): string {
     .digest()
     .subarray(0, 8)
     .toString('hex')
+}
+
+/**
+ * A new key pair (ECDSA P-256), as the environment takes it: the private key
+ * for the compile route (PKCS#8, DER, base64), the public one for the
+ * renderer's list.
+ */
+export function createKeyPair(): {
+  privateKey: string
+  publicKey: CompositionPublicKey
+} {
+  const { privateKey, publicKey } = generateKeyPairSync('ec', {
+    namedCurve: 'P-256',
+  })
+  const spki = publicKey.export({ type: 'spki', format: 'der' })
+  return {
+    privateKey: privateKey
+      .export({ type: 'pkcs8', format: 'der' })
+      .toString('base64'),
+    publicKey: { kid: keyIdOf(spki), spki: spki.toString('base64') },
+  }
 }
 
 const keys = new Map<string, { key: KeyObject; kid: string }>()

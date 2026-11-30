@@ -105,6 +105,8 @@ export default defineBlokkliModule({
 
     // The server compiles, checks and signs a composition's source, for those
     // who may write compositions: the browser only renders what it signed.
+    // COMPOSITION_COMPILE_ROUTE (runtime/shared/format.ts), which the CLI and
+    // the editor post to; the build's typecheck can't import runtime code.
     addServerHandler({
       route: '/api/blokkli/composition/compile',
       method: 'post',
