@@ -1,0 +1,44 @@
+diff --git a/dist/runtime/components/NuxtPageDependency.js b/dist/runtime/components/NuxtPageDependency.js
+index aeb26a1..5a60957 100644
+--- a/dist/runtime/components/NuxtPageDependency.js
++++ b/dist/runtime/components/NuxtPageDependency.js
+@@ -1,4 +1,4 @@
+-import { defineComponent } from "vue";
++import { defineComponent, onServerPrefetch } from "vue";
+ import { useNuxtApp } from "#imports";
+ export default defineComponent({
+   name: "NuxtPageDependency",
+@@ -13,23 +13,25 @@ export default defineComponent({
+     const renderSlot = function() {
+       return ctx.slots.default();
+     };
+-    if (import.meta.server) {
+-      const nuxtApp = useNuxtApp();
++    // The server waits for the page's dependencies in onServerPrefetch, not in
++    // an async setup: Vue registers the hook in the browser too, so the
++    // component is an async boundary on both sides and useId() returns the
++    // same ids. An async setup on the server only made every id after it
++    // differ at hydration.
++    const nuxtApp = useNuxtApp();
++    onServerPrefetch(function() {
+       if (nuxtApp.payload.error || nuxtApp._nuxtPageDependenciesRendered) {
+-        return renderSlot;
++        return;
+       }
+       return new Promise(function(resolve) {
+         const resolver = function() {
+-          resolve(renderSlot);
++          resolve();
+         };
+-        if (nuxtApp.payload.error || nuxtApp._nuxtPageDependenciesRendered) {
+-          return resolver();
+-        }
+         nuxtApp.hooks.hookOnce("nuxt-page-dependencies:rendered", resolver);
+         nuxtApp.hooks.hookOnce("app:error", resolver);
+         nuxtApp.hooks.hookOnce("vue:error", resolver);
+       });
+-    }
++    });
+     return renderSlot;
+   }
+ });

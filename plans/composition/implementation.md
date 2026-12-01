@@ -772,11 +772,15 @@ reviewed the plan):
   compiler, the sandbox's composition config and the public keys.
 - **Found on the way:** the Steps and Compare guides' examples had keys that
   start with a digit, which the compiler refuses.
-- **Left open:** every page rendered on the server with a `useId()` component in
-  its content (the front page's search field, the mechanics) has hydration
-  mismatches: the server's ids start `v-0-1`, the client's `v-0-3` (two more
-  async boundaries at the root on the client). Not the compositions'; the hosted
-  sandboxes render in the browser only.
+- **Hydration mismatches of `useId()`** on every page rendered on the server
+  with one in its content (the front page's search field, the mechanics): the
+  server's ids started `v-0-1`, the client's `v-0-3`. Not the compositions':
+  nuxt-page-dependencies' `<NuxtPageDependency>` waited for the page in an async
+  setup on the server only, so it was an async boundary there and not in the
+  browser, and every id after it differed. Patched
+  (`patches/nuxt-page-dependencies@1.2.0.patch`, bun's `patchedDependencies`):
+  it waits in `onServerPrefetch`, which Vue registers on both sides. Drop the
+  patch once the package has the fix.
 
 ## Not in this plan
 

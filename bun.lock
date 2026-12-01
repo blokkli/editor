@@ -163,6 +163,9 @@
     "unrs-resolver",
     "@parcel/watcher",
   ],
+  "patchedDependencies": {
+    "nuxt-page-dependencies@1.2.0": "patches/nuxt-page-dependencies@1.2.0.patch",
+  },
   "overrides": {
     "lodash": "^4.17.24",
     "vue": "^3.5.34",
