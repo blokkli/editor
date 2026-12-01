@@ -681,11 +681,15 @@ units down to `smallest` with the language's names, `#ended` (`README.md`,
 
 ### Left for later
 
-- A placed paragraph in an inactive panel or slide, or in a closed dialog or
-  popover, has no rectangle in the editor: selecting it elsewhere (the structure
-  panel) could show its panel, slide or overlay. The visuals of a `<Steps>`'s
-  later steps aren't shown while editing at all: the mechanic doesn't know which
-  element belongs to which step (the agent's `--i`).
+- A placed paragraph in an inactive panel or slide, in a closed dialog or
+  popover, or Compare's covered picture, has no rectangle in the editor:
+  selecting it elsewhere (the structure panel) could show its panel, slide or
+  overlay, or move the handle. The visuals of a `<Steps>`'s later steps aren't
+  shown while editing at all: the mechanic doesn't know which element belongs to
+  which step (the agent's `--i`). The jubilee page (6b) has every case: the
+  chronicle's later pictures, the second and third "Mitmachen" slides, the
+  "Helfen" dialog's link, the programme's other days on a phone, the shore
+  around 1900.
 - A gallery whose thumbnails open one lightbox at their image (`<Slides>` in a
   `<Dialog>`, opened at an index): each `<Dialog>` has one trigger so far.
 
@@ -781,6 +785,26 @@ reviewed the plan):
   (`patches/nuxt-page-dependencies@1.2.0.patch`, bun's `patchedDependencies`):
   it waits in `onServerPrefetch`, which Vue registers on both sides. Drop the
   patch once the package has the fix.
+
+### Next (2026-12-01)
+
+Phases 1 to 6 are done. Open, outside "Left for later":
+
+- **The hosted server's keys:** `ddev deploy` now refuses to run without
+  `NUXT_BLOKKLI_AUTH_SECRET` and the composition key pair, which the hosted
+  `.ddev/.env.web` doesn't have yet. Set them there before the next deploy
+  (`plans/drupal-setup/12a-server-setup.md`, step 3); the private key never
+  leaves the server.
+- **CI on the next push:** the key pair that ci.yml makes per run, the bakes
+  that sign with it, and the composition E2E, which no longer skips itself on
+  GitHub, have only run locally.
+- **Optional:** a small `<Tabs>` in the seeded E2E fixture
+  (`test/e2e-drupal/content/compositions/seeded.composition`), so that the
+  seeded spec's hydration check catches `useId()` mismatches coming back (when
+  the nuxt-page-dependencies patch goes). Only locally: CI's production build
+  doesn't report attribute mismatches.
+- **The next feature:** the selection of hidden placed paragraphs (above), to be
+  discussed first.
 
 ## Not in this plan
 
