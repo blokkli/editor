@@ -314,16 +314,20 @@ const filteredList = computed<FieldListItemTyped[]>(() => {
     fieldKey.value &&
     (isPreview?.value || isEditing)
   ) {
-    return ((mutatedFields[fieldKey.value] || {}).list || []).map((v) => {
-      const mutatedOptions = editContext.mutatedOptions[v.uuid] || {}
-      return {
-        ...v,
-        options: {
-          ...v.options,
-          ...mutatedOptions,
-        },
-      } as FieldListItemTyped
-    })
+    // The preview hides the blocks that the page hides; filterVisible() keeps
+    // every block while editing.
+    return ((mutatedFields[fieldKey.value] || {}).list || [])
+      .map((v) => {
+        const mutatedOptions = editContext.mutatedOptions[v.uuid] || {}
+        return {
+          ...v,
+          options: {
+            ...v.options,
+            ...mutatedOptions,
+          },
+        } as FieldListItemTyped
+      })
+      .filter(filterVisible)
   }
 
   const list = Array.isArray(props.list) ? props.list : [props.list]

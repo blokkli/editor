@@ -1,0 +1,27 @@
+# An editorial page with blocks that visitors don't see, at /en/hidden-blocks
+# (features/responsive-preview/visibility): a text to be published in five
+# days, and the second link of a call to action, unpublished. A text and a link
+# that everyone sees are next to them.
+key: hidden-blocks
+type: editorial
+title: Hidden blocks
+field_paragraphs:
+  - type: text
+    key: hidden-blocks-text
+    field_text: '<p>For everyone.</p>'
+  - type: text
+    key: hidden-blocks-scheduled-text
+    status: false
+    publish_on: '+5 days 10:00'
+    field_text: '<p>Published in five days.</p>'
+  - type: call_to_action
+    key: hidden-blocks-call-to-action
+    field_title: One link for visitors
+    field_links:
+      - type: link
+        key: hidden-blocks-link
+        field_link: { node: blocks }
+      - type: link
+        key: hidden-blocks-unpublished-link
+        status: false
+        field_link: { node: nested }

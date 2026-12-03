@@ -1,5 +1,6 @@
 import {
   INJECT_EDIT_CONTEXT,
+  INJECT_IS_PREVIEW,
   INJECT_MUTATED_FIELDS_MAP,
   INJECT_PROVIDER_BLOCKS,
   INJECT_PROVIDER_CONTEXT,
@@ -55,17 +56,19 @@ type UseBlokkliHelper = {
  * callback into matches.
  *
  * Outside the editor, it skips the blocks <BlokkliField> doesn't render
- * (unpublished, hidden globally, not visible in the language). While editing,
- * <BlokkliField> renders them all.
+ * (unpublished, hidden globally, not visible in the language), also in the
+ * preview. While editing, <BlokkliField> renders them all.
  *
  * @param matches - The items that match the callback.
  * @param callback - The method called for every item. If it returns false, its not included and its children are ignored.
+ * @param hideInvisible - Whether to skip the blocks <BlokkliField> doesn't render, and their children. False only while editing.
  */
 function walkBlocks(
   matches: FieldListItemTyped[],
   callback: (item: FieldListItemTyped) => CallbackResult,
   mutatedOptions: Record<string, any>,
   language: string | undefined,
+  hideInvisible: boolean,
   mutatedFieldsMap?: Record<string, MutatedField | undefined> | null,
   list?: Array<
     FieldListItemTyped | null | undefined | object | string | number | boolean
@@ -82,20 +85,22 @@ function walkBlocks(
     // Make sure we're actually dealing with the correct object type, in case field mapping is wrong.
     if (!('bundle' in item) || !('uuid' in item)) continue
 
+    const mutatedOptionsForBlock = mutatedOptions[item.uuid] ?? {}
+    const itemWithOptions = {
+      ...item,
+      options: { ...(item.options || {}), ...mutatedOptionsForBlock },
+    }
+
     if (
-      !mutatedFieldsMap &&
-      !(item.isVisible && isVisibleByOptions(item, language))
+      hideInvisible &&
+      !(item.isVisible && isVisibleByOptions(itemWithOptions, language))
     ) {
       continue
     }
 
     // This handles 'from_library' blocks and returns the reusable block with
     // its options merged.
-    const mutatedOptionsForBlock = mutatedOptions[item.uuid] ?? {}
-    const mappedItem = getActualBlock({
-      ...item,
-      options: { ...(item.options || {}), ...mutatedOptionsForBlock },
-    })
+    const mappedItem = getActualBlock(itemWithOptions)
     if (!mappedItem) continue
 
     const callbackResult = callback(mappedItem)
@@ -138,6 +143,7 @@ function walkBlocks(
         callback,
         mutatedOptions,
         language,
+        hideInvisible,
         mutatedFieldsMap,
         valueAsArray,
       )
@@ -153,6 +159,7 @@ export function useBlokkliHelper(): UseBlokkliHelper {
   const mutatedOptions = ref<Record<string, any>>({})
 
   const mutatedFields = inject(INJECT_MUTATED_FIELDS_MAP, null)
+  const isPreview = inject(INJECT_IS_PREVIEW, null)
 
   // @todo: This is a dirty workaround during editing. The mutatedOptions
   // from editContext are not reactive when used in a computed property.
@@ -202,6 +209,8 @@ export function useBlokkliHelper(): UseBlokkliHelper {
         callback,
         mutatedOptions.value,
         providerEntity?.value.language,
+        // Only the editor shows the hidden blocks.
+        !mutatedFields || !!isPreview?.value,
         mutatedFields,
         list,
       )
