@@ -4,16 +4,20 @@
 // folder.
 
 import { COMPOSITION_FORMAT_VERSION } from './format'
-import type { CompiledComposition } from './format'
+import type { CompiledComposition, EncodedComposition } from './format'
+import { decodeCss, decodeTree } from './compact'
+import { SCOPE_PATTERN } from './css'
 
 /** Each converts a version to the next one: none yet at version 1. */
 const CONVERTERS: Record<number, (value: Record<string, unknown>) => unknown> =
   {}
 
 /**
- * The compiled composition, converted to the current version; `'newer'` for a
+ * The compiled composition, converted to the current version and decoded from
+ * its short form into nodes (`compact.ts`), still unchecked; `'newer'` for a
  * version this renderer doesn't know yet (a tab from before a deploy), null for
- * anything else.
+ * anything else. The scope must be one the compiler writes: the renderer
+ * builds the selectors' prefix from it.
  */
 export function readCompiled(
   compiled: string,
@@ -40,11 +44,23 @@ export function readCompiled(
     value = convert(value as Record<string, unknown>)
     version++
   }
-  const result = value as Partial<CompiledComposition>
-  return typeof result.scope === 'string' &&
-    typeof result.source === 'string' &&
-    Array.isArray(result.tree) &&
-    Array.isArray(result.css)
-    ? (result as CompiledComposition)
-    : null
+  const result = value as Partial<EncodedComposition>
+  if (
+    typeof result.scope !== 'string' ||
+    !SCOPE_PATTERN.test(result.scope) ||
+    !Array.isArray(result.tree) ||
+    !Array.isArray(result.css) ||
+    !result.tree.every(
+      (node) => typeof node === 'string' || Array.isArray(node),
+    ) ||
+    !result.css.every((node) => Array.isArray(node))
+  ) {
+    return null
+  }
+  return {
+    version: COMPOSITION_FORMAT_VERSION,
+    scope: result.scope,
+    tree: decodeTree(result.tree),
+    css: decodeCss(result.css),
+  }
 }

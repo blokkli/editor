@@ -5,6 +5,7 @@ import { createKeyPair, signComposition } from '../server/compiler/sign'
 import type { CompilerContext } from '../server/compiler/types'
 import { verifyComposition, asStoredComposition } from './verify'
 import { readCompiled } from './convert'
+import { encodeComposition, splitDeclarations } from './compact'
 import { checkCss, checkTree, writeCss } from './check'
 import type { CheckContext } from './check'
 import { computePlacement } from './placement'
@@ -68,7 +69,7 @@ const keyPair = createKeyPair
 describe('verifyComposition', () => {
   const keys = keyPair()
   const stored = signComposition(
-    JSON.stringify(compile('<p class="a">Hello</p>')),
+    JSON.stringify(encodeComposition(compile('<p class="a">Hello</p>'))),
     keys.privateKey,
   )
 
@@ -126,14 +127,25 @@ describe('verifyComposition', () => {
 })
 
 describe('readCompiled', () => {
-  it('reads the current version, and knows a newer one', () => {
-    const compiled = compile('<p>x</p>')
-    expect(readCompiled(JSON.stringify(compiled))).toEqual(compiled)
-    expect(readCompiled(JSON.stringify({ ...compiled, version: 99 }))).toBe(
+  it('decodes the current version, and knows a newer one', () => {
+    const compiled = compile('<p class="a" style="color: red">x</p>')
+    const encoded = encodeComposition(compiled)
+    expect(readCompiled(JSON.stringify(encoded))).toEqual(compiled)
+    expect(readCompiled(JSON.stringify({ ...encoded, version: 99 }))).toBe(
       'newer',
     )
     expect(readCompiled('{')).toBeNull()
     expect(readCompiled(JSON.stringify({ version: 1 }))).toBeNull()
+  })
+
+  it("refuses a scope the compiler doesn't write, and the old shape", () => {
+    const compiled = compile('<p>x</p>')
+    const encoded = encodeComposition(compiled)
+    // The renderer builds the selectors' prefix from it.
+    for (const scope of ['x"] body, [a="', 'C1X9Z', 'c123456789', '']) {
+      expect(readCompiled(JSON.stringify({ ...encoded, scope }))).toBeNull()
+    }
+    expect(readCompiled(JSON.stringify(compiled))).toBeNull()
   })
 })
 
@@ -256,66 +268,66 @@ describe('checkCss and writeCss', () => {
   const scope = 'c1x9z'
   const p = `[data-bkc="${scope}"]`
 
-  it('drops what leaves the composition or loads something', () => {
-    const css = checkCss(
-      [
-        {
-          type: 'rule',
-          selector: `${p} .a`,
-          declarations: [
-            ['color', 'red'],
-            ['background', 'url(/x)'],
-            ['top', '0;}body{color:red'],
-          ],
-        },
-        { type: 'rule', selector: 'body', declarations: [['color', 'red']] },
-        {
-          type: 'rule',
-          selector: `${p} .a, body`,
-          declarations: [['color', 'red']],
-        },
-        {
-          type: 'rule',
-          selector: `${p} ~ .a`,
-          declarations: [['color', 'red']],
-        },
-        {
-          type: 'rule',
-          selector: `${p} .a:is(.b, .c)`,
-          declarations: [['color', 'blue']],
-        },
-        { type: 'at', name: 'import', params: '"x.css"', children: [] },
-        {
-          type: 'at',
-          name: 'media',
-          params: '(min-width: 1px) and (background: url(x))',
-          children: [],
-        },
-        {
-          type: 'at',
-          name: 'keyframes',
-          params: `rise-${scope}`,
-          children: [
-            {
-              type: 'rule',
-              selector: 'from',
-              declarations: [['opacity', '0']],
-            },
-            {
-              type: 'rule',
-              selector: `${p} .a`,
-              declarations: [['opacity', '0']],
-            },
-          ],
-        },
-      ],
-      scope,
-    )
-    expect(css).toEqual([
-      { type: 'rule', selector: `${p} .a`, declarations: [['color', 'red']] },
+  it('drops what could leave the composition or load something', () => {
+    const css = checkCss([
       {
         type: 'rule',
-        selector: `${p} .a:is(.b, .c)`,
+        selector: '.a',
+        declarations: [
+          ['color', 'red'],
+          ['background', 'url(/x)'],
+          ['top', '0;}body{color:red'],
+          ['font-family', '"open'],
+          ['width', 'calc(1px'],
+          ['height', '1px /* x'],
+        ],
+      },
+      // Every part follows the prefix: this one matches nothing.
+      { type: 'rule', selector: 'body', declarations: [['color', 'red']] },
+      { type: 'rule', selector: '.a, body', declarations: [['color', 'red']] },
+      { type: 'rule', selector: '~ .a', declarations: [['color', 'red']] },
+      { type: 'rule', selector: '.a, > .b', declarations: [['color', 'red']] },
+      { type: 'rule', selector: '.a}body{', declarations: [['color', 'red']] },
+      {
+        type: 'rule',
+        selector: ".a[title='x]",
+        declarations: [['color', 'red']],
+      },
+      { type: 'rule', selector: '.a /* x', declarations: [['color', 'red']] },
+      { type: 'rule', selector: '', declarations: [['color', 'red']] },
+      {
+        type: 'rule',
+        selector: '.a:is(.b, .c)',
+        declarations: [['color', 'blue']],
+      },
+      { type: 'at', name: 'import', params: '"x.css"', children: [] },
+      {
+        type: 'at',
+        name: 'media',
+        params: '(min-width: 1px) and (background: url(x))',
+        children: [],
+      },
+      {
+        type: 'at',
+        name: 'keyframes',
+        params: `rise-${scope}`,
+        children: [
+          {
+            type: 'rule',
+            selector: 'from',
+            declarations: [['opacity', '0']],
+          },
+          { type: 'rule', selector: '.a', declarations: [['opacity', '0']] },
+        ],
+      },
+    ])
+    expect(css).toEqual([
+      { type: 'rule', selector: '.a', declarations: [['color', 'red']] },
+      { type: 'rule', selector: 'body', declarations: [['color', 'red']] },
+      { type: 'rule', selector: '.a, body', declarations: [['color', 'red']] },
+      {
+        type: 'rule',
+        selector: '.a:is(.b, .c)',
         declarations: [['color', 'blue']],
       },
       {
@@ -329,34 +341,98 @@ describe('checkCss and writeCss', () => {
     ])
   })
 
-  it('writes the CSS, without the timelines while editing', () => {
-    const css = checkCss(
-      [
-        {
-          type: 'at',
-          name: 'supports',
-          params: '(animation-timeline: view())',
-          children: [
-            {
-              type: 'rule',
-              selector: `${p} .moment`,
-              declarations: [
-                ['animation', `rise-${scope} linear both`],
-                ['animation-timeline', 'view()'],
-                ['animation-range', 'entry 0% cover 30%'],
-              ],
-            },
-          ],
-        },
-      ],
-      scope,
+  it('writes each part after the prefix, the frames as they are', () => {
+    const css = checkCss([
+      {
+        type: 'rule',
+        selector: '.a, .b:has(> .c)',
+        declarations: [['color', 'red']],
+      },
+      {
+        type: 'at',
+        name: 'keyframes',
+        params: `rise-${scope}`,
+        children: [
+          {
+            type: 'rule',
+            selector: 'from, 50%',
+            declarations: [['opacity', '0']],
+          },
+        ],
+      },
+    ])
+    expect(writeCss(css, { scope })).toBe(
+      `${p} .a, ${p} .b:has(> .c) { color: red; }\n@keyframes rise-${scope} { from, 50% { opacity: 0; } }`,
     )
-    expect(writeCss(css)).toBe(
+  })
+
+  it('writes the CSS, without the timelines while editing', () => {
+    const css = checkCss([
+      {
+        type: 'at',
+        name: 'supports',
+        params: '(animation-timeline: view())',
+        children: [
+          {
+            type: 'rule',
+            selector: '.moment',
+            declarations: [
+              ['animation', `rise-${scope} linear both`],
+              ['animation-timeline', 'view()'],
+              ['animation-range', 'entry 0% cover 30%'],
+            ],
+          },
+        ],
+      },
+    ])
+    expect(writeCss(css, { scope })).toBe(
       `@supports (animation-timeline: view()) { ${p} .moment { animation: rise-${scope} linear both; animation-timeline: view(); animation-range: entry 0% cover 30%; } }`,
     )
-    expect(writeCss(css, { editing: true })).toBe(
+    expect(writeCss(css, { scope, editing: true })).toBe(
       `@supports (animation-timeline: view()) { ${p} .moment { animation: rise-${scope} linear both; } }`,
     )
+  })
+})
+
+describe('the compact form', () => {
+  it('splits declarations at their own semicolons and first colons', () => {
+    expect(
+      splitDeclarations(
+        'color:red;--x:;--grid:a: b;font-family:"A, B";width:calc(1px + 2px) !important;background:var(--x, rgb(0 0 0 / 0.5))',
+      ),
+    ).toEqual([
+      ['color', 'red'],
+      ['--x', ''],
+      ['--grid', 'a: b'],
+      ['font-family', '"A, B"'],
+      ['width', 'calc(1px + 2px) !important'],
+      ['background', 'var(--x, rgb(0 0 0 / 0.5))'],
+    ])
+    expect(splitDeclarations('')).toEqual([])
+  })
+
+  it('keeps no key that the position says', () => {
+    const encoded = encodeComposition(
+      compile(
+        '<section class="a"><p>Hi</p><ParagraphImage key="hero" class="b" /><Tabs default="x"><Tab value="x" label="X">x</Tab></Tabs></section>',
+      ),
+    )
+    const s = encoded.scope
+    expect(encoded.tree).toEqual([
+      [
+        'section',
+        { class: `a-${s}` },
+        ['p', 'Hi'],
+        ['#hero', 'image', { class: `b-${s}` }],
+        [
+          '@Tabs',
+          { default: 'x' },
+          {
+            default: [['@Tab', { value: 'x', label: 'X' }, { default: ['x'] }]],
+          },
+        ],
+      ],
+    ])
   })
 })
 
@@ -367,15 +443,16 @@ describe('the round trip', () => {
       const keys = keyPair()
       const compiled = compile(fixture(name))
       const stored: StoredComposition = signComposition(
-        JSON.stringify(compiled),
+        JSON.stringify(encodeComposition(compiled)),
         keys.privateKey,
       )
       expect(await verifyComposition(stored, [keys.publicKey], [])).toBe(
         'verified',
       )
       const read = readCompiled(stored.compiled) as CompiledComposition
+      expect(read).toEqual(compiled)
       expect(checkTree(read.tree, checkContext)).toEqual(compiled.tree)
-      expect(checkCss(read.css, read.scope)).toEqual(compiled.css)
+      expect(checkCss(read.css)).toEqual(compiled.css)
     },
   )
 })

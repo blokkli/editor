@@ -285,6 +285,7 @@ ${configInputFocalPoint}
     addMutation('update_host_options')
     addMutation('add_multiple')
     addMutation('update_composition')
+    addMutation('add_composition')
     addMutation('replace_entity_reference')
     addMutation('update_droppable_field')
     addMutation('bulk_update_field_values')
@@ -437,6 +438,11 @@ fragment blokkliTextFieldValue on ParagraphsBlokkliTextFieldValue {
 
     if (editStateFields.has('droppableFieldItems')) {
       addGraphqlDocument('features/droppable-field-items.graphql')
+    }
+
+    // Compositions: their sources, stored beside the signed output.
+    if (editStateFields.has('compositionSource')) {
+      addGraphqlDocument('features/composition.graphql')
     }
 
     // Feature: Preview Grant.

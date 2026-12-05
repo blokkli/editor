@@ -69,6 +69,8 @@ const compiling: Handler = (body, res) => {
   json(res, 200, {
     success: true,
     value,
+    // The stand-in stores the source as it came.
+    source: body.source,
     children,
     lines: [1],
     warnings: body.source?.includes('warn')
@@ -95,9 +97,20 @@ describe('compileFiles', () => {
     expect(result).toEqual({
       ok: true,
       messages: [],
+      // The value as the option stores it, the source as the route returned it.
       results: {
-        hero: { value, children, warnings: [] },
-        info: { value, children, warnings: [] },
+        hero: {
+          value: JSON.stringify(value),
+          source: '<p>Hi</p>',
+          children,
+          warnings: [],
+        },
+        info: {
+          value: JSON.stringify(value),
+          source: '<p>Info</p>',
+          children,
+          warnings: [],
+        },
       },
     })
   })

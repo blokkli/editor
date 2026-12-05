@@ -135,7 +135,10 @@ const rendered = computed(() => {
     tree: checkTree(value.tree, CHECK_CONTEXT),
     css:
       outcome.value === 'verified'
-        ? writeCss(checkCss(value.css, value.scope), { editing: isEditing })
+        ? writeCss(checkCss(value.css), {
+            scope: value.scope,
+            editing: isEditing,
+          })
         : '',
   }
 })

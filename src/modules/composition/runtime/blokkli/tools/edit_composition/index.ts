@@ -44,13 +44,17 @@ export default defineBlokkliAgentTool({
       .describe('Replace every occurrence instead of exactly one'),
   }),
   resultSchema: mutationResultSchema,
-  requiredAdapterMethods: ['getAuthToken', 'updateComposition'],
+  requiredAdapterMethods: [
+    'getAuthToken',
+    'updateComposition',
+    'getCompositionSource',
+  ],
   async execute(ctx, params) {
     const target = findComposition(ctx.app, params.uuid)
     if ('error' in target) return target
     if (!params.old_string) return { error: 'old_string is empty.' }
 
-    const read = readSource(ctx.app, params.uuid, target)
+    const read = await readSource(ctx.app, params.uuid, target)
     if ('error' in read) return read
     const count = countOccurrences(read.source, params.old_string)
     if (count === 0) {
@@ -81,6 +85,7 @@ export default defineBlokkliAgentTool({
           uuid: params.uuid,
           optionKey: target.optionKey,
           value: write.value,
+          source: write.source,
           fieldName: target.fieldName ?? '',
           children: write.children,
         }),

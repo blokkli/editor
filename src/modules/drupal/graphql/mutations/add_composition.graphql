@@ -1,0 +1,43 @@
+# A new composition in one step: its signed output, its source (stored beside
+# it) and the paragraphs it places (add_composition, from
+# paragraphs_blokkli_composition). The children come as JSON; their texts are
+# written in the editor's language.
+mutation pbAddComposition(
+  $entityType: EntityType!
+  $entityUuid: String!
+  $langcode: String!
+  $hostType: String!
+  $hostUuid: String!
+  $hostFieldName: String!
+  $afterUuid: String
+  $uuid: String!
+  $bundle: String!
+  $optionKey: String!
+  $value: String!
+  $source: String!
+  $fieldName: String!
+  $children: String!
+) {
+  state: paragraphsEditMutationState(
+    entityType: $entityType
+    entityUuid: $entityUuid
+    langcode: $langcode
+  ) {
+    action: add_composition(
+      hostType: $hostType
+      hostUuid: $hostUuid
+      hostFieldName: $hostFieldName
+      afterUuid: $afterUuid
+      uuid: $uuid
+      bundle: $bundle
+      langcode: $langcode
+      optionKey: $optionKey
+      value: $value
+      source: $source
+      fieldName: $fieldName
+      children: $children
+    ) {
+      ...paragraphsBlokkliMutationResult
+    }
+  }
+}

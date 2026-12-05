@@ -59,7 +59,11 @@ export type CompositionNode =
   | CompositionChildNode
   | CompositionComponentNode
 
-/** A rule of the CSS, with its selector already scoped. */
+/**
+ * A rule of the CSS. Its selector is written without the scope's prefix: the
+ * renderer starts each part of it with the scope attribute. Its classes carry
+ * the scope already (`.intro-<scope>`).
+ */
 export type CompositionCssRule = {
   type: 'rule'
   selector: string
@@ -76,20 +80,52 @@ export type CompositionCssAtRule = {
 
 export type CompositionCssNode = CompositionCssRule | CompositionCssAtRule
 
-/** What's signed. Stored as one string (`compiled`), so the bytes stay. */
+/**
+ * A compiled composition, as the renderer and the tools read it: the signed
+ * text decoded (`readCompiled`). The source isn't in it: it's stored beside
+ * it, for the editor only, and its `scopeOf` is the scope.
+ */
 export type CompiledComposition = {
   version: number
-  /** The value of the wrapper's `data-bkc`. */
+  /** The value of the wrapper's `data-bkc`: `scopeOf` the stored source. */
   scope: string
-  /** The source as stored: without the placed paragraphs' field values. */
-  source: string
   tree: CompositionNode[]
   css: CompositionCssNode[]
 }
 
+/**
+ * A node as the signed text writes it, short, as every page view loads it:
+ *
+ * - text: the string;
+ * - element: `[tag, attrs?, ...children]`, the attributes with `class`, `id`
+ *   and `style` (`prop:value;…`) among them;
+ * - placed paragraph: `['#key', bundle, { class?, id?, imageStyle? }?]`;
+ * - component: `['@Name', props, { slot: nodes }, { class?, id?, style? }?]`.
+ */
+export type EncodedNode = string | unknown[]
+
+/**
+ * A CSS node as the signed text writes it: a rule `[selector, 'prop:value;…']`,
+ * an at-rule `['@name', params, children]`.
+ */
+export type EncodedCssNode =
+  | [string, string]
+  | [string, string, EncodedCssNode[]]
+
+/** What's signed: `JSON.stringify` of this. */
+export type EncodedComposition = {
+  version: number
+  scope: string
+  tree: EncodedNode[]
+  css: EncodedCssNode[]
+}
+
 /** The option's value: the compiled composition and its signature. */
 export type StoredComposition = {
-  /** `JSON.stringify(CompiledComposition)`. */
+  /**
+   * `JSON.stringify(EncodedComposition)`. A string inside the option's JSON,
+   * so its bytes stay whatever re-encodes the option.
+   */
   compiled: string
   /** ECDSA P-256 with SHA-256 over `compiled`, IEEE P1363, base64url. */
   signature: string
@@ -148,6 +184,11 @@ export type CompositionCompileResponse =
   | {
       success: true
       value: StoredComposition
+      /**
+       * The source as stored, beside the value: without the placed
+       * paragraphs' field values.
+       */
+      source: string
       children: CompositionChildValues[]
       /**
        * The line of each element, placed paragraph and component, in the

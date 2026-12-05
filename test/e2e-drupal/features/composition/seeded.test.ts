@@ -38,7 +38,7 @@ const CHILDREN = {
  * content files.
  *
  * Page lifecycle: an anonymous page for the server's HTML, then one editor
- * page for the other two tests, which the second one changes.
+ * page for the other tests, which the last one changes.
  */
 describe('composition: seeded', async () => {
   const sandbox = workerSandbox()
@@ -102,8 +102,23 @@ describe('composition: seeded', async () => {
     }
   })
 
-  test('a changed source keeps them', async () => {
+  test('its stored source belongs to it, with the values written in', async () => {
     await openSidebar(page, 'test-cases')
+    // Stored beside the signed output by the bake, loaded on its own.
+    const read = await runAgentTool(page, 'get_composition', {
+      uuid: seedUuid('paragraph', 'seeded-composition'),
+    })
+    expect(read.notice).toBeUndefined()
+    expect(read.source).toContain('A seeded composition')
+    expect(read.source).toMatch(
+      /<ParagraphImage key="picture"[^>]* media="\d+"/,
+    )
+    expect(read.source).toMatch(
+      /<ParagraphLink key="more"[^>]* link="entity:node\/\d+"\s*>More<\/ParagraphLink>/,
+    )
+  })
+
+  test('a changed source keeps them', async () => {
     const result = await runAgentTool(page, 'update_composition', {
       uuid: seedUuid('paragraph', 'seeded-composition'),
       source: SOURCE.replace('A seeded composition', 'A changed composition'),

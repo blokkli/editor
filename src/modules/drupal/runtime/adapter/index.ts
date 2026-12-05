@@ -55,8 +55,11 @@ import type { BlokkliUser } from '#blokkli/editor/types/user'
 import type { BlockTransferImportSummary } from '#blokkli/editor/features/block-transfer/types'
 import { isFileAccepted } from '../helpers/clipboard'
 import { mapBlockToGraphQL, mapBlockValues } from '../helpers/addNewBlocks'
-// The composition module declares updateComposition on the adapter.
-import type { UpdateCompositionEvent } from '../../../composition/runtime/helpers/adapterTypes'
+// The composition module declares its methods on the adapter.
+import type {
+  AddCompositionEvent,
+  UpdateCompositionEvent,
+} from '../../../composition/runtime/helpers/adapterTypes'
 
 type DrupalAdapter = FullBlokkliAdapter<ParagraphsBlokkliEditStateFragment>
 
@@ -2117,8 +2120,21 @@ export default defineBlokkliEditAdapter<ParagraphsBlokkliEditStateFragment>(
         }).then(mapMutation)
     }
 
-    // A composition's signed output and the paragraphs it places, in one
-    // mutation (paragraphs_blokkli_composition). The values as for new blocks.
+    // A composition's signed output, its source and the paragraphs it places,
+    // in one mutation (paragraphs_blokkli_composition). The values as for new
+    // blocks.
+    const compositionChildren = (
+      children: UpdateCompositionEvent['children'],
+    ) =>
+      JSON.stringify(
+        children.map((child) => ({
+          uuid: child.blockUuid,
+          bundle: child.bundle,
+          options: child.options ?? {},
+          values: mapBlockValues(child, config.droppableFieldConfig),
+        })),
+      )
+
     if (hasMutation('pbUpdateComposition')) {
       adapter.updateComposition = (e: UpdateCompositionEvent) =>
         useGraphqlMutation('pbUpdateComposition', {
@@ -2128,16 +2144,47 @@ export default defineBlokkliEditAdapter<ParagraphsBlokkliEditStateFragment>(
           uuid: e.uuid,
           optionKey: e.optionKey,
           value: e.value,
+          source: e.source,
           fieldName: e.fieldName,
-          children: JSON.stringify(
-            e.children.map((child) => ({
-              uuid: child.blockUuid,
-              bundle: child.bundle,
-              options: child.options ?? {},
-              values: mapBlockValues(child, config.droppableFieldConfig),
-            })),
-          ),
+          children: compositionChildren(e.children),
         }).then(mapMutation)
+    }
+
+    if (hasMutation('pbAddComposition')) {
+      adapter.addComposition = (e: AddCompositionEvent) =>
+        useGraphqlMutation('pbAddComposition', {
+          entityType: ctx.value.entityType,
+          entityUuid: ctx.value.entityUuid,
+          langcode: ctx.value.langcode,
+          hostType: e.host.type,
+          hostUuid: e.host.uuid,
+          hostFieldName: e.host.fieldName,
+          afterUuid: e.afterUuid,
+          uuid: e.uuid,
+          bundle: e.bundle,
+          optionKey: e.optionKey,
+          value: e.value,
+          source: e.source,
+          fieldName: e.fieldName,
+          children: compositionChildren(e.children),
+        }).then(mapMutation)
+    }
+
+    // The source, stored beside the output: pages don't load it. Who may not
+    // edit the page gets an error, which isn't a composition without a source.
+    if (hasQuery('pbCompositionSource')) {
+      adapter.getCompositionSource = (uuid: string) =>
+        useGraphqlQuery('pbCompositionSource', {
+          entityType: ctx.value.entityType,
+          entityUuid: ctx.value.entityUuid,
+          langcode: ctx.value.langcode,
+          uuid,
+        }).then((v) => {
+          if (v.errors?.length) {
+            throw new Error(v.errors.map((error) => error.message).join(' '))
+          }
+          return v.data.state?.compositionSource ?? null
+        })
     }
 
     if (hasMutation('paragraphsBlokkliAuthToken')) {

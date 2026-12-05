@@ -1,6 +1,7 @@
-# A composition's whole state: its signed output and the paragraphs it places
-# (update_composition, from paragraphs_blokkli_composition). The children come
-# as JSON; their texts are written in the editor's language.
+# A composition's whole state: its signed output, its source (stored beside it)
+# and the paragraphs it places (update_composition, from
+# paragraphs_blokkli_composition). The children come as JSON; their texts are
+# written in the editor's language.
 mutation pbUpdateComposition(
   $entityType: EntityType!
   $entityUuid: String!
@@ -8,6 +9,7 @@ mutation pbUpdateComposition(
   $uuid: String!
   $optionKey: String!
   $value: String!
+  $source: String!
   $fieldName: String!
   $children: String!
 ) {
@@ -21,6 +23,7 @@ mutation pbUpdateComposition(
       langcode: $langcode
       optionKey: $optionKey
       value: $value
+      source: $source
       fieldName: $fieldName
       children: $children
     ) {

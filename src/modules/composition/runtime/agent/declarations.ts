@@ -8,7 +8,7 @@ import {
   type CompositionCssNode,
   type CompositionMessage,
 } from '../shared/format'
-import { SCOPE_ATTRIBUTE, withoutScope } from '../shared/css'
+import { withoutScope } from '../shared/css'
 
 type Supports = (property: string, value: string) => boolean
 
@@ -34,7 +34,6 @@ export function checkDeclarations(
   ),
 ): CompositionMessage[] {
   if (!supports) return []
-  const prefix = `[${SCOPE_ATTRIBUTE}="${compiled.scope}"] `
   const messages: CompositionMessage[] = []
   const seen = new Set<string>()
   const warn = (
@@ -64,10 +63,7 @@ export function checkDeclarations(
       }
       const where = keyframes
         ? `@keyframes ${keyframes} ${node.selector}`
-        : withoutScope(
-            node.selector.split(prefix).join(''),
-            compiled.scope,
-          ).trim()
+        : withoutScope(node.selector, compiled.scope).trim()
       for (const [property, value] of node.declarations) {
         if (isUnknown(supports, property, value)) warn(where, property, value)
       }

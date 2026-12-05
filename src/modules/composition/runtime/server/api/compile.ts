@@ -8,6 +8,7 @@ import { compileComposition } from '../compiler'
 import { signComposition } from '../compiler/sign'
 import type { CompilerContext } from '../compiler/types'
 import type { CompositionCompileResponse } from '../../shared/format'
+import { encodeComposition } from '../../shared/compact'
 
 /** What the compiler knows of the project: the same for every request. */
 const context: CompilerContext = {
@@ -61,7 +62,13 @@ export default defineEventHandler(
     if (!result.success) return result
     return {
       success: true,
-      value: signComposition(JSON.stringify(result.compiled), privateKey),
+      // The short form, as every page view loads it; the source goes beside
+      // it, for the editor only.
+      value: signComposition(
+        JSON.stringify(encodeComposition(result.compiled)),
+        privateKey,
+      ),
+      source: result.source,
       children: result.children,
       lines: result.lines,
       warnings: result.warnings,

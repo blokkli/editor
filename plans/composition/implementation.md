@@ -806,6 +806,53 @@ Phases 1 to 6 are done. Open, outside "Left for later":
 - **The next feature:** the selection of hidden placed paragraphs (above), to be
   discussed first.
 
+## 7. The stored value
+
+Done on 2026-12-05. Measured on the jubilee page (2026-12-04): its seven
+compositions sent 124,379 bytes of GraphQL with every page view (18,764
+gzipped), a third of it the sources, which only the editor reads. The user:
+"absolutely a blocker"; nothing is released, so the format changed outright
+(still version 1), and the source is stored separately ("the proper solution").
+A Plan agent reviewed the plan. Now 40,596 bytes (10,757 gzipped).
+
+- **The short signed form** (`shared/compact.ts`): the tree as arrays, the CSS
+  as `[selector, 'prop:value;…']`, encoded by the compile route and decoded by
+  `readCompiled` into the same nodes as before, so the checks, the renderer and
+  the tools didn't change. The signed text stays a string in the option (PHP
+  turns `{}` into `[]`).
+- **The renderer writes the selectors' prefix** (`writeCss`): every part of a
+  selector is scoped by construction; the compiler and the renderer check a part
+  with `isSelectorPart`, and the scope must match what `scopeOf` writes. A value
+  or a selector can't hold `; { }`, a comment, or an unclosed quote or bracket
+  (`isBalanced`, in `checkDeclaration`). Class names keep their scope.
+- **The source beside the output** (Drupal, `paragraphs_blokkli_composition`): a
+  behavior setting of its own, `paragraphs_blokkli_composition` → `source`,
+  which every copy of a paragraph carries.
+  - `update_composition` takes `source`; `add_composition` (new) creates a
+    composition with its output, source and children in one step (a default
+    template's options, none of its paragraphs); a trait holds what both share.
+  - The edit state's `compositionSource(uuid)`, for who may edit the page (an
+    error otherwise); the adapter's `getCompositionSource`, `addComposition`.
+  - The editor's `behaviorSettings` return only the options
+    (`MutatedStateOptions`); `update_behavior_setting` and its bulk version
+    refuse the source's key.
+- **Pairing:** the scope is `scopeOf` the stored source (`shared/scope.ts`), so
+  the editor checks that a loaded source belongs to the output
+  (`readStoredSource`); otherwise the agent writes the composition anew. The
+  source view loads it too; "Compile again" refuses when the source would
+  change, and the agent writes it anew instead.
+- **The compiler refuses half a character** (a lone surrogate), which PHP's JSON
+  parser refuses now that the source travels on its own.
+- **Seed and CLI:** the CLI writes the option's string and the stored source;
+  the seed stores both as they come.
+- **Tests:** kernel tests of both mutations, a duplicate, the refused key, the
+  source field and its access; the unit tests of the compact form, the prefix
+  and the refused values; the seeded E2E spec reads the stored source.
+- **Not caused by this, seen on the way:** `SchedulerFieldAccessTest` fails with
+  six errors in the module (also without these changes), and every kernel test
+  class reports a deprecation of Twig's `FilesystemLoader::addPath()`.
+- **Next:** the render benchmark, on this format.
+
 ## Not in this plan
 
 From "Open" in `README.md`:

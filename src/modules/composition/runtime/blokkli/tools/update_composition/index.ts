@@ -44,6 +44,7 @@ export default defineBlokkliAgentTool({
           uuid: params.uuid,
           optionKey: target.optionKey,
           value: write.value,
+          source: write.source,
           fieldName: target.fieldName ?? '',
           children: write.children,
         }),

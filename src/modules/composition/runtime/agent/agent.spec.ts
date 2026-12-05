@@ -7,6 +7,7 @@ import type { CompilerContext } from '../server/compiler/types'
 import type { CompositionTokens } from '../types'
 import { ALLOWED_ELEMENTS } from '../shared/markup'
 import type { CompositionChildNode } from '../shared/format'
+import { scopeOf } from '../shared/scope'
 import { findParagraphTags, writeParagraphValues } from './tags'
 import { buildChildren } from './children'
 import { checkNesting } from './nesting'
@@ -99,10 +100,17 @@ describe('the source with the values', () => {
         { attributes: Object.entries(child.fields), text: child.text },
       ]),
     )
-    const read = compile(writeParagraphValues(written.compiled.source, values))
-    expect(read.compiled.source).toBe(written.compiled.source)
+    const read = compile(writeParagraphValues(written.source, values))
+    expect(read.source).toBe(written.source)
     expect(read.compiled.tree).toEqual(written.compiled.tree)
     expect(read.children).toEqual(written.children)
+  })
+
+  it('belongs to its output by the scope, whatever the values', () => {
+    const written = compile(fixture('mitmachen'))
+    // What the editor checks of a stored source (readStoredSource).
+    expect(scopeOf(written.source)).toBe(written.compiled.scope)
+    expect(scopeOf(written.source + ' ')).not.toBe(written.compiled.scope)
   })
 
   it('gives a self-closing tag its label, and escapes it', () => {

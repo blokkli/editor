@@ -26,6 +26,8 @@ import { checkNesting, type ParagraphMarkup } from './nesting'
 export type PreparedWrite = {
   /** The option's value: the signed composition, as JSON. */
   value: string
+  /** The source as stored, beside the value. */
+  source: string
   children: AddNewBlocksEventBlock[]
   warnings: string[]
 }
@@ -149,6 +151,7 @@ export async function prepareWrite(
 
   return {
     value: JSON.stringify(response.value),
+    source: response.source,
     children: built.children,
     warnings: [
       ...response.warnings,

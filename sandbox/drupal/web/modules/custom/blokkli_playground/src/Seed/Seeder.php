@@ -24,6 +24,7 @@ use Drupal\Core\State\StateInterface;
 use Drupal\datetime\Plugin\Field\FieldType\DateTimeItemInterface;
 use Drupal\paragraphs\ParagraphInterface;
 use Drupal\paragraphs_blokkli\BlokkliOptionsSchemaHelper;
+use Drupal\paragraphs_blokkli_composition\CompositionSource;
 use Drupal\pathauto\PathautoGeneratorInterface;
 use Drupal\user\UserInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -499,12 +500,13 @@ final class Seeder {
         $options = $this->options($bundle, $data['options'], $source, $this->at($path, 'options'));
       }
     }
+    $behaviorSettings = [];
     if (array_key_exists('composition', $data)) {
       if ($entityType !== 'paragraph') {
         $this->error("$path: only paragraphs have a composition");
       }
       else {
-        $options = $this->composition($bundle, $data['composition'], $options, $paragraphs, $path);
+        $options = $this->composition($bundle, $data['composition'], $options, $paragraphs, $path, $behaviorSettings);
       }
     }
 
@@ -522,6 +524,7 @@ final class Seeder {
       path: $path,
       invalid: ($data['invalid'] ?? FALSE) === TRUE,
       deleted: ($data['deleted'] ?? FALSE) === TRUE,
+      behaviorSettings: $behaviorSettings,
     );
   }
 
@@ -709,7 +712,10 @@ final class Seeder {
   }
 
   /**
-   * Reads the bake's compiled compositions: { name: { value, children } }.
+   * Reads the bake's compiled compositions.
+   *
+   * As `blokkli composition compile --out` writes them:
+   * { name: { value, source, children, warnings } }.
    */
   private function readCompositions(string $file): array {
     $json = is_file($file) ? file_get_contents($file) : FALSE;
@@ -732,12 +738,14 @@ final class Seeder {
   }
 
   /**
-   * Gives a composition its signed value, and checks its paragraphs.
+   * Gives a composition its signed value and its source, and checks them.
    *
-   * The value comes from the bake's compiled sources. The source only places
-   * the paragraphs, by key; their fields are in the files. Each tag the
-   * source places needs one of the composition's paragraphs, with its key in
-   * the option bkCompositionKey and the tag's paragraph type.
+   * Both come from the bake's compiled sources: the value as the option's
+   * string, stored as it is, the source as stored beside it (the editor's,
+   * which pages don't load). The source only places the paragraphs, by key;
+   * their fields are in the files. Each tag the source places needs one of the
+   * composition's paragraphs, with its key in the option bkCompositionKey and
+   * the tag's paragraph type.
    *
    * @param string $bundle
    *   The paragraph type.
@@ -749,11 +757,13 @@ final class Seeder {
    *   The paragraph's own paragraphs by field, as items.
    * @param string $path
    *   Where it is, for messages.
+   * @param array $behaviorSettings
+   *   The paragraph's other behavior settings, by plugin ID: gets the source.
    *
    * @return array
    *   The options, with the signed value.
    */
-  private function composition(string $bundle, mixed $name, array $options, array $paragraphs, string $path): array {
+  private function composition(string $bundle, mixed $name, array $options, array $paragraphs, string $path, array &$behaviorSettings): array {
     $at = $this->at($path, 'composition');
     if (!is_string($name) || $name === '') {
       $this->error("$at: expected the name of a source in compositions/");
@@ -764,7 +774,7 @@ final class Seeder {
       return $options;
     }
     $entry = $this->compositions[$name] ?? NULL;
-    if (!is_array($entry) || !is_array($entry['value'] ?? NULL) || !is_array($entry['children'] ?? NULL)) {
+    if (!is_array($entry) || !is_string($entry['value'] ?? NULL) || !is_string($entry['source'] ?? NULL) || !is_array($entry['children'] ?? NULL)) {
       $this->error("$at: there's no compiled source '$name' (compositions/$name.composition)");
       return $options;
     }
@@ -784,9 +794,9 @@ final class Seeder {
       $this->error("$at: the option '$option' is the source's, not one of the options");
       return $options;
     }
-    // The string the editor stores. The signature covers `compiled`, which
-    // decoding and encoding keep as it is.
-    $options[$option] = json_encode($entry['value'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    // The strings the editor stores, as they are.
+    $options[$option] = $entry['value'];
+    $behaviorSettings[CompositionSource::PLUGIN_ID] = [CompositionSource::KEY => $entry['source']];
 
     $placed = [];
     foreach ($paragraphs as $items) {
@@ -1011,6 +1021,11 @@ final class Seeder {
     assert($entity instanceof ContentEntityInterface);
     if ($item->options && $entity instanceof ParagraphInterface) {
       $entity->setBehaviorSettings('paragraphs_blokkli_data', $item->options);
+    }
+    if ($entity instanceof ParagraphInterface) {
+      foreach ($item->behaviorSettings as $pluginId => $settings) {
+        $entity->setBehaviorSettings($pluginId, $settings);
+      }
     }
 
     $metadata = $this->contentTranslationManager->isEnabled($item->entityType, $item->bundle);

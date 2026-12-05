@@ -318,10 +318,10 @@ guide the model tests checked, and their briefs: `model-test/`.
     between (an inline edit of a child) may need a child that an earlier
     composition mutation created. Undo still works: going back replays up to the
     previous entry, the last of its run.
-  - Each mutation also carries `compiled` (with the source inside it): accepted
-    (the user, 2026-11-23, review finding 19). The source is no longer stored
-    twice (review finding 6), and there are no loops (second review, finding
-    11). Not chosen: measuring first; mutations with only the source, the edit
+  - Each mutation also carries `compiled` and the source beside it: accepted
+    (the user, 2026-11-23, review finding 19; since 2026-12-04 the output is
+    compact and the source an argument of its own). There are no loops (second
+    review, finding 11). Not chosen: mutations with only the source, the edit
     state keeping the last `compiled` per composition.
 - **Breakpoints are container queries:** a composition adapts to its own width,
   not the window's.
@@ -394,20 +394,46 @@ guide the model tests checked, and their briefs: `model-test/`.
     - **Replaced outright** (the user, 2026-11-23), though `getAgentAuthToken`
       and `paragraphsBlokkliAgentToken` are released (alpha.73,
       `docs/modules/agent/`): other adapters and older Drupal modules break.
-  - **Storage:** `{ compiled, signature }` in the option. `compiled` (the
-    source, the tree, the CSS as rules, the version) is a string: Drupal decodes
-    and encodes the option's JSON, and only a string keeps the signed bytes as
-    they were. The agent and the overlay read the source from it.
-  - **The source is signed with its output** (the user, 2026-11-23, review
-    finding 6): a source stored beside the output could be paired with any
-    signed output (signatures can be reused, and every page's data shows them),
-    so the agent and the overlay would read something other than what the page
-    shows. Drupal only sees an opaque string, so the plain texts aren't in its
-    search, nor the links in its entity usage (the user, 2026-11-23, second
-    review, finding 7: accepted until translatable texts put them in a field;
-    see "Plain text in the markup"). Not chosen: a hash of the source in the
-    signed part, compared when rendering; accepting it (the canvas shows the
-    real output, and the next compile repairs it).
+  - **Storage:** `{ compiled, signature, kid }` in the option. `compiled` is a
+    string (the version, the scope, the tree and the CSS as rules): Drupal
+    decodes and encodes the option's JSON, and only a string keeps the signed
+    bytes as they were. Every page view loads it, so it's short (the user,
+    2026-12-04, after measuring the jubilee page: 124 KB of GraphQL for seven
+    compositions, a blocker):
+    - the tree as arrays (`[tag, attrs?, ...children]`, `['#key', bundle]`,
+      `['@Name', props, slots]`) and the CSS as `[selector, 'prop:value;…']`,
+      decoded back into nodes when read (`shared/compact.ts`, `readCompiled`);
+    - the selectors without the scope's prefix: the renderer writes
+      `[data-bkc="<scope>"] ` before each part, so every part is scoped by
+      construction, and the scope must look like one the compiler writes. Class
+      names, keyframes, counters and anchors keep the scope in their names:
+      adding them when rendering would save ~10% more, but needs a selector
+      rewriter in the browser;
+    - not chosen: the signed object unnested, verified over a canonical
+      `JSON.stringify` (−15% raw, −2.5% gzipped): any PHP that decodes and
+      encodes options (`{}` becomes `[]`) would invalidate every composition.
+      The jubilee page's compositions went from 124,379 to 40,596 bytes of
+      GraphQL (18,764 to 10,757 gzipped).
+  - **The source is stored beside the output, paired by its scope** (the user,
+    2026-12-04; replaces "The source is signed with its output", review finding
+    6, of 2026-11-23). Only the editor reads the source (the agent's tools, the
+    source view), and it was a third of every page's data. It's a behavior
+    setting of its own on the paragraph (`paragraphs_blokkli_composition` →
+    `source`), which the page queries and the editor's options don't return; the
+    editor loads it from the edit state (`compositionSource`), for who may edit
+    the page. Every copy of a paragraph carries it (duplicate, library,
+    templates, transfer, publish).
+    - **Pairing:** the scope is FNV-1a of the stored source (`scopeOf`) and is
+      in the signed output, so the editor checks that a source belongs to the
+      output it reads. A source that doesn't is refused, and the agent writes
+      the composition anew. The hash isn't a security boundary: the source isn't
+      rendered, and only the composition mutations write it
+      (`update_composition`, `add_composition`; `update_behavior_setting`
+      refuses its key).
+    - Drupal still sees an opaque string for the output, so the plain texts
+      aren't in its search, nor the links in its entity usage (the user,
+      2026-11-23, second review, finding 7: accepted until translatable texts
+      put them in a field; see "Plain text in the markup").
   - **Rendering:** the renderer verifies the signature with the public key
     (WebCrypto, in Node and in every browser), parses the output and renders it:
     no request, no compiler. An output whose signature no key verifies renders
@@ -641,67 +667,46 @@ guide the model tests checked, and their briefs: `model-test/`.
     </style>
     ```
 
-    Stored (`compiled` is one string, here written out):
+    Stored (`compiled` is one string, here written out), and the source beside
+    it:
 
     ```json
     {
-      "version": 4,
+      "version": 1,
       "scope": "c7f2a91e",
-      "source": "<script setup>\nconst hero = …",
       "tree": [
-        {
-          "kind": "element",
-          "tag": "div",
-          "class": "orbit",
-          "children": [
-            {
-              "kind": "element",
-              "tag": "span",
-              "class": "dot",
-              "style": [["--i", "0"]]
-            },
-            {
-              "kind": "element",
-              "tag": "span",
-              "class": "dot",
-              "style": [["--i", "1"]]
-            },
-            {
-              "kind": "element",
-              "tag": "span",
-              "class": "dot",
-              "style": [["--i", "2"]]
-            }
-          ]
-        },
-        {
-          "kind": "child",
-          "key": "hero",
-          "bundle": "image",
-          "imageStyle": { "ratio": "16/9", "priority": true }
-        }
+        [
+          "div",
+          { "class": "orbit-c7f2a91e" },
+          ["span", { "class": "dot-c7f2a91e", "style": "--i:0" }],
+          ["span", { "class": "dot-c7f2a91e", "style": "--i:1" }],
+          ["span", { "class": "dot-c7f2a91e", "style": "--i:2" }]
+        ],
+        [
+          "#hero",
+          "image",
+          { "imageStyle": { "ratio": "16/9", "priority": true } }
+        ]
       ],
       "css": [
-        {
-          "selector": "[data-bkc=\"c7f2a91e\"] .dot",
-          "declarations": [
-            ["rotate", "calc(var(--i) * 120deg)"],
-            ["animation", "pulse 2s calc(var(--i) * 40ms) infinite"]
-          ]
-        }
+        [
+          ".dot-c7f2a91e",
+          "rotate:calc(var(--i) * 120deg);animation:pulse 2s calc(var(--i) * 40ms) infinite"
+        ]
       ]
     }
     ```
 
-    `:image-style` and the constant are gone: the value is in the tree. The
-    source is signed with the output (review finding 6), the CSS stored as rules
-    (second review, finding 4), the styles as pairs (second review, finding 6).
-    The scope attribute is on the composition's wrapper (see "Scoped by a
-    prefix" below). `pulse` keeps its name because the example doesn't define
-    it; a `@keyframes pulse` in the block would become `pulse-c7f2a91e`. The
-    containment, the `--space-*` tokens and the reduced-motion rule are the
-    module's rules, not the composition's (see "The project's definitions stay
-    out of the signed output").
+    `:image-style` and the constant are gone: the value is in the tree. The CSS
+    is stored as rules (second review, finding 4), the declarations as
+    `prop:value` (second review, finding 6), in the short form every page view
+    loads (see "Storage"). The renderer writes the scope attribute before each
+    selector (`[data-bkc="c7f2a91e"] .dot-c7f2a91e`); it's on the composition's
+    wrapper (see "Scoped by a prefix" below). `pulse` keeps its name because the
+    example doesn't define it; a `@keyframes pulse` in the block would become
+    `pulse-c7f2a91e`. The containment, the `--space-*` tokens and the
+    reduced-motion rule are the module's rules, not the composition's (see "The
+    project's definitions stay out of the signed output").
 
   - **Static styles are `style` attributes,** `:style` and a plain `style`
     alike, with Vue's precedence: they beat every class rule, only `!important`
@@ -839,7 +844,14 @@ guide the model tests checked, and their briefs: `model-test/`.
     POC's last check, which only looks for the scope in the selector.
     - The compiler refuses an empty selector and one that starts with a
       combinator (`>` too), with the line.
-    - The last check is structural: each selector is the scope attribute, a
+    - **The renderer writes the prefix** (the user, 2026-12-04, with the short
+      stored form; see "Storage"): the output stores `.card`, and the renderer
+      writes `[data-bkc="…"] ` before each part of a selector list. So every
+      part is scoped by construction, and the last check, in the compiler and
+      again in the renderer (`isSelectorPart`), is that a part isn't empty,
+      doesn't start with a combinator, and holds nothing that ends or escapes
+      the rule (`\ { } ;`, a comment, an unclosed quote or bracket). Before, the
+      prefix was stored and checked: each selector was the scope attribute, a
       descendant combinator, then a compound that isn't empty.
   - **Ancestors outside don't count:** `html:has(…) .offer` becomes
     `[data-bkc="…"] html:has(…) .offer`, which matches nothing. Selectors inside

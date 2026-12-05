@@ -4,8 +4,8 @@ import selectorParser from 'postcss-selector-parser'
 import { ALLOWED_AT_RULES, FORBIDDEN_SELECTORS } from '../../shared/markup'
 import {
   FORBIDDEN_FUNCTION,
-  SCOPE_ATTRIBUTE,
   checkDeclaration,
+  isSelectorPart,
   normalizeValue,
   scopedClass,
 } from '../../shared/css'
@@ -231,24 +231,17 @@ function checkSelector(selector: selectorParser.Selector): string | null {
 }
 
 /**
- * The last check, on what's written out: the scope attribute, a descendant
- * combinator, then a compound that isn't empty. Anything else is dropped.
+ * The last check, on what's written out: one selector, which the renderer
+ * writes after the scope's prefix, so it must start with a compound and pass
+ * the renderer's check of a part (`isSelectorPart`). Anything else is dropped.
  */
-function isScoped(selector: string, scope: string): boolean {
+function isScoped(selector: string): boolean {
+  if (!isSelectorPart(selector)) return false
   try {
     const root = selectorParser().astSync(selector)
     if (root.nodes.length !== 1) return false
-    const nodes = root.nodes[0]!.nodes
-    const [attribute, combinator, next] = nodes
-    return (
-      attribute?.type === 'attribute' &&
-      attribute.attribute === SCOPE_ATTRIBUTE &&
-      attribute.value === scope &&
-      combinator?.type === 'combinator' &&
-      combinator.value === ' ' &&
-      !!next &&
-      next.type !== 'combinator'
-    )
+    const first = root.nodes[0]!.nodes[0]
+    return !!first && first.type !== 'combinator'
   } catch {
     return false
   }
@@ -468,8 +461,9 @@ function compileRule(
         node.value = scopedClass(node.value, ctx.scope)
       }
     })
-    const written = `[${SCOPE_ATTRIBUTE}="${ctx.scope}"] ${normalizeValue(selector.toString())}`
-    if (!isScoped(written, ctx.scope)) {
+    // Without the scope's prefix: the renderer writes it before each part.
+    const written = normalizeValue(selector.toString())
+    if (!isScoped(written)) {
       ctx.messages.error(
         `CSS: "${normalizeValue(selector.toString())}" can't be kept inside the composition.`,
         at,

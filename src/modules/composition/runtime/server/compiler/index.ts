@@ -15,7 +15,7 @@ import {
 } from './css'
 import { parseSource } from './parse'
 import { unknownTokenWarning } from './warnings'
-import { scopeOf } from './scope'
+import { scopeOf } from '../../shared/scope'
 import { buildTree } from './tree'
 import type { CompilerContext } from './types'
 import { Messages } from './types'
@@ -24,6 +24,11 @@ export type CompileResult =
   | {
       success: true
       compiled: CompiledComposition
+      /**
+       * The source as stored, beside the signed output: without the placed
+       * paragraphs' field values. Its `scopeOf` is the output's scope.
+       */
+      source: string
       /** The placed paragraphs' values, which the tools set on them. */
       children: CompositionChildValues[]
       /** Each node's line, in the order of `nodesInOrder`. */
@@ -35,6 +40,10 @@ export type CompileResult =
       errors: CompositionMessage[]
       warnings: CompositionMessage[]
     }
+
+/** Half of a UTF-16 pair without its other half. */
+const LONE_SURROGATE =
+  /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
 
 /** The source as stored: without what the removals take out. */
 function applyRemovals(
@@ -128,6 +137,15 @@ export function compileComposition(
   context: CompilerContext,
 ): CompileResult {
   const messages = new Messages()
+  // A lone surrogate (half a character): the source travels on its own to the
+  // backend, whose JSON parser (PHP's) refuses it.
+  if (LONE_SURROGATE.test(input)) {
+    messages.error(
+      'The source holds an incomplete character (a lone surrogate): write the character again.',
+      { line: 1, column: 0 },
+    )
+    return { success: false, errors: messages.errors, warnings: [] }
+  }
   const parsed = parseSource(input, messages)
   if (!parsed) {
     return { success: false, errors: messages.errors, warnings: [] }
@@ -186,10 +204,10 @@ export function compileComposition(
     compiled: {
       version: COMPOSITION_FORMAT_VERSION,
       scope,
-      source,
       tree,
       css,
     },
+    source,
     children,
     lines: nodesInOrder(tree).map((node) => lines.get(node) ?? 0),
     warnings: messages.warnings,

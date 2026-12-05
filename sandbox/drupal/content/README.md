@@ -130,9 +130,10 @@ paragraphs that the source places, with their fields:
   one of its tags.
 - **The bake compiles and signs the sources first** (`blokkli composition
   compile --strict`, through the Nuxt app's compile route, with the
-  environment's key), and the seed stores the signed values. Warnings fail it
-  too; a source no paragraph uses is an error. So the frontend must run, with
-  the composition keys (`.ddev/compile-compositions.sh`).
+  environment's key), and the seed stores the signed values, and each source
+  beside its value, for the editor. Warnings fail it too; a source no paragraph
+  uses is an error. So the frontend must run, with the composition keys
+  (`.ddev/compile-compositions.sh`).
 - **Texts are in the source,** the same in every language: the page with the
   compositions (`nodes/jubilee.yml`) is German only (`source: de` and German
   values), and so is its menu link.

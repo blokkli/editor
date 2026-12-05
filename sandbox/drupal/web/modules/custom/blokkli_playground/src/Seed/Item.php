@@ -30,6 +30,9 @@ final class Item {
     public readonly bool $invalid = FALSE,
     // Deleted once everything is created (E2E fixtures, users and nodes).
     public readonly bool $deleted = FALSE,
+    // Paragraphs: behavior settings beside the options, by plugin ID (a
+    // composition's source).
+    public readonly array $behaviorSettings = [],
   ) {}
 
 }

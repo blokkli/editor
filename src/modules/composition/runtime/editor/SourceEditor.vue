@@ -1,6 +1,9 @@
 <template>
   <div class="flex flex-col h-full p-20 gap-10">
     <p class="text-sm text-mono-700">{{ status }}</p>
+    <p v-if="sourceNotice" class="text-sm text-red-normal">
+      {{ sourceNotice }}
+    </p>
     <div v-if="canCompile" class="flex items-center gap-10">
       <button
         type="button"
@@ -31,6 +34,8 @@ import {
 } from '#imports'
 import type { StoredComposition } from '../shared/format'
 import { compileSource } from '../helpers/compile'
+import { readCompiled } from '../shared/convert'
+import { scopeOf } from '../shared/scope'
 import {
   asStoredComposition,
   verifyComposition,
@@ -39,9 +44,12 @@ import {
 } from '../shared/verify'
 
 // The composition's source, read-only: compositions change through the agent.
-// For one whose signature doesn't verify (or whose key was revoked), who may
-// write compositions compiles it again from its source. The overlay saves the
-// value on every close, so getData() returns the new one, else the stored one.
+// The backend stores it beside the signed output, which pages load without it:
+// it's loaded here, and shown only if it belongs to the output (its scopeOf is
+// the output's scope). For one whose signature doesn't verify (or whose key was
+// revoked), who may write compositions compiles it again from its source. The
+// overlay saves the value on every close, so getData() returns the new one,
+// else the stored one.
 const props = defineProps<{
   data: StoredComposition | null
   uuid: string
@@ -59,15 +67,48 @@ const outcome = ref<VerifyOutcome | null>(null)
 const isCompiling = ref(false)
 const errors = ref<string[]>([])
 
-/** The source is part of what's signed: readable whatever the outcome. */
-const source = computed(() => {
-  if (!value.value) return ''
-  try {
-    const compiled = JSON.parse(value.value.compiled) as { source?: unknown }
-    return typeof compiled.source === 'string' ? compiled.source : ''
-  } catch {
-    return ''
+/** The stored source, once loaded and paired with the output. */
+const source = ref('')
+const sourceState = ref<'loading' | 'paired' | 'unpaired' | 'unavailable'>(
+  'loading',
+)
+
+async function loadSource() {
+  const compiled = value.value ? readCompiled(value.value.compiled) : null
+  if (!compiled || compiled === 'newer' || !adapter.getCompositionSource) {
+    sourceState.value = 'unavailable'
+    return
   }
+  try {
+    const loaded = await adapter.getCompositionSource(props.uuid)
+    if (loaded !== null && scopeOf(loaded) === compiled.scope) {
+      source.value = loaded
+      sourceState.value = 'paired'
+    } else {
+      sourceState.value = 'unpaired'
+    }
+  } catch {
+    sourceState.value = 'unavailable'
+  }
+}
+
+const sourceNotice = computed(() => {
+  if (!value.value) return ''
+  switch (sourceState.value) {
+    case 'loading':
+      return ''
+    case 'unpaired':
+      return $t(
+        'compositionSourceUnpaired',
+        "The stored source doesn't belong to what the page shows. Ask the assistant to write the composition anew.",
+      )
+    case 'unavailable':
+      return $t(
+        'compositionSourceUnavailable',
+        "The composition's source couldn't be loaded.",
+      )
+  }
+  return ''
 })
 
 async function verify() {
@@ -110,6 +151,7 @@ const status = computed(() => {
 
 const canCompile = computed(
   () =>
+    sourceState.value === 'paired' &&
     !!source.value &&
     !!adapter.getAuthToken &&
     permissions.hasPermission('write_compositions') &&
@@ -131,7 +173,16 @@ async function compile() {
       ]
       return
     }
-    if (result.success) {
+    if (result.success && result.source !== source.value) {
+      // A compiler that removes more from it now: the stored source would no
+      // longer belong to the new output. Only a whole write keeps them paired.
+      errors.value = [
+        $t(
+          'compositionCompileChangesSource',
+          'Compiled again, its source would change: ask the assistant to write the composition anew.',
+        ),
+      ]
+    } else if (result.success) {
       value.value = result.value
       await verify()
     } else {
@@ -148,7 +199,7 @@ async function compile() {
   }
 }
 
-onMounted(verify)
+onMounted(() => Promise.all([verify(), loadSource()]))
 
 defineExpose({
   getData(): StoredComposition | null {

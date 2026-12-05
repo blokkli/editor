@@ -13,13 +13,21 @@ import type {
   CompositionChildValues,
   CompositionCompileResponse,
   CompositionMessage,
-  StoredComposition,
 } from '../runtime/shared/format'
 import { cwdArg, errorCode, loadEnv } from '../../../cli/shared'
 
-/** What a source compiled to: the value to store, and what to place. */
+/**
+ * What a source compiled to: the option's value, ready to store as it is (the
+ * signed output, `JSON.stringify(StoredComposition)`), the source as stored
+ * beside it, and what to place.
+ */
 export type CompiledFile = {
-  value: StoredComposition
+  value: string
+  /**
+   * The route's: without the placed paragraphs' values. Its `scopeOf` is the
+   * output's scope.
+   */
+  source: string
   children: CompositionChildValues[]
   warnings: CompositionMessage[]
 }
@@ -196,7 +204,8 @@ export async function compileFiles(options: {
     }
     if (options.strict && response.warnings.length) ok = false
     results[name] = {
-      value: response.value,
+      value: JSON.stringify(response.value),
+      source: response.source,
       children: response.children,
       warnings: response.warnings,
     }

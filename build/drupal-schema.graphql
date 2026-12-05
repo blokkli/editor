@@ -2492,6 +2492,13 @@ type ParagraphsBlokkliEditState implements Entity & EntityLinkable {
   comments: [ParagraphsBlokkliComment]
 
   """
+  The source of a composition, as the edit state has it: stored beside its
+  signed output, which page queries load without it. Null for a paragraph that
+  is deleted, unknown, or has no source. For those who may edit the page.
+  """
+  compositionSource(uuid: String!): String
+
+  """
   When the edit state was last changed, as an ISO 8601 date in UTC, e.g.
   2026-05-28T14:32:18.000Z. It changes with every mutation.
   """
@@ -3884,10 +3891,10 @@ type ParagraphComposition implements Paragraph & Entity & EntityRevisionable {
   "{value} {field: default_langcode} A flag indicating whether this is the default translation."
   defaultLangcode: Boolean
 
-  "{field: field_paragraphs} The images, titles and texts that the composition places in its markup."
+  "{field: field_paragraphs} The images and links that the composition places in its markup."
   fieldParagraphsRawField: FieldItemListEntityReferenceRevisions
 
-  "{value} {field: field_paragraphs} The images, titles and texts that the composition places in its markup."
+  "{value} {field: field_paragraphs} The images and links that the composition places in its markup."
   fieldParagraphs: [Paragraph]
 
   "The untyped paragraph options."
@@ -7284,7 +7291,7 @@ type ParagraphsEditMutationState {
     afterUuid: String
   ): ParagraphsBlokkliMutationResult
 
-  "Sets a composition's source and its children."
+  "Sets a composition's output, its source and its children."
   update_composition(
     "The UUID of the composition."
     uuid: String!
@@ -7292,11 +7299,53 @@ type ParagraphsEditMutationState {
     "The language of the children's texts."
     langcode: String
 
-    "The option that holds the source."
+    "The option that holds the signed output."
     optionKey: String!
 
-    "The option's value."
+    "The signed output."
     value: String!
+
+    "The source, stored beside the output."
+    source: String!
+
+    "The field of the children."
+    fieldName: String!
+
+    "The children as JSON: uuid, bundle, values and options of each."
+    children: String!
+  ): ParagraphsBlokkliMutationResult
+
+  "Adds a composition with its output, its source and its children."
+  add_composition(
+    "The entity type of the target host."
+    hostType: String!
+
+    "The UUID of the target host."
+    hostUuid: String!
+
+    "The field name of the target host."
+    hostFieldName: String!
+
+    "The UUID of the paragraph after which to add it."
+    afterUuid: String
+
+    "The UUID of the new composition."
+    uuid: String!
+
+    "The paragraph type of the composition."
+    bundle: String!
+
+    "The language of the children's texts."
+    langcode: String
+
+    "The option that holds the signed output."
+    optionKey: String!
+
+    "The signed output."
+    value: String!
+
+    "The source, stored beside the output."
+    source: String!
 
     "The field of the children."
     fieldName: String!

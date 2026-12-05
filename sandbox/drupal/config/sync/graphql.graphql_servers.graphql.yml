@@ -32,6 +32,7 @@ schema_configuration:
       metatag: metatag
       paragraphs_blokkli_agent: paragraphs_blokkli_agent
       paragraphs_blokkli_comment: paragraphs_blokkli_comment
+      paragraphs_blokkli_composition: paragraphs_blokkli_composition
       paragraphs_blokkli_deepl: paragraphs_blokkli_deepl
       paragraphs_blokkli_edit: paragraphs_blokkli_edit
       paragraphs_blokkli_library: paragraphs_blokkli_library

@@ -18,6 +18,8 @@ import {
   PROPERTY_NAME,
   SCOPE_ATTRIBUTE,
   checkDeclaration,
+  isBalanced,
+  isSelectorPart,
 } from './css'
 import { parseDateTime } from './datetime'
 import type {
@@ -286,22 +288,20 @@ function splitSelectors(selector: string): string[] {
 }
 
 /**
- * Whether a selector stays inside the composition: every part starts with the
- * scope attribute and a space, and goes on with a compound, not a combinator.
+ * A rule's selector, its parts each written after the scope's prefix by
+ * `writeCss`: so every part stays inside the composition, whatever it is.
+ * Null if a part can't follow the prefix (a combinator first, a brace).
  */
-function isScopedSelector(selector: string, scope: string): boolean {
-  if (/[\\{};]/.test(selector)) return false
-  const prefix = `[${SCOPE_ATTRIBUTE}="${scope}"] `
-  return splitSelectors(selector).every(
-    (part) =>
-      part.startsWith(prefix) && /^[^\s>+~,]/.test(part.slice(prefix.length)),
-  )
+function checkSelector(selector: string): string | null {
+  const parts = splitSelectors(selector)
+  return parts.every(isSelectorPart) ? parts.join(', ') : null
 }
 
 function checkParams(params: unknown): params is string {
   return (
     isString(params) &&
     !/[\\{};]/.test(params) &&
+    isBalanced(params) &&
     !FORBIDDEN_FUNCTION.test(params)
   )
 }
@@ -309,7 +309,6 @@ function checkParams(params: unknown): params is string {
 /** The CSS rules, checked again: a rule or at-rule that doesn't pass goes. */
 export function checkCss(
   nodes: unknown,
-  scope: string,
   inKeyframes = false,
 ): CompositionCssNode[] {
   if (!Array.isArray(nodes)) return []
@@ -318,12 +317,14 @@ export function checkCss(
     if (!isRecord(node)) continue
     if (node.type === 'rule') {
       if (!isString(node.selector)) continue
-      const valid = inKeyframes
+      const selector = inKeyframes
         ? node.selector
             .split(',')
             .every((s) => KEYFRAME_SELECTOR.test(s.trim()))
-        : isScopedSelector(node.selector, scope)
-      if (!valid) continue
+          ? node.selector
+          : null
+        : checkSelector(node.selector)
+      if (selector === null) continue
       const declarations = Array.isArray(node.declarations)
         ? node.declarations
             .map((pair) =>
@@ -331,7 +332,7 @@ export function checkCss(
             )
             .filter((pair): pair is [string, string] => !!pair)
         : []
-      result.push({ type: 'rule', selector: node.selector, declarations })
+      result.push({ type: 'rule', selector, declarations })
     } else if (node.type === 'at' && !inKeyframes) {
       if (
         !isString(node.name) ||
@@ -346,7 +347,7 @@ export function checkCss(
         type: 'at',
         name: node.name,
         params: node.params,
-        children: checkCss(node.children, scope, keyframes),
+        children: checkCss(node.children, keyframes),
       })
     }
   }
@@ -354,25 +355,37 @@ export function checkCss(
 }
 
 /**
- * The CSS text of checked rules. While editing, scroll-driven animations are
- * left out: the editor moves the page with transforms, not by scrolling, so a
- * view() timeline would never run, and what it reveals would stay hidden. An
- * animation without its timeline ends at once, at its end state.
+ * The CSS text of checked rules, each part of a selector after the scope's
+ * prefix (`[data-bkc="<scope>"] `); a keyframe's frames as they are. While
+ * editing, scroll-driven animations are left out: the editor moves the page
+ * with transforms, not by scrolling, so a view() timeline would never run, and
+ * what it reveals would stay hidden. An animation without its timeline ends at
+ * once, at its end state.
  */
 export function writeCss(
   nodes: CompositionCssNode[],
-  options: { editing?: boolean } = {},
+  options: { scope: string; editing?: boolean; inKeyframes?: boolean },
 ): string {
+  const prefix = `[${SCOPE_ATTRIBUTE}="${options.scope}"] `
   return nodes
     .map((node) => {
       if (node.type === 'at') {
-        return `@${node.name} ${node.params} { ${writeCss(node.children, options)} }`
+        const children = writeCss(node.children, {
+          ...options,
+          inKeyframes: node.name === 'keyframes',
+        })
+        return `@${node.name} ${node.params} { ${children} }`
       }
       const declarations = node.declarations
         .filter(([prop]) => !options.editing || !TIMELINE_PROPERTY.test(prop))
         .map(([prop, value]) => `${prop}: ${value};`)
         .join(' ')
-      return `${node.selector} { ${declarations} }`
+      const selector = options.inKeyframes
+        ? node.selector
+        : splitSelectors(node.selector)
+            .map((part) => prefix + part)
+            .join(', ')
+      return `${selector} { ${declarations} }`
     })
     .join('\n')
 }

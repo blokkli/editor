@@ -5,6 +5,7 @@ import { compileComposition } from './index'
 import { signComposition } from './sign'
 import type { CompilerContext } from './types'
 import type { CompiledComposition } from '../../shared/format'
+import { scopeOf } from '../../shared/scope'
 import Tabs from '../../blokkli/composition/components/Tabs/definition'
 import Tab from '../../blokkli/composition/components/Tab/definition'
 import CountTo from '../../blokkli/composition/components/CountTo/definition'
@@ -391,9 +392,12 @@ describe('the stored source', () => {
   it('leaves out the field values and the label, which the children carry', () => {
     const result = compile(source)
     if (!result.success) throw new Error(JSON.stringify(result.errors))
-    expect(result.compiled.source)
+    // Beside the output, not in it: the output is what pages load.
+    expect(result.source)
       .toBe(`<ParagraphImage key="hero" class="media" :image-style="{ ratio: '4/3' }" />
 <ParagraphLink key="cta" class="cta"></ParagraphLink>`)
+    expect(result.compiled).not.toHaveProperty('source')
+    expect(result.compiled.scope).toBe(scopeOf(result.source))
     expect(result.children).toEqual([
       { key: 'hero', bundle: 'image', fields: { media: '42' } },
       {
@@ -426,6 +430,20 @@ describe('the stored source', () => {
     expect(result.lines).toEqual([1, 2, 2, 3, 4])
   })
 
+  it('refuses half a character, which the backend could not store', () => {
+    const result = compile('<p>Grüezi \uD83D</p>')
+    expect(result.success).toBe(false)
+  })
+
+  it('refuses a value that the renderer could not write back', () => {
+    for (const value of ['"a;b"', '"open', 'calc(1px', '1px /* note']) {
+      const result = compile(
+        `<p class="a">x</p>\n<style>\n.a { font-family: ${value} }\n</style>`,
+      )
+      expect(result.success, value).toBe(false)
+    }
+  })
+
   it('keeps the scope when only field values change', () => {
     const other = source
       .replace('media="42"', 'media="43"')
@@ -450,7 +468,7 @@ const texts = { title: 'Hello', lead: { short: 'World' } }
 })
 
 describe('scoping and renaming', () => {
-  it('prefixes every selector and renames what is global on the page', () => {
+  it('renames what is global on the page; the renderer prefixes the selectors', () => {
     const result =
       compiled(`<ol class="steps"><li class="step" style="anchor-name: --menu; counter-increment: step">x</li></ol>
 <style>
@@ -464,12 +482,12 @@ describe('scoping and renaming', () => {
     expect(result.css).toEqual([
       {
         type: 'rule',
-        selector: `[data-bkc="${s}"] .steps-${s}`,
+        selector: `.steps-${s}`,
         declarations: [['counter-reset', `step-${s} list-item`]],
       },
       {
         type: 'rule',
-        selector: `[data-bkc="${s}"] .step-${s}::before, [data-bkc="${s}"] .step-${s}:hover`,
+        selector: `.step-${s}::before, .step-${s}:hover`,
         declarations: [
           ['content', `counter(step-${s})`],
           ['animation', `pop-${s} 1s both`],
@@ -478,7 +496,7 @@ describe('scoping and renaming', () => {
       {
         // Not in the markup (a placed paragraph's own class): as written.
         type: 'rule',
-        selector: `[data-bkc="${s}"] .tip`,
+        selector: `.tip`,
         declarations: [
           ['position-anchor', `--menu-${s}`],
           ['top', `anchor(--menu-${s} bottom)`],
@@ -500,7 +518,7 @@ describe('scoping and renaming', () => {
         children: [
           {
             type: 'rule',
-            selector: `[data-bkc="${s}"] .steps-${s}`,
+            selector: `.steps-${s}`,
             declarations: [['display', 'grid']],
           },
         ],
@@ -522,7 +540,7 @@ describe('scoping and renaming', () => {
     )
     const s = result.scope
     expect(result.css[0]).toMatchObject({
-      selector: `[data-bkc="${s}"] .card-${s}:has(.note-${s}):not(.card-wide)`,
+      selector: `.card-${s}:has(.note-${s}):not(.card-wide)`,
     })
   })
 })

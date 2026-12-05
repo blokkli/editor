@@ -34,7 +34,7 @@ export default defineBlokkliAgentTool({
     position: positionSchema,
   }),
   resultSchema: mutationResultSchema,
-  requiredAdapterMethods: ['getAuthToken', 'addNewBlocks'],
+  requiredAdapterMethods: ['getAuthToken', 'addComposition'],
   async execute(ctx, params) {
     const field = ctx.app.fields.find(params.parent.uuid, params.parent.field)
     if (!field) {
@@ -60,24 +60,23 @@ export default defineBlokkliAgentTool({
       type: 'add' as const,
       label: ctx.app.$t('aiAgentCreateCompositionDone', 'Added composition'),
       result: { warnings: write.warnings },
+      // One step: the composition with its output, its source and the
+      // paragraphs it places.
       apply: (adapter) =>
-        adapter.addNewBlocks({
-          blocks: [
-            {
-              bundle: target.bundle,
-              blockUuid: crypto.randomUUID(),
-              options: { [target.optionKey]: write.value },
-              ...(target.fieldName && write.children.length
-                ? { children: { [target.fieldName]: write.children } }
-                : {}),
-            },
-          ],
+        adapter.addComposition({
           host: {
             type: params.parent.type,
             uuid: params.parent.uuid,
             fieldName: params.parent.field,
           },
           afterUuid: resolved.afterUuid,
+          uuid: crypto.randomUUID(),
+          bundle: target.bundle,
+          optionKey: target.optionKey,
+          value: write.value,
+          source: write.source,
+          fieldName: target.fieldName ?? '',
+          children: write.children,
         }),
     }
   },

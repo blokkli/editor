@@ -32,6 +32,7 @@ export default defineBlokkliAgentTool({
   prunedSummary: () => 'composition source',
   modes: ['editing', 'readonly', 'translating', 'review'],
   isAvailable: canWriteCompositions,
+  requiredAdapterMethods: ['getCompositionSource'],
   label($t) {
     return $t('aiAgentGetCompositionRunning', 'Reading the composition', {
       more: true,
@@ -50,7 +51,7 @@ export default defineBlokkliAgentTool({
   async execute(ctx, params) {
     const target = findComposition(ctx.app, params.uuid)
     if ('error' in target) return target
-    const read = readSource(ctx.app, params.uuid, target)
+    const read = await readSource(ctx.app, params.uuid, target)
     if ('error' in read) return read
 
     const stored = readStored(ctx.app, params.uuid, target.optionKey)
