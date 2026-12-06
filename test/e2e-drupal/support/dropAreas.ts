@@ -78,13 +78,29 @@ export async function pointerToCenter(
   return center
 }
 
-/** Start dragging an item, from the middle of the viewport. */
+/**
+ * Start dragging an item, from the middle of the viewport. It comes from an
+ * invisible element of a card's size, as the library's or the search's: the
+ * dragging overlay copies it. Not the page, which the copy would double: every
+ * locator would find its element twice while the drag lasts.
+ */
 export async function startDrag(page: Page, item: DragItem): Promise<void> {
   const center = await pointerToCenter(page)
   await page.evaluate(
     ({ item, center }) => {
+      let source = document.querySelector<HTMLElement>(
+        '[data-test="drag-source"]',
+      )
+      if (!source) {
+        source = document.createElement('div')
+        source.setAttribute('data-test', 'drag-source')
+        source.style.cssText =
+          'position: fixed; top: 0; left: 0; width: 160px; height: 90px; opacity: 0; pointer-events: none;'
+        document.body.append(source)
+      }
+      const element = source
       window.__BLOKKLI__!.app!.eventBus.emit('dragging:start', {
-        items: [{ ...item, element: () => document.body }],
+        items: [{ ...item, element: () => element }],
         coords: center,
         mode: 'mouse',
       })

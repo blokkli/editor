@@ -1264,6 +1264,10 @@ describe('agent: compositions', async () => {
       await page.mouse.down()
       try {
         await startDrag(page, hills)
+        // Read with the drag's copy in the overlay: the box is the page's.
+        await page
+          .locator('[data-test="dragging-overlay-copy"]')
+          .waitFor({ state: 'attached' })
         const box = (await shore.boundingBox())!
         await page.mouse.move(box.x + box.width * f, box.y + box.height / 2, {
           steps: 12,

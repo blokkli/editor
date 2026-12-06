@@ -1197,15 +1197,28 @@ of the frame rate.
   without `block:resize`: 160 px behind). The E2E helper `canvasAtRest()` is
   new. Full E2E: 138 files, 610 tests passed.
 
+### 8i. The drag's source in the E2E helper
+
+Done on 2026-12-06. "picks the block that is seen" failed now and then: the
+helper `startDrag()` gave the drag `document.body` as the element it comes from,
+the dragging overlay copied it (`cloneNode(true)`, no size check for media and
+search items), and while the drag lasted every locator found its element twice,
+the page's and the copy's. Whether the copy was mounted when the test read the
+Compare block's box was timing.
+
+- **The helper** (`test/e2e-drupal/support/dropAreas.ts`) gives the drag an
+  invisible element of a card's size, as the library's or the search's (the user
+  chose it over dragging the real card from the sidebar, and over reading the
+  box before the drag in that one test).
+- **Tests:** the composition test reads the box with the copy in the overlay
+  (red with `document.body`: strict mode, two elements; green three times in a
+  row). The helper's other callers (`drop-languages`,
+  `droppable-field-edit/add`) pass. On "800 Jahre", the copy during such a drag
+  is the stand-in alone.
+
 ### Still open (2026-12-06)
 
-From the user's review of "800 Jahre Blockingen", not decided yet:
-
-- **One E2E failure, explained:** "picks the block that is seen" fails when the
-  drag's copy is mounted before the test reads a box: the helper `startDrag()`
-  gives the drag `document.body` as its element, the dragging overlay copies the
-  whole page, and the test's locator finds the Compare block twice. To fix in
-  the helper.
+Nothing from the user's review of "800 Jahre Blockingen".
 
 ## Not in this plan
 
