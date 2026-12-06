@@ -1348,12 +1348,19 @@ What confines it:
         within each copy, in browsers that have it; elsewhere the renaming still
         keeps the site's popups apart. Not chosen: accepting that copies attach
         to each other's anchors.
-- **`contain: layout paint` on the composition's wrapper** (with
-  `anchor-scope: all`, see above), which no rule of the agent's can match: fixed
-  descendants are positioned and clipped inside it, and it has its own stacking
-  context. The top layer (`popover`, a modal `<dialog>`) escapes it: only
-  through the mechanics `<Dialog>` and `<Popover>` (see "Overlays on purpose"
-  under "Interactivity").
+- **`contain: layout` on the composition's wrapper** (with `anchor-scope: all`,
+  see above), which no rule of the agent's can match: fixed descendants are
+  positioned inside it, and it has its own stacking context. The top layer
+  (`popover`, a modal `<dialog>`) escapes it: only through the mechanics
+  `<Dialog>` and `<Popover>` (see "Overlays on purpose" under "Interactivity").
+  - **No paint containment** (the user, 2026-12-06): it clipped what sticks out
+    of the composition, the carousel buttons' focus outline and shadow at its
+    edges, a popover while editing, and art direction such as a negative margin.
+    The agent is trusted with the whole composition already, and a person
+    reviews it; what it can't do is cover the whole page (a fixed element stays
+    inside). Not chosen: clipping with a margin (`overflow: clip` and
+    `overflow-clip-margin`, which Safari doesn't have), keeping the clipping and
+    moving our controls' rings inside.
 - **Reduced motion:** a rule we append turns animations and transitions off
   under `prefers-reduced-motion: reduce`. An agent rule with `!important` and a
   higher specificity beats it: not an issue (the user, 2026-11-23, review
@@ -1871,9 +1878,11 @@ the three "Mitmachen" cards as slides, the hero's figures counting up.
 | Countdown                                                                                            | the units, in the language's words; `--days`, `--hours`, …; `ended` | a countdown to the festival, a deadline                                                           |
 
 **Overlays on purpose** (the user, 2026-11-23, review finding 14): the
-containment exists so that nothing in a composition covers the page, and a
-lightbox, a video in a modal or a "read more" overlay must do exactly that. Two
-mechanics of ours put content in the top layer, which escapes the containment:
+containment exists so that nothing in a composition covers the whole page (a
+fixed element stays inside it; since 2026-12-06 what sticks out of its box
+shows), and a lightbox, a video in a modal or a "read more" overlay must do
+exactly that. Two mechanics of ours put content in the top layer, which escapes
+the containment:
 
 - **`<Dialog>`:** a native `<dialog>` opened with `showModal()`, for lightboxes
   and modals. Its root is a `<div>` with the trigger and the `<dialog>`: a

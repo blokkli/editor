@@ -116,6 +116,36 @@ describe('agent: compositions', async () => {
       .toContain('Find a spot')
   })
 
+  test('shows what sticks out of the composition, over what is around it', async () => {
+    const result = await runAgentTool(page, 'create_composition', {
+      parent,
+      position: 'end',
+      source: `<div class="lift"><p>Out of the box</p></div>
+<style>
+.lift { margin-top: -3rem; padding: var(--space-md); }
+</style>`,
+    })
+    expect(result).toMatchObject({ success: true })
+
+    const composition = page.locator('[data-bkc]').last()
+    const lift = composition.locator("[class^='lift-']")
+    await expect.poll(() => lift.count()).toBe(1)
+    await pointAt(page, composition)
+
+    // 16 px above the composition, where the negative margin puts its
+    // content: the browser shows that content, as the editor's hit testing
+    // asks it (the page takes no pointer while editing).
+    const shown = await composition.evaluate((root) => {
+      const box = root.getBoundingClientRect()
+      const lift = root.querySelector("[class^='lift-']")!
+      root.style.pointerEvents = 'auto'
+      const hits = document.elementsFromPoint(box.left + 20, box.top - 16)
+      root.style.pointerEvents = ''
+      return hits.some((el) => lift.contains(el))
+    })
+    expect(shown).toBe(true)
+  })
+
   test('reads the source with the values, and edits it keeping the paragraphs', async () => {
     const composition = page.locator('[data-bkc]').first()
     const uuid = await composition.evaluate(
@@ -779,7 +809,7 @@ describe('agent: compositions', async () => {
         (s) => s.textContent ?? '',
       )
       return {
-        module: styles.findIndex((t) => t.includes('contain: layout paint')),
+        module: styles.findIndex((t) => t.includes('contain: layout;')),
         controls: styles.findIndex((t) =>
           t.includes("[data-bkc-control='prev']"),
         ),

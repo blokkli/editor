@@ -1119,12 +1119,36 @@ change, so a layout shift while loading left the outline behind.
   grow, and the outline and its tooltip follow, under a pointer that moves by a
   pixel (red without either fix: 160 px behind). Checked on "800 Jahre".
 
+### 8f. No paint containment
+
+Done on 2026-12-06. The user, on the popover cut off while editing: the carousel
+buttons' focus outline and shadow were cut at the composition's edges on the
+page too, and a negative margin can be art direction. The agent is trusted with
+the whole composition already, and a person reviews it.
+
+- **The wrapper keeps `contain: layout`** (`shared/styles.ts`): a fixed element
+  stays inside the composition, its z-index values stay inside its stacking
+  context, and the overlays while editing keep their frame. What sticks out of
+  its box shows, over its neighbours.
+- **The agent's guide** says so ("What sticks out shows … Mean it.") and no
+  longer that `fixed` is clipped.
+- **Not chosen:** `overflow: clip` with `overflow-clip-margin: 1rem` (whole
+  rings in Chrome and Firefox; Safari doesn't have the property and clips at the
+  edge), keeping the clipping and moving our controls' rings inside.
+- **The popover while editing** now shows whole, past the composition. Without
+  room above or below its trigger it still covers the trigger (simulated on
+  "Praktisch": a 220 px popover, a 172 px composition).
+- **Tests:** E2E in the composition tools spec: a negative top margin puts
+  content above the composition, and the browser shows it there (red with paint
+  containment). Checked on "Mitmachen" (the focus outline of "next") and
+  "Praktisch".
+
 ### Still open (2026-12-06)
 
 From the user's review of "800 Jahre Blockingen", not decided yet:
 
-- **A popover without room** above or below its trigger is cut off by the
-  composition's paint containment.
+- **A popover without room** above or below its trigger, while editing, covers
+  its trigger (8f).
 - **The artboard's 300 ms** before it takes a new page height (8b, "Seen while
   testing"), if it should go.
 - **One E2E failure, unexplained:** "picks the block that is seen" failed once

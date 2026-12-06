@@ -161,7 +161,9 @@ const CSS_MORE = `- **\`content\`** only takes \`""\`, \`counter(name)\` and \`c
 - **Pseudo-elements** (\`::before\`, \`::after\`) are fine for decoration: rules,
   markers, overlays.
 - **\`position\`:** \`relative\` and \`absolute\` work as usual. \`fixed\` stays inside
-  the composition: it's clipped there.
+  the composition: it's placed relative to it, not to the window.
+- **What sticks out shows:** a shadow, a negative margin, a picture breaking out
+  of the column is drawn over what's around the composition. Mean it.
 - **Your own custom properties** are fine, for a value several rules share.
 - **Raw values** are allowed but warned about: use the tokens for colours,
   spacing, type sizes and fonts. The tool tells you when a value equals a token

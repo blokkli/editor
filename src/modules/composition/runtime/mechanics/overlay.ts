@@ -5,8 +5,8 @@ import type { InjectionKey, Ref } from 'vue'
  * While editing, an open `<Dialog>` or `<Popover>` is out of the flow, as on
  * the page: the composition's layout stays as its CSS was written for. Not in
  * the top layer, which would cover the editor: fixed inside the composition's
- * wrapper, whose layout containment makes it their frame and whose paint
- * containment clips them, so no track or clipped box on the way cuts them off.
+ * wrapper, whose layout containment makes it their frame, so no track or
+ * clipped box on the way cuts them off.
  * Above the composition's own positioned content. Without a scroller of their
  * own, which the editor doesn't follow. Inline, so the agent's rules for the
  * open overlay don't move them.
@@ -59,7 +59,7 @@ export const INJECT_COMPOSITION_FRAME: InjectionKey<CompositionFrame> =
 
 /**
  * While editing, the composition grows to hold the open box: centred over a
- * composition smaller than itself, its paint containment would clip it. The
+ * composition smaller than itself, it would cover the blocks around it. The
  * composition's own layout stays; only the space below it grows. Closed, the
  * box has no height, which releases it. On the page, nothing.
  */
