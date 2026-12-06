@@ -89,7 +89,7 @@ export default createConfigForNuxt(
   })
   .append({
     files: ['src/**/*.ts', 'src/**/*.vue'],
-    ignores: ['**/*.spec.ts'],
+    ignores: ['**/*.spec.ts', '**/*.bench.ts'],
     plugins: {
       'import-x': importX,
     },

@@ -7,10 +7,11 @@ export default defineBuildConfig({
      *
      * Story definitions (`**\/story.ts`) and their helper components
      * (`**\/*.story.vue`) are only consumed by the sandbox's styleguide, and
-     * `*.spec`/`*.test` files are tests — none of them belong in `dist`. mkdist
-     * forwards each entry's `pattern` to its glob (negation supported), so we
-     * append the ignores to every directory entry — including the `src/runtime`
-     * entry injected by nuxt-module-build, which we don't declare ourselves.
+     * `*.spec`/`*.test` files are tests and `*.bench` files benchmarks — none of
+     * them belong in `dist`. mkdist forwards each entry's `pattern` to its glob
+     * (negation supported), so we append the ignores to every directory entry —
+     * including the `src/runtime` entry injected by nuxt-module-build, which we
+     * don't declare ourselves.
      * (That injected entry already ignores tests, but our per-module runtime
      * entries below don't, which is why the test ignores are needed here.)
      *
@@ -23,6 +24,7 @@ export default defineBuildConfig({
         '!**/*.story.vue',
         '!**/*.spec.*',
         '!**/*.test.*',
+        '!**/*.bench.*',
       ]
       for (const entry of entries) {
         const existing = Array.isArray(entry.pattern)

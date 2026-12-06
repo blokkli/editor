@@ -851,7 +851,52 @@ A Plan agent reviewed the plan. Now 40,596 bytes (10,757 gzipped).
 - **Not caused by this, seen on the way:** `SchedulerFieldAccessTest` fails with
   six errors in the module (also without these changes), and every kernel test
   class reports a deprecation of Twig's `FilesystemLoader::addPath()`.
-- **Next:** the render benchmark, on this format.
+- **Next:** the render benchmark, on this format (below).
+
+### Rendering, measured
+
+On 2026-12-05, on the jubilee page (seven compositions, 21 placed paragraphs,
+324 elements in `<main>`), against the front page (186 elements) and "Topics"
+(96), none with compositions.
+
+- **The renderer's own work** (`shared/render.bench.ts`, Node, the whole page):
+  0.94 ms from the options' strings to the checked tree and the CSS text.
+  Parsing and decoding 0.24 ms, verifying the seven signatures (WebCrypto,
+  uncached) 0.37, `checkTree` 0.09, `checkCss` and `writeCss` 0.28. Even several
+  times slower on a phone, a few milliseconds.
+- **Server-side rendering** (a production build, through nginx and Drupal's
+  GraphQL, median of 20): the jubilee page 140 ms, the front page 178,
+  "Topics" 134. Compositions cost no more than other paragraphs here.
+- **The HTML:** 188 KB, against 94 KB for the front page: the markup 47 KB, the
+  compositions' CSS 27 KB (seven `<style>`s), Nuxt's payload 91 KB, of which 41
+  KB are the compositions' stored values again, which hydration needs.
+- **In the browser** (a production build, the CPU slowed four times, a phone's
+  viewport, cold caches, medians of five; throttled milliseconds):
+
+  |                             | FCP | LCP | Compositions shown | TBT | JS requests / KB | Main-thread tasks |
+  | --------------------------- | --- | --- | ------------------ | --- | ---------------- | ----------------- |
+  | Jubilee, server-rendered    | 389 | 389 | 299                | 36  | 81 / 210         | 631               |
+  | Front page, server-rendered | 363 | 446 | –                  | 99  | 60 / 177         | 480               |
+  | Jubilee, SPA                | 761 | 847 | 769                | 11  | 116 / 215        | 904               |
+  | Front page, SPA             | 639 | 693 | –                  | 0   | 92 / 181         | 619               |
+
+  With a mobile network as well (150 ms round trip, 1.6 Mbps): on the server-
+  rendered page the compositions are there with the HTML (261 ms), LCP 1.8 s
+  (the front page 4.7 s, its header image); in the SPA they show with the first
+  paint (3.1 s). The jubilee page's last script arrives about 0.5 s after the
+  front page's.
+
+- **So rendering is no bottleneck.** The verification doesn't hold the
+  compositions back, and the extra main-thread time (+40 ms server-rendered, +70
+  ms in the SPA, unthrottled) is in line with a page of nearly twice the front
+  page's DOM; style recalculation doubles with the compositions' CSS.
+- **What could still go, if it ever matters:**
+  - the stored values in the payload of a server-rendered page (41 KB): only a
+    composition without a mechanic could skip hydration and so its data;
+  - about 24 more script requests (+33 KB): each mechanic is its own async
+    chunk; one chunk for all of them would load in one round trip.
+- Not measured: the editor's re-render after a write (the production build has
+  no Test Cases sidebar to call the tools).
 
 ## Not in this plan
 
