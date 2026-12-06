@@ -1,6 +1,7 @@
 import { computed, ref } from '#imports'
 import type { Ref } from 'vue'
 import { initialIndex, keyTarget, type KeyOptions } from './oneAtATime'
+import { holderIndex, onReveal } from './reveal'
 
 /**
  * The state and keys of a widget with triggers that show one item at a time
@@ -24,6 +25,16 @@ export function useOneAtATime(options: {
   const current = computed(() =>
     Math.min(active.value, Math.max(options.values().length - 1, 0)),
   )
+
+  // While editing, the item of a block selected elsewhere. The panels are the
+  // root's children, in the items' order.
+  onReveal((element) => {
+    const panels = options.root.value?.querySelectorAll(
+      ':scope > [data-part="panel"]',
+    )
+    const index = panels ? holderIndex(panels, element) : -1
+    if (index !== -1) active.value = index
+  })
 
   function stateOf(index: number) {
     return index === current.value ? 'active' : 'inactive'

@@ -267,6 +267,11 @@ describe('refusals', () => {
     ['<style>\n@import "x.css";\n</style>', '@import', 2],
     ['<style>\n@font-face { font-family: x }\n</style>', '@font-face', 2],
     [
+      '<style>\n@editing (min-width: 1px) { .a { color: red } }\n</style>',
+      'takes no condition',
+      2,
+    ],
+    [
       '<style>\n@media (min-width: 1px) and (background: url(x)) { .a { color: red } }\n</style>',
       'url()',
       2,
@@ -531,6 +536,27 @@ describe('scoping and renaming', () => {
     expect(li?.style).toEqual([
       ['anchor-name', `--menu-${s}`],
       ['counter-increment', `step-${s}`],
+    ])
+  })
+
+  it('scopes the rules of an @editing block, as written', () => {
+    const result = compiled(
+      `<div class="pics">x</div>\n<style>\n@editing { .pics { display: contents } }\n</style>`,
+    )
+    const s = result.scope
+    expect(result.css).toEqual([
+      {
+        type: 'at',
+        name: 'editing',
+        params: '',
+        children: [
+          {
+            type: 'rule',
+            selector: `.pics-${s}`,
+            declarations: [['display', 'contents']],
+          },
+        ],
+      },
     ])
   })
 
@@ -811,11 +837,12 @@ describe('warnings', () => {
       )
     })
 
-    it("doesn't warn where the panels are shown anyway, or for a state or a pseudo-element", () => {
+    it("doesn't warn where the panels are shown anyway or only while editing, or for a state or a pseudo-element", () => {
       expect(
         panelWarnings(
           [
             '@container (min-width: 48rem) { .day { display: block } }',
+            '@editing { .day { display: block } }',
             ".day[data-state='active'] { display: grid }",
             '.day::before { display: block }',
             '.day { display: none }',

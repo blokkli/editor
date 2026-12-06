@@ -1,6 +1,11 @@
 <template>
   <CompositionNotice v-if="isEditing && notice" :reason="notice" />
-  <div v-if="rendered" ref="root" :data-bkc="rendered.scope">
+  <div
+    v-if="rendered"
+    ref="root"
+    :data-bkc="rendered.scope"
+    :style="frameStyle"
+  >
     <CompositionNodes :nodes="rendered.tree" :children="childList" />
   </div>
 </template>
@@ -12,6 +17,7 @@ import {
   inject,
   onBeforeUnmount,
   provide,
+  reactive,
   useAsyncData,
   useBlokkli,
   useHead,
@@ -45,6 +51,9 @@ import type { CheckContext } from '../../shared/check'
 import { moduleCss } from '../../shared/styles'
 import { controlCss } from '../../shared/controls'
 import { useCompositionAdapter } from '../../composables/useCompositionAdapter'
+import { INJECT_COMPOSITION_SELECTION } from '../../mechanics/reveal'
+import { INJECT_COMPOSITION_FRAME } from '../../mechanics/overlay'
+import type { SelectionHandler } from '../../mechanics/reveal'
 import CompositionNodes from '../CompositionNodes'
 
 // Only while editing: it brings the editor's icon and texts.
@@ -222,6 +231,48 @@ if (isEditing && entity && props.fieldName) {
   )
   onBeforeUnmount(() => {
     if (registered) dom.unregisterField(entity, fieldName)
+  })
+}
+
+// While editing, the mechanics follow the selection, as fields in proxy mode
+// do, since it changes from anywhere: they show a block selected inside the
+// composition (its tab, slide, overlay, step or side), and an overlay closes
+// once nothing in it is selected. Before the render, so the editor measures
+// the block shown. Not while dragging, which selects what it presses.
+if (isEditing) {
+  const { dom, selection } = useBlokkli()
+  const handlers = new Set<SelectionHandler>()
+  provide(INJECT_COMPOSITION_SELECTION, {
+    add: (handler) => handlers.add(handler),
+    remove: (handler) => handlers.delete(handler),
+  })
+  watch(
+    () => (selection.isDragging.value ? null : selection.uuids.value.join(',')),
+    (key) => {
+      if (key === null) return
+      const el = root.value
+      const selected: Element[] = []
+      for (const uuid of selection.uuids.value) {
+        const block = dom.registeredBlocks.value[uuid]
+        if (block && el?.contains(block)) selected.push(block)
+      }
+      for (const handler of handlers) handler(selected)
+    },
+  )
+}
+
+// While editing, an open dialog is centred over the composition, inside its
+// containment: the composition grows to hold the tallest one, with some room
+// around it.
+const held = reactive(new Map<symbol, number>())
+const frameStyle = computed(() => {
+  if (!held.size) return undefined
+  return { minHeight: `${Math.max(...held.values()) + 32}px` }
+})
+if (isEditing) {
+  provide(INJECT_COMPOSITION_FRAME, {
+    hold: (id, height) => held.set(id, height),
+    release: (id) => held.delete(id),
   })
 }
 

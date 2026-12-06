@@ -58,5 +58,32 @@ inside it.
 - **A step needs a box:** no `display: contents` on a `<Step>`. In a list, the
   `<Step>` goes inside the `<li>`. A `<Tabs>` or `<Slides>` inside has an
   `--index` of its own.
-- **While editing it stays on its first step:** the page doesn't scroll there,
-  so nothing sticks. The preview shows it working.
+- **While editing,** the page doesn't scroll, so nothing sticks: it stays on its
+  first step, or the step of a paragraph selected elsewhere, and the stacked
+  visuals hide each other. Put each visual beside its step with `@editing`. In
+  the example, the wrappers dissolve into one grid, which pairs the visuals and
+  the steps by their order:
+
+  ```css
+  @editing {
+    .pics,
+    .moments {
+      display: contents;
+    }
+    .chronik {
+      grid-auto-flow: dense;
+    }
+    .pic {
+      grid-area: auto / 1;
+      opacity: 1;
+    }
+    .moments > li {
+      grid-column: 2;
+    }
+    .moment[data-state='inactive'] {
+      opacity: 1;
+    }
+  }
+  ```
+
+  The preview shows it scrolling.

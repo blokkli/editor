@@ -8,8 +8,8 @@
     @pointerup="onPointerup"
     @pointercancel="onPointerup"
   >
-    <div data-part="before"><slot name="before" /></div>
-    <div data-part="after"><slot name="after" /></div>
+    <div ref="before" data-part="before"><slot name="before" /></div>
+    <div ref="after" data-part="after"><slot name="after" /></div>
     <slot />
     <input
       ref="input"
@@ -43,6 +43,7 @@ import {
   INJECT_PROVIDER_CONTEXT,
 } from '#blokkli/helpers/injections'
 import ControlIcon from '../../../../mechanics/ControlIcon'
+import { onReveal } from '../../../../mechanics/reveal'
 
 // Before and after. The pointer is handled on the root: iOS doesn't move a
 // range to a tapped point, and the native input's thumb is hidden. The input
@@ -63,6 +64,8 @@ const isEditing = inject(INJECT_IS_EDITING, false)
 const provider = inject(INJECT_PROVIDER_CONTEXT, null)
 const root = useTemplateRef('root')
 const input = useTemplateRef('input')
+const before = useTemplateRef('before')
+const after = useTemplateRef('after')
 
 // Not reactive: a drag sets the custom property and the input itself,
 // without rendering the content again, and a render (from the parent) writes
@@ -133,6 +136,19 @@ function onPointerup(e: PointerEvent) {
   pointer = null
   root.value?.releasePointerCapture(e.pointerId)
 }
+
+// While editing, a block selected elsewhere whose picture the handle covers
+// fully (it starts at an edge): back to the split it starts with, or the
+// middle, so both pictures are in view and can be pointed at. A picture partly
+// in view stays as it is: showing it whole would cover the other one.
+onReveal((element) => {
+  const start = clamp(props.value)
+  if (before.value?.contains(element) && state.value === 0) {
+    set(start > 0 ? start : 50)
+  } else if (after.value?.contains(element) && state.value === 100) {
+    set(start < 100 ? start : 50)
+  }
+})
 
 function onInput() {
   const el = input.value

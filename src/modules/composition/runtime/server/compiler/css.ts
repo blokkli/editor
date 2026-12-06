@@ -153,7 +153,10 @@ type CssContext = {
    * of their component (`day` → `Tab`): for the warning about `display`.
    */
   panelClasses?: Map<string, string>
-  /** Inside an `@media` or `@container`: a `display` there is deliberate. */
+  /**
+   * Inside an `@media`, `@container` or `@editing`: a `display` there is
+   * deliberate.
+   */
   conditional?: boolean
   /** The classes the markup sets: renamed with the scope in the selectors. */
   classes?: Set<string>
@@ -325,6 +328,13 @@ function compileAtRule(
     ctx.messages.error(`CSS: @${name} needs a block: { … }.`, at)
     return null
   }
+  if (name === 'editing' && params) {
+    ctx.messages.error(
+      `CSS: @editing takes no condition: write @editing { … }.`,
+      at,
+    )
+    return null
+  }
 
   if (name === 'keyframes') {
     if (!/^-?[a-z_][\w-]*$/i.test(params)) {
@@ -367,7 +377,8 @@ function compileAtRule(
     }
   }
 
-  const conditional = name === 'media' || name === 'container'
+  const conditional =
+    name === 'media' || name === 'container' || name === 'editing'
   return {
     type: 'at',
     name,

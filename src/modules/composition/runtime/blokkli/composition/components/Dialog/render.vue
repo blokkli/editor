@@ -12,6 +12,13 @@
     >
       <slot name="trigger">{{ label }}</slot>
     </button>
+    <div
+      v-if="isEditing && isOpen"
+      v-blokkli-clickable
+      aria-hidden="true"
+      :style="EDITING_BACKDROP_STYLE"
+      @click="close"
+    />
     <dialog
       ref="dialog"
       v-bind="editingAttrs"
@@ -49,15 +56,22 @@ import {
   useTemplateRef,
 } from '#imports'
 import { INJECT_IS_EDITING } from '#blokkli/helpers/injections'
+import { KEEPS_SELECTION_ATTRIBUTE } from '#blokkli/helpers/directiveEntity'
 import { useMechanicTexts } from '../../../../mechanics/useMechanicTexts'
-import { EDITING_BOX_STYLE } from '../../../../mechanics/overlay'
+import {
+  EDITING_BACKDROP_STYLE,
+  EDITING_DIALOG_STYLE,
+  useHeldInFrame,
+} from '../../../../mechanics/overlay'
+import { onSelection } from '../../../../mechanics/reveal'
 import ControlIcon from '../../../../mechanics/ControlIcon'
 
 // A modal dialog: a native <dialog>, opened with showModal() on a click on its
 // trigger, never on its own. It's in the top layer, out of the composition's
 // containment. Esc, the close button and a click on the backdrop close it.
-// While editing, a modal would cover the editor: the dialog shows inline after
-// its trigger, which toggles it.
+// While editing, a modal would cover the editor: the dialog opens over the
+// composition only, out of its flow. Its trigger toggles it, a click on its
+// backdrop closes it, and it follows the selection.
 
 defineProps<{
   label?: string
@@ -75,10 +89,30 @@ const triggerId = `${useId()}-trigger`
 const isOpen = ref(false)
 const state = computed(() => (isOpen.value ? 'open' : 'closed'))
 
-/** While editing, open without the top layer, and in the flow. */
+/**
+ * While editing, open without the top layer, over the composition. A click on
+ * its own markup keeps the selection, as one inside it doesn't close it on the
+ * page.
+ */
 const editingAttrs = computed(() =>
-  isEditing ? { open: isOpen.value, style: EDITING_BOX_STYLE } : {},
+  isEditing
+    ? {
+        open: isOpen.value,
+        style: EDITING_DIALOG_STYLE,
+        [KEEPS_SELECTION_ATTRIBUTE]: isOpen.value ? '' : undefined,
+      }
+    : {},
 )
+
+// While editing, the composition grows to hold it while it's open.
+useHeldInFrame(dialog)
+
+// While editing, open while a block in it is selected: selected elsewhere, it
+// opens, and selecting anything outside it (or nothing) closes it.
+onSelection((selected) => {
+  const el = dialog.value
+  isOpen.value = !!el && selected.some((block) => el.contains(block))
+})
 
 function onTriggerClick() {
   if (isEditing) {

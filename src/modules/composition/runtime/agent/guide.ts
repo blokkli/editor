@@ -199,7 +199,12 @@ const CSS_MORE = `- **\`content\`** only takes \`""\`, \`counter(name)\` and \`c
   So content can't appear once and stay: if the editor asks for that, say that a
   reveal follows the scroll. Other scroll effects (parallax, progress bars) work
   the same way, with \`view()\` or \`scroll()\`. In the editor they're off: the
-  sections show their end state.`
+  sections show their end state.
+- **While editing,** the page doesn't scroll and nothing sticks. Where the layout
+  depends on scrolling or stacking (a \`<Steps>\` visual, pictures on top of each
+  other), a few rules in \`@editing { … }\` give each paragraph its own box, so
+  editors can point at it. They apply only in the editor, as if written outside
+  the block, after the rules they change. Only that: the editor shows the page.`
 
 const DESIGN = `## Design
 

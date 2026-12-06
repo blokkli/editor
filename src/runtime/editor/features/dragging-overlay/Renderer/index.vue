@@ -165,10 +165,60 @@ Object.values(areas).forEach((area) => {
   areasObserver.observe(area.element)
 })
 
+// The last answer of the browser's hit testing: it only changes when the
+// pointer, the artboard or the areas under the pointer do.
+let shownCache: { key: string; id: string | null | undefined } | null = null
+
+/**
+ * Drop areas can lie on top of each other where a host places its blocks
+ * (Compare's two pictures), or under the host's own markup (an open dialog).
+ * Of the areas under the pointer, the one the browser shows there, or none.
+ * Elsewhere, the rectangle found.
+ */
+function shownTarget(
+  rect: DrawnRect | null,
+  coord: Coord,
+  x: number,
+  y: number,
+): DrawnRect | null {
+  if (rect?.type !== 'drop-area') return rect
+  const under = Object.values(collector.rects).filter(
+    (r) => r.type === 'drop-area' && isInsideRect(coord.x, coord.y, r),
+  )
+  if (!under.length) return rect
+  const offset = ui.artboardOffset.value
+  const key = [
+    x,
+    y,
+    offset.x,
+    offset.y,
+    ui.artboardScale.value,
+    ...under.map((r) => r.id),
+  ].join(':')
+  if (shownCache?.key !== key) {
+    const elements = under
+      .map((r) => areas[r.id]?.element)
+      .filter((el): el is HTMLElement => !!el)
+    const shown = dom.getShownElementAt(elements, x, y)
+    shownCache = {
+      key,
+      id:
+        shown === undefined
+          ? undefined
+          : shown === null
+            ? null
+            : (under.find((r) => areas[r.id]?.element === shown)?.id ?? null),
+    }
+  }
+  const id = shownCache.id
+  if (id === undefined) return rect
+  return id === null ? null : (collector.rects[id] ?? null)
+}
+
 onBlokkliEvent('mouse:down', (e) => {
   const coord = toCanvasSpaceCoordinates(e.x, e.y)
   const match = collector.getRectAtPosition(coord)
-  active.value = match || null
+  active.value = shownTarget(match, coord, e.x, e.y)
 })
 
 onBlokkliEvent('mouse:up', (e) => {
@@ -1309,7 +1359,12 @@ const { collector } = await defineRenderer('drop-targets', {
           mouseAbsolute,
         )
 
-        active.value = closest || null
+        active.value = shownTarget(
+          closest,
+          mouseAbsolute,
+          props.mouseX,
+          props.mouseY,
+        )
       } else {
         active.value = null
       }
@@ -1358,7 +1413,12 @@ const { collector } = await defineRenderer('drop-targets', {
           mouseAbsolute,
         )
 
-        active.value = closest || null
+        active.value = shownTarget(
+          closest,
+          mouseAbsolute,
+          props.mouseX,
+          props.mouseY,
+        )
       } else {
         active.value = null
       }

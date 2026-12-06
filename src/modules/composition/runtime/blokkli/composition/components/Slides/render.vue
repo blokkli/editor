@@ -80,6 +80,7 @@ import type { CompositionComponentItem } from '../../../../types'
 import ItemSlot from '../../../../components/ItemSlot'
 import ControlIcon from '../../../../mechanics/ControlIcon'
 import { useMechanicTexts } from '../../../../mechanics/useMechanicTexts'
+import { holderIndex, onReveal } from '../../../../mechanics/reveal'
 
 // A carousel. On the page, a scroll-snap track: the scroll sets the index,
 // and previous, next and the dots only scroll it. While editing, a pager: the
@@ -163,6 +164,12 @@ function show(target: number) {
       : 'smooth',
   })
 }
+
+// While editing, the slide of a block selected elsewhere.
+onReveal((element) => {
+  const slide = track.value ? holderIndex(track.value.children, element) : -1
+  if (slide !== -1) show(slide)
+})
 
 function step(direction: 1 | -1) {
   const count = props.items.length

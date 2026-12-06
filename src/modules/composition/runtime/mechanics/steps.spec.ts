@@ -1,5 +1,20 @@
 import { describe, it, expect } from 'vitest'
-import { activeStep, lineMargins } from './steps'
+import { activeStep, lineMargins, visualStep } from './steps'
+
+describe('visualStep', () => {
+  it('reads a whole number below the count', () => {
+    expect(visualStep('2', 6)).toBe(2)
+    expect(visualStep(' 0', 6)).toBe(0)
+  })
+
+  it('is null for no value, another value, or a step there is not', () => {
+    expect(visualStep('', 6)).toBeNull()
+    expect(visualStep('1.5', 6)).toBeNull()
+    expect(visualStep('-1', 6)).toBeNull()
+    expect(visualStep('calc(1 + 1)', 6)).toBeNull()
+    expect(visualStep('6', 6)).toBeNull()
+  })
+})
 
 describe('activeStep', () => {
   it('is the last step whose top is at or above the line', () => {

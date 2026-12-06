@@ -72,7 +72,9 @@ const {
  * first click selects the block, as for any. Found by its rectangle: while
  * editing, the page takes no pointer events. The point must be inside the
  * block's own rectangle too, since a clickable clipped by an `overflow` keeps
- * its full one.
+ * its full one. Where a host places blocks with its own markup, one can lie
+ * on another (an open dialog's backdrop over the composition's buttons, the
+ * dialog's text over the backdrop): the one the browser shows, or none.
  */
 function clickableAt(x: number, y: number): HTMLElement | null {
   for (const uuid of selection.uuids.value) {
@@ -80,7 +82,7 @@ function clickableAt(x: number, y: number): HTMLElement | null {
     if (!element || !isInsideRect(x, y, element.getBoundingClientRect())) {
       continue
     }
-    let found: HTMLElement | null = null
+    const under: HTMLElement[] = []
     for (const candidate of element.querySelectorAll<HTMLElement>(
       `[${CLICKABLE_ATTRIBUTE}]:not(:disabled)`,
     )) {
@@ -93,15 +95,23 @@ function clickableAt(x: number, y: number): HTMLElement | null {
       ) {
         continue
       }
-      // The last: the inner one of nested clickables, and the one on top.
       if (isInsideRect(x, y, candidate.getBoundingClientRect())) {
-        found = candidate
+        under.push(candidate)
       }
     }
-    if (found) return found
+    if (!under.length) continue
+    const shown = dom.getShownElementAt(under, x, y)
+    if (shown) return shown
+    // Elsewhere the last: the inner one of nested clickables, and the one on
+    // top.
+    if (shown === undefined) return under[under.length - 1]!
   }
   return null
 }
+
+// The cursor asks every frame: the answer only changes when the pointer, the
+// artboard or the selection does.
+let cursorCache: { key: string; pointer: boolean } | null = null
 
 // The canvas takes every click. A renderer that draws nothing claims the
 // clicks on clickables of selected blocks, before the canvas selects or counts
@@ -118,7 +128,12 @@ void defineRenderer('clickables', {
     !selection.activeFieldLabel.value,
   cursor: () => {
     const { x, y } = animation.getMouseCoords()
-    return clickableAt(x, y) ? 'pointer' : null
+    const offset = ui.artboardOffset.value
+    const key = [x, y, offset.x, offset.y, ...selection.uuids.value].join(':')
+    if (cursorCache?.key !== key) {
+      cursorCache = { key, pointer: !!clickableAt(x, y) }
+    }
+    return cursorCache.pointer ? 'pointer' : null
   },
   onClick: ({ mouse }) => {
     if (keyboard.isPressingControl.value || keyboard.isPressingShift.value) {

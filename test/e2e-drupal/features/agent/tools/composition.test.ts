@@ -1,10 +1,22 @@
 import { setup } from '@nuxt/test-utils/e2e'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { readFileSync } from 'node:fs'
-import type { Page } from 'playwright-core'
+import type { Locator, Page } from 'playwright-core'
 import { openSidebar } from '../../../support/sidebar'
-import { nextFrames, pointAt, selectBlock } from '../../../support/blocks'
+import {
+  blockViewportRect,
+  nextFrames,
+  pointAt,
+  selectBlock,
+} from '../../../support/blocks'
 import { runAgentTool } from '../../../support/agent'
+import {
+  answerDropLanguages,
+  dropLanguages,
+  mediaLibraryItem,
+  pointerToCenter,
+  startDrag,
+} from '../../../support/dropAreas'
 import {
   resetSandbox,
   sandboxHost,
@@ -308,7 +320,7 @@ describe('agent: compositions', async () => {
   })
 
   // Last: it adds triggers at the top, before the programme's.
-  test('writes a dialog and a popover: inline while editing, over the page in the preview', async () => {
+  test('writes a dialog and a popover: over the composition while editing, over the page in the preview', async () => {
     const result = await runAgentTool(page, 'create_composition', {
       parent,
       position: 'start',
@@ -363,6 +375,20 @@ describe('agent: compositions', async () => {
       ),
     )
     await expect.poll(isSelected).toBe(true)
+    const height = (await composition.boundingBox())!.height
+    // Where the content is in the composition: the artboard may move both.
+    const content = composition.locator("[class^='overlays-']")
+    const contentPlace = async () => {
+      const frame = (await composition.boundingBox())!
+      const box = (await content.boundingBox())!
+      return {
+        x: Math.round(box.x - frame.x),
+        y: Math.round(box.y - frame.y),
+        width: Math.round(box.width),
+        height: Math.round(box.height),
+      }
+    }
+    const place = await contentPlace()
     await click(dialogTrigger)
     await expect.poll(() => dialog.getAttribute('data-state')).toBe('open')
     expect(
@@ -371,7 +397,21 @@ describe('agent: compositions', async () => {
       ),
     ).toBe(true)
 
-    // Inline, its placed image is a block with a box.
+    // Out of the flow, framed by the composition, which grows to hold it:
+    // its content stays where it was.
+    expect(await dialog.evaluate((el) => getComputedStyle(el).position)).toBe(
+      'fixed',
+    )
+    await expect
+      .poll(async () => {
+        const frame = (await composition.boundingBox())!
+        const box = (await dialog.boundingBox())!
+        return box.y >= frame.y && box.y + box.height <= frame.y + frame.height
+      })
+      .toBe(true)
+    expect(await contentPlace()).toEqual(place)
+
+    // Its placed image is a block with a box.
     const image = dialog.locator('[data-bkc-child="big"][data-bk-uuid]')
     await expect
       .poll(async () => (await image.boundingBox())?.height ?? 0)
@@ -387,10 +427,53 @@ describe('agent: compositions', async () => {
 
     await click(dialog.locator('[data-part="close"]'))
     await expect.poll(() => dialog.isVisible()).toBe(false)
+    // Closed, the composition is as tall as before.
+    await expect
+      .poll(async () => (await composition.boundingBox())!.height)
+      .toBe(height)
+
+    // Opened again (by its trigger, which the selected block's toolbar may
+    // cover now): a click on its text keeps it, one on the backdrop closes
+    // it, as on the page.
+    await dialogTrigger.evaluate((el) => (el as HTMLElement).click())
+    await expect.poll(() => dialog.getAttribute('data-state')).toBe('open')
+    await click(dialog.locator('p'))
+    await nextFrames(page)
+    expect(await dialog.getAttribute('data-state')).toBe('open')
+    expect(await isSelected()).toBe(true)
+    // With a block in it selected too: the selection stays, and so does
+    // the dialog.
+    const big = (await image.getAttribute('data-bk-uuid'))!
+    await selectBlock(page, big)
+    await click(dialog.locator('p'))
+    await nextFrames(page)
+    expect(await dialog.getAttribute('data-state')).toBe('open')
+    expect(
+      await page.evaluate(() => window.__BLOKKLI__!.app!.selection.uuids.value),
+    ).toEqual([big])
+    // Below the dialog: the composition grows to hold it, with some room.
+    const box = (await dialog.boundingBox())!
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height + 8)
+    await expect.poll(() => dialog.getAttribute('data-state')).toBe('closed')
 
     await click(popoverTrigger)
     await expect.poll(() => popover.isVisible()).toBe(true)
     expect(await popover.getAttribute('popover')).toBeNull()
+    // At its trigger, out of the flow: below it, or above where the
+    // composition has no room below, as on the page. Inside the composition.
+    expect(await popover.evaluate((el) => getComputedStyle(el).position)).toBe(
+      'fixed',
+    )
+    expect((await composition.boundingBox())!.height).toBe(height)
+    const anchor = (await popoverTrigger.boundingBox())!
+    const tip = (await popover.boundingBox())!
+    const frame = (await composition.boundingBox())!
+    expect(
+      tip.y >= anchor.y + anchor.height - 1 ||
+        tip.y + tip.height <= anchor.y + 1,
+    ).toBe(true)
+    expect(tip.y).toBeGreaterThanOrEqual(frame.y - 1)
+    expect(tip.y + tip.height).toBeLessThanOrEqual(frame.y + frame.height + 1)
     await click(popoverTrigger)
     await expect.poll(() => popover.isVisible()).toBe(false)
 
@@ -508,6 +591,7 @@ describe('agent: compositions', async () => {
 .pics { position: sticky; top: 0; align-self: start; }
 .pic { opacity: calc(1 - min(1, max(var(--index) - var(--i), var(--i) - var(--index)))); }
 .card { height: 200px; }
+@editing { .pics { display: contents; } .pic { opacity: 1; } }
 </style>`,
     })
     expect(result).toMatchObject({ success: true })
@@ -538,6 +622,13 @@ describe('agent: compositions', async () => {
     const years = composition.locator("[class^='years-']")
     expect(await years.locator('input').inputValue()).toBe('1950')
     expect(await property(years, '--value')).toBe('0.5714')
+    // Its @editing rules apply here only: the visuals each in view.
+    expect(
+      await property(composition.locator("[class^='pics-']"), 'display'),
+    ).toBe('contents')
+    expect(
+      await property(composition.locator("[class^='pic-']").nth(1), 'opacity'),
+    ).toBe('1')
 
     const preview = await openPage(
       sandbox,
@@ -551,6 +642,13 @@ describe('agent: compositions', async () => {
       await live.waitFor()
       const liveStory = live.locator("[class^='story-']")
       const liveSteps = live.locator('[data-part="step"]')
+      // Without the @editing rules: the visuals stacked, one shown.
+      expect(await property(live.locator("[class^='pics-']"), 'display')).toBe(
+        'block',
+      )
+      expect(
+        await property(live.locator("[class^='pic-']").nth(1), 'opacity'),
+      ).toBe('0')
       const scroll = (top: number | 'end') =>
         preview.evaluate((t) => {
           window.scrollTo({
@@ -886,5 +984,254 @@ describe('agent: compositions', async () => {
     await expect.poll(() => done.getAttribute('data-state')).toBe('ended')
     expect(await done.textContent()).toContain('Das Fest läuft!')
     expect(await done.locator('[data-part="days"]').count()).toBe(0)
+  })
+
+  test('shows a hidden placed paragraph selected elsewhere: its tab, slide, dialog, step or covered side', async () => {
+    const image = (key: string) =>
+      `<ParagraphImage key="${key}" media="${mediaId}" />`
+    const result = await runAgentTool(page, 'create_composition', {
+      parent,
+      position: 'start',
+      source: `<section class="hidden-blocks">
+  <Tabs default="a" class="tabs">
+    <Tab value="a" label="A"><p>Erster Tab</p></Tab>
+    <Tab value="b" label="B">${image('in-tab')}</Tab>
+  </Tabs>
+  <Slides class="slides">
+    <Slide label="Eins">Erste Folie</Slide>
+    <Slide label="Zwei">${image('in-slide')}</Slide>
+  </Slides>
+  <Dialog class="box" label="Öffnen">${image('in-dialog')}</Dialog>
+  <Steps class="steps">
+    <div class="pic" style="--i: 0">${image('visual-0')}</div>
+    <div class="pic" style="--i: 1">${image('visual-1')}</div>
+    <Step class="step">Eins</Step>
+    <Step class="step">Zwei</Step>
+  </Steps>
+  <Compare class="shore" label="Damals und heute" value="0">
+    <template #before>${image('then')}</template>
+    <template #after>${image('now')}</template>
+  </Compare>
+</section>`,
+    })
+    expect(result).toMatchObject({ success: true })
+
+    const composition = page
+      .locator('[data-bkc]')
+      .filter({ has: page.locator("[class^='hidden-blocks-']") })
+    await expect.poll(() => composition.count()).toBe(1)
+    const uuidOf = async (key: string) => {
+      const child = composition.locator(`[data-bkc-child="${key}"]`)
+      await expect.poll(() => child.getAttribute('data-bk-uuid')).toBeTruthy()
+      return (await child.getAttribute('data-bk-uuid'))!
+    }
+    // As the structure panel does: select, then scroll it into view.
+    const selectElsewhere = async (key: string) => {
+      const uuid = await uuidOf(key)
+      await selectBlock(page, uuid)
+      await page.evaluate((uuid) => {
+        window.__BLOKKLI__!.app!.eventBus.emit('scrollIntoView', { uuid })
+      }, uuid)
+      return uuid
+    }
+
+    const panels = composition.locator('[data-part="panel"]')
+    expect(await panels.nth(1).getAttribute('data-state')).toBe('inactive')
+    const inTab = await selectElsewhere('in-tab')
+    await expect
+      .poll(() => panels.nth(1).getAttribute('data-state'))
+      .toBe('active')
+    // Shown, the editor has its box.
+    await expect
+      .poll(async () => (await blockViewportRect(page, inTab))?.height ?? 0)
+      .toBeGreaterThan(0)
+
+    const slides = composition.locator('[data-part="slide"]')
+    await selectElsewhere('in-slide')
+    await expect
+      .poll(() => slides.nth(1).getAttribute('data-state'))
+      .toBe('active')
+
+    const dialog = composition.locator('[data-part="dialog"]')
+    expect(await dialog.getAttribute('data-state')).toBe('closed')
+    await selectElsewhere('in-dialog')
+    await expect.poll(() => dialog.getAttribute('data-state')).toBe('open')
+    // Open while a block in it is selected: selecting the composition, which
+    // holds it but is outside it, closes it.
+    await selectBlock(
+      page,
+      await composition.evaluate(
+        (el) => el.closest('[data-bk-uuid]')!.getAttribute('data-bk-uuid')!,
+      ),
+    )
+    await expect.poll(() => dialog.getAttribute('data-state')).toBe('closed')
+
+    // A visual outside the steps: the step its --i names.
+    const steps = composition.locator("[class^='steps-']")
+    const index = () =>
+      steps.evaluate((el) =>
+        (el as HTMLElement).style.getPropertyValue('--index'),
+      )
+    expect(await index()).toBe('0')
+    await selectElsewhere('visual-1')
+    await expect.poll(index).toBe('1')
+    expect(
+      await composition
+        .locator("[class^='step-']")
+        .nth(1)
+        .getAttribute('data-state'),
+    ).toBe('active')
+
+    // It starts with the after whole: the before, covered, brings back a
+    // split, and a picture in view keeps the handle where it is.
+    const shore = composition.locator("[class^='shore-']")
+    const value = () =>
+      shore.evaluate((el) =>
+        (el as HTMLElement).style.getPropertyValue('--value'),
+      )
+    expect(await value()).toBe('0')
+    await selectElsewhere('now')
+    await nextFrames(page)
+    expect(await value()).toBe('0')
+    await selectElsewhere('then')
+    await expect.poll(value).toBe('0.5')
+    await selectElsewhere('now')
+    await nextFrames(page)
+    expect(await value()).toBe('0.5')
+
+    // The tab stays when the selection moves on, and its trigger still
+    // switches it: only a new selection shows a block.
+    expect(await panels.nth(1).getAttribute('data-state')).toBe('active')
+    await composition
+      .locator('[data-part="trigger"]')
+      .nth(0)
+      .evaluate((el) => (el as HTMLElement).click())
+    await expect
+      .poll(() => panels.nth(0).getAttribute('data-state'))
+      .toBe('active')
+  })
+
+  test('picks the block that is seen: either side of Compare, for a click and a drop, not the one under an open dialog', async () => {
+    const image = (key: string) =>
+      `<ParagraphImage key="${key}" media="${mediaId}" />`
+    const result = await runAgentTool(page, 'create_composition', {
+      parent,
+      position: 'start',
+      source: `<section class="seen">
+  <Compare class="shore" label="Damals und heute">
+    <template #before>${image('then')}</template>
+    <template #after>${image('now')}</template>
+  </Compare>
+  <Dialog class="box" label="Öffnen"><p class="note">Nur Text</p></Dialog>
+  <ParagraphImage key="under" media="${mediaId}" class="under" />
+</section>
+<style>
+.under { display: block; height: 600px; }
+.shore { width: 300px; }
+</style>`,
+    })
+    expect(result).toMatchObject({ success: true })
+
+    const composition = page
+      .locator('[data-bkc]')
+      .filter({ has: page.locator("[class^='seen-']") })
+    await expect.poll(() => composition.count()).toBe(1)
+    const compositionUuid = await composition.evaluate(
+      (el) => el.closest('[data-bk-uuid]')!.getAttribute('data-bk-uuid')!,
+    )
+    const uuidOf = async (key: string) => {
+      const child = composition.locator(`[data-bkc-child="${key}"]`)
+      await expect.poll(() => child.getAttribute('data-bk-uuid')).toBeTruthy()
+      return (await child.getAttribute('data-bk-uuid'))!
+    }
+    const selected = () =>
+      page.evaluate(() => window.__BLOKKLI__!.app!.selection.uuids.value[0])
+    const clickAt = async (target: Locator) => {
+      const { x, y } = await pointAt(page, target)
+      await page.mouse.click(x, y)
+    }
+
+    // Compare: both pictures fill its box, the after clipped at the handle,
+    // in the middle. A click picks the side in view, and the split stays, so
+    // the other side can be clicked next.
+    const shore = composition.locator("[class^='shore-']")
+    const now = await uuidOf('now')
+    const then = await uuidOf('then')
+    await pointAt(page, shore)
+    for (const [f, side] of [
+      [0.25, then],
+      [0.75, now],
+      [0.25, then],
+    ] as const) {
+      const box = (await shore.boundingBox())!
+      await page.mouse.click(box.x + box.width * f, box.y + box.height / 2)
+      await expect.poll(selected).toBe(side)
+    }
+    expect(
+      await shore.evaluate((el) =>
+        (el as HTMLElement).style.getPropertyValue('--value'),
+      ),
+    ).toBe('0.5')
+
+    // A media dragged onto a side replaces the picture in view there, not
+    // the one under it.
+    const hills = await mediaLibraryItem(page, 'The hills')
+    const src = (key: string) =>
+      composition.locator(`[data-bkc-child="${key}"] img`).getAttribute('src')
+    for (const [f, key, other] of [
+      [0.25, 'then', 'now'],
+      [0.75, 'now', 'then'],
+    ] as const) {
+      const before = await src(key)
+      const untouched = await src(other)
+      await pointerToCenter(page)
+      // The drop's distance is measured from a press on the canvas.
+      await page.mouse.down()
+      try {
+        await startDrag(page, hills)
+        const box = (await shore.boundingBox())!
+        await page.mouse.move(box.x + box.width * f, box.y + box.height / 2, {
+          steps: 12,
+        })
+        // The editor ignores a drop in the first 200ms of a drag.
+        await page.waitForTimeout(250)
+      } finally {
+        await page.mouse.up()
+      }
+      await expect
+        .poll(async () =>
+          (await dropLanguages(page).isVisible())
+            ? 'asked'
+            : (await src(key)) !== before,
+        )
+        .not.toBe(false)
+      if (await dropLanguages(page).isVisible()) {
+        await answerDropLanguages(page, 'all')
+      }
+      await expect.poll(() => src(key)).not.toBe(before)
+      expect(await src(other)).toBe(untouched)
+    }
+
+    // An open dialog over the image: a click on its text keeps the
+    // selection, and doesn't pick the image under it.
+    const dialog = composition.locator('[data-part="dialog"]')
+    await selectBlock(page, compositionUuid)
+    await clickAt(
+      composition.locator("[class^='box-'] > [data-part='trigger']"),
+    )
+    await expect.poll(() => dialog.getAttribute('data-state')).toBe('open')
+    const note = dialog.locator("[class^='note-']")
+    const point = await pointAt(page, note)
+    const under = await uuidOf('under')
+    const underRect = (await blockViewportRect(page, under))!
+    expect(
+      point.x > underRect.x &&
+        point.x < underRect.x + underRect.width &&
+        point.y > underRect.y &&
+        point.y < underRect.y + underRect.height,
+    ).toBe(true)
+    await page.mouse.click(point.x, point.y)
+    await expect.poll(selected).toBe(compositionUuid)
+    expect(await selected()).not.toBe(under)
   })
 })

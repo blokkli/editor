@@ -343,6 +343,7 @@ export function checkCss(
       }
       const keyframes = node.name === 'keyframes'
       if (keyframes && !/^-?[a-z_][\w-]*$/i.test(node.params)) continue
+      if (node.name === 'editing' && node.params) continue
       result.push({
         type: 'at',
         name: node.name,
@@ -360,7 +361,8 @@ export function checkCss(
  * editing, scroll-driven animations are left out: the editor moves the page
  * with transforms, not by scrolling, so a view() timeline would never run, and
  * what it reveals would stay hidden. An animation without its timeline ends at
- * once, at its end state.
+ * once, at its end state. The rules of an `@editing` block apply only while
+ * editing, as if written outside it; on the page they're left out.
  */
 export function writeCss(
   nodes: CompositionCssNode[],
@@ -370,6 +372,9 @@ export function writeCss(
   return nodes
     .map((node) => {
       if (node.type === 'at') {
+        if (node.name === 'editing') {
+          return options.editing ? writeCss(node.children, options) : ''
+        }
         const children = writeCss(node.children, {
           ...options,
           inKeyframes: node.name === 'keyframes',
@@ -387,5 +392,6 @@ export function writeCss(
             .join(', ')
       return `${selector} { ${declarations} }`
     })
+    .filter(Boolean)
     .join('\n')
 }

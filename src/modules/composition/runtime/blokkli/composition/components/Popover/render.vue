@@ -33,14 +33,17 @@ import {
   useTemplateRef,
 } from '#imports'
 import { INJECT_IS_EDITING } from '#blokkli/helpers/injections'
-import { EDITING_BOX_STYLE } from '../../../../mechanics/overlay'
+import { KEEPS_SELECTION_ATTRIBUTE } from '#blokkli/helpers/directiveEntity'
+import { editingPopoverStyle } from '../../../../mechanics/overlay'
+import { onSelection } from '../../../../mechanics/reveal'
 
 // A popover: the native `popover` attribute, opened by its trigger
 // (`popovertarget`), so it works before hydration. Light dismiss, Esc, one
 // open at a time. It's in the top layer, out of the composition's
 // containment, and anchored to its trigger by a name of its own: implicit
-// anchors aren't in every browser yet. While editing, it shows inline after
-// its trigger, which toggles it.
+// anchors aren't in every browser yet. While editing, it opens below its
+// trigger as well, out of the flow but not in the top layer. The trigger
+// toggles it, and it follows the selection.
 
 defineProps<{ label?: string }>()
 
@@ -55,19 +58,30 @@ const state = computed(() => (isOpen.value ? 'open' : 'closed'))
 
 const triggerAttrs = computed(() =>
   isEditing
-    ? {}
+    ? { style: { 'anchor-name': anchor } }
     : { popovertarget: popoverId, style: { 'anchor-name': anchor } },
 )
 
+// While editing, a click on its own markup keeps the selection.
 const popoverAttrs = computed(() =>
   isEditing
-    ? { style: EDITING_BOX_STYLE }
+    ? {
+        style: editingPopoverStyle(anchor),
+        [KEEPS_SELECTION_ATTRIBUTE]: isOpen.value ? '' : undefined,
+      }
     : { popover: 'auto', style: { 'position-anchor': anchor } },
 )
 
 function onTriggerClick() {
   if (isEditing) isOpen.value = !isOpen.value
 }
+
+// While editing, open while a block in it is selected: selected elsewhere, it
+// opens, and selecting anything outside it (or nothing) closes it.
+onSelection((selected) => {
+  const el = popover.value
+  isOpen.value = !!el && selected.some((block) => el.contains(block))
+})
 
 function onToggle(event: Event) {
   isOpen.value = (event as ToggleEvent).newState === 'open'

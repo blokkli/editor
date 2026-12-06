@@ -22,8 +22,10 @@ import {
   INJECT_STEPS,
   activeStep,
   lineMargins,
+  visualStep,
 } from '../../../../mechanics/steps'
 import type { StepEntry } from '../../../../mechanics/steps'
+import { onReveal } from '../../../../mechanics/reveal'
 
 // Scrollytelling: the step at the line is active. An observer with a root of
 // no height at the line sees a step's edge cross it. While the root is near,
@@ -31,7 +33,8 @@ import type { StepEntry } from '../../../../mechanics/steps'
 // restored position): from a gap between steps to another one, no step's
 // intersection changes.
 //
-// While editing it stays on its first step. The artboard moves the page with
+// While editing it doesn't follow the scroll: it stays on its first step, or
+// on the step of a block selected elsewhere. The artboard moves the page with
 // transforms, not by scrolling, so a sticky visual stays at the top of the
 // steps: following the artboard, it would switch while out of view.
 
@@ -75,11 +78,33 @@ function compute(line?: number) {
       : null
   }
   const next = activeStep(tops, at)
-  if (next === null || next === state.active) return
+  if (next !== null) setActive(next)
+}
+
+function setActive(next: number) {
+  if (next === state.active) return
   state.active = next
   active.value = next
-  el.style.setProperty('--index', String(next))
+  root.value?.style.setProperty('--index', String(next))
 }
+
+// While editing, the step of a block selected elsewhere: the step that holds
+// it, or the one its visual's `--i` names.
+onReveal((element) => {
+  if (!root.value?.contains(element)) return
+  let index: number | null = null
+  for (const entry of entries) {
+    if (entry.el.contains(element)) {
+      index = entry.index() ?? null
+      break
+    }
+  }
+  index ??= visualStep(
+    getComputedStyle(element).getPropertyValue('--i'),
+    props.count,
+  )
+  if (index !== null) setActive(index)
+})
 
 function schedule() {
   if (frame) return

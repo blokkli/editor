@@ -83,7 +83,7 @@ export function moduleCss(tokenProperties: string[]): string {
     // browser (before hydration too), or by the editor.
     `:where(${part('dialog')}:not([open])) { display: none !important; }`,
     `:where(${part('popover')}[data-state='closed']:not(:popover-open)) { display: none !important; }`,
-    // While editing, the popover is a box in the flow (it's a <span>).
+    // While editing, the popover is a box (it's a <span>), not in the top layer.
     `:where(${part('popover')}:not([popover])) { display: block; }`,
     // Centred, as the browser has it: a site's reset (margin: 0 on every
     // element) would put them in the corner.

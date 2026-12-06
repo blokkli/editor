@@ -94,6 +94,11 @@ function buildRects() {
 watch(dom.isReady, buildRects)
 
 type InteractedElement = {
+  /**
+   * On the own markup of an element that keeps the selection (an open
+   * dialog's box): the click changes nothing.
+   */
+  kept?: boolean
   uuid?: string
   editableFieldName?: string
   droppableFieldName?: string
@@ -150,6 +155,16 @@ function getInteractedElement(
       // Same nesting level: prefer the block from the field with higher z-index.
       deepestUuid = uuid
     }
+  }
+
+  // Where a host places its blocks with its own markup, they can lie on top
+  // of each other: the one the browser shows there.
+  if (deepestUuid) {
+    const shown = dom.getShownBlockAt(deepestUuid, x, y)
+    if (shown === null) {
+      return { kept: true, timestamp: Date.now(), x, y }
+    }
+    deepestUuid = shown
   }
 
   // While Ctrl is held, skip editable/droppable fields so double-click goes
@@ -385,7 +400,7 @@ function onPointerDown(e: PointerEvent) {
   // - using the left mouse button
   if (!e.shiftKey && e.buttons === MOUSE_BUTTONS.PRIMARY) {
     const interacted = getInteractedElement(e)
-    pointerDownElement = interacted
+    pointerDownElement = interacted?.kept ? null : interacted
     if (interacted) {
       return
     }
@@ -475,6 +490,10 @@ function onPointerUp(e: PointerEvent) {
   }
 
   const clicked = getInteractedElement(e)
+  if (clicked?.kept) {
+    lastInteractedElement = null
+    return
+  }
 
   // Handle double clicking: both clicks on the same block, editable or
   // droppable. What's under the pointer can change between them, such as the
@@ -665,6 +684,9 @@ function onTouchEnd(e: PointerEvent) {
   }
 
   const interacted = getInteractedElement(e)
+  if (interacted?.kept) {
+    return
+  }
   if (interacted?.uuid) {
     // Prevent unselecting the block after a long press interaction, which has already selected the block.
     if (longPressInteraction && longPressInteraction.uuid === interacted.uuid) {

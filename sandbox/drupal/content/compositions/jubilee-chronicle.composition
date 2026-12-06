@@ -198,4 +198,30 @@ const picture = { width: { base: '100%', md: '50%' }, ratio: '4/3' }
     padding: 20vh var(--space-none);
   }
 }
+
+/* The editor doesn't scroll: each picture beside its moment. */
+@editing {
+  .visual,
+  .pics,
+  .moments {
+    display: contents;
+  }
+  .steps {
+    grid-template-columns: 1fr 1fr;
+    grid-auto-flow: dense;
+  }
+  .pic {
+    grid-area: auto / 1;
+    opacity: 1;
+  }
+  .moments > li {
+    grid-column: 2;
+  }
+  .moment[data-state='inactive'] {
+    opacity: 1;
+  }
+  .progress {
+    display: none;
+  }
+}
 </style>

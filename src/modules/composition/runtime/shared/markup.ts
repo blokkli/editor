@@ -92,13 +92,17 @@ export const PHRASING_ELEMENTS = new Set([
   'time',
 ])
 
-/** The at-rules the CSS may use. */
+/**
+ * The at-rules the CSS may use. `@editing` is blökkli's own: its rules apply
+ * only while editing.
+ */
 export const ALLOWED_AT_RULES = [
   'media',
   'container',
   'supports',
   'keyframes',
   'starting-style',
+  'editing',
 ]
 
 /**

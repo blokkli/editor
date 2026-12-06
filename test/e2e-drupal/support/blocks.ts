@@ -466,25 +466,29 @@ export async function dragNewBlockIntoPage(
 /**
  * Where to click an element for real, through the editor's canvas: its
  * rectangle centred in the viewport (in the artboard's coordinates), once it's
- * on screen and the artboard has stopped moving. Returns its centre.
+ * on screen and the artboard has stopped moving. Returns its centre. Asked
+ * again while it's off screen: the artboard takes a new page height a moment
+ * after it changed, and can't scroll past the old one until then.
  */
 export async function pointAt(
   page: Page,
   target: Locator,
 ): Promise<{ x: number; y: number }> {
-  await target.evaluate((el) => {
-    const app = window.__BLOKKLI__!.app!
-    const r = el.getBoundingClientRect()
-    const scale = app.ui.artboardScale.value
-    app.eventBus.emit('scrollIntoView', {
-      rect: {
-        ...app.ui.toArtboardCoords({ x: r.x, y: r.y }),
-        width: r.width / scale,
-        height: r.height / scale,
-      },
-      immediate: true,
+  const scrollTo = () =>
+    target.evaluate((el) => {
+      const app = window.__BLOKKLI__!.app!
+      const r = el.getBoundingClientRect()
+      const scale = app.ui.artboardScale.value
+      app.eventBus.emit('scrollIntoView', {
+        rect: {
+          ...app.ui.toArtboardCoords({ x: r.x, y: r.y }),
+          width: r.width / scale,
+          height: r.height / scale,
+        },
+        immediate: true,
+      })
     })
-  })
+  await scrollTo()
   const height = page.viewportSize()!.height
   let last = ''
   await expect
@@ -495,6 +499,7 @@ export async function pointAt(
       const key = JSON.stringify(box)
       const settled = inView && key === last
       last = key
+      if (!inView) await scrollTo()
       return settled
     })
     .toBe(true)

@@ -803,8 +803,8 @@ Phases 1 to 6 are done. Open, outside "Left for later":
   seeded spec's hydration check catches `useId()` mismatches coming back (when
   the nuxt-page-dependencies patch goes). Only locally: CI's production build
   doesn't report attribute mismatches.
-- **The next feature:** the selection of hidden placed paragraphs (above), to be
-  discussed first.
+- **The next feature:** the selection of hidden placed paragraphs (above):
+  phase 8.
 
 ## 7. The stored value
 
@@ -897,6 +897,211 @@ On 2026-12-05, on the jubilee page (seven compositions, 21 placed paragraphs,
     chunk; one chunk for all of them would load in one round trip.
 - Not measured: the editor's re-render after a write (the production build has
   no Test Cases sidebar to call the tools).
+
+## 8. Hidden placed paragraphs
+
+Two problems ("Left for later"), decided with the user on 2026-12-01:
+
+- **Selected elsewhere** (the structure, search, the history, comments), a
+  placed paragraph stays hidden: an inactive tab, choice or slide, a closed
+  dialog or popover, a later step's visual, Compare's covered side. The editor
+  measured its 0×0 box.
+- **Pointing:** stacked blocks share one box (the chronicle's six pictures,
+  Compare's two). The canvas takes the deepest block, and of two in one field
+  always the same one (`AnimationCanvas`), whichever is visible.
+
+Decided: the mechanics show a block selected elsewhere, following the selection
+as the pager provider does for fields in proxy mode ("B"). Not chosen: a core
+directive `v-blokkli-reveal` (a public API for what the selection already
+tells), a DOM event like `beforematch` (no DOM-event contract in blökkli), the
+composition's field in `proxy-mode="slot"` (only the shown block would be a
+block: the rest of every composition would lose selection and inline editing in
+place, and its band has icons in field order). First as a POC, for the user's UX
+review of "800 Jahre Blockingen"; pointing is decided after it.
+
+### 8a. The POC
+
+Done on 2026-12-01:
+
+- **`CompositionRenderer`**, while editing, watches the selection: when one
+  block inside the composition becomes the only selected one (not while
+  dragging), its element goes to the handlers that the mechanics register with
+  `onReveal()` (`mechanics/reveal.ts`, provided by the renderer, nothing on the
+  page). Before the render.
+- **The mechanics:** Tabs and Choice (`useOneAtATime`) and Slides show the item
+  whose panel or slide holds it; Dialog and Popover open; Steps goes to the step
+  that holds it, or to the one its inherited `--i` names (`visualStep()`), so it
+  no longer stays on its first step while editing; Compare moves the handle to
+  the edge that shows the whole picture (100 for the before, 0 for the after).
+  Their state stays when the selection moves on, as in proxy fields; only a new
+  selection shows a block.
+- **The core:** `whenRendered` (the artboard's `scrollIntoView` and
+  `scrollSelectionIntoView`) runs its callback after the next render, also for a
+  block that has an element, so the scroll measures the block shown.
+- **Tests:** unit (`holderIndex`, `visualStep`), E2E in the composition tools
+  spec (each case selected as the structure panel does, the box measured).
+- **Overlays while editing:** phase 8b.
+- **Not in it:** pointing (stacked blocks, a pager for Steps while editing), the
+  project's own mechanics (`onReveal` isn't exported), Range's `--value`
+  visuals.
+
+### 8b. Overlays while editing
+
+Done on 2026-12-01, from the user's review of 8a. The "Helfen" dialog, opened
+inline in its card (5c's way, by a selection or its trigger), made the card's
+single row as tall as its content; the image followed the row, kept 3:2 and
+widened its column from 414 to 998 px, and the track cut off the text column.
+Any layout that depends on its height or width broke the same way: the agent's
+CSS was written for a dialog out of the flow.
+
+- **Out of the flow, framed by the composition** (the user chose it over inline
+  with a rule for the agent, and over a box after the composition): while
+  editing, an open dialog is `position: fixed` inside the wrapper, whose layout
+  containment makes it the frame and whose paint containment clips it, centred
+  over the composition, above its positioned content, with a backdrop of the
+  composition's size (`mechanics/overlay.ts`). No track on the way cuts it off.
+  Not the top layer, which would cover the editor. A popover is fixed at its
+  trigger with anchor positioning, as on the page (flipped where the composition
+  has no room below).
+- **The composition grows to hold an open dialog** (the user chose it over
+  letting it overflow the composition): centred over a composition smaller than
+  itself (a trigger and a sentence holding a lightbox), the dialog was clipped
+  to the composition's strip. The Dialog reports its height (`useHeldInFrame()`,
+  a `ResizeObserver`; closed, no height releases it), and the renderer sets the
+  wrapper's `min-height` to the tallest open one and 32 px. The composition's
+  own layout stays; the space below it grows. A popover doesn't hold the frame.
+- **Tests:** E2E, the dialog fixed and inside the composition, the content in
+  its place, the height back after closing; the popover fixed beside its
+  trigger, inside the composition.
+- **An overlay follows the selection** (the user chose it over staying open
+  until its trigger or close button closes it, and over closing only what the
+  selection opened): it's open while a block in it is selected. Selecting
+  anything outside it (the composition itself, a block elsewhere, nothing)
+  closes it; its trigger still opens it, until the selection changes. Found with
+  Tab into the dialog, then Shift+Tab back to the composition: the dialog stayed
+  open, dimming it. The renderer gives the mechanics every selection change
+  (`onSelection()`, the selected blocks inside the composition); `onReveal()` is
+  the case of one. Tabs, slides, steps and Compare keep their state, as the
+  pager does. E2E: selecting the composition closes the dialog (red with the old
+  open-only handler).
+- **The backdrop closes it** (the user chose it over leaving it and over opening
+  it below its trigger): it's `v-blokkli-clickable`, as on the page. Escape
+  (which clears the selection), the close button and a selection outside close
+  it too. `clickableAt()` (the editor's selection feature) picked by rectangle
+  as well: the backdrop would have taken a click on the dialog's text, and the
+  composition's buttons the clicks on the backdrop over them. Inside a
+  composition it now asks `dom.getShownElementAt()`, and the cursor's answer is
+  cached per frame. E2E: a click on the dialog's text keeps it open, one on the
+  backdrop closes it (red when clickables pick by rectangle).
+- **Inside the dialog, a click keeps the selection** (the user found that with
+  the link in "Helfen" selected, a click on the dialog's text selected the
+  composition and closed it; the user chose this over the composition never
+  closing it and over guessing from the pointer): a core contract,
+  `KEEPS_SELECTION_ATTRIBUTE` (`data-blokkli-keeps-selection`), which Dialog and
+  Popover set while open. `dom.getShownBlockAt()` answers null for a hit on such
+  an element's own markup (not a block inside it, not a clickable such as its
+  close button); the canvas then does nothing, the hover shows nothing. It now
+  also hit-tests a block's own composition field when the point is in it, so the
+  dialog's text over no placed block counts too. E2E: with the image in the
+  dialog selected, a click on its text keeps both (red without the rule).
+- **Seen while testing:** the artboard (artboard-deluxe) takes a new page height
+  300 ms after a resize; until then it can't scroll past the old one. A dialog
+  that makes a composition at the page's end grow can be out of reach for that
+  moment. The E2E helper `pointAt()` scrolls again while its target is off
+  screen.
+- **For the review:** in a small composition the dialog covers its trigger. A
+  click on the open dialog's text (not on a block) selects the block under it:
+  the canvas picks by box and doesn't know the dialog covers it (in "Mitmachen",
+  the "Helfen" image), so the dialog closes. Part of pointing (8a, "Not in it"):
+  fixed in 8d, and the dialog keeps the selection (above).
+
+### 8c. Editing styles
+
+Done on 2026-12-01, from the user's review of the chronicle: its visual stayed
+at the top of the steps (the artboard moves the page with a transform, so
+`sticky` never sticks), the moments 40vh apart below it, and the six pictures
+stacked in one box.
+
+The principles, from the user: the agent changes a composition's structure, the
+editors make light edits (an image, a text, a link), so they must reach every
+placed paragraph; and the editor must look like the page, where they saw what
+they want to change. A view of the module's own breaks that, and so does a
+second design per composition (every visitor loads it, and each composition
+would feel different).
+
+- **Decided:** `@editing { … }` in the composition's CSS: its rules apply only
+  while editing, as if written outside the block (`writeCss`), and are left out
+  on the page. Light: only where a layout depends on scrolling or stacking, so
+  each paragraph gets its own box. The compiler refuses a condition
+  (`@editing (…)`), the check drops one; a `display` on a panel's class inside
+  it doesn't warn. The agent's guide (CSS) and the Steps guide say when and how.
+- **The chronicle** (seeded): six rules make each picture a row beside its
+  moment: `display: contents` on the visual, the pictures' box and the list puts
+  the pictures and the `<li>`s into one grid, `grid-auto-flow: dense` pairs them
+  by order. Tried in the browser first: each picture beside its year, a click on
+  each selects it. Two columns at every width (one column would list the
+  pictures first).
+- **Not chosen:** sticky emulated from the artboard's offset (every frame, and
+  the editor's cached boxes, `dom.updateVisibleRects()`, don't follow a
+  transform); the visual moved to the active moment; one moment at a time with
+  an editor-only pager (rules about the agent's markup); rows from a new Steps
+  API (a breaking change).
+- **Tests:** unit (the compiler's scoping and refusal, the check, `writeCss` in
+  both modes); E2E, the Steps case: its `@editing` rules apply while editing,
+  not in the preview.
+- **Still open:** pointing at stacked blocks where no `@editing` rules unstack
+  them (Compare's covered side, an agent that wrote none): 8d.
+
+### 8d. Pointing at what is seen
+
+Done on 2026-12-01. The canvas picked by the cached rectangles: the deepest
+block, and of two in one field the first (`AnimationCanvas`); the hover outline
+the same, every frame. Stacked blocks share one rectangle, so Compare's visible
+side, a stacked picture or a block under an open dialog were picked by order.
+The page takes no pointer events while editing (`.bk-main-canvas`).
+
+- **Decided** (the user chose it over a second click going deeper, a menu on
+  ties, and leaving it): the browser's hit testing. `dom.getShownBlockAt()`:
+  where the block's field is placed by its host (`hostPlacesBlocks`), the field
+  takes pointer events for one `document.elementsFromPoint()`; the first hit in
+  the field that isn't fully transparent (opacity multiplied up to the field)
+  gives the block, or the host's block when its own markup is on top. Hit
+  testing respects `clip-path`. Elsewhere nothing changes. The click and the
+  hover use it; the hover keeps the last answer until the pointer, the artboard
+  or the selection changes, and leaves out the blocks under the one shown.
+- **A consequence:** a click on an open dialog's text selected the composition;
+  with a block in the dialog selected, that closed the dialog. Now the dialog
+  keeps the selection (8b).
+- **Drop targets too** (the user found it dragging from the media library: both
+  pictures' media fields have one rectangle, and the first took the drop): the
+  drag overlay asks `dom.getShownElementAt()` which of the drop areas under the
+  pointer the browser shows, or none (the host's dialog on top). The highlight
+  still covers the shared rectangle; the picture's title in its label would tell
+  them apart, if the pointer isn't enough. Not chosen: widths instead of
+  `clip-path` (an inner drop area keeps its full rectangle, the page would
+  change, and stacked pictures elsewhere would still need the hit test).
+- **Compare's reveal, changed** (the user found it on "Damals und heute"): a
+  click picked the side in view, and the reveal then showed it whole, which
+  covered the other side for good. Now the handle only moves for a side it
+  covers fully (a Compare that starts at an edge), back to the split it starts
+  with, or the middle; a side partly in view keeps the handle where it is.
+- **Tests:** E2E, Compare's side shown whole by a selection elsewhere is the one
+  a click picks (both ways; red without the hit test), and a click on an open
+  dialog's text over an image keeps the selection, without picking the image.
+  Checked on "Damals und heute".
+
+### Still open (2026-12-06)
+
+From the user's review of "800 Jahre Blockingen", not decided yet:
+
+- **A popover without room** above or below its trigger is cut off by the
+  composition's paint containment.
+- **The analyzer's red outline** is measured while the page loads and doesn't
+  follow the layout afterwards (an overlay opening, the frame growing).
+- **The artboard's 300 ms** before it takes a new page height (8b, "Seen while
+  testing"), if it should go.
+- **One E2E failure, unexplained:** "picks the block that is seen" failed once
+  in a combined run, and not in the runs since.
 
 ## Not in this plan
 

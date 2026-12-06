@@ -392,6 +392,37 @@ describe('checkCss and writeCss', () => {
       `@supports (animation-timeline: view()) { ${p} .moment { animation: rise-${scope} linear both; } }`,
     )
   })
+
+  it("writes an @editing block's rules in place while editing, and nothing of it on the page", () => {
+    const rule = (selector: string, display: string) => ({
+      type: 'rule',
+      selector,
+      declarations: [['display', display]],
+    })
+    const css = checkCss([
+      rule('.pics', 'grid'),
+      {
+        type: 'at',
+        name: 'editing',
+        params: '',
+        children: [rule('.pics', 'contents')],
+      },
+      // With a condition, it isn't one: dropped.
+      {
+        type: 'at',
+        name: 'editing',
+        params: '(x)',
+        children: [rule('.a', 'none')],
+      },
+      rule('.b', 'block'),
+    ])
+    expect(writeCss(css, { scope })).toBe(
+      `${p} .pics { display: grid; }\n${p} .b { display: block; }`,
+    )
+    expect(writeCss(css, { scope, editing: true })).toBe(
+      `${p} .pics { display: grid; }\n${p} .pics { display: contents; }\n${p} .b { display: block; }`,
+    )
+  })
 })
 
 describe('the compact form', () => {

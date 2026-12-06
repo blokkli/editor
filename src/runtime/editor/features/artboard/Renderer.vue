@@ -39,6 +39,7 @@
 import {
   watch,
   computed,
+  nextTick,
   useBlokkli,
   onMounted,
   onBeforeUnmount,
@@ -406,14 +407,17 @@ onBlokkliEvent('keyPressed', (e) => {
 /**
  * Run the callback once the blocks have an element. A block without one, e.g.
  * inside a block that a field in proxy mode doesn't show, is shown first. The
- * callback runs once it's registered, or after a second without it.
+ * callback runs once it's registered, or after a second without it. A block
+ * with one may be hidden until the render its selection causes (a placed
+ * paragraph in a composition's inactive tab): the callback runs after that
+ * render, so it measures the block shown.
  */
 function whenRendered(uuids: string[], callback: () => void) {
   const missing = uuids.filter(
     (uuid) => !dom.registeredBlocks.value[uuid] && state.getFieldListItem(uuid),
   )
   if (!missing.length) {
-    callback()
+    void nextTick(callback)
     return
   }
 

@@ -38,6 +38,18 @@ export function activeStep(
 }
 
 /**
+ * The step a visual belongs to, from its inherited `--i` (the guide's way to
+ * tie a visual to a step): a whole number below the count. Null for anything
+ * else, a visual of no step.
+ */
+export function visualStep(value: string, count: number): number | null {
+  const trimmed = value.trim()
+  if (!/^\d+$/.test(trimmed)) return null
+  const index = Number(trimmed)
+  return index < count ? index : null
+}
+
+/**
  * The line's place, as a whole percentage of the viewport's height from its
  * top, and the observer's margins for a root of no height there. Rounded, so
  * that the two margins add up to exactly 100%.
