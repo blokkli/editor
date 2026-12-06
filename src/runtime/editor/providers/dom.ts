@@ -303,6 +303,14 @@ export type DomProvider = {
   ): HTMLElement | null | undefined
 
   /**
+   * The uuid of the innermost registered block whose element is or holds the
+   * element: the block that an image or a text inside it belongs to.
+   *
+   * @param element - Any element on the page
+   */
+  getClosestBlockUuid(element: Element): string | undefined
+
+  /**
    * Where a block is in its field, among its siblings. The block that a field
    * in proxy mode shows is where its page is in the band; any other block is
    * where its element is.
@@ -1072,7 +1080,7 @@ export default function (
     return areas
   }
 
-  function closestBlockUuid(element: Element | null): string | undefined {
+  function getClosestBlockUuid(element: Element | null): string | undefined {
     for (let el = element; el; el = el.parentElement) {
       const uuid = el instanceof HTMLElement && blockElementToUuid.get(el)
       if (uuid) return uuid
@@ -1167,7 +1175,7 @@ export default function (
     if (!fieldElement) return uuid
     const hit = firstShownInField(fieldElement, x, y)
     if (!hit) return uuid
-    const blockUuid = closestBlockUuid(hit)
+    const blockUuid = getClosestBlockUuid(hit)
     if (keepsSelection(hit, blockUuid)) return null
     return blockUuid || uuid
   }
@@ -1445,6 +1453,7 @@ export default function (
     getPointerAreas,
     getShownBlockAt,
     getShownElementAt,
+    getClosestBlockUuid,
     getRectInField,
     getBlockOrder,
     isReady: computed(

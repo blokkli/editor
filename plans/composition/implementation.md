@@ -1090,14 +1090,41 @@ The page takes no pointer events while editing (`.bk-main-canvas`).
   dialog's text over an image keeps the selection, without picking the image.
   Checked on "Damals und heute".
 
+### 8e. The analyzer's outline
+
+Done on 2026-12-06, from the user's review: the alt-text outline around a
+chronicle picture was 426 px tall, the picture 379 px. Not the compositions':
+the highlights renderer measured an outlined element that isn't its block's own
+(an image, a text) once, and kept the box until a resize, a reload or an option
+change, so a layout shift while loading left the outline behind.
+
+- **Relative to its block** (the user chose it over a ResizeObserver per
+  outlined element and over measuring every frame): the box is kept relative to
+  the rectangle of the block that holds it, which the dom provider's observers
+  keep current, and measured again when that rectangle has a new `time`
+  (`dom.getClosestBlockUuid()`, new). Outside any block: measured once, as
+  before.
+- **The tooltip follows too:** its position read the cache, which isn't
+  reactive, so it stayed where it was while the pointer stayed on the same
+  outline. It now depends on the key of the boxes last drawn.
+- **Not covered:**
+  - an element that moves inside a block whose size stays (a margin on the image
+    paragraph's image: its wrapper keeps its size);
+  - a block whose border box changes but not its content box (a padding): the
+    dom provider's ResizeObserver watches the content box;
+  - a shift while the pointer rests: the canvas draws for 120 frames after the
+    pointer moves, a selection or a reload (`providers/animation.ts`), not after
+    a layout shift by itself. Every outline waits for the next move.
+- **Tests:** E2E in the alt-text spec: content above the image makes its block
+  grow, and the outline and its tooltip follow, under a pointer that moves by a
+  pixel (red without either fix: 160 px behind). Checked on "800 Jahre".
+
 ### Still open (2026-12-06)
 
 From the user's review of "800 Jahre Blockingen", not decided yet:
 
 - **A popover without room** above or below its trigger is cut off by the
   composition's paint containment.
-- **The analyzer's red outline** is measured while the page loads and doesn't
-  follow the layout afterwards (an overlay opening, the frame growing).
 - **The artboard's 300 ms** before it takes a new page height (8b, "Seen while
   testing"), if it should go.
 - **One E2E failure, unexplained:** "picks the block that is seen" failed once
