@@ -848,7 +848,8 @@ describe('agent: compositions', async () => {
         .getAttribute('data-bkc-control'),
     ).toBe('dialog')
 
-    // The sandbox's look, after the module's rules.
+    // The sandbox's look, after the module's rules. A build minifies the
+    // sandbox's CSS: `[data-bkc-control=prev]`, without the quotes.
     const order = await page.evaluate(() => {
       const styles = [...document.head.querySelectorAll('style')].map(
         (s) => s.textContent ?? '',
@@ -856,7 +857,7 @@ describe('agent: compositions', async () => {
       return {
         module: styles.findIndex((t) => t.includes('contain: layout;')),
         controls: styles.findIndex((t) =>
-          t.includes("[data-bkc-control='prev']"),
+          /\[data-bkc-control=['"]?prev['"]?\]/.test(t),
         ),
       }
     })
