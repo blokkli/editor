@@ -20,7 +20,7 @@
         "@tiptap/suggestion": "^3.26.1",
         "@tiptap/vue-3": "^3.26.1",
         "@vue/compiler-dom": "^3.5.34",
-        "artboard-deluxe": "^0.1.5",
+        "artboard-deluxe": "^0.2.0",
         "citty": "^0.2.2",
         "defu": "^6.1.7",
         "dompurify": "^3.4.17",
@@ -1332,7 +1332,7 @@
 
     "array-union": ["array-union@2.1.0", "", {}, "sha512-HGyxoOTYUyCM6stUe6EJgnd4EoewAI7zMdfqO+kGjnlZmBDz/cR5pf8r/cR4Wq60sL/p0IkcjUEEPwS3GFrIyw=="],
 
-    "artboard-deluxe": ["artboard-deluxe@0.1.5", "", {}, "sha512-2mtv3Fy0QA95PMrM5tyiOTQAOg3QsIaOdfr3VWGLkdEossSt1/6PwCvpg6tbjbAF54fwsZkxYl8D7F6+d171Ow=="],
+    "artboard-deluxe": ["artboard-deluxe@0.2.0", "", {}, "sha512-zYfyDnDORy+qgchkOp8eObW7GABsU05dTHvbhfKHjcWAodCG6jtylODUBt/c+GbewBJsrCALCx30qbdYRdZGWg=="],
 
     "assertion-error": ["assertion-error@2.0.1", "", {}, "sha512-Izi8RQcffqCeNVgFigKli1ssklIbpHnCYc6AknXGYoB6grJqyeby7jv12JUQgmTAnIDnbck1uxksT4dzN3PWBA=="],
 

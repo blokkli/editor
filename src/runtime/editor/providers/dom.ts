@@ -23,6 +23,7 @@ import {
 import type { DebugProvider } from './debug'
 import type { StateProvider } from './state'
 import type { ElementProvider } from './element'
+import type { BlokkliEventBus } from '#blokkli/editor/events'
 import type { Coord, Rectangle } from '../types/geometry'
 import type { DraggableExistingBlock, DraggableItem } from '../types/draggable'
 import type {
@@ -499,6 +500,7 @@ export default function (
   debug: DebugProvider,
   state: StateProvider,
   element: ElementProvider,
+  eventBus: BlokkliEventBus,
 ): DomProvider {
   const logger = debug.createLogger('DomProvider')
   const mutationsReady = ref(true)
@@ -564,6 +566,7 @@ export default function (
   const resizeObserver = new ResizeObserver(function (
     entries: ResizeObserverEntry[],
   ) {
+    let resized = false
     for (const entry of entries) {
       if (!(entry.target instanceof HTMLElement)) {
         continue
@@ -603,6 +606,11 @@ export default function (
         MIN_RECT_SIZE,
       )
       currentRect.time = now
+      resized = true
+    }
+
+    if (resized) {
+      eventBus.emit('block:resize')
     }
   })
 

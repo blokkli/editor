@@ -1008,7 +1008,7 @@ CSS was written for a dialog out of the flow.
   300 ms after a resize; until then it can't scroll past the old one. A dialog
   that makes a composition at the page's end grow can be out of reach for that
   moment. The E2E helper `pointAt()` scrolls again while its target is off
-  screen.
+  screen. Gone with artboard-deluxe 0.2.0 (8h).
 - **For the review:** in a small composition the dialog covers its trigger. A
   click on the open dialog's text (not on a block) selects the block under it:
   the canvas picks by box and doesn't know the dialog covers it (in "Mitmachen",
@@ -1112,12 +1112,13 @@ change, so a layout shift while loading left the outline behind.
     paragraph's image: its wrapper keeps its size);
   - a block whose border box changes but not its content box (a padding): the
     dom provider's ResizeObserver watches the content box;
-  - a shift while the pointer rests: the canvas draws for 120 frames after the
-    pointer moves, a selection or a reload (`providers/animation.ts`), not after
-    a layout shift by itself. Every outline waits for the next move.
+  - a shift while the pointer rests: covered since 8h (a block that resizes asks
+    the canvas to draw). The reason given here first (the canvas drawing for 120
+    frames after a move) was wrong: the artboard requested a draw on every
+    frame, so the canvas never stopped.
 - **Tests:** E2E in the alt-text spec: content above the image makes its block
-  grow, and the outline and its tooltip follow, under a pointer that moves by a
-  pixel (red without either fix: 160 px behind). Checked on "800 Jahre".
+  grow, and the outline and its tooltip follow (red without either fix: 160 px
+  behind). Checked on "800 Jahre".
 
 ### 8f. No paint containment
 
@@ -1165,14 +1166,46 @@ popover doesn't.
   popover; the popover's top is the trigger's bottom and it reaches past the
   composition (red without the declaration: 28.5 px above).
 
+### 8h. The artboard: render on demand
+
+Done on 2026-12-06. The artboard (artboard-deluxe, the user's library) took a
+new page height 300 ms late, and blökkli requested a draw on every frame: the
+editor drew 175 frames in 3 s with nothing happening. The user released
+artboard-deluxe 0.2.0 from blökkli's feedback: no debounce on its
+ResizeObserver, render on demand (`loop()` returns `changed`,
+`onRequestFrame()`), no non-finite offset, scale or size, momentum independent
+of the frame rate.
+
+- **The renderer** (`features/artboard/Renderer.vue`) requests a draw while the
+  artboard changes and when it asks for one, not on every frame. The draw
+  requests after each artboard call are gone, and so are blökkli's NaN guards
+  (the library refuses non-finite values, also in `initTransform`), the second
+  `watch(options)` and the per-frame copy of the artboard's size into
+  `ui.artboardSize` (the ui provider's own ResizeObserver sets it).
+- **What else asks the canvas to draw** (`providers/animation.ts`): the pointer
+  (hover), a scroll inside the page (a carousel's track), and a block that
+  changed its size (`block:resize`, emitted by the dom provider's
+  ResizeObserver).
+- **Measured on "800 Jahre":** 0 frames while idle; PageDown, a scroll to an
+  offset, wheel scrolling animate to their end, then the canvas stops; a pointer
+  move, a block that grows and a box scrolled inside the page draw.
+- **Not covered:** what moves without a resize or a scroll, as a block's CSS
+  transform animation: the canvas draws for two seconds after the last request,
+  then outlines stay where they were until the next one.
+- **Tests:** the alt-text spec's outline test waits until the canvas rests and
+  pins the page's height, so only the block's resize can ask for a draw (red
+  without `block:resize`: 160 px behind). The E2E helper `canvasAtRest()` is
+  new. Full E2E: 138 files, 610 tests passed.
+
 ### Still open (2026-12-06)
 
 From the user's review of "800 Jahre Blockingen", not decided yet:
 
-- **The artboard's 300 ms** before it takes a new page height (8b, "Seen while
-  testing"), if it should go.
-- **One E2E failure, unexplained:** "picks the block that is seen" failed once
-  in a combined run, and not in the runs since.
+- **One E2E failure, explained:** "picks the block that is seen" fails when the
+  drag's copy is mounted before the test reads a box: the helper `startDrag()`
+  gives the drag `document.body` as its element, the dragging overlay copies the
+  whole page, and the test's locator finds the Compare block twice. To fix in
+  the helper.
 
 ## Not in this plan
 

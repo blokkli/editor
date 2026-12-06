@@ -339,6 +339,12 @@ export interface EventbusEvents {
   'animator:add': AnimatorAddEvent
 
   'ui:resized': undefined
+
+  /**
+   * Emitted when measured blocks changed their size: what the canvas draws
+   * around them may have moved.
+   */
+  'block:resize': undefined
   'ui:update-rects': undefined
   'add-list:change': undefined
   'window:clickAway': undefined

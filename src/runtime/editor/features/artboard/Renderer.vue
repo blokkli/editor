@@ -58,7 +58,6 @@ import {
   defineViewOption,
   onBlokkliEvent,
 } from '#blokkli/editor/composables'
-import { asValidNumber } from '#blokkli/editor/helpers/math'
 import {
   createArtboard,
   type ArtboardOptions,
@@ -120,7 +119,6 @@ const zoomMenu = computed<ContextMenu[]>(() => [
         targetScale,
         true,
       )
-      animation.requestDraw()
     },
   })),
   { type: 'rule' },
@@ -130,7 +128,6 @@ const zoomMenu = computed<ContextMenu[]>(() => [
     icon: 'bk_mdi_fit_screen',
     callback: () => {
       artboard.scaleToFit()
-      animation.requestDraw()
     },
   },
 ])
@@ -231,9 +228,9 @@ function getArtboard(): Artboard {
       initTransform:
         savedState.value && props.persist
           ? {
-              x: asValidNumber(savedState.value.offset.x, 0),
-              y: asValidNumber(savedState.value.offset.y, 0),
-              scale: asValidNumber(savedState.value?.scale, 1),
+              x: savedState.value.offset.x,
+              y: savedState.value.offset.y,
+              scale: savedState.value.scale,
             }
           : undefined,
       ...options.value,
@@ -242,10 +239,6 @@ function getArtboard(): Artboard {
 }
 
 const artboard = getArtboard()
-
-watch(options, function (newOptions) {
-  artboard.setOptions(newOptions)
-})
 
 const AUTOSCROLL_EDGE_ZONE = 80
 const AUTOSCROLL_SPEED = 12
@@ -330,22 +323,23 @@ function handleAutoScroll(mouseX: number, mouseY: number) {
 onBlokkliEvent('animationFrame:before', ({ time, mouseY, mouseX }) => {
   handleAutoScroll(mouseX, mouseY)
 
-  artboard.loop(time)
-  const artboardSize = artboard.getArtboardSize()
-  if (artboardSize) {
-    ui.artboardSize.value.height = artboardSize.height
-    ui.artboardSize.value.width = artboardSize.width
-  }
-
-  const offset = artboard.getOffset()
+  const frame = artboard.loop(time)
 
   // We don't need much precision here, so we can round it.
   // This also prevents updating rects in WebGL buffers for small changes.
-  ui.artboardOffset.value.x = asValidNumber(Math.ceil(offset.x), 0)
-  ui.artboardOffset.value.y = asValidNumber(Math.ceil(offset.y), 0)
-  ui.artboardScale.value = asValidNumber(artboard.getScale(), 1)
-  animation.requestDraw()
+  ui.artboardOffset.value.x = Math.ceil(frame.offset.x)
+  ui.artboardOffset.value.y = Math.ceil(frame.offset.y)
+  ui.artboardScale.value = frame.scale
+
+  // Moving (an animation, momentum): the next frame too.
+  if (frame.changed) {
+    animation.requestDraw()
+  }
 })
+
+// The canvas draws on request: the artboard requests a frame whenever it
+// changes (a scroll, a zoom, a new size).
+const stopFrameRequests = artboard.onRequestFrame(animation.requestDraw)
 
 onMounted(() => {
   window.addEventListener('beforeunload', saveState)
@@ -353,6 +347,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   saveState()
+  stopFrameRequests()
   artboard.destroy()
   window.removeEventListener('beforeunload', saveState)
 })
@@ -366,7 +361,6 @@ const resetZoom = () => {
   artboard.resetZoom({
     duration: 500,
   })
-  animation.requestDraw()
 }
 
 onBlokkliEvent('keyPressed', (e) => {
@@ -377,27 +371,21 @@ onBlokkliEvent('keyPressed', (e) => {
   if (e.code === 'Home') {
     e.originalEvent.preventDefault()
     artboard.scrollToTop()
-    animation.requestDraw()
   } else if (e.code === 'End') {
     e.originalEvent.preventDefault()
     artboard.scrollToEnd()
-    animation.requestDraw()
   } else if (e.code === 'PageUp') {
     e.originalEvent.preventDefault()
     artboard.scrollPageUp()
-    animation.requestDraw()
   } else if (e.code === 'PageDown') {
     e.originalEvent.preventDefault()
     artboard.scrollPageDown()
-    animation.requestDraw()
   } else if (e.code === 'ArrowUp' && !ui.isApproving.value) {
     e.originalEvent.preventDefault()
     artboard.scrollUp()
-    animation.requestDraw()
   } else if (e.code === 'ArrowDown' && !ui.isApproving.value) {
     e.originalEvent.preventDefault()
     artboard.scrollDown()
-    animation.requestDraw()
   } else if (e.code === '0' && e.meta) {
     e.originalEvent.preventDefault()
     resetZoom()
@@ -507,7 +495,6 @@ onBlokkliEvent('scrollIntoView', (e) => {
 
 onBlokkliEvent('setArtboardOffset', (e) => {
   artboard.setOffset(e.x ?? null, e.y ?? null, e.immediate ?? false)
-  animation.requestDraw()
 })
 
 onBlokkliEvent('scrollSelectionIntoView', (e) => {

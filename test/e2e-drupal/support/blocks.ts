@@ -373,6 +373,31 @@ export function nextFrames(page: Page): Promise<void> {
 }
 
 /**
+ * Resolve once the editor's canvas has stopped drawing: no frame for 300ms. It
+ * draws on request (the pointer, a scroll, a resize) and for two seconds after.
+ */
+export function canvasAtRest(page: Page): Promise<void> {
+  return page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const bus = window.__BLOKKLI__!.app!.eventBus
+        let last = performance.now()
+        const onFrame = () => (last = performance.now())
+        bus.on('animationFrame', onFrame)
+        const started = last
+        const check = window.setInterval(() => {
+          const now = performance.now()
+          if (now - last < 300 && now - started < 10000) return
+          window.clearInterval(check)
+          bus.off('animationFrame', onFrame)
+          if (now - last < 300) reject(new Error('The canvas kept drawing.'))
+          else resolve()
+        }, 50)
+      }),
+  )
+}
+
+/**
  * Where to drop a dragged block. Defaults to the start of the host entity's
  * `field_paragraphs` field; pass `fieldName`/`entityUuid` to target another field, or
  * `block`/`position` to insert relative to an existing block.
@@ -467,8 +492,8 @@ export async function dragNewBlockIntoPage(
  * Where to click an element for real, through the editor's canvas: its
  * rectangle centred in the viewport (in the artboard's coordinates), once it's
  * on screen and the artboard has stopped moving. Returns its centre. Asked
- * again while it's off screen: the artboard takes a new page height a moment
- * after it changed, and can't scroll past the old one until then.
+ * again while it's off screen: the artboard takes a new page height with the
+ * next frame, and can't scroll past the old one until then.
  */
 export async function pointAt(
   page: Page,

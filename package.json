@@ -162,7 +162,7 @@
     "@tiptap/suggestion": "^3.26.1",
     "@tiptap/vue-3": "^3.26.1",
     "@vue/compiler-dom": "^3.5.34",
-    "artboard-deluxe": "^0.1.5",
+    "artboard-deluxe": "^0.2.0",
     "citty": "^0.2.2",
     "defu": "^6.1.7",
     "dompurify": "^3.4.17",

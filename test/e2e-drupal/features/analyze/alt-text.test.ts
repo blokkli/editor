@@ -8,9 +8,14 @@ import {
   openSidebar,
 } from '../../support/sidebar'
 import { emitEvent } from '../../support/events'
-import { nextFrames, pointAt } from '../../support/blocks'
+import { canvasAtRest, pointAt } from '../../support/blocks'
 import { resetSandbox, sandboxHost, workerSandbox } from '../../support/sandbox'
-import { editorPath, openEditor, revertAllChanges } from '../../support/session'
+import {
+  editorPath,
+  openEditor,
+  revertAllChanges,
+  withApp,
+} from '../../support/session'
 
 /**
  * The built-in `blokkli:image-alt-text` analyzer (registered by the sandbox's
@@ -150,20 +155,19 @@ describe('Analyze — built-in alt text analyzer', async () => {
     }
 
     // The pointer stays on the image's lower part, inside the outline before
-    // and after the shift: the same hover throughout. It moves by a pixel
-    // before each look, as a hand does: the canvas draws after the pointer
-    // moves, not after a layout shift by itself.
+    // and after the shift: the same hover throughout.
     await pointAt(page, img)
     const box = (await img.boundingBox())!
-    const at = { x: box.x + box.width / 2, y: box.y + box.height * 0.75 }
-    let nudge = 0
-    async function nudgedOffset() {
-      nudge = 1 - nudge
-      await page.mouse.move(at.x + nudge, at.y)
-      await nextFrames(page)
-      return outlineOffset()
-    }
-    await expect.poll(nudgedOffset).toEqual({ x: 0, y: 0 })
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.75)
+    await expect.poll(outlineOffset).toEqual({ x: 0, y: 0 })
+
+    // Later, the pointer at rest: the canvas has stopped drawing. The page's
+    // height is pinned, so only the block's new size tells the canvas to draw.
+    await withApp(page, (app) => {
+      const el = app.ui.artboardElement()
+      el.style.height = `${el.offsetHeight + 1000}px`
+    })
+    await canvasAtRest(page)
 
     // A shift inside the block, as content above the image that loads late
     // makes: the block grows, the image moves down. The outline and its
@@ -173,6 +177,10 @@ describe('Analyze — built-in alt text analyzer', async () => {
       above.style.height = '160px'
       el.closest('[data-bk-uuid]')!.prepend(above)
     })
-    await expect.poll(nudgedOffset).toEqual({ x: 0, y: 0 })
+    await expect.poll(outlineOffset).toEqual({ x: 0, y: 0 })
+
+    await withApp(page, (app) => {
+      app.ui.artboardElement().style.height = ''
+    })
   })
 })

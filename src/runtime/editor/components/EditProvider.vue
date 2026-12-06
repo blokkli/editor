@@ -253,7 +253,7 @@ const ui = uiProvider(
 )
 const config = configProvider(ui.interfaceLanguage)
 const definitions = definitionProvider(props.providerType, ui.interfaceLanguage)
-const dom = domProvider(ui, debug, state, element)
+const dom = domProvider(ui, debug, state, element, eventBus)
 const theme = themeProvider(element)
 const blocks = blocksProvider(state, dom, context)
 const permissionsInstance = await permissionsProvider(adapter, blocks, dom)
