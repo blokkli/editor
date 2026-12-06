@@ -1136,19 +1136,39 @@ the whole composition already, and a person reviews it.
   rings in Chrome and Firefox; Safari doesn't have the property and clips at the
   edge), keeping the clipping and moving our controls' rings inside.
 - **The popover while editing** now shows whole, past the composition. Without
-  room above or below its trigger it still covers the trigger (simulated on
-  "Praktisch": a 220 px popover, a 172 px composition).
+  room above or below its trigger it still covered the trigger (8g).
 - **Tests:** E2E in the composition tools spec: a negative top margin puts
   content above the composition, and the browser shows it there (red with paint
   containment). Checked on "Mitmachen" (the focus outline of "next") and
   "Praktisch".
 
+### 8g. A popover without room
+
+Done on 2026-12-06. While editing, the popover's frame is the composition (fixed
+inside its layout containment): without room above or below its trigger there,
+the browser moved it back inside, over its trigger. On "800 Jahre Blockingen" it
+has room ("Festpass" in a 552 px composition); a short composition with a tall
+popover doesn't.
+
+- **`align-self: unsafe start`** in `editingPopoverStyle`: the browser doesn't
+  move it, so it stays below its trigger and reaches past the composition,
+  covering the blocks below until it closes. Flipping above where there's room
+  stays (measured in Chromium: a 220 px popover in a 172 px composition sat at
+  the trigger's bottom; a 100 px one flipped above, as before). On the page
+  nothing changes: the window is its frame, and it stays in it.
+- **Not chosen:** the composition growing to hold it, as for the dialog (the
+  blocks below move while it's open, and one that fits above opens below);
+  leaving it.
+- **Not checked:** Firefox and Safari; a composition at the very end of the
+  page, whose popover may reach past what the editor scrolls to.
+- **Tests:** E2E in the composition tools spec: a line of text with a 16rem
+  popover; the popover's top is the trigger's bottom and it reaches past the
+  composition (red without the declaration: 28.5 px above).
+
 ### Still open (2026-12-06)
 
 From the user's review of "800 Jahre Blockingen", not decided yet:
 
-- **A popover without room** above or below its trigger, while editing, covers
-  its trigger (8f).
 - **The artboard's 300 ms** before it takes a new page height (8b, "Seen while
   testing"), if it should go.
 - **One E2E failure, unexplained:** "picks the block that is seen" failed once

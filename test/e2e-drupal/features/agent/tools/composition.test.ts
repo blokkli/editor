@@ -596,6 +596,51 @@ describe('agent: compositions', async () => {
     }
   })
 
+  test('keeps a popover without room at its trigger while editing, past the composition', async () => {
+    const result = await runAgentTool(page, 'create_composition', {
+      parent,
+      position: 'end',
+      source: `<p class="strip">Mit dem <Popover class="term" label="Festpass">Das Festbändel für alle drei Tage.</Popover> gratis.</p>
+<style>
+.term [data-part='popover'] { min-height: 16rem; }
+</style>`,
+    })
+    expect(result).toMatchObject({ success: true })
+
+    const composition = page
+      .locator('[data-bkc]')
+      .filter({ has: page.locator("[class^='strip-']") })
+    await expect.poll(() => composition.count()).toBe(1)
+    const trigger = composition.locator(
+      "[class^='term-'] > [data-part='trigger']",
+    )
+    const popover = composition.locator('[data-part="popover"]')
+
+    // Selected first: the first click on a composition selects it.
+    await selectBlock(
+      page,
+      await composition.evaluate(
+        (el) => el.closest('[data-bk-uuid]')!.getAttribute('data-bk-uuid')!,
+      ),
+    )
+    const { x, y } = await pointAt(page, trigger)
+    await page.mouse.click(x, y)
+    await expect.poll(() => popover.isVisible()).toBe(true)
+
+    // A line of text: no room above the trigger or below it. The popover
+    // stays below, reaching past the composition, and leaves the trigger
+    // free.
+    const anchor = (await trigger.boundingBox())!
+    const tip = (await popover.boundingBox())!
+    const frame = (await composition.boundingBox())!
+    expect(tip.height).toBeGreaterThan(frame.height)
+    expect(Math.abs(tip.y - (anchor.y + anchor.height))).toBeLessThanOrEqual(1)
+    expect(tip.y + tip.height).toBeGreaterThan(frame.y + frame.height)
+
+    await page.mouse.click(x, y)
+    await expect.poll(() => popover.isVisible()).toBe(false)
+  })
+
   test('writes steps, a pointer and a slider: still while editing, live in the preview', async () => {
     const result = await runAgentTool(page, 'create_composition', {
       parent,

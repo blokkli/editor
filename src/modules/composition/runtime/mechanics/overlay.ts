@@ -36,6 +36,10 @@ export const EDITING_BACKDROP_STYLE: Record<string, string> = {
 /**
  * The popover: below its trigger, as on the page (the module's rule there is
  * for `[popover]`). Without anchor positioning, where it would be in the flow.
+ * Without room above or below it in the composition, it stays below and
+ * reaches past the composition: the browser would move it back inside, over
+ * its trigger (`unsafe`). On the page, the window is its frame: it stays in
+ * it.
  */
 export function editingPopoverStyle(anchor: string): Record<string, string> {
   return {
@@ -44,6 +48,7 @@ export function editingPopoverStyle(anchor: string): Record<string, string> {
     'position-anchor': anchor,
     'position-area': 'block-end span-inline-end',
     'position-try-fallbacks': 'flip-block, flip-inline',
+    'align-self': 'unsafe start',
   }
 }
 
