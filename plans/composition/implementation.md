@@ -690,8 +690,9 @@ units down to `smallest` with the language's names, `#ended` (`README.md`,
   chronicle's later pictures, the second and third "Mitmachen" slides, the
   "Helfen" dialog's link, the programme's other days on a phone, the shore
   around 1900.
-- A gallery whose thumbnails open one lightbox at their image (`<Slides>` in a
-  `<Dialog>`, opened at an index): each `<Dialog>` has one trigger so far.
+- Not planned (the user, 2026-12-06): a gallery whose thumbnails open one
+  lightbox at their image (`<Slides>` in a `<Dialog>`, opened at an index). A
+  project builds it as a paragraph; blökkli may provide one later.
 
 ## 6. Sandbox
 
