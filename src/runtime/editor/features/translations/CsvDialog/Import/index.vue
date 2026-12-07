@@ -87,7 +87,7 @@
                     :checked="isRowSelected(row)"
                     @change="toggleRow(row)"
                   />
-                  <span class="!mt-0 before:!mt-0" />
+                  <span class="mt-0! before:mt-0!" />
                 </div>
               </td>
               <td>
@@ -124,7 +124,7 @@
                         v-model="selected[row.changes[lang]!.id]"
                         type="checkbox"
                       />
-                      <span class="!mt-0 before:!mt-0" />
+                      <span class="mt-0! before:mt-0!" />
                     </div>
                     <DiffValue
                       :before="row.changes[lang]!.current"
@@ -153,7 +153,7 @@
         <div class="mt-15">
           <FormToggle
             v-model="markUpToDate"
-            class="!h-auto"
+            class="h-auto!"
             :label="$t('translationsMarkUpToDate', 'Mark as up-to-date')"
           />
         </div>

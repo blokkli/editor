@@ -39,7 +39,7 @@
         @keydown="onEditKeydown"
       />
       <div
-        class="flex justify-end gap-5 px-10 py-10 border-t border-t-mono-400 border-dashed"
+        class="flex justify-end gap-5 border-t border-t-mono-400 border-dashed p-10"
       >
         <button
           type="button"

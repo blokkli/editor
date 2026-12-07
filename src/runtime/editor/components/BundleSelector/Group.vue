@@ -2,7 +2,7 @@
   <div v-show="items.length" class="border-t border-mono-700 py-10">
     <div
       v-if="label"
-      class="flex items-center gap-8 text-mono-400 uppercase font-semibold text-xs tracking-wide !leading-none px-15"
+      class="flex items-center gap-8 text-mono-400 uppercase font-semibold text-xs tracking-wide leading-none! px-15"
     >
       <span>{{ label }}</span>
     </div>

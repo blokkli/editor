@@ -86,7 +86,7 @@
                   :checked="selected[item.key]"
                   @change="selected[item.key] = !selected[item.key]"
                 />
-                <span class="!mt-0 before:!mt-0" />
+                <span class="mt-0! before:mt-0!" />
               </div>
             </td>
             <td v-text="stripHtml(item.value)" />
@@ -222,7 +222,7 @@
       </button>
       <FormToggle
         v-model="markUpToDate"
-        class="!h-auto"
+        class="h-auto!"
         :label="$t('translationsMarkUpToDate', 'Mark as up-to-date')"
       />
     </template>

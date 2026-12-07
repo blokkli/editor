@@ -83,7 +83,7 @@
           <TransitionHeight opacity :duration="300">
             <div
               v-if="!isConnected && hasBeenReady"
-              class="border-b border-b-mono-300 border-dashed flex items-center gap-8 px-10 py-10 text-mono-500 text-sm bg-red-light font-medium text-red-normal"
+              class="border-b border-b-mono-300 border-dashed flex items-center gap-8 text-sm bg-red-light font-medium text-red-normal p-10"
             >
               <Icon name="loader" class="size-18" />
               <span>{{

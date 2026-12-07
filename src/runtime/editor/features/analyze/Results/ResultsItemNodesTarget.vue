@@ -10,7 +10,7 @@
       ref="elButton"
       class="flex-1 min-w-0 text-mono-600 flex items-center gap-5 hover:underline underline-offset-[3px] py-[7px] px-10 hover:text-accent-700 scroll-mt-50"
       :class="{
-        '!text-accent-50': isFocused,
+        'text-accent-50!': isFocused,
       }"
       data-test="analyze-target-button"
       @click.prevent="onClick"

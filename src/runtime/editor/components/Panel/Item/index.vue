@@ -11,7 +11,7 @@
     >
       <button
         v-if="handleProps"
-        class="absolute top-0 left-0 w-panel-gap bottom-0 py-panel-gap overflow-hidden text-mono-400 hover:text-accent-600 invisible group-hover/panel-item:visible group/handle"
+        class="absolute left-0 w-panel-gap py-panel-gap overflow-hidden text-mono-400 hover:text-accent-600 invisible group-hover/panel-item:visible group/handle inset-y-0"
         v-bind="handleProps"
         :title="$t('dragToMove', 'Drag to move')"
       >

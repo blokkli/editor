@@ -15,7 +15,7 @@
     key-code="0"
     region="artboard"
     weight="100"
-    class="!px-0"
+    class="px-0!"
     @click="onClickToolbarButton"
   >
     <PluginContextMenu

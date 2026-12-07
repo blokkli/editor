@@ -5,7 +5,7 @@
     :title="streamingTitle"
     @cancel="onCancel"
   >
-    <div class="flex flex-col gap-3 px-10 py-10">
+    <div class="flex flex-col gap-3 p-10">
       <div
         v-for="field in fieldStates"
         :key="field.uuid + field.fieldName"

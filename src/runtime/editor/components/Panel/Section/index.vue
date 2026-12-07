@@ -43,7 +43,7 @@
           class="border-t border-t-mono-400 overflow-hidden bg-mono-200 p-panel-gap"
           :class="{
             'opacity-50': disabled,
-            '!border-t-0': !$slots.default,
+            'border-t-0!': !$slots.default,
             'sticky bottom-0 z-50': stickyActions,
           }"
         >

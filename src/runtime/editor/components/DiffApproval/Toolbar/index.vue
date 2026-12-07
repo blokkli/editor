@@ -4,7 +4,7 @@
       class="bk bk-control bk-diff-approval-toolbar-hint p-15 pointer-events-auto"
     />
     <div
-      class="bk bk-control bk-diff-approval-toolbar self-end pointer-events-auto bg-mono-900 text-mono-50 select-none relative mx-15 mb-15 rounded shadow-xl-even outline outline-1 outline-mono-400"
+      class="bk bk-control bk-diff-approval-toolbar self-end pointer-events-auto bg-mono-900 text-mono-50 select-none relative mx-15 mb-15 rounded shadow-xl-even outline outline-mono-400"
       data-test="diff-approval-toolbar"
       :data-test-selected="isSelected"
       :data-test-unit-kind="kind"

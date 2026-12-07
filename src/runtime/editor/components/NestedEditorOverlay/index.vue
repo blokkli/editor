@@ -42,9 +42,7 @@
         :class="'bk-is-' + theme"
         :data-test="'nested-editor-overlay-' + id"
       >
-        <div
-          class="relative top-0 left-0 w-full h-full bg-white overflow-hidden"
-        >
+        <div class="relative top-0 left-0 bg-white overflow-hidden size-full">
           <slot>
             <div class="flex flex-col h-full">
               <NotEditStateInfo />
