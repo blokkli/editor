@@ -224,7 +224,7 @@
     "jsdom": "^30.1.3",
     "mammoth": "^1.13.1",
     "nuxt": "^4.7.1",
-    "nuxt-easy-texts": "^2.2.0",
+    "nuxt-easy-texts": "^2.3.1",
     "nuxt-graphql-middleware": "^5.5.2",
     "nuxt-language-negotiation": "^2.1.0",
     "nuxt-page-dependencies": "^1.2.1",

@@ -82,7 +82,7 @@
         "jsdom": "^30.1.3",
         "mammoth": "^1.13.1",
         "nuxt": "^4.7.1",
-        "nuxt-easy-texts": "^2.2.0",
+        "nuxt-easy-texts": "^2.3.1",
         "nuxt-graphql-middleware": "^5.5.2",
         "nuxt-language-negotiation": "^2.1.0",
         "nuxt-page-dependencies": "^1.2.1",
@@ -2367,7 +2367,7 @@
 
     "nuxt-csurf": ["nuxt-csurf@1.6.6", "", { "dependencies": { "@nuxt/kit": "^4.4.8", "defu": "^6.1.4", "uncsrf": "^1.2.0" } }, "sha512-T2WTlZQeTuoLCtoRJVlpBABEEx5vNPzHjIow/7BoQqoZ6S7YYYXAT1smKv7t6uvDfK7BZDhfLPQHDomUplg1Sw=="],
 
-    "nuxt-easy-texts": ["nuxt-easy-texts@2.2.0", "", { "dependencies": { "astring": "^1.9.0", "picocolors": "^1.1.1" } }, "sha512-h+jcpOUrgzuv+t7LlVmWqfVMc+3l6Vyp+zgnp0FkEsyqzCHeC9a87yDGiFQbkOZPl88WoNchpE0L3X6hzfn+dg=="],
+    "nuxt-easy-texts": ["nuxt-easy-texts@2.3.1", "", { "dependencies": { "@nuxt/kit": "^4.6.3", "acorn": "^8.19.0", "astring": "^1.9.0", "devalue": "^6.0.3", "magic-string": "^1.4.5", "micromatch": "^4.0.8", "pathe": "^2.0.3", "picocolors": "^1.1.1", "unplugin": "^3.7.0" }, "peerDependencies": { "vue": "^3.5.0" }, "bin": { "nuxt-easy-texts": "dist/cli.mjs" } }, "sha512-AraJaPuaGDSqpR4Fi/pkT3c4+9fDAYwgazl/T2cnz5sP0ppDROBHb7F0Gv1OgQq+9HprEBKcho5xIcJjvpTIlw=="],
 
     "nuxt-graphql-middleware": ["nuxt-graphql-middleware@5.5.2", "", { "dependencies": { "@clack/core": "^1.5.1", "@graphql-codegen/cli": "^7.4.6", "@graphql-codegen/plugin-helpers": "^7.4.2", "@graphql-codegen/schema-ast": "^6.1.1", "@graphql-tools/load": "^8.1.20", "@graphql-tools/utils": "^12.0.4", "@nuxt/devtools-kit": "^3.2.4", "@nuxt/kit": "^4.7.0", "defu": "^6.1.4", "graphql-typescript-deluxe": "^0.1.0", "h3": "^1.15.0", "is-unicode-supported": "^2.1.0", "micromatch": "^4.0.8", "ofetch": "^1.5.1", "ohash": "^2.0.11", "pathe": "^2.0.3", "picocolors": "^1.1.1", "sirv": "^3.0.2" }, "peerDependencies": { "@modelcontextprotocol/sdk": "^1.24.0", "@nuxtjs/mcp-toolkit": ">=0.5.2 <1.0.0", "graphql": "^16.14.2", "zod": "^3.0.0 || ^4.0.0" }, "optionalPeers": ["@modelcontextprotocol/sdk", "@nuxtjs/mcp-toolkit", "zod"] }, "sha512-KckTvlpaSE8zzHCQnahe3zNtFfH1Uxww1eIjkBzZDtM3RJH310qWMe9EBwJPtSU8JJ2Jja76DhtUH5VZNFStuQ=="],
 
@@ -3690,6 +3690,10 @@
     "nuxt/magic-string": ["magic-string@1.4.5", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.6.0" } }, "sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w=="],
 
     "nuxt/undici": ["undici@8.14.1", "", {}, "sha512-mZ8eZekRw1Cv94xAigmXNwZJqvLz8VSt4w61TYkf61twqjTMog818vNzOIbnnuUeyWE5VrKQHG3607WVwRHEGQ=="],
+
+    "nuxt-easy-texts/acorn": ["acorn@8.19.0", "", { "bin": { "acorn": "bin/acorn" } }, "sha512-oJlA3XiRm7Cyk6qFD2Jn8ak9B7jSy0qy00ADO3+8dpT0LSjFihQYv4C02LFCSYJV3Q37xYwwRy5m+IpIiUzqWw=="],
+
+    "nuxt-easy-texts/magic-string": ["magic-string@1.4.5", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.6.0" } }, "sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w=="],
 
     "nypm/tinyexec": ["tinyexec@1.2.4", "", {}, "sha512-SHf/r48b7vOrjve9PxJo3MN5v5yuyjHvdUcrQffT3WXMUfnGmHDVbC4k3sHJaJTgZCwpUplIaAo5ANtMyp3YHg=="],
 
