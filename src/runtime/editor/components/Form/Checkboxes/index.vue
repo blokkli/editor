@@ -36,7 +36,7 @@ defineProps<{
   inline?: boolean
 }>()
 
-const value = defineModel<string[]>({ default: [] })
+const value = defineModel<string[]>({ default: () => [] })
 
 function isChecked(optionValue: string): boolean {
   return value.value.includes(optionValue)
