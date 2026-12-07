@@ -782,10 +782,9 @@ reviewed the plan):
   server's ids started `v-0-1`, the client's `v-0-3`. Not the compositions':
   nuxt-page-dependencies' `<NuxtPageDependency>` waited for the page in an async
   setup on the server only, so it was an async boundary there and not in the
-  browser, and every id after it differed. Patched
-  (`patches/nuxt-page-dependencies@1.2.0.patch`, bun's `patchedDependencies`):
-  it waits in `onServerPrefetch`, which Vue registers on both sides. Drop the
-  patch once the package has the fix.
+  browser, and every id after it differed. It now waits in `onServerPrefetch`,
+  which Vue registers on both sides: patched first, fixed in
+  nuxt-page-dependencies 1.2.1 (2026-12-07), and the patch is gone.
 
 ### Next (2026-12-01)
 
@@ -796,14 +795,14 @@ Phases 1 to 6 are done. Open, outside "Left for later":
   `.ddev/.env.web` doesn't have yet. Set them there before the next deploy
   (`plans/drupal-setup/12a-server-setup.md`, step 3); the private key never
   leaves the server.
-- **CI on the next push:** the key pair that ci.yml makes per run, the bakes
-  that sign with it, and the composition E2E, which no longer skips itself on
-  GitHub, have only run locally.
+- **CI:** the key pair that ci.yml makes per run, the bakes that sign with it,
+  and the composition E2E ran on GitHub. Green since 2026-12-06: the controls'
+  test looked for the CSS as written, and a build minifies it.
 - **Optional:** a small `<Tabs>` in the seeded E2E fixture
   (`test/e2e-drupal/content/compositions/seeded.composition`), so that the
-  seeded spec's hydration check catches `useId()` mismatches coming back (when
-  the nuxt-page-dependencies patch goes). Only locally: CI's production build
-  doesn't report attribute mismatches.
+  seeded spec's hydration check catches `useId()` mismatches coming back. Only
+  locally: CI's production build doesn't report attribute mismatches (unless the
+  E2E build has Nuxt's `debug: { hydration: true }`).
 - **The next feature:** the selection of hidden placed paragraphs (above):
   phase 8.
 
