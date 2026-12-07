@@ -33,37 +33,6 @@ export default defineNuxtConfig({
       // './src/modules/drupal/graphql/features/templates.graphql',
       './sandbox/drupal/mocks.graphql',
     ],
-    documents: [
-      `
-fragment paragraphsBlokkliPublishOptions on ParagraphsBlokkliPublishOptions {
-  canPublish
-  isRevisionable
-  hasRevisionLogMessage
-  lastChanged
-  canSchedule
-  publishOn
-  revisionLogMessage
-}
-
-fragment paragraphsBlokkliParagraphEditContext on ParagraphsBlokkliParagraphEditContext {
-  isPublished
-  isNew
-  publishOn
-  unpublishOn
-}
-
-fragment blokkliParagraphType on ParagraphsBlokkliParagraphType {
-  id
-  label
-  description
-  allowReusable
-  isTranslatable
-  permissions
-  hasPublishOn
-  hasUnpublishOn
-}
-`,
-    ],
   },
   nitro: {
     experimental: {

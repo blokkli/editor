@@ -225,8 +225,8 @@
     "mammoth": "^1.12.0",
     "nuxt": "^4.7.1",
     "nuxt-easy-texts": "^2.2.0",
-    "nuxt-graphql-middleware": "^5.4.0",
-    "nuxt-language-negotiation": "^2.0.2",
+    "nuxt-graphql-middleware": "^5.5.2",
+    "nuxt-language-negotiation": "^2.1.0",
     "nuxt-page-dependencies": "^1.2.1",
     "nuxt-security": "^2.6.0",
     "nuxt-svg-icon-sprite": "^2.0.2",
@@ -256,7 +256,7 @@
     "vue-router": "^5.6.1",
     "vue-tsc": "^3.3.5",
     "vue3-click-away": "^1.2.4",
-    "vuepal": "^3.0.6"
+    "vuepal": "^3.2.1"
   },
   "peerDependencies": {
     "@anthropic-ai/sdk": "*",
