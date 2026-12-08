@@ -114,7 +114,7 @@
         "vue-router": "^5.6.1",
         "vue-tsc": "^3.3.5",
         "vue3-click-away": "^1.2.4",
-        "vuepal": "^3.2.1",
+        "vuepal": "^3.2.2",
       },
       "peerDependencies": {
         "@anthropic-ai/sdk": "*",
@@ -3043,7 +3043,7 @@
 
     "vue3-click-away": ["vue3-click-away@1.2.4", "", {}, "sha512-O9Z2KlvIhJT8OxaFy04eiZE9rc1Mk/bp+70dLok68ko3Kr8AW5dU+j8avSk4GDQu94FllSr4m5ul4BpzlKOw1A=="],
 
-    "vuepal": ["vuepal@3.2.1", "", { "dependencies": { "change-case": "^5.4.4", "fzf": "^0.5.2", "nuxt-graphql-middleware": "^5.3.2", "nuxt-language-negotiation": "^2.0.2", "ufo": "^1.6.3" } }, "sha512-yo7noyKnMkNq1bOrk0JIEXmMAjsjVIUt3um4oZCyoMTGNc3O3w18L5hMlqsP2VJfAJHi0H8MefT2N6GFOgoOqA=="],
+    "vuepal": ["vuepal@3.2.2", "", { "dependencies": { "change-case": "^5.4.4", "fzf": "^0.5.2", "nuxt-graphql-middleware": "^5.3.2", "nuxt-language-negotiation": "^2.0.2", "ufo": "^1.6.3" } }, "sha512-oNUDxn3xNRcjj+AYvr41BRfQeQC6TEzvqnyIDdb35C/8DmzMw1OrJ+3BtHX+mK3dKQn1nVMEcN+jGXRqBzamHw=="],
 
     "w3c-keyname": ["w3c-keyname@2.2.8", "", {}, "sha512-dpojBhNsCNN7T82Tm7k26A6G9ML3NkhDsnw9n/eoxSRlVBB4CEtIQ/KTCLI2Fwf3ataSXRhYFkQi3SlnFwPvPQ=="],
 

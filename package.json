@@ -256,7 +256,7 @@
     "vue-router": "^5.6.1",
     "vue-tsc": "^3.3.5",
     "vue3-click-away": "^1.2.4",
-    "vuepal": "^3.2.1"
+    "vuepal": "^3.2.2"
   },
   "peerDependencies": {
     "@anthropic-ai/sdk": "*",
