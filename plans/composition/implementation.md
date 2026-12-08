@@ -1237,9 +1237,40 @@ hidden part holds while editing, as blökkli's do.
   `nodes/flip-composition.yml` (a link on the back): the button on the page, and
   the card turned to the back by a selection while editing. Red with the barrel
   pointing at a copy of `reveal.ts`. The editor's block rects have a minimum of
-  24 px (`MIN_RECT_SIZE`), so the spec checks the link's own box; the
-  composition tools spec's reveal test still checks the editor's rect (`> 0`),
-  which a hidden block passes too.
+  24 px (`MIN_RECT_SIZE`), so the spec checks the link's own box. The
+  composition tools spec's reveal test does the same since 8k.
+
+### 8k. Blocks that another one moves
+
+Done on 2026-12-08. The composition tools spec's reveal test checked the tab's
+block by the editor's rect (`> 0`), which a hidden block passes too: rects have
+a minimum of 24 px. It now checks the image's own box (red with the tab's reveal
+turned off, where the old check passed).
+
+With it, "writes slides and a choice" failed on every run of the whole file
+(alone it passed, as it did before): the first click through the canvas selected
+the hero of an earlier composition, not the new one. The editor had the hero 158
+px higher than it was: the new composition, inserted at the start, reached its
+height after the blocks below it were measured, and they moved at their own
+size. The ResizeObserver only updated the size of the block that resized;
+positions came from measuring on `state:reloaded` (at once and 300 ms later),
+option changes, a click or a selection, and the IntersectionObserver.
+
+- **The dom provider's ResizeObserver** (the user chose it over measuring before
+  a click, and over waiting in the test) measures every block again
+  (`updateVisibleRects()`: all below 150 blocks, the visible ones above) when a
+  registered block resizes, measured or not (one that was just added and grows).
+  Once per frame, after the layout.
+- **Tests:** E2E in `features/selection/block-rects`: the front page's text
+  grows by 120 px, and the stored rect of the fragment at the end follows within
+  two frames (red five times in a row without it, the rect where it was). The
+  test waits for the editor's own full measurements (500 ms after the first
+  render, 300 ms after a state reload), which otherwise hid the bug now and
+  then; the fragment is below the area the IntersectionObserver watches. The
+  composition tools spec passes, the slides test with it.
+- **Still not covered** (8d): an element that moves inside a block whose size
+  stays (a margin), a padding-only change (the observer watches the content
+  box), and a CSS transform animation (8h).
 
 ### Still open (2026-12-06)
 

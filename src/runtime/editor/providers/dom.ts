@@ -562,7 +562,9 @@ export default function (
   })
 
   // Keeps the sizes of measured blocks up to date. Where a block is comes from
-  // measuring it (getBlockRect(), the IntersectionObserver).
+  // measuring it (getBlockRect(), the IntersectionObserver), and so does where
+  // the others are after one changed its size: the blocks after it move, at
+  // their own size, and no observer reports that.
   const resizeObserver = new ResizeObserver(function (
     entries: ResizeObserverEntry[],
   ) {
@@ -582,6 +584,10 @@ export default function (
       if (!registeredBlocks[uuid]) {
         continue
       }
+
+      // The others move for a block that isn't measured yet too: one that was
+      // just added and grows.
+      resized = true
 
       // A block that was just registered isn't measured yet. The entry only
       // has its size, not where it is.
@@ -606,10 +612,12 @@ export default function (
         MIN_RECT_SIZE,
       )
       currentRect.time = now
-      resized = true
     }
 
     if (resized) {
+      // Once per frame, after the layout: measuring doesn't make the browser
+      // lay out the page again.
+      updateVisibleRects()
       eventBus.emit('block:resize')
     }
   })
