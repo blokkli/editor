@@ -24,6 +24,80 @@ const HOME_EDITOR_PATH = editorPath('/en', 'home')
 const TEXT = seedUuid('paragraph', 'home-text')
 const FRAGMENT = seedUuid('paragraph', 'home-fragment')
 
+/** The text grown by 120 px, and the fragment moved down as far. */
+const GROWN = {
+  height: { stored: 120, actual: 120 },
+  moved: { stored: 120, actual: 120 },
+}
+
+/**
+ * Grows the text by 120 px, by a child or by its padding, and returns how far
+ * the editor's rectangles and the elements changed two frames later: the
+ * text's height, and where the fragment at the end is. The fragment moves at
+ * its own size, and only the text's resize tells the editor: the fragment is
+ * below the area the IntersectionObserver watches, before and after.
+ */
+async function growText(page: Page, by: 'child' | 'padding') {
+  // The editor measures every block 500 ms after the first render and 300 ms
+  // after each state reload: neither may fall into the two frames.
+  await expect
+    .poll(() => withApp(page, (app) => app.dom.isReady.value))
+    .toBe(true)
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const bus = window.__BLOKKLI__!.app!.eventBus
+        let last = performance.now()
+        const onReload = () => (last = performance.now())
+        bus.on('state:reloaded', onReload)
+        const check = window.setInterval(() => {
+          if (performance.now() - last < 400) return
+          window.clearInterval(check)
+          bus.off('state:reloaded', onReload)
+          resolve()
+        }, 50)
+      }),
+  )
+  return page.evaluate(
+    async ({ text, fragment, by }) => {
+      const app = window.__BLOKKLI__!.app!
+      const frame = () =>
+        new Promise((resolve) => requestAnimationFrame(resolve))
+      const textElement = app.dom.registeredBlocks.value[text]!
+      const fragmentElement = app.dom.registeredBlocks.value[fragment]!
+      const height = app.dom.getBlockRect(text, true)!.height
+      const y = app.dom.getBlockRect(fragment, true)!.y
+      const child = document.createElement('div')
+      if (by === 'child') {
+        child.style.height = '120px'
+        textElement.append(child)
+      } else {
+        textElement.style.paddingBottom = '120px'
+      }
+      await frame()
+      await frame()
+      const changed = {
+        height: {
+          stored: Math.round(app.dom.getBlockRect(text)!.height - height),
+          actual: Math.round(
+            app.ui.getAbsoluteElementRect(textElement).height - height,
+          ),
+        },
+        moved: {
+          stored: Math.round(app.dom.getBlockRect(fragment)!.y - y),
+          actual: Math.round(
+            app.ui.getAbsoluteElementRect(fragmentElement).y - y,
+          ),
+        },
+      }
+      child.remove()
+      textElement.style.paddingBottom = ''
+      return changed
+    },
+    { text: TEXT, fragment: FRAGMENT, by },
+  )
+}
+
 describe('Block rectangles', async () => {
   const sandbox = workerSandbox()
   await setup({ host: sandboxHost(sandbox) })
@@ -60,53 +134,11 @@ describe('Block rectangles', async () => {
   })
 
   test('a block that another one pushes down keeps up its rectangle', async () => {
-    // The editor measures every block 500 ms after the first render and
-    // 300 ms after each state reload: neither may fall into this test.
-    await expect
-      .poll(() => withApp(page, (app) => app.dom.isReady.value))
-      .toBe(true)
-    await page.evaluate(
-      () =>
-        new Promise<void>((resolve) => {
-          const bus = window.__BLOKKLI__!.app!.eventBus
-          let last = performance.now()
-          const onReload = () => (last = performance.now())
-          bus.on('state:reloaded', onReload)
-          const check = window.setInterval(() => {
-            if (performance.now() - last < 400) return
-            window.clearInterval(check)
-            bus.off('state:reloaded', onReload)
-            resolve()
-          }, 50)
-        }),
-    )
-    const moved = await page.evaluate(
-      async ({ text, below }) => {
-        const app = window.__BLOKKLI__!.app!
-        const frame = () =>
-          new Promise((resolve) => requestAnimationFrame(resolve))
-        const before = app.dom.getBlockRect(below, true)!.y
-        // As if content in the text loaded late: the text grows, the
-        // fragment at the end moves down at its size. Only the text's resize
-        // tells the editor: the fragment is below the area the
-        // IntersectionObserver watches, before and after.
-        const grown = document.createElement('div')
-        grown.style.height = '120px'
-        app.dom.registeredBlocks.value[text]!.append(grown)
-        await frame()
-        await frame()
-        const stored = app.dom.getBlockRect(below)!.y
-        const element = app.dom.registeredBlocks.value[below]!
-        const actual = app.ui.getAbsoluteElementRect(element).y
-        grown.remove()
-        return {
-          stored: Math.round(stored - before),
-          actual: Math.round(actual - before),
-        }
-      },
-      { text: TEXT, below: FRAGMENT },
-    )
+    // As if content in the text loaded late.
+    expect(await growText(page, 'child')).toEqual(GROWN)
+  })
 
-    expect(moved).toEqual({ stored: 120, actual: 120 })
+  test('a block whose padding grows keeps up its rectangle, and so do the blocks after it', async () => {
+    expect(await growText(page, 'padding')).toEqual(GROWN)
   })
 })

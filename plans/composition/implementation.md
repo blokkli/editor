@@ -1269,8 +1269,30 @@ option changes, a click or a selection, and the IntersectionObserver.
   then; the fragment is below the area the IntersectionObserver watches. The
   composition tools spec passes, the slides test with it.
 - **Still not covered** (8d): an element that moves inside a block whose size
-  stays (a margin), a padding-only change (the observer watches the content
-  box), and a CSS transform animation (8h).
+  stays (a margin), a padding-only change (8l), and a CSS transform animation
+  (8h).
+
+### 8l. A padding that grows
+
+Done on 2026-12-08. The dom provider's ResizeObserver watched each block's
+content box (the default), while it stored the border box (`borderBoxSize`): a
+padding that grows left the content box as it was, so neither the block's rect
+nor the blocks after it followed. Measured on the front page's text
+(`box-sizing: border-box`, auto height), 120 px of padding-bottom: the editor
+had 0 px of the text's growth and of the fragment's move, against 120 px.
+
+- **The observer watches the border box** (`observe(el, { box: 'border-box' })`;
+  the user chose it over a second observer for the content box). A change of the
+  content box alone (a block of a fixed size whose padding changes) isn't
+  reported: nothing outside the block moves, only an outline on an element
+  inside it, which is the open case of an element that moves inside a block.
+- **Tests:** E2E in `features/selection/block-rects`: the text grows by a child
+  or by its padding, and its stored height and the fragment's place follow (the
+  padding case red three times in a row without it, both at 0).
+- **Not covered:** a margin on a block in the host's own field changes no
+  block's box: the blocks after it stay where they were (measured: 0 px against
+  120 px, with either box). Observing the fields' elements too would cover a
+  margin between blocks, not one that collapses through the field's edge.
 
 ### Still open (2026-12-06)
 

@@ -1308,7 +1308,9 @@ export default function (
     registeredBlocks[uuid] = el
     observedElements[uuid] = el
     intersectionObserver.observe(el)
-    resizeObserver.observe(el)
+    // The border box, as measuring gives it: a padding that grows leaves the
+    // content box as it is.
+    resizeObserver.observe(el, { box: 'border-box' })
   }
 
   function unregisterBlock(key: string, uuid: string) {
