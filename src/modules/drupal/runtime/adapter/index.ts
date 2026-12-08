@@ -272,10 +272,6 @@ function plainTextLength(html: string): number {
 
 export default defineBlokkliEditAdapter<ParagraphsBlokkliEditStateFragment>(
   async (providedContext) => {
-    if (import.meta.dev) {
-      console.log('initialise Drupal blökkli adapter')
-    }
-
     const availableFeatureIds = new Set(availableFeaturesAtBuild)
     const availableGraphqlOperations = new Set(Object.keys(operationSources))
 
