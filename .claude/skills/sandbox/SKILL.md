@@ -125,8 +125,9 @@ Traefik sends every hostname to the web container's nginx on port 80.
     sent none: the control app's, nginx's own pages and the files it serves.
   - nuxt-security's XSS validator is off for the editor's routes (it refuses
     markup), its rate limiter off everywhere (behind nginx every request comes
-    from 127.0.0.1). `xss` is pinned to 1.0.15 (`overrides` in the root
-    `package.json`): 1.0.16 crashes the validator (nuxt-security#767).
+    from 127.0.0.1), and so is `removeLoggers`: Vite 8 ignores it, and the E2E
+    tests need the errors Vue logs. `xss` is pinned to 1.0.15 (`overrides` in
+    the root `package.json`): 1.0.16 crashes the validator (nuxt-security#767).
 - **Mutations only as JSON:** nginx answers 415 to a request to
   `/api/graphql_middleware/mutation/…` whose content type isn't
   `application/json`. The middleware would read a `text/plain` or form body too,

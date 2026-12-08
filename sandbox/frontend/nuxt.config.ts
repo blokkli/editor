@@ -113,6 +113,11 @@ export default defineNuxtConfig({
     // Behind nginx every request comes from 127.0.0.1: one limit for all
     // users, which the E2E tests' workers exceed in minutes.
     rateLimiter: false,
+    // Builds keep their console calls. The option sets `vite.esbuild.drop`,
+    // which Vite 8 ignores (nuxt-security#737), and a working drop would hide
+    // the errors Vue logs for hydration mismatches from the E2E tests
+    // (test/e2e-drupal/support/hydration.ts).
+    removeLoggers: false,
   },
 
   routeRules: {
