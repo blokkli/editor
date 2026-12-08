@@ -773,7 +773,10 @@ The same ddev project runs on a server, for internal use (the hosted instance).
   app's build. `SANDBOX_SERVE_BUILD=true` in `.ddev/.env.web` makes
   `nuxt-daemon.sh` serve them, without the rest of hosting. The dev server
   compiles every module on its first request, too slowly for a test on GitHub's
-  runners, and reloads the pages when it finds a new dependency.
+  runners, and reloads the pages when it finds a new dependency. The E2E build
+  has Nuxt's `debug: { hydration: true }`: a production build doesn't compare
+  attributes at hydration, so an id from `useId()` that differs between the
+  server and the browser would pass the specs that expect no hydration messages.
 - **To run them against the builds locally:**
   `ddev exec -d /var/www/html env SANDBOX_E2E_BUILD=true node_modules/.bin/nuxi build sandbox/frontend`,
   the same without the variable for `sandbox/control`, then a

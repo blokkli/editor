@@ -29,8 +29,9 @@ const optionsSchemaPath = fileURLToPath(
 )
 
 // The E2E build (`SANDBOX_E2E_BUILD=true`): a production build with what the
-// E2E tests need from the dev server, the agent's mock and the Test Cases
-// sidebar. GitHub runs the tests against it (.github/workflows/ci.yml).
+// E2E tests need from the dev server, the agent's mock, the Test Cases sidebar
+// and Vue's hydration checks. GitHub runs the tests against it
+// (.github/workflows/ci.yml).
 const e2eBuild = process.env.SANDBOX_E2E_BUILD === 'true'
 if (e2eBuild && process.env.IS_DDEV_HOSTED === 'true') {
   throw new Error(
@@ -494,6 +495,13 @@ export default defineNuxtConfig({
       output: { dir: process.env.SANDBOX_OUTPUT_DIR || '.output' },
     },
   },
+
+  // Vue's check of the attributes at hydration, which a production build
+  // leaves out, in the E2E build too: the specs that expect no hydration
+  // messages (test/e2e-drupal/support/hydration.ts) run against it on GitHub,
+  // and an id from useId() that differs between the server and the browser is
+  // only an attribute.
+  debug: e2eBuild ? { hydration: true } : undefined,
 
   compatibilityDate: '2026-09-26',
 

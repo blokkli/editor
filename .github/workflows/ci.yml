@@ -61,11 +61,11 @@ jobs:
       - name: Production build of the sandbox's Nuxt apps
         run: bun run sandbox:build
 
-      # A production build with the agent's mock and the Test Cases sidebar,
-      # which the E2E tests use (sandbox/frontend/nuxt.config.ts). The dev
-      # server compiles every module on its first request, which takes longer
-      # than a test may on GitHub's runners, and reloads the pages when it
-      # finds a new dependency.
+      # A production build with the agent's mock, the Test Cases sidebar and
+      # Vue's hydration checks, which the E2E tests use
+      # (sandbox/frontend/nuxt.config.ts). The dev server compiles every module
+      # on its first request, which takes longer than a test may on GitHub's
+      # runners, and reloads the pages when it finds a new dependency.
       - name: E2E build of the frontend
         run: SANDBOX_E2E_BUILD=true bunx nuxi build sandbox/frontend
 

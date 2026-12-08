@@ -3,6 +3,10 @@
     <h2 class="title">A seeded composition</h2>
     <ParagraphImage key="picture" class="picture" :image-style="{ ratio: '3/2' }" />
     <ParagraphLink key="more" />
+    <Tabs default="first">
+      <Tab value="first" label="First"><p>The first panel.</p></Tab>
+      <Tab value="second" label="Second"><p>The second panel.</p></Tab>
+    </Tabs>
   </section>
 </template>
 

@@ -71,6 +71,17 @@ describe('composition: seeded', async () => {
     await expect
       .poll(() => page.locator('[data-bkc-child="picture"] img').count())
       .toBe(1)
+    // Its tabs link their triggers and panels with ids from useId(), which
+    // must be the same on the server and in the browser. Vue reports ids that
+    // differ at hydration, and so does the E2E build (Nuxt's `debug.hydration`,
+    // sandbox/frontend/nuxt.config.ts).
+    const controls = await page
+      .locator('[data-bkc] [data-part="trigger"]')
+      .first()
+      .getAttribute('aria-controls')
+    expect(
+      await page.locator(`[id="${controls}"]`).getAttribute('data-part'),
+    ).toBe('panel')
     expect(messages).toEqual([])
     await page.close()
   })

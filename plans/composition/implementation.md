@@ -798,11 +798,13 @@ Phases 1 to 6 are done. Open, outside "Left for later":
 - **CI:** the key pair that ci.yml makes per run, the bakes that sign with it,
   and the composition E2E ran on GitHub. Green since 2026-12-06: the controls'
   test looked for the CSS as written, and a build minifies it.
-- **Optional:** a small `<Tabs>` in the seeded E2E fixture
-  (`test/e2e-drupal/content/compositions/seeded.composition`), so that the
-  seeded spec's hydration check catches `useId()` mismatches coming back. Only
-  locally: CI's production build doesn't report attribute mismatches (unless the
-  E2E build has Nuxt's `debug: { hydration: true }`).
+- **The `useId()` guard (done 2026-12-07):** a `<Tabs>` in the seeded E2E
+  fixture (`test/e2e-drupal/content/compositions/seeded.composition`), and
+  Nuxt's `debug: { hydration: true }` in the E2E build, without which a
+  production build doesn't compare attributes at hydration. With
+  nuxt-page-dependencies 1.2.0's component, the seeded spec fails on the dev
+  server and against the E2E build; it passed against a build without the flag,
+  and with the old fixture.
 - **The next feature:** the selection of hidden placed paragraphs (above):
   phase 8.
 
