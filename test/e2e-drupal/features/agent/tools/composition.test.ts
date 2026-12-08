@@ -1112,15 +1112,15 @@ describe('agent: compositions', async () => {
     }
 
     const panels = composition.locator('[data-part="panel"]')
+    const tabImage = composition.locator('[data-bkc-child="in-tab"]')
     expect(await panels.nth(1).getAttribute('data-state')).toBe('inactive')
-    const inTab = await selectElsewhere('in-tab')
+    expect(await tabImage.isVisible()).toBe(false)
+    await selectElsewhere('in-tab')
     await expect
       .poll(() => panels.nth(1).getAttribute('data-state'))
       .toBe('active')
-    // Shown, the editor has its box.
-    await expect
-      .poll(async () => (await blockViewportRect(page, inTab))?.height ?? 0)
-      .toBeGreaterThan(0)
+    // Its own box: the editor's has a minimum size, hidden or not.
+    await expect.poll(() => tabImage.isVisible()).toBe(true)
 
     const slides = composition.locator('[data-part="slide"]')
     await selectElsewhere('in-slide')
