@@ -38,6 +38,12 @@ export default defineBlokkliModule({
       '#blokkli/composition/components',
       resolve('./runtime/components'),
     )
+    // What a project's own components need to show a selected block while
+    // editing: onReveal(), onSelection() and the one-at-a-time widget.
+    helper.addAlias(
+      '#blokkli/composition/mechanics',
+      resolve('./runtime/mechanics'),
+    )
 
     const projectDir = path.resolve(
       helper.nuxt.options.rootDir,

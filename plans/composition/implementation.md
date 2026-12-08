@@ -944,8 +944,7 @@ Done on 2026-12-01:
   spec (each case selected as the structure panel does, the box measured).
 - **Overlays while editing:** phase 8b.
 - **Not in it:** pointing (stacked blocks, a pager for Steps while editing), the
-  project's own mechanics (`onReveal` isn't exported), Range's `--value`
-  visuals.
+  project's own mechanics (phase 8j), Range's `--value` visuals.
 
 ### 8b. Overlays while editing
 
@@ -1217,6 +1216,30 @@ Compare block's box was timing.
   row). The helper's other callers (`drop-languages`,
   `droppable-field-edit/add`) pass. On "800 Jahre", the copy during such a drag
   is the stand-in alone.
+
+### 8j. A project's own mechanics
+
+Done on 2026-12-08. A component of the project's
+(`<rootDir>/blokkli/composition/components/<Tag>/`) can show a block that its
+hidden part holds while editing, as blökkli's do.
+
+- **The alias** `#blokkli/composition/mechanics` (`runtime/mechanics/index.ts`):
+  `onSelection()`, `onReveal()`, `holderIndex()` and `useOneAtATime()` (the user
+  chose a barrel over an alias for `reveal.ts` alone). It leads to the same
+  module as blökkli's components: a second copy of `reveal.ts` has its own
+  injection key, and its handlers never run.
+- **The sandbox's `<Flip>`**
+  (`sandbox/frontend/blokkli/composition/components/Flip`): a card with two
+  faces and a button that turns it; `onReveal()` turns it to the face that holds
+  the selected block. Its `guide.md` goes into the agent's guide (the user chose
+  it over a typecheck alone, so that the path is E2E tested).
+- **Tests:** `features/composition/own-component` with the fixture
+  `nodes/flip-composition.yml` (a link on the back): the button on the page, and
+  the card turned to the back by a selection while editing. Red with the barrel
+  pointing at a copy of `reveal.ts`. The editor's block rects have a minimum of
+  24 px (`MIN_RECT_SIZE`), so the spec checks the link's own box; the
+  composition tools spec's reveal test still checks the editor's rect (`> 0`),
+  which a hidden block passes too.
 
 ### Still open (2026-12-06)
 

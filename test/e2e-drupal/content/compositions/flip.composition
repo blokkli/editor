@@ -1,0 +1,19 @@
+<template>
+  <section class="cards">
+    <Flip class="card" label="Turn over">
+      <template #front><p>The front of the card.</p></template>
+      <template #back><ParagraphLink key="behind" /></template>
+    </Flip>
+  </section>
+</template>
+
+<style>
+.cards {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.card {
+  padding: var(--space-sm);
+}
+</style>
