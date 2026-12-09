@@ -1320,8 +1320,18 @@ stayed stale until the options were stored.
   both at 0). The spec now compares the stored change with the elements' for the
   text's height and place and the fragment's place, and copies the rects it
   starts from: the editor updates them in place.
-- **Next:** the option form's `option:finish-change` for mouse users, a bug of
-  its own.
+- **The end of an option change for a mouse** (2026-12-09): the actions toolbar
+  ended it 500 ms after the mouse left, by setting the flags, without
+  `option:finish-change`. `ui.stopChangingOptions()` now ends it for both (the
+  toolbar for a mouse, the form's touch timer) and emits the event; the drag
+  style cache resets on it (`providers/theme.ts`), instead of the form
+  invalidating its blocks' styles and measuring them itself (the dom provider
+  measures on the event). E2E: `features/options/finish-change` (red without it,
+  no event).
+- **Found, not done:** the directive provider's rects (editable and droppable
+  fields in blocks) follow neither block resizes nor the page's: only a state
+  reload, a window resize, `option:finish-change` and `ui:update-rects` measure
+  them again, besides its IntersectionObserver.
 
 ### Still open (2026-12-06)
 

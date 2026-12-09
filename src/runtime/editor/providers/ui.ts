@@ -526,6 +526,13 @@ export type UiProvider = {
   isChangingOptions: Ref<boolean>
 
   /**
+   * End a change of options, if one is going on: the canvas renderers show
+   * again, and `option:finish-change` tells the editor to measure what the
+   * options moved.
+   */
+  stopChangingOptions: () => void
+
+  /**
    * Register a handler that persists pending, not-yet-saved changes.
    *
    * Some features buffer changes locally while the user is interacting (e.g.
@@ -633,6 +640,14 @@ export default function (
   const isApproving = ref(false)
   const actionsToolbarLocked = ref(false)
   const isChangingOptions = ref(false)
+
+  function stopChangingOptions() {
+    if (!isChangingOptions.value) {
+      return
+    }
+    isChangingOptions.value = false
+    eventBus.emit('option:finish-change')
+  }
 
   const flushHandlers = new Set<() => Promise<unknown>>()
 
@@ -1158,6 +1173,7 @@ export default function (
     setIsApproving,
     actionsToolbarLocked,
     isChangingOptions,
+    stopChangingOptions,
     activeHighlightId,
     itemActionsOpen,
     copyTextToClipboard,
