@@ -1161,8 +1161,27 @@ popover doesn't.
 - **Not chosen:** the composition growing to hold it, as for the dialog (the
   blocks below move while it's open, and one that fits above opens below);
   leaving it.
-- **Not checked:** Firefox and Safari; a composition at the very end of the
-  page, whose popover may reach past what the editor scrolls to.
+- **The engines** (checked 2026-12-09 on "800 Jahre", "Festpass", in
+  Playwright's Chromium 159, Firefox 159 and WebKit 26.4): with room below, it
+  opens below; without room, it stays below its trigger and reaches past the
+  composition; with room above only, it flips above. In all three, its edge is
+  the trigger's edge. One difference: an open popover that grows until it fits
+  nowhere stays on the side where it last fit in Chromium and WebKit (above),
+  and goes back below in Firefox. Both leave the trigger free.
+- **Not covered, on purpose** (the user, 2026-12-09: "really an edge case"):
+  what reaches past the end of the page is cut there while editing, and the
+  editor doesn't scroll to it. The artboard's `contain: paint`
+  (`features/artboard/Renderer.vue`) clips at the page's end. It takes a
+  composition shorter than its popover, last on the page, with less room after
+  it than the popover reaches past it: on "800 Jahre", "Praktisch" is last, and
+  the footer leaves 406 px (the popover draws over it). On the page, the popover
+  is in the top layer, and nothing is cut. The fix, if a page needs it: while an
+  open popover reaches past the end, the editor adds that much space after the
+  page (the popover reports its box as the dialog does, a small API of the ui
+  provider adds the space), as a browser makes a page scroll as far as what's
+  positioned past its end. Not chosen: dropping `paint` from the artboard's
+  containment (the whole editor; what's wider than the page would draw over the
+  editor's grey area).
 - **Tests:** E2E in the composition tools spec: a line of text with a 16rem
   popover; the popover's top is the trigger's bottom and it reaches past the
   composition (red without the declaration: 28.5 px above).
