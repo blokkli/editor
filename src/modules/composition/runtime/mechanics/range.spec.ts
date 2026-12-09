@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { fraction, snap, startValue } from './range'
+import { fraction, snap, startValue, visualValue } from './range'
 
 describe('snap', () => {
   it('rounds to a step from min, a tie upwards', () => {
@@ -41,5 +41,22 @@ describe('fraction', () => {
   it('is 0 on a scale without range', () => {
     expect(fraction(5, 5, 5)).toBe(0)
     expect(fraction(5, 10, 0)).toBe(0)
+  })
+})
+
+describe('visualValue', () => {
+  it('reads a place from 0 to 1, on the scale', () => {
+    expect(visualValue('0.5714', 1850, 2025, 25)).toBe(1950)
+    expect(visualValue(' 0', 1850, 2025, 25)).toBe(1850)
+    expect(visualValue('1', 0, 100, 1)).toBe(100)
+    expect(visualValue('.25', 0, 100, 1)).toBe(25)
+  })
+
+  it('is null for no value, another value, or one outside 0 to 1', () => {
+    expect(visualValue('', 0, 100, 1)).toBeNull()
+    expect(visualValue('1.5', 0, 100, 1)).toBeNull()
+    expect(visualValue('-0.5', 0, 100, 1)).toBeNull()
+    expect(visualValue('50%', 0, 100, 1)).toBeNull()
+    expect(visualValue('calc(1 / 3)', 0, 100, 1)).toBeNull()
   })
 })

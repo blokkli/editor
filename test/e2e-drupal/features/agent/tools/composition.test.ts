@@ -1062,7 +1062,7 @@ describe('agent: compositions', async () => {
     expect(await done.locator('[data-part="days"]').count()).toBe(0)
   })
 
-  test('shows a hidden placed paragraph selected elsewhere: its tab, slide, dialog, step or covered side', async () => {
+  test('shows a hidden placed paragraph selected elsewhere: its tab, slide, dialog, step, covered side or value', async () => {
     const image = (key: string) =>
       `<ParagraphImage key="${key}" media="${mediaId}" />`
     const result = await runAgentTool(page, 'create_composition', {
@@ -1088,7 +1088,14 @@ describe('agent: compositions', async () => {
     <template #before>${image('then')}</template>
     <template #after>${image('now')}</template>
   </Compare>
-</section>`,
+  <Range class="eras" label="Jahr" min="1850" max="2025" step="25" value="1850">
+    <div class="era" style="--v: 0">${image('era-1850')}</div>
+    <div class="era" style="--v: 0.5714">${image('era-1950')}</div>
+  </Range>
+</section>
+<style>
+.era { opacity: calc(1 - min(1, max(var(--value) - var(--v), var(--v) - var(--value)) * 4)); }
+</style>`,
     })
     expect(result).toMatchObject({ success: true })
 
@@ -1174,6 +1181,27 @@ describe('agent: compositions', async () => {
     await selectElsewhere('now')
     await nextFrames(page)
     expect(await value()).toBe('0.5')
+
+    // A picture faded out at the slider's start: the value its --v names.
+    const eras = composition.locator("[class^='eras-']")
+    const later = composition.locator("[class^='era-']").nth(1)
+    const opacity = () =>
+      later.evaluate((el) => Number(getComputedStyle(el).opacity))
+    expect(await opacity()).toBe(0)
+    await selectElsewhere('era-1950')
+    await expect
+      .poll(() =>
+        eras.evaluate((el) =>
+          (el as HTMLElement).style.getPropertyValue('--value'),
+        ),
+      )
+      .toBe('0.5714')
+    expect(
+      await eras
+        .locator('[data-part="input"]')
+        .evaluate((el) => (el as HTMLInputElement).value),
+    ).toBe('1950')
+    expect(await opacity()).toBe(1)
 
     // The tab stays when the selection moves on, and its trigger still
     // switches it: only a new selection shows a block.

@@ -50,3 +50,21 @@ export function fraction(value: number, min: number, max: number): number {
   const f = (value - min) / (max - min)
   return Math.round(Math.min(Math.max(f, 0), 1) * 10000) / 10000
 }
+
+/**
+ * The value content belongs to, from its inherited `--v` (the guide's way to
+ * tie content to a value): its place from 0 to 1, as `--value`, on the
+ * slider's scale. Null for anything else, content of no value.
+ */
+export function visualValue(
+  value: string,
+  min: number,
+  max: number,
+  step: number,
+): number | null {
+  const trimmed = value.trim()
+  if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(trimmed)) return null
+  const f = Number(trimmed)
+  if (f > 1) return null
+  return snap(min + f * (max - min), min, max, step)
+}

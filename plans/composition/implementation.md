@@ -1399,6 +1399,42 @@ stale rectangles as a reason, now dropped.
   transition (the text and its field follow) and the field scrolled (the call to
   action and the fragment follow); both red without it, at 0.
 
+### 8p. Range's value
+
+Done on 2026-12-09 (8a, "Not in it"). While editing, a `<Range>` stays at its
+start, and content shown only at another value (the guide's picture of each era,
+faded in by its distance to the value) was out of sight when selected elsewhere,
+and out of reach for the pointer. No composition in the sandbox or the fixtures
+had one (the E2E specs write theirs).
+
+- **Decided** (the user chose it over the other three): as Steps' `--i`. The
+  guide gives each element its place as `--v`, from 0 to 1 like `--value`, and a
+  block selected elsewhere moves the slider to its inherited `--v`
+  (`visualValue()` in `mechanics/range.ts`, snapped to the scale). Content
+  without one stays where it is.
+- **Not chosen:** trying the values until the block shows (a guess at "visible",
+  and a transition on opacity reads the old value right after the change); the
+  slider working while editing, set by a click at its position (a click with
+  coordinates for every clickable, no drag, and no help for a selection
+  elsewhere; it may come later if pointing at each value matters); only the
+  guide, the values side by side in `@editing`.
+- **Still:** pointing reaches what the current value shows; the structure panel
+  reaches the rest.
+- **The example** (the user chose a seeded one over one made in the editor):
+  "Wie Blockingen gewachsen ist" on "800 Jahre" (`jubilee-growth`, after the
+  chronicle), a slider from 1930 to 2025 in steps of 5, four eras with a picture
+  each (the old town lane, Seefeld school, the administrative centre, a
+  residential street) and a note with the population (about 15 000 today, as the
+  administration's page says), the years under the slider at their places. The
+  page now has every mechanic. Checked after the bake: on the page a click on
+  the slider goes to 1990 and End to 2025; in the editor, the 1990 picture
+  selected elsewhere moves it to 1990 and shows that picture alone, the 1965 one
+  to 1965.
+- **Tests:** unit (`visualValue`); E2E in the composition tools spec, the case
+  of the hidden placed paragraphs: a picture at 0.5714, faded out at the start,
+  selected elsewhere moves the slider to 1950 and shows it (red without:
+  `--value` stayed 0).
+
 ### Still open (2026-12-06)
 
 Nothing from the user's review of "800 Jahre Blockingen".

@@ -20,11 +20,17 @@
 
 <script setup lang="ts">
 import { onMounted, useTemplateRef } from '#imports'
-import { fraction, scaleOf, startValue } from '../../../../mechanics/range'
+import {
+  fraction,
+  scaleOf,
+  startValue,
+  visualValue,
+} from '../../../../mechanics/range'
+import { onReveal } from '../../../../mechanics/reveal'
 
 // A native slider: its value, from min to max, as --value from 0 to 1 on the
-// root, for the content. While editing it shows its start: the canvas takes
-// the pointer.
+// root, for the content. While editing it shows its start, and the value of a
+// block selected elsewhere: the canvas takes the pointer.
 
 const props = defineProps<{
   label: string
@@ -46,15 +52,34 @@ const state = {
   value: startValue(props.min, props.max, scale.step, props.value),
 }
 
+function show(value: number) {
+  state.value = value
+  root.value?.style.setProperty(
+    '--value',
+    String(fraction(value, props.min, props.max)),
+  )
+}
+
 function sync() {
   const el = input.value
   if (!el || !Number.isFinite(el.valueAsNumber)) return
-  state.value = el.valueAsNumber
-  root.value?.style.setProperty(
-    '--value',
-    String(fraction(state.value, props.min, props.max)),
-  )
+  show(el.valueAsNumber)
 }
+
+// While editing, the value of a block selected elsewhere: the one its
+// content's `--v` names.
+onReveal((element) => {
+  if (!root.value?.contains(element)) return
+  const value = visualValue(
+    getComputedStyle(element).getPropertyValue('--v'),
+    props.min,
+    props.max,
+    scale.step,
+  )
+  if (value === null) return
+  if (input.value) input.value.value = String(value)
+  show(value)
+})
 
 onMounted(sync)
 </script>
