@@ -5,6 +5,7 @@ import {
   shallowReactive,
   type ComputedRef,
   onMounted,
+  onBeforeUnmount,
 } from '#imports'
 import type { EntityContext } from '#blokkli/types'
 import { falsy, onlyUnique } from '#blokkli/helpers'
@@ -627,10 +628,33 @@ export default function (
     if (resized) {
       // Once per frame, after the layout: measuring doesn't make the browser
       // lay out the page again.
-      updateVisibleRects()
-      eventBus.emit('block:resize')
+      measureMovedBlocks()
     }
   })
+
+  /** Measures the blocks again, after they may have moved. */
+  function measureMovedBlocks() {
+    updateVisibleRects()
+    eventBus.emit('block:resize')
+  }
+
+  let moveFrame: number | null = null
+
+  // What moves blocks without changing a size: a box in the page that scrolls
+  // (a carousel's track), a transition or an animation (of a transform). At
+  // most once per frame, however many there were; a transition counts once it
+  // has ended.
+  function onMove() {
+    if (moveFrame !== null) {
+      return
+    }
+    moveFrame = window.requestAnimationFrame(() => {
+      moveFrame = null
+      measureMovedBlocks()
+    })
+  }
+
+  const MOVE_EVENTS = ['scroll', 'transitionend', 'animationend'] as const
 
   function intersectionCallback(entries: IntersectionObserverEntry[]) {
     const scale = ui.artboardScale.value
@@ -1457,7 +1481,20 @@ export default function (
   onMounted(() => {
     artboard = ui.artboardElement()
     resizeObserver.observe(artboard, { box: 'border-box' })
+    // A scroll doesn't bubble: in the capture phase, of any box in the page.
+    for (const name of MOVE_EVENTS) {
+      artboard.addEventListener(name, onMove, { capture: true, passive: true })
+    }
     doInitTimeout()
+  })
+
+  onBeforeUnmount(() => {
+    for (const name of MOVE_EVENTS) {
+      artboard?.removeEventListener(name, onMove, { capture: true })
+    }
+    if (moveFrame !== null) {
+      window.cancelAnimationFrame(moveFrame)
+    }
   })
 
   return {

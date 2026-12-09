@@ -575,9 +575,9 @@ export default function (
   onBlokkliEvent('ui:resized', handleRefresh)
   onBlokkliEvent('option:finish-change', handleRefresh)
   onBlokkliEvent('ui:update-rects', handleRefresh)
-  // The dom provider measured the blocks again: one resized, or the page did.
-  // The fields in them move with them, and on screen the IntersectionObserver
-  // doesn't report it. Once per frame, after the layout.
+  // The dom provider measured the blocks again, after they may have moved. The
+  // fields in them move with them, and on screen the IntersectionObserver
+  // doesn't report it. Once per frame at most.
   onBlokkliEvent('block:resize', updateRects)
 
   onMounted(() => {

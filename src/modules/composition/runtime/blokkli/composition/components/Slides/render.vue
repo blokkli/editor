@@ -85,8 +85,7 @@ import { holderIndex, onReveal } from '../../../../mechanics/reveal'
 // A carousel. On the page, a scroll-snap track: the scroll sets the index,
 // and previous, next and the dots only scroll it. While editing, a pager: the
 // track doesn't scroll, the inactive slides are hidden, the buttons set the
-// index. The editor follows no nested scrolling, so blocks in a scrolled
-// track would get stale rectangles.
+// index.
 
 const props = withDefaults(
   defineProps<{

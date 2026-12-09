@@ -1348,10 +1348,37 @@ and its rect stayed (0 px).
   user chose it over a ResizeObserver per field, and over measuring where the
   rects are read, which the hover renderer would do every frame).
 - **Not covered:** the same as blocks: a field that moves while its block and
-  the page keep their size.
+  the page keep their size. Partly done in 8o.
 - **Tests:** E2E in `features/selection/block-rects`: the text's child now goes
   before its content, and the text field's stored place follows, for the child
   and for the margin (both red without it, at 0).
+
+### 8o. Moves without a resize
+
+Done on 2026-12-09. No observer sees a block that moves while no size changes.
+Measured on the front page: a transition of the text's `transform` by 120 px,
+and the call to action in the field made a box of 600 px and scrolled by 100 px;
+both stayed where they had been (0 px against 120 and -100). Both happen on real
+sites: a carousel's scroll-snap track, or one that moves its track with a
+transform (Swiper, Embla). Slides pages while editing; its comment named the
+stale rectangles as a reason, now dropped.
+
+- **The dom provider listens on the artboard** (capture, passive) for `scroll`,
+  `transitionend` and `animationend`, and measures the blocks again at the next
+  frame, once however many came, as after a resize (and with it, through
+  `block:resize`, the directive provider's fields). Every transition counts: a
+  list of the properties that move things would miss some (a width, a padding,
+  `flex-basis`). The user asked whether it was a proper fix: it completes the
+  provider's measuring on the causes, with no timer; a pick by the browser's hit
+  test (`elementsFromPoint()` first, the rectangles for empty blocks) would
+  remove the dependence on the causes, a larger change, only if moves by script
+  turn up.
+- **Not covered:** a move by script without a transition
+  (`requestAnimationFrame`, GSAP), and the places during a transition (right
+  once it has ended).
+- **Tests:** E2E in `features/selection/block-rects`: the text moved by a
+  transition (the text and its field follow) and the field scrolled (the call to
+  action and the fragment follow); both red without it, at 0.
 
 ### Still open (2026-12-06)
 

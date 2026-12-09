@@ -24,6 +24,7 @@ import { editorPath, openEditor, withApp } from '../../support/session'
 
 const HOME_EDITOR_PATH = editorPath('/en', 'home')
 const TEXT = seedUuid('paragraph', 'home-text')
+const CALL_TO_ACTION = seedUuid('paragraph', 'home-call-to-action')
 const FRAGMENT = seedUuid('paragraph', 'home-fragment')
 
 /** How far the text, its field and the fragment changed. */
@@ -35,22 +36,16 @@ interface Changed {
 }
 
 /** The same change in the editor's rectangles and in the elements. */
-function both(changed: Changed) {
+function both<T>(changed: T) {
   return { stored: changed, actual: changed }
 }
 
 /**
- * Adds 120 px to the text, by a child before its content, by its padding or by
- * a margin above it, and returns how far the editor's rectangles and the
- * elements changed two frames later: the text's height and position, the
- * position of its field (`field_text`), and the position of the fragment at
- * the end. Both move at their own size, the field on screen and the fragment
- * below the area the IntersectionObserver watches, before and after: only a
- * resize can tell the editor, the text's or, for the margin, the page's.
+ * Waits for the editor's own full measurings to be over: every block 500 ms
+ * after the first render and 300 ms after each state reload. Neither may fall
+ * into the frames a test measures in.
  */
-async function changeText(page: Page, by: 'child' | 'padding' | 'margin') {
-  // The editor measures every block 500 ms after the first render and 300 ms
-  // after each state reload: neither may fall into the two frames.
+async function waitForQuiet(page: Page) {
   await expect
     .poll(() => withApp(page, (app) => app.dom.isReady.value))
     .toBe(true)
@@ -69,6 +64,24 @@ async function changeText(page: Page, by: 'child' | 'padding' | 'margin') {
         }, 50)
       }),
   )
+}
+
+/**
+ * Changes the text by 120 px: grows it by a child before its content or by its
+ * padding, or moves it by a margin above it or by a transition of its
+ * transform. Returns how far the editor's rectangles and the elements changed
+ * two frames later (after the transition): the text's height and position, the
+ * position of its field (`field_text`), and the position of the fragment at
+ * the end. The field and the fragment move at their own size, the field on
+ * screen and the fragment below the area the IntersectionObserver watches,
+ * before and after: only the editor's other observers and listeners can tell
+ * it.
+ */
+async function changeText(
+  page: Page,
+  by: 'child' | 'padding' | 'margin' | 'transform',
+) {
+  await waitForQuiet(page)
   return page.evaluate(
     async ({ text, fragment, by }) => {
       const app = window.__BLOKKLI__!.app!
@@ -99,8 +112,17 @@ async function changeText(page: Page, by: 'child' | 'padding' | 'margin') {
         textElement.prepend(child)
       } else if (by === 'padding') {
         textElement.style.paddingBottom = '120px'
-      } else {
+      } else if (by === 'margin') {
         textElement.style.marginTop = '120px'
+      } else {
+        const ended = new Promise((resolve) =>
+          textElement.addEventListener('transitionend', resolve, {
+            once: true,
+          }),
+        )
+        textElement.style.transition = 'transform 100ms'
+        textElement.style.transform = 'translateY(120px)'
+        await ended
       }
       await frame()
       await frame()
@@ -129,9 +151,67 @@ async function changeText(page: Page, by: 'child' | 'padding' | 'margin') {
       child.remove()
       textElement.style.paddingBottom = ''
       textElement.style.marginTop = ''
+      textElement.style.transition = ''
+      textElement.style.transform = ''
       return result
     },
     { text: TEXT, fragment: FRAGMENT, by },
+  )
+}
+
+/**
+ * Makes the page's field a box of 600 px that scrolls, as a carousel's track
+ * does, scrolls it by 100 px, and returns how far the call to action and the
+ * fragment moved two frames later, by the editor's rectangles and by the
+ * elements. Nothing changes its size, and the IntersectionObserver reports
+ * neither: the call to action stays in the box's view, the fragment out of
+ * it.
+ */
+async function scrollField(page: Page) {
+  await waitForQuiet(page)
+  return page.evaluate(
+    async ({ text, callToAction, fragment }) => {
+      const app = window.__BLOKKLI__!.app!
+      const frame = () =>
+        new Promise((resolve) => requestAnimationFrame(resolve))
+      const box = app.dom.registeredBlocks.value[text]!.parentElement!
+      const callToActionElement = app.dom.registeredBlocks.value[callToAction]!
+      const fragmentElement = app.dom.registeredBlocks.value[fragment]!
+      box.style.height = '600px'
+      box.style.overflow = 'hidden'
+      // The page got shorter: the editor measures again first.
+      await frame()
+      await frame()
+      const before = {
+        callToAction: app.dom.getBlockRect(callToAction, true)!.y,
+        fragment: app.dom.getBlockRect(fragment, true)!.y,
+      }
+      box.scrollTop = 100
+      await frame()
+      await frame()
+      const moved = (
+        callToActionRect: { y: number },
+        fragmentRect: { y: number },
+      ) => ({
+        callToActionY: Math.round(callToActionRect.y - before.callToAction),
+        fragmentY: Math.round(fragmentRect.y - before.fragment),
+      })
+      const result = {
+        stored: moved(
+          app.dom.getBlockRect(callToAction)!,
+          app.dom.getBlockRect(fragment)!,
+        ),
+        actual: moved(
+          app.ui.getAbsoluteElementRect(callToActionElement),
+          app.ui.getAbsoluteElementRect(fragmentElement),
+        ),
+      }
+      box.scrollTop = 0
+      box.style.height = ''
+      box.style.overflow = ''
+      return result
+    },
+    { text: TEXT, callToAction: CALL_TO_ACTION, fragment: FRAGMENT },
   )
 }
 
@@ -187,6 +267,19 @@ describe('Block rectangles', async () => {
     // As if a spacing option changed: the block's own box stays as it is.
     expect(await changeText(page, 'margin')).toEqual(
       both({ textHeight: 0, textY: 120, fieldY: 120, fragmentY: 120 }),
+    )
+  })
+
+  test('a block that a transition moves keeps up its rectangle, and so does its field', async () => {
+    // As a carousel moves its track: nothing changes its size.
+    expect(await changeText(page, 'transform')).toEqual(
+      both({ textHeight: 0, textY: 120, fieldY: 120, fragmentY: 0 }),
+    )
+  })
+
+  test('blocks in a box that scrolls keep up their rectangles', async () => {
+    expect(await scrollField(page)).toEqual(
+      both({ callToActionY: -100, fragmentY: -100 }),
     )
   })
 })

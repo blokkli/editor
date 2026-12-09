@@ -341,9 +341,10 @@ export interface EventbusEvents {
   'ui:resized': undefined
 
   /**
-   * Emitted after the blocks were measured again because a block or the page
-   * changed its size: what the canvas draws around them and the fields in them
-   * may have moved.
+   * Emitted after the blocks were measured again because they may have moved:
+   * a block or the page changed its size, a box in the page scrolled, a
+   * transition or an animation ended. What the canvas draws around them and
+   * the fields in them may have moved too.
    */
   'block:resize': undefined
   'ui:update-rects': undefined
