@@ -1,8 +1,7 @@
 # The jubilee "800 Jahre Blockingen", 27 to 29 August 2027: a page of
-# compositions, one per section, with every mechanic but Range. Their sources
-# are in compositions/jubilee-*.composition; the bake signs them, and their
-# images and links are the paragraphs here, by the key of their tag
-# (bkCompositionKey).
+# compositions, one per section, with every mechanic. Their sources are in
+# compositions/jubilee-*.composition; the bake signs them, and their images and
+# links are the paragraphs here, by the key of their tag (bkCompositionKey).
 #
 # German only: a composition's texts are in its source, the same in every
 # language. The header is off, so the hero has the h1. Once 27 August 2027 has
@@ -92,6 +91,27 @@ field_paragraphs:
         key: jubilee-chronicle-2027
         options: { bkCompositionKey: year-2027 }
         field_media: { media: village-square }
+
+  - type: composition
+    key: jubilee-growth
+    composition: jubilee-growth
+    field_paragraphs:
+      - type: image
+        key: jubilee-growth-1930
+        options: { bkCompositionKey: year-1930 }
+        field_media: { media: old-town-lane-1930 }
+      - type: image
+        key: jubilee-growth-1965
+        options: { bkCompositionKey: year-1965 }
+        field_media: { media: seefeld-school }
+      - type: image
+        key: jubilee-growth-1990
+        options: { bkCompositionKey: year-1990 }
+        field_media: { media: administrative-centre }
+      - type: image
+        key: jubilee-growth-2025
+        options: { bkCompositionKey: year-2025 }
+        field_media: { media: residential-street }
 
   - type: composition
     key: jubilee-join

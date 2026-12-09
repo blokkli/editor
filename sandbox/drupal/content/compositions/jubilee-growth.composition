@@ -1,0 +1,187 @@
+<script setup>
+const picture = { width: { base: '100%', md: '60%' }, ratio: '4/3' }
+</script>
+
+<template>
+  <section class="growth">
+    <div class="copy">
+      <h2 class="title">Wie Blockingen gewachsen ist</h2>
+      <p class="text">
+        Ziehen Sie den Regler durch die Jahrzehnte: von der Altstadtgasse bis zu
+        den neuen Quartieren am Hang.
+      </p>
+    </div>
+
+    <Range class="range" label="Jahr" min="1930" max="2025" step="5" value="1930">
+      <div class="stage">
+        <div class="pics">
+          <div class="era" style="--v: 0">
+            <ParagraphImage key="year-1930" class="pic" :image-style="picture" />
+          </div>
+          <div class="era" style="--v: 0.3684">
+            <ParagraphImage key="year-1965" class="pic" :image-style="picture" />
+          </div>
+          <div class="era" style="--v: 0.6316">
+            <ParagraphImage key="year-1990" class="pic" :image-style="picture" />
+          </div>
+          <div class="era" style="--v: 1">
+            <ParagraphImage key="year-2025" class="pic" :image-style="picture" />
+          </div>
+        </div>
+
+        <div class="notes">
+          <div class="note" style="--v: 0">
+            <p class="year">1930</p>
+            <p class="people">Rund 6000 Einwohnerinnen und Einwohner</p>
+            <p>
+              Das Dorf ist die Altstadt: Gassen zwischen Kirche und See, vor den
+              Läden parkieren die ersten Autos.
+            </p>
+          </div>
+          <div class="note" style="--v: 0.3684">
+            <p class="year">1965</p>
+            <p class="people">Rund 9000 Einwohnerinnen und Einwohner</p>
+            <p>
+              Für die vielen Kinder baut die Gemeinde das Schulhaus Seefeld, mit
+              Klassen für beide Sprachen.
+            </p>
+          </div>
+          <div class="note" style="--v: 0.6316">
+            <p class="year">1990</p>
+            <p class="people">Rund 12 000 Einwohnerinnen und Einwohner</p>
+            <p>
+              Das Rathaus wird zu klein: Die Verwaltung zieht ins neue
+              Verwaltungszentrum beim Bahnhof.
+            </p>
+          </div>
+          <div class="note" style="--v: 1">
+            <p class="year">2025</p>
+            <p class="people">Rund 15 000 Einwohnerinnen und Einwohner</p>
+            <p>
+              Am Hang entstehen neue Wohnstrassen mit Gärten, und das Schulhaus
+              Seefeld bekommt zwei Klassenzimmer mehr.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="ticks" aria-hidden="true">
+        <span class="tick" style="--v: 0">1930</span>
+        <span class="tick" style="--v: 0.3684">1965</span>
+        <span class="tick" style="--v: 0.6316">1990</span>
+        <span class="tick" style="--v: 1">2025</span>
+      </div>
+    </Range>
+  </section>
+</template>
+
+<style>
+.growth {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.copy {
+  display: grid;
+  gap: var(--space-sm);
+  max-width: 48rem;
+}
+
+.title {
+  font-family: var(--font-serif);
+  font-size: var(--text-h2);
+  line-height: var(--text-h2--line-height);
+  font-weight: var(--text-h2--font-weight);
+}
+
+.range {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.stage {
+  display: grid;
+  gap: var(--space-md);
+  margin-bottom: var(--space-sm);
+}
+
+.pics {
+  display: grid;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+}
+
+.era,
+.note {
+  grid-area: 1 / 1;
+  transition: opacity 0.3s;
+}
+
+.era {
+  min-height: 0;
+  opacity: calc(
+    1 - min(1, max(var(--value) - var(--v), var(--v) - var(--value)) * 4)
+  );
+}
+
+.pic {
+  height: 100%;
+}
+
+.notes {
+  display: grid;
+  align-content: start;
+}
+
+.note {
+  display: grid;
+  align-content: start;
+  gap: var(--space-xs);
+  opacity: calc(
+    1 - min(1, max(var(--value) - var(--v), var(--v) - var(--value)) * 5)
+  );
+}
+
+.year {
+  color: var(--color-primary);
+  font-family: var(--font-serif);
+  font-size: var(--text-h1);
+  line-height: 1;
+  font-weight: var(--text-h1--font-weight);
+}
+
+.people {
+  font-size: var(--text-h3);
+  line-height: var(--text-h3--line-height);
+  font-weight: var(--text-h3--font-weight);
+}
+
+.range [data-part='input'] {
+  width: 100%;
+  accent-color: var(--color-primary);
+}
+
+/* The years under the slider, each at its place, inside at both ends. */
+.ticks {
+  order: 1;
+  position: relative;
+  height: calc(var(--text-small) * var(--text-small--line-height));
+}
+
+.tick {
+  position: absolute;
+  left: calc(var(--v) * 100%);
+  translate: calc(var(--v) * -100%);
+  color: var(--color-muted);
+  font-size: var(--text-small);
+  line-height: var(--text-small--line-height);
+}
+
+@container (min-width: 48rem) {
+  .stage {
+    grid-template-columns: 3fr 2fr;
+    align-items: center;
+    gap: var(--space-lg);
+  }
+}
+</style>
