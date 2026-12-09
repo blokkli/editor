@@ -24,20 +24,27 @@ const HOME_EDITOR_PATH = editorPath('/en', 'home')
 const TEXT = seedUuid('paragraph', 'home-text')
 const FRAGMENT = seedUuid('paragraph', 'home-fragment')
 
-/** The text grown by 120 px, and the fragment moved down as far. */
-const GROWN = {
-  height: { stored: 120, actual: 120 },
-  moved: { stored: 120, actual: 120 },
+/** How far the text and the fragment changed. */
+interface Changed {
+  textHeight: number
+  textY: number
+  fragmentY: number
+}
+
+/** The same change in the editor's rectangles and in the elements. */
+function both(changed: Changed) {
+  return { stored: changed, actual: changed }
 }
 
 /**
- * Grows the text by 120 px, by a child or by its padding, and returns how far
- * the editor's rectangles and the elements changed two frames later: the
- * text's height, and where the fragment at the end is. The fragment moves at
- * its own size, and only the text's resize tells the editor: the fragment is
- * below the area the IntersectionObserver watches, before and after.
+ * Adds 120 px to the text, by a child, by its padding or by a margin above it,
+ * and returns how far the editor's rectangles and the elements changed two
+ * frames later: the text's height and position, and the position of the
+ * fragment at the end. The fragment moves at its own size, below the area the
+ * IntersectionObserver watches, before and after: only a resize can tell the
+ * editor, the text's or, for the margin, the page's.
  */
-async function growText(page: Page, by: 'child' | 'padding') {
+async function changeText(page: Page, by: 'child' | 'padding' | 'margin') {
   // The editor measures every block 500 ms after the first render and 300 ms
   // after each state reload: neither may fall into the two frames.
   await expect
@@ -65,34 +72,44 @@ async function growText(page: Page, by: 'child' | 'padding') {
         new Promise((resolve) => requestAnimationFrame(resolve))
       const textElement = app.dom.registeredBlocks.value[text]!
       const fragmentElement = app.dom.registeredBlocks.value[fragment]!
-      const height = app.dom.getBlockRect(text, true)!.height
-      const y = app.dom.getBlockRect(fragment, true)!.y
+      // Copies: the editor updates its rectangles in place.
+      const before = {
+        text: { ...app.dom.getBlockRect(text, true)! },
+        fragment: { ...app.dom.getBlockRect(fragment, true)! },
+      }
       const child = document.createElement('div')
       if (by === 'child') {
         child.style.height = '120px'
         textElement.append(child)
-      } else {
+      } else if (by === 'padding') {
         textElement.style.paddingBottom = '120px'
+      } else {
+        textElement.style.marginTop = '120px'
       }
       await frame()
       await frame()
-      const changed = {
-        height: {
-          stored: Math.round(app.dom.getBlockRect(text)!.height - height),
-          actual: Math.round(
-            app.ui.getAbsoluteElementRect(textElement).height - height,
-          ),
-        },
-        moved: {
-          stored: Math.round(app.dom.getBlockRect(fragment)!.y - y),
-          actual: Math.round(
-            app.ui.getAbsoluteElementRect(fragmentElement).y - y,
-          ),
-        },
+      const changed = (
+        textRect: { height: number; y: number },
+        fragmentRect: { y: number },
+      ): Changed => ({
+        textHeight: Math.round(textRect.height - before.text.height),
+        textY: Math.round(textRect.y - before.text.y),
+        fragmentY: Math.round(fragmentRect.y - before.fragment.y),
+      })
+      const result = {
+        stored: changed(
+          app.dom.getBlockRect(text)!,
+          app.dom.getBlockRect(fragment)!,
+        ),
+        actual: changed(
+          app.ui.getAbsoluteElementRect(textElement),
+          app.ui.getAbsoluteElementRect(fragmentElement),
+        ),
       }
       child.remove()
       textElement.style.paddingBottom = ''
-      return changed
+      textElement.style.marginTop = ''
+      return result
     },
     { text: TEXT, fragment: FRAGMENT, by },
   )
@@ -135,10 +152,21 @@ describe('Block rectangles', async () => {
 
   test('a block that another one pushes down keeps up its rectangle', async () => {
     // As if content in the text loaded late.
-    expect(await growText(page, 'child')).toEqual(GROWN)
+    expect(await changeText(page, 'child')).toEqual(
+      both({ textHeight: 120, textY: 0, fragmentY: 120 }),
+    )
   })
 
   test('a block whose padding grows keeps up its rectangle, and so do the blocks after it', async () => {
-    expect(await growText(page, 'padding')).toEqual(GROWN)
+    expect(await changeText(page, 'padding')).toEqual(
+      both({ textHeight: 120, textY: 0, fragmentY: 120 }),
+    )
+  })
+
+  test('a block whose margin grows keeps up its rectangle, and so do the blocks after it', async () => {
+    // As if a spacing option changed: the block's own box stays as it is.
+    expect(await changeText(page, 'margin')).toEqual(
+      both({ textHeight: 0, textY: 120, fragmentY: 120 }),
+    )
   })
 })

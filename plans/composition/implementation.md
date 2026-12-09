@@ -1292,7 +1292,36 @@ had 0 px of the text's growth and of the fragment's move, against 120 px.
 - **Not covered:** a margin on a block in the host's own field changes no
   block's box: the blocks after it stay where they were (measured: 0 px against
   120 px, with either box). Observing the fields' elements too would cover a
-  margin between blocks, not one that collapses through the field's edge.
+  margin between blocks, not one that collapses through the field's edge. Done
+  in 8m.
+
+### 8m. A margin that grows
+
+Done on 2026-12-09. A block's margin changes no box that an observer watched:
+120 px of margin on the front page's text (its field is a flex container, so
+nothing collapses) left the editor's rects of the text (margin above) and of the
+fragment at the end where they were, while both moved 120 px. In practice a
+project's spacing option: while it changes, the editor only redraws
+(`option:update`); the full measuring of `option:finish-change` never comes with
+a mouse, only the touch timeout in `features/options/Form` emits it. The rects
+stayed stale until the options were stored.
+
+- **The dom provider's ResizeObserver also watches the artboard**
+  (`.bk-main-canvas`, border box, from the provider's mount), whose height
+  follows the page's, and measures every block again when it resizes (the user
+  chose it over observing the fields, which misses a margin that collapses
+  through a field's edge, and over measuring after `option:update`, which misses
+  everything but options). Also covers blocks inside other blocks.
+- **Not covered:** a move that leaves the page's size as it is: a side margin on
+  a block of a fixed width, one margin growing as another shrinks, a block in a
+  container of a fixed height.
+- **Tests:** E2E in `features/selection/block-rects`: a margin above the text,
+  and the stored places of the text and of the fragment follow (red without it,
+  both at 0). The spec now compares the stored change with the elements' for the
+  text's height and place and the fragment's place, and copies the rects it
+  starts from: the editor updates them in place.
+- **Next:** the option form's `option:finish-change` for mouse users, a bug of
+  its own.
 
 ### Still open (2026-12-06)
 

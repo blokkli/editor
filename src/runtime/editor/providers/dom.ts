@@ -561,6 +561,9 @@ export default function (
       .filter(falsy)
   })
 
+  /** The artboard, observed once the editor is mounted. */
+  let artboard: HTMLElement | null = null
+
   // Keeps the sizes of measured blocks up to date. Where a block is comes from
   // measuring it (getBlockRect(), the IntersectionObserver), and so does where
   // the others are after one changed its size: the blocks after it move, at
@@ -571,6 +574,13 @@ export default function (
     let resized = false
     for (const entry of entries) {
       if (!(entry.target instanceof HTMLElement)) {
+        continue
+      }
+
+      // Its height follows the page's. A block's margin that grows moves the
+      // block and the ones after it, and changes no box but the page's.
+      if (entry.target === artboard) {
+        resized = true
         continue
       }
 
@@ -1445,6 +1455,8 @@ export default function (
   }
 
   onMounted(() => {
+    artboard = ui.artboardElement()
+    resizeObserver.observe(artboard, { box: 'border-box' })
     doInitTimeout()
   })
 
