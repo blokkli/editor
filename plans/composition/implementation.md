@@ -1328,10 +1328,30 @@ stayed stale until the options were stored.
   invalidating its blocks' styles and measuring them itself (the dom provider
   measures on the event). E2E: `features/options/finish-change` (red without it,
   no event).
-- **Found, not done:** the directive provider's rects (editable and droppable
-  fields in blocks) follow neither block resizes nor the page's: only a state
-  reload, a window resize, `option:finish-change` and `ui:update-rects` measure
-  them again, besides its IntersectionObserver.
+- **Found:** the directive provider's rects (editable and droppable fields in
+  blocks) follow neither block resizes nor the page's. Done in 8n.
+
+### 8n. Fields that move with their blocks
+
+Done on 2026-12-09. The directive provider keeps a rect of every editable and
+droppable field near the screen: a click opens the field under the pointer
+(`AnimationCanvas`), the hover renderer outlines it. Its IntersectionObserver
+only reports a field that comes onto the screen or leaves it; otherwise only a
+state reload, a window resize, `option:finish-change` and `ui:update-rects`
+(which nothing emits) measured them. Measured on the front page: 120 px before
+the text's content, or as a margin above it, moved its `field_text` by 120 px,
+and its rect stayed (0 px).
+
+- **The directive provider measures again on `block:resize`**, which the dom
+  provider emits after it measured the blocks again (a block or the page
+  resized): `updateRects()`, all fields below 150, the visible ones above (the
+  user chose it over a ResizeObserver per field, and over measuring where the
+  rects are read, which the hover renderer would do every frame).
+- **Not covered:** the same as blocks: a field that moves while its block and
+  the page keep their size.
+- **Tests:** E2E in `features/selection/block-rects`: the text's child now goes
+  before its content, and the text field's stored place follows, for the child
+  and for the margin (both red without it, at 0).
 
 ### Still open (2026-12-06)
 
