@@ -157,15 +157,16 @@ The review's questions were decided with the user the same day.
   (`forEntityTypeAndBundle`: `fieldValue.ts`'s fallback, the agent's page
   structure, `get_content_fields`, the tools' helpers) adds the block's keys the
   same way.
-- **The bare field is hidden and refused.** `field_texts` itself is in no list,
-  and a write to it fails on both sides: the trait would write item 0, some
-  other key (`UpdateFieldValueTrait.php:303-320`).
+- **The bare field is hidden and refused as a text.** `field_texts` itself is in
+  no list of editable fields, and a write of it as one text fails on both sides:
+  the trait would write item 0, some other key. Whole-field writes (pastes, the
+  import, duplicates) still write it as a list.
 - **One helper splits the name,** used wherever a field name is a key: the
-  read-only set (`permissions.ts:174-177`, `canEditFieldValue`), the Drupal
-  adapter's `withReadOnly` (`adapter/index.ts:358-362`, splits on `.` only), the
-  lookups, and `addBehaviour` (`dragging-overlay/index.vue:309` cuts at the
-  first `:`). Without it, a read-only `field_texts` still lets
-  `field_texts:title` be edited in the editor (Drupal refuses the write).
+  read-only set (`canEditFieldValue`), the lookups, and `addBehaviour`. The
+  fields of texts come from `getTextsFieldConfig()` with the bare name, so the
+  Drupal adapter's `withReadOnly` marks them like any field. Without the helper,
+  a read-only `field_texts` would still let `field_texts:title` be edited in the
+  editor (Drupal refuses the write).
 
 ### Fragments: declared in the definition, used through handles
 
@@ -470,7 +471,7 @@ What keeps unsigned texts from becoming code, markup, URLs or CSS.
   (`ParagraphsBlokkliHelper.php:1212-1217`), and
   `CompositionMutationTrait::updateChild` skips such names (`:172`): if the
   writes learned `:` and the check didn't, every write would skip field access.
-  Both throw for unknown names.
+  Both throw for a name with a `:` that isn't a valid address.
 - **Keys are looked up safely:** a `Map` or a null-prototype object with
   `Object.hasOwn`, in the renderer, the fragments and the tools. `toString`,
   `constructor` and the like are valid identifiers, and a plain object returns
@@ -551,6 +552,137 @@ What keeps unsigned texts from becoming code, markup, URLs or CSS.
   composition's text has its key.
 - **Search:** the field is indexed like any other, which ends "Drupal doesn't
   index them" from "Plain text in the markup".
+
+## Implementation
+
+In phases, each leaving everything working (the user, 2026-12-11: compositions
+first). Literal text stays allowed and the reference nodes only add to the
+stored format, so existing compositions keep rendering at every step. Every
+phase ends with `bun run verify`, E2E for what it delivers and Kernel tests in
+the module; commits in the `paragraphs_blokkli` submodule only when the user
+asks. Not chosen: fragments first (they would prove the foundation without the
+compiler, but put the main need after the largest phase); by layer (nothing
+usable or testable end to end until the end).
+
+### 1. Field and plumbing
+
+Nothing visible yet. Built on 2026-12-11.
+
+- Drupal: the field type `paragraphs_blokkli_texts` (key, value, source hash
+  empty until phase 5; `isEmpty()` on an empty value; extends neither
+  `StringItemBase` nor `TextItemBase`; no widget yet), its constraint (key
+  pattern, unique keys per translation, at most 200 texts of at most 20,000
+  characters), the field on `composition` in the sandbox, translation enabled
+  for it.
+- GraphQL: `TextFieldValues` emits one plain row per key, named `<field>:<key>`;
+  `pbGetTextsFieldConfig` lists the fields of texts (name, label, maximum
+  length).
+- One parser for `<field>:<key>`, used by the access check and the writes: a
+  name with a `:` that isn't a valid address throws (an unknown field, a field
+  that isn't one of texts, a key against the pattern); names without a `:`
+  behave as before, since `AddMultiple` passes payload fields the bundle may not
+  have, which are dropped. The single-text writes refuse the bare field and its
+  properties; whole-field writes (pastes, the import, duplicates) write it as a
+  list, with field access on it.
+- Editor: the helper that splits the name (`src/global/helpers`; the read-only
+  set, `addBehaviour`), the adapter's optional `getTextsFieldConfig()`, and the
+  types provider's per-block lookups (`getEditableField()`,
+  `getEditableFields()`, `addBlockTextsResolver()`); every caller that knows its
+  block uses them. No resolver is registered yet.
+- Tests: Kernel (parser, access, constraints, a new translation copies every
+  key, empty means missing), unit (the helper, the lookups, read-only texts).
+- Moved to the phase that first uses them: the filtered value, the format
+  setting and the format's `use` access (3); a row's language, the field on
+  `blokkli_fragment` and the update hook (6); the field in the frontend's
+  GraphQL schema (2).
+
+### 2. Composition plain texts
+
+Editors edit composition texts inline; translators translate them in the
+workbench, with the paragraph's outdated flag.
+
+- Compiler: `{{ texts.<key> }}` as an element's whole content, in `title` and
+  `aria-label`, in props marked `type: 'text'`; `texts` reserved; each key once;
+  the key set with roles returned by the compile route; reference nodes and the
+  format's version.
+- Renderer: the reference nodes, lookups with `Object.hasOwn`, the raw value as
+  text, a missing text as `''`, the element marked for inline editing; the
+  components' visible text props (Tab, Popover, Dialog, Choice) marked through
+  handles.
+- The composition mutation: stores `{ key: role }` beside the source, deletes
+  removed keys in every language, requires "write blokkli compositions", field
+  access and translation access; the name parser refuses keys not in the set.
+- Tools: `get_composition` returns `{ source, texts }`; create, update and edit
+  take `texts`; a reference without a text and a text without a reference are
+  errors; the warning for removed keys with translations; the guide and the
+  skill.
+- Seeds: the `.composition` files use references, the node YAML holds the texts
+  per language; baked again.
+- The texts on the page: the frontend's GraphQL schema and the data path, with
+  the fallback to the source language per key.
+- Copies into a page of another source language merge the source's items
+  (`createDuplicateFromData`, the transfer serializer). Only for compositions: a
+  fragment's missing key shows its default.
+- Tests: compiler and renderer units, Kernel for the mutation, E2E (inline edit,
+  a translation in the workbench, the agent's tools).
+
+### 3. Markup texts
+
+- `v-html="texts.<key>"` on the allowed containers, without other children, not
+  under phrasing elements, `a`, `summary`, `caption` or triggers.
+- The filtered value only, nothing without it: a computed `processed` on the
+  item.
+- The field setting's format, validated (`filter_html`, no `<script>`,
+  `<style>`, `<link>`, event attributes, `id`); `use` access to it on every
+  write.
+- The frame form for one key (the field's format, `canEditField`).
+- entity_usage: the subclass for markup items.
+- Tests: Kernel (format validation, the frame form's access), E2E (edit a markup
+  text in the frame, a hostile value filtered).
+
+### 4. The overlay and Drupal's form
+
+- The texts form in the composition's overlay: every text with its label, plain
+  inputs, markup through the frame, the placeholder showing the fallback, one
+  `updateFieldValueBatched` on close and no option save; the source collapsed,
+  for who may write compositions; "Compile again" saving at once.
+- Translating mode: the overlay with the texts only, Edit and its double-click
+  gated by mode.
+- Drupal: the widget with fixed keys and a control per role; the search
+  processor.
+- Tests: E2E (an off-canvas text, translating mode, nothing written to the
+  option), Kernel (the widget).
+
+### 5. Outdated per text
+
+- The hash in presave, `isOutdated` per row, `clear_outdated_translation`
+  refreshing the hashes, the paragraph's flag cleared only when no text is
+  outdated.
+- The workbench: marks, preselection and "Only outdated" per text;
+  auto-translation fills only untranslated and outdated texts.
+- Tests: Kernel (hash on every path, the flag), E2E (one changed text of many is
+  the only one preselected).
+
+### 6. Fragments
+
+- The field on `blokkli_fragment`, shipped by `paragraphs_blokkli_fragments`,
+  and the update hook that adds it to existing sites; translation enabled where
+  the site translates paragraphs. A row's and an item's language.
+- The definition's `texts` (defaults, `markup`, `required`, `label`), its types
+  and checks; the build keeps `texts` in the component; the schema file's
+  fragments section and `BlokkliOptionsSchemaHelper` reading it.
+- Handles `{ name, value }`, `<BlokkliFragment>`'s `texts` prop and context, the
+  standalone stub, `GlobalDirectives`, the dev warning for an element that
+  doesn't show its text.
+- The per-block read returning the default; Edit opening the overlay for
+  fragments with texts.
+- The workbench's rule (a default translates a default), auto-translation
+  leaving defaults alone, Drupal hashing the source's default.
+- Drupal's widget with labels and unused keys from the schema file; the drush
+  command that deletes unused keys.
+- Today and QuickLinks converted where their texts are per placement.
+- Tests: unit (handles, build), E2E (edit a default, translate, reset by
+  clearing), Kernel (schema section, hash of a default).
 
 ## Open
 
