@@ -1444,6 +1444,7 @@ Nothing from the user's review of "800 Jahre Blockingen".
 From "Open" in `README.md`:
 
 - seeing the result (images in tool results);
-- translatable plain texts (a separate feature of blökkli);
+- translatable plain texts (a separate feature of blökkli, decided in
+  `texts.md`);
 - finished examples for the agent;
 - an analyzer for an image's displayed width.

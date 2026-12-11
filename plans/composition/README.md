@@ -26,6 +26,11 @@ guide the model tests checked, and their briefs: `model-test/`.
     anyone who can edit the page, with a token for texts only); the source
     editable for permission holders; a text-only agent tool without the
     permission.
+    - **Texts: decided in `texts.md`** (the user, 2026-12-10, not built yet).
+      Texts move into a translatable key-value field, and editors and
+      translators edit them like any field: on the canvas and in the overlay,
+      which lists them above the read-only source. Structure and CSS stay the
+      agent's.
 - **A composition is one paragraph among the others**, a one-off section, not a
   reusable component.
 - **Primitives:** blökkli ships the layout primitives, and projects register
@@ -783,17 +788,19 @@ guide the model tests checked, and their briefs: `model-test/`.
       a module per composition, or inline in the server-rendered HTML.
   - Open:
     - **Plain text in the markup, not translatable for now** (the user,
-      2026-11-23): a composition may hold plain text in its source, as DOM text,
-      in attributes (`title`, `aria-label`) and in the props of primitives and
-      mechanics. It's part of the signed output and the same in every language.
-      Translatable texts are a separate feature of blökkli: texts by key on a
-      block that has no field for them, plain text in the DOM and in attributes,
-      edited inline or in a panel, translated with blökkli's tools; in Drupal a
-      key-value field type of `paragraphs_blokkli` that `blokkli_fragment`
-      (whose texts are hard-coded today) and the composition type would both
-      use. Not part of this plan. Why: "Texts are child paragraphs" assumes
-      every text is DOM text, but attributes and props hold text too, and
-      couldn't be translated either. Until then:
+      2026-11-23; replaced for the texts by `texts.md` on 2026-12-10, not built
+      yet: the source refers to texts by key, `{{ texts.title }}`, and the words
+      live in a translatable field): a composition may hold plain text in its
+      source, as DOM text, in attributes (`title`, `aria-label`) and in the
+      props of primitives and mechanics. It's part of the signed output and the
+      same in every language. Translatable texts are a separate feature of
+      blökkli: texts by key on a block that has no field for them, plain text in
+      the DOM and in attributes, edited inline or in a panel, translated with
+      blökkli's tools; in Drupal a key-value field type of `paragraphs_blokkli`
+      that `blokkli_fragment` (whose texts are hard-coded today) and the
+      composition type would both use. Not part of this plan. Why: "Texts are
+      child paragraphs" assumes every text is DOM text, but attributes and props
+      hold text too, and couldn't be translated either. Until then:
       - in translating mode the plain texts can't be changed: they'd change in
         every language;
       - they're edited through the agent only, not on the canvas;
@@ -1955,12 +1962,12 @@ Not covered:
 - **What editors adjust:** with styling in CSS, the parts have few options left.
   For now only the placed paragraphs (images, links with their labels); plain
   texts and styling are the agent's (see "For now the editor doesn't adjust
-  either").
+  either"). The texts become editable with `texts.md`.
 
 ### Content
 
 - **Translations:** the plain texts aren't translatable for now (see "Plain text
-  in the markup").
+  in the markup"). Decided, not built: `texts.md`.
 - **Rich text:** the markup's own `<strong>`, `<a>` and the like (see "Plain
   text in the markup").
 - **Links: internal ones are placed link paragraphs** (the user, 2026-11-24):
