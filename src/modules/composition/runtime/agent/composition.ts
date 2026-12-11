@@ -22,6 +22,8 @@ export type CompositionTarget = {
   optionKey: string
   /** The field of the paragraphs it places; null when its type has none. */
   fieldName: string | null
+  /** The field of its texts; null when its type has none. */
+  textsField: string | null
 }
 
 /** The option of a type that holds its composition. */
@@ -41,7 +43,26 @@ function targetOf(app: BlokkliApp, bundle: string): CompositionTarget | null {
   const fieldName =
     app.types.fieldConfig.forEntityTypeAndBundle(itemEntityType, bundle)[0]
       ?.name ?? null
-  return { bundle, optionKey, fieldName }
+  const textsField =
+    app.types.textsFieldConfig.forEntityTypeAndBundle(itemEntityType, bundle)[0]
+      ?.name ?? null
+  return { bundle, optionKey, fieldName, textsField }
+}
+
+/**
+ * The field of compositions' texts: the first type of composition's with
+ * one. Null when no type of composition has texts.
+ */
+export function findTextsField(app: BlokkliApp): string | null {
+  return (
+    app.types.textsFieldConfig
+      .all()
+      .find(
+        (field) =>
+          field.entityType === itemEntityType &&
+          !!findOptionKey(app, field.entityBundle),
+      )?.name ?? null
+  )
 }
 
 /** The first of the given types that holds a composition. */

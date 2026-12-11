@@ -15,7 +15,7 @@ import { prepareWrite } from '../../../agent/write'
 export default defineBlokkliAgentTool({
   name: 'create_composition',
   description:
-    'Add a composition: a bespoke section written as markup (HTML elements and the paragraphs it places) and a <style> block. Call get_composition_guide first. Texts in the page language. The result lists warnings worth fixing.',
+    'Add a composition: a bespoke section written as markup (HTML elements and the paragraphs it places) and a <style> block. Call get_composition_guide first. The markup refers to each text as {{ texts.key }}; the texts go in texts, in the page language. The result lists warnings worth fixing.',
   category: 'mutation',
   prunedSummary: (r) => (r.success ? 'created composition' : 'rejected'),
   modes: ['editing'],
@@ -28,6 +28,12 @@ export default defineBlokkliAgentTool({
   },
   paramsSchema: z.object({
     source: z.string().describe('The markup, then the <style> block.'),
+    texts: z
+      .record(z.string(), z.string())
+      .optional()
+      .describe(
+        'The text of each key the source refers to, in the page language',
+      ),
     parent: parentSchema.describe(
       'The parent entity to add the composition to',
     ),
@@ -53,15 +59,21 @@ export default defineBlokkliAgentTool({
     )
     if ('error' in resolved) return resolved
 
-    const write = await prepareWrite(ctx, target, null, params.source)
+    const write = await prepareWrite(
+      ctx,
+      target,
+      null,
+      params.source,
+      params.texts,
+    )
     if ('error' in write) return write
 
     return {
       type: 'add' as const,
       label: ctx.app.$t('aiAgentCreateCompositionDone', 'Added composition'),
       result: { warnings: write.warnings },
-      // One step: the composition with its output, its source and the
-      // paragraphs it places.
+      // One step: the composition with its output, its source, its texts and
+      // the paragraphs it places.
       apply: (adapter) =>
         adapter.addComposition({
           host: {
@@ -77,6 +89,8 @@ export default defineBlokkliAgentTool({
           source: write.source,
           fieldName: target.fieldName ?? '',
           children: write.children,
+          textKeys: write.textKeys,
+          texts: write.texts,
         }),
     }
   },

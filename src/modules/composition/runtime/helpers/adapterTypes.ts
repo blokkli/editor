@@ -1,10 +1,11 @@
 import type { AddNewBlocksEventBlock } from '#blokkli/editor/events'
 import type { BlokkliItemHost } from '#blokkli/editor/types/field'
+import type { CompositionTextRole } from '../shared/format'
 
 /**
- * A composition's whole state: its signed output, its source and every child
- * it places. A child it has gets the given values and options, a new one is
- * created, and one the list leaves out is removed.
+ * A composition's whole state: its signed output, its source, its texts and
+ * every child it places. A child it has gets the given values and options, a
+ * new one is created, and one the list leaves out is removed.
  */
 export type UpdateCompositionEvent = {
   /** The composition paragraph. */
@@ -20,6 +21,16 @@ export type UpdateCompositionEvent = {
   /** The field of the children. */
   fieldName: string
   children: AddNewBlocksEventBlock[]
+  /**
+   * The keys of the texts the source refers to, with their role, stored
+   * beside it. A text of another key is deleted, in every language.
+   */
+  textKeys: Record<string, CompositionTextRole>
+  /**
+   * The texts to write in the editor's language, by key. An empty one is
+   * removed; one left out stays as it is.
+   */
+  texts: Record<string, string>
 }
 
 /** A new composition, with its whole state, in one mutation. */
@@ -36,16 +47,16 @@ export type AddCompositionEvent = Omit<UpdateCompositionEvent, 'uuid'> & {
 declare module '#blokkli/editor/adapter' {
   interface BlokkliAdapter<T> {
     /**
-     * Sets a composition's output, its source and its children in one
-     * mutation.
+     * Sets a composition's output, its source, its texts and its children in
+     * one mutation.
      */
     updateComposition?: (
       e: UpdateCompositionEvent,
     ) => Promise<MutationResponseLike<T>>
 
     /**
-     * Adds a composition with its output, its source and its children in one
-     * mutation.
+     * Adds a composition with its output, its source, its texts and its
+     * children in one mutation.
      */
     addComposition?: (
       e: AddCompositionEvent,

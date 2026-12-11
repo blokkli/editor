@@ -12,6 +12,7 @@ import type {
   CompositionMessage,
   CompositionTextRole,
 } from '../shared/format'
+import { checkTexts, getOtherTranslations, readTexts } from './texts'
 import { buildChildren } from './children'
 import {
   getAllowedBundles,
@@ -30,8 +31,10 @@ export type PreparedWrite = {
   /** The source as stored, beside the value. */
   source: string
   children: AddNewBlocksEventBlock[]
-  /** The texts the source refers to, by key. */
-  texts: Record<string, CompositionTextRole>
+  /** The keys of the texts the source refers to, with their role. */
+  textKeys: Record<string, CompositionTextRole>
+  /** The texts to write in the editor's language, by key. */
+  texts: Record<string, string>
   warnings: string[]
 }
 
@@ -80,15 +83,17 @@ function paragraphMarkup(
 
 /**
  * Compiles a composition's source and prepares its write: the signed value,
- * the paragraphs it places, and the warnings. Refused, with every message, when
- * the source doesn't compile, a placed paragraph's values don't fit, or the
- * browser's HTML parser would change the structure.
+ * the paragraphs it places, its texts, and the warnings. Refused, with every
+ * message, when the source doesn't compile, a placed paragraph's values don't
+ * fit, the texts don't match the references, or the browser's HTML parser
+ * would change the structure.
  */
 export async function prepareWrite(
   ctx: McpToolContext,
   target: CompositionTarget,
   uuid: string | null,
   source: string,
+  texts: Record<string, string> = {},
 ): Promise<PreparedWrite | { error: string }> {
   if (!source.trim()) return { error: 'The source is empty.' }
 
@@ -117,6 +122,17 @@ export async function prepareWrite(
   const compiled = readCompiled(response.value.compiled)
   if (!compiled || compiled === 'newer') {
     return { error: 'The server compiled a format this editor cannot read.' }
+  }
+
+  const checked = checkTexts(
+    response.texts,
+    texts,
+    uuid ? readTexts(ctx.app, uuid, target.textsField) : {},
+    target.textsField,
+    getOtherTranslations(ctx.app),
+  )
+  if ('errors' in checked) {
+    return refuse('The composition was not saved.', checked.errors)
   }
 
   const current = uuid
@@ -156,10 +172,12 @@ export async function prepareWrite(
     value: JSON.stringify(response.value),
     source: response.source,
     children: built.children,
-    texts: response.texts,
+    textKeys: checked.textKeys,
+    texts: checked.texts,
     warnings: [
       ...response.warnings,
       ...checkDeclarations(compiled, response.lines),
+      ...checked.warnings,
     ].map(formatMessage),
   }
 }

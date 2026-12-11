@@ -10,7 +10,7 @@ import { prepareWrite } from '../../../agent/write'
 export default defineBlokkliAgentTool({
   name: 'update_composition',
   description:
-    'Replace the whole source of a composition paragraph. For a change to one part, use edit_composition instead. Keep the key of each paragraph you keep: a paragraph whose key changes is replaced by a new one. The result lists warnings worth fixing.',
+    'Replace the whole source of a composition paragraph. For a change to one part, use edit_composition instead. Keep the key of each paragraph you keep: a paragraph whose key changes is replaced by a new one. A text the source no longer refers to is deleted, in every language. The result lists warnings worth fixing.',
   category: 'mutation',
   prunedSummary: (r) => (r.success ? 'updated composition' : 'rejected'),
   modes: ['editing'],
@@ -24,6 +24,12 @@ export default defineBlokkliAgentTool({
   paramsSchema: z.object({
     uuid: z.string().describe('UUID of the composition paragraph'),
     source: z.string().describe('The whole new source'),
+    texts: z
+      .record(z.string(), z.string())
+      .optional()
+      .describe(
+        'Texts to write, by key, in the page language: every new key the source refers to, and those to change. The others keep their text',
+      ),
   }),
   resultSchema: mutationResultSchema,
   requiredAdapterMethods: ['getAuthToken', 'updateComposition'],
@@ -31,7 +37,13 @@ export default defineBlokkliAgentTool({
     const target = findComposition(ctx.app, params.uuid)
     if ('error' in target) return target
 
-    const write = await prepareWrite(ctx, target, params.uuid, params.source)
+    const write = await prepareWrite(
+      ctx,
+      target,
+      params.uuid,
+      params.source,
+      params.texts,
+    )
     if ('error' in write) return write
 
     return {
@@ -47,6 +59,8 @@ export default defineBlokkliAgentTool({
           source: write.source,
           fieldName: target.fieldName ?? '',
           children: write.children,
+          textKeys: write.textKeys,
+          texts: write.texts,
         }),
     }
   },

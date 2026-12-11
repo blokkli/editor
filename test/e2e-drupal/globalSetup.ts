@@ -23,8 +23,6 @@ const SOURCES = [
   'sandbox/drupal/web/modules/custom/blokkli_playground/tests/modules',
   'test/e2e-drupal/content',
   '.ddev/commands/web/bake-e2e',
-  // The hooks: the template caches the container.
-  'sandbox/drupal/web/modules/custom/blokkli_playground/src/Hook',
   // The fixtures' compositions are compiled and signed by the bake, with the
   // compiler and what it checks them against.
   '.ddev/compile-compositions.sh',
@@ -37,18 +35,18 @@ const SOURCES = [
   'build/drupal-schema.graphql',
 ]
 
-// The template caches the plugin definitions: a change to a plugin's
-// attribute (a mutation's version, which new mutations are stored with) needs
-// a bake. These are the plugins of the module, its submodules and the custom
-// modules.
+// The template caches the plugin definitions and the container: a change to a
+// plugin's attribute (a mutation's version, which new mutations are stored
+// with) or a new hook class needs a bake. These are the plugins and hooks of
+// the module, its submodules and the custom modules.
 const PLUGIN_MODULES = ['sandbox/drupal/paragraphs_blokkli']
 const PLUGIN_MODULE_DIRECTORIES = [
   'sandbox/drupal/paragraphs_blokkli/modules',
   'sandbox/drupal/web/modules/custom',
 ]
 
-/** The `src/Plugin` directories of the modules that have plugins. */
-function pluginDirectories(): string[] {
+/** The `src/Plugin` and `src/Hook` directories of the modules. */
+function pluginAndHookDirectories(): string[] {
   const modules = [
     ...PLUGIN_MODULES,
     ...PLUGIN_MODULE_DIRECTORIES.flatMap((directory) =>
@@ -58,7 +56,7 @@ function pluginDirectories(): string[] {
     ),
   ]
   return modules
-    .map((module) => `${module}/src/Plugin`)
+    .flatMap((module) => [`${module}/src/Plugin`, `${module}/src/Hook`])
     .filter((path) => existsSync(`${ROOT}${path}`))
 }
 
@@ -90,7 +88,7 @@ function compositionKeys(): string {
 
 function fingerprint(): string {
   const hash = createHash('sha256')
-  for (const source of [...SOURCES, ...pluginDirectories()]) {
+  for (const source of [...SOURCES, ...pluginAndHookDirectories()]) {
     for (const file of files(`${ROOT}${source}`).sort()) {
       hash.update(file.slice(ROOT.length)).update(readFileSync(file))
     }

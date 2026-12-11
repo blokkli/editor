@@ -7,6 +7,7 @@ import {
   readStored,
 } from '../../../agent/composition'
 import { readSource } from '../../../agent/source'
+import { readTexts } from '../../../agent/texts'
 import {
   verifyComposition,
   type CompositionPublicKey,
@@ -25,7 +26,7 @@ const NOTICES = {
 export default defineBlokkliAgentTool({
   name: 'get_composition',
   description:
-    "Get the source of a composition paragraph: its markup and <style> block, with the current values of the paragraphs it places in their tags (an image's media, a link's link and label). Call this before edit_composition or update_composition.",
+    "Get the source of a composition paragraph: its markup and <style> block, with the current values of the paragraphs it places in their tags (an image's media, a link's link and label), and its texts in the page language. Call this before edit_composition or update_composition.",
   category: 'query',
   volatile: true,
   lazy: true,
@@ -43,6 +44,11 @@ export default defineBlokkliAgentTool({
   }),
   resultSchema: z.object({
     source: z.string(),
+    texts: z
+      .record(z.string(), z.string())
+      .describe(
+        'The texts the source refers to as {{ texts.key }}, by key, in the page language',
+      ),
     notice: z
       .string()
       .optional()
@@ -70,6 +76,7 @@ export default defineBlokkliAgentTool({
       label: ctx.app.$t('aiAgentGetCompositionDone', 'Read the composition'),
       result: {
         source: read.source,
+        texts: readTexts(ctx.app, params.uuid, target.textsField),
         ...(outcome !== 'verified' ? { notice: NOTICES[outcome] } : {}),
       },
       affectedUuids: [params.uuid],

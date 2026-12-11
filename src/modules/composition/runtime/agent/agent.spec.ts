@@ -12,6 +12,7 @@ import { findParagraphTags, writeParagraphValues } from './tags'
 import { buildChildren } from './children'
 import { checkNesting } from './nesting'
 import { writeGuide } from './guide'
+import { checkTexts } from './texts'
 import type { ChildType } from './composition'
 import Tabs from '../blokkli/composition/components/Tabs/definition'
 import Tab from '../blokkli/composition/components/Tab/definition'
@@ -350,6 +351,7 @@ describe('writeGuide', () => {
       site: '## This site\n\nThe site part.',
       components,
       componentGuides: { Tabs: 'One panel at a time.' },
+      textsField: 'field_texts',
     })
     for (const tag of Object.keys(ALLOWED_ELEMENTS)) {
       expect(guide).toContain('`' + tag + '`')
@@ -373,6 +375,9 @@ describe('writeGuide', () => {
       "`to` (a date and time, the site's local time (`2027-06-11T10:00`), required)",
     )
     expect(guide).toContain('One panel at a time.')
+    expect(guide).toContain('`<h2>{{ texts.title }}</h2>`')
+    expect(guide).toContain('update_text_fields\n    (`field_texts:<key>`)')
+    expect(guide).not.toContain('They are not\n  translated.')
     expect(guide).toContain(
       'mechanics (`<Tabs>`, `<Dialog>`, `<Popover>`, `<Steps>`, below)',
     )
@@ -392,6 +397,7 @@ describe('writeGuide', () => {
       site: '',
       components,
       componentGuides: {},
+      textsField: null,
     })
     const steps = guide.indexOf('### `<Steps offset>…</Steps>`')
     const step = guide.indexOf('### `<Step>…</Step>`')
@@ -403,6 +409,9 @@ describe('writeGuide', () => {
     )
     expect(guide).toContain('Only inside `<Steps>`, at any depth.')
     expect(guide).toContain('### `<Range label min max step value>…</Range>`')
+    // Without a field of texts, texts are written into the markup.
+    expect(guide).toContain('They are not\n  translated.')
+    expect(guide).not.toContain('{{ texts.')
   })
 
   it("names the site's controls, and the slots that only show with unstyled", () => {
@@ -413,6 +422,7 @@ describe('writeGuide', () => {
       site: '',
       components,
       componentGuides: {},
+      textsField: null,
     })
     expect(guide).toContain(
       "**The site's controls look the same in every composition:**",
@@ -422,5 +432,91 @@ describe('writeGuide', () => {
       "`<template #close>`: a trigger's content, only with `unstyled`.",
     )
     expect(guide).toContain('### `<Compare label value unstyled>…</Compare>`')
+  })
+})
+
+describe('checkTexts', () => {
+  const plain = (...keys: string[]) =>
+    Object.fromEntries(keys.map((key) => [key, 'plain' as const]))
+  const messages = (r: ReturnType<typeof checkTexts>) =>
+    'errors' in r
+      ? r.errors.map((m) => m.message)
+      : r.warnings.map((m) => m.message)
+
+  it('takes a text for every reference, given or stored', () => {
+    const result = checkTexts(
+      plain('title', 'lead'),
+      { title: 'Neu' },
+      { lead: 'Gespeichert' },
+      'field_texts',
+      [],
+    )
+    expect(result).toEqual({
+      textKeys: { title: 'plain', lead: 'plain' },
+      texts: { title: 'Neu' },
+      warnings: [],
+    })
+  })
+
+  it('refuses a reference without a text, and a text without a reference', () => {
+    const result = checkTexts(
+      plain('title', 'lead', 'note'),
+      { lead: '', extra: 'Zu viel' },
+      { lead: 'Gespeichert', note: 'Gespeichert' },
+      'field_texts',
+      [],
+    )
+    expect(messages(result)).toEqual([
+      'the text "extra" has no reference in the source: refer to it as texts.extra, or leave it out',
+      'the source refers to texts.title, which has no text: give it in texts',
+      // An empty text removes the stored one.
+      'the source refers to texts.lead, which has no text: give it in texts',
+    ])
+  })
+
+  it('warns that a key the source drops loses its text in every language', () => {
+    expect(
+      messages(
+        checkTexts(
+          plain('title'),
+          {},
+          { title: 'A', lead: 'B' },
+          'field_texts',
+          ['German', 'French'],
+        ),
+      ),
+    ).toEqual([
+      'the source no longer refers to texts.lead: its text is deleted in every language, also in German, French',
+    ])
+    expect(
+      messages(checkTexts(plain(), {}, { lead: 'B' }, 'field_texts', [])),
+    ).toEqual([
+      'the source no longer refers to texts.lead: its text is deleted in every language',
+    ])
+  })
+
+  it('refuses texts for a type without them', () => {
+    expect('errors' in checkTexts(plain('title'), {}, {}, null, [])).toBe(true)
+    expect('errors' in checkTexts(plain(), { title: 'A' }, {}, null, [])).toBe(
+      true,
+    )
+    expect(checkTexts(plain(), {}, {}, null, [])).toEqual({
+      textKeys: {},
+      texts: {},
+      warnings: [],
+    })
+  })
+
+  it("doesn't take a key from the prototype", () => {
+    expect(
+      messages(
+        checkTexts(plain(), { constructor: 'A' }, {}, 'field_texts', []),
+      ),
+    ).toHaveLength(1)
+    expect(
+      messages(checkTexts(plain('constructor'), {}, {}, 'field_texts', [])),
+    ).toEqual([
+      'the source refers to texts.constructor, which has no text: give it in texts',
+    ])
   })
 })

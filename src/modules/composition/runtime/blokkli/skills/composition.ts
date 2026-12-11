@@ -26,14 +26,14 @@ If the composition tools aren't available, the user may not write compositions: 
 
 1. Call **get_composition_guide** once. It has everything: what the markup may hold, the site's paragraphs (images, links) and how to place them, the CSS rules, the design tokens, the breakpoints and the site's conventions. Follow it.
 2. Find images with **search_media** and pages with **search_content**.
-3. To add one: **create_composition** with the source and the parent field.
-4. To change one: **get_composition**, then **edit_composition** to replace a snippet (the usual way), or **update_composition** to replace it all. **get_composition_html** shows how its images and links render, to style them.
+3. To add one: **create_composition** with the source, its texts and the parent field.
+4. To change one: **get_composition** (its source and texts), then **edit_composition** to replace a snippet (the usual way), or **update_composition** to replace it all. **get_composition_html** shows how its images and links render, to style them. To change only a wording, use **update_text_fields**.
 5. A refused source lists every problem with its line: fix them all and send it again. A written one may come back with warnings (raw values, CSS the browser doesn't understand): fix those worth fixing.
 6. A long composition (a timeline, many cards) is written in parts: create it with its first parts and their CSS, then add the rest with edit_composition. One tool call has to fit in one response.
 
 ## IMPORTANT
 
 - Don't use add_paragraphs, set_paragraph_options or delete_paragraphs for a composition or the paragraphs it places: use the tools above.
-- In a translation, the composition tools don't write: its texts are the same in every language. A link's label is translated with update_text_fields, like any field.
+- In a translation, the composition tools don't write. Its texts and a link's label are translated with update_text_fields, like any field. Literal text in its markup is the same in every language.
 `,
 })

@@ -74,8 +74,10 @@ export default defineNuxtConfig({
         '../src/runtime/types/**/*',
         '../src/global/**/*',
         '../src/modules/drupal/runtime/**/*',
-        // The Drupal adapter implements the composition module's method.
+        // The Drupal adapter implements the composition module's methods,
+        // whose events have the types of its format.
         '../src/modules/composition/runtime/helpers/adapterTypes.ts',
+        '../src/modules/composition/runtime/shared/format.ts',
         '../src/modules/agent/runtime/app/**/*',
         '../src/modules/agent/runtime/shared/**/*',
         '../src/modules/table-of-contents/runtime/**/*',

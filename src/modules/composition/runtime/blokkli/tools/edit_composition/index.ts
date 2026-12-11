@@ -21,7 +21,7 @@ function countOccurrences(haystack: string, needle: string): number {
 export default defineBlokkliAgentTool({
   name: 'edit_composition',
   description:
-    'Change part of a composition: replaces old_string in its source (as get_composition returns it) with new_string. old_string must match the source exactly (whitespace included) and occur exactly once, unless replace_all is set. Call get_composition first. The result lists warnings worth fixing.',
+    'Change part of a composition: replaces old_string in its source (as get_composition returns it) with new_string. old_string must match the source exactly (whitespace included) and occur exactly once, unless replace_all is set. A text new_string refers to for the first time goes in texts. Call get_composition first. The result lists warnings worth fixing.',
   category: 'mutation',
   prunedSummary: (r) => (r.success ? 'edited composition' : 'rejected'),
   modes: ['editing'],
@@ -42,6 +42,12 @@ export default defineBlokkliAgentTool({
       .boolean()
       .optional()
       .describe('Replace every occurrence instead of exactly one'),
+    texts: z
+      .record(z.string(), z.string())
+      .optional()
+      .describe(
+        'Texts to write, by key, in the page language: every key new_string adds, and those to change. The others keep their text',
+      ),
   }),
   resultSchema: mutationResultSchema,
   requiredAdapterMethods: [
@@ -72,7 +78,13 @@ export default defineBlokkliAgentTool({
       ? read.source.split(params.old_string).join(params.new_string)
       : read.source.replace(params.old_string, () => params.new_string)
 
-    const write = await prepareWrite(ctx, target, params.uuid, source)
+    const write = await prepareWrite(
+      ctx,
+      target,
+      params.uuid,
+      source,
+      params.texts,
+    )
     if ('error' in write) return write
 
     return {
@@ -88,6 +100,8 @@ export default defineBlokkliAgentTool({
           source: write.source,
           fieldName: target.fieldName ?? '',
           children: write.children,
+          textKeys: write.textKeys,
+          texts: write.texts,
         }),
     }
   },

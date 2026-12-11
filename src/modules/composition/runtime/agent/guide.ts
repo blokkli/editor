@@ -33,6 +33,8 @@ export type GuideInput = {
   components: Record<string, CompositionComponent>
   /** Each component's `guide.md`, by tag. */
   componentGuides: Record<string, string>
+  /** The field of compositions' texts; null when they have none. */
+  textsField: string | null
 }
 
 const code = (value: string) => '`' + value + '`'
@@ -220,7 +222,31 @@ const DESIGN = `## Design
   marker placed with \`top: 14px\` next to a heading drifts. Use grid or flex
   alignment (\`align-items: center\`, a shared row) instead.`
 
-function describeElements(reservedIds: string[]): string {
+/** How texts are written: referred to by key where compositions have them. */
+function describeTexts(textsField: string | null): string {
+  if (!textsField) {
+    return `- **Texts** are plain text in the markup, in the page's language. They are not
+  translated.`
+  }
+  return `- **Texts** are written once, in \`texts\` beside the source (in the page's
+  language), and referred to by their key: \`<h2>{{ texts.title }}</h2>\`.
+  Editors edit them on the page, translators translate them.
+  - A reference is the whole content of its element: \`<p>From {{ texts.date }}</p>\`
+    is refused. A text is plain: no bold word or link inside it.
+  - \`title\` and \`aria-label\` take one (\`:title="texts.hint"\`), and so do the
+    components' text props (\`:label="texts.tab_news"\`).
+  - A key starts with a lowercase letter, then letters, digits and \`_\`. Each
+    is referred to once.
+  - Literal text in the markup is never translated: write it only for what
+    isn't words (\`→\`).
+  - To change only a wording, write it with update_text_fields
+    (\`${textsField}:<key>\`).`
+}
+
+function describeElements(
+  reservedIds: string[],
+  textsField: string | null,
+): string {
   const elements = Object.entries(ALLOWED_ELEMENTS)
     .map(([tag, attrs]) =>
       attrs.length ? `${code(tag)} (${attrs.map(code).join(', ')})` : code(tag),
@@ -233,8 +259,7 @@ ${elements}.
 
 Every element takes ${['class', 'id', 'style', ...GLOBAL_ATTRIBUTES].map(code).join(', ')}.
 
-- **Texts** are plain text in the markup, in the page's language. They are not
-  translated.
+${describeTexts(textsField)}
 - **\`<a href>\`** only for anchors on the page (\`href="#programm"\`). Every other
   link, to this site or another, is a link paragraph (below): the tool refuses
   any other \`href\`.
@@ -547,7 +572,7 @@ export function writeGuide(input: GuideInput): string {
   return [
     intro(input.components),
     input.site.trim(),
-    describeElements(input.reservedIds),
+    describeElements(input.reservedIds, input.textsField),
     describeParagraphs(input.types, input.tokens),
     describeComponents(input.components, input.componentGuides),
     [

@@ -4,7 +4,11 @@ import { components, tokens } from '#blokkli-build/composition-definitions'
 import { reservedIds } from '#blokkli-build/composition-config'
 import { componentGuides, site } from '#blokkli-build/composition-guide'
 import { writeGuide } from '../../../agent/guide'
-import { canWriteCompositions, getChildTypes } from '../../../agent/composition'
+import {
+  canWriteCompositions,
+  findTextsField,
+  getChildTypes,
+} from '../../../agent/composition'
 
 export default defineBlokkliAgentTool({
   name: 'get_composition_guide',
@@ -36,6 +40,7 @@ export default defineBlokkliAgentTool({
           site,
           components,
           componentGuides,
+          textsField: findTextsField(ctx.app),
         }),
       },
     }

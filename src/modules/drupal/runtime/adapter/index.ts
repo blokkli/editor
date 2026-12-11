@@ -2150,6 +2150,8 @@ export default defineBlokkliEditAdapter<ParagraphsBlokkliEditStateFragment>(
           source: e.source,
           fieldName: e.fieldName,
           children: compositionChildren(e.children),
+          textKeys: JSON.stringify(e.textKeys),
+          texts: JSON.stringify(e.texts),
         }).then(mapMutation)
     }
 
@@ -2170,6 +2172,8 @@ export default defineBlokkliEditAdapter<ParagraphsBlokkliEditStateFragment>(
           source: e.source,
           fieldName: e.fieldName,
           children: compositionChildren(e.children),
+          textKeys: JSON.stringify(e.textKeys),
+          texts: JSON.stringify(e.texts),
         }).then(mapMutation)
     }
 

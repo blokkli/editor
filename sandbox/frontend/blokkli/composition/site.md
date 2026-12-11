@@ -2,6 +2,9 @@
 
 ### An example
 
+The texts beside it:
+`{ "eyebrow": "Summer 2026", "title": "Swim in the Aare this summer", "lead": "Four new bathing spots, supervised every weekend." }`
+
 ```vue
 <script setup>
 const heroImage = {
@@ -14,11 +17,9 @@ const heroImage = {
 <template>
   <div class="hero">
     <div class="copy">
-      <p class="eyebrow">Summer 2026</p>
-      <h2 class="title">Swim in the Aare this summer</h2>
-      <p class="lead">
-        Four new bathing spots, <strong>supervised</strong> every weekend.
-      </p>
+      <p class="eyebrow">{{ texts.eyebrow }}</p>
+      <h2 class="title">{{ texts.title }}</h2>
+      <p class="lead">{{ texts.lead }}</p>
       <ParagraphLink key="spots" class="cta" link="entity:node/12"
         >Find a bathing spot</ParagraphLink
       >

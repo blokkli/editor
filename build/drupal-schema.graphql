@@ -7492,7 +7492,7 @@ type ParagraphsEditMutationState {
     items: [ParagraphsBlokkliBulkUpdateFieldValuesInput]!
   ): ParagraphsBlokkliMutationResult
 
-  "Sets a composition's output, its source and its children."
+  "Sets a composition's output, its source, its texts and its children."
   update_composition(
     "The UUID of the composition."
     uuid: String!
@@ -7514,9 +7514,15 @@ type ParagraphsEditMutationState {
 
     "The children as JSON: uuid, bundle, values and options of each."
     children: String!
+
+    "The keys of the texts the source refers to, with their role, as a JSON object. Without, they stay as they are."
+    textKeys: String
+
+    "The texts to write in the language, by key, as a JSON object."
+    texts: String
   ): ParagraphsBlokkliMutationResult
 
-  "Adds a composition with its output, its source and its children."
+  "Adds a composition with its output, its source, its texts and its children."
   add_composition(
     "The entity type of the target host."
     hostType: String!
@@ -7553,6 +7559,12 @@ type ParagraphsEditMutationState {
 
     "The children as JSON: uuid, bundle, values and options of each."
     children: String!
+
+    "The keys of the texts the source refers to, with their role, as a JSON object. Without, they stay as they are."
+    textKeys: String
+
+    "The texts to write in the language, by key, as a JSON object."
+    texts: String
   ): ParagraphsBlokkliMutationResult
 
   "Converts an existing paragraph to another type."
