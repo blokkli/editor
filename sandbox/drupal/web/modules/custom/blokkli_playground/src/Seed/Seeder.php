@@ -24,6 +24,7 @@ use Drupal\Core\State\StateInterface;
 use Drupal\datetime\Plugin\Field\FieldType\DateTimeItemInterface;
 use Drupal\paragraphs\ParagraphInterface;
 use Drupal\paragraphs_blokkli\BlokkliOptionsSchemaHelper;
+use Drupal\paragraphs_blokkli\ParagraphsBlokkliTexts;
 use Drupal\paragraphs_blokkli_composition\CompositionSource;
 use Drupal\pathauto\PathautoGeneratorInterface;
 use Drupal\user\UserInterface;
@@ -176,6 +177,8 @@ final class Seeder {
     private readonly PathautoGeneratorInterface $pathautoGenerator,
     #[Autowire(service: 'paragraphs_blokkli.options_schema_helper')]
     private readonly BlokkliOptionsSchemaHelper $optionsSchema,
+    #[Autowire(service: 'paragraphs_blokkli.texts')]
+    private readonly ParagraphsBlokkliTexts $texts,
   ) {}
 
   /**
@@ -506,7 +509,8 @@ final class Seeder {
         $this->error("$path: only paragraphs have a composition");
       }
       else {
-        $options = $this->composition($bundle, $data['composition'], $options, $paragraphs, $this->textsOf($definitions, $values), $this->textsFieldName($definitions), $path, $behaviorSettings);
+        $textsField = $this->textsFieldName($definitions);
+        $options = $this->composition($bundle, $data['composition'], $options, $paragraphs, $this->textsOf($definitions, $values), $textsField === NULL ? NULL : $definitions[$textsField], $path, $behaviorSettings);
       }
     }
 
@@ -811,8 +815,9 @@ final class Seeder {
    *   The paragraph's own paragraphs by field, as items.
    * @param array $texts
    *   The paragraph's texts by key, by language; the source language first.
-   * @param string|null $textsField
-   *   The name of the paragraph's field of texts, NULL if it has none.
+   * @param \Drupal\Core\Field\FieldDefinitionInterface|null $textsDefinition
+   *   The paragraph's field of texts, NULL if it has none. Its text format
+   *   takes the markup texts.
    * @param string $path
    *   Where it is, for messages.
    * @param array $behaviorSettings
@@ -822,8 +827,9 @@ final class Seeder {
    * @return array
    *   The options, with the signed value.
    */
-  private function composition(string $bundle, mixed $name, array $options, array $paragraphs, array $texts, ?string $textsField, string $path, array &$behaviorSettings): array {
+  private function composition(string $bundle, mixed $name, array $options, array $paragraphs, array $texts, ?FieldDefinitionInterface $textsDefinition, string $path, array &$behaviorSettings): array {
     $at = $this->at($path, 'composition');
+    $textsField = $textsDefinition?->getName();
     if (!is_string($name) || $name === '') {
       $this->error("$at: expected the name of a source in compositions/");
       return $options;
@@ -865,6 +871,14 @@ final class Seeder {
       if (!isset($sourceTexts[$key]) || $sourceTexts[$key] === '') {
         $where = $textsField ?? "the field of texts that the paragraph type '$bundle' lacks";
         $this->error("$path: compositions/$name.composition refers to texts.$key: give it a text in $where, in the source language");
+      }
+    }
+    // A markup text (`v-html`) needs a text format on the field.
+    $format = $textsDefinition ? $this->texts->getFormat($textsDefinition) : NULL;
+    foreach ($entry['texts'] as $key => $role) {
+      if ($role === ParagraphsBlokkliTexts::ROLE_MARKUP && $format === NULL) {
+        $where = $textsField ?? "the field of texts that the paragraph type '$bundle' lacks";
+        $this->error("$path: compositions/$name.composition has texts.$key as a markup text (v-html): $where needs a text format for markup texts");
       }
     }
     foreach ($texts as $langcode => $languageTexts) {

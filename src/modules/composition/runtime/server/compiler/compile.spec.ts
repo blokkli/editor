@@ -575,6 +575,98 @@ describe('texts of the paragraph', () => {
   })
 })
 
+describe('markup texts of the paragraph', () => {
+  it.each([
+    'div',
+    'section',
+    'article',
+    'aside',
+    'header',
+    'footer',
+    'li',
+    'dd',
+    'blockquote',
+    'td',
+    'th',
+    'figcaption',
+  ])('takes one as the whole content of <%s>', (tag) => {
+    const wrap: Record<string, (inner: string) => string> = {
+      li: (inner) => `<ul>${inner}</ul>`,
+      dd: (inner) => `<dl><dt>Term</dt>${inner}</dl>`,
+      td: (inner) => `<table><tbody><tr>${inner}</tr></tbody></table>`,
+      th: (inner) => `<table><thead><tr>${inner}</tr></thead></table>`,
+      figcaption: (inner) => `<figure>${inner}</figure>`,
+    }
+    const element = `<${tag} class="intro" v-html="texts.intro">\n</${tag}>`
+    const result = compile((wrap[tag] ?? ((inner) => inner))(element))
+    if (!result.success) throw new Error(JSON.stringify(result.errors))
+    expect(result.texts).toEqual({ intro: 'markup' })
+    expect(result.compiled.version).toBe(3)
+    const node = JSON.stringify(result.compiled.tree)
+    expect(node).toContain(
+      `"tag":"${tag}","children":[{"kind":"markup","key":"intro"}]`,
+    )
+  })
+
+  it('lists markup and plain texts with their roles', () => {
+    const result = compile(
+      '<h2>{{ texts.title }}</h2><section v-html="texts.body" />',
+    )
+    if (!result.success) throw new Error(JSON.stringify(result.errors))
+    expect(result.texts).toEqual({ title: 'plain', body: 'markup' })
+  })
+
+  // Each source is refused with a message that contains the text, on the line.
+  it.each([
+    ['<p v-html="texts.intro" />', 'container element', 1],
+    ['<h2 v-html="texts.intro" />', 'container element', 1],
+    ['<span v-html="texts.intro" />', 'container element', 1],
+    ['<p><div v-html="texts.intro" /></p>', 'inside <p>', 1],
+    ['<h2><span><div v-html="texts.intro" /></span></h2>', 'inside <h2>', 1],
+    ['<a href="#x"><div v-html="texts.intro" /></a>', 'inside <a>', 1],
+    [
+      '<details><summary><div v-html="texts.intro" /></summary><p>x</p></details>',
+      'inside <summary>',
+      1,
+    ],
+    [
+      '<table><caption><div v-html="texts.intro" /></caption></table>',
+      'inside <caption>',
+      1,
+    ],
+    [
+      '<dl><dt><div v-html="texts.intro" /></dt><dd>x</dd></dl>',
+      'inside <dt>',
+      1,
+    ],
+    [
+      '<Dialog label="x"><template #trigger><div v-html="texts.intro" /></template><p>x</p></Dialog>',
+      'in a trigger',
+      1,
+    ],
+    ['<div v-html="texts.intro">More</div>', 'whole content', 1],
+    ['<div v-html="texts.intro"><p>x</p></div>', 'whole content', 1],
+    ['<div v-html="x" />', 'only takes a markup text', 1],
+    ['<div v-html="texts.a.b" />', 'texts.<key>', 1],
+    ['<div v-html="texts.Intro" />', 'a key starts with a lowercase letter', 1],
+    ['<p>{{ texts.intro }}</p><div v-html="texts.intro" />', 'used twice', 1],
+    [
+      '<ParagraphImage key="a" v-html="texts.intro" />',
+      'a markup text goes on a container element',
+      1,
+    ],
+    [
+      '<Dialog label="x" v-html="texts.intro"><p>x</p></Dialog>',
+      'a markup text goes on a container element',
+      1,
+    ],
+  ])('refuses %s', (source, message, line) => {
+    const errors = errorsOf(source)
+    expect(errors.map((e) => e.message).join('\n')).toContain(message)
+    expect(errors.find((e) => e.message.includes(message))?.line).toBe(line)
+  })
+})
+
 describe('scoping and renaming', () => {
   it('renames what is global on the page; the renderer prefixes the selectors', () => {
     const result =

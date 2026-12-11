@@ -24,6 +24,7 @@ import type {
   CompositionText,
 } from '../../types'
 import { markedName, renderedTexts, textProp } from './texts'
+import type { CompositionTextValue } from './texts'
 import { CHILD_KEY_OPTION, containers } from '../../shared/markup'
 import { countInside } from '../../shared/inside'
 import { computePlacement } from '../../shared/placement'
@@ -89,9 +90,9 @@ export default defineComponent({
       type: Array as PropType<FieldListItem[]>,
       default: () => [],
     },
-    /** The words of the paragraph's texts, by key. */
+    /** The paragraph's texts, by key. */
     texts: {
-      type: Object as PropType<ReadonlyMap<string, string>>,
+      type: Object as PropType<ReadonlyMap<string, CompositionTextValue>>,
       default: () => new Map(),
     },
     /**
@@ -271,6 +272,8 @@ export default defineComponent({
       return nodes.map((node) => {
         if (node.kind === 'text') return node.text
         if (node.kind === 'reference') return texts.value.get(node.key)
+        // Only as an element's whole content, rendered there.
+        if (node.kind === 'markup') return null
         if (node.kind === 'child') return renderChild(node)
         if (node.kind === 'element') {
           const attrs: Record<string, unknown> = { ...node.attrs }
@@ -283,18 +286,24 @@ export default defineComponent({
             attrs.open = ''
             delete attrs.name
           }
+          const common = {
+            ...attrs,
+            class: node.class,
+            id: node.id,
+            style: toStyle(node.style),
+          }
+          // A markup text: the HTML the backend filtered, the element's whole
+          // content. The tree check keeps it only there.
+          const only = node.children[0]
+          if (only?.kind === 'markup') {
+            return markText(
+              h(node.tag, { ...common, innerHTML: texts.value.html(only.key) }),
+              node.children,
+            )
+          }
           const children = render(node.children)
           return markText(
-            h(
-              node.tag,
-              {
-                ...attrs,
-                class: node.class,
-                id: node.id,
-                style: toStyle(node.style),
-              },
-              children.length ? children : undefined,
-            ),
+            h(node.tag, common, children.length ? children : undefined),
             node.children,
           )
         }

@@ -93,6 +93,45 @@ export const PHRASING_ELEMENTS = new Set([
 ])
 
 /**
+ * The elements that take a markup text (`v-html="texts.intro"`) as their whole
+ * content: those whose content is flow content, as the markup's.
+ */
+export const MARKUP_CONTAINERS = new Set([
+  'div',
+  'section',
+  'article',
+  'aside',
+  'header',
+  'footer',
+  'li',
+  'dd',
+  'blockquote',
+  'td',
+  'th',
+  'figcaption',
+])
+
+/**
+ * The elements no markup text may be inside, at any depth: they take only
+ * phrasing content, or no interactive content. The browser's parser would
+ * move a container out of them, and the page's hydration would fail.
+ */
+export const MARKUP_REFUSING_ELEMENTS = new Set([
+  ...PHRASING_ELEMENTS,
+  'p',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'dt',
+  'a',
+  'summary',
+  'caption',
+])
+
+/**
  * The at-rules the CSS may use. `@editing` is blökkli's own: its rules apply
  * only while editing.
  */

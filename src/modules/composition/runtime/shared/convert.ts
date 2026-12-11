@@ -14,6 +14,8 @@ const CONVERTERS: Record<number, (value: Record<string, unknown>) => unknown> =
     // Version 2 adds the texts of the paragraph (`['$', key]`): a version 1
     // tree has none, and reads as it is.
     1: (value) => ({ ...value, version: 2 }),
+    // Version 3 adds markup texts (`['$h', key]`): a version 2 tree has none.
+    2: (value) => ({ ...value, version: 3 }),
   }
 
 /**

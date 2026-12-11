@@ -1,4 +1,4 @@
-import { COMPOSITION_FORMAT_VERSION, nodesInOrder } from '../../shared/format'
+import { formatVersionOf, nodesInOrder } from '../../shared/format'
 import type {
   CompiledComposition,
   CompositionChildValues,
@@ -72,6 +72,7 @@ function renameStyles(
     if (
       node.kind === 'text' ||
       node.kind === 'reference' ||
+      node.kind === 'markup' ||
       node.kind === 'child'
     ) {
       continue
@@ -211,7 +212,7 @@ export function compileComposition(
   return {
     success: true,
     compiled: {
-      version: COMPOSITION_FORMAT_VERSION,
+      version: formatVersionOf(tree),
       scope,
       tree,
       css,

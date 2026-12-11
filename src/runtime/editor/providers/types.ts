@@ -429,7 +429,11 @@ export default async function (
       type: text.markup ? 'frame' : 'plain',
       required: !!text.required,
       maxLength: field.maxLength,
-      ...(field.readOnly ? { readOnly: true } : {}),
+      // A markup text on a field without markup: the backend would refuse
+      // its frame.
+      ...(field.readOnly || (text.markup && !field.markup)
+        ? { readOnly: true }
+        : {}),
     }
   }
 

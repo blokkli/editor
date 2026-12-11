@@ -1,5 +1,6 @@
 // Which texts a composition paragraph has, for the editor: its compiled tree's
-// references. The editor then edits each as `<field>:<key>`.
+// references, plain or markup. The editor then edits each as `<field>:<key>`,
+// a markup text in a frame.
 
 import type { BlokkliApp } from '#blokkli/editor/types/app'
 import type {
@@ -33,7 +34,12 @@ export function compositionTextsResolver(app: BlokkliApp): BlockTextsResolver {
     const texts =
       compiled && compiled !== 'newer'
         ? collectTexts(compiled.tree, components).map(
-            ({ key, required }): BlockText => ({ key, label: key, required }),
+            ({ key, role, required }): BlockText => ({
+              key,
+              label: key,
+              required,
+              ...(role === 'markup' ? { markup: true } : {}),
+            }),
           )
         : []
     cache.set(stored.compiled, texts)

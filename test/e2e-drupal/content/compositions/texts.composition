@@ -2,6 +2,7 @@
   <section class="texts">
     <h2 :title="texts.hint">{{ texts.title }}</h2>
     <p>{{ texts.note }}</p>
+    <div class="intro" v-html="texts.intro" />
     <Tabs default="first">
       <Tab value="first" :label="texts.firstTab"><p>The first panel.</p></Tab>
       <Tab value="second" label="Second"><p>The second panel.</p></Tab>

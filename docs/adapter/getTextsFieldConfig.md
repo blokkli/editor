@@ -14,6 +14,17 @@ Which keys a block has comes from the block itself, not from its bundle: every
 block of the bundle shares the field, but each may have different texts. A
 bundle has at most one field of texts.
 
+## Markup texts
+
+A text is plain or markup: a composition's `v-html="texts.intro"` refers to a
+markup text, HTML that the backend filters before it renders it. The editor
+edits a markup text in a frame, like a field of type `frame`, so the adapter
+needs [adapter.buildEditableFrameUrl], which receives the name `<field>:<key>`.
+
+Set `markup` on a field whose markup texts the backend accepts (in Drupal: the
+field has a text format). On a field without it, the editor shows a markup text
+but doesn't open it.
+
 ## Example
 
 ::: code-group
@@ -38,6 +49,9 @@ export default defineBlokkliEditAdapter((ctx) => {
 
           // The maximum number of characters of a text.
           maxLength: 20000,
+
+          // Optional: the field takes markup texts, edited in a frame.
+          markup: true,
 
           // Optional: the user may not change the field's texts.
           readOnly: false,

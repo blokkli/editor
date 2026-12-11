@@ -2,7 +2,9 @@
 # /en/texts-composition and /de/texte-komposition
 # (features/composition/texts). Its source is compositions/texts.composition.
 # The German translation has no text for `note`: the page shows the English
-# one there.
+# one there. `intro` is a markup text (v-html), in basic_html: its script, its
+# event attribute, its javascript: link and its stray </section> are what the
+# format removes or balances.
 key: texts-composition
 type: editorial
 title: { en: Texts composition, de: Texte-Komposition }
@@ -15,3 +17,15 @@ field_paragraphs:
       hint: { en: A hint, de: Ein Hinweis }
       note: { en: Only in English, de: null }
       firstTab: { en: First, de: Erste }
+      intro:
+        en: >-
+          <p>An <strong>intro</strong> in markup, with <a
+          href="javascript:alert(1)">a script link</a> and <a href="/en/blocks"
+          onclick="alert(1)">a handler</a>.</p> <script>window.bkIntroRan =
+          1</script></section><p>Its second paragraph.</p>
+        de: >-
+          <p>Eine <strong>Einleitung</strong> in Markup, mit <a
+          href="javascript:alert(1)">einem Skript-Link</a> und <a
+          href="/de/blocks" onclick="alert(1)">einem Handler</a>.</p>
+          <script>window.bkIntroRan = 1</script></section><p>Ihr zweiter
+          Absatz.</p>

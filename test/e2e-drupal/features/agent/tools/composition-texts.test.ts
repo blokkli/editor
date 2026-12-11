@@ -86,6 +86,8 @@ describe('agent: the texts of compositions', async () => {
       hint: 'A hint',
       note: 'Only in English',
       firstTab: 'First',
+      // A markup text: as stored, not as Drupal filters it.
+      intro: expect.stringContaining('<p>An <strong>intro</strong>'),
     })
     source = read.source
   })
@@ -164,6 +166,7 @@ describe('agent: the texts of compositions', async () => {
       lead: 'plain',
       note: 'plain',
       firstTab: 'plain',
+      intro: 'markup',
     })
     expect(JSON.parse(sent.texts!)).toEqual({ lead: 'A lead' })
 
@@ -178,6 +181,7 @@ describe('agent: the texts of compositions', async () => {
       title: 'Wörter nach Schlüssel',
       note: 'Only in English',
       firstTab: 'Erste',
+      intro: expect.stringContaining('<p>Eine <strong>Einleitung</strong>'),
       lead: 'A lead',
     })
   })

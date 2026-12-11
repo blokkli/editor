@@ -11,6 +11,8 @@ import {
   FRAGMENT_PATTERN,
   GLOBAL_ATTRIBUTES,
   ID_PATTERN,
+  MARKUP_CONTAINERS,
+  MARKUP_REFUSING_ELEMENTS,
   isReservedId,
 } from './markup'
 import {
@@ -168,13 +170,28 @@ function checkProps(
   return result
 }
 
-function checkNode(node: unknown, ctx: CheckContext): CompositionNode | null {
+/**
+ * Where nodes are, for the markup texts: in a container, which takes one as
+ * its whole content, or below an element (or a trigger) that refuses them.
+ */
+type Place = { container?: boolean; refused?: boolean }
+
+function checkNode(
+  node: unknown,
+  ctx: CheckContext,
+  place: Place,
+): CompositionNode | null {
   if (!isRecord(node)) return null
   switch (node.kind) {
     case 'text':
       return isString(node.text) ? { kind: 'text', text: node.text } : null
     case 'reference':
       return isTextKey(node.key) ? { kind: 'reference', key: node.key } : null
+    case 'markup':
+      // Whether it's the container's whole content, checkTree knows.
+      return place.container && !place.refused && isTextKey(node.key)
+        ? { kind: 'markup', key: node.key }
+        : null
     case 'element': {
       const tag = node.tag
       if (!isString(tag) || !Object.hasOwn(ALLOWED_ELEMENTS, tag)) return null
@@ -195,7 +212,10 @@ function checkNode(node: unknown, ctx: CheckContext): CompositionNode | null {
       const result: CompositionNode = {
         kind: 'element',
         tag,
-        children: checkTree(node.children, ctx),
+        children: checkTree(node.children, ctx, {
+          container: MARKUP_CONTAINERS.has(tag),
+          refused: place.refused || MARKUP_REFUSING_ELEMENTS.has(tag),
+        }),
       }
       if (Object.keys(attrs).length) result.attrs = attrs
       if (texts) result.texts = texts
@@ -263,7 +283,10 @@ function checkNode(node: unknown, ctx: CheckContext): CompositionNode | null {
           if (!slot || (slot.requires && props[slot.requires] !== true)) {
             continue
           }
-          slots[name] = checkTree(nodes, ctx)
+          // A trigger renders inside a <button>.
+          slots[name] = checkTree(nodes, ctx, {
+            refused: place.refused || slot.content === 'trigger',
+          })
         }
       }
       const result: CompositionNode = {
@@ -287,16 +310,26 @@ function checkNode(node: unknown, ctx: CheckContext): CompositionNode | null {
 
 /**
  * The tree, checked again with the compiler's lists and the current
- * definitions: anything else is dropped.
+ * definitions: anything else is dropped. A markup text stays only as the whole
+ * content of a container (whitespace aside), and not below an element that
+ * refuses one.
  */
 export function checkTree(
   nodes: unknown,
   ctx: CheckContext,
+  place: Place = {},
 ): CompositionNode[] {
   if (!Array.isArray(nodes)) return []
-  return nodes
-    .map((node) => checkNode(node, ctx))
+  const result = nodes
+    .map((node) => checkNode(node, ctx, place))
     .filter((node): node is CompositionNode => !!node)
+  const markup = result.filter((node) => node.kind === 'markup')
+  if (!markup.length) return result
+  const others = result.filter(
+    (node) =>
+      node.kind !== 'markup' && (node.kind !== 'text' || node.text.trim()),
+  )
+  return markup.length === 1 && !others.length ? markup : others
 }
 
 /**

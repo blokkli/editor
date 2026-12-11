@@ -1,8 +1,12 @@
 // What the compiler writes and the renderer reads: the format of a compiled,
 // signed composition. No imports outside this folder.
 
-/** The version the compiler writes. The renderer converts older ones. */
-export const COMPOSITION_FORMAT_VERSION = 2
+/**
+ * The newest version: the renderer reads every version up to it, converting
+ * older ones. The compiler writes the oldest that holds its tree
+ * (`formatVersionOf`).
+ */
+export const COMPOSITION_FORMAT_VERSION = 3
 
 /**
  * A text's key (`texts.title`): the key of the paragraph's field of texts
@@ -16,8 +20,11 @@ export const TEXT_KEY_PATTERN = /^[a-z]\w{0,63}$/
  */
 export const TEXT_ATTRIBUTES = ['title', 'aria-label']
 
-/** What a text is to the structure: plain text, here. */
-export type CompositionTextRole = 'plain'
+/**
+ * What a text is to the structure: plain text, or markup (`v-html`), HTML in
+ * the format of the paragraph's field of texts.
+ */
+export type CompositionTextRole = 'plain' | 'markup'
 
 /** Declarations of a `style` attribute, as property and value pairs. */
 export type CompositionStyle = [property: string, value: string][]
@@ -43,6 +50,14 @@ export type CompositionTextNode = { kind: 'text'; text: string }
  * content of its element, which editors then edit.
  */
 export type CompositionReferenceNode = { kind: 'reference'; key: string }
+
+/**
+ * A markup text of the paragraph (`<div v-html="texts.intro" />`): HTML in the
+ * format of the paragraph's field of texts, which the backend filters. The
+ * only child of its element, a container (`MARKUP_CONTAINERS`), which editors
+ * then edit.
+ */
+export type CompositionMarkupNode = { kind: 'markup'; key: string }
 
 export type CompositionElementNode = {
   kind: 'element'
@@ -82,6 +97,7 @@ export type CompositionComponentNode = {
 export type CompositionNode =
   | CompositionTextNode
   | CompositionReferenceNode
+  | CompositionMarkupNode
   | CompositionElementNode
   | CompositionChildNode
   | CompositionComponentNode
@@ -126,6 +142,7 @@ export type CompiledComposition = {
  * - text: the string;
  * - a text of the paragraph: `['$', key]`, also as the value of an attribute
  *   or a prop;
+ * - a markup text of the paragraph: `['$h', key]`;
  * - element: `[tag, attrs?, ...children]`, the attributes with `class`, `id`
  *   and `style` (`prop:value;…`) among them;
  * - placed paragraph: `['#key', bundle, { class?, id?, imageStyle? }?]`;
@@ -185,7 +202,7 @@ export type CompositionMessage = {
 /** An element, a placed paragraph or a component. */
 export type CompositionTagNode = Exclude<
   CompositionNode,
-  CompositionTextNode | CompositionReferenceNode
+  CompositionTextNode | CompositionReferenceNode | CompositionMarkupNode
 >
 
 /**
@@ -198,7 +215,13 @@ export function nodesInOrder(
   result: CompositionTagNode[] = [],
 ): CompositionTagNode[] {
   for (const node of nodes) {
-    if (node.kind === 'text' || node.kind === 'reference') continue
+    if (
+      node.kind === 'text' ||
+      node.kind === 'reference' ||
+      node.kind === 'markup'
+    ) {
+      continue
+    }
     result.push(node)
     if (node.kind === 'element') nodesInOrder(node.children, result)
     else if (node.kind === 'component') {
@@ -206,6 +229,26 @@ export function nodesInOrder(
     }
   }
   return result
+}
+
+/** Whether a tree has a markup text, at any depth. */
+function hasMarkup(nodes: CompositionNode[]): boolean {
+  return nodes.some(
+    (node) =>
+      node.kind === 'markup' ||
+      (node.kind === 'element' && hasMarkup(node.children)) ||
+      (node.kind === 'component' &&
+        Object.values(node.slots).some((slot) => hasMarkup(slot))),
+  )
+}
+
+/**
+ * The version the compiler writes for a tree: the oldest that holds it. A
+ * tree without markup texts is version 2, so that a renderer from before them
+ * (a tab opened before a deploy) still renders it.
+ */
+export function formatVersionOf(tree: CompositionNode[]): number {
+  return hasMarkup(tree) ? 3 : 2
 }
 
 /** Where Nuxt's server compiles, checks and signs a source. */

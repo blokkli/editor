@@ -12,6 +12,8 @@ import {
   FRAGMENT_PATTERN,
   GLOBAL_ATTRIBUTES,
   ID_PATTERN,
+  MARKUP_CONTAINERS,
+  MARKUP_REFUSING_ELEMENTS,
   PHRASING_ELEMENTS,
   containers,
   fitsInTrigger,
@@ -48,12 +50,14 @@ import type { CompilerContext, Messages, SourcePosition } from './types'
 
 /**
  * Where the nodes are: any markup, or a trigger (inside a `<button>`); the
- * component they are directly in, and every component around them.
+ * component they are directly in, and every component around them; the
+ * element around them that refuses a markup text below it, if any.
  */
 type Scope = {
   mode: 'flow' | 'trigger'
   parent?: string
   ancestors: string[]
+  markupRefusedBy?: string
 }
 
 /** An attribute, written or bound, with its value. */
@@ -62,6 +66,8 @@ type Attr = {
   value: unknown
   /** Bound to a text of the paragraph (`:title="texts.note"`): its key. */
   reference?: string
+  /** `v-html="texts.intro"`: a markup text, whose key is `reference`. */
+  html?: boolean
   bound: boolean
   /** Written without a value (`<Slides loop>`). */
   bare: boolean
@@ -105,7 +111,6 @@ function otherWays(context: CompilerContext) {
       ? `Event handlers aren't allowed: a mechanic's trigger (${triggering}) does it, or <details>/<summary>.`
       : "Event handlers aren't allowed: <details>/<summary>, or :hover, :focus-within and :target in CSS.",
     model: `v-model isn't allowed: ${slider}`,
-    html: "v-html isn't allowed: write the markup itself.",
     text: "v-text isn't allowed: write the text itself.",
     slot: '#name only goes on a <template> directly inside a component that has that slot.',
   }
@@ -200,7 +205,11 @@ export function buildTree(
    * A text's key, used once: each text has one place, which editors edit.
    * False after an error.
    */
-  function useTextKey(key: string, at: SourcePosition): boolean {
+  function useTextKey(
+    key: string,
+    at: SourcePosition,
+    role: CompositionTextRole = 'plain',
+  ): boolean {
     if (!TEXT_KEY_PATTERN.test(key)) {
       messages.error(
         `${TEXTS}.${key}: a key starts with a lowercase letter, and has up to 64 letters, digits and underscores (${TEXTS}.note1930).`,
@@ -215,9 +224,14 @@ export function buildTree(
       )
       return false
     }
-    texts.set(key, 'plain')
+    texts.set(key, role)
     return true
   }
+
+  /** The containers of a markup text, for the messages. */
+  const markupContainers = [...MARKUP_CONTAINERS]
+    .map((t) => `<${t}>`)
+    .join(', ')
 
   /** `{{ texts.<key> }}`, as `texts.<key>` would be written in its place. */
   const referenceExample = (node: CompositionReferenceNode) =>
@@ -270,8 +284,12 @@ export function buildTree(
     removals.push({ start, end: node.loc.end.offset })
   }
 
-  /** The attributes of an element, bindings resolved. Directives are refused. */
-  function readAttributes(el: ElementNode): Attr[] {
+  /**
+   * The attributes of an element, bindings resolved. Directives are refused,
+   * but `v-html` with a markup text on an HTML element (`element`), which
+   * convertElement checks.
+   */
+  function readAttributes(el: ElementNode, element = false): Attr[] {
     const attrs: Attr[] = []
     for (const prop of el.props) {
       if (!isDirective(prop)) {
@@ -283,6 +301,11 @@ export function buildTree(
           at: prop.loc.start,
           node: prop,
         })
+        continue
+      }
+      if (prop.name === 'html') {
+        const html = readHtml(el, prop, element)
+        if (html) attrs.push(html)
         continue
       }
       if (prop.name !== 'bind') {
@@ -358,6 +381,53 @@ export function buildTree(
       })
     }
     return attrs
+  }
+
+  /**
+   * `v-html="texts.<key>"`: a markup text of the paragraph, HTML in the format
+   * of its field of texts. Anything else in v-html is refused, and v-html on a
+   * placed paragraph or a component.
+   */
+  function readHtml(
+    el: ElementNode,
+    prop: DirectiveNode,
+    element: boolean,
+  ): Attr | null {
+    const example = `<div v-html="${TEXTS}.intro" />`
+    if (!element) {
+      messages.error(
+        `<${el.tag}> ${prop.rawName}: a markup text goes on a container element (${markupContainers}): ${example}.`,
+        prop.loc.start,
+      )
+      return null
+    }
+    const exp = prop.exp
+    const code = exp && 'content' in exp ? exp.content : ''
+    const at = exp?.loc.start ?? prop.loc.start
+    const reference = readTextReference(
+      code,
+      at,
+      `<${el.tag}> ${prop.rawName}`,
+      messages,
+    )
+    if (reference === false) return null
+    if (reference === null || prop.arg || prop.modifiers.length) {
+      messages.error(
+        `<${el.tag}> ${prop.rawName}: v-html only takes a markup text of the paragraph (${example}), whose HTML editors edit. Write any other markup itself.`,
+        prop.loc.start,
+      )
+      return null
+    }
+    return {
+      name: 'v-html',
+      value: undefined,
+      reference,
+      html: true,
+      bound: true,
+      bare: false,
+      at: prop.loc.start,
+      node: prop,
+    }
   }
 
   /** An attribute's value as a string; null to leave it out. */
@@ -614,7 +684,12 @@ export function buildTree(
     const allowed = new Set([...GLOBAL_ATTRIBUTES, ...own])
     const node: CompositionElementNode = { kind: 'element', tag, children: [] }
     const attrs: Record<string, string> = {}
-    for (const attr of readAttributes(el)) {
+    let markup: Attr | undefined
+    for (const attr of readAttributes(el, true)) {
+      if (attr.html) {
+        markup = attr
+        continue
+      }
       if (readCommon(attr, node, label)) continue
       if (attr.reference !== undefined) {
         if (!TEXT_ATTRIBUTES.includes(attr.name)) {
@@ -654,8 +729,54 @@ export function buildTree(
       attrs[attr.name] = value
     }
     if (Object.keys(attrs).length) node.attrs = attrs
-    node.children = wholeContent(convertNodes(el.children, scope), label)
+    if (markup?.reference !== undefined) {
+      node.children = markupContent(el, markup.reference, markup.at, scope)
+      return node
+    }
+    const childScope: Scope = MARKUP_REFUSING_ELEMENTS.has(tag)
+      ? { ...scope, markupRefusedBy: scope.markupRefusedBy ?? tag }
+      : scope
+    node.children = wholeContent(convertNodes(el.children, childScope), label)
     return node
+  }
+
+  /**
+   * The content of an element with a markup text: the text alone. The element
+   * must be a container, outside the elements that refuse one, and have no
+   * other content.
+   */
+  function markupContent(
+    el: ElementNode,
+    key: string,
+    at: SourcePosition,
+    scope: Scope,
+  ): CompositionNode[] {
+    const label = `<${el.tag} v-html="${TEXTS}.${key}">`
+    if (!MARKUP_CONTAINERS.has(el.tag)) {
+      messages.error(
+        `${label}: a markup text goes on a container element (${markupContainers}): its HTML has paragraphs and lists, which <${el.tag}> can't hold.`,
+        at,
+      )
+      return []
+    }
+    if (scope.markupRefusedBy) {
+      messages.error(
+        `${label} inside <${scope.markupRefusedBy}>: <${scope.markupRefusedBy}> can't hold a container, put it beside it.`,
+        at,
+      )
+      return []
+    }
+    const content = el.children.find(
+      (c) => !(c.type === NodeTypes.TEXT && !c.content.trim()),
+    )
+    if (content) {
+      messages.error(
+        `${label}: the markup text is the whole content of its element, which editors then edit: put what's beside it in elements of its own.`,
+        content.loc.start,
+      )
+      return []
+    }
+    return useTextKey(key, at, 'markup') ? [{ kind: 'markup', key }] : []
   }
 
   function convertParagraph(
@@ -1175,6 +1296,7 @@ export function buildTree(
           mode,
           parent: name,
           ancestors: [...scope.ancestors, name],
+          markupRefusedBy: scope.markupRefusedBy,
         }),
         slotName === 'default'
           ? `directly between the tags of ${label}`

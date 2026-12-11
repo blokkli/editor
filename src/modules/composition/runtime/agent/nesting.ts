@@ -63,7 +63,11 @@ function writeHtml(
   return nodes
     .map((node) => {
       if (node.kind === 'text') return escapeText(node.text)
-      if (node.kind === 'reference') return REFERENCE_TEXT
+      // A markup text: its HTML is the backend's, in a container that holds
+      // flow content; a text stands in for it.
+      if (node.kind === 'reference' || node.kind === 'markup') {
+        return REFERENCE_TEXT
+      }
       const n = index.get(node)
       if (node.kind === 'child') {
         // The marker goes on the root element of the paragraph's markup.
@@ -117,7 +121,7 @@ function textOf(nodes: CompositionNode[]): string {
       .map((c) =>
         c.kind === 'text'
           ? c.text
-          : c.kind === 'reference'
+          : c.kind === 'reference' || c.kind === 'markup'
             ? REFERENCE_TEXT
             : ' ',
       )
@@ -153,7 +157,13 @@ export function checkNesting(
   const parentOf = new Map<number, number | null>()
   const visit = (nodes: CompositionNode[], parent: number | null) => {
     for (const node of nodes) {
-      if (node.kind === 'text' || node.kind === 'reference') continue
+      if (
+        node.kind === 'text' ||
+        node.kind === 'reference' ||
+        node.kind === 'markup'
+      ) {
+        continue
+      }
       const n = index.get(node)!
       parentOf.set(n, parent)
       visit(childrenOf(node, tree), n)

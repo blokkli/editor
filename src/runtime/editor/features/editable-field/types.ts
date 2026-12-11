@@ -38,6 +38,12 @@ export type TextsFieldConfig = {
   maxLength: number
 
   /**
+   * The field takes markup texts, edited in a frame (`buildEditableFrameUrl`).
+   * Without it, the editor shows a markup text, but doesn't open it.
+   */
+  markup?: boolean
+
+  /**
    * The user may not change the field's texts.
    */
   readOnly?: boolean

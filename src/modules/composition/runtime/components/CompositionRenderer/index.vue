@@ -74,10 +74,14 @@ const props = defineProps<{
   /** The field that holds them. */
   fieldName?: string
   /**
-   * The words of the paragraph's texts (`{{ texts.title }}`), in the page's
-   * language. A text that isn't here renders empty.
+   * The paragraph's texts (`{{ texts.title }}`), in the page's language: the
+   * words, and for a markup text (`v-html="texts.intro"`) the HTML the
+   * backend filtered with its field's format (`processed`). A text that isn't
+   * here renders empty, and so does a markup text without `processed`.
    */
-  texts?: Array<{ key: string; value: string } | null | undefined> | null
+  texts?: Array<
+    { key: string; value: string; processed?: string | null } | null | undefined
+  > | null
   /**
    * The paragraph's field of texts (`field_blokkli_composition_texts` in
    * Drupal): while editing, each text is edited as `<field>:<key>`.
@@ -119,7 +123,14 @@ const textMap = computed(
   () =>
     new Map(
       (props.texts ?? []).flatMap((text) =>
-        text ? [[text.key, text.value] as const] : [],
+        text
+          ? [
+              [
+                text.key,
+                { value: text.value, processed: text.processed },
+              ] as const,
+            ]
+          : [],
       ),
     ),
 )

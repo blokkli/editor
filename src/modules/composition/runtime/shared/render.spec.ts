@@ -12,7 +12,10 @@ import { computePlacement } from './placement'
 import { moduleCss } from './styles'
 import postcss from 'postcss'
 import type { Rule } from 'postcss'
-import { TEXT_KEY_PATTERN as SHARED_TEXT_KEY_PATTERN } from './format'
+import {
+  COMPOSITION_FORMAT_VERSION,
+  TEXT_KEY_PATTERN as SHARED_TEXT_KEY_PATTERN,
+} from './format'
 import type {
   CompiledComposition,
   CompositionComponentNode,
@@ -74,6 +77,11 @@ function compile(source: string): CompiledComposition {
   const result = compileComposition(source, compilerContext)
   if (!result.success) throw new Error(JSON.stringify(result.errors))
   return result.compiled
+}
+
+/** A compiled composition as readCompiled gives it: at the newest version. */
+function latest(compiled: CompiledComposition): CompiledComposition {
+  return { ...compiled, version: COMPOSITION_FORMAT_VERSION }
 }
 
 /** A key pair, as `blokkli composition keys` makes it. */
@@ -143,7 +151,7 @@ describe('readCompiled', () => {
   it('decodes the current version, and knows a newer one', () => {
     const compiled = compile('<p class="a" style="color: red">x</p>')
     const encoded = encodeComposition(compiled)
-    expect(readCompiled(JSON.stringify(encoded))).toEqual(compiled)
+    expect(readCompiled(JSON.stringify(encoded))).toEqual(latest(compiled))
     expect(readCompiled(JSON.stringify({ ...encoded, version: 99 }))).toBe(
       'newer',
     )
@@ -155,6 +163,19 @@ describe('readCompiled', () => {
     const compiled = compile('<p class="a">x</p>')
     const encoded = encodeComposition(compiled)
     expect(readCompiled(JSON.stringify({ ...encoded, version: 1 }))).toEqual(
+      latest(compiled),
+    )
+  })
+
+  it('is written as version 2 without markup texts, as version 3 with them', () => {
+    // A renderer from before markup texts reads version 2, and calls a tree
+    // with one newer.
+    expect(compile('<div>{{ texts.title }}</div>').version).toBe(2)
+    const compiled = compile(
+      '<section><div class="intro" v-html="texts.intro" /></section>',
+    )
+    expect(compiled.version).toBe(3)
+    expect(readCompiled(JSON.stringify(encodeComposition(compiled)))).toEqual(
       compiled,
     )
   })
@@ -315,6 +336,65 @@ describe('checkTree', () => {
         checkContext,
       ),
     ).toEqual([countdown('2027-06-11T10:00'), countdown('2027-06-11T08:00Z')])
+  })
+
+  it('keeps a markup text only as the whole content of a container', () => {
+    const markup = { kind: 'markup', key: 'intro' }
+    const element = (tag: string, children: unknown[]) => ({
+      kind: 'element',
+      tag,
+      children,
+    })
+    expect(
+      checkTree(
+        [
+          element('div', [{ kind: 'text', text: ' ' }, markup]),
+          element('td', [markup]),
+          element('p', [markup]),
+          element('h2', [markup]),
+          element('div', [markup, { kind: 'text', text: 'x' }]),
+          element('div', [markup, markup]),
+          element('div', [{ kind: 'markup', key: 'Intro' }]),
+          element('p', [element('span', [element('div', [markup])])]),
+          element('a', [element('div', [markup])]),
+          markup,
+        ],
+        checkContext,
+      ),
+    ).toEqual([
+      element('div', [markup]),
+      element('td', [markup]),
+      element('p', []),
+      element('h2', []),
+      element('div', [{ kind: 'text', text: 'x' }]),
+      element('div', []),
+      element('div', []),
+      element('p', [element('span', [element('div', [])])]),
+      element('a', [element('div', [])]),
+    ])
+  })
+
+  it('keeps no markup text in a slot or a trigger', () => {
+    const markup = { kind: 'markup', key: 'intro' }
+    const container = { kind: 'element', tag: 'div', children: [markup] }
+    const dialog = {
+      kind: 'component',
+      name: 'Dialog',
+      props: { label: 'Open' },
+      slots: {
+        default: [markup, container],
+        trigger: [container],
+      },
+    }
+    expect(checkTree([dialog], checkContext)).toEqual([
+      {
+        ...dialog,
+        slots: {
+          default: [container],
+          trigger: [{ ...container, children: [] }],
+        },
+      },
+    ])
   })
 
   it('leaves out a slot whose prop is missing: #close needs unstyled', () => {
@@ -551,6 +631,13 @@ describe('the compact form of texts of the paragraph', () => {
       ['h2', { title: ['$', 'hint'] }, ['$', 'title']],
       ['@Range', { label: ['$', 'year'] }, { default: [['p', 'x']] }],
     ])
+    expect(readCompiled(JSON.stringify(encoded))).toEqual(latest(compiled))
+  })
+
+  it('writes a markup text as a node of its own', () => {
+    const compiled = compile('<div v-html="texts.intro" />')
+    const encoded = encodeComposition(compiled)
+    expect(encoded.tree).toEqual([['div', ['$h', 'intro']]])
     expect(readCompiled(JSON.stringify(encoded))).toEqual(compiled)
   })
 })
@@ -558,14 +645,15 @@ describe('the compact form of texts of the paragraph', () => {
 describe('collectTexts', () => {
   it('lists the texts in document order, a required prop required', () => {
     const { tree } = compile(
-      '<h2 :title="texts.hint">{{ texts.title }}</h2><Range :label="texts.year"><p>{{ texts.note }}</p></Range><Tabs><Tab value="a" :label="texts.tab"><p>x</p></Tab></Tabs>',
+      '<h2 :title="texts.hint">{{ texts.title }}</h2><Range :label="texts.year"><p>{{ texts.note }}</p></Range><Tabs><Tab value="a" :label="texts.tab"><div v-html="texts.body" /></Tab></Tabs>',
     )
     expect(collectTexts(tree, components)).toEqual([
-      { key: 'hint', required: false },
-      { key: 'title', required: false },
-      { key: 'year', required: true },
-      { key: 'note', required: false },
-      { key: 'tab', required: false },
+      { key: 'hint', role: 'plain', required: false },
+      { key: 'title', role: 'plain', required: false },
+      { key: 'year', role: 'plain', required: true },
+      { key: 'note', role: 'plain', required: false },
+      { key: 'tab', role: 'plain', required: false },
+      { key: 'body', role: 'markup', required: false },
     ])
   })
 })
@@ -584,7 +672,7 @@ describe('the round trip', () => {
         'verified',
       )
       const read = readCompiled(stored.compiled) as CompiledComposition
-      expect(read).toEqual(compiled)
+      expect(read).toEqual(latest(compiled))
       expect(checkTree(read.tree, checkContext)).toEqual(compiled.tree)
       expect(checkCss(read.css)).toEqual(compiled.css)
     },

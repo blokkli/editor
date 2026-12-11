@@ -16,12 +16,14 @@ const TITLE = {
 }
 
 /**
- * The composition has a plain title and a field of texts. The resolver knows
- * the texts of the composition "c1" only.
+ * The composition has a plain title and a field of texts, which takes markup
+ * texts unless `markup` is false. The resolver knows the texts of the
+ * composition "c1" only.
  */
 async function createProvider(
   options: {
     readOnly?: boolean
+    markup?: boolean
     resolver?: BlockTextsResolver
   } = {},
 ) {
@@ -37,6 +39,7 @@ async function createProvider(
           entityBundle: 'composition',
           label: 'Texts',
           maxLength: 20000,
+          markup: options.markup ?? true,
           readOnly: options.readOnly,
         },
       ]),
@@ -82,9 +85,25 @@ describe('getEditableField', () => {
       required: false,
       maxLength: 20000,
     })
+    expect(types.getEditableField(COMPOSITION, 'field_texts:intro')).toEqual({
+      name: 'field_texts:intro',
+      entityType: 'paragraph',
+      entityBundle: 'composition',
+      label: 'Intro',
+      type: 'frame',
+      required: true,
+      maxLength: 20000,
+    })
+  })
+
+  it('makes a markup text read-only on a field without markup texts', async () => {
+    const types = await createProvider({ markup: false })
     expect(
       types.getEditableField(COMPOSITION, 'field_texts:intro'),
-    ).toMatchObject({ type: 'frame', required: true })
+    ).toMatchObject({ type: 'frame', readOnly: true })
+    expect(
+      types.getEditableField(COMPOSITION, 'field_texts:title')?.readOnly,
+    ).toBeUndefined()
   })
 
   it("doesn't find a text the block doesn't have", async () => {

@@ -6,8 +6,10 @@ import TextSpan from '../TextSpan'
 import { markedName, renderedTexts, textProp } from './texts'
 
 const words = new Map([
-  ['title', 'Hello'],
-  ['constructor', 'Any key'],
+  ['title', { value: 'Hello' }],
+  ['constructor', { value: 'Any key' }],
+  ['intro', { value: '<p>Raw</p><script>x</script>', processed: '<p>Raw</p>' }],
+  ['outro', { value: '<p>Stored</p>', processed: null }],
 ])
 
 describe('the texts of the paragraph', () => {
@@ -20,9 +22,19 @@ describe('the texts of the paragraph', () => {
     expect(renderedTexts(new Map(), 'field_texts').get('toString')).toBe('')
   })
 
+  it('give a markup text the filtered HTML only, never the stored value', () => {
+    expect(texts.html('intro')).toBe('<p>Raw</p>')
+    expect(texts.html('outro')).toBe('')
+    expect(texts.html('title')).toBe('')
+    expect(texts.html('missing')).toBe('')
+  })
+
   it('mark an element whose whole content is a text', () => {
     expect(markedName(texts, [{ kind: 'reference', key: 'title' }])).toBe(
       'field_texts:title',
+    )
+    expect(markedName(texts, [{ kind: 'markup', key: 'intro' }])).toBe(
+      'field_texts:intro',
     )
     expect(markedName(texts, [{ kind: 'text', text: 'Literal' }])).toBe(
       undefined,

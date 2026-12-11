@@ -3,10 +3,14 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import type { Locator, Page } from 'playwright-core'
 import {
   blockHost,
+  editableFrame,
   editableOverlay,
   editableText,
+  frameSrc,
   openEditableField,
   plaintextEditor,
+  saveByClickAway,
+  setFrameValue,
   storedFieldValue,
   waitForEditableText,
 } from '../../support/editable'
@@ -43,7 +47,8 @@ function batchRow(page: Page, key: string): Locator {
  * (content/nodes/texts-composition.yml): its source refers to them by key
  * (compositions/texts.composition), its field of texts holds them per
  * language.
- * The German translation has no text for `note`.
+ * The German translation has no text for `note`. `intro` is a markup text
+ * (`v-html`), which Drupal filters with the field's format (basic_html).
  *
  * Page lifecycle: an anonymous page for the server's HTML, then one editor
  * page, in English and then in German.
@@ -76,6 +81,34 @@ describe('composition: texts', async () => {
       expect(html).toMatch(/<p[^>]*>Only in English<\/p>/)
       expect(html).toMatch(new RegExp(`<span>${tab}</span>`))
       expect(html).toContain('<span>Second</span>')
+    }
+    expect(messages).toEqual([])
+    await page.close()
+  })
+
+  test('renders a markup text as Drupal filtered it, in each language', async () => {
+    const page = await openAnonymousPage(sandbox, { public: true })
+    const messages = recordHydrationMessages(page)
+    const pages = [
+      ['/en/texts-composition', 'An <strong>intro</strong>', 'Its second'],
+      [
+        '/de/texte-komposition',
+        'Eine <strong>Einleitung</strong>',
+        'Ihr zweiter',
+      ],
+    ]
+    for (const [path, first, second] of pages) {
+      const response = await page.goto(url(path!), { waitUntil: 'hydration' })
+      const html = (await response?.text()) ?? ''
+      // The container's content, as the server rendered it: the format's
+      // paragraphs, without what it removes.
+      const intro = /<div class="intro[^"]*"[^>]*>([\s\S]*?)<\/div>/.exec(
+        html,
+      )?.[1]
+      expect(intro).toContain(`<p>${first}`)
+      expect(intro).toContain(`<p>${second}`)
+      expect(intro).not.toMatch(/<script|\son\w+=|javascript:|<\/section>/i)
+      expect(await page.evaluate(() => 'bkIntroRan' in window)).toBe(false)
     }
     expect(messages).toEqual([])
     await page.close()
@@ -154,10 +187,52 @@ describe('composition: texts', async () => {
     await editsTheLabel()
   })
 
+  test('a markup text is edited in a frame, and Drupal stores it', async () => {
+    const intro = page.locator(
+      `[data-bk-uuid="${COMPOSITION}"] [data-blokkli-editable-field="${compositionText('intro')}"]`,
+    )
+    const { x, y } = await pointAt(page, intro)
+    await page.mouse.dblclick(x, y)
+    // Drupal's form for the text, by its address `<field>:<key>`.
+    await editableFrame(page)
+    expect(await frameSrc(page)).toContain(
+      `/edit/rich_text/${compositionText('intro')}/${COMPOSITION}?`,
+    )
+
+    const host = await blockHost(page, COMPOSITION)
+    await setFrameValue(page, '<p>Edited <strong>markup</strong></p>')
+    await waitForEditableText(
+      page,
+      compositionText('intro'),
+      host,
+      'Edited markup',
+    )
+    const stored = nextMutation(page, 'pbUpdateFieldValue')
+    await saveByClickAway(page)
+    const variables = await stored
+    expect(variables).toMatchObject({
+      uuid: COMPOSITION,
+      fieldName: compositionText('intro'),
+      langcode: 'en',
+    })
+    expect(variables.value).toContain('Edited <strong>markup</strong>')
+    await editableOverlay(page).waitFor({ state: 'detached' })
+    await expect
+      .poll(() => storedFieldValue(page, COMPOSITION, compositionText('intro')))
+      .toContain('Edited <strong>markup</strong>')
+    // Rendered again from what Drupal filtered.
+    await waitForEditableText(
+      page,
+      compositionText('intro'),
+      host,
+      'Edited markup',
+    )
+  })
+
   test('translators translate the texts in the workbench', async () => {
     await switchLanguage(page, 'de')
     await openTranslateDialog(page)
-    for (const key of ['title', 'hint', 'note', 'firstTab']) {
+    for (const key of ['title', 'hint', 'note', 'firstTab', 'intro']) {
       await batchRow(page, key).waitFor({ state: 'visible' })
     }
 

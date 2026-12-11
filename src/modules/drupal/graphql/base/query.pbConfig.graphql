@@ -75,6 +75,7 @@ query pbConfig($entityType: String!, $entityBundle: String!) {
     entityType
     entityBundle
     maxLength
+    markup
   }
 
   droppableFieldConfig: pbGetDroppableFieldConfig(

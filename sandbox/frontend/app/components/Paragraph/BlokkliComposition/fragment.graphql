@@ -2,6 +2,7 @@ fragment paragraphBlokkliComposition on ParagraphBlokkliComposition {
   texts: paragraphsBlokkliTexts {
     key
     value
+    processed
   }
   paragraphs: fieldBlokkliCompositionParts {
     ...paragraphsFieldItem

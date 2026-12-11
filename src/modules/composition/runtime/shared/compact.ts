@@ -88,6 +88,9 @@ function decodeCommon(attrs: Record<string, unknown>): Common {
 /** A text of the paragraph, as a node or as an attribute's or prop's value. */
 const REFERENCE = '$'
 
+/** A markup text of the paragraph. */
+const MARKUP = '$h'
+
 function encodeReferences(
   texts: Record<string, string> | undefined,
 ): Record<string, unknown> {
@@ -127,6 +130,8 @@ export function encodeTree(nodes: CompositionNode[]): EncodedNode[] {
         return node.text
       case 'reference':
         return [REFERENCE, node.key]
+      case 'markup':
+        return [MARKUP, node.key]
       case 'element': {
         const attrs = {
           ...node.attrs,
@@ -167,6 +172,7 @@ function decodeNode(node: unknown): CompositionNode | null {
   if (!Array.isArray(node) || typeof node[0] !== 'string') return null
   const [head, ...rest] = node as [string, ...unknown[]]
   if (head === REFERENCE) return { kind: 'reference', key: rest[0] as string }
+  if (head === MARKUP) return { kind: 'markup', key: rest[0] as string }
   if (head.startsWith('#')) {
     const attrs = isRecord(rest[1]) ? rest[1] : {}
     const { class: className, id } = decodeCommon(attrs)
