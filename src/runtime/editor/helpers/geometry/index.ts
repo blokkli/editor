@@ -239,6 +239,21 @@ export function getDistance(a: Coord, b: Coord) {
   return Math.sqrt(dx * dx + dy * dy)
 }
 
+/** A click at a moment (`Date.now()`). */
+export type TimedClick = Coord & { time: number }
+
+/**
+ * Whether a click makes a double click with the one before: soon after it, at
+ * the same point.
+ */
+export function isDoubleClick(first: TimedClick, second: TimedClick): boolean {
+  return (
+    second.time - first.time < 400 &&
+    Math.abs(second.x - first.x) < 3 &&
+    Math.abs(second.y - first.y) < 3
+  )
+}
+
 /**
  * Position the given rectToPlace so that it doesn't overlap with any of the blockingRects.
  */

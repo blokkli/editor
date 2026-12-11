@@ -19,7 +19,11 @@
 
 <script lang="ts" setup>
 import { falsy } from '#blokkli/helpers'
-import { getDistance, isInsideRect } from '#blokkli/editor/helpers/geometry'
+import {
+  getDistance,
+  isDoubleClick,
+  isInsideRect,
+} from '#blokkli/editor/helpers/geometry'
 import {
   MOUSE_BUTTON,
   MOUSE_BUTTONS,
@@ -504,10 +508,12 @@ function onPointerUp(e: PointerEvent) {
     lastInteractedElement &&
     isSameTarget(clicked, lastInteractedElement)
   ) {
-    const deltaTime = Date.now() - pointerUpTimestamp
-    const deltaX = Math.abs(lastInteractedElement.x - e.clientX)
-    const deltaY = Math.abs(lastInteractedElement.y - e.clientY)
-    if (deltaTime < 400 && deltaX < 3 && deltaY < 3) {
+    if (
+      isDoubleClick(
+        { ...lastInteractedElement, time: pointerUpTimestamp },
+        { x: e.clientX, y: e.clientY, time: Date.now() },
+      )
+    ) {
       if (clicked.editableFieldName) {
         pointerDownOnCanvas = false
         eventBus.emit('editable:open', {

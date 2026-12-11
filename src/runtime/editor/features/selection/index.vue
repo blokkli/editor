@@ -18,8 +18,10 @@ import {
   calculateIntersection,
   getBounds,
   intersects,
+  isDoubleClick,
   isInsideRect,
 } from '#blokkli/editor/helpers/geometry'
+import type { TimedClick } from '#blokkli/editor/helpers/geometry'
 import { modulo } from '#blokkli/editor/helpers/math'
 import {
   computed,
@@ -49,7 +51,7 @@ defineBlokkliFeature({
   icon: 'bk_mdi_select',
   label: 'Selection',
   description:
-    'Renders an overlay that highlights the selected blocks, and passes clicks on their v-blokkli-clickable elements to them.',
+    'Renders an overlay that highlights the selected blocks, and passes clicks on their v-blokkli-clickable elements to them (a double click on an editable in one opens it).',
 })
 
 const {
@@ -65,6 +67,7 @@ const {
   blocks,
   permissions,
   keyboard,
+  directive,
 } = useBlokkli()
 
 /**
@@ -109,6 +112,26 @@ function clickableAt(x: number, y: number): HTMLElement | null {
   return null
 }
 
+/** The text of a block under the point that the user may edit, and its element. */
+function editableAt(x: number, y: number) {
+  const field = directive.getEditableAtPoint(x, y)
+  if (
+    !field ||
+    field.type !== itemEntityType ||
+    !permissions.canEditFieldValue(field, field.fieldName)
+  ) {
+    return null
+  }
+  const element = directive.findEditableElement(field.fieldName, field)
+  return element ? { field, element } : null
+}
+
+/**
+ * The last click on a text, also the one that selected its block: a second one
+ * there makes a double click.
+ */
+let lastTextClick: (TimedClick & { key: string }) | null = null
+
 // The cursor asks every frame: the answer only changes when the pointer, the
 // artboard or the selection does.
 let cursorCache: { key: string; pointer: boolean } | null = null
@@ -139,8 +162,28 @@ void defineRenderer('clickables', {
     if (keyboard.isPressingControl.value || keyboard.isPressingShift.value) {
       return false
     }
+    const click = { x: mouse.x, y: mouse.y, time: Date.now() }
+    const previous = lastTextClick
+    const editable = editableAt(mouse.x, mouse.y)
+    lastTextClick = editable ? { ...click, key: editable.field.key } : null
     const clickable = clickableAt(mouse.x, mouse.y)
     if (!clickable) return false
+    // A double click on a text in it edits the text. The first click selects
+    // the block or is the element's (the tab shows); the second opens the
+    // text instead of clicking again, which would close what the first opened.
+    if (
+      editable &&
+      clickable.contains(editable.element) &&
+      previous?.key === editable.field.key &&
+      isDoubleClick(previous, click)
+    ) {
+      lastTextClick = null
+      eventBus.emit('editable:open', {
+        fieldName: editable.field.fieldName,
+        uuid: editable.field.uuid,
+      })
+      return true
+    }
     clickable.click()
     return true
   },

@@ -28,6 +28,9 @@ When not editing, the directive does nothing.
   control go to it, and the selection stays.
 - **No double click:** two quick clicks on the control are two clicks on it.
   They don't open the block's form.
+- **A double click on an editable inside it opens the editable:** the first
+  click goes to the control, the second opens the
+  [editable field](/define-blokkli/editable) instead, such as a tab's label.
 - **Ctrl and Shift select as usual:** with either held, the click toggles the
   block's selection.
 - **Only a `click` event:** the control gets no `pointerdown`, `mousedown` or
@@ -40,9 +43,6 @@ When not editing, the directive does nothing.
 
 - **Not on links or submit buttons:** they would take the editor away. A
   clickable inside a link is ignored.
-- **Not around an editable:** an [editable field](/define-blokkli/editable)
-  inside a clickable can't be opened with the pointer. Render the editable
-  instead of the control while editing, as an accordion's title does.
 - **Only inside blocks:** the page's own markup isn't covered.
 - **On a `<summary>`,** not on its `<details>`: a click on the summary opens and
   closes it.

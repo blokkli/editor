@@ -10,7 +10,9 @@ import {
   storedFieldValue,
   waitForEditableText,
 } from '../../support/editable'
+import { pointAt } from '../../support/blocks'
 import { recordHydrationMessages } from '../../support/hydration'
+import { selectedUuids } from '../../support/selection'
 import { nextMutation } from '../../support/mutations'
 import { dialog } from '../../support/overlays'
 import {
@@ -113,6 +115,34 @@ describe('composition: texts', async () => {
       .toBe('Edited words')
     // Rendered by Vue again, from the stored texts.
     await waitForEditableText(page, 'field_texts:title', host, 'Edited words')
+  })
+
+  test('a double click on a label in a button edits the label', async () => {
+    const label = page.locator(
+      `[data-bk-uuid="${COMPOSITION}"] [data-blokkli-editable-field="field_texts:firstTab"]`,
+    )
+    const { x, y } = await pointAt(page, label)
+    const isSelected = async () =>
+      (await selectedUuids(page)).includes(COMPOSITION)
+    const editsTheLabel = async () => {
+      await page.mouse.dblclick(x, y)
+      await plaintextEditor(page).waitFor({ state: 'visible', timeout: 3000 })
+      expect(await plaintextEditor(page).inputValue()).toBe('First')
+      await page.keyboard.press('Escape')
+      await editableOverlay(page).waitFor({ state: 'detached' })
+    }
+
+    // Not selected: the first click selects the composition, the second opens
+    // the label, as for any text.
+    await page.evaluate(() => {
+      window.__BLOKKLI__!.app!.eventBus.emit('select:unselect')
+    })
+    await expect.poll(isSelected).toBe(false)
+    await editsTheLabel()
+
+    // Selected: the first click is the button's, the second opens the label.
+    expect(await isSelected()).toBe(true)
+    await editsTheLabel()
   })
 
   test('translators translate the texts in the workbench', async () => {

@@ -175,7 +175,8 @@ function createDirective(
 /**
  * `v-blokkli-clickable`: while editing, the canvas passes clicks on the element
  * to it once its block is selected (the selection feature's `clickables`
- * renderer), instead of selecting or counting a double click. For a block's
+ * renderer), instead of selecting or counting a double click; the second click
+ * of a double click on an editable inside it opens the editable. For a block's
  * own controls: a slider's arrows, a tab, a `<summary>`. Nothing when not
  * editing. It needs no state of its own, so no check for being outside it: a
  * block reused from the library is outside the state, and its controls work.
