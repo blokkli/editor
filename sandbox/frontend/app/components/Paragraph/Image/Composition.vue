@@ -31,7 +31,7 @@ const props = defineProps<ParagraphImageFragment>()
 
 defineBlokkli({
   bundle: 'image',
-  renderFor: [{ parentBundle: 'composition' }],
+  renderFor: [{ parentBundle: 'blokkli_composition' }],
   hydrate: 'never',
   editor: {
     icon: 'bk_mdi_image',

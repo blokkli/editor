@@ -81,6 +81,18 @@
       "type": "radios"
     }
   },
+  "blokkli_composition": {
+    "document": {
+      "dataType": "composition",
+      "default": "{}",
+      "label": {
+        "de": "Komposition",
+        "en": "Composition",
+        "fr": "Composition"
+      },
+      "type": "json"
+    }
+  },
   "blokkli_fragment": {},
   "call_to_action": {
     "bkVisibleLanguages": {
@@ -246,18 +258,6 @@
         }
       },
       "type": "radios"
-    }
-  },
-  "composition": {
-    "document": {
-      "dataType": "composition",
-      "default": "{}",
-      "label": {
-        "de": "Komposition",
-        "en": "Composition",
-        "fr": "Composition"
-      },
-      "type": "json"
     }
   },
   "contact": {

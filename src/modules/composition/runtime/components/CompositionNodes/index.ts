@@ -95,8 +95,9 @@ export default defineComponent({
       default: () => new Map(),
     },
     /**
-     * The paragraph's field of texts (`field_texts`): its texts are marked for
-     * editing as `field_texts:<key>`. Without it, they aren't.
+     * The paragraph's field of texts (`field_blokkli_composition_texts` in
+     * Drupal): its texts are marked for editing as `<field>:<key>`. Without
+     * it, they aren't.
      */
     textsField: {
       type: String,

@@ -651,8 +651,8 @@ references.
   translation in the workbench, the agent's tools). The E2E bake hash covers the
   modules' `src/Hook`.
 - A label in a clickable button (a Tab's, a Choice's) opens on a double click:
-  the clickables renderer gives the first click to the button and opens the
-  text on the second.
+  the clickables renderer gives the first click to the button and opens the text
+  on the second.
 - Known limits:
   - The workbench shows a missing translation's fallback as its value.
   - A reference is its element's whole content, so a sentence around an inline

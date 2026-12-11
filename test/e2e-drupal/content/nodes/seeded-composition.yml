@@ -6,10 +6,10 @@ key: seeded-composition
 type: editorial
 title: Seeded composition
 field_paragraphs:
-  - type: composition
+  - type: blokkli_composition
     key: seeded-composition
     composition: seeded
-    field_paragraphs:
+    field_blokkli_composition_parts:
       - type: image
         key: seeded-picture
         options: { bkCompositionKey: picture }

@@ -1,0 +1,21 @@
+uuid: 4d76b427-3698-4102-a280-f24dda166c1c
+langcode: en
+status: true
+dependencies:
+  config:
+    - field.storage.paragraph.field_blokkli_composition_texts
+    - paragraphs.paragraphs_type.blokkli_composition
+  module:
+    - paragraphs_blokkli
+id: paragraph.blokkli_composition.field_blokkli_composition_texts
+field_name: field_blokkli_composition_texts
+entity_type: paragraph
+bundle: blokkli_composition
+label: Texts
+description: 'The words of the composition, by the key its markup refers to them with.'
+required: false
+translatable: true
+default_value: {  }
+default_value_callback: ''
+settings: {  }
+field_type: paragraphs_blokkli_texts

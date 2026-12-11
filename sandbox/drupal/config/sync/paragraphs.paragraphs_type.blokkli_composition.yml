@@ -1,4 +1,4 @@
-uuid: 2752dfa0-040f-431f-8f4c-1ba613f7d7f2
+uuid: a6ddd658-ed36-485e-8a25-9d410357819a
 langcode: en
 status: true
 dependencies:
@@ -8,7 +8,7 @@ dependencies:
 third_party_settings:
   paragraphs_library:
     allow_library_conversion: true
-id: composition
+id: blokkli_composition
 label: Composition
 icon_uuid: null
 icon_default: null

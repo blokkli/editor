@@ -79,8 +79,8 @@ const props = defineProps<{
    */
   texts?: Array<{ key: string; value: string } | null | undefined> | null
   /**
-   * The paragraph's field of texts (`field_texts`): while editing, each text
-   * is edited as `field_texts:<key>`.
+   * The paragraph's field of texts (`field_blokkli_composition_texts` in
+   * Drupal): while editing, each text is edited as `<field>:<key>`.
    */
   textsField?: string
 }>()

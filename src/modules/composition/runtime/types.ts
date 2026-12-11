@@ -188,8 +188,9 @@ export type CompositionPropValue = string | number | boolean
 
 /**
  * A text prop's value, as its render component gets it: the words, and for a
- * text of the paragraph its field name (`field_texts:label`), for
- * `v-blokkli-editable` on the element that shows it. A literal has no name.
+ * text of the paragraph its field name
+ * (`field_blokkli_composition_texts:label`), for `v-blokkli-editable` on the
+ * element that shows it. A literal has no name.
  */
 export type CompositionText = { name?: string; value: string }
 

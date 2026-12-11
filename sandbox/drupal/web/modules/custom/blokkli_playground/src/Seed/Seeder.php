@@ -506,7 +506,7 @@ final class Seeder {
         $this->error("$path: only paragraphs have a composition");
       }
       else {
-        $options = $this->composition($bundle, $data['composition'], $options, $paragraphs, $this->textsOf($definitions, $values), $path, $behaviorSettings);
+        $options = $this->composition($bundle, $data['composition'], $options, $paragraphs, $this->textsOf($definitions, $values), $this->textsFieldName($definitions), $path, $behaviorSettings);
       }
     }
 
@@ -765,12 +765,29 @@ final class Seeder {
    *   The texts by key, by language: none without a field of texts.
    */
   private function textsOf(array $definitions, array $values): array {
+    $name = $this->textsFieldName($definitions);
+    if ($name === NULL) {
+      return [];
+    }
+    return array_map(fn (array $fields) => array_column($fields[$name] ?? [], 'value', 'key'), $values);
+  }
+
+  /**
+   * The name of an entity's field of texts.
+   *
+   * @param \Drupal\Core\Field\FieldDefinitionInterface[] $definitions
+   *   The entity's field definitions.
+   *
+   * @return string|null
+   *   The field's name, or NULL if the entity has none.
+   */
+  private function textsFieldName(array $definitions): ?string {
     foreach ($definitions as $name => $definition) {
       if ($definition->getType() === 'paragraphs_blokkli_texts') {
-        return array_map(fn (array $fields) => array_column($fields[$name] ?? [], 'value', 'key'), $values);
+        return (string) $name;
       }
     }
-    return [];
+    return NULL;
   }
 
   /**
@@ -781,8 +798,8 @@ final class Seeder {
    * which pages don't load). The source only places the paragraphs, by key;
    * their fields are in the files. Each tag the source places needs one of the
    * composition's paragraphs, with its key in the option bkCompositionKey and
-   * the tag's paragraph type. The texts it refers to are in the files, in
-   * `field_texts`: each in the source language, and no other.
+   * the tag's paragraph type. The texts it refers to are in the files, in the
+   * paragraph's field of texts: each in the source language, and no other.
    *
    * @param string $bundle
    *   The paragraph type.
@@ -794,6 +811,8 @@ final class Seeder {
    *   The paragraph's own paragraphs by field, as items.
    * @param array $texts
    *   The paragraph's texts by key, by language; the source language first.
+   * @param string|null $textsField
+   *   The name of the paragraph's field of texts, NULL if it has none.
    * @param string $path
    *   Where it is, for messages.
    * @param array $behaviorSettings
@@ -803,7 +822,7 @@ final class Seeder {
    * @return array
    *   The options, with the signed value.
    */
-  private function composition(string $bundle, mixed $name, array $options, array $paragraphs, array $texts, string $path, array &$behaviorSettings): array {
+  private function composition(string $bundle, mixed $name, array $options, array $paragraphs, array $texts, ?string $textsField, string $path, array &$behaviorSettings): array {
     $at = $this->at($path, 'composition');
     if (!is_string($name) || $name === '') {
       $this->error("$at: expected the name of a source in compositions/");
@@ -844,13 +863,14 @@ final class Seeder {
     $sourceTexts = reset($texts) ?: [];
     foreach (array_keys($entry['texts']) as $key) {
       if (!isset($sourceTexts[$key]) || $sourceTexts[$key] === '') {
-        $this->error("$path: compositions/$name.composition refers to texts.$key: give it a text in field_texts, in the source language");
+        $where = $textsField ?? "the field of texts that the paragraph type '$bundle' lacks";
+        $this->error("$path: compositions/$name.composition refers to texts.$key: give it a text in $where, in the source language");
       }
     }
     foreach ($texts as $langcode => $languageTexts) {
       foreach (array_keys($languageTexts) as $key) {
         if (!isset($entry['texts'][$key])) {
-          $this->error($this->at($path, 'field_texts') . ".$key: compositions/$name.composition has no texts.$key ($langcode)");
+          $this->error($this->at($path, (string) $textsField) . ".$key: compositions/$name.composition has no texts.$key ($langcode)");
         }
       }
     }

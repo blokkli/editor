@@ -11,6 +11,7 @@ import {
   waitForEditableText,
 } from '../../support/editable'
 import { pointAt } from '../../support/blocks'
+import { compositionText } from '../../support/composition'
 import { recordHydrationMessages } from '../../support/hydration'
 import { selectedUuids } from '../../support/selection'
 import { nextMutation } from '../../support/mutations'
@@ -33,14 +34,15 @@ const COMPOSITION = seedUuid('paragraph', 'texts-composition')
 /** The translate dialog's row of a text of the composition. */
 function batchRow(page: Page, key: string): Locator {
   return page.locator(
-    `[data-test="translations-batch-row"][data-test-key="${COMPOSITION}:field_texts:${key}"]`,
+    `[data-test="translations-batch-row"][data-test-key="${COMPOSITION}:${compositionText(key)}"]`,
   )
 }
 
 /**
  * A composition whose words are texts of the paragraph
  * (content/nodes/texts-composition.yml): its source refers to them by key
- * (compositions/texts.composition), its field_texts holds them per language.
+ * (compositions/texts.composition), its field of texts holds them per
+ * language.
  * The German translation has no text for `note`.
  *
  * Page lifecycle: an anonymous page for the server's HTML, then one editor
@@ -94,32 +96,39 @@ describe('composition: texts', async () => {
     const host = await blockHost(page, COMPOSITION)
     // Each element that shows a text is marked with its field name; a literal
     // label isn't.
-    expect(await editableText(page, 'field_texts:title', host)).toBe(
+    expect(await editableText(page, compositionText('title'), host)).toBe(
       'Words by key',
     )
-    expect(await editableText(page, 'field_texts:firstTab', host)).toBe('First')
+    expect(await editableText(page, compositionText('firstTab'), host)).toBe(
+      'First',
+    )
 
-    await openEditableField(page, 'field_texts:title', COMPOSITION)
+    await openEditableField(page, compositionText('title'), COMPOSITION)
     await plaintextEditor(page).fill('Edited words')
     const stored = nextMutation(page, 'pbUpdateFieldValue')
     await page.keyboard.press('Enter')
     expect(await stored).toMatchObject({
       uuid: COMPOSITION,
-      fieldName: 'field_texts:title',
+      fieldName: compositionText('title'),
       value: 'Edited words',
       langcode: 'en',
     })
     await editableOverlay(page).waitFor({ state: 'detached' })
     await expect
-      .poll(() => storedFieldValue(page, COMPOSITION, 'field_texts:title'))
+      .poll(() => storedFieldValue(page, COMPOSITION, compositionText('title')))
       .toBe('Edited words')
     // Rendered by Vue again, from the stored texts.
-    await waitForEditableText(page, 'field_texts:title', host, 'Edited words')
+    await waitForEditableText(
+      page,
+      compositionText('title'),
+      host,
+      'Edited words',
+    )
   })
 
   test('a double click on a label in a button edits the label', async () => {
     const label = page.locator(
-      `[data-bk-uuid="${COMPOSITION}"] [data-blokkli-editable-field="field_texts:firstTab"]`,
+      `[data-bk-uuid="${COMPOSITION}"] [data-blokkli-editable-field="${compositionText('firstTab')}"]`,
     )
     const { x, y } = await pointAt(page, label)
     const isSelected = async () =>
@@ -172,7 +181,7 @@ describe('composition: texts', async () => {
     expect(items).toEqual([
       expect.objectContaining({
         uuid: COMPOSITION,
-        name: 'field_texts:title',
+        name: compositionText('title'),
         langcode: 'de',
         value: '[DE] Edited words',
       }),
@@ -181,14 +190,14 @@ describe('composition: texts', async () => {
     const host = await blockHost(page, COMPOSITION)
     await waitForEditableText(
       page,
-      'field_texts:title',
+      compositionText('title'),
       host,
       '[DE] Edited words',
     )
     // The other texts stay as they are. A text in an attribute is edited in
     // the workbench, not where it is.
-    expect(await storedFieldValue(page, COMPOSITION, 'field_texts:hint')).toBe(
-      'Ein Hinweis',
-    )
+    expect(
+      await storedFieldValue(page, COMPOSITION, compositionText('hint')),
+    ).toBe('Ein Hinweis')
   })
 })

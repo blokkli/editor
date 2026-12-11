@@ -1,19 +1,19 @@
-uuid: 73a776a2-4fa2-4167-98f2-37dfc8ffc797
+uuid: bff3c9db-a619-4656-bf27-645629b02c6f
 langcode: en
 status: true
 dependencies:
   config:
-    - field.field.paragraph.composition.field_paragraphs
-    - field.field.paragraph.composition.field_texts
-    - paragraphs.paragraphs_type.composition
+    - field.field.paragraph.blokkli_composition.field_blokkli_composition_parts
+    - field.field.paragraph.blokkli_composition.field_blokkli_composition_texts
+    - paragraphs.paragraphs_type.blokkli_composition
   module:
     - paragraphs
-id: paragraph.composition.default
+id: paragraph.blokkli_composition.default
 targetEntityType: paragraph
-bundle: composition
+bundle: blokkli_composition
 mode: default
 content:
-  field_paragraphs:
+  field_blokkli_composition_parts:
     type: paragraphs
     weight: 0
     region: content
@@ -33,7 +33,7 @@ content:
     third_party_settings: {  }
 hidden:
   created: true
-  field_texts: true
+  field_blokkli_composition_texts: true
   publish_on: true
   status: true
   unpublish_on: true

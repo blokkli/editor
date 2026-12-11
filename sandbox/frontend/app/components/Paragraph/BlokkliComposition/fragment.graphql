@@ -1,9 +1,9 @@
-fragment paragraphComposition on ParagraphComposition {
+fragment paragraphBlokkliComposition on ParagraphBlokkliComposition {
   texts: paragraphsBlokkliTexts {
     key
     value
   }
-  paragraphs: fieldParagraphs {
+  paragraphs: fieldBlokkliCompositionParts {
     ...paragraphsFieldItem
     props {
       ...paragraphImage

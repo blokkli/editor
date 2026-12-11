@@ -5,8 +5,8 @@
       :value="options.document"
       :children="paragraphs"
       :texts
-      field-name="field_paragraphs"
-      texts-field="field_texts"
+      field-name="field_blokkli_composition_parts"
+      texts-field="field_blokkli_composition_texts"
     />
     <p v-else-if="isEditing" class="bg-surface p-4 text-muted">
       {{
@@ -20,20 +20,21 @@
 </template>
 
 <script lang="ts" setup>
-import type { ParagraphCompositionFragment } from '#graphql-operations'
+import type { ParagraphBlokkliCompositionFragment } from '#graphql-operations'
 import { CompositionRenderer } from '#blokkli/composition/components'
 
 // A bespoke section: markup with HTML elements, the primitives and mechanics
 // of blokkli/composition and the paragraphs it places, and its CSS. The block
 // option holds what Nuxt's server compiled and signed; the renderer verifies
-// the signature. The paragraphs it places (images, links) are in
-// field_paragraphs; the markup places each by its key. The texts it refers to
-// ({{ texts.title }}) are in field_texts, by key; editors edit them where they
-// are.
-defineProps<ParagraphCompositionFragment>()
+// the signature. The paragraph type and its fields come with Drupal's
+// paragraphs_blokkli_composition. The paragraphs it places (images, links)
+// are in field_blokkli_composition_parts; the markup places each by its key.
+// The texts it refers to ({{ texts.title }}) are in
+// field_blokkli_composition_texts, by key; editors edit them where they are.
+defineProps<ParagraphBlokkliCompositionFragment>()
 
 const block = defineBlokkli({
-  bundle: 'composition',
+  bundle: 'blokkli_composition',
   chunkName: 'composition',
   options: {
     document: {
@@ -44,9 +45,9 @@ const block = defineBlokkli({
     },
   },
   propsFieldMapping: {
-    paragraphs: { type: 'field', name: 'field_paragraphs' },
-    // Each text is a field of its own, `field_texts:<key>`, which the renderer
-    // marks where it shows it.
+    paragraphs: { type: 'field', name: 'field_blokkli_composition_parts' },
+    // Each text is a field of its own, `field_blokkli_composition_texts:<key>`,
+    // which the renderer marks where it shows it.
     texts: null,
   },
   editor: {

@@ -1,9 +1,9 @@
-uuid: 13936ba9-a2db-40b6-8e28-cda8cf25c3bd
+uuid: 5d4bd361-2945-46e5-8120-05461d44f4ee
 langcode: en
 status: true
 dependencies:
   config:
-    - paragraphs.paragraphs_type.composition
+    - paragraphs.paragraphs_type.blokkli_composition
   module:
     - content_translation
 third_party_settings:
@@ -11,8 +11,8 @@ third_party_settings:
     enabled: true
     bundle_settings:
       untranslatable_fields_hide: '0'
-id: paragraph.composition
+id: paragraph.blokkli_composition
 target_entity_type_id: paragraph
-target_bundle: composition
+target_bundle: blokkli_composition
 default_langcode: site_default
 language_alterable: false

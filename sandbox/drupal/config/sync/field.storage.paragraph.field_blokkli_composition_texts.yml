@@ -1,12 +1,12 @@
-uuid: 57d5a1ef-1290-46b1-926c-7c35222c26a8
+uuid: 41afef32-2f23-4269-b871-d96290bfa282
 langcode: en
 status: true
 dependencies:
   module:
     - paragraphs
     - paragraphs_blokkli
-id: paragraph.field_texts
-field_name: field_texts
+id: paragraph.field_blokkli_composition_texts
+field_name: field_blokkli_composition_texts
 entity_type: paragraph
 type: paragraphs_blokkli_texts
 settings: {  }

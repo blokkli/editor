@@ -2,8 +2,8 @@
 # compositions, one per section, with every mechanic. Their sources are in
 # compositions/jubilee-*.composition; the bake signs them. Their images and
 # links are the paragraphs here, by the key of their tag (bkCompositionKey), and
-# their words are in field_texts, by the key the source refers to
-# ({{ texts.title }}). What isn't words (the years, 800) stays in the source.
+# their words are in field_blokkli_composition_texts, by the key the source
+# refers to ({{ texts.title }}). What isn't words (the years, 800) stays in the source.
 #
 # German only: the page and its menu link have no translation yet. The header
 # is off, so the hero has the h1. Once 27 August 2027 has passed, the
@@ -16,10 +16,10 @@ field_lead: Vom 27. bis 29. August 2027 feiert Blockingen sein Jubiläum.
 field_host_options:
   - { key: header, value: none }
 field_paragraphs:
-  - type: composition
+  - type: blokkli_composition
     key: jubilee-hero
     composition: jubilee-hero
-    field_texts:
+    field_blokkli_composition_texts:
       eyebrow: 'Jubiläum 1227–2027'
       title: '800 Jahre Blockingen'
       lead: '1227 erscheint «Bloquingen» zum ersten Mal in einer Urkunde: ein Fischerdorf mit einer Kapelle und einer Fähre über den See. Vom 27. bis 29. August 2027 feiert der Ort sein Jubiläum – mit Festumzug, Seefest, Konzerten und offenen Türen.'
@@ -29,7 +29,7 @@ field_paragraphs:
       countdown_ended: 'Das Fest läuft!'
       countdown_note: 'Freitag, 27. August, 18 Uhr, Dorfplatz'
       years_label: 'Jahre am See'
-    field_paragraphs:
+    field_blokkli_composition_parts:
       - type: image
         key: jubilee-hero-old-town
         options: { bkCompositionKey: old-town }
@@ -43,20 +43,20 @@ field_paragraphs:
         options: { bkCompositionKey: band }
         field_media: { media: band-concert }
 
-  - type: composition
+  - type: blokkli_composition
     key: jubilee-numbers
     composition: jubilee-numbers
-    field_texts:
+    field_blokkli_composition_texts:
       title: 'Das Jubiläum in Zahlen'
       years: 'Jahre seit der ersten Urkunde'
       days: 'Festtage am See'
       events: 'Programmpunkte'
       helpers: 'Helferinnen und Helfer'
 
-  - type: composition
+  - type: blokkli_composition
     key: jubilee-then-now
     composition: jubilee-then-now
-    field_texts:
+    field_blokkli_composition_texts:
       title: 'Damals und heute'
       text: 'Wo um 1900 die Fischerfamilien ihre Netze trockneten, liegen heute das Strandbad und die Uferpromenade. Ziehen Sie den Regler und sehen Sie, was aus dem Seeufer geworden ist – und was geblieben ist.'
       quote: '«Blockingen ist mit dem See gewachsen. Das Jubiläum feiern wir dort, wo alles angefangen hat: am Ufer.»'
@@ -64,7 +64,7 @@ field_paragraphs:
       compare_label: 'Das Seeufer um 1900 und heute'
       then: 'Um 1900'
       now: 'Heute'
-    field_paragraphs:
+    field_blokkli_composition_parts:
       - type: image
         key: jubilee-then
         options: { bkCompositionKey: then }
@@ -74,10 +74,10 @@ field_paragraphs:
         options: { bkCompositionKey: now }
         field_media: { media: town-from-lake }
 
-  - type: composition
+  - type: blokkli_composition
     key: jubilee-programme
     composition: jubilee-programme
-    field_texts:
+    field_blokkli_composition_texts:
       title: 'Programm'
       intro: 'Drei Tage, drei Schwerpunkte: Eröffnung im Dorf, Seefest am Ufer und offene Türen in Vereinen, Werkstätten und im Rathaus.'
       fri_tab_date: 'Fr 27.'
@@ -121,7 +121,7 @@ field_paragraphs:
       tour_time: '14.00'
       tour_what: 'Führung: 800 Jahre in 80 Minuten'
       tour_where: 'Treffpunkt Rathaus'
-    field_paragraphs:
+    field_blokkli_composition_parts:
       - type: link
         key: jubilee-programme-pool
         options: { bkCompositionKey: pool }
@@ -133,10 +133,10 @@ field_paragraphs:
         field_link: { node: events }
         field_title: Alle Veranstaltungen in Blockingen
 
-  - type: composition
+  - type: blokkli_composition
     key: jubilee-chronicle
     composition: jubilee-chronicle
-    field_texts:
+    field_blokkli_composition_texts:
       title: '800 Jahre in sechs Momenten'
       year_1227_title: 'Ein Dorf am See'
       year_1227_text: 'Eine Urkunde nennt «Bloquingen» zum ersten Mal: ein Fischerdorf mit einer Kapelle und einer Fähre über den See.'
@@ -150,7 +150,7 @@ field_paragraphs:
       year_1911_text: 'Wo früher die Boote lagen, baden nun die Familien. Das Strandbad ist bis heute der beliebteste Ort im Sommer.'
       year_2027_title: '800 Jahre'
       year_2027_text: 'Rund 15 000 Menschen leben heute in Blockingen, auf Deutsch und auf Französisch. Im August feiern sie gemeinsam.'
-    field_paragraphs:
+    field_blokkli_composition_parts:
       - type: image
         key: jubilee-chronicle-1227
         options: { bkCompositionKey: year-1227 }
@@ -176,10 +176,10 @@ field_paragraphs:
         options: { bkCompositionKey: year-2027 }
         field_media: { media: village-square }
 
-  - type: composition
+  - type: blokkli_composition
     key: jubilee-growth
     composition: jubilee-growth
-    field_texts:
+    field_blokkli_composition_texts:
       title: 'Wie Blockingen gewachsen ist'
       text: 'Ziehen Sie den Regler durch die Jahrzehnte: von der Altstadtgasse bis zu den neuen Quartieren am Hang.'
       range_label: 'Jahr'
@@ -191,7 +191,7 @@ field_paragraphs:
       year_1990_text: 'Das Rathaus wird zu klein: Die Verwaltung zieht ins neue Verwaltungszentrum beim Bahnhof.'
       year_2025_people: 'Rund 15 000 Einwohnerinnen und Einwohner'
       year_2025_text: 'Am Hang entstehen neue Wohnstrassen mit Gärten, und das Schulhaus Seefeld bekommt zwei Klassenzimmer mehr.'
-    field_paragraphs:
+    field_blokkli_composition_parts:
       - type: image
         key: jubilee-growth-1930
         options: { bkCompositionKey: year-1930 }
@@ -209,10 +209,10 @@ field_paragraphs:
         options: { bkCompositionKey: year-2025 }
         field_media: { media: residential-street }
 
-  - type: composition
+  - type: blokkli_composition
     key: jubilee-join
     composition: jubilee-join
-    field_texts:
+    field_blokkli_composition_texts:
       title: 'Mitmachen'
       intro: 'Das Jubiläum ist ein Fest von allen für alle. Drei Wege, wie Sie dabei sein können.'
       help_label: 'Helfen'
@@ -231,7 +231,7 @@ field_paragraphs:
       memories_title: 'Erinnerungen teilen'
       memories_text: 'Alte Fotos, Briefe, Geschichten: Die schönsten zeigt die Ausstellung «Blockingen erzählt» im Rathaus.'
       banner_text: 'Hände machen das Fest möglich. Sind Ihre dabei?'
-    field_paragraphs:
+    field_blokkli_composition_parts:
       - type: image
         key: jubilee-join-help-image
         options: { bkCompositionKey: help-image }
@@ -265,10 +265,10 @@ field_paragraphs:
         field_link: 'mailto:fest@blockingen.ch'
         field_title: Jetzt melden
 
-  - type: composition
+  - type: blokkli_composition
     key: jubilee-practical
     composition: jubilee-practical
-    field_texts:
+    field_blokkli_composition_texts:
       title: 'Praktisch'
       arrival_title: 'Anreise'
       arrival_before: 'Blockingen ist autofrei während des Festes. Mit dem'
@@ -292,7 +292,7 @@ field_paragraphs:
       access_answer: 'Alle Festplätze sind stufenlos erreichbar. Beim Rathaus und beim Festzelt gibt es rollstuhlgängige Toiletten.'
       stay_question: 'Wo kann ich übernachten?'
       stay_answer: 'Die Hotels sind früh ausgebucht. Der Campingplatz am See öffnet für das Fest eine zusätzliche Wiese.'
-    field_paragraphs:
+    field_blokkli_composition_parts:
       - type: link
         key: jubilee-practical-timetable
         options: { bkCompositionKey: timetable }

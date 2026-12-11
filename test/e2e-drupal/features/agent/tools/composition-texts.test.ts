@@ -4,6 +4,7 @@ import type { Page } from 'playwright-core'
 import { openSidebar } from '../../../support/sidebar'
 import { runAgentTool } from '../../../support/agent'
 import { storedFieldValue } from '../../../support/editable'
+import { compositionText } from '../../../support/composition'
 import { countMutations, nextMutation } from '../../../support/mutations'
 import {
   resetSandbox,
@@ -21,7 +22,7 @@ function textsIn(
   langcode: string,
 ): Promise<Record<string, string>> {
   return page.evaluate(
-    async ({ uuid, langcode }) => {
+    async ({ uuid, langcode, prefix }) => {
       const rows =
         await window.__BLOKKLI__!.app!.adapter.loadTextFieldValuesForLanguage!(
           langcode,
@@ -29,16 +30,12 @@ function textsIn(
       return Object.fromEntries(
         rows
           .filter(
-            (row) =>
-              row.uuid === uuid && row.fieldName.startsWith('field_texts:'),
+            (row) => row.uuid === uuid && row.fieldName.startsWith(prefix),
           )
-          .map((row) => [
-            row.fieldName.slice('field_texts:'.length),
-            row.value,
-          ]),
+          .map((row) => [row.fieldName.slice(prefix.length), row.value]),
       )
     },
-    { uuid: COMPOSITION, langcode },
+    { uuid: COMPOSITION, langcode, prefix: compositionText('') },
   )
 }
 
@@ -171,10 +168,10 @@ describe('agent: the texts of compositions', async () => {
     expect(JSON.parse(sent.texts!)).toEqual({ lead: 'A lead' })
 
     await expect
-      .poll(() => storedFieldValue(page, COMPOSITION, 'field_texts:lead'))
+      .poll(() => storedFieldValue(page, COMPOSITION, compositionText('lead')))
       .toBe('A lead')
     expect(
-      await storedFieldValue(page, COMPOSITION, 'field_texts:hint'),
+      await storedFieldValue(page, COMPOSITION, compositionText('hint')),
     ).toBeNull()
     // German keeps its own texts, and shows the source's for the rest.
     expect(await textsIn(page, 'de')).toEqual({

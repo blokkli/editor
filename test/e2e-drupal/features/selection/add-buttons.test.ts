@@ -367,7 +367,7 @@ describe('The selection add buttons', async () => {
         'call_to_action',
         'chart',
         'columns',
-        'composition',
+        'blokkli_composition',
         'contact',
         'embed',
         'gallery',
@@ -410,7 +410,7 @@ describe('The selection add buttons', async () => {
     // action matches, so the actions group is hidden entirely.
     await expect
       .poll(async () => (await bundleSelectorItemIds(page, 'blocks')).sort())
-      .toEqual(['call_to_action', 'composition', 'link_list'])
+      .toEqual(['blokkli_composition', 'call_to_action', 'link_list'])
     await expect
       .poll(() => bundleSelectorItemIds(page, 'fragments'))
       .toEqual(['fragment:quick_links'])

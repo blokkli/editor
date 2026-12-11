@@ -122,6 +122,7 @@ schema_configuration:
         behavior_settings: behavior_settings
         created: created
         default_langcode: default_langcode
+        field_blokkli_composition_parts: field_blokkli_composition_parts
         field_blokkli_fragment_name: field_blokkli_fragment_name
         field_caption: field_caption
         field_lead: field_lead
@@ -225,7 +226,7 @@ schema_configuration:
           enabled: true
         columns:
           enabled: true
-        composition:
+        blokkli_composition:
           enabled: true
         contact:
           enabled: true
