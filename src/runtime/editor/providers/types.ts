@@ -8,7 +8,13 @@ import { itemEntityType } from '#blokkli-build/config'
 import type {
   DroppableFieldConfig,
   EditableFieldConfig,
+  TextsFieldConfig,
 } from '../features/editable-field/types'
+import {
+  TEXT_KEY_PATTERN,
+  buildTextFieldName,
+  splitFieldName,
+} from '../../../global/helpers/textFieldName'
 import type { BlockBundleDefinition, FieldConfig } from '../types/definitions'
 import type {
   BlockDefinitionInput,
@@ -164,6 +170,41 @@ class ConfigMap<T extends MappableConfig> {
   }
 }
 
+/**
+ * A text of a block, stored by key in its bundle's field of texts.
+ */
+export type BlockText = {
+  /**
+   * The key, which matches `TEXT_KEY_PATTERN`.
+   */
+  key: string
+
+  /**
+   * The label shown to editors.
+   */
+  label: string
+
+  /**
+   * The text is markup, edited in a frame. Else it's plain text.
+   */
+  markup?: boolean
+
+  /**
+   * The text can't be empty.
+   */
+  required?: boolean
+}
+
+/**
+ * Gets the texts of a block, or nothing for a block it doesn't know.
+ *
+ * Compositions and fragments have keys of their own per block, while every
+ * block of the bundle shares the field.
+ */
+export type BlockTextsResolver = (
+  block: EntityContext,
+) => BlockText[] | null | undefined
+
 export type BlockDefinitionProvider = {
   /**
    * List of block bundles that contain nested blocks.
@@ -251,6 +292,53 @@ export type BlockDefinitionProvider = {
   droppableFieldConfig: ConfigMap<DroppableFieldConfig>
 
   /**
+   * Map of the fields that hold texts by key.
+   *
+   * Their texts are edited one by one, by the name `<field>:<key>`: see
+   * getEditableField() and getEditableFields().
+   */
+  textsFieldConfig: ConfigMap<TextsFieldConfig>
+
+  /**
+   * Adds a resolver of the texts of blocks.
+   *
+   * The first resolver that knows a block gives its texts.
+   */
+  addBlockTextsResolver: (resolver: BlockTextsResolver) => void
+
+  /**
+   * Removes a resolver of the texts of blocks.
+   */
+  removeBlockTextsResolver: (resolver: BlockTextsResolver) => void
+
+  /**
+   * Gets the editable field of a block or of the page by its name.
+   *
+   * A field is looked up by its bundle, a text (`field_texts:title`) by the
+   * block: compositions and fragments have keys of their own. Use this rather
+   * than `editableFieldConfig.forName()` wherever the block is known.
+   *
+   * @param host - The block or the page.
+   * @param name - The name of the field, or of a text.
+   * @returns The configuration, or undefined if the host has no such field.
+   */
+  getEditableField: (
+    host: EntityContext,
+    name: string,
+  ) => EditableFieldConfig | undefined
+
+  /**
+   * Gets the editable fields of a block or of the page: its bundle's fields
+   * and its texts.
+   *
+   * Use this rather than `editableFieldConfig.forEntityTypeAndBundle()`
+   * wherever the block is known.
+   *
+   * @param host - The block or the page.
+   */
+  getEditableFields: (host: EntityContext) => EditableFieldConfig[]
+
+  /**
    * Get droppable field configuration for a field on a host.
    *
    * Throws an error if configuration is not found, as droppable fields
@@ -284,6 +372,102 @@ export default async function (
     : []
 
   const droppableFieldConfig = new ConfigMap(droppableFieldConfigData)
+
+  const textsFieldConfig = new ConfigMap(
+    adapter.getTextsFieldConfig ? await adapter.getTextsFieldConfig() : [],
+  )
+
+  if (import.meta.dev) {
+    const seen = new Set<string>()
+    for (const field of textsFieldConfig.all()) {
+      const bundleKey = field.entityType + ':' + field.entityBundle
+      if (seen.has(bundleKey)) {
+        console.warn(
+          `[blökkli] Bundle "${field.entityBundle}" of "${field.entityType}" has more than one field of texts: the editor only uses the first.`,
+        )
+      }
+      seen.add(bundleKey)
+    }
+  }
+
+  const blockTextsResolvers: BlockTextsResolver[] = []
+
+  function addBlockTextsResolver(resolver: BlockTextsResolver) {
+    blockTextsResolvers.push(resolver)
+  }
+
+  function removeBlockTextsResolver(resolver: BlockTextsResolver) {
+    const index = blockTextsResolvers.indexOf(resolver)
+    if (index !== -1) {
+      blockTextsResolvers.splice(index, 1)
+    }
+  }
+
+  function getTextsField(host: EntityContext): TextsFieldConfig | undefined {
+    return textsFieldConfig.forEntityTypeAndBundle(host.type, host.bundle)[0]
+  }
+
+  function getBlockTexts(host: EntityContext): BlockText[] {
+    for (const resolver of blockTextsResolvers) {
+      const texts = resolver(host)
+      if (texts) {
+        return texts.filter((text) => TEXT_KEY_PATTERN.test(text.key))
+      }
+    }
+    return []
+  }
+
+  function toEditableField(
+    field: TextsFieldConfig,
+    text: BlockText,
+  ): EditableFieldConfig {
+    return {
+      name: buildTextFieldName(field.name, text.key),
+      entityType: field.entityType,
+      entityBundle: field.entityBundle,
+      label: text.label,
+      type: text.markup ? 'frame' : 'plain',
+      required: !!text.required,
+      maxLength: field.maxLength,
+      ...(field.readOnly ? { readOnly: true } : {}),
+    }
+  }
+
+  function getEditableField(
+    host: EntityContext,
+    name: string,
+  ): EditableFieldConfig | undefined {
+    const { field, key } = splitFieldName(name)
+    if (key === null) {
+      return editableFieldConfig.forName(host.type, host.bundle, name)
+    }
+
+    const textsField = getTextsField(host)
+    if (!textsField || textsField.name !== field) {
+      return undefined
+    }
+    const text = getBlockTexts(host).find((v) => v.key === key)
+    return text ? toEditableField(textsField, text) : undefined
+  }
+
+  function getEditableFields(host: EntityContext): EditableFieldConfig[] {
+    const fields = editableFieldConfig.forEntityTypeAndBundle(
+      host.type,
+      host.bundle,
+    )
+    const textsField = getTextsField(host)
+    if (!textsField) {
+      return fields
+    }
+    const texts = getBlockTexts(host)
+    if (!texts.length) {
+      return fields
+    }
+    return [
+      ...fields,
+      ...texts.map((text) => toEditableField(textsField, text)),
+    ]
+  }
 
   /**
    * The allowed bundles in the current field item list.
@@ -407,6 +591,11 @@ export default async function (
     getFieldConfig,
     editableFieldConfig,
     droppableFieldConfig,
+    textsFieldConfig,
+    addBlockTextsResolver,
+    removeBlockTextsResolver,
+    getEditableField,
+    getEditableFields,
     fieldConfig,
   }
 }

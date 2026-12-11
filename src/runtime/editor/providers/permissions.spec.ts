@@ -103,6 +103,8 @@ function createProvider(
       ]),
     getDroppableFieldConfig: () =>
       Promise.resolve([field(itemEntityType, 'text', 'field_media', readOnly)]),
+    getTextsFieldConfig: () =>
+      Promise.resolve([field(itemEntityType, 'text', 'field_texts', readOnly)]),
   }
   const dom = {
     getRegisteredField: (uuid: string, fieldName: string) =>
@@ -218,6 +220,18 @@ describe('read-only text and reference fields', () => {
       true,
     )
     expect(permissions.canEditFieldValue(PAGE, 'title')).toBe(false)
+  })
+
+  it('include the texts of a field of texts', async () => {
+    const readOnly = await createProvider()
+    expect(
+      readOnly.canEditFieldValue(hostOf('left'), 'field_texts:title'),
+    ).toBe(false)
+
+    const editable = await createProvider({ readOnly: false })
+    expect(
+      editable.canEditFieldValue(hostOf('left'), 'field_texts:title'),
+    ).toBe(true)
   })
 
   it('include the fields of a block that can not be edited', async () => {

@@ -1,0 +1,174 @@
+import { describe, it, expect } from 'vitest'
+import { computed } from 'vue'
+import typesProvider, { type BlockTextsResolver } from './types'
+
+const COMPOSITION = { type: 'paragraph', bundle: 'composition', uuid: 'c1' }
+const OTHER_COMPOSITION = { ...COMPOSITION, uuid: 'c2' }
+
+const TITLE = {
+  name: 'field_title',
+  entityType: 'paragraph',
+  entityBundle: 'composition',
+  label: 'Title',
+  type: 'plain',
+  required: false,
+  maxLength: 255,
+}
+
+/**
+ * The composition has a plain title and a field of texts. The resolver knows
+ * the texts of the composition "c1" only.
+ */
+async function createProvider(
+  options: {
+    readOnly?: boolean
+    resolver?: BlockTextsResolver
+  } = {},
+) {
+  const adapter = {
+    getAllBundles: () => Promise.resolve([]),
+    getFieldConfig: () => Promise.resolve([]),
+    getEditableFieldConfig: () => Promise.resolve([TITLE]),
+    getTextsFieldConfig: () =>
+      Promise.resolve([
+        {
+          name: 'field_texts',
+          entityType: 'paragraph',
+          entityBundle: 'composition',
+          label: 'Texts',
+          maxLength: 20000,
+          readOnly: options.readOnly,
+        },
+      ]),
+  }
+  const context = computed(() => ({
+    entityType: 'node',
+    entityBundle: 'page',
+    entityUuid: 'page',
+    language: 'en',
+  }))
+  const types = await typesProvider(
+    adapter as never,
+    { items: { value: [] } } as never,
+    context as never,
+  )
+  types.addBlockTextsResolver(
+    options.resolver ??
+      ((block) =>
+        block.uuid === 'c1'
+          ? [
+              { key: 'title', label: 'Heading' },
+              { key: 'intro', label: 'Intro', markup: true, required: true },
+            ]
+          : null),
+  )
+  return types
+}
+
+describe('getEditableField', () => {
+  it('finds a field by its bundle', async () => {
+    const types = await createProvider()
+    expect(types.getEditableField(COMPOSITION, 'field_title')).toEqual(TITLE)
+  })
+
+  it('finds a text of the block', async () => {
+    const types = await createProvider()
+    expect(types.getEditableField(COMPOSITION, 'field_texts:title')).toEqual({
+      name: 'field_texts:title',
+      entityType: 'paragraph',
+      entityBundle: 'composition',
+      label: 'Heading',
+      type: 'plain',
+      required: false,
+      maxLength: 20000,
+    })
+    expect(
+      types.getEditableField(COMPOSITION, 'field_texts:intro'),
+    ).toMatchObject({ type: 'frame', required: true })
+  })
+
+  it("doesn't find a text the block doesn't have", async () => {
+    const types = await createProvider()
+    expect(
+      types.getEditableField(COMPOSITION, 'field_texts:missing'),
+    ).toBeUndefined()
+    expect(
+      types.getEditableField(OTHER_COMPOSITION, 'field_texts:title'),
+    ).toBeUndefined()
+    expect(
+      types.getEditableField(COMPOSITION, 'field_title:title'),
+    ).toBeUndefined()
+  })
+
+  it("doesn't find the field of texts itself", async () => {
+    const types = await createProvider()
+    expect(types.getEditableField(COMPOSITION, 'field_texts')).toBeUndefined()
+  })
+
+  it('passes on that the field of texts is read-only', async () => {
+    const types = await createProvider({ readOnly: true })
+    expect(
+      types.getEditableField(COMPOSITION, 'field_texts:title')?.readOnly,
+    ).toBe(true)
+  })
+
+  it('leaves out keys against the pattern', async () => {
+    const types = await createProvider({
+      resolver: () => [
+        { key: '__proto__', label: 'Proto' },
+        { key: 'Title', label: 'Title' },
+        { key: 'ok', label: 'OK' },
+      ],
+    })
+    expect(
+      types.getEditableField(COMPOSITION, 'field_texts:__proto__'),
+    ).toBeUndefined()
+    expect(types.getEditableField(COMPOSITION, 'field_texts:ok')).toBeDefined()
+  })
+})
+
+describe('getEditableFields', () => {
+  it("lists the bundle's fields and the block's texts", async () => {
+    const types = await createProvider()
+    expect(types.getEditableFields(COMPOSITION).map((v) => v.name)).toEqual([
+      'field_title',
+      'field_texts:title',
+      'field_texts:intro',
+    ])
+    expect(
+      types.getEditableFields(OTHER_COMPOSITION).map((v) => v.name),
+    ).toEqual(['field_title'])
+  })
+})
+
+describe('resolvers', () => {
+  it('ask the first that knows the block, until removed', async () => {
+    const first: BlockTextsResolver = (block) =>
+      block.uuid === 'c1' ? [{ key: 'first', label: 'First' }] : null
+    const types = await createProvider({ resolver: first })
+    types.addBlockTextsResolver(() => [{ key: 'second', label: 'Second' }])
+
+    expect(types.getEditableFields(COMPOSITION).map((v) => v.name)).toEqual([
+      'field_title',
+      'field_texts:first',
+    ])
+    expect(
+      types.getEditableFields(OTHER_COMPOSITION).map((v) => v.name),
+    ).toEqual(['field_title', 'field_texts:second'])
+
+    types.removeBlockTextsResolver(first)
+    expect(types.getEditableFields(COMPOSITION).map((v) => v.name)).toEqual([
+      'field_title',
+      'field_texts:second',
+    ])
+  })
+
+  it('are not asked for a bundle without a field of texts', async () => {
+    const types = await createProvider({
+      resolver: () => [{ key: 'title', label: 'Title' }],
+    })
+    const text = { type: 'paragraph', bundle: 'text', uuid: 't1' }
+    expect(types.getEditableFields(text)).toEqual([])
+    expect(types.getEditableField(text, 'field_texts:title')).toBeUndefined()
+  })
+})

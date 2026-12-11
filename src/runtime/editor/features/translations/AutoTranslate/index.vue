@@ -73,11 +73,11 @@ const autoTranslateLabel = computed(() =>
 function resolveFieldLabel(
   entityType: string,
   bundle: string,
+  uuid: string,
   fieldName: string,
 ): string {
-  const config = types.editableFieldConfig.forName(
-    entityType,
-    bundle,
+  const config = types.getEditableField(
+    { type: entityType, bundle, uuid },
     fieldName,
   )
   return config?.label || fieldName
@@ -148,7 +148,12 @@ async function onClick() {
         uuid,
         fieldName,
         fieldLabel: source
-          ? resolveFieldLabel(source.entityType, source.entityBundle, fieldName)
+          ? resolveFieldLabel(
+              source.entityType,
+              source.entityBundle,
+              uuid,
+              fieldName,
+            )
           : fieldName,
         value: result.translatedText,
       }

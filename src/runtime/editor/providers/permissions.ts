@@ -10,6 +10,7 @@ import type { BlocksProvider } from './blocks'
 import type { DomProvider } from './dom'
 import { useStateBasedCache } from '#blokkli/editor/composables'
 import { itemEntityType } from '#blokkli-build/config'
+import { splitFieldName } from '../../../global/helpers/textFieldName'
 
 export type PermissionsProvider = {
   hasPermission: (permission: UserPermissions) => boolean
@@ -146,12 +147,14 @@ export default async function (
     fieldConfig,
     editableFieldConfig,
     droppableFieldConfig,
+    textsFieldConfig,
   ] = await Promise.all([
     adapter.getUserPermissions(),
     adapter.getAllBundles(),
     adapter.getFieldConfig(),
     adapter.getEditableFieldConfig?.() ?? [],
     adapter.getDroppableFieldConfig?.() ?? [],
+    adapter.getTextsFieldConfig?.() ?? [],
   ])
 
   const bundleMap = bundleDefinitions.reduce<
@@ -170,11 +173,12 @@ export default async function (
   )
 
   // The paragraphs fields that are read-only, and the text, reference and
-  // link fields.
+  // link fields and the fields of texts.
   const readOnlyFields = getReadOnlyKeys(fieldConfig)
   const readOnlyValueFields = getReadOnlyKeys([
     ...editableFieldConfig,
     ...droppableFieldConfig,
+    ...textsFieldConfig,
   ])
 
   // Without restricted bundles and read-only paragraphs fields, no block is
@@ -349,7 +353,9 @@ export default async function (
   }
 
   function canEditFieldValue(host: EntityContext, fieldName: string): boolean {
-    if (readOnlyValueFields.has(buildKey(host.type, host.bundle, fieldName))) {
+    // A text (`field_texts:title`) is read-only with its field.
+    const field = splitFieldName(fieldName).field
+    if (readOnlyValueFields.has(buildKey(host.type, host.bundle, field))) {
       return false
     }
     // A field of the page.

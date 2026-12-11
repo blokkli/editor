@@ -164,8 +164,10 @@ export default defineBlokkliAgentTool({
         continue
       }
       if (
-        ctx.app.types.editableFieldConfig.forName(entityType, bundle, fieldName)
-          ?.readOnly
+        ctx.app.types.getEditableField(
+          { type: entityType, bundle, uuid },
+          fieldName,
+        )?.readOnly
       ) {
         skipped.push({ uuid, fieldName, reason: SKIPPED_READ_ONLY })
         continue

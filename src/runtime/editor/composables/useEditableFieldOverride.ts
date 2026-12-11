@@ -83,11 +83,7 @@ export function useEditableFieldOverride(
     useBlokkli()
 
   // Get field config.
-  const cfg = types.editableFieldConfig.forName(
-    host.type,
-    host.bundle,
-    fieldName,
-  )
+  const cfg = types.getEditableField(host, fieldName)
   if (!cfg || cfg.type === 'table') {
     return NOOP_OVERRIDE
   }

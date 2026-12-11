@@ -316,6 +316,7 @@ export default defineBlokkliEditAdapter<ParagraphsBlokkliEditStateFragment>(
         fieldConfig: v.data.fieldConfig || [],
         editableFieldConfig: v.data.editableFieldConfig || [],
         droppableFieldConfig: v.data.droppableFieldConfig || [],
+        textsFieldConfig: v.data.textsFieldConfig || [],
         urlPrefixes: v.data.urlPrefixes.reduce<Record<string, string>>(
           (acc, item) => {
             if (item?.langcode) {
@@ -365,6 +366,7 @@ export default defineBlokkliEditAdapter<ParagraphsBlokkliEditStateFragment>(
     config.fieldConfig = config.fieldConfig.map(withReadOnly)
     config.editableFieldConfig = config.editableFieldConfig.map(withReadOnly)
     config.droppableFieldConfig = config.droppableFieldConfig.map(withReadOnly)
+    config.textsFieldConfig = config.textsFieldConfig.map(withReadOnly)
 
     const loadState: DrupalAdapter['loadState'] = async () => {
       const response = await useGraphqlQuery('pbEditState', {
@@ -649,6 +651,10 @@ export default defineBlokkliEditAdapter<ParagraphsBlokkliEditStateFragment>(
         return Promise.resolve(config.editableFieldConfig)
       }
 
+    const getTextsFieldConfig: DrupalAdapter['getTextsFieldConfig'] = () => {
+      return Promise.resolve(config.textsFieldConfig)
+    }
+
     // @TODO: Required property.
     const getDroppableFieldConfig: DrupalAdapter['getDroppableFieldConfig'] =
       () => {
@@ -742,6 +748,7 @@ export default defineBlokkliEditAdapter<ParagraphsBlokkliEditStateFragment>(
       getDisabledFeatures,
       getDroppableFieldConfig,
       getEditableFieldConfig,
+      getTextsFieldConfig,
       getFieldConfig,
       getMaxNestingLevel,
       getLastChanged,

@@ -88,11 +88,7 @@ export function useFieldRewriteStream(options: {
   function resolveFieldLabel(uuid: string, fieldName: string): string {
     const host = resolveHost(uuid)
     if (!host) return fieldName
-    const config = types.editableFieldConfig.forName(
-      host.type,
-      host.bundle,
-      fieldName,
-    )
+    const config = types.getEditableField(host, fieldName)
     return config?.label || fieldName
   }
 

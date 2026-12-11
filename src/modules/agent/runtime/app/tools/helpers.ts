@@ -472,9 +472,8 @@ export function readAgentFieldValue(
   bundle: string,
   fieldName: string,
 ): { fieldType: FieldValueType; value: string } | null {
-  const cfg = app.types.editableFieldConfig.forName(
-    entityType,
-    bundle,
+  const cfg = app.types.getEditableField(
+    { type: entityType, bundle, uuid },
     fieldName,
   )
   if (!cfg || cfg.type === 'table') {
@@ -496,8 +495,9 @@ export function readAgentFieldValue(
 
 /**
  * Read every editable content field of a block (or entity), skipping `table`
- * fields (no text payload). Iterates the declared `editableFieldConfig` rather
- * than the runtime `v-blokkli-editable` directive registry — the former is the
+ * fields (no text payload). Iterates the declared editable fields (the
+ * bundle's and the block's texts) rather than the runtime
+ * `v-blokkli-editable` directive registry — the former is the
  * canonical declaration (it sees fields exposed via `propsFieldMapping` even
  * when no directive is present in the template), while the latter only sees
  * fields whose template marks them with the directive.
@@ -513,10 +513,11 @@ export function readBlockContentFields(
     fieldType: FieldValueType
     value: string
   }> = []
-  const configs = app.types.editableFieldConfig.forEntityTypeAndBundle(
-    entityType,
+  const configs = app.types.getEditableFields({
+    type: entityType,
     bundle,
-  )
+    uuid,
+  })
   for (const cfg of configs) {
     const read = readAgentFieldValue(app, entityType, uuid, bundle, cfg.name)
     if (!read) continue

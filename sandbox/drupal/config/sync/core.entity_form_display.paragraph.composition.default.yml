@@ -4,6 +4,7 @@ status: true
 dependencies:
   config:
     - field.field.paragraph.composition.field_paragraphs
+    - field.field.paragraph.composition.field_texts
     - paragraphs.paragraphs_type.composition
   module:
     - paragraphs
@@ -32,6 +33,7 @@ content:
     third_party_settings: {  }
 hidden:
   created: true
+  field_texts: true
   publish_on: true
   status: true
   unpublish_on: true

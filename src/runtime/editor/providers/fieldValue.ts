@@ -46,12 +46,12 @@ export type ReadFieldValueResult = {
 
 export type FieldValueProvider = {
   /**
-   * Resolve an editable field config to its simplified type.
+   * Resolve the editable field config of a block or the page to its
+   * simplified type.
    * Returns 'plain' for text fields, 'markup' for rich text/frame fields, null for unsupported.
    */
   resolveFieldType: (
-    entityType: string,
-    bundle: string,
+    host: EntityContext,
     fieldName: string,
   ) => FieldValueType | null
 
@@ -141,15 +141,10 @@ export default function fieldValueProvider(
   blocks: BlocksProvider,
 ): FieldValueProvider {
   function resolveFieldType(
-    entityType: string,
-    bundle: string,
+    host: EntityContext,
     fieldName: string,
   ): FieldValueType | null {
-    const config = types.editableFieldConfig.forName(
-      entityType,
-      bundle,
-      fieldName,
-    )
+    const config = types.getEditableField(host, fieldName)
     if (!config) return null
     if (config.type === 'table') return null
     if (config.type === 'frame' || config.type === 'markup') return 'markup'
@@ -172,11 +167,7 @@ export default function fieldValueProvider(
     fieldName: string,
     host: EntityContext,
   ): ReadFieldValueResult | null {
-    const cfg = types.editableFieldConfig.forName(
-      host.type,
-      host.bundle,
-      fieldName,
-    )
+    const cfg = types.getEditableField(host, fieldName)
     if (!cfg || cfg.type === 'table') {
       return null
     }
@@ -385,16 +376,13 @@ export default function fieldValueProvider(
     const fields = state.mutatedFields.value
     for (const field of fields) {
       for (const item of field.list) {
-        const configs = types.editableFieldConfig.forEntityTypeAndBundle(
-          itemEntityType,
-          item.bundle,
-        )
-        for (const config of configs) {
-          const result = readFieldValue(config.name, {
-            type: itemEntityType,
-            uuid: item.uuid,
-            bundle: item.bundle,
-          })
+        const host: EntityContext = {
+          type: itemEntityType,
+          uuid: item.uuid,
+          bundle: item.bundle,
+        }
+        for (const config of types.getEditableFields(host)) {
+          const result = readFieldValue(config.name, host)
           if (result && result.value.trim()) {
             values.push({
               uuid: item.uuid,

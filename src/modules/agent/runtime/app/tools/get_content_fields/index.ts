@@ -133,8 +133,8 @@ export default defineBlokkliAgentTool({
         uuid: entityUuid,
       }
 
-      const editableConfigs = types.editableFieldConfig
-        .forEntityTypeAndBundle(entityType, entityBundle)
+      const editableConfigs = types
+        .getEditableFields(entityHost)
         .filter((f) => f.type !== 'table')
 
       for (const config of editableConfigs) {
@@ -189,11 +189,7 @@ export default defineBlokkliAgentTool({
         ctx.itemEntityType,
         block.bundle,
       )) {
-        const config = types.editableFieldConfig.forName(
-          ctx.itemEntityType,
-          block.bundle,
-          f.fieldName,
-        )
+        const config = types.getEditableField(blockHost, f.fieldName)
 
         addField(result, blockUuid, f.fieldName, {
           type: f.fieldType,

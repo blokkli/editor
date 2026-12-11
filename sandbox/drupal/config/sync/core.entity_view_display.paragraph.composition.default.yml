@@ -4,6 +4,7 @@ status: true
 dependencies:
   config:
     - field.field.paragraph.composition.field_paragraphs
+    - field.field.paragraph.composition.field_texts
     - paragraphs.paragraphs_type.composition
 id: paragraph.composition.default
 targetEntityType: paragraph
@@ -12,4 +13,5 @@ mode: default
 content: {  }
 hidden:
   field_paragraphs: true
+  field_texts: true
   search_api_excerpt: true

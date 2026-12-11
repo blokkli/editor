@@ -19,6 +19,30 @@ export type EditableFieldConfig = {
   readOnly?: boolean
 }
 
+/**
+ * A field that holds texts by key, as compositions and fragments do.
+ *
+ * Each of its texts is edited as a field of its own, named `<field>:<key>`
+ * (`field_texts:title`). Which keys a block has comes from the block, not from
+ * its bundle (see `types.addBlockTextsResolver`).
+ */
+export type TextsFieldConfig = {
+  name: string
+  entityType: string
+  entityBundle: string
+  label: string
+
+  /**
+   * The maximum number of characters of a text.
+   */
+  maxLength: number
+
+  /**
+   * The user may not change the field's texts.
+   */
+  readOnly?: boolean
+}
+
 export type DroppableFieldConfig = {
   type: 'reference' | 'link'
   name: string
@@ -64,6 +88,11 @@ declare module '#blokkli/editor/adapter' {
      * Get the editable field configurations.
      */
     getEditableFieldConfig?: () => Promise<EditableFieldConfig[]>
+
+    /**
+     * Get the fields that hold texts by key.
+     */
+    getTextsFieldConfig?: () => Promise<TextsFieldConfig[]>
 
     /**
      * Get the droppable field configurations.

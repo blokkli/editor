@@ -3848,7 +3848,7 @@ type ParagraphColumns implements Paragraph & Entity & EntityRevisionable {
 }
 
 "Composition {entity_type: paragraph, bundle: composition}"
-type ParagraphComposition implements Paragraph & Entity & EntityRevisionable {
+type ParagraphComposition implements Paragraph & Entity & EntityRevisionable & EntityTranslatable {
   "{field: status} "
   statusRawField: FieldItemListBoolean
 
@@ -3944,6 +3944,18 @@ type ParagraphComposition implements Paragraph & Entity & EntityRevisionable {
 
   "Checks if this entity is the latest revision."
   isLatestRevision: Boolean
+
+  "Get all translations."
+  translations: [ParagraphComposition]
+
+  "Get a specific translation."
+  translation(
+    ""
+    langcode: Langcode!
+
+    "Return entity in current language if translation language does not exist."
+    fallback: Boolean
+  ): ParagraphComposition
 }
 
 "Contact {entity_type: paragraph, bundle: contact}"
@@ -6117,6 +6129,13 @@ type Query {
 
   pbGetFieldConfig: [ParagraphsBlokkliFieldConfig!]
   pbGetEditableFieldConfig(entityType: String!, entityBundle: String!): [ParagraphsBlokkliEditableFieldConfig!]
+
+  """
+  The fields that hold texts by key, of the host bundle and every paragraph
+  type. A text is addressed as "<field>:<key>", e.g. "field_texts:title".
+  """
+  pbGetTextsFieldConfig(entityType: String!, entityBundle: String!): [ParagraphsBlokkliTextsFieldConfig!]
+
   pbGetDroppableFieldConfig(entityType: String!, entityBundle: String!): [ParagraphsBlokkliDroppableFieldConfig!]
   pbMediaLibraryGetResults(filters: [ParagraphsBlokkliUserConfigInput], page: Int): ParagraphsBlokkliMediaLibraryResults
   pbGetSupportedClipboards: [ParagraphsBlokkliSupportedClipboard!]
@@ -6182,18 +6201,6 @@ type Query {
   footerConfig: TranslatableConfigPagesFooter
   siteConfig: TranslatableConfigPagesSite
   currentUser: User
-}
-
-"Interface for an URL."
-interface Url {
-  ""
-  path: String
-}
-
-""
-type DefaultUrl implements Url {
-  ""
-  path: String
 }
 
 ""
@@ -6330,6 +6337,18 @@ type Mutation {
   paragraphsBlokkliAuthToken(purpose: String!): String
 
   paragraphsBlokkliTemplateDelete(uuid: String!): ParagraphsBlokkliMutationResult!
+}
+
+"Interface for an URL."
+interface Url {
+  ""
+  path: String
+}
+
+""
+type DefaultUrl implements Url {
+  ""
+  path: String
 }
 
 "The point of an image that crops keep in view, set by its editors."
@@ -6718,45 +6737,6 @@ type ParagraphsBlokkliTranslationResult {
 
 ""
 type ParagraphsEditMutationState {
-  "Adds a new paragraph of type Video (Remote)."
-  add_video_remote(
-    "The video URL."
-    url: String!
-
-    "The entity type of the target host."
-    hostType: String!
-
-    "The UUID of the target host."
-    hostUuid: String!
-
-    "The field name of the target host."
-    hostFieldName: String!
-
-    "The UUID of the paragraph after which to add this one."
-    afterUuid: String
-
-    "The paragraph bundle to use (optional)."
-    paragraphBundle: String
-  ): ParagraphsBlokkliMutationResult
-
-  "Replace referenced media."
-  replace_media(
-    "The UUID of the paragraph."
-    uuid: String!
-
-    "The langcode."
-    langcode: String!
-
-    "The name of the field."
-    fieldName: String!
-
-    "The new media ID."
-    mediaId: String!
-
-    "Whether to replace the media in every translation of the paragraph, if the field is translatable."
-    allLanguages: Boolean
-  ): ParagraphsBlokkliMutationResult
-
   "Adds a new paragraph with the pasted text."
   add_clipboard_text(
     "The text."
@@ -6778,27 +6758,24 @@ type ParagraphsEditMutationState {
     bundle: String
   ): ParagraphsBlokkliMutationResult
 
-  "Adds multiple paragraphs at once."
-  add_multiple(
-    "Array of paragraphs with uuid, bundle and optional values."
-    items: [ParagraphsBlokkliAddMultipleItemInput]!
+  "Copies all paragraphs from an existing entity."
+  copy_from_existing(
+    "The UUID of the entity from which to copy the paragraphs."
+    sourceUuid: String!
 
-    "The entity type of the target host."
-    hostType: String!
-
-    "The UUID of the target host."
-    hostUuid: String!
-
-    "The field name of the target host."
-    hostFieldName: String!
-
-    "The UUID of the paragraph after which to add these."
-    afterUuid: String
+    "The names of the fields to copy."
+    fields: [String]!
   ): ParagraphsBlokkliMutationResult
 
-  "Move multiple paragraphs to another position."
-  move_multiple(
-    "The UUIDs of the paragraphs being moved."
+  "Updates multiple options of the host."
+  update_host_options(
+    "A list of arrays with keys: key and value."
+    items: [ParagraphsBlokkliUpdateHostOptionsInput]!
+  ): ParagraphsBlokkliMutationResult
+
+  "Rearrange paragraphs within a field."
+  rearrange(
+    "The UUIDs defining the new order."
     uuids: [String]!
 
     "The entity type of the target host."
@@ -6809,15 +6786,30 @@ type ParagraphsEditMutationState {
 
     "The field name of the target host."
     hostFieldName: String!
-
-    "The UUID of the preceeding paragraph."
-    afterUuid: String
   ): ParagraphsBlokkliMutationResult
 
-  "Adds a new paragraph of type video for an ID"
-  add_media_video_reference(
-    "The ID of the media video."
-    id: String!
+  "Marks a specific translation of one or more paragraphs as no longer outdated."
+  clear_outdated_translation(
+    "The UUIDs of the paragraphs."
+    uuids: [String]!
+
+    "The langcode of the translation to clear."
+    langcode: String!
+  ): ParagraphsBlokkliMutationResult
+
+  "Updates multiple field values across different translations on paragraphs and/or the host entity."
+  bulk_translate_field_values(
+    "A list of arrays with keys: uuid, name, value, langcode."
+    items: [ParagraphsBlokkliBulkTranslateFieldValuesInput]!
+
+    "Whether to mark translations as no longer outdated."
+    clearOutdated: Boolean
+  ): ParagraphsBlokkliMutationResult
+
+  "Imports paragraphs from a portable JSON envelope (cross-page or cross-environment paste)."
+  import(
+    "The JSON-encoded transferable payload, as returned by paragraphsBlokkliExportParagraphs.transferable."
+    transferable: String!
 
     "The entity type of the target host."
     hostType: String!
@@ -6828,92 +6820,8 @@ type ParagraphsEditMutationState {
     "The field name of the target host."
     hostFieldName: String!
 
-    "The UUID of the paragraph after which to add this one."
+    "The UUID of the paragraph after which to insert."
     afterUuid: String
-
-    "The paragraph bundle to use (optional)."
-    paragraphBundle: String
-  ): ParagraphsBlokkliMutationResult
-
-  "Updates multiple behavior settings."
-  bulk_update_behavior_settings(
-    "A list of arrays with keys: uuid, pluginId, key, value."
-    items: [ParagraphsBlokkliBulkUpdateBehaviorSettingsInput]!
-  ): ParagraphsBlokkliMutationResult
-
-  "Adds a new paragraph of type image for an ID"
-  add_media_image_reference(
-    "The ID of the media image."
-    id: String!
-
-    "The entity type of the target host."
-    hostType: String!
-
-    "The UUID of the target host."
-    hostUuid: String!
-
-    "The field name of the target host."
-    hostFieldName: String!
-
-    "The UUID of the paragraph after which to add this one."
-    afterUuid: String
-
-    "The paragraph bundle to use (optional)."
-    paragraphBundle: String
-  ): ParagraphsBlokkliMutationResult
-
-  "Translate multiple paragraphs."
-  translate_multiple: ParagraphsBlokkliMutationResult
-
-  "Remove one or more identifiers from the ignored analyze list."
-  unignore_analyze(
-    "The analyze identifiers to unignore."
-    ids: [String]!
-  ): ParagraphsBlokkliMutationResult
-
-  "Swap the positions of two paragraphs."
-  swap(
-    "The UUID of the first paragraph to swap."
-    uuid1: String!
-
-    "The UUID of the second paragraph to swap."
-    uuid2: String!
-  ): ParagraphsBlokkliMutationResult
-
-  "Updates multiple field values on paragraphs and/or the host entity."
-  bulk_update_field_values(
-    "The langcode."
-    langcode: String!
-
-    "A list of arrays with keys: uuid, name, value."
-    items: [ParagraphsBlokkliBulkUpdateFieldValuesInput]!
-  ): ParagraphsBlokkliMutationResult
-
-  "Atomically replace the items of a droppable (reference) field on a paragraph or the host entity with the given ordered list of entity IDs."
-  update_droppable_field(
-    "The UUID of the paragraph. Omit to target a field on the host entity."
-    paragraphUuid: String
-
-    "The name of the droppable field."
-    fieldName: String!
-
-    "The new ordered list of referenced entity IDs."
-    itemIds: [String]!
-  ): ParagraphsBlokkliMutationResult
-
-  "Replace referenced media."
-  replace_host_entity_media(
-    "The langcode."
-    langcode: String!
-
-    "The name of the field."
-    fieldName: String!
-
-    "The new media ID."
-    mediaId: String!
-
-    "Whether to replace the media in every translation of the host entity, if the field is translatable."
-    allLanguages: Boolean
   ): ParagraphsBlokkliMutationResult
 
   "Duplicates multiple paragraphs, in place or into another field."
@@ -6934,61 +6842,100 @@ type ParagraphsEditMutationState {
     hostFieldName: String
   ): ParagraphsBlokkliMutationResult
 
-  "Update a single field value on the host entity."
-  update_host_entity_field_value(
+  "Handles file upload, creating a media entity and adding a matching paragraph."
+  add_file(
+    "The base64 encoded file data."
+    data: String!
+
+    "The name of the file."
+    fileName: String!
+
+    "The entity type of the target host."
+    hostType: String!
+
+    "The UUID of the target host."
+    hostUuid: String!
+
+    "The field name of the target host."
+    hostFieldName: String!
+
+    "The UUID of the paragraph after which to add this one."
+    afterUuid: String
+
+    "The paragraph bundle to use."
+    paragraphBundle: String
+  ): ParagraphsBlokkliMutationResult
+
+  "Remove a paragraph."
+  remove(
+    "The UUID of the paragraph being removed."
+    uuid: String!
+  ): ParagraphsBlokkliMutationResult
+
+  "Detaches reusable paragraphs."
+  detach_reusable(
+    "The paragraphs to detach."
+    uuids: [String]!
+  ): ParagraphsBlokkliMutationResult
+
+  "Adds a new paragraph of type Video (Remote)."
+  add_video_remote(
+    "The video URL."
+    url: String!
+
+    "The entity type of the target host."
+    hostType: String!
+
+    "The UUID of the target host."
+    hostUuid: String!
+
+    "The field name of the target host."
+    hostFieldName: String!
+
+    "The UUID of the paragraph after which to add this one."
+    afterUuid: String
+
+    "The paragraph bundle to use (optional)."
+    paragraphBundle: String
+  ): ParagraphsBlokkliMutationResult
+
+  "Swap the positions of two paragraphs."
+  swap(
+    "The UUID of the first paragraph to swap."
+    uuid1: String!
+
+    "The UUID of the second paragraph to swap."
+    uuid2: String!
+  ): ParagraphsBlokkliMutationResult
+
+  "Replaces the entity reference on an existing paragraph."
+  replace_entity_reference(
+    "The UUID of the paragraph."
+    uuid: String!
+
+    "The entity type of the referenced entity."
+    targetType: String!
+
+    "The entity bundle of the referenced entity."
+    targetBundle: String!
+
+    "The ID of the referenced entity."
+    targetId: String!
+
+    "The specific paragraph field to update."
+    fieldName: String
+
+    "Whether to replace the reference in every translation of the paragraph, if the field is translatable."
+    allLanguages: Boolean
+  ): ParagraphsBlokkliMutationResult
+
+  "Edit a paragraph."
+  edit(
+    "The UUID of the paragraph being edited."
+    uuid: String!
+
     "The langcode."
     langcode: String!
-
-    "The name of the field."
-    fieldName: String!
-
-    "The updated field value."
-    value: String!
-  ): ParagraphsBlokkliMutationResult
-
-  "Adds a new paragraph."
-  add(
-    "The paragraph type."
-    type: String!
-
-    "The entity type of the target host."
-    hostType: String!
-
-    "The UUID of the target host."
-    hostUuid: String!
-
-    "The field name of the target host."
-    hostFieldName: String!
-
-    "The UUID of the paragraph after which to add this one."
-    afterUuid: String
-
-    "The UUID to use for the new paragraph."
-    paragraphUuid: String
-  ): ParagraphsBlokkliMutationResult
-
-  "Updates multiple options of the host."
-  update_host_options(
-    "A list of arrays with keys: key and value."
-    items: [ParagraphsBlokkliUpdateHostOptionsInput]!
-  ): ParagraphsBlokkliMutationResult
-
-  "Add a reusable paragraph."
-  add_reusable(
-    "The UUID of the paragraphs library item entity."
-    libraryItemUuid: String!
-
-    "The entity type of the target host."
-    hostType: String!
-
-    "The UUID of the target host."
-    hostUuid: String!
-
-    "The field name of the target host."
-    hostFieldName: String!
-
-    "The UUID of the paragraph after which to add this one."
-    afterUuid: String
   ): ParagraphsBlokkliMutationResult
 
   "Update a single field value of a paragraph."
@@ -7006,100 +6953,10 @@ type ParagraphsEditMutationState {
     value: String!
   ): ParagraphsBlokkliMutationResult
 
-  "Rearrange paragraphs within a field."
-  rearrange(
-    "The UUIDs defining the new order."
-    uuids: [String]!
-
-    "The entity type of the target host."
-    hostType: String!
-
-    "The UUID of the target host."
-    hostUuid: String!
-
-    "The field name of the target host."
-    hostFieldName: String!
-  ): ParagraphsBlokkliMutationResult
-
-  "PMove a paragraph to another position."
-  move(
-    "The UUID of the paragraph being moved."
-    uuid: String!
-
-    "The entity type of the target host."
-    hostType: String!
-
-    "The UUID of the target host."
-    hostUuid: String!
-
-    "The field name of the target host."
-    hostFieldName: String!
-
-    "The UUID of the preceeding paragraph."
-    afterUuid: String
-  ): ParagraphsBlokkliMutationResult
-
-  "Adds a new paragraph for the given entity reference."
-  add_entity_reference(
-    "The entity type of the referenced entity."
-    targetType: String!
-
-    "The entity bundle of the referenced entity."
-    targetBundle: String!
-
-    "The ID of the referenced entity."
-    targetId: String!
-
-    "The paragraph bundle."
-    paragraphBundle: String!
-
-    "The entity type of the target host."
-    hostType: String!
-
-    "The UUID of the target host."
-    hostUuid: String!
-
-    "The field name of the target host."
-    hostFieldName: String!
-
-    "The UUID of the paragraph after which to add this one."
-    afterUuid: String
-  ): ParagraphsBlokkliMutationResult
-
-  "Ignore one or more analyze identifiers."
-  ignore_analyze(
-    "The analyze identifiers to ignore."
+  "Remove one or more identifiers from the ignored analyze list."
+  unignore_analyze(
+    "The analyze identifiers to unignore."
     ids: [String]!
-  ): ParagraphsBlokkliMutationResult
-
-  "Edit a paragraph."
-  edit(
-    "The UUID of the paragraph being edited."
-    uuid: String!
-
-    "The langcode."
-    langcode: String!
-  ): ParagraphsBlokkliMutationResult
-
-  "Remove a paragraph."
-  remove(
-    "The UUID of the paragraph being removed."
-    uuid: String!
-  ): ParagraphsBlokkliMutationResult
-
-  "Marks a specific translation of one or more paragraphs as no longer outdated."
-  clear_outdated_translation(
-    "The UUIDs of the paragraphs."
-    uuids: [String]!
-
-    "The langcode of the translation to clear."
-    langcode: String!
-  ): ParagraphsBlokkliMutationResult
-
-  "Remove multiple paragraphs."
-  remove_multiple(
-    "The UUIDs of the paragraphs being removed."
-    uuids: [String]!
   ): ParagraphsBlokkliMutationResult
 
   "Adds a new text paragraph."
@@ -7129,35 +6986,44 @@ type ParagraphsEditMutationState {
     afterUuid: String
   ): ParagraphsBlokkliMutationResult
 
-  "Duplicates an existing paragraph."
-  duplicate(
-    "The UUID of the paragraph being duplicated."
-    uuid: String!
+  "Update a single field value on the host entity."
+  update_host_entity_field_value(
+    "The langcode."
+    langcode: String!
 
-    "The UUID of the paragraph after which to duplicate this one."
-    afterUuid: String
-  ): ParagraphsBlokkliMutationResult
+    "The name of the field."
+    fieldName: String!
 
-  "Updates a single behavior setting."
-  update_behavior_setting(
-    "The UUID of the paragraph to update the option of."
-    uuid: String!
-
-    "The plugin ID of the setting."
-    pluginId: String!
-
-    "The key of the setting."
-    key: String!
-
-    "The value of the setting."
+    "The updated field value."
     value: String!
   ): ParagraphsBlokkliMutationResult
 
-  "Replaces the entity reference on an existing paragraph."
-  replace_entity_reference(
-    "The UUID of the paragraph."
-    uuid: String!
+  "Ignore one or more analyze identifiers."
+  ignore_analyze(
+    "The analyze identifiers to ignore."
+    ids: [String]!
+  ): ParagraphsBlokkliMutationResult
 
+  "Adds new paragraphs for the given entity references."
+  add_entity_reference_multiple(
+    "The entity references."
+    references: [ParagraphsBlokkliAddEntityReferenceMultipleInput]!
+
+    "The entity type of the target host."
+    hostType: String!
+
+    "The UUID of the target host."
+    hostUuid: String!
+
+    "The field name of the target host."
+    hostFieldName: String!
+
+    "The UUID of the paragraph after which to add this one."
+    afterUuid: String
+  ): ParagraphsBlokkliMutationResult
+
+  "Adds a new paragraph for the given entity reference."
+  add_entity_reference(
     "The entity type of the referenced entity."
     targetType: String!
 
@@ -7167,23 +7033,8 @@ type ParagraphsEditMutationState {
     "The ID of the referenced entity."
     targetId: String!
 
-    "The specific paragraph field to update."
-    fieldName: String
-
-    "Whether to replace the reference in every translation of the paragraph, if the field is translatable."
-    allLanguages: Boolean
-  ): ParagraphsBlokkliMutationResult
-
-  "Detaches reusable paragraphs."
-  detach_reusable(
-    "The paragraphs to detach."
-    uuids: [String]!
-  ): ParagraphsBlokkliMutationResult
-
-  "Adds new paragraphs for the given entity references."
-  add_entity_reference_multiple(
-    "The entity references."
-    references: [ParagraphsBlokkliAddEntityReferenceMultipleInput]!
+    "The paragraph bundle."
+    paragraphBundle: String!
 
     "The entity type of the target host."
     hostType: String!
@@ -7222,40 +7073,49 @@ type ParagraphsEditMutationState {
     paragraphBundle: String
   ): ParagraphsBlokkliMutationResult
 
-  "Updates multiple field values across different translations on paragraphs and/or the host entity."
-  bulk_translate_field_values(
-    "A list of arrays with keys: uuid, name, value, langcode."
-    items: [ParagraphsBlokkliBulkTranslateFieldValuesInput]!
+  "Replace referenced media."
+  replace_host_entity_media(
+    "The langcode."
+    langcode: String!
 
-    "Whether to mark translations as no longer outdated."
-    clearOutdated: Boolean
+    "The name of the field."
+    fieldName: String!
+
+    "The new media ID."
+    mediaId: String!
+
+    "Whether to replace the media in every translation of the host entity, if the field is translatable."
+    allLanguages: Boolean
   ): ParagraphsBlokkliMutationResult
 
-  "Makes a paragraph reusable."
-  make_reusable(
-    "The paragraph to make reusable."
+  "Updates a single behavior setting."
+  update_behavior_setting(
+    "The UUID of the paragraph to update the option of."
     uuid: String!
 
-    "The label for the reusable paragraph."
-    label: String!
+    "The plugin ID of the setting."
+    pluginId: String!
+
+    "The key of the setting."
+    key: String!
+
+    "The value of the setting."
+    value: String!
   ): ParagraphsBlokkliMutationResult
 
-  "Copies all paragraphs from an existing entity."
-  copy_from_existing(
-    "The UUID of the entity from which to copy the paragraphs."
-    sourceUuid: String!
+  "Duplicates an existing paragraph."
+  duplicate(
+    "The UUID of the paragraph being duplicated."
+    uuid: String!
 
-    "The names of the fields to copy."
-    fields: [String]!
+    "The UUID of the paragraph after which to duplicate this one."
+    afterUuid: String
   ): ParagraphsBlokkliMutationResult
 
-  "Handles file upload, creating a media entity and adding a matching paragraph."
-  add_file(
-    "The base64 encoded file data."
-    data: String!
-
-    "The name of the file."
-    fileName: String!
+  "Adds a new paragraph of type image for an ID"
+  add_media_image_reference(
+    "The ID of the media image."
+    id: String!
 
     "The entity type of the target host."
     hostType: String!
@@ -7269,14 +7129,14 @@ type ParagraphsEditMutationState {
     "The UUID of the paragraph after which to add this one."
     afterUuid: String
 
-    "The paragraph bundle to use."
+    "The paragraph bundle to use (optional)."
     paragraphBundle: String
   ): ParagraphsBlokkliMutationResult
 
-  "Imports paragraphs from a portable JSON envelope (cross-page or cross-environment paste)."
-  import(
-    "The JSON-encoded transferable payload, as returned by paragraphsBlokkliExportParagraphs.transferable."
-    transferable: String!
+  "Add a reusable paragraph."
+  add_reusable(
+    "The UUID of the paragraphs library item entity."
+    libraryItemUuid: String!
 
     "The entity type of the target host."
     hostType: String!
@@ -7287,8 +7147,167 @@ type ParagraphsEditMutationState {
     "The field name of the target host."
     hostFieldName: String!
 
-    "The UUID of the paragraph after which to insert."
+    "The UUID of the paragraph after which to add this one."
     afterUuid: String
+  ): ParagraphsBlokkliMutationResult
+
+  "PMove a paragraph to another position."
+  move(
+    "The UUID of the paragraph being moved."
+    uuid: String!
+
+    "The entity type of the target host."
+    hostType: String!
+
+    "The UUID of the target host."
+    hostUuid: String!
+
+    "The field name of the target host."
+    hostFieldName: String!
+
+    "The UUID of the preceeding paragraph."
+    afterUuid: String
+  ): ParagraphsBlokkliMutationResult
+
+  "Atomically replace the items of a droppable (reference) field on a paragraph or the host entity with the given ordered list of entity IDs."
+  update_droppable_field(
+    "The UUID of the paragraph. Omit to target a field on the host entity."
+    paragraphUuid: String
+
+    "The name of the droppable field."
+    fieldName: String!
+
+    "The new ordered list of referenced entity IDs."
+    itemIds: [String]!
+  ): ParagraphsBlokkliMutationResult
+
+  "Adds multiple paragraphs at once."
+  add_multiple(
+    "Array of paragraphs with uuid, bundle and optional values."
+    items: [ParagraphsBlokkliAddMultipleItemInput]!
+
+    "The entity type of the target host."
+    hostType: String!
+
+    "The UUID of the target host."
+    hostUuid: String!
+
+    "The field name of the target host."
+    hostFieldName: String!
+
+    "The UUID of the paragraph after which to add these."
+    afterUuid: String
+  ): ParagraphsBlokkliMutationResult
+
+  "Remove multiple paragraphs."
+  remove_multiple(
+    "The UUIDs of the paragraphs being removed."
+    uuids: [String]!
+  ): ParagraphsBlokkliMutationResult
+
+  "Adds a new paragraph of type video for an ID"
+  add_media_video_reference(
+    "The ID of the media video."
+    id: String!
+
+    "The entity type of the target host."
+    hostType: String!
+
+    "The UUID of the target host."
+    hostUuid: String!
+
+    "The field name of the target host."
+    hostFieldName: String!
+
+    "The UUID of the paragraph after which to add this one."
+    afterUuid: String
+
+    "The paragraph bundle to use (optional)."
+    paragraphBundle: String
+  ): ParagraphsBlokkliMutationResult
+
+  "Makes a paragraph reusable."
+  make_reusable(
+    "The paragraph to make reusable."
+    uuid: String!
+
+    "The label for the reusable paragraph."
+    label: String!
+  ): ParagraphsBlokkliMutationResult
+
+  "Move multiple paragraphs to another position."
+  move_multiple(
+    "The UUIDs of the paragraphs being moved."
+    uuids: [String]!
+
+    "The entity type of the target host."
+    hostType: String!
+
+    "The UUID of the target host."
+    hostUuid: String!
+
+    "The field name of the target host."
+    hostFieldName: String!
+
+    "The UUID of the preceeding paragraph."
+    afterUuid: String
+  ): ParagraphsBlokkliMutationResult
+
+  "Updates multiple behavior settings."
+  bulk_update_behavior_settings(
+    "A list of arrays with keys: uuid, pluginId, key, value."
+    items: [ParagraphsBlokkliBulkUpdateBehaviorSettingsInput]!
+  ): ParagraphsBlokkliMutationResult
+
+  "Translate multiple paragraphs."
+  translate_multiple: ParagraphsBlokkliMutationResult
+
+  "Replace referenced media."
+  replace_media(
+    "The UUID of the paragraph."
+    uuid: String!
+
+    "The langcode."
+    langcode: String!
+
+    "The name of the field."
+    fieldName: String!
+
+    "The new media ID."
+    mediaId: String!
+
+    "Whether to replace the media in every translation of the paragraph, if the field is translatable."
+    allLanguages: Boolean
+  ): ParagraphsBlokkliMutationResult
+
+  "Adds a new paragraph."
+  add(
+    "The paragraph type."
+    type: String!
+
+    "The entity type of the target host."
+    hostType: String!
+
+    "The UUID of the target host."
+    hostUuid: String!
+
+    "The field name of the target host."
+    hostFieldName: String!
+
+    "The UUID of the paragraph after which to add this one."
+    afterUuid: String
+
+    "The UUID to use for the new paragraph."
+    paragraphUuid: String
+  ): ParagraphsBlokkliMutationResult
+
+  "Updates multiple field values on paragraphs and/or the host entity."
+  bulk_update_field_values(
+    "The langcode."
+    langcode: String!
+
+    "A list of arrays with keys: uuid, name, value."
+    items: [ParagraphsBlokkliBulkUpdateFieldValuesInput]!
   ): ParagraphsBlokkliMutationResult
 
   "Sets a composition's output, its source and its children."
@@ -7354,19 +7373,19 @@ type ParagraphsEditMutationState {
     children: String!
   ): ParagraphsBlokkliMutationResult
 
-  "Converts existing paragraphs to another type."
-  convert_multiple(
-    "The UUIDs of the paragraphs being converted."
-    uuids: [String]!
+  "Converts an existing paragraph to another type."
+  convert(
+    "The UUID of the paragraph being converted."
+    uuid: String!
 
     "The bundle to which the paragraph should be converted."
     targetBundle: String!
   ): ParagraphsBlokkliMutationResult
 
-  "Converts an existing paragraph to another type."
-  convert(
-    "The UUID of the paragraph being converted."
-    uuid: String!
+  "Converts existing paragraphs to another type."
+  convert_multiple(
+    "The UUIDs of the paragraphs being converted."
+    uuids: [String]!
 
     "The bundle to which the paragraph should be converted."
     targetBundle: String!
@@ -7982,6 +8001,24 @@ type ParagraphsBlokkliEditableFieldConfig {
   required: Boolean!
 
   ""
+  maxLength: Int!
+}
+
+"A field that holds texts by key, as compositions and fragments do."
+type ParagraphsBlokkliTextsFieldConfig {
+  ""
+  name: String!
+
+  ""
+  label: String!
+
+  ""
+  entityType: String!
+
+  ""
+  entityBundle: String!
+
+  "The maximum number of characters of a text."
   maxLength: Int!
 }
 
@@ -8911,6 +8948,9 @@ type TextsLoader {
   getTextMultiple(texts: [TextsInput]): [TextsInterface]
 }
 
+"Generic type for untyped values."
+scalar MapData
+
 input UrlOptions {
   "Force generating the URL in the given langcode."
   language: Langcode
@@ -8921,9 +8961,6 @@ input UrlOptions {
   "Whether to force the output to be an absolute link (beginning with http:). Useful for links that will be displayed outside the site, such as in an RSS feed."
   absolute: Boolean
 }
-
-"Generic type for untyped values."
-scalar MapData
 
 enum EntityQuerySortOrder {
   ASC
@@ -9056,6 +9093,25 @@ input ParagraphsBlokkliTranslationInput {
   isMarkup: Boolean!
 }
 
+input ParagraphsBlokkliUpdateHostOptionsInput {
+  key: String!
+  value: String!
+}
+
+input ParagraphsBlokkliBulkTranslateFieldValuesInput {
+  uuid: String
+  name: String!
+  value: String!
+  langcode: String!
+}
+
+input ParagraphsBlokkliAddEntityReferenceMultipleInput {
+  targetType: String!
+  targetBundle: String!
+  targetId: String!
+  paragraphBundle: String!
+}
+
 input ParagraphsBlokkliAddMultipleItemInput {
   uuid: String!
   bundle: String!
@@ -9075,25 +9131,6 @@ input ParagraphsBlokkliBulkUpdateFieldValuesInput {
   uuid: String
   name: String!
   value: String!
-}
-
-input ParagraphsBlokkliUpdateHostOptionsInput {
-  key: String!
-  value: String!
-}
-
-input ParagraphsBlokkliAddEntityReferenceMultipleInput {
-  targetType: String!
-  targetBundle: String!
-  targetId: String!
-  paragraphBundle: String!
-}
-
-input ParagraphsBlokkliBulkTranslateFieldValuesInput {
-  uuid: String
-  name: String!
-  value: String!
-  langcode: String!
 }
 
 input ParagraphsBlokkliSetParagraphScheduleInput {

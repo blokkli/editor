@@ -231,7 +231,7 @@ export function readChildValues(
   }
   const textField = getChildTextField(child.bundle)
   const type = textField
-    ? app.fieldValue.resolveFieldType(itemEntityType, child.bundle, textField)
+    ? app.fieldValue.resolveFieldType(host, textField)
     : null
   const text =
     textField && type

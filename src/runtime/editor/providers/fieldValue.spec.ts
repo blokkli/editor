@@ -32,9 +32,7 @@ function createProvider(options: {
     mutatedEntity: { value: {} },
   }
   const types = {
-    editableFieldConfig: {
-      forName: () => ({ type: 'markup' }),
-    },
+    getEditableField: () => ({ type: 'markup' }),
   }
   const definitions = {
     getProviderDefinition: () => undefined,

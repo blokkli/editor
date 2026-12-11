@@ -421,9 +421,8 @@ function rowError(item: SourceItem): string | undefined {
  * (needs `buildEditableFrameUrl`), `markup`/`table` → not editable.
  */
 function editConfigFor(item: SourceItem): 'plain' | 'frame' | null {
-  const config = types.editableFieldConfig.forName(
-    item.entityType,
-    item.entityBundle,
+  const config = types.getEditableField(
+    { type: item.entityType, bundle: item.entityBundle, uuid: item.uuid },
     item.fieldName,
   )
   if (!config) return null
