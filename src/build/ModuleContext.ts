@@ -30,6 +30,12 @@ export interface ComplexOptionTypeDefinition {
    * `<BlokkliField>` does: it counts as a block with nested blocks.
    */
   nestsBlocks?: boolean
+  /**
+   * The editor also edits a translation: it opens in translating mode, from
+   * "Edit translation…". It saves only what differs per language, through
+   * its `save()`.
+   */
+  translatable?: boolean
 }
 
 export class ModuleContext {

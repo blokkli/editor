@@ -22,6 +22,13 @@ export type TextFieldValue = {
   fieldType: FieldValueType
   entityType: string
   entityBundle: string
+
+  /**
+   * The language of the value. A translation's missing text, or a block
+   * without a translation, has the source language's value, and its language.
+   * Without it, the value is the requested language's own.
+   */
+  langcode?: string
 }
 
 /**

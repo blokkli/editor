@@ -493,6 +493,7 @@ export default defineBlokkliEditAdapter<ParagraphsBlokkliEditStateFragment>(
           fieldType: v.fieldType as 'plain' | 'markup',
           entityType: v.entityType,
           entityBundle: v.entityBundle,
+          langcode: v.langcode,
         })),
         droppableFieldValues: (state.droppableFieldValues || []).map((v) => ({
           uuid: v.uuid,
@@ -976,6 +977,7 @@ export default defineBlokkliEditAdapter<ParagraphsBlokkliEditStateFragment>(
               fieldType: tfv.fieldType as 'plain' | 'markup',
               entityType: tfv.entityType,
               entityBundle: tfv.entityBundle,
+              langcode: tfv.langcode,
             })),
         )
     }

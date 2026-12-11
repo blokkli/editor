@@ -14,11 +14,16 @@ import {
   storedFieldValue,
   waitForEditableText,
 } from '../../support/editable'
-import { pointAt } from '../../support/blocks'
+import { pointAt, selectBlock } from '../../support/blocks'
+import {
+  closeComplexOption,
+  complexOptionOverlay,
+} from '../../support/complexOptions'
+import { clickItemAction } from '../../support/itemActions'
 import { compositionText } from '../../support/composition'
 import { recordHydrationMessages } from '../../support/hydration'
 import { selectedUuids } from '../../support/selection'
-import { nextMutation } from '../../support/mutations'
+import { countMutations, nextMutation } from '../../support/mutations'
 import { dialog } from '../../support/overlays'
 import {
   resetSandbox,
@@ -34,6 +39,30 @@ import {
 import { openTranslateDialog, switchLanguage } from '../../support/translations'
 
 const COMPOSITION = seedUuid('paragraph', 'texts-composition')
+
+/** The composition's overlay, opened with its Edit action. */
+async function openOverlay(page: Page): Promise<Locator> {
+  await selectBlock(page, COMPOSITION)
+  await clickItemAction(page, 'edit')
+  const overlay = complexOptionOverlay(page, 'composition')
+  // The editor is loaded when it opens.
+  await overlay
+    .locator('[data-test="composition-texts"]')
+    .waitFor({ state: 'visible' })
+  return overlay
+}
+
+/** A text of the composition in its overlay. */
+function overlayText(overlay: Locator, key: string): Locator {
+  return overlay.locator(`[data-test="composition-text-${key}"]`)
+}
+
+/** The input of a plain text in the overlay. */
+function overlayInput(overlay: Locator, key: string): Locator {
+  return overlayText(overlay, key).locator(
+    '[data-test="composition-text-input"]',
+  )
+}
 
 /** The translate dialog's row of a text of the composition. */
 function batchRow(page: Page, key: string): Locator {
@@ -187,6 +216,18 @@ describe('composition: texts', async () => {
     await editsTheLabel()
   })
 
+  test("a markup text's frame in the overlay, left as it is, changes nothing", async () => {
+    // The stored text isn't what CKEditor makes of it (the fixture has what
+    // the format removes): only an edit may store CKEditor's.
+    const saves = countMutations(page, 'pbBulkUpdateFieldValues')
+    const overlay = await openOverlay(page)
+    await overlay.locator('[data-test="composition-text-edit-intro"]').click()
+    await editableFrame(page)
+    await overlay.locator('[data-test="composition-text-done"]').click()
+    await closeComplexOption(page, 'composition')
+    expect(saves()).toBe(0)
+  })
+
   test('a markup text is edited in a frame, and Drupal stores it', async () => {
     const intro = page.locator(
       `[data-bk-uuid="${COMPOSITION}"] [data-blokkli-editable-field="${compositionText('intro')}"]`,
@@ -227,6 +268,102 @@ describe('composition: texts', async () => {
       host,
       'Edited markup',
     )
+  })
+
+  test('the overlay edits every text, those without an element too, in one batch', async () => {
+    const overlay = await openOverlay(page)
+    // In the order of the composition: the heading's attribute first.
+    const texts = await overlay
+      .locator(
+        '[data-test="composition-texts"] > [data-test^="composition-text-"]',
+      )
+      .evaluateAll((elements) =>
+        elements.map((element) => element.getAttribute('data-test')),
+      )
+    expect(texts).toEqual(
+      ['hint', 'title', 'note', 'intro', 'firstTab'].map(
+        (key) => `composition-text-${key}`,
+      ),
+    )
+    // The source follows, collapsed.
+    const source = overlay.locator('[data-test="composition-source"]')
+    expect(await source.isVisible()).toBe(true)
+    expect(await source.getAttribute('open')).toBeNull()
+
+    expect(await overlayInput(overlay, 'title').inputValue()).toBe(
+      'Edited words',
+    )
+    await overlayInput(overlay, 'hint').fill('A new hint')
+    await overlayInput(overlay, 'note').fill('A new note')
+
+    const optionSaves = countMutations(page, 'pbUpdateParagraphOption')
+    const stored = nextMutation(page, 'pbBulkUpdateFieldValues')
+    await closeComplexOption(page, 'composition')
+    const variables = await stored
+    expect(variables.langcode).toBe('en')
+    expect(variables.items).toEqual([
+      { uuid: COMPOSITION, name: compositionText('hint'), value: 'A new hint' },
+      { uuid: COMPOSITION, name: compositionText('note'), value: 'A new note' },
+    ])
+    expect(optionSaves()).toBe(0)
+    await expect
+      .poll(() => storedFieldValue(page, COMPOSITION, compositionText('hint')))
+      .toBe('A new hint')
+    // The heading's attribute, rendered again from the stored texts.
+    const heading = page.locator(
+      `[data-bk-uuid="${COMPOSITION}"] [data-blokkli-editable-field="${compositionText('title')}"]`,
+    )
+    await expect.poll(() => heading.getAttribute('title')).toBe('A new hint')
+  })
+
+  test("the overlay edits a markup text in Drupal's frame", async () => {
+    // An edit is saved on close, the frame still open.
+    const overlay = await openOverlay(page)
+    await overlay.locator('[data-test="composition-text-edit-intro"]').click()
+    await editableFrame(page)
+    expect(await frameSrc(page)).toContain(
+      `/edit/rich_text/${compositionText('intro')}/${COMPOSITION}?`,
+    )
+    await setFrameValue(page, '<p>Overlay <em>markup</em></p>')
+    await expect
+      .poll(() =>
+        overlayText(overlay, 'intro').getAttribute('data-test-changed'),
+      )
+      .toBe('true')
+    const stored = nextMutation(page, 'pbBulkUpdateFieldValues')
+    await closeComplexOption(page, 'composition')
+    const { items } = await stored
+    expect(items).toHaveLength(1)
+    expect(items[0]).toMatchObject({
+      uuid: COMPOSITION,
+      name: compositionText('intro'),
+    })
+    expect(items[0]?.value).toContain('Overlay <em>markup</em>')
+    await expect
+      .poll(() => storedFieldValue(page, COMPOSITION, compositionText('intro')))
+      .toContain('Overlay <em>markup</em>')
+  })
+
+  test('an emptied text keeps the overlay open', async () => {
+    const overlay = await openOverlay(page)
+    const saves = countMutations(page, 'pbBulkUpdateFieldValues')
+    await overlayInput(overlay, 'note').fill('')
+    await page
+      .locator(
+        '[data-test="nested-editor-overlay-close-complex-option-composition"]',
+      )
+      .click()
+    await expect
+      .poll(() =>
+        overlayText(overlay, 'note').getAttribute('data-test-invalid'),
+      )
+      .toBe('true')
+    expect(await overlay.isVisible()).toBe(true)
+
+    // Its text back, nothing changed: closing stores nothing.
+    await overlayInput(overlay, 'note').fill('A new note')
+    await closeComplexOption(page, 'composition')
+    expect(saves()).toBe(0)
   })
 
   test('translators translate the texts in the workbench', async () => {

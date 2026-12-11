@@ -48,7 +48,7 @@ async function openOverlay(page: Page, uuid: string): Promise<void> {
   await chartEditorOverlay(page).waitFor({ state: 'visible' })
 }
 
-/** Close the chart editor, which saves the chart (see `closeComplexOption`). */
+/** Close the chart editor, which saves a changed chart (see `closeComplexOption`). */
 export function closeChartEditor(page: Page): Promise<void> {
   return closeComplexOption(page, CHART_DATA_TYPE)
 }

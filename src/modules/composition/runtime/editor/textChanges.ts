@@ -1,0 +1,91 @@
+// What the composition's overlay saves of its texts: the texts whose value
+// differs from what the input started with, in the current language.
+
+/** A text's stored value, as the edit state has it. */
+export type TextRow = {
+  fieldName: string
+  value: string
+
+  /**
+   * The language of the value. Without it, the value is the current
+   * language's own.
+   */
+  langcode?: string
+}
+
+/** A text of the overlay. */
+export type TextInput = {
+  /** The text's field name, `<field>:<key>`. */
+  name: string
+  maxLength?: number
+  readOnly: boolean
+}
+
+/** Why a text can't be saved. */
+export type TextProblem = 'empty' | 'tooLong'
+
+/**
+ * The value each text's input starts with: its own text. A translation shows
+ * the source's text of a key it lacks; its row has the source's language, and
+ * its input starts empty: an empty text of a translation is the source's.
+ *
+ * @param rows - The block's texts as the edit state has them.
+ * @param sourceLanguage - The source language when editing a translation,
+ *   else null.
+ */
+export function startValues(
+  rows: TextRow[],
+  sourceLanguage: string | null,
+): Record<string, string> {
+  const values: Record<string, string> = {}
+  for (const row of rows) {
+    const isFallback =
+      sourceLanguage !== null &&
+      row.langcode !== undefined &&
+      row.langcode === sourceLanguage
+    values[row.fieldName] = isFallback ? '' : row.value
+  }
+  return values
+}
+
+/**
+ * The texts whose value differs from the start, in the order of the inputs.
+ * Read-only texts are left out.
+ */
+export function changedTexts(
+  inputs: TextInput[],
+  start: Record<string, string>,
+  values: Record<string, string>,
+): { fieldName: string; value: string }[] {
+  return inputs
+    .filter((input) => !input.readOnly)
+    .filter((input) => (values[input.name] ?? '') !== (start[input.name] ?? ''))
+    .map((input) => ({
+      fieldName: input.name,
+      value: values[input.name] ?? '',
+    }))
+}
+
+/**
+ * What keeps changed texts from being saved, by field name. A text can't be
+ * longer than its field allows. In the source language it can't be empty:
+ * the page would show nothing. In a translation, an empty text shows the
+ * source's.
+ */
+export function textProblems(
+  inputs: TextInput[],
+  changed: { fieldName: string; value: string }[],
+  isTranslation: boolean,
+): Record<string, TextProblem> {
+  const problems: Record<string, TextProblem> = {}
+  for (const { fieldName, value } of changed) {
+    const input = inputs.find((v) => v.name === fieldName)
+    if (!input) continue
+    if (!isTranslation && value.trim() === '') {
+      problems[fieldName] = 'empty'
+    } else if (input.maxLength && value.length > input.maxLength) {
+      problems[fieldName] = 'tooLong'
+    }
+  }
+  return problems
+}

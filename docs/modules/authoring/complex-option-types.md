@@ -35,6 +35,7 @@ context.registerComplexOptionType({
 | `editorComponentPath` | Absolute path to the Vue component that provides the editor UI.                                 |
 | `editTitle`           | Title shown above the editor. Produced with `$t(key, default)` → `{ key, defaultTranslation }`. |
 | `editorIcon`          | The [icon](/define-blokkli/icons) for the edit action.                                          |
+| `translatable`        | Optional. The editor also opens in translating mode, from "Edit translation…" (see below).      |
 
 ## Consuming it in a block
 
@@ -80,12 +81,31 @@ it however your block needs.
 
 ## The editor component
 
-`editorComponentPath` points to a Vue component that reads and writes the typed
-value. It receives the current value and emits updates, so the editor and the
-stored option stay in sync. Rather than reproduce the contract here, use the
-built-in editors as working references — the [charts](/modules/charts/setup) and
-[iframes](/modules/iframes/setup) modules each ship a complete complex-option
-editor.
+`editorComponentPath` points to a Vue component that edits the typed value. It
+gets three props:
+
+- `data`: the option's current value, parsed (`null` when it has none).
+- `uuid`: the block's UUID.
+- `optionKey`: the key of the option.
+
+It exposes (`defineExpose`):
+
+- `getData()`: the value as the editor has it. When the user closes the overlay,
+  it is stored if it differs from `data`.
+- `save()`, optional: saves on close instead, e.g. through other adapter methods
+  than `updateOptions`. It resolves to `false` to keep the overlay open, e.g.
+  when an input is invalid or the adapter refused the change. `getData()` is
+  then not stored.
+
+A type with `translatable: true` also opens in translating mode, on a block
+whose bundle is translatable, from "Edit translation…" and a double-click. Its
+editor must then edit only what differs per language (the option is shared by
+every translation) and save it through `save()`; `state.editMode` tells it the
+mode.
+
+Use the built-in editors as working references: the
+[charts](/modules/charts/setup) and [iframes](/modules/iframes/setup) modules
+each ship a complete complex-option editor.
 
 ## See also
 

@@ -248,7 +248,10 @@ preview link.
 
 The mutated values of editable text fields. Each entry has a `uuid`,
 `fieldName`, `value`, `fieldType` (`'plain'` or `'markup'`), `entityType` and
-`entityBundle`.
+`entityBundle`, and optionally the value's `langcode`: a translation that lacks
+a text, or a block without a translation, shows the source language's value,
+which then has the source's language. Without it, a value is the current
+language's own.
 
 ## droppableFieldValues
 

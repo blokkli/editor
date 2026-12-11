@@ -16,7 +16,8 @@
           </h2>
           <button
             :data-test="'nested-editor-overlay-close-' + id"
-            class="h-40 3xl:h-50 flex items-center px-10 gap-10 font-semibold leading-none ml-auto hover:bg-scheme-light-hover text-sm 3xl:text-base"
+            class="h-40 3xl:h-50 flex items-center px-10 gap-10 font-semibold leading-none ml-auto hover:bg-scheme-light-hover text-sm 3xl:text-base disabled:opacity-50 disabled:cursor-not-allowed"
+            :disabled="isClosing"
             @click.prevent="closeOverlay"
           >
             <Icon name="bk_mdi_arrow_left_alt" class="size-[1.25em]" />
@@ -88,6 +89,12 @@ export type NestedEditorOverlayProps = {
   blockUuid?: string
   element?: HTMLElement | null
   autoSave?: boolean
+
+  /**
+   * Runs when the user closes the overlay, before it hides: it stays open
+   * when this resolves to `false`, e.g. because what it saves was refused.
+   */
+  beforeClose?: () => Promise<boolean>
 }
 
 const props = defineProps<NestedEditorOverlayProps>()
@@ -322,6 +329,7 @@ const iframe = useTemplateRef('iframe')
 const isLoaded = ref(false)
 const isLoading = ref(true)
 const hasPublished = ref(false)
+const isClosing = ref(false)
 
 function onPublished({ uuid }: { uuid: string }) {
   if (props.uuid === uuid) {
@@ -340,7 +348,19 @@ function onLoad() {
   iframe.value.contentWindow?.focus()
 }
 
-function closeOverlay() {
+async function closeOverlay() {
+  if (isClosing.value) {
+    return
+  }
+  if (props.beforeClose) {
+    isClosing.value = true
+    const canClose = await props.beforeClose().finally(() => {
+      isClosing.value = false
+    })
+    if (!canClose) {
+      return
+    }
+  }
   hasPublished.value = false
   isLoaded.value = false
 }

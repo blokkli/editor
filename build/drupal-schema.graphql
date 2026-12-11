@@ -8599,6 +8599,13 @@ type ParagraphsBlokkliTextFieldValue {
   is shared by every translation.
   """
   isTranslatable: Boolean!
+
+  """
+  The language of the value. A translation shows the source's text of a key it
+  lacks, and a paragraph without a translation its source's values: their
+  rows have the source's language.
+  """
+  langcode: String!
 }
 
 ""

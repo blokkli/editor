@@ -2132,7 +2132,7 @@ msgid "Y-axis start"
 msgstr "Début de l'axe Y"
 
 msgctxt "checkingReadability"
-msgid "Checking readability"
+msgid "Checking readability..."
 msgstr ""
 
 msgctxt "clearInput"
@@ -2366,9 +2366,13 @@ msgstr ""
 "Seules les personnes autorisées à écrire des compositions peuvent les "
 "compiler."
 
-msgctxt "compositionEditSourceTitle"
-msgid "Composition (source)"
-msgstr "Composition (source)"
+msgctxt "compositionEditTitle"
+msgid "Composition"
+msgstr ""
+
+msgctxt "compositionNoTexts"
+msgid "This composition has no texts."
+msgstr ""
 
 msgctxt "compositionNoticeInvalid"
 msgid ""
@@ -2402,6 +2406,10 @@ msgid ""
 msgstr ""
 "Les compositions ne s'affichent qu'à une adresse https : c'est seulement là "
 "que ce navigateur peut vérifier leur signature."
+
+msgctxt "compositionSource"
+msgid "Source"
+msgstr ""
 
 msgctxt "compositionSourceEmpty"
 msgid "This composition is empty."
@@ -2438,6 +2446,26 @@ msgstr "Ce navigateur ne peut vérifier les signatures qu'à une adresse https."
 msgctxt "compositionSourceVerified"
 msgid "The source of this composition. It changes through the assistant."
 msgstr "La source de cette composition. Elle se modifie avec l'assistant IA."
+
+msgctxt "compositionTextDone"
+msgid "Done"
+msgstr ""
+
+msgctxt "compositionTextEdit"
+msgid "Edit"
+msgstr ""
+
+msgctxt "compositionTextEmpty"
+msgid "The text cannot be empty."
+msgstr ""
+
+msgctxt "compositionTextTooLong"
+msgid "The text is too long."
+msgstr ""
+
+msgctxt "compositionTextsSaveError"
+msgid "The texts could not be saved."
+msgstr ""
 
 msgctxt "conversionsConvertTo"
 msgid "Convert to: @bundle"

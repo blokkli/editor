@@ -16,6 +16,7 @@ export default defineCodeTemplate(
     editorComponent: defineAsyncComponent(() => import('${ctx.helper.toModuleBuildRelative(t.editorComponentPath)}')),
     editTitle: ${JSON.stringify(t.editTitle)},
     editorIcon: '${t.editorIcon}',
+    translatable: ${t.translatable === true},
   }`,
       )
       .join(',\n')
@@ -55,6 +56,7 @@ export const COMPLEX_OPTION_TYPES: Record<string, {
   editorComponent: Component
   editTitle: { key: string; defaultTranslation: string }
   editorIcon: BlokkliIcon
+  translatable: boolean
 }>`
   },
   {

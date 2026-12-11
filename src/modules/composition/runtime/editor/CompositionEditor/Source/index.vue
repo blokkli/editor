@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-col h-full p-20 gap-10">
+  <div class="flex flex-col gap-10">
     <p class="text-sm text-mono-700">{{ status }}</p>
     <p v-if="sourceNotice" class="text-sm text-red-normal">
       {{ sourceNotice }}
@@ -18,7 +18,7 @@
       <li v-for="(error, index) in errors" :key="index">{{ error }}</li>
     </ul>
     <pre
-      class="flex-1 overflow-auto whitespace-pre-wrap font-mono text-sm p-10 border border-mono-300 rounded"
+      class="overflow-auto whitespace-pre-wrap font-mono text-sm p-10 border border-mono-300 rounded"
       >{{ source }}</pre
     >
   </div>
@@ -32,31 +32,30 @@ import {
   useBlokkli,
   useRuntimeConfig,
 } from '#imports'
-import type { StoredComposition } from '../shared/format'
-import { compileSource } from '../helpers/compile'
-import { readCompiled } from '../shared/convert'
-import { scopeOf } from '../shared/scope'
+import type { StoredComposition } from '../../../shared/format'
+import { compileSource } from '../../../helpers/compile'
+import { readCompiled } from '../../../shared/convert'
+import { scopeOf } from '../../../shared/scope'
 import {
   asStoredComposition,
   verifyComposition,
   type CompositionPublicKey,
   type VerifyOutcome,
-} from '../shared/verify'
+} from '../../../shared/verify'
 
 // The composition's source, read-only: compositions change through the agent.
 // The backend stores it beside the signed output, which pages load without it:
 // it's loaded here, and shown only if it belongs to the output (its scopeOf is
 // the output's scope). For one whose signature doesn't verify (or whose key was
-// revoked), who may write compositions compiles it again from its source. The
-// overlay saves the value on every close, so getData() returns the new one,
-// else the stored one.
+// revoked), who may write compositions compiles it again from its source, and
+// the new value is stored at once.
 const props = defineProps<{
   data: StoredComposition | null
   uuid: string
   optionKey: string
 }>()
 
-const { $t, adapter, permissions } = useBlokkli()
+const { $t, adapter, permissions, state } = useBlokkli()
 
 const config = useRuntimeConfig().public.blokkli?.composition as
   | { publicKeys?: CompositionPublicKey[]; revokedKeys?: string[] }
@@ -183,8 +182,21 @@ async function compile() {
         ),
       ]
     } else if (result.success) {
-      value.value = result.value
-      await verify()
+      const stored = await state.mutateWithLoadingState(
+        () =>
+          adapter.updateOptions!([
+            {
+              uuid: props.uuid,
+              key: props.optionKey,
+              value: JSON.stringify(result.value),
+            },
+          ]),
+        $t('complexOptionsSaveError', 'The data could not be saved.'),
+      )
+      if (stored) {
+        value.value = result.value
+        await verify()
+      }
     } else {
       errors.value = result.errors.map((e) =>
         e.line ? `${e.line}: ${e.message}` : e.message,
@@ -200,10 +212,4 @@ async function compile() {
 }
 
 onMounted(() => Promise.all([verify(), loadSource()]))
-
-defineExpose({
-  getData(): StoredComposition | null {
-    return value.value ?? props.data
-  },
-})
 </script>

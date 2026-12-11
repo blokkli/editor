@@ -79,8 +79,11 @@ export default defineBlokkliModule({
       // The signed output of the compiler.
       typeName: 'StoredComposition',
       typePath: resolve('./runtime/shared/format'),
-      editorComponentPath: resolve('./runtime/editor/SourceEditor.vue'),
-      editTitle: $t('compositionEditSourceTitle', 'Composition (source)'),
+      // Its texts, then its source.
+      editorComponentPath: resolve(
+        './runtime/editor/CompositionEditor/index.vue',
+      ),
+      editTitle: $t('compositionEditTitle', 'Composition'),
       editorIcon: 'bk_mdi_dashboard',
       // It places the paragraphs of its field.
       nestsBlocks: true,

@@ -112,7 +112,6 @@
   "compositionCompileAgain": "Compila di nuovo",
   "compositionCompileFailed": "Non è stato possibile compilare la composizione.",
   "compositionCompileNoToken": "Solo chi può scrivere composizioni può compilarle.",
-  "compositionEditSourceTitle": "Composizione (sorgente)",
   "compositionNoticeInvalid": "Questa composizione non viene mostrata perché la sua firma non è valida. Chi può scrivere composizioni può compilarla di nuovo nella sua sorgente.",
   "compositionNoticeNewer": "Questa composizione proviene da una versione più recente dell'editor: ricaricare la pagina.",
   "compositionNoticeRevoked": "Questa composizione è stata firmata con una chiave revocata e viene mostrata senza i suoi stili. Chi può scrivere composizioni può compilarla di nuovo nella sua sorgente.",

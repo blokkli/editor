@@ -2180,7 +2180,7 @@ msgid "Y-axis start"
 msgstr "Y-Achse-Aafangswärt"
 
 msgctxt "checkingReadability"
-msgid "Checking readability"
+msgid "Checking readability..."
 msgstr ""
 
 msgctxt "clearInput"
@@ -2417,9 +2417,13 @@ msgctxt "compositionCompileNoToken"
 msgid "You can't compile compositions: you may not write them."
 msgstr "Kompositione cha nume kompiliere, wer sie dörf schriibe."
 
-msgctxt "compositionEditSourceTitle"
-msgid "Composition (source)"
-msgstr "Komposition (Quelltext)"
+msgctxt "compositionEditTitle"
+msgid "Composition"
+msgstr ""
+
+msgctxt "compositionNoTexts"
+msgid "This composition has no texts."
+msgstr ""
 
 msgctxt "compositionNoticeInvalid"
 msgid ""
@@ -2452,6 +2456,10 @@ msgid ""
 msgstr ""
 "Kompositione wärde nume under ere https-Adrässe aazeigt: Nume det cha dä "
 "Browser ihri Signatur prüefe."
+
+msgctxt "compositionSource"
+msgid "Source"
+msgstr ""
 
 msgctxt "compositionSourceEmpty"
 msgid "This composition is empty."
@@ -2488,6 +2496,26 @@ msgstr "Dä Browser cha Signature nume under ere https-Adrässe prüefe."
 msgctxt "compositionSourceVerified"
 msgid "The source of this composition. It changes through the assistant."
 msgstr "Dr Quelltext vo dere Komposition. Er wird über dr KI-Assischtänt gänderet."
+
+msgctxt "compositionTextDone"
+msgid "Done"
+msgstr ""
+
+msgctxt "compositionTextEdit"
+msgid "Edit"
+msgstr ""
+
+msgctxt "compositionTextEmpty"
+msgid "The text cannot be empty."
+msgstr ""
+
+msgctxt "compositionTextTooLong"
+msgid "The text is too long."
+msgstr ""
+
+msgctxt "compositionTextsSaveError"
+msgid "The texts could not be saved."
+msgstr ""
 
 msgctxt "conversionsConvertTo"
 msgid "Convert to: @bundle"

@@ -116,7 +116,6 @@
   "compositionCompileAgain": "Compiler à nouveau",
   "compositionCompileFailed": "La composition n'a pas pu être compilée.",
   "compositionCompileNoToken": "Seules les personnes autorisées à écrire des compositions peuvent les compiler.",
-  "compositionEditSourceTitle": "Composition (source)",
   "compositionNoticeInvalid": "Cette composition n'est pas affichée, car sa signature n'est pas valide. Une personne autorisée à écrire des compositions peut la compiler à nouveau dans sa source.",
   "compositionNoticeNewer": "Cette composition provient d'une version plus récente de l'éditeur : rechargez la page.",
   "compositionNoticeRevoked": "Cette composition a été signée avec une clé révoquée et s'affiche sans ses styles. Une personne autorisée à écrire des compositions peut la compiler à nouveau dans sa source.",
