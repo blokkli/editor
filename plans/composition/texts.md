@@ -8,23 +8,26 @@ a fragment's code) only refers to them by key.
 
 Decided with the user on 2026-12-09 and 2026-12-10, reviewed against the code on
 2026-12-11 (three reviews: Drupal, editor and agent, compositions and security).
-Nothing is built yet. It replaces "Plain text in the markup, not translatable
-for now" in `README.md` for the texts, and the hard-coded texts of fragments.
-The review's questions were decided with the user the same day.
+Phases 1 to 3 are built (2026-12-11); "Implementation" says how each turned out.
+It replaces "Plain text in the markup, not translatable for now" in `README.md`
+for the texts, and the hard-coded texts of fragments. The review's questions
+were decided with the user the same day.
 
 ## Decisions
 
 ### Storage
 
 - **A key-value field type of `paragraphs_blokkli`.** Items `{ key, value }`, a
-  translatable field on `composition` and `blokkli_fragment` (`field_texts` in
-  the sandbox). The paragraph types become translatable; their other fields stay
-  untranslatable, and `behavior_settings` (the composition's structure) isn't
-  translatable anyway. Drupal's own forms, search and translation features see
-  the texts (the user: that's a reason for it). Not chosen: contrib
-  `key_value_field` (its description and widget don't help, a dependency of a
-  drupal.org module costs every site); a JSON map per language in a field or in
-  the behavior settings; child paragraphs again (`<Title>`, `<Text>`).
+  translatable field on `blokkli_composition`
+  (`field_blokkli_composition_texts`, shipped by
+  `paragraphs_blokkli_composition`) and `blokkli_fragment`. The paragraph types
+  become translatable; their other fields stay untranslatable, and
+  `behavior_settings` (the composition's structure) isn't translatable anyway.
+  Drupal's own forms, search and translation features see the texts (the user:
+  that's a reason for it). Not chosen: contrib `key_value_field` (its
+  description and widget don't help, a dependency of a drupal.org module costs
+  every site); a JSON map per language in a field or in the behavior settings;
+  child paragraphs again (`<Title>`, `<Text>`).
 
 ### Plain and markup
 
@@ -33,10 +36,11 @@ The review's questions were decided with the user the same day.
   plain only; markup for every element's content; a format per item, as
   `text_long` does.
 - **Markup texts are block content in one of the site's formats.** A field
-  setting names an existing format (`basic_html` in the sandbox). A markup text
-  fills a container with its own `<p>`s and lists, like a text paragraph, and is
-  edited with CKEditor like one. Headings, a `<p>` used as structure, labels,
-  attributes and props stay plain.
+  setting names an existing format (`basic_html` in the sandbox); it's empty by
+  default, and a field without one takes no markup texts (the user, 2026-12-11).
+  A markup text fills a container with its own `<p>`s and lists, like a text
+  paragraph, and is edited with CKEditor like one. Headings, a `<p>` used as
+  structure, labels, attributes and props stay plain.
   - `<a>` is fine where the format allows it. The format's filter decides which
     markup and URLs render; the agent could link anywhere through a text or link
     paragraph anyway (the user, 2026-12-09).
@@ -457,14 +461,15 @@ What keeps unsigned texts from becoming code, markup, URLs or CSS.
   Vue's Trusted Types policy `vue` passes `v-html` as it is
   (`runtime-dom.cjs.js:17-24, 603`), and on server-rendered pages nuxt-security
   puts the nonce on every `<script>`, `<style>` and `<link>` in the body.
-  - The field's settings accept only a format with `filter_html` that allows no
-    `<script>`, `<style>`, `<link>`, event attributes or `id` (the sandbox's
-    `basic_html` allows `<h2 id>`…`<h6 id>`, which could claim the editor's ids
-    and skip the renderer's id checks, `check.ts:74-80`).
-  - Every write to the field checks `use` access to its format, as Drupal does
-    for text fields. `checkTextFormatAccess` returns early for fields that
-    aren't `markup` and reads item 0's format
-    (`ParagraphsBlokkliHelper.php:1431`).
+  - The field's settings accept only an enabled format with `filter_html` that
+    allows none of `<script>`, `<style>`, `<link>`, `<base>`, `<meta>`,
+    `<iframe>`, `<object>` or `<embed>` (the user, 2026-12-11). `filter_html`
+    strips `style`, `srcdoc`, event attributes and bad URL protocols in every
+    case, and balances the markup, which hydration needs. Ids and headings are
+    the project's choice.
+  - Every write of a markup text checks `use` access to the field's format, as
+    Drupal does for text fields (`ParagraphsBlokkliTexts::checkTextAccess()`,
+    `checkValueAccess()`).
 - **One parser for `<field>:<key>` in Drupal,** used by the access check and the
   write, with the key pattern and no `.`. `checkFieldUpdateAccess` returns
   silently for a name that isn't a field
@@ -531,8 +536,8 @@ What keeps unsigned texts from becoming code, markup, URLs or CSS.
   label; unused keys are marked.
 - **entity_usage:** `HtmlLink` tracks only `text`, `text_long` and
   `text_with_summary`, and reads the format per item. A subclass that reads the
-  field's format setting, enabled for the field. It parses markup items; a plain
-  text holding literal `<a href>` isn't a use.
+  field's format setting (`TextsHtmlLink`, built in 3d). It parses markup items;
+  a plain text holding literal `<a href>` isn't a use.
 - **Copies into a page of another source language merge the source's items:**
   `createDuplicateFromData` makes the target language's values the copy's source
   (`ParagraphsBlokkliHelper.php:926-960`; copies from another page, templates
@@ -661,17 +666,102 @@ references.
 
 ### 3. Markup texts
 
-- `v-html="texts.<key>"` on the allowed containers, without other children, not
-  under phrasing elements, `a`, `summary`, `caption` or triggers.
-- The filtered value only, nothing without it: a computed `processed` on the
-  item.
-- The field setting's format, validated (`filter_html`, no `<script>`,
-  `<style>`, `<link>`, event attributes, `id`); `use` access to it on every
-  write.
-- The frame form for one key (the field's format, `canEditField`).
-- entity_usage: the subclass for markup items.
-- Tests: Kernel (format validation, the frame form's access), E2E (edit a markup
-  text in the frame, a hostile value filtered).
+A composition fills a container with a markup text (`v-html="texts.intro"`):
+HTML in the format of its field, which pages show as Drupal filtered it and
+editors edit in Drupal's frame. Built on 2026-12-11, in five steps: the shipped
+type (0), Drupal (3a), compiler, renderer and editor (3b), the agent (3c),
+entity_usage (3d).
+
+- **0. The shipped type.** `paragraphs_blokkli_composition` ships
+  `blokkli_composition` in `config/install`, as `paragraphs_blokkli_fragments`
+  ships `blokkli_fragment` (the user, 2026-12-11): the fields
+  `field_blokkli_composition_parts` (every type but compositions, `negate: 1`;
+  `field_blokkli_composition_paragraphs` would exceed Drupal's 32 characters)
+  and `field_blokkli_composition_texts` (translatable, `format: ''`), the
+  translation settings in `config/optional`. The sandbox moved to it and lost
+  its own type. No update hook: no site but the sandbox runs compositions yet.
+  The frontend needs no default names: it finds the type by its option's
+  `dataType: 'composition'` and the fields by the field config.
+- **3a. Drupal.**
+  - The field setting `format` (empty: plain texts only), its form, schema,
+    dependency and removal. One service, `ParagraphsBlokkliTexts`
+    (`paragraphs_blokkli.texts`), holds the format rule, the roles from
+    `hook_paragraphs_blokkli_texts_keys` (a key without a known role is plain)
+    and the access checks. The rule is checked by a config constraint, the
+    settings form, `processed` (NULL and a log once the format stops passing)
+    and the config's `markup` flag.
+  - `processed`, computed on the item: the format applied to a markup key's
+    value, NULL for a plain key or a field without a usable format. GraphQL:
+    `ParagraphsBlokkliText.processed`,
+    `ParagraphsBlokkliTextsFieldConfig.markup`, the role as `TextFieldValues`'
+    `fieldType`.
+  - `use` access to the format: `updateText()` for one key; whole-field writes
+    (`resolveTextFieldValue()`: new children, the import, bulk translation,
+    edit, pasted text) with the entity's roles, and without an entity (a new
+    paragraph) for any text of a field that has a format. The import leaves such
+    a field out and reports it dropped. Removing a markup text takes no `use`.
+  - The composition mutations refuse markup keys on a field without a usable
+    format (first run only, so stored mutations replay) and delete a key whose
+    role changes in every language before writing the given texts.
+  - Drupal's frame form takes `<field>:<key>`: a markup key of the paragraph,
+    field access, `use` access (404/403, not 500), CKEditor in the field's
+    format, the key's text in the current language or the source's.
+  - The German strings of phases 1 to 3, with «» quotes. A test module,
+    `paragraphs_blokkli_texts_test`, answers the hook with roles from the state.
+- **3b. Compiler, renderer and editor.**
+  - The node `{ kind: 'markup', key }` (compact `['$h', key]`), the only child
+    of one of `MARKUP_CONTAINERS`. `formatVersionOf()` writes version 3 only for
+    a tree with one; `readCompiled` lifts version 2 to 3 as it is.
+  - The compiler reads `v-html` in `readHtml()`, which replaced the old
+    refusal's message. A container inside an element that can't hold one (the
+    phrasing elements, `p`, headings, `dt`, `a`, `summary`, `caption`) or in a
+    trigger is an error at compile time; `checkTree` drops such a node again.
+  - The texts prop is a map of `{ value, processed }`. A markup node sets the
+    container's `innerHTML` to `processed`, or `''`; Vue's `vue` Trusted Types
+    policy covers it, and server rendering emits it. The live preview sanitizes
+    what the frame sends.
+  - The resolver marks a markup text `markup: true`, so it's a `frame` field;
+    it's read-only where the field's config has no `markup`. No unit test for
+    the resolver: it needs a `BlokkliApp`; the E2E test covers it.
+  - The fixture's `intro` carries a `<script>`, an `onclick`, a `javascript:`
+    link and a stray `</section>`; E2E checks the page in both languages, the
+    hydration and the frame.
+- **3c. The agent.** `CompositionTarget.textsField` is
+  `{ name, markup } | null`, and the guide explains `v-html` only where `markup`
+  is set. `checkTexts` reads the stored roles (`StoredTexts`, from the stored
+  tree's `collectTexts`): a markup text on a field without markup is an error; a
+  key whose role changes needs its text again ("The role of texts.intro changes
+  from markup to plain: give its text in texts again, as plain text"), with no
+  fallback to the stored one; the warning names the languages whose text that
+  switch deletes. Messages start with a word, since the tool's formatter
+  capitalizes their first letter.
+- **3d. entity_usage.** `TextsHtmlLink` (`paragraphs_blokkli_texts_html_link`,
+  in `src/Plugin/EntityUsage/Track/`) extends `HtmlLink` and only overrides
+  `getTextFromField()`: a markup item's value with the field's format
+  (`filter_url` applied as `HtmlLink` does), nothing for a plain item or a field
+  without a format. entity_usage enables every tracker until its settings form
+  is saved; the README says to enable it where the list was saved before.
+  `drupal/entity_usage` `^2.3` in `require-dev`. Its Kernel test extends
+  `KernelTestBase`: `AllowedTypesTestBase` saves a node before entity_usage's
+  table exists.
+- Refinements of the reviewed plan:
+
+  | Item                                      | Planned                                                                               | Built                                                                                                          | Why                                                                                                                               |
+  | ----------------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+  | The format rule                           | `filter_html` or another restrictor; no `<script>`, `<style>`, `<link>`, events, `id` | `filter_html` enabled, allowing none of `script`, `style`, `link`, `base`, `meta`, `iframe`, `object`, `embed` | only `filter_html` balances the markup and always strips `style`, `srcdoc`, `on…` and bad protocols; ids are the project's choice |
+  | Enforcement of the rule                   | config constraint and settings form                                                   | those, plus `processed` and the `markup` flag                                                                  | Field UI and config import don't validate typed config, and a format can change later                                             |
+  | A key switching plain ↔ markup            | its text given again                                                                  | Drupal deletes it in every language, the tool needs the text and warns                                         | stored markup would show its tags as text, plain text would run through the format                                                |
+  | The stored format                         | version 3                                                                             | version 3 only with a markup node                                                                              | tabs opened before a deploy keep rendering trees without one                                                                      |
+  | The helpers                               | a rule class and a hook helper                                                        | one service, `ParagraphsBlokkliTexts`                                                                          | the rule, the roles and the access checks are used together                                                                       |
+  | Writes of a whole field without an entity | not said                                                                              | `use` of the format for any text, if the field has one                                                         | a new paragraph has no roles yet                                                                                                  |
+
+- Known limits:
+  - A markup text's links count for entity_usage only where its tracker is
+    enabled; a plain text's literal `<a>` never does.
+  - Updating the module's test site (`ddev poser`, 2026-12-11) brought Drupal
+    11.5, coder 9, paragraphs 1.23 and scheduler 2.3.1. coder 9 needed the
+    ruleset's `DataTypeNamespace` line removed and four `match (` fixes; the
+    suite's failures under 11.5 are open (see "Open").
 
 ### 4. The overlay and Drupal's form
 
@@ -719,4 +809,9 @@ references.
 
 ## Open
 
-Nothing: every question of the review on 2026-12-11 is decided.
+- The module's test suite under Drupal 11.5 (2026-12-11, not a texts matter):
+  every class fails on 11.5's deprecation of `SYMFONY_DEPRECATIONS_HELPER` (set
+  by `phpunit.xml.dist`, `.gitlab-ci.yml` and the ddev commands) and on
+  paragraphs 1.23's `drupal_static()`; `FieldValueTest`, `LinkToMediaTest` and
+  `ReplaceMediaTest` expect core's old link messages; `SchedulerFieldAccessTest`
+  needs scheduling enabled on its node type for scheduler 2.3.1.
