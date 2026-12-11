@@ -790,17 +790,18 @@ guide the model tests checked, and their briefs: `model-test/`.
     - **Plain text in the markup, not translatable for now** (the user,
       2026-11-23; replaced for the texts by `texts.md` on 2026-12-10, not built
       yet: the source refers to texts by key, `{{ texts.title }}`, and the words
-      live in a translatable field): a composition may hold plain text in its
-      source, as DOM text, in attributes (`title`, `aria-label`) and in the
-      props of primitives and mechanics. It's part of the signed output and the
-      same in every language. Translatable texts are a separate feature of
-      blökkli: texts by key on a block that has no field for them, plain text in
-      the DOM and in attributes, edited inline or in a panel, translated with
-      blökkli's tools; in Drupal a key-value field type of `paragraphs_blokkli`
-      that `blokkli_fragment` (whose texts are hard-coded today) and the
-      composition type would both use. Not part of this plan. Why: "Texts are
-      child paragraphs" assumes every text is DOM text, but attributes and props
-      hold text too, and couldn't be translated either. Until then:
+      live in a translatable field; literal text stays allowed, untranslatable):
+      a composition may hold plain text in its source, as DOM text, in
+      attributes (`title`, `aria-label`) and in the props of primitives and
+      mechanics. It's part of the signed output and the same in every language.
+      Translatable texts are a separate feature of blökkli: texts by key on a
+      block that has no field for them, plain text in the DOM and in attributes,
+      edited inline or in a panel, translated with blökkli's tools; in Drupal a
+      key-value field type of `paragraphs_blokkli` that `blokkli_fragment`
+      (whose texts are hard-coded today) and the composition type would both
+      use. Not part of this plan. Why: "Texts are child paragraphs" assumes
+      every text is DOM text, but attributes and props hold text too, and
+      couldn't be translated either. Until then:
       - in translating mode the plain texts can't be changed: they'd change in
         every language;
       - they're edited through the agent only, not on the canvas;

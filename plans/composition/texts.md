@@ -6,9 +6,11 @@ workbench, and through the agent's text tools. The texts live in a translatable
 key-value field on the paragraph; the structure (a composition's signed output,
 a fragment's code) only refers to them by key.
 
-Decided with the user on 2026-12-09 and 2026-12-10. Nothing is built yet. It
-replaces "Plain text in the markup, not translatable for now" in `README.md` for
-the texts, and the hard-coded texts of fragments.
+Decided with the user on 2026-12-09 and 2026-12-10, reviewed against the code on
+2026-12-11 (three reviews: Drupal, editor and agent, compositions and security).
+Nothing is built yet. It replaces "Plain text in the markup, not translatable
+for now" in `README.md` for the texts, and the hard-coded texts of fragments.
+The review's questions were decided with the user the same day.
 
 ## Decisions
 
@@ -32,34 +34,98 @@ the texts, and the hard-coded texts of fragments.
   `text_long` does.
 - **Markup texts are block content in one of the site's formats.** A field
   setting names an existing format (`basic_html` in the sandbox). A markup text
-  fills a container (`div`, `li`, `blockquote`, `td`, …) with its own `<p>`s and
-  lists, like a text paragraph, and is edited with CKEditor like one. Headings,
-  a `<p>` used as structure, labels, attributes and props stay plain.
+  fills a container with its own `<p>`s and lists, like a text paragraph, and is
+  edited with CKEditor like one. Headings, a `<p>` used as structure, labels,
+  attributes and props stay plain.
   - `<a>` is fine where the format allows it. The format's filter decides which
     markup and URLs render; the agent could link anywhere through a text or link
     paragraph anyway (the user, 2026-12-09).
-  - The field type needs an entity_usage tracker plugin: `HtmlLink` only tracks
-    `text`, `text_long` and `text_with_summary`.
+  - The format is the only barrier against markup that runs (see "Security").
   - Not chosen: an inline-only format each project creates (emphasis in headings
     and labels, which none of the seeded compositions has); both formats.
 
 ### Translations
 
 - **Delete when writing, fall back when reading.** A key removed from the
-  structure is deleted from every language in the same save. A key missing in a
-  language isn't copied: the GraphQL resolver falls back to the source
-  language's text. Neither the page, Drupal's form nor search sees a text that
-  doesn't belong to the structure, or a copy posing as a translation. Not
-  chosen: only the fallback, with removed keys dropped the next time a language
-  is written; syncing the key set into every translation on write.
-- **Fragments: the visitor's language first.** A language shows its stored text,
-  else the code default in that language. Changing the source text marks the
-  other languages outdated (`content_translation_outdated`, per paragraph and
-  language), as Drupal does for an existing translation. Unchanged instances
-  keep following the code. The translate workbench counts a code default in the
-  target language as a translation (it differs from the source). Not chosen: the
-  source's stored text before the own language's code default; copying the
-  defaults into the field when a fragment is placed.
+  structure is deleted from every language in the same save. A key added to the
+  structure after a translation exists isn't copied into it: the GraphQL
+  resolver falls back to the source language's text. Not chosen: only the
+  fallback, with removed keys dropped the next time a language is written;
+  syncing the key set into every translation on write.
+- **A new translation copies every stored key** (the user, 2026-12-11), as
+  Drupal does for every field: the module's paths
+  (`addTranslation($langcode, $paragraph->toArray())`, e.g.
+  `UpdateFieldValueTrait.php:55`) and Paragraphs' widget
+  (`ParagraphsWidget.php:499`) stay as they are. A copy equals the source, so
+  the translate workbench counts it as untranslated (`isMissingTranslation`). A
+  copy that goes stale after a later change in the source looks translated; only
+  the outdated flag shows it, as for every field. Not chosen: dropping the
+  copies in `hook_paragraph_translation_create` (unlike Drupal and every other
+  field; a fragment's default in the target language may translate an older
+  text, yet counts as translated).
+- **Outdated per text, from a hash of the source** (the user, 2026-12-11). Each
+  translated item stores a hash of the source text it translates. The field's
+  presave sets it whenever a translation's value changes, so every path sets it:
+  the mutations, Drupal's forms, the import, the seeder. A copy gets the
+  source's own hash. A text is outdated when its hash differs from the current
+  source text's hash: nothing to clear by hand, and a stale copy shows.
+  - `textFieldValue` gets `isOutdated`; the translate workbench marks and
+    preselects per text, and "Only outdated" filters per text
+    (`TranslateDialog/index.vue:287-314, 494-498` select per block today).
+  - "Mark as up to date" (`clear_outdated_translation`) refreshes the hashes of
+    the paragraph's texts in that language.
+  - The paragraph's flag (`content_translation_outdated`) stays for Drupal's UI
+    and the block's marker: set on a change in the source as today
+    (`ParagraphMutationContext.php:371-390`), cleared only when none of its
+    texts is outdated (`BulkTranslateFieldValues.php:115` clears it on any write
+    today).
+  - Not chosen: per paragraph, as every other field (with 30 texts, one change
+    preselects all 30, and auto-translation would overwrite the others); per
+    text by comparing revisions (revisions are per paragraph, every read would
+    walk them).
+- **Empty means missing** (the user, 2026-12-11). An item with an empty value is
+  no item (the field's `isEmpty()`; `FieldItemList::preSave` drops empty items),
+  so saving `''` deletes it:
+  - a fragment's text goes back to its code default;
+  - a composition's translation falls back to the source;
+  - a composition's text in the source language can't be cleared: the agent
+    removes the reference instead.
+  - The overlay shows what appears instead as the input's placeholder, so
+    clearing the input is the reset; no delete API. A fragment's text that
+    editors may remove has the default `''`, and the component hides it when
+    empty. Required texts (a component's required props, a fragment's text with
+    `required: true`) refuse `''`.
+  - Not chosen: blank as a value of its own, with a reset action and a delete
+    path (two empty states, a new API, and adapters omit empty fields,
+    `fieldValue.ts:310-315`).
+- **Fragments: the visitor's language first.** A language shows its stored text
+  (a copy included), else the code default in that language. Changing the source
+  text marks the other languages outdated (`content_translation_outdated`, per
+  paragraph and language), as Drupal does for an existing translation. Unchanged
+  instances keep following the code. Not chosen: the source's stored text before
+  the own language's code default; copying the defaults into the field when a
+  fragment is placed.
+  - Only texts an editor changed are stored, so only those are copied: until
+    translated, they show the source language, as a text paragraph does, and the
+    workbench lists them as untranslated. Texts nobody edited keep their code
+    default.
+  - **In the translate workbench and auto-translation, every key takes part, and
+    a default translates a default** (the user, 2026-12-11). The per-block hook
+    lists all of the definition's keys with their effective texts (stored, else
+    the default); today both list only stored texts
+    (`loadTextFieldValuesForLanguage`). A target counts as translated when it's
+    stored, or when the source and the target are both defaults; a language
+    missing from the defaults counts as untranslated. Outdated comes from the
+    hash: for a translation written while the source is a default, Drupal hashes
+    the default from the schema file. Auto-translation fills only untranslated
+    and outdated texts and never replaces a default that counts as translated,
+    so untouched fragments keep following the code. Not chosen: only stored
+    texts, as today (a stale default after an edit and a missing language go
+    unnoticed); every key like any field (every text untranslated everywhere,
+    and auto-translation would overwrite the developer's translations).
+  - A paragraph without a translation in the visitor's language is served in the
+    source language, so every item carries its language: a fragment ignores
+    items of another language and shows its code default.
 
 ### Addressing
 
@@ -68,20 +134,38 @@ the texts, and the hard-coded texts of fragments.
   collide.
   - Drupal emits one `textFieldValue` per key (`TextFieldValues` producer), and
     its mutations accept the name: `updateFieldValue`,
-    `updateFieldValueBatched`, the translation imports,
-    `markTranslationUpToDate`.
-  - `editableFieldConfig.forName()` resolves the name to the field's config,
-    with the key's own label and type (`plain`, or `frame` for markup).
-  - Listing a block's fields (`forEntityTypeAndBundle`: `fieldValue.ts`'s
-    fallback, the agent's page structure, `get_content_fields`, the tools'
-    helpers) gets a per-block hook that adds the block's keys: from the
-    composition's structure, or from the fragment's definition.
+    `updateFieldValueBatched`, the translation imports.
+    `markTranslationUpToDate` takes uuids and a language, no field: outdated
+    texts are tracked per text (see "Translations").
   - Everything that handles text fields then handles these texts: double click,
     the translate workbench, auto-translation, the agent's text tools, diffs,
-    history.
+    history. Already fine with the name (reviewed): the directive's name and
+    dataset, the registry, hover, the translation keys, the CSV and PO formats,
+    the agent's Zod schemas (`z.string()`), the history labels.
   - Not chosen: a key next to the field name in every contract
     (`{ uuid, fieldName, key? }`); a texts feature of its own, with its own
     editor, translations and agent tool.
+- **Keys:** `^[a-z][a-zA-Z0-9_]{0,63}$`, one pattern in the compiler, the build,
+  the renderer and Drupal. No `.` (a property path, `field_link.title`) and no
+  `:`.
+- **Lookups are per block, not per bundle.** `editableFieldConfig.forName()`
+  takes entity type, bundle and name (`types.ts:149`), but every fragment shares
+  the bundle `blokkli_fragment` and each composition has keys of its own. A
+  key's config (label, `plain` or `frame`) comes from a lookup by the block's
+  uuid and the name: the fragment's definition, or the composition's structure.
+  It rejects a key the block doesn't have. Listing a block's fields
+  (`forEntityTypeAndBundle`: `fieldValue.ts`'s fallback, the agent's page
+  structure, `get_content_fields`, the tools' helpers) adds the block's keys the
+  same way.
+- **The bare field is hidden and refused.** `field_texts` itself is in no list,
+  and a write to it fails on both sides: the trait would write item 0, some
+  other key (`UpdateFieldValueTrait.php:303-320`).
+- **One helper splits the name,** used wherever a field name is a key: the
+  read-only set (`permissions.ts:174-177`, `canEditFieldValue`), the Drupal
+  adapter's `withReadOnly` (`adapter/index.ts:358-362`, splits on `.` only), the
+  lookups, and `addBehaviour` (`dragging-overlay/index.vue:309` cuts at the
+  first `:`). Without it, a read-only `field_texts` still lets
+  `field_texts:title` be edited in the editor (Drupal refuses the write).
 
 ### Fragments: declared in the definition, used through handles
 
@@ -92,7 +176,8 @@ two authors, and may differ).
 ```vue
 <template>
   <section :aria-label="texts.label.value">
-    <h2 v-blokkli-editable="texts.title">{{ heading }}</h2>
+    <h2 v-blokkli-editable="texts.title">{{ texts.title.value }}</h2>
+    <p class="date">{{ date }}</p>
     <div v-blokkli-editable="texts.intro" v-html="texts.intro.value" />
   </section>
 </template>
@@ -116,42 +201,69 @@ const { texts } = defineBlokkliFragment({
     },
   },
 })
-const heading = computed(() => `${texts.title.value} · 10 Dec`)
 </script>
 ```
 
 - **The key is written once, in the definition.** Each text has its defaults per
-  language, optionally `markup: true` and a `label` (else the key). The build
-  reads the definition statically, so the editor, the translate workbench and
-  the agent know every key, type, label and default before anything is stored.
+  language, optionally `markup: true`, `required: true` and a `label` (else the
+  key). The build reads the definition statically, so the editor, the translate
+  workbench and the agent know every key, type, label and default before
+  anything is stored. The values are literals: no `$texts()`, variables or
+  imports (the definitions are evaluated without scope, `Blocks.ts:271`). Keys
+  follow the key pattern, and `__proto__` and its kind are refused.
 - **`texts.<key>` is a handle `{ name, value }`** (the user, 2026-12-10). `name`
   is the editor's field name (`field_texts:title`; the developer never writes
   the field's name). `value` is a getter for the current text: the stored one in
   the language, else the default. Typed from the definition, so `texts.titel`
   fails in the script and the template.
   - The handle goes to the directive, `.value` everywhere else: templates,
-    computeds, attributes, props.
+    computeds, text attributes, props.
   - The handle is a stable object: `const { title } = texts` keeps working;
     `const t = texts.title.value` in setup is a snapshot, like a destructured
     prop.
   - A component that receives the handle (not `.value`) can mark its own
     element, so a label rendered by a child component stays on the canvas.
-  - Markup: `v-html` of `.value`, Drupal's filtered HTML for a stored text, the
-    developer's HTML for a default.
-  - SSR: the values come from the paragraph's props and the definition, the same
+  - SSR: the values come from the paragraph's props and the defaults, the same
     on the server and the client; nothing renders through the directive.
   - A forgotten `.value` in a mustache prints the object as JSON: mustaches
     aren't type-checked, but it shows on the page.
+- **A marked element shows exactly its text,** as in compositions. The
+  plain-text overlay starts from the stored value (or the default), and while
+  typing it writes into the element's `textContent`
+  (`useEditableFieldOverride.ts:268-271`): anything else in the element, a date
+  or an icon, disappears while editing. Decorations go next to the element. In
+  dev, the directive warns when the element's text isn't the value.
+- **Markup handles give Drupal's filtered value only.** A markup key's `.value`
+  is the item's filtered HTML, or the developer's default; without a filtered
+  value it's empty, never the raw one. A plain key's `.value` is the raw text:
+  for mustaches, text attributes and props, never for `v-html`, URL or style
+  attributes (the docs say so; `vue/no-v-html` flags `v-html`).
 - **The existing `v-blokkli-editable`** marks the element (the user,
   2026-12-10). It already takes an object with a `name`
   (`binding.value?.name || binding.arg`,
   `runtime/plugins/blokkliDirectives.ts`). blökkli declares its directives in
-  Vue's `GlobalDirectives`, so the value is type-checked (it isn't today).
-- **Data path:** the fragment paragraph's props already reach
-  `<BlokkliFragment>` (`BlokkliItem.vue` reads `name` from them); a site adds
-  the texts to its GraphQL fragment of `blokkli_fragment`. The language for the
-  defaults is `BlokkliProvider`'s `language`; without it, the first default. A
-  fragment rendered standalone (no context) shows its defaults.
+  Vue's `GlobalDirectives`, so the value is type-checked (it isn't today). One
+  handle marks one element: the registry holds one element per field and block
+  (`directive.ts:358-396`), and unmounting either of two would unregister both.
+- **The defaults ship with the component.** The build replaces the definition
+  with its id (`RuntimeDefinition.ts:146`), and the definitions module is only
+  imported by the editor. The build keeps `texts` in the component's code, so
+  public pages and SSR have the defaults, and each fragment's chunk carries only
+  its own.
+- **Data path:** the fragment paragraph's props reach `<BlokkliFragment>`
+  (`BlokkliItem.vue` binds them all). It declares a `texts` prop (else the value
+  falls through to the root element as an attribute, in SSR too) and provides it
+  to the fragment through its context, reactively. A site adds
+  `texts: fieldTexts { key value processed langcode }` to its GraphQL fragment
+  of `blokkli_fragment`. The language for the defaults is `BlokkliProvider`'s
+  `language`; without it, the first default. A fragment rendered standalone (no
+  context) shows its defaults; the stub in `defineBlokkliFragment.ts` gets
+  `texts`.
+- **The editor reads the default for a key never stored.** `readRawValue`
+  returns `''` for a block without a row (`fieldValue.ts:358-364`); the overlay
+  would then start from the element's `textContent`, the frame would open empty,
+  and the agent and diffs would compare against `''`. The per-block read returns
+  the default in the current language instead.
 - Not chosen:
   - the key on the directive (`v-blokkli-editable:title`, the key twice);
   - texts as props, like a block's fields;
@@ -177,15 +289,54 @@ The agent writes compositions, so the form may be more explicit.
 ```
 
 - **The source refers, the field holds the words** (the user, 2026-12-10). Plain
-  content is `{{ texts.<key> }}`, a markup container `v-html`, an attribute or a
-  component's text prop a binding. Keys are identifiers the agent picks
+  content is `{{ texts.<key> }}`, a markup container `v-html`, a text attribute
+  or a component's text prop a binding. Keys are identifiers the agent picks
   (`note1930`); they read well in the field list and the workbench.
-- **A reference is its element's whole content:** the renderer marks the element
-  for inline editing. `<p>Rund {{ texts.people }} Einwohner</p>` is an error.
-- **Literal text is an error** naming each one: a text node, or a literal value
-  in a text attribute (`aria-label`, `alt`, `title`) or a component's text prop.
-  The composition components' definitions mark their text props. Not chosen:
-  turning literal text into references with generated keys (`t1`).
+- **A reference is exactly `texts.<key>`,** matched in the syntax before
+  constants are resolved. `texts` is a reserved name for constants
+  (`readConstants` accepts any name today, `constants.ts:168-180`): otherwise
+  `const texts = { title: 'Hallo' }` would be literal text that looks like a
+  reference.
+- **Literal text is allowed, without a warning** (the user, 2026-12-11), as
+  today: text nodes, string constants and literals (`{{ name }}`, as `README.md`
+  allows), literal values in text attributes and text props, CSS strings. It's
+  part of the signed structure: the same in every language, not editable by
+  editors, not indexed (Drupal doesn't read the signed output). An editor who
+  finds a text that can't be translated asks the agent to make it a reference;
+  that's a change of the structure, so it needs "write compositions" and editing
+  mode. The guide explains references as the way to translatable, editable
+  texts. Text split into a `<span>` per word or letter stays possible as literal
+  text. Not chosen: a list of the fixed texts in the composition's overlay,
+  read-only (the user, 2026-12-11); a warning in the tool's result for each
+  literal text with a letter (like raw CSS values); refusing literal text (round
+  trips, and exact rules for years, units, symbols and CSS strings); turning
+  literal text into references with generated keys (`t1`).
+- **Where a reference may stand:**
+  - as the whole content of an element (the renderer marks the element for
+    inline editing): `<p>Rund {{ texts.people }} Einwohner</p>` is an error, and
+    so is a reference as the direct content of a slot, a trigger template or the
+    top level;
+  - in the text attributes `title` and `aria-label` (`alt` is on no allowed
+    element);
+  - in a component's props marked `type: 'text'` in its definition (`label` of
+    Range, Compare, Choice, Option, Tab, Popover, Dialog; not `value`, `default`
+    or other identifiers);
+  - `v-html` only on a container (`div`, `section`, `article`, `aside`,
+    `header`, `footer`, `li`, `dd`, `blockquote`, `td`, `th`, `figcaption`)
+    without other children, and not inside a phrasing element, `a`, `summary`,
+    `caption` or a trigger: a translator's `<p>` inside a `<p>` or `<button>`
+    would be restructured by the parser, and hydration would fail;
+  - nowhere else: not in `href`, `src`, `class`, `id`, `name`, `style`, `lang`,
+    `datetime`, `data-*`, an event or anything the renderer turns into a DOM
+    property (`innerHTML`, `textContent`); not inside a placed paragraph's tag
+    or its attributes (those are the paragraph's fields).
+- **Each key once, in one role.** A key used twice would leave one element
+  without inline editing; a key that changes between plain and markup needs its
+  text given again, or the tool refuses.
+- **The tree stores references as nodes of their own,** a text reference and a
+  markup reference, never as strings with a prefix: a string is a text node
+  (`compact.ts:92-93`), and literal text must never turn into a reference. The
+  stored format's version goes up (`format.ts:5`, `convert.ts`).
 - **The tools:**
   - `get_composition` returns `{ source, texts }`, the texts in the current
     language;
@@ -193,16 +344,26 @@ The agent writes compositions, so the form may be more explicit.
     takes `old_string`/`new_string` and `texts` for new keys;
   - a reference without a text, or a text no reference uses, is an error;
   - a removed key that has translations: a warning in the tool's result (they go
-    in the same save);
+    in the same save); the tool loads the other languages
+    (`loadTextFieldValuesForLanguage`), since the edit state holds one;
   - wording alone changes through `update_text_fields` on `field_texts:<key>`,
     like any field: diff approval, history, outdated flags, auto-translation;
   - the composition tools stay editing-mode only: the structure is shared by
-    every language.
-- **The stored source and the signed output hold references only.** A wording
-  change doesn't recompile or re-sign.
-- **The components with visible text props** (Tab's trigger, Choice's options)
-  receive a handle and mark their element; `aria-label` props stay off the
-  canvas.
+    every language;
+  - the guide (`guide.ts:236-237`, "Texts are plain text … not translated") and
+    the skill are rewritten for references.
+- **The stored source and the signed output hold the references, not their
+  words.** A wording change doesn't recompile or re-sign.
+- **The key set comes from the compiler.** The compile route returns it, as it
+  returns `children`, and the composition mutation sends it; it isn't taken from
+  the agent's `texts`.
+- **A required text prop is checked on the reference,** at compile time. At
+  render time a missing text renders as `''`: `checkTree` drops a component
+  whose required prop fails, with its slots and placed images
+  (`check.ts:212-218`).
+- **The components with visible text props** (the triggers of Tab, Popover and
+  Dialog, Choice's options) receive a handle and mark their element;
+  `aria-label` props stay off the canvas.
 - Not chosen: the values written back into the source on read, as the placed
   paragraphs' values are (two ways to change wording, a special case in
   translating mode, a key syntax of our own); keys hidden, matched by position
@@ -214,7 +375,9 @@ The agent writes compositions, so the form may be more explicit.
 
 - **On the canvas:** a plain text opens the plain-text overlay, a markup text
   Drupal's frame. The frame needs a form for one key of the field (CKEditor with
-  the field's format), next to `EditParagraphRichTextFieldForm`.
+  the field's format, taken from the field setting, never from the request),
+  next to `EditParagraphRichTextFieldForm`. It checks field access itself
+  (`canEditField`): the existing form relies on the widget for it.
 - **The block's overlay lists its texts** (the user, 2026-12-10). Edit on a
   composition opens the overlay it opens today (the complex option's
   `NestedEditorOverlay`), which now holds a form with every text of the block
@@ -224,12 +387,18 @@ The agent writes compositions, so the form may be more explicit.
   less", a closed dialog), props of other components.
   - Closing saves the changed texts in one `updateFieldValueBatched`, and not
     the option: the complex option overlay sends `updateOptions` on every close
-    today, changed or not.
-  - Fragments with texts: Edit opens the same overlay with the same form (today
-    "This fragment cannot be edited.").
+    today, changed or not (`complex-options/index.vue:13, 96`).
+  - Fragments with texts: Edit opens the same overlay with the same form. Today
+    Edit refuses every fragment ("This fragment cannot be edited.",
+    `edit/index.vue:102-105`), and `disableEdit` is fixed for the whole bundle
+    (`Fragment/index.vue:24`); whether a fragment can be edited comes from its
+    definition. A fragment provided by a feature keeps its own edit
+    (`fragment:edit`).
   - In translating mode the overlay edits the current language and shows only
-    the texts. The translate workbench lists every text already, through the
-    `<field>:<key>` names.
+    the texts, without the source, "Compile again" or any option save. Edit is
+    `edit-only` today and hidden there (`ItemAction:192`), while its
+    double-click handler has no mode check (`edit/index.vue:216`): both are
+    gated by mode.
   - Not chosen: a texts dialog with an item action of its own; the editable
     overlay anchored to the block, from the selection's commands (only in the
     command palette, the hidden texts unseen); Drupal's paragraph form (it knows
@@ -249,28 +418,140 @@ The agent writes compositions, so the form may be more explicit.
   all keys). The structure keeps "write compositions". Not chosen: "write
   compositions" for the texts too (no typo fixes, no translators); a permission
   of its own.
+- **The composition mutation requires "write blokkli compositions".** Today
+  `UpdateComposition` checks only the paragraph's and the host's update access
+  (`UpdateComposition.php:99-104`); the permission only gates the compile token
+  (`AuthTokenHooks.php:22`). Every public page carries signed outputs, so any
+  editor could send one, and with the key set it could delete every language's
+  texts. The mutation also checks field access on `field_texts` and translation
+  access for each language it deletes keys in.
+
+### Placeholders
+
+- **None** (the user, 2026-12-11). Texts are whole strings. A fragment's
+  sentence with a value keeps using `$texts()`, a site-wide string translated in
+  Drupal's text UI (`Today/index.vue:114`, `'Open again on @day'`). A
+  composition puts a value in an element of its own, as the seeds do
+  (`<span class="value"><CountTo to="800" /></span>` next to its label).
+  Placeholders can come later without a migration: the storage stays the same.
+  Not chosen: placeholders in fragments' plain texts, filled by the code
+  (validation in every writer, DeepL protection, inline editing showing `@day`);
+  placeholders in both, with components inside a composition's text (a new
+  primitive; no seeded composition needs it).
+
+## Security
+
+What keeps unsigned texts from becoming code, markup, URLs or CSS.
+
+- **Plain texts are only ever text:** text nodes, and the values of `title`,
+  `aria-label` and text props. Texts never go through a compiler or template.
+- **Markup texts are only ever Drupal's filtered value.** The renderer sets the
+  item's filtered HTML on its container, and renders nothing when it's missing
+  (a site's GraphQL fragment without it, a `processed ?? value` fallback). Plain
+  references use the raw value as text (the filtered one would show `&amp;`).
+  The renderer doesn't sanitize again: the editor's `sanitize` falls back to
+  escaping without a DOM (`html/index.ts`), so the server and the client would
+  differ.
+- **The format is the barrier,** and nothing else catches what it lets through:
+  Vue's Trusted Types policy `vue` passes `v-html` as it is
+  (`runtime-dom.cjs.js:17-24, 603`), and on server-rendered pages nuxt-security
+  puts the nonce on every `<script>`, `<style>` and `<link>` in the body.
+  - The field's settings accept only a format with `filter_html` that allows no
+    `<script>`, `<style>`, `<link>`, event attributes or `id` (the sandbox's
+    `basic_html` allows `<h2 id>`…`<h6 id>`, which could claim the editor's ids
+    and skip the renderer's id checks, `check.ts:74-80`).
+  - Every write to the field checks `use` access to its format, as Drupal does
+    for text fields. `checkTextFormatAccess` returns early for fields that
+    aren't `markup` and reads item 0's format
+    (`ParagraphsBlokkliHelper.php:1431`).
+- **One parser for `<field>:<key>` in Drupal,** used by the access check and the
+  write, with the key pattern and no `.`. `checkFieldUpdateAccess` returns
+  silently for a name that isn't a field
+  (`ParagraphsBlokkliHelper.php:1212-1217`), and
+  `CompositionMutationTrait::updateChild` skips such names (`:172`): if the
+  writes learned `:` and the check didn't, every write would skip field access.
+  Both throw for unknown names.
+- **Keys are looked up safely:** a `Map` or a null-prototype object with
+  `Object.hasOwn`, in the renderer, the fragments and the tools. `toString`,
+  `constructor` and the like are valid identifiers, and a plain object returns
+  `Object.prototype`'s members for them.
+- **Limits are constraints on the field type,** since the import (`Import.php`
+  `setValidFieldValue`), Drupal's forms and the seeder never pass the mutations'
+  parser: the key pattern, unique keys per translation, a maximum number of
+  items and a maximum length per value; for a composition, a translation's keys
+  exist in the source. A violation's path (`field_texts.<delta>.value`) is
+  mapped back to its key: `getFieldViolationKey` ignores the delta.
+- **Texts reach the agent** through `get_composition` and `get_content_fields`,
+  written by editors and translators, in a session that may write compositions.
+  That's true of every text field today; the tools return them as data, and the
+  guide says so.
+
+## Drupal
+
+- **The field item extends neither `StringItemBase` nor `TextItemBase`.**
+  `getTextFieldType` (`ParagraphsBlokkliHelper.php:104`) would call it one text
+  field and use item 0: `TextFieldValues` would emit `field_texts` with the
+  first item's value, the editable field config would offer it, `AddText` would
+  paste into it. Explicit branches instead:
+  - `TextFieldValues`: one row per key, with its language, the raw and the
+    filtered value, and the fallback per field (compositions fall back to the
+    source language, fragments don't);
+  - the playground's search processor (`ParagraphsText.php`, a `TEXT_TYPES`
+    list), `SearchAndReplace` (only `field_text` and `field_title` today), the
+    seeder's `convert()`.
+- **Drupal knows the keys and their roles** (the user, 2026-12-11).
+  - Compositions: the composition mutation stores `{ key: role }` beside the
+    source, the way it stores the source (`CompositionMutationTrait.php:69`),
+    from the key set the compiler returns. Only that mutation writes it, and it
+    needs the permission. The name parser refuses a key that isn't in the set.
+  - Fragments: the options schema file gets a section of fragments, written by
+    the build (`src/build/templates/definitions/optionsSchema.ts`): per fragment
+    name, its keys with role, label, `required` and defaults.
+    `BlokkliOptionsSchemaHelper` reads it by the paragraph's fragment name
+    (today the file is keyed by bundle, and `blokkli_fragment` is `{}`). It's
+    advice: Drupal neither refuses nor deletes keys by it, since the file lags
+    behind when the frontend deploys before Drupal.
+  - A key removed from a fragment's code keeps its values in every language. The
+    page doesn't render it, the editor's lookup hides it, Drupal's form marks it
+    unused and search skips it. A drush command deletes such values on purpose;
+    nothing deletes them as a side effect of an edit (a rolled-back deploy would
+    lose translations). Renaming a key is a removal plus a new key: the edits
+    stay with the old one unless an update hook moves them. Changing a key
+    between plain and markup is treated the same way: stored markup would show
+    its tags as text.
+  - Not chosen: compositions only (fragment markup as raw HTML in Drupal's form,
+    removed keys unnoticed); neither (Drupal's form can't pick a control per
+    text, orphans indexed); the role stored per item (every write path, the CSV
+    import and auto-translation included, would have to send it, and a
+    fragment's first write in a translation has no source item to copy it from).
+- **A widget with fixed keys** for Drupal's node, paragraph and translation
+  forms: it edits values and can't add, rename or delete keys. Per item,
+  CKEditor with the field's format or a plain text area, by role, with the key's
+  label; unused keys are marked.
+- **entity_usage:** `HtmlLink` tracks only `text`, `text_long` and
+  `text_with_summary`, and reads the format per item. A subclass that reads the
+  field's format setting, enabled for the field. It parses markup items; a plain
+  text holding literal `<a href>` isn't a use.
+- **Copies into a page of another source language merge the source's items:**
+  `createDuplicateFromData` makes the target language's values the copy's source
+  (`ParagraphsBlokkliHelper.php:926-960`; copies from another page, templates
+  and the library), and keys missing in that language would be lost. The same
+  for the transfer serializer's values per language.
+- **An update hook** enables translation for both bundles on existing sites
+  (`blokkli_fragment` ships in `paragraphs_blokkli_fragments/config/install`;
+  the sandbox has `enabled: false` for both).
 
 ## Details for the implementation
 
-Not discussed with the user yet; they follow from the decisions.
-
-- **The fallback is per field.** Compositions fall back to the source language's
-  text. Fragments don't: their fallback is the code default, which only the
-  frontend knows. A field setting, or the item's language in the response.
-- **Drupal doesn't read the signed structure** (README, "Plain text in the
-  markup"), so it knows neither the keys nor which are markup:
-  - the composition tools' write sends the key set, and Drupal deletes the other
-    keys in every language;
-  - every item comes with its filtered value next to the raw one, and the
-    renderer uses the filtered one for `v-html` references;
-  - `textFieldValues` lists the stored keys; the per-block hook adds a
-    fragment's keys that were never stored, with their defaults.
 - **Seed content:** the `.composition` files hold references, and the texts per
   language come with the node's YAML (or beside the file). The seeded
   compositions are rewritten and baked again; nothing outside the sandbox stores
   compositions yet.
 - **Labels:** a fragment's text has its definition's `label`, else the key. A
   composition's text has its key.
-- **Search and entity usage:** the field is indexed like any other, which ends
-  "Drupal doesn't index them" from "Plain text in the markup"; links in markup
-  texts count through the tracker plugin.
+- **Search:** the field is indexed like any other, which ends "Drupal doesn't
+  index them" from "Plain text in the markup".
+
+## Open
+
+Nothing: every question of the review on 2026-12-11 is decided.
