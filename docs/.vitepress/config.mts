@@ -1,5 +1,5 @@
 import { defineConfig, type MarkdownRenderer } from 'vitepress'
-import features from './../../.nuxt/blokkli/features-data.json'
+import features from './../../.nuxt/blokkli/features-data.json' with { type: 'json' }
 import fs from 'fs'
 import path from 'path'
 
@@ -29,8 +29,8 @@ const featureMenuItems = features
 
 const getTypeFiles = () => {
   const allFiles = TYPE_FILES.flatMap((relativePath) => {
-    const rootPath = path.resolve(__dirname, '../..')
-    const filePath = path.resolve(__dirname, relativePath)
+    const rootPath = path.resolve(import.meta.dirname, '../..')
+    const filePath = path.resolve(import.meta.dirname, relativePath)
     const githubUrl = filePath.replace(
       rootPath,
       'https://www.github.com/blokkli/editor/tree/main',
@@ -61,7 +61,7 @@ const getTypeFiles = () => {
 const typesMap = getTypeFiles()
 
 const getAdapterDocs = () => {
-  const adapterDocsPath = path.resolve(__dirname, '../adapter')
+  const adapterDocsPath = path.resolve(import.meta.dirname, '../adapter')
   const files = fs.readdirSync(adapterDocsPath)
 
   // Exclude overview and minimal-example as they're listed separately
@@ -82,7 +82,7 @@ const getAdapterDocs = () => {
 const adapterDocs = getAdapterDocs()
 
 const getPluginDocs = () => {
-  const pluginDocsPath = path.resolve(__dirname, '../plugins')
+  const pluginDocsPath = path.resolve(import.meta.dirname, '../plugins')
   const files = fs.readdirSync(pluginDocsPath)
 
   return files
