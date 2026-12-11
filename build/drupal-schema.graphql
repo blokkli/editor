@@ -8203,8 +8203,14 @@ type ParagraphsBlokkliText {
   ""
   key: String!
 
-  ""
+  "The text as stored: for a markup text, the HTML in the field's text format."
   value: String!
+
+  """
+  A markup text with the field's text format applied, as the page shows it.
+  Null for a plain text, and for a field without a usable text format.
+  """
+  processed: String
 }
 
 "A field that holds texts by key, as compositions and fragments do."
@@ -8223,6 +8229,12 @@ type ParagraphsBlokkliTextsFieldConfig {
 
   "The maximum number of characters of a text."
   maxLength: Int!
+
+  """
+  Whether the field has markup texts: it names a text format that they may
+  use. A markup text is edited in Drupal's form of the text.
+  """
+  markup: Boolean!
 }
 
 ""

@@ -4,6 +4,7 @@ status: true
 dependencies:
   config:
     - field.storage.paragraph.field_blokkli_composition_texts
+    - filter.format.basic_html
     - paragraphs.paragraphs_type.blokkli_composition
   module:
     - paragraphs_blokkli
@@ -17,5 +18,6 @@ required: false
 translatable: true
 default_value: {  }
 default_value_callback: ''
-settings: {  }
+settings:
+  format: basic_html
 field_type: paragraphs_blokkli_texts
