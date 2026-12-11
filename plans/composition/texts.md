@@ -545,9 +545,8 @@ What keeps unsigned texts from becoming code, markup, URLs or CSS.
 ## Details for the implementation
 
 - **Seed content:** the `.composition` files hold references, and the texts per
-  language come with the node's YAML (or beside the file). The seeded
-  compositions are rewritten and baked again; nothing outside the sandbox stores
-  compositions yet.
+  language come with the node's YAML. The jubilee is rewritten and baked again;
+  nothing outside the sandbox stores compositions yet.
 - **Labels:** a fragment's text has its definition's `label`, else the key. A
   composition's text has its key.
 - **Search:** the field is indexed like any other, which ends "Drupal doesn't
@@ -599,32 +598,66 @@ Nothing visible yet. Built on 2026-12-11.
 ### 2. Composition plain texts
 
 Editors edit composition texts inline; translators translate them in the
-workbench, with the paragraph's outdated flag.
+workbench, with the paragraph's outdated flag. Built on 2026-12-11, in three
+steps: references render and edit, the agent writes texts, the jubilee in
+references.
 
 - Compiler: `{{ texts.<key> }}` as an element's whole content, in `title` and
   `aria-label`, in props marked `type: 'text'`; `texts` reserved; each key once;
   the key set with roles returned by the compile route; reference nodes and the
-  format's version.
+  format's version 2. The key pattern has a copy in `shared/` (which imports
+  nothing from outside), compared with `TEXT_KEY_PATTERN` by a unit test.
 - Renderer: the reference nodes, lookups with `Object.hasOwn`, the raw value as
   text, a missing text as `''`, the element marked for inline editing; the
   components' visible text props (Tab, Popover, Dialog, Choice) marked through
-  handles.
-- The composition mutation: stores `{ key: role }` beside the source, deletes
-  removed keys in every language, requires "write blokkli compositions", field
-  access and translation access; the name parser refuses keys not in the set.
+  handles. The editor's `BlockTextsResolver` for compositions lists the
+  references of the stored tree.
+- The texts on the page: `Paragraph.paragraphsBlokkliTexts { key value }`
+  (beside `paragraphsBlokkliOptions`), the paragraph's items in the resolved
+  language plus the source's for missing keys; `TextFieldValues` falls back the
+  same way, so the editor reads what the page shows. Every field of texts falls
+  back in this phase; the switch per field comes with fragments (6).
+- The composition mutations (`update_composition`, `add_composition`): optional
+  `textKeys` (`{ key: role }`) and `texts` (`{ key: value }`, the mutation's
+  language), so a stored mutation from before replays and leaves the texts
+  alone. They store the key set beside the source, delete removed keys in every
+  language, write the texts with field access on `<field>:<key>`, and require
+  "write blokkli compositions". No update access per language: no other mutation
+  checks one.
+- The key set is enforced by the field's constraint, not the name parser: it
+  asks `hook_paragraphs_blokkli_texts_keys`, which the composition module
+  answers from the stored set, so every path (mutations, import, forms, the
+  seeder) refuses a key outside it. Paragraphs keeps behavior settings per
+  translation object until the save, so the set is read from the default
+  translation.
 - Tools: `get_composition` returns `{ source, texts }`; create, update and edit
   take `texts`; a reference without a text and a text without a reference are
-  errors; the warning for removed keys with translations; the guide and the
-  skill.
-- Seeds: the `.composition` files use references, the node YAML holds the texts
-  per language; baked again.
-- The texts on the page: the frontend's GraphQL schema and the data path, with
-  the fallback to the source language per key.
+  errors. The warning for removed keys names every existing translation of the
+  page: a row of another language may be the source's fallback, with no flag to
+  tell. The guide explains references only when compositions have a field of
+  texts; the components' `guide.md` keep literal labels, as they serve every
+  site.
+- Seeds: a fixture for the tests (`texts.composition`,
+  `nodes/texts-composition.yml`, English with a German translation missing a
+  key); the jubilee's eight compositions in references, their German texts in
+  `nodes/jubilee.yml` (German only, translating it is a content task of its
+  own). The bake fails on a key without a text in the source language and a text
+  without a reference. The other seeded compositions keep literal text.
 - Copies into a page of another source language merge the source's items
   (`createDuplicateFromData`, the transfer serializer). Only for compositions: a
   fragment's missing key shows its default.
-- Tests: compiler and renderer units, Kernel for the mutation, E2E (inline edit,
-  a translation in the workbench, the agent's tools).
+- Tests: compiler, renderer and tool units; Kernel for the mutations, the
+  constraint and the copies; E2E (the page in both languages, inline edit, a
+  translation in the workbench, the agent's tools). The E2E bake hash covers the
+  modules' `src/Hook`.
+- A label in a clickable button (a Tab's, a Choice's) opens on a double click:
+  the clickables renderer gives the first click to the button and opens the
+  text on the second.
+- Known limits:
+  - The workbench shows a missing translation's fallback as its value.
+  - A reference is its element's whole content, so a sentence around an inline
+    component is split into texts (the jubilee's Festpass: `arrival_before`,
+    `pass`, `arrival_after`); the translator sees fragments.
 
 ### 3. Markup texts
 

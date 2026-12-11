@@ -5,14 +5,11 @@ const picture = { width: { base: '100%', md: '60%' }, ratio: '4/3' }
 <template>
   <section class="growth">
     <div class="copy">
-      <h2 class="title">Wie Blockingen gewachsen ist</h2>
-      <p class="text">
-        Ziehen Sie den Regler durch die Jahrzehnte: von der Altstadtgasse bis zu
-        den neuen Quartieren am Hang.
-      </p>
+      <h2 class="title">{{ texts.title }}</h2>
+      <p class="text">{{ texts.text }}</p>
     </div>
 
-    <Range class="range" label="Jahr" min="1930" max="2025" step="5" value="1930">
+    <Range class="range" :label="texts.range_label" min="1930" max="2025" step="5" value="1930">
       <div class="stage">
         <div class="pics">
           <div class="era" style="--v: 0">
@@ -32,35 +29,23 @@ const picture = { width: { base: '100%', md: '60%' }, ratio: '4/3' }
         <div class="notes">
           <div class="note" style="--v: 0">
             <p class="year">1930</p>
-            <p class="people">Rund 6000 Einwohnerinnen und Einwohner</p>
-            <p>
-              Das Dorf ist die Altstadt: Gassen zwischen Kirche und See, vor den
-              Läden parkieren die ersten Autos.
-            </p>
+            <p class="people">{{ texts.year_1930_people }}</p>
+            <p>{{ texts.year_1930_text }}</p>
           </div>
           <div class="note" style="--v: 0.3684">
             <p class="year">1965</p>
-            <p class="people">Rund 9000 Einwohnerinnen und Einwohner</p>
-            <p>
-              Für die vielen Kinder baut die Gemeinde das Schulhaus Seefeld, mit
-              Klassen für beide Sprachen.
-            </p>
+            <p class="people">{{ texts.year_1965_people }}</p>
+            <p>{{ texts.year_1965_text }}</p>
           </div>
           <div class="note" style="--v: 0.6316">
             <p class="year">1990</p>
-            <p class="people">Rund 12 000 Einwohnerinnen und Einwohner</p>
-            <p>
-              Das Rathaus wird zu klein: Die Verwaltung zieht ins neue
-              Verwaltungszentrum beim Bahnhof.
-            </p>
+            <p class="people">{{ texts.year_1990_people }}</p>
+            <p>{{ texts.year_1990_text }}</p>
           </div>
           <div class="note" style="--v: 1">
             <p class="year">2025</p>
-            <p class="people">Rund 15 000 Einwohnerinnen und Einwohner</p>
-            <p>
-              Am Hang entstehen neue Wohnstrassen mit Gärten, und das Schulhaus
-              Seefeld bekommt zwei Klassenzimmer mehr.
-            </p>
+            <p class="people">{{ texts.year_2025_people }}</p>
+            <p>{{ texts.year_2025_text }}</p>
           </div>
         </div>
       </div>

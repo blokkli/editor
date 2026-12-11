@@ -10,17 +10,12 @@ const small = { width: { base: '50%', md: '33%' }, ratio: '1/1' }
 <template>
   <div class="hero">
     <div class="copy">
-      <p class="eyebrow">Jubiläum 1227–2027</p>
-      <h1 class="title">800 Jahre Blockingen</h1>
-      <p class="lead">
-        1227 erscheint «Bloquingen» zum ersten Mal in einer Urkunde: ein
-        Fischerdorf mit einer Kapelle und einer Fähre über den See. Vom 27. bis
-        29. August 2027 feiert der Ort sein Jubiläum – mit Festumzug, Seefest,
-        Konzerten und offenen Türen.
-      </p>
+      <p class="eyebrow">{{ texts.eyebrow }}</p>
+      <h1 class="title">{{ texts.title }}</h1>
+      <p class="lead">{{ texts.lead }}</p>
       <div class="actions">
-        <a class="btn btn-solid" href="#programm">Zum Programm</a>
-        <a class="btn btn-outline" href="#mitmachen">Mitmachen</a>
+        <a class="btn btn-solid" href="#programm">{{ texts.to_programme }}</a>
+        <a class="btn btn-outline" href="#mitmachen">{{ texts.to_join }}</a>
       </div>
     </div>
 
@@ -31,17 +26,17 @@ const small = { width: { base: '50%', md: '33%' }, ratio: '1/1' }
         :image-style="large"
       />
       <div class="tile tile-countdown">
-        <p class="tile-label">Bis zur Eröffnung</p>
+        <p class="tile-label">{{ texts.countdown_label }}</p>
         <Countdown class="countdown" to="2027-08-27T18:00" smallest="minutes">
-          <template #ended>Das Fest läuft!</template>
+          <template #ended><span>{{ texts.countdown_ended }}</span></template>
         </Countdown>
-        <p class="tile-note">Freitag, 27. August, 18 Uhr, Dorfplatz</p>
+        <p class="tile-note">{{ texts.countdown_note }}</p>
       </div>
       <ParagraphImage key="regatta" class="photo" :image-style="small" />
       <ParagraphImage key="band" class="photo photo-band" :image-style="small" />
       <div class="tile tile-years">
         <p class="years-number">800</p>
-        <p class="years-label">Jahre am See</p>
+        <p class="years-label">{{ texts.years_label }}</p>
       </div>
     </div>
   </div>

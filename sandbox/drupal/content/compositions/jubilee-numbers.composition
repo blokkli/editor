@@ -1,22 +1,22 @@
 <template>
   <section class="numbers">
-    <h2 class="title">Das Jubiläum in Zahlen</h2>
+    <h2 class="title">{{ texts.title }}</h2>
     <ul class="figures">
       <li class="figure">
         <span class="value"><CountTo to="800" /></span>
-        <span class="label">Jahre seit der ersten Urkunde</span>
+        <span class="label">{{ texts.years }}</span>
       </li>
       <li class="figure">
         <span class="value"><CountTo to="3" duration="0.6s" /></span>
-        <span class="label">Festtage am See</span>
+        <span class="label">{{ texts.days }}</span>
       </li>
       <li class="figure">
         <span class="value"><CountTo to="120" /></span>
-        <span class="label">Programmpunkte</span>
+        <span class="label">{{ texts.events }}</span>
       </li>
       <li class="figure">
         <span class="value"><CountTo to="600" /></span>
-        <span class="label">Helferinnen und Helfer</span>
+        <span class="label">{{ texts.helpers }}</span>
       </li>
     </ul>
   </section>

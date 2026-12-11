@@ -5,29 +5,23 @@ const card = { width: { base: '85%', md: '35%' }, ratio: '3/2' }
 <template>
   <section id="mitmachen" class="join">
     <header class="head">
-      <h2 class="title">Mitmachen</h2>
-      <p class="intro">
-        Das Jubiläum ist ein Fest von allen für alle. Drei Wege, wie Sie dabei
-        sein können.
-      </p>
+      <h2 class="title">{{ texts.title }}</h2>
+      <p class="intro">{{ texts.intro }}</p>
     </header>
 
     <Slides class="cards">
-      <Slide class="card" label="Helfen">
+      <Slide class="card" :label="texts.help_label">
         <ParagraphImage key="help-image" class="card-image" :image-style="card" />
         <div class="card-body">
-          <h3 class="card-title">Helfen</h3>
-          <p>
-            Am Festzelt, beim Umzug oder am Strand: Für drei Tage braucht das
-            Fest rund 600 Helferinnen und Helfer.
-          </p>
-          <Dialog class="details" label="Was Helfen bedeutet">
-            <h3 class="dialog-title">Was Helfen bedeutet</h3>
+          <h3 class="card-title">{{ texts.help_title }}</h3>
+          <p>{{ texts.help_text }}</p>
+          <Dialog class="details" :label="texts.help_details">
+            <h3 class="dialog-title">{{ texts.help_details_title }}</h3>
             <ul class="facts">
-              <li>Einsätze von vier Stunden, einzeln oder als Verein</li>
-              <li>Verpflegung und ein Jubiläums-T-Shirt für alle</li>
-              <li>Ab 16 Jahren, an der Bar ab 18</li>
-              <li>Anmeldung bis 30. Juni 2027</li>
+              <li>{{ texts.help_fact_shifts }}</li>
+              <li>{{ texts.help_fact_food }}</li>
+              <li>{{ texts.help_fact_age }}</li>
+              <li>{{ texts.help_fact_deadline }}</li>
             </ul>
             <p class="dialog-link">
               <ParagraphLink key="help-mail" class="btn" />
@@ -36,27 +30,20 @@ const card = { width: { base: '85%', md: '35%' }, ratio: '3/2' }
         </div>
       </Slide>
 
-      <Slide class="card" label="Im Umzug mitlaufen">
+      <Slide class="card" :label="texts.parade_label">
         <ParagraphImage key="parade-image" class="card-image" :image-style="card" />
         <div class="card-body">
-          <h3 class="card-title">Im Umzug mitlaufen</h3>
-          <p>
-            40 Bilder aus 800 Jahren: Vereine, Schulklassen und Familien zeigen,
-            wie Blockingen früher lebte. Eine Gruppe meldet sich über ihren
-            Verein an.
-          </p>
+          <h3 class="card-title">{{ texts.parade_title }}</h3>
+          <p>{{ texts.parade_text }}</p>
           <p class="card-link"><ParagraphLink key="clubs" class="link" /></p>
         </div>
       </Slide>
 
-      <Slide class="card" label="Erinnerungen teilen">
+      <Slide class="card" :label="texts.memories_label">
         <ParagraphImage key="memories-image" class="card-image" :image-style="card" />
         <div class="card-body">
-          <h3 class="card-title">Erinnerungen teilen</h3>
-          <p>
-            Alte Fotos, Briefe, Geschichten: Die schönsten zeigt die Ausstellung
-            «Blockingen erzählt» im Rathaus.
-          </p>
+          <h3 class="card-title">{{ texts.memories_title }}</h3>
+          <p>{{ texts.memories_text }}</p>
           <p class="card-link"><ParagraphLink key="memories-mail" class="link" /></p>
         </div>
       </Slide>
@@ -65,9 +52,7 @@ const card = { width: { base: '85%', md: '35%' }, ratio: '3/2' }
     <Pointer class="banner">
       <div class="banner-glow"></div>
       <p class="banner-number">600</p>
-      <p class="banner-text">
-        Hände machen das Fest möglich. Sind Ihre dabei?
-      </p>
+      <p class="banner-text">{{ texts.banner_text }}</p>
       <ParagraphLink key="help-banner" class="btn btn-light" />
     </Pointer>
   </section>

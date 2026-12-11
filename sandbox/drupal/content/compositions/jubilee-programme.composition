@@ -1,99 +1,98 @@
 <template>
   <section id="programm" class="programme">
     <header class="head">
-      <h2 class="title">Programm</h2>
-      <p class="intro">
-        Drei Tage, drei Schwerpunkte: Eröffnung im Dorf, Seefest am Ufer und
-        offene Türen in Vereinen, Werkstätten und im Rathaus.
-      </p>
+      <h2 class="title">{{ texts.title }}</h2>
+      <p class="intro">{{ texts.intro }}</p>
     </header>
 
     <Tabs default="fri" class="days">
       <Tab value="fri" class="day">
         <template #trigger>
-          <span class="date">Fr 27.</span><span class="motto">Eröffnung</span>
+          <span class="date">{{ texts.fri_tab_date }}</span
+          ><span class="motto">{{ texts.fri_tab_motto }}</span>
         </template>
         <h3 class="day-head">
-          <span class="date">Freitag, 27. August</span
-          ><span class="motto">Eröffnung</span>
+          <span class="date">{{ texts.fri_date }}</span
+          ><span class="motto">{{ texts.fri_motto }}</span>
         </h3>
         <ul class="events">
           <li class="event">
-            <span class="time">18.00</span>
-            <span class="what">Eröffnung mit dem Gemeinderat</span>
-            <span class="where">Dorfplatz</span>
+            <span class="time">{{ texts.opening_time }}</span>
+            <span class="what">{{ texts.opening_what }}</span>
+            <span class="where">{{ texts.opening_where }}</span>
           </li>
           <li class="event">
-            <span class="time">19.30</span>
-            <span class="what">Jubiläumskonzert der Musikgesellschaft</span>
-            <span class="where">Festzelt am See</span>
+            <span class="time">{{ texts.concert_time }}</span>
+            <span class="what">{{ texts.concert_what }}</span>
+            <span class="where">{{ texts.concert_where }}</span>
           </li>
           <li class="event">
-            <span class="time">21.30</span>
-            <span class="what">Lichterweg durch die Altstadt</span>
-            <span class="where">Start beim Rathaus</span>
+            <span class="time">{{ texts.lights_time }}</span>
+            <span class="what">{{ texts.lights_what }}</span>
+            <span class="where">{{ texts.lights_where }}</span>
           </li>
         </ul>
       </Tab>
 
       <Tab value="sat" class="day">
         <template #trigger>
-          <span class="date">Sa 28.</span><span class="motto">Seefest</span>
+          <span class="date">{{ texts.sat_tab_date }}</span
+          ><span class="motto">{{ texts.sat_tab_motto }}</span>
         </template>
         <h3 class="day-head">
-          <span class="date">Samstag, 28. August</span
-          ><span class="motto">Seefest</span>
+          <span class="date">{{ texts.sat_date }}</span
+          ><span class="motto">{{ texts.sat_motto }}</span>
         </h3>
         <ul class="events">
           <li class="event">
-            <span class="time">10.00</span>
-            <span class="what">Festumzug: 800 Jahre in 40 Bildern</span>
-            <span class="where">Bahnhof bis Seepromenade</span>
+            <span class="time">{{ texts.parade_time }}</span>
+            <span class="what">{{ texts.parade_what }}</span>
+            <span class="where">{{ texts.parade_where }}</span>
           </li>
           <li class="event">
-            <span class="time">13.00</span>
-            <span class="what">Regatta der Ruder- und Segelclubs</span>
-            <span class="where">Hafen</span>
+            <span class="time">{{ texts.regatta_time }}</span>
+            <span class="what">{{ texts.regatta_what }}</span>
+            <span class="where">{{ texts.regatta_where }}</span>
           </li>
           <li class="event">
-            <span class="time">15.00</span>
-            <span class="what">Seeüberquerung zum Mitschwimmen</span>
+            <span class="time">{{ texts.swim_time }}</span>
+            <span class="what">{{ texts.swim_what }}</span>
             <span class="where"
               ><ParagraphLink key="pool" class="inline-link"
             /></span>
           </li>
           <li class="event">
-            <span class="time">22.00</span>
-            <span class="what">Feuerwerk über dem See</span>
-            <span class="where">Uferpromenade</span>
+            <span class="time">{{ texts.fireworks_time }}</span>
+            <span class="what">{{ texts.fireworks_what }}</span>
+            <span class="where">{{ texts.fireworks_where }}</span>
           </li>
         </ul>
       </Tab>
 
       <Tab value="sun" class="day">
         <template #trigger>
-          <span class="date">So 29.</span
-          ><span class="motto">Offene Türen</span>
+          <span class="date">{{ texts.sun_tab_date }}</span
+          ><span class="motto">{{ texts.sun_tab_motto }}</span>
         </template>
         <h3 class="day-head">
-          <span class="date">Sonntag, 29. August</span
-          ><span class="motto">Offene Türen</span>
+          <span class="date">{{ texts.sun_date }}</span
+          ><span class="motto">{{ texts.sun_motto }}</span>
         </h3>
         <ul class="events">
           <li class="event">
-            <span class="time">10.00</span>
-            <span class="what">Zweisprachiger Festgottesdienst</span>
-            <span class="where">Kirche</span>
+            <span class="time">{{ texts.service_time }}</span>
+            <span class="what">{{ texts.service_what }}</span>
+            <span class="where">{{ texts.service_where }}</span>
           </li>
           <li class="event">
-            <span class="time">11.00</span>
-            <span class="what">Offene Türen in Vereinen und Werkstätten</span>
-            <span class="where">Ganzer Ort</span>
+            <span class="time">{{ texts.doors_time }}</span>
+            <span class="what">{{ texts.doors_what }}</span>
+            <span class="where">{{ texts.doors_where }}</span>
           </li>
           <li class="event">
-            <span class="time">14.00</span>
-            <span class="what">Führung: 800 Jahre in 80 Minuten</span>
-            <span class="where">Treffpunkt Rathaus</span>
+            <span class="time">{{ texts.tour_time }}</span>
+            <span class="what">{{ texts.tour_what }}</span>
+            <span class="where">{{ texts.tour_where }}</span>
           </li>
         </ul>
       </Tab>

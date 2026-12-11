@@ -5,30 +5,23 @@ const picture = { width: { base: '100%', lg: '60%' }, ratio: '3/2' }
 <template>
   <section class="then-now">
     <div class="copy">
-      <h2 class="title">Damals und heute</h2>
-      <p class="text">
-        Wo um 1900 die Fischerfamilien ihre Netze trockneten, liegen heute das
-        Strandbad und die Uferpromenade. Ziehen Sie den Regler und sehen Sie,
-        was aus dem Seeufer geworden ist – und was geblieben ist.
-      </p>
+      <h2 class="title">{{ texts.title }}</h2>
+      <p class="text">{{ texts.text }}</p>
       <blockquote class="quote">
-        <p>
-          «Blockingen ist mit dem See gewachsen. Das Jubiläum feiern wir dort,
-          wo alles angefangen hat: am Ufer.»
-        </p>
-        <footer class="quote-by">Claudia Rüfenacht, Gemeindepräsidentin</footer>
+        <p>{{ texts.quote }}</p>
+        <footer class="quote-by">{{ texts.quote_by }}</footer>
       </blockquote>
     </div>
 
-    <Compare class="compare" label="Das Seeufer um 1900 und heute" value="40">
+    <Compare class="compare" :label="texts.compare_label" value="40">
       <template #before>
         <ParagraphImage key="then" :image-style="picture" />
       </template>
       <template #after>
         <ParagraphImage key="now" :image-style="picture" />
       </template>
-      <p class="tag tag-then">Um 1900</p>
-      <p class="tag tag-now">Heute</p>
+      <p class="tag tag-then">{{ texts.then }}</p>
+      <p class="tag tag-now">{{ texts.now }}</p>
     </Compare>
   </section>
 </template>

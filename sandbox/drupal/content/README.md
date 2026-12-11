@@ -115,6 +115,8 @@ paragraphs that the source places, with their fields:
 - type: composition
   key: jubilee-then-now
   composition: jubilee-then-now # compositions/jubilee-then-now.composition
+  field_texts:
+    title: Damals und heute # <h2>{{ texts.title }}</h2>
   field_paragraphs:
     - type: image
       key: jubilee-then
@@ -136,12 +138,14 @@ paragraphs that the source places, with their fields:
   (`.ddev/compile-compositions.sh`).
 - **The texts the source refers to** (`{{ texts.title }}`,
   `:label="texts.year"`) are in `field_texts`, a map by key, each text a
-  language map: `title: { en: …, de: … }`. A `null` leaves a text out of its
-  language, which then shows the source's. A key the source doesn't refer to,
-  or one it refers to without a text in the source language, is an error.
-- **Literal text in the source** is the same in every language: the page with
-  the compositions (`nodes/jubilee.yml`) is German only (`source: de` and
-  German values), and so is its menu link.
+  language map (`title: { en: …, de: … }`), or a string on a page in one
+  language. A `null` leaves a text out of its language, which then shows the
+  source's. A key the source doesn't refer to, or one it refers to without a
+  text in the source language, is an error.
+- **Literal text in the source** is the same in every language: write only
+  what isn't words there (a year, `800`). The jubilee (`nodes/jubilee.yml`)
+  has its words in `field_texts`, in German only (`source: de`): neither the
+  page nor its menu link has a translation yet.
 - **A countdown's moment must be in the future** (its `future` check): the
   jubilee's on 27 August 2027 fails the bake once it has passed. Move it then.
 

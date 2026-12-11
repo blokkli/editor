@@ -1,11 +1,13 @@
 # The jubilee "800 Jahre Blockingen", 27 to 29 August 2027: a page of
 # compositions, one per section, with every mechanic. Their sources are in
-# compositions/jubilee-*.composition; the bake signs them, and their images and
-# links are the paragraphs here, by the key of their tag (bkCompositionKey).
+# compositions/jubilee-*.composition; the bake signs them. Their images and
+# links are the paragraphs here, by the key of their tag (bkCompositionKey), and
+# their words are in field_texts, by the key the source refers to
+# ({{ texts.title }}). What isn't words (the years, 800) stays in the source.
 #
-# German only: a composition's texts are in its source, the same in every
-# language. The header is off, so the hero has the h1. Once 27 August 2027 has
-# passed, the countdown's date fails the bake: move the jubilee then.
+# German only: the page and its menu link have no translation yet. The header
+# is off, so the hero has the h1. Once 27 August 2027 has passed, the
+# countdown's date fails the bake: move the jubilee then.
 key: jubilee
 type: editorial
 source: de
@@ -17,6 +19,16 @@ field_paragraphs:
   - type: composition
     key: jubilee-hero
     composition: jubilee-hero
+    field_texts:
+      eyebrow: 'Jubiläum 1227–2027'
+      title: '800 Jahre Blockingen'
+      lead: '1227 erscheint «Bloquingen» zum ersten Mal in einer Urkunde: ein Fischerdorf mit einer Kapelle und einer Fähre über den See. Vom 27. bis 29. August 2027 feiert der Ort sein Jubiläum – mit Festumzug, Seefest, Konzerten und offenen Türen.'
+      to_programme: 'Zum Programm'
+      to_join: 'Mitmachen'
+      countdown_label: 'Bis zur Eröffnung'
+      countdown_ended: 'Das Fest läuft!'
+      countdown_note: 'Freitag, 27. August, 18 Uhr, Dorfplatz'
+      years_label: 'Jahre am See'
     field_paragraphs:
       - type: image
         key: jubilee-hero-old-town
@@ -34,10 +46,24 @@ field_paragraphs:
   - type: composition
     key: jubilee-numbers
     composition: jubilee-numbers
+    field_texts:
+      title: 'Das Jubiläum in Zahlen'
+      years: 'Jahre seit der ersten Urkunde'
+      days: 'Festtage am See'
+      events: 'Programmpunkte'
+      helpers: 'Helferinnen und Helfer'
 
   - type: composition
     key: jubilee-then-now
     composition: jubilee-then-now
+    field_texts:
+      title: 'Damals und heute'
+      text: 'Wo um 1900 die Fischerfamilien ihre Netze trockneten, liegen heute das Strandbad und die Uferpromenade. Ziehen Sie den Regler und sehen Sie, was aus dem Seeufer geworden ist – und was geblieben ist.'
+      quote: '«Blockingen ist mit dem See gewachsen. Das Jubiläum feiern wir dort, wo alles angefangen hat: am Ufer.»'
+      quote_by: 'Claudia Rüfenacht, Gemeindepräsidentin'
+      compare_label: 'Das Seeufer um 1900 und heute'
+      then: 'Um 1900'
+      now: 'Heute'
     field_paragraphs:
       - type: image
         key: jubilee-then
@@ -51,6 +77,50 @@ field_paragraphs:
   - type: composition
     key: jubilee-programme
     composition: jubilee-programme
+    field_texts:
+      title: 'Programm'
+      intro: 'Drei Tage, drei Schwerpunkte: Eröffnung im Dorf, Seefest am Ufer und offene Türen in Vereinen, Werkstätten und im Rathaus.'
+      fri_tab_date: 'Fr 27.'
+      fri_tab_motto: 'Eröffnung'
+      fri_date: 'Freitag, 27. August'
+      fri_motto: 'Eröffnung'
+      opening_time: '18.00'
+      opening_what: 'Eröffnung mit dem Gemeinderat'
+      opening_where: 'Dorfplatz'
+      concert_time: '19.30'
+      concert_what: 'Jubiläumskonzert der Musikgesellschaft'
+      concert_where: 'Festzelt am See'
+      lights_time: '21.30'
+      lights_what: 'Lichterweg durch die Altstadt'
+      lights_where: 'Start beim Rathaus'
+      sat_tab_date: 'Sa 28.'
+      sat_tab_motto: 'Seefest'
+      sat_date: 'Samstag, 28. August'
+      sat_motto: 'Seefest'
+      parade_time: '10.00'
+      parade_what: 'Festumzug: 800 Jahre in 40 Bildern'
+      parade_where: 'Bahnhof bis Seepromenade'
+      regatta_time: '13.00'
+      regatta_what: 'Regatta der Ruder- und Segelclubs'
+      regatta_where: 'Hafen'
+      swim_time: '15.00'
+      swim_what: 'Seeüberquerung zum Mitschwimmen'
+      fireworks_time: '22.00'
+      fireworks_what: 'Feuerwerk über dem See'
+      fireworks_where: 'Uferpromenade'
+      sun_tab_date: 'So 29.'
+      sun_tab_motto: 'Offene Türen'
+      sun_date: 'Sonntag, 29. August'
+      sun_motto: 'Offene Türen'
+      service_time: '10.00'
+      service_what: 'Zweisprachiger Festgottesdienst'
+      service_where: 'Kirche'
+      doors_time: '11.00'
+      doors_what: 'Offene Türen in Vereinen und Werkstätten'
+      doors_where: 'Ganzer Ort'
+      tour_time: '14.00'
+      tour_what: 'Führung: 800 Jahre in 80 Minuten'
+      tour_where: 'Treffpunkt Rathaus'
     field_paragraphs:
       - type: link
         key: jubilee-programme-pool
@@ -66,6 +136,20 @@ field_paragraphs:
   - type: composition
     key: jubilee-chronicle
     composition: jubilee-chronicle
+    field_texts:
+      title: '800 Jahre in sechs Momenten'
+      year_1227_title: 'Ein Dorf am See'
+      year_1227_text: 'Eine Urkunde nennt «Bloquingen» zum ersten Mal: ein Fischerdorf mit einer Kapelle und einer Fähre über den See.'
+      year_1476_title: 'Das Marktrecht'
+      year_1476_text: 'Weinbauern vom Hang und Fischer vom See verkaufen ihre Waren auf dem Dorfplatz, Händler aus beiden Sprachgebieten kommen dazu.'
+      year_1652_title: 'Das Rathaus am See'
+      year_1652_text: 'Das Rathaus erhält seine heutige Gestalt. Bis heute tagt hier der Gemeinderat.'
+      year_1864_title: 'Die Eisenbahn kommt'
+      year_1864_text: 'Mit dem Bahnhof kommt die Industrie. In wenigen Jahrzehnten wächst Blockingen von 2000 auf über 5000 Einwohnerinnen und Einwohner.'
+      year_1911_title: 'Das Strandbad öffnet'
+      year_1911_text: 'Wo früher die Boote lagen, baden nun die Familien. Das Strandbad ist bis heute der beliebteste Ort im Sommer.'
+      year_2027_title: '800 Jahre'
+      year_2027_text: 'Rund 15 000 Menschen leben heute in Blockingen, auf Deutsch und auf Französisch. Im August feiern sie gemeinsam.'
     field_paragraphs:
       - type: image
         key: jubilee-chronicle-1227
@@ -95,6 +179,18 @@ field_paragraphs:
   - type: composition
     key: jubilee-growth
     composition: jubilee-growth
+    field_texts:
+      title: 'Wie Blockingen gewachsen ist'
+      text: 'Ziehen Sie den Regler durch die Jahrzehnte: von der Altstadtgasse bis zu den neuen Quartieren am Hang.'
+      range_label: 'Jahr'
+      year_1930_people: 'Rund 6000 Einwohnerinnen und Einwohner'
+      year_1930_text: 'Das Dorf ist die Altstadt: Gassen zwischen Kirche und See, vor den Läden parkieren die ersten Autos.'
+      year_1965_people: 'Rund 9000 Einwohnerinnen und Einwohner'
+      year_1965_text: 'Für die vielen Kinder baut die Gemeinde das Schulhaus Seefeld, mit Klassen für beide Sprachen.'
+      year_1990_people: 'Rund 12 000 Einwohnerinnen und Einwohner'
+      year_1990_text: 'Das Rathaus wird zu klein: Die Verwaltung zieht ins neue Verwaltungszentrum beim Bahnhof.'
+      year_2025_people: 'Rund 15 000 Einwohnerinnen und Einwohner'
+      year_2025_text: 'Am Hang entstehen neue Wohnstrassen mit Gärten, und das Schulhaus Seefeld bekommt zwei Klassenzimmer mehr.'
     field_paragraphs:
       - type: image
         key: jubilee-growth-1930
@@ -116,6 +212,25 @@ field_paragraphs:
   - type: composition
     key: jubilee-join
     composition: jubilee-join
+    field_texts:
+      title: 'Mitmachen'
+      intro: 'Das Jubiläum ist ein Fest von allen für alle. Drei Wege, wie Sie dabei sein können.'
+      help_label: 'Helfen'
+      help_title: 'Helfen'
+      help_text: 'Am Festzelt, beim Umzug oder am Strand: Für drei Tage braucht das Fest rund 600 Helferinnen und Helfer.'
+      help_details: 'Was Helfen bedeutet'
+      help_details_title: 'Was Helfen bedeutet'
+      help_fact_shifts: 'Einsätze von vier Stunden, einzeln oder als Verein'
+      help_fact_food: 'Verpflegung und ein Jubiläums-T-Shirt für alle'
+      help_fact_age: 'Ab 16 Jahren, an der Bar ab 18'
+      help_fact_deadline: 'Anmeldung bis 30. Juni 2027'
+      parade_label: 'Im Umzug mitlaufen'
+      parade_title: 'Im Umzug mitlaufen'
+      parade_text: '40 Bilder aus 800 Jahren: Vereine, Schulklassen und Familien zeigen, wie Blockingen früher lebte. Eine Gruppe meldet sich über ihren Verein an.'
+      memories_label: 'Erinnerungen teilen'
+      memories_title: 'Erinnerungen teilen'
+      memories_text: 'Alte Fotos, Briefe, Geschichten: Die schönsten zeigt die Ausstellung «Blockingen erzählt» im Rathaus.'
+      banner_text: 'Hände machen das Fest möglich. Sind Ihre dabei?'
     field_paragraphs:
       - type: image
         key: jubilee-join-help-image
@@ -153,6 +268,30 @@ field_paragraphs:
   - type: composition
     key: jubilee-practical
     composition: jubilee-practical
+    field_texts:
+      title: 'Praktisch'
+      arrival_title: 'Anreise'
+      arrival_before: 'Blockingen ist autofrei während des Festes. Mit dem'
+      pass: 'Festpass'
+      pass_text: 'Das Festbändel für alle drei Tage, für 20 Franken an den Kassen beim Bahnhof und am Hafen. Kinder bis 16 Jahre feiern gratis.'
+      arrival_after: 'fahren Sie mit Zug und Schiff zum halben Preis.'
+      ways_label: 'Anreise'
+      train_label: 'Zug'
+      train_lead: 'Alle 15 Minuten ab Biel und ab Neuchâtel.'
+      train_text: 'Vom Bahnhof sind es fünf Minuten zu Fuss bis zum Dorfplatz. Am Samstag fahren bis 1.30 Uhr Extrazüge.'
+      boat_label: 'Schiff'
+      boat_lead: 'Stündlich vom anderen Ufer, direkt zum Fest.'
+      boat_text: 'Das Kursschiff legt am Festhafen an. Am Samstagabend fährt nach dem Feuerwerk ein Extraschiff.'
+      bike_label: 'Velo'
+      bike_lead: 'Gratis Veloparking beim Schulhaus Seefeld.'
+      bike_text: 'Der Uferweg ist während des Festes für Velos gesperrt: Bitte nehmen Sie die Seestrasse.'
+      faq_title: 'Gut zu wissen'
+      shuttle_question: 'Gibt es einen Shuttle?'
+      shuttle_answer: 'Ein Shuttlebus fährt alle zehn Minuten zwischen Bahnhof, Dorfplatz und Strandbad, gratis mit dem Festpass.'
+      access_question: 'Ist das Fest barrierefrei?'
+      access_answer: 'Alle Festplätze sind stufenlos erreichbar. Beim Rathaus und beim Festzelt gibt es rollstuhlgängige Toiletten.'
+      stay_question: 'Wo kann ich übernachten?'
+      stay_answer: 'Die Hotels sind früh ausgebucht. Der Campingplatz am See öffnet für das Fest eine zusätzliche Wiese.'
     field_paragraphs:
       - type: link
         key: jubilee-practical-timetable

@@ -4,7 +4,7 @@ const picture = { width: { base: '100%', md: '50%' }, ratio: '4/3' }
 
 <template>
   <section class="chronicle">
-    <h2 class="title">800 Jahre in sechs Momenten</h2>
+    <h2 class="title">{{ texts.title }}</h2>
 
     <Steps class="steps" offset="0.6">
       <div class="visual">
@@ -35,61 +35,43 @@ const picture = { width: { base: '100%', md: '50%' }, ratio: '4/3' }
         <li>
           <Step class="moment">
             <p class="year">1227</p>
-            <h3 class="moment-title">Ein Dorf am See</h3>
-            <p>
-              Eine Urkunde nennt «Bloquingen» zum ersten Mal: ein Fischerdorf mit
-              einer Kapelle und einer Fähre über den See.
-            </p>
+            <h3 class="moment-title">{{ texts.year_1227_title }}</h3>
+            <p>{{ texts.year_1227_text }}</p>
           </Step>
         </li>
         <li>
           <Step class="moment">
             <p class="year">1476</p>
-            <h3 class="moment-title">Das Marktrecht</h3>
-            <p>
-              Weinbauern vom Hang und Fischer vom See verkaufen ihre Waren auf
-              dem Dorfplatz, Händler aus beiden Sprachgebieten kommen dazu.
-            </p>
+            <h3 class="moment-title">{{ texts.year_1476_title }}</h3>
+            <p>{{ texts.year_1476_text }}</p>
           </Step>
         </li>
         <li>
           <Step class="moment">
             <p class="year">1652</p>
-            <h3 class="moment-title">Das Rathaus am See</h3>
-            <p>
-              Das Rathaus erhält seine heutige Gestalt. Bis heute tagt hier der
-              Gemeinderat.
-            </p>
+            <h3 class="moment-title">{{ texts.year_1652_title }}</h3>
+            <p>{{ texts.year_1652_text }}</p>
           </Step>
         </li>
         <li>
           <Step class="moment">
             <p class="year">1864</p>
-            <h3 class="moment-title">Die Eisenbahn kommt</h3>
-            <p>
-              Mit dem Bahnhof kommt die Industrie. In wenigen Jahrzehnten wächst
-              Blockingen von 2000 auf über 5000 Einwohnerinnen und Einwohner.
-            </p>
+            <h3 class="moment-title">{{ texts.year_1864_title }}</h3>
+            <p>{{ texts.year_1864_text }}</p>
           </Step>
         </li>
         <li>
           <Step class="moment">
             <p class="year">1911</p>
-            <h3 class="moment-title">Das Strandbad öffnet</h3>
-            <p>
-              Wo früher die Boote lagen, baden nun die Familien. Das Strandbad ist
-              bis heute der beliebteste Ort im Sommer.
-            </p>
+            <h3 class="moment-title">{{ texts.year_1911_title }}</h3>
+            <p>{{ texts.year_1911_text }}</p>
           </Step>
         </li>
         <li>
           <Step class="moment">
             <p class="year">2027</p>
-            <h3 class="moment-title">800 Jahre</h3>
-            <p>
-              Rund 15 000 Menschen leben heute in Blockingen, auf Deutsch und auf
-              Französisch. Im August feiern sie gemeinsam.
-            </p>
+            <h3 class="moment-title">{{ texts.year_2027_title }}</h3>
+            <p>{{ texts.year_2027_text }}</p>
           </Step>
         </li>
       </ol>
