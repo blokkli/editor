@@ -761,7 +761,10 @@ entity_usage (3d).
   - Updating the module's test site (`ddev poser`, 2026-12-11) brought Drupal
     11.5, coder 9, paragraphs 1.23 and scheduler 2.3.1. coder 9 needed the
     ruleset's `DataTypeNamespace` line removed and four `match (` fixes; the
-    suite's failures under 11.5 are open (see "Open").
+    suite under 11.5 was fixed in a commit of its own (the deprecation filter in
+    `DRUPAL_DEPRECATION_FILTER_CONFIG` and phpunit.xml's extension, core's new
+    link messages, scheduling enabled in the scheduler test, contrib's
+    `drupal_static()` calls ignored).
 
 ### 4. The overlay and Drupal's form
 
@@ -809,9 +812,4 @@ entity_usage (3d).
 
 ## Open
 
-- The module's test suite under Drupal 11.5 (2026-12-11, not a texts matter):
-  every class fails on 11.5's deprecation of `SYMFONY_DEPRECATIONS_HELPER` (set
-  by `phpunit.xml.dist`, `.gitlab-ci.yml` and the ddev commands) and on
-  paragraphs 1.23's `drupal_static()`; `FieldValueTest`, `LinkToMediaTest` and
-  `ReplaceMediaTest` expect core's old link messages; `SchedulerFieldAccessTest`
-  needs scheduling enabled on its node type for scheduler 2.3.1.
+Nothing: every question of the review on 2026-12-11 is decided.
