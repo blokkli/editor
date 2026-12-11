@@ -11,6 +11,7 @@ import {
   type CompositionChildNode,
   type CompositionMessage,
   type CompositionNode,
+  type CompositionTagNode,
 } from '../shared/format'
 import type { CompositionComponentDefinition } from '../types'
 
@@ -22,7 +23,10 @@ const MARKER = 'data-bkc-n'
 const SLOT_MARKER = 'data-bkc-slot'
 const VOID_ELEMENTS = new Set(['br', 'hr'])
 
-type Numbered = Exclude<CompositionNode, { kind: 'text' }>
+type Numbered = CompositionTagNode
+
+/** A text of the paragraph, in the HTML: words, whatever they are. */
+const REFERENCE_TEXT = 'text'
 
 function escapeText(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -59,6 +63,7 @@ function writeHtml(
   return nodes
     .map((node) => {
       if (node.kind === 'text') return escapeText(node.text)
+      if (node.kind === 'reference') return REFERENCE_TEXT
       const n = index.get(node)
       if (node.kind === 'child') {
         // The marker goes on the root element of the paragraph's markup.
@@ -108,7 +113,15 @@ function directChildren(node: Numbered, components: Components) {
 /** The text runs of nodes, with a space for each node between them. */
 function textOf(nodes: CompositionNode[]): string {
   return normalize(
-    nodes.map((c) => (c.kind === 'text' ? c.text : ' ')).join(''),
+    nodes
+      .map((c) =>
+        c.kind === 'text'
+          ? c.text
+          : c.kind === 'reference'
+            ? REFERENCE_TEXT
+            : ' ',
+      )
+      .join(''),
   )
 }
 
@@ -140,7 +153,7 @@ export function checkNesting(
   const parentOf = new Map<number, number | null>()
   const visit = (nodes: CompositionNode[], parent: number | null) => {
     for (const node of nodes) {
-      if (node.kind === 'text') continue
+      if (node.kind === 'text' || node.kind === 'reference') continue
       const n = index.get(node)!
       parentOf.set(n, parent)
       visit(childrenOf(node, tree), n)

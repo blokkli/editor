@@ -1,0 +1,17 @@
+<template>
+  <section class="texts">
+    <h2 :title="texts.hint">{{ texts.title }}</h2>
+    <p>{{ texts.note }}</p>
+    <Tabs default="first">
+      <Tab value="first" :label="texts.firstTab"><p>The first panel.</p></Tab>
+      <Tab value="second" label="Second"><p>The second panel.</p></Tab>
+    </Tabs>
+  </section>
+</template>
+
+<style>
+.texts {
+  display: grid;
+  gap: var(--space-sm);
+}
+</style>

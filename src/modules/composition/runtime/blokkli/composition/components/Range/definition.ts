@@ -4,7 +4,7 @@ import { defineCompositionComponent } from '../../../../types'
 export default defineCompositionComponent('Range', {
   props: {
     // The slider's accessible name.
-    label: { type: 'string', required: true },
+    label: { type: 'text', required: true },
     min: { type: 'number', default: 0 },
     max: { type: 'number', default: 100 },
     step: { type: 'number', default: 1 },

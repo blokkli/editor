@@ -23,7 +23,7 @@
       :aria-pressed="side === 'back'"
       @click="side = side === 'front' ? 'back' : 'front'"
     >
-      <slot name="trigger">{{ label }}</slot>
+      <slot name="trigger"><TextSpan :text="label" /></slot>
     </button>
   </div>
 </template>
@@ -31,12 +31,14 @@
 <script setup lang="ts">
 import { ref, useTemplateRef } from '#imports'
 import { holderIndex, onReveal } from '#blokkli/composition/mechanics'
+import { TextSpan } from '#blokkli/composition/components'
+import type { CompositionText } from '#blokkli/composition/types'
 
 // Two faces, one at a time. The faces are panels: the module's rule hides the
 // inactive one, and the composition's CSS can show it again to turn the card.
 
 defineProps<{
-  label?: string
+  label?: CompositionText
 }>()
 
 const side = ref<'front' | 'back'>('front')

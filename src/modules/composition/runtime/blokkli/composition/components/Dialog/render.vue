@@ -10,7 +10,7 @@
       :data-state="state"
       @click="onTriggerClick"
     >
-      <slot name="trigger">{{ label }}</slot>
+      <slot name="trigger"><TextSpan :text="label" /></slot>
     </button>
     <div
       v-if="isEditing && isOpen"
@@ -65,6 +65,8 @@ import {
 } from '../../../../mechanics/overlay'
 import { onSelection } from '../../../../mechanics/reveal'
 import ControlIcon from '../../../../mechanics/ControlIcon'
+import type { CompositionText } from '../../../../types'
+import TextSpan from '../../../../components/TextSpan'
 
 // A modal dialog: a native <dialog>, opened with showModal() on a click on its
 // trigger, never on its own. It's in the top layer, out of the composition's
@@ -74,7 +76,7 @@ import ControlIcon from '../../../../mechanics/ControlIcon'
 // backdrop closes it, and it follows the selection.
 
 defineProps<{
-  label?: string
+  label?: CompositionText
   /** The close button and the backdrop are the agent's: no site look. */
   unstyled?: boolean
 }>()

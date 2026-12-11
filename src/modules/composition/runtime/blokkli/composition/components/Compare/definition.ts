@@ -5,7 +5,7 @@ import { defineCompositionComponent } from '../../../../types'
 export default defineCompositionComponent('Compare', {
   props: {
     // The slider's name, for the keyboard and screen readers.
-    label: { type: 'string', required: true },
+    label: { type: 'text', required: true },
     // Where the handle starts: 0 shows all of after, 100 all of before.
     value: { type: 'number', min: 0, max: 100, default: 50 },
     // The handle is the agent's, not the site's.

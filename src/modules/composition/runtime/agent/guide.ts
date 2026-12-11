@@ -330,7 +330,7 @@ mechanics.`
 
 function describeProp(name: string, prop: CompositionComponentProp): string {
   const type =
-    prop.type === 'string'
+    prop.type === 'string' || prop.type === 'text'
       ? 'a text'
       : prop.type === 'number'
         ? `a number${prop.min !== undefined ? `, at least ${prop.min}` : ''}${prop.max !== undefined ? `, at most ${prop.max}` : ''}`

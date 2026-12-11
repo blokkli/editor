@@ -6,7 +6,8 @@ import {
   inject,
   provide,
 } from '#imports'
-import type { PropType, VNodeChild } from 'vue'
+import { resolveDirective, withDirectives } from 'vue'
+import type { PropType, VNode, VNodeChild } from 'vue'
 import type {
   CompositionChildNode,
   CompositionComponentNode,
@@ -20,7 +21,9 @@ import type {
   CompositionComponentDefinition,
   CompositionComponentItem,
   CompositionPropValue,
+  CompositionText,
 } from '../../types'
+import { markedName, renderedTexts, textProp } from './texts'
 import { CHILD_KEY_OPTION, containers } from '../../shared/markup'
 import { countInside } from '../../shared/inside'
 import { computePlacement } from '../../shared/placement'
@@ -70,19 +73,6 @@ function toStyle(
   return style ? Object.fromEntries(style) : undefined
 }
 
-/** A component's props, with its definition's defaults. */
-function withDefaults(
-  definition: CompositionComponentDefinition,
-  props: Record<string, CompositionPropValue>,
-): Record<string, CompositionPropValue> {
-  const result: Record<string, CompositionPropValue> = {}
-  for (const [name, prop] of Object.entries(definition.props)) {
-    const value = props[name] ?? prop.default
-    if (value !== undefined) result[name] = value
-  }
-  return result
-}
-
 /**
  * Renders a composition's tree, already checked again by the renderer. The
  * CSS reaches it through the wrapper's scope: no attribute per element.
@@ -99,10 +89,59 @@ export default defineComponent({
       type: Array as PropType<FieldListItem[]>,
       default: () => [],
     },
+    /** The words of the paragraph's texts, by key. */
+    texts: {
+      type: Object as PropType<ReadonlyMap<string, string>>,
+      default: () => new Map(),
+    },
+    /**
+     * The paragraph's field of texts (`field_texts`): its texts are marked for
+     * editing as `field_texts:<key>`. Without it, they aren't.
+     */
+    textsField: {
+      type: String,
+      default: '',
+    },
   },
   setup(props) {
     const isEditing = inject(INJECT_IS_EDITING, false)
     const parentType = inject(INJECT_FIELD_PARENT_TYPE, '')
+    // Registered by blökkli's plugin; a no-op outside the editor.
+    const editable = resolveDirective('blokkli-editable')
+
+    const texts = computed(() => renderedTexts(props.texts, props.textsField))
+
+    /**
+     * A component's props, with its definition's defaults; a text prop, a
+     * literal or a text of the paragraph, as a `CompositionText`.
+     */
+    function propsOf(
+      definition: CompositionComponentDefinition,
+      node: CompositionComponentNode,
+    ): Record<string, CompositionPropValue | CompositionText> {
+      const result: Record<string, CompositionPropValue | CompositionText> = {}
+      for (const [name, prop] of Object.entries(definition.props)) {
+        const value = node.props[name] ?? prop.default
+        if (prop.type === 'text') {
+          const text = textProp(texts.value, value, node.texts?.[name])
+          if (text) result[name] = text
+        } else if (value !== undefined) {
+          result[name] = value
+        }
+      }
+      return result
+    }
+
+    /**
+     * An element whose whole content is a text: marked, so editors edit it
+     * where it is.
+     */
+    function markText(vnode: VNode, children: CompositionNode[]): VNode {
+      const name = editable ? markedName(texts.value, children) : undefined
+      return editable && name
+        ? withDirectives(vnode, [[editable, { name }]])
+        : vnode
+    }
 
     /**
      * Each item's index in its container (a `<Step>` in its `<Steps>`), set
@@ -193,7 +232,7 @@ export default defineComponent({
           return [
             {
               tag: child.name,
-              props: withDefaults(childDefinition, child.props),
+              props: propsOf(childDefinition, child),
               class: child.class,
               id: child.id,
               style: toStyle(child.style),
@@ -215,7 +254,7 @@ export default defineComponent({
       return h(
         renderer,
         {
-          ...withDefaults(definition, node.props),
+          ...propsOf(definition, node),
           class: node.class,
           id: node.id,
           style: toStyle(node.style),
@@ -230,9 +269,13 @@ export default defineComponent({
     function render(nodes: CompositionNode[]): VNodeChild[] {
       return nodes.map((node) => {
         if (node.kind === 'text') return node.text
+        if (node.kind === 'reference') return texts.value.get(node.key)
         if (node.kind === 'child') return renderChild(node)
         if (node.kind === 'element') {
           const attrs: Record<string, unknown> = { ...node.attrs }
+          for (const [name, key] of Object.entries(node.texts ?? {})) {
+            attrs[name] = texts.value.get(key)
+          }
           // While editing, every panel can be reached: all of them open, and
           // none closes another (an exclusive group shares a name).
           if (isEditing && node.tag === 'details') {
@@ -240,15 +283,18 @@ export default defineComponent({
             delete attrs.name
           }
           const children = render(node.children)
-          return h(
-            node.tag,
-            {
-              ...attrs,
-              class: node.class,
-              id: node.id,
-              style: toStyle(node.style),
-            },
-            children.length ? children : undefined,
+          return markText(
+            h(
+              node.tag,
+              {
+                ...attrs,
+                class: node.class,
+                id: node.id,
+                style: toStyle(node.style),
+              },
+              children.length ? children : undefined,
+            ),
+            node.children,
           )
         }
         return renderComponent(node)

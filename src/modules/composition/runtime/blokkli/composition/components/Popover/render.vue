@@ -8,7 +8,7 @@
       v-bind="triggerAttrs"
       @click="onTriggerClick"
     >
-      <slot name="trigger">{{ label }}</slot>
+      <slot name="trigger"><TextSpan :text="label" /></slot>
     </button>
     <span
       :id="popoverId"
@@ -36,6 +36,8 @@ import { INJECT_IS_EDITING } from '#blokkli/helpers/injections'
 import { KEEPS_SELECTION_ATTRIBUTE } from '#blokkli/helpers/directiveEntity'
 import { editingPopoverStyle } from '../../../../mechanics/overlay'
 import { onSelection } from '../../../../mechanics/reveal'
+import type { CompositionText } from '../../../../types'
+import TextSpan from '../../../../components/TextSpan'
 
 // A popover: the native `popover` attribute, opened by its trigger
 // (`popovertarget`), so it works before hydration. Light dismiss, Esc, one
@@ -45,7 +47,7 @@ import { onSelection } from '../../../../mechanics/reveal'
 // trigger as well, out of the flow but not in the top layer. The trigger
 // toggles it, and it follows the selection.
 
-defineProps<{ label?: string }>()
+defineProps<{ label?: CompositionText }>()
 
 const isEditing = inject(INJECT_IS_EDITING, false)
 const popover = useTemplateRef('popover')

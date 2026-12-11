@@ -70,6 +70,7 @@ export default defineEventHandler(
       ),
       source: result.source,
       children: result.children,
+      texts: result.texts,
       lines: result.lines,
       warnings: result.warnings,
     }

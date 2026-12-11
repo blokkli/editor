@@ -78,10 +78,16 @@ export type CompositionTokens = {
 
 /**
  * A prop of a component, as the compiler checks it. Props take literal values
- * only.
+ * only, and a text prop also a text of the paragraph (`:label="texts.year"`).
  */
 export type CompositionComponentProp =
   | { type: 'string'; required?: boolean; default?: string }
+  /**
+   * Words the visitor reads or hears (a trigger's label, an accessible
+   * name): a literal, or a text of the paragraph, which editors edit and
+   * translators translate. Its render component gets a `CompositionText`.
+   */
+  | { type: 'text'; required?: boolean; default?: string }
   | {
       type: 'number'
       min?: number
@@ -181,13 +187,20 @@ export type CompositionComponent = CompositionComponentDefinition & {
 export type CompositionPropValue = string | number | boolean
 
 /**
+ * A text prop's value, as its render component gets it: the words, and for a
+ * text of the paragraph its field name (`field_texts:label`), for
+ * `v-blokkli-editable` on the element that shows it. A literal has no name.
+ */
+export type CompositionText = { name?: string; value: string }
+
+/**
  * A component that its parent renders (a `<Tab>` of `<Tabs>`): what the parent's
  * render component gets in its `items` prop, one per child.
  */
 export type CompositionComponentItem = {
   tag: string
-  /** Its props, with the definition's defaults. */
-  props: Record<string, CompositionPropValue>
+  /** Its props, with the definition's defaults; a text prop as a `CompositionText`. */
+  props: Record<string, CompositionPropValue | CompositionText>
   class?: string
   id?: string
   style?: Record<string, string>
@@ -196,6 +209,18 @@ export type CompositionComponentItem = {
    * `<ItemSlot :render="item.slots.trigger" />`.
    */
   slots: Partial<Record<string, () => VNodeChild[]>>
+}
+
+/**
+ * A text prop's value as an item's props hold it (`item.props.label`): the
+ * text, or undefined for anything else.
+ */
+export function asText(value: unknown): CompositionText | undefined {
+  return value &&
+    typeof value === 'object' &&
+    typeof (value as CompositionText).value === 'string'
+    ? (value as CompositionText)
+    : undefined
 }
 
 export function defineCompositionComponent(

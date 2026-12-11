@@ -4,6 +4,7 @@ import type {
   CompositionChildValues,
   CompositionMessage,
   CompositionNode,
+  CompositionTextRole,
 } from '../../shared/format'
 import { readConstants } from './constants'
 import { scopedClass } from '../../shared/css'
@@ -31,6 +32,8 @@ export type CompileResult =
       source: string
       /** The placed paragraphs' values, which the tools set on them. */
       children: CompositionChildValues[]
+      /** The texts the source refers to (`texts.title`), by key. */
+      texts: Record<string, CompositionTextRole>
       /** Each node's line, in the order of `nodesInOrder`. */
       lines: number[]
       warnings: CompositionMessage[]
@@ -66,7 +69,13 @@ function renameStyles(
   scope: string,
 ) {
   for (const node of nodes) {
-    if (node.kind === 'text' || node.kind === 'child') continue
+    if (
+      node.kind === 'text' ||
+      node.kind === 'reference' ||
+      node.kind === 'child'
+    ) {
+      continue
+    }
     if (node.style) {
       node.style = node.style.map(([prop, value]) => [
         prop,
@@ -152,7 +161,7 @@ export function compileComposition(
   }
 
   const constants = readConstants(parsed.scripts, messages)
-  const { tree, children, removals, lines } = buildTree(
+  const { tree, children, texts, removals, lines } = buildTree(
     parsed.markup,
     parsed.source,
     constants,
@@ -209,6 +218,7 @@ export function compileComposition(
     },
     source,
     children,
+    texts,
     lines: nodesInOrder(tree).map((node) => lines.get(node) ?? 0),
     warnings: messages.warnings,
   }

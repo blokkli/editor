@@ -4,7 +4,7 @@ import { defineCompositionComponent } from '../../../../types'
 // closes a <p> before it.
 export default defineCompositionComponent('Dialog', {
   props: {
-    label: { type: 'string' },
+    label: { type: 'text' },
     // The close button and the backdrop are the agent's, not the site's.
     unstyled: { type: 'boolean' },
   },

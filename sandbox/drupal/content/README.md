@@ -134,9 +134,14 @@ paragraphs that the source places, with their fields:
   beside its value, for the editor. Warnings fail it too; a source no paragraph
   uses is an error. So the frontend must run, with the composition keys
   (`.ddev/compile-compositions.sh`).
-- **Texts are in the source,** the same in every language: the page with the
-  compositions (`nodes/jubilee.yml`) is German only (`source: de` and German
-  values), and so is its menu link.
+- **The texts the source refers to** (`{{ texts.title }}`,
+  `:label="texts.year"`) are in `field_texts`, a map by key, each text a
+  language map: `title: { en: …, de: … }`. A `null` leaves a text out of its
+  language, which then shows the source's. A key the source doesn't refer to,
+  or one it refers to without a text in the source language, is an error.
+- **Literal text in the source** is the same in every language: the page with
+  the compositions (`nodes/jubilee.yml`) is German only (`source: de` and
+  German values), and so is its menu link.
 - **A countdown's moment must be in the future** (its `future` check): the
   jubilee's on 27 August 2027 fails the bake once it has passed. Move it then.
 

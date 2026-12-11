@@ -1,7 +1,7 @@
 import { NodeTypes } from '@vue/compiler-dom'
 import type { ElementNode } from '@vue/compiler-dom'
 import { parse as parseScript, parseExpression } from '@babel/parser'
-import type { Node as JsNode } from '@babel/types'
+import type { Expression, Node as JsNode } from '@babel/types'
 import type { Messages, SourcePosition } from './types'
 
 /** A JavaScript literal the source may not have, with where it is. */
@@ -173,6 +173,13 @@ export function readConstants(
           )
           continue
         }
+        if (declaration.id.name === TEXTS) {
+          messages.error(
+            `<script setup>: "${TEXTS}" is taken by the paragraph's texts ({{ ${TEXTS}.title }}): name the constant otherwise.`,
+            positionIn(start, declaration.loc?.start),
+          )
+          continue
+        }
         try {
           constants.set(
             declaration.id.name,
@@ -189,6 +196,57 @@ export function readConstants(
     }
   }
   return constants
+}
+
+/** The name a source refers to the paragraph's texts by: `texts.title`. */
+export const TEXTS = 'texts'
+
+/** The object an expression's member chain starts at: `texts` of `texts.a.b`. */
+function chainRoot(node: Expression): Expression {
+  let current = node
+  while (
+    current.type === 'MemberExpression' ||
+    current.type === 'OptionalMemberExpression'
+  ) {
+    current = current.object as Expression
+  }
+  return current
+}
+
+/**
+ * A binding (`:label="…"`, `{{ … }}`) that refers to a text of the paragraph:
+ * exactly `texts.<key>`, read from the syntax, so no constant can stand in for
+ * a text. The key, unchecked; null for any other binding, and `false` after
+ * an error (`texts['title']`, `texts.a.b`).
+ */
+export function readTextReference(
+  code: string,
+  start: SourcePosition,
+  label: string,
+  messages: Messages,
+): string | null | false {
+  let expression: Expression
+  try {
+    expression = parseExpression(code)
+  } catch {
+    // resolveBinding reports it.
+    return null
+  }
+  const root = chainRoot(expression)
+  if (root.type !== 'Identifier' || root.name !== TEXTS) return null
+  if (
+    expression.type === 'MemberExpression' &&
+    !expression.computed &&
+    expression.object === root &&
+    expression.property.type === 'Identifier'
+  ) {
+    return expression.property.name
+  }
+  messages.error(
+    `${label}: a text of the paragraph is written ${TEXTS}.<key> (${TEXTS}.title), nothing else.`,
+    start,
+  )
+  return false
 }
 
 /**

@@ -6,7 +6,7 @@ import { defineCompositionComponent } from '#blokkli/composition/types'
 export default defineCompositionComponent('Flip', {
   props: {
     // The button's text.
-    label: { type: 'string' },
+    label: { type: 'text' },
   },
   slots: {
     front: { content: 'flow' },

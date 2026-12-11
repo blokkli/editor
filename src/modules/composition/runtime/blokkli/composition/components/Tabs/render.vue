@@ -17,7 +17,7 @@
         @keydown="onKeydown($event, index)"
       >
         <ItemSlot v-if="item.slots.trigger" :render="item.slots.trigger" />
-        <template v-else>{{ item.props.label }}</template>
+        <TextSpan v-else :text="asText(item.props.label)" />
       </button>
     </div>
     <div
@@ -39,8 +39,10 @@
 
 <script setup lang="ts">
 import { useId, useTemplateRef } from '#imports'
+import { asText } from '../../../../types'
 import type { CompositionComponentItem } from '../../../../types'
 import ItemSlot from '../../../../components/ItemSlot'
+import TextSpan from '../../../../components/TextSpan'
 import { useOneAtATime } from '../../../../mechanics/useOneAtATime'
 
 // The WAI-ARIA tabs pattern, with automatic activation: an arrow key moves the

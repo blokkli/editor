@@ -506,7 +506,7 @@ final class Seeder {
         $this->error("$path: only paragraphs have a composition");
       }
       else {
-        $options = $this->composition($bundle, $data['composition'], $options, $paragraphs, $path, $behaviorSettings);
+        $options = $this->composition($bundle, $data['composition'], $options, $paragraphs, $this->textsOf($definitions, $values), $path, $behaviorSettings);
       }
     }
 
@@ -579,6 +579,22 @@ final class Seeder {
    * Converts a field's value from the files into field items.
    */
   private function convert(FieldDefinitionInterface $definition, mixed $value, string $at): array {
+    // Texts by key are a map, `{ title: …, lead: … }`; a null leaves a key
+    // out of its language, which then shows the source's.
+    if ($definition->getType() === 'paragraphs_blokkli_texts') {
+      if (!is_array($value) || ($value && array_is_list($value))) {
+        $this->error("$at: expected the texts as a map by key");
+        return [];
+      }
+      $converted = [];
+      foreach ($value as $key => $text) {
+        if ($text !== NULL) {
+          $converted[] = ['key' => (string) $key, 'value' => $text];
+        }
+      }
+      return $converted;
+    }
+
     $items = is_array($value) && array_is_list($value) ? $value : [$value];
     $converted = [];
     foreach ($items as $delta => $item) {
@@ -738,6 +754,26 @@ final class Seeder {
   }
 
   /**
+   * The texts by key of an entity's field of texts, by language.
+   *
+   * @param \Drupal\Core\Field\FieldDefinitionInterface[] $definitions
+   *   The entity's field definitions.
+   * @param array $values
+   *   The entity's converted values, by language.
+   *
+   * @return array<string, array<string, mixed>>
+   *   The texts by key, by language: none without a field of texts.
+   */
+  private function textsOf(array $definitions, array $values): array {
+    foreach ($definitions as $name => $definition) {
+      if ($definition->getType() === 'paragraphs_blokkli_texts') {
+        return array_map(fn (array $fields) => array_column($fields[$name] ?? [], 'value', 'key'), $values);
+      }
+    }
+    return [];
+  }
+
+  /**
    * Gives a composition its signed value and its source, and checks them.
    *
    * Both come from the bake's compiled sources: the value as the option's
@@ -745,7 +781,8 @@ final class Seeder {
    * which pages don't load). The source only places the paragraphs, by key;
    * their fields are in the files. Each tag the source places needs one of the
    * composition's paragraphs, with its key in the option bkCompositionKey and
-   * the tag's paragraph type.
+   * the tag's paragraph type. The texts it refers to are in the files, in
+   * `field_texts`: each in the source language, and no other.
    *
    * @param string $bundle
    *   The paragraph type.
@@ -755,15 +792,18 @@ final class Seeder {
    *   The paragraph's options, converted.
    * @param array $paragraphs
    *   The paragraph's own paragraphs by field, as items.
+   * @param array $texts
+   *   The paragraph's texts by key, by language; the source language first.
    * @param string $path
    *   Where it is, for messages.
    * @param array $behaviorSettings
-   *   The paragraph's other behavior settings, by plugin ID: gets the source.
+   *   The paragraph's other behavior settings, by plugin ID: gets the source
+   *   and the keys of its texts.
    *
    * @return array
    *   The options, with the signed value.
    */
-  private function composition(string $bundle, mixed $name, array $options, array $paragraphs, string $path, array &$behaviorSettings): array {
+  private function composition(string $bundle, mixed $name, array $options, array $paragraphs, array $texts, string $path, array &$behaviorSettings): array {
     $at = $this->at($path, 'composition');
     if (!is_string($name) || $name === '') {
       $this->error("$at: expected the name of a source in compositions/");
@@ -774,7 +814,7 @@ final class Seeder {
       return $options;
     }
     $entry = $this->compositions[$name] ?? NULL;
-    if (!is_array($entry) || !is_string($entry['value'] ?? NULL) || !is_string($entry['source'] ?? NULL) || !is_array($entry['children'] ?? NULL)) {
+    if (!is_array($entry) || !is_string($entry['value'] ?? NULL) || !is_string($entry['source'] ?? NULL) || !is_array($entry['children'] ?? NULL) || !is_array($entry['texts'] ?? NULL)) {
       $this->error("$at: there's no compiled source '$name' (compositions/$name.composition)");
       return $options;
     }
@@ -796,7 +836,24 @@ final class Seeder {
     }
     // The strings the editor stores, as they are.
     $options[$option] = $entry['value'];
-    $behaviorSettings[CompositionSource::PLUGIN_ID] = [CompositionSource::KEY => $entry['source']];
+    $behaviorSettings[CompositionSource::PLUGIN_ID] = [
+      CompositionSource::KEY => $entry['source'],
+      CompositionSource::TEXTS_KEY => $entry['texts'],
+    ];
+
+    $sourceTexts = reset($texts) ?: [];
+    foreach (array_keys($entry['texts']) as $key) {
+      if (!isset($sourceTexts[$key]) || $sourceTexts[$key] === '') {
+        $this->error("$path: compositions/$name.composition refers to texts.$key: give it a text in field_texts, in the source language");
+      }
+    }
+    foreach ($texts as $langcode => $languageTexts) {
+      foreach (array_keys($languageTexts) as $key) {
+        if (!isset($entry['texts'][$key])) {
+          $this->error($this->at($path, 'field_texts') . ".$key: compositions/$name.composition has no texts.$key ($langcode)");
+        }
+      }
+    }
 
     $placed = [];
     foreach ($paragraphs as $items) {

@@ -26,15 +26,21 @@ import type {
   CompositionElementNode,
   CompositionImageStyle,
   CompositionNode,
+  CompositionReferenceNode,
   CompositionStyle,
+  CompositionTextRole,
 } from '../../shared/format'
-import { nodesInOrder } from '../../shared/format'
+import {
+  TEXT_ATTRIBUTES,
+  TEXT_KEY_PATTERN,
+  nodesInOrder,
+} from '../../shared/format'
 import { isPast, looksLikeDateTime, parseDateTime } from '../../shared/datetime'
 import type {
   CompositionComponentDefinition,
   CompositionComponentProp,
 } from '../../types'
-import { resolveBinding } from './constants'
+import { TEXTS, readTextReference, resolveBinding } from './constants'
 import type { Constants } from './constants'
 import { parseStyleAttribute } from './css'
 import { isDirective, isElement } from './parse'
@@ -54,6 +60,8 @@ type Scope = {
 type Attr = {
   name: string
   value: unknown
+  /** Bound to a text of the paragraph (`:title="texts.note"`): its key. */
+  reference?: string
   bound: boolean
   /** Written without a value (`<Slides loop>`). */
   bare: boolean
@@ -64,6 +72,8 @@ type Attr = {
 export type TreeResult = {
   tree: CompositionNode[]
   children: CompositionChildValues[]
+  /** The texts the tree refers to, by key. */
+  texts: Record<string, CompositionTextRole>
   /** What leaves the stored source: the paragraphs' field values and texts. */
   removals: { start: number; end: number }[]
   /** The line each element, paragraph and component starts on. */
@@ -160,6 +170,12 @@ export function buildTree(
   const lines: TreeResult['lines'] = new WeakMap()
   const usedIds = new Set<string>()
   const usedKeys = new Set<string>()
+  const texts = new Map<string, CompositionTextRole>()
+  /** Where each `{{ texts.<key> }}` is, for the errors about its place. */
+  const referencePositions = new WeakMap<
+    CompositionReferenceNode,
+    SourcePosition
+  >()
 
   const paragraphTags = Object.keys(context.paragraphs)
   const componentTags = Object.keys(context.components)
@@ -177,6 +193,73 @@ export function buildTree(
       if (context.components[child.tag]?.inside === container) return true
       if (child.tag === container) return false
       return writesItems(child.children, container)
+    })
+  }
+
+  /**
+   * A text's key, used once: each text has one place, which editors edit.
+   * False after an error.
+   */
+  function useTextKey(key: string, at: SourcePosition): boolean {
+    if (!TEXT_KEY_PATTERN.test(key)) {
+      messages.error(
+        `${TEXTS}.${key}: a key starts with a lowercase letter, and has up to 64 letters, digits and underscores (${TEXTS}.note1930).`,
+        at,
+      )
+      return false
+    }
+    if (texts.has(key)) {
+      messages.error(
+        `${TEXTS}.${key} is used twice: each text has one place. Give the other one a key of its own.`,
+        at,
+      )
+      return false
+    }
+    texts.set(key, 'plain')
+    return true
+  }
+
+  /** `{{ texts.<key> }}`, as `texts.<key>` would be written in its place. */
+  const referenceExample = (node: CompositionReferenceNode) =>
+    `{{ ${TEXTS}.${node.key} }}`
+
+  /**
+   * An element's content with a text of the paragraph: the text alone,
+   * whitespace aside, so editors edit the element. Anything beside it is an
+   * error.
+   */
+  function wholeContent(
+    nodes: CompositionNode[],
+    label: string,
+  ): CompositionNode[] {
+    const references = nodes.filter(
+      (n): n is CompositionReferenceNode => n.kind === 'reference',
+    )
+    const first = references[0]
+    if (!first) return nodes
+    const others = nodes.filter(
+      (n) => n.kind !== 'reference' && (n.kind !== 'text' || n.text.trim()),
+    )
+    if (references.length === 1 && !others.length) return [first]
+    messages.error(
+      `${label}: ${referenceExample(first)} is the whole content of its element, which editors then edit: put what's beside it in elements of its own (<span>{{ ${TEXTS}.${first.key} }}</span>).`,
+      referencePositions.get(first),
+    )
+    return others
+  }
+
+  /** Texts of the paragraph directly in a slot or at the top level: refused. */
+  function refuseDirect(
+    nodes: CompositionNode[],
+    where: string,
+  ): CompositionNode[] {
+    return nodes.filter((node) => {
+      if (node.kind !== 'reference') return true
+      messages.error(
+        `${referenceExample(node)} ${where}: a text goes inside an element of its own (<p>${referenceExample(node)}</p>), which editors then edit.`,
+        referencePositions.get(node),
+      )
+      return false
     })
   }
 
@@ -238,6 +321,25 @@ export function buildTree(
       }
       const exp = prop.exp
       const code = exp && 'content' in exp ? exp.content : ''
+      const reference = readTextReference(
+        code,
+        exp?.loc.start ?? prop.loc.start,
+        `<${el.tag}> ${prop.rawName}`,
+        messages,
+      )
+      if (reference === false) continue
+      if (reference !== null) {
+        attrs.push({
+          name: arg.content,
+          value: undefined,
+          reference,
+          bound: true,
+          bare: false,
+          at: prop.loc.start,
+          node: prop,
+        })
+        continue
+      }
       const resolved = resolveBinding(
         code,
         exp?.loc.start ?? prop.loc.start,
@@ -282,6 +384,16 @@ export function buildTree(
     label: string,
     allowStyle = true,
   ): boolean {
+    if (
+      attr.reference !== undefined &&
+      (attr.name === 'class' || attr.name === 'id' || attr.name === 'style')
+    ) {
+      messages.error(
+        `${label} ${attr.name}: a text of the paragraph is words, not structure.`,
+        attr.at,
+      )
+      return true
+    }
     if (attr.name === 'class') {
       const value = stringValue(attr, label) ?? ''
       const classes = value.split(/\s+/).filter(Boolean)
@@ -385,6 +497,19 @@ export function buildTree(
         continue
       }
       if (node.type === NodeTypes.INTERPOLATION) {
+        const key = interpolationReference(node)
+        if (key === false) continue
+        if (key !== null) {
+          if (useTextKey(key, node.loc.start)) {
+            const reference: CompositionReferenceNode = {
+              kind: 'reference',
+              key,
+            }
+            referencePositions.set(reference, node.loc.start)
+            result.push(reference)
+          }
+          continue
+        }
         const text = interpolation(node)
         if (text !== null) result.push({ kind: 'text', text })
         continue
@@ -397,6 +522,15 @@ export function buildTree(
       }
     }
     return result
+  }
+
+  /** `{{ texts.<key> }}`: the key; null for another binding, false after an error. */
+  function interpolationReference(
+    node: InterpolationNode,
+  ): string | null | false {
+    const content = node.content
+    const code = 'content' in content ? content.content : ''
+    return readTextReference(code, content.loc.start, '{{ }}', messages)
   }
 
   /** `{{ name }}`: the text of a constant. */
@@ -482,6 +616,17 @@ export function buildTree(
     const attrs: Record<string, string> = {}
     for (const attr of readAttributes(el)) {
       if (readCommon(attr, node, label)) continue
+      if (attr.reference !== undefined) {
+        if (!TEXT_ATTRIBUTES.includes(attr.name)) {
+          messages.error(
+            `${label} ${attr.name}: only ${TEXT_ATTRIBUTES.join(' and ')} take a text of the paragraph; the other attributes are structure.`,
+            attr.at,
+          )
+        } else if (useTextKey(attr.reference, attr.at)) {
+          node.texts = { ...node.texts, [attr.name]: attr.reference }
+        }
+        continue
+      }
       if (tag === 'a' && attr.name === 'target') {
         messages.error(
           '<a> takes no target: it only jumps to an anchor on the page.',
@@ -509,7 +654,7 @@ export function buildTree(
       attrs[attr.name] = value
     }
     if (Object.keys(attrs).length) node.attrs = attrs
-    node.children = convertNodes(el.children, scope)
+    node.children = wholeContent(convertNodes(el.children, scope), label)
     return node
   }
 
@@ -536,6 +681,13 @@ export function buildTree(
     const fields: Record<string, string> = {}
     for (const attr of readAttributes(el)) {
       if (readCommon(attr, node, label, false)) continue
+      if (attr.reference !== undefined) {
+        messages.error(
+          `${label} ${attr.name}: a paragraph's values are its own fields, not texts of the composition.`,
+          attr.at,
+        )
+        continue
+      }
       if (attr.name === 'key') {
         const value = stringValue(attr, label) ?? ''
         if (!ID_PATTERN.test(value)) {
@@ -594,6 +746,17 @@ export function buildTree(
       ) {
         messages.error(
           `${label}: the text between the tags is plain text, no elements.`,
+          content[0]!.loc.start,
+        )
+      } else if (
+        content.some(
+          (c) =>
+            c.type === NodeTypes.INTERPOLATION &&
+            interpolationReference(c) !== null,
+        )
+      ) {
+        messages.error(
+          `${label}: the text between its tags is the paragraph's own field, written there, not a text of the composition.`,
           content[0]!.loc.start,
         )
       } else {
@@ -805,6 +968,7 @@ export function buildTree(
         return undefined
       }
       case 'string':
+      case 'text':
         if (typeof value === 'string') return value
         if (typeof value === 'number') return String(value)
         messages.error(`${where}: a string.`, attr.at)
@@ -879,6 +1043,20 @@ export function buildTree(
         )
         continue
       }
+      if (attr.reference !== undefined) {
+        if (prop.type !== 'text') {
+          const textProps = Object.entries(definition.props)
+            .filter(([, p]) => p.type === 'text')
+            .map(([n]) => n)
+          messages.error(
+            `${label} ${attr.name}: only a text prop takes a text of the paragraph${textProps.length ? ` (${textProps.join(', ')})` : `, and ${label} has none`}.`,
+            attr.at,
+          )
+        } else if (useTextKey(attr.reference, attr.at)) {
+          node.texts = { ...node.texts, [propName]: attr.reference }
+        }
+        continue
+      }
       // An unknown value can be stored where the renderer leaves out no
       // content: a prop with a default, or a component without slots (an
       // icon). Without its required prop, the renderer drops the component,
@@ -951,7 +1129,9 @@ export function buildTree(
     // Exactly one of a prop and the slot that replaces it.
     for (const [slotName, slot] of Object.entries(slots)) {
       if (!slot.replaces) continue
-      const hasProp = node.props[slot.replaces] !== undefined
+      const hasProp =
+        node.props[slot.replaces] !== undefined ||
+        node.texts?.[slot.replaces] !== undefined
       const hasSlot = named.has(slotName)
       if (hasProp && hasSlot) {
         messages.error(
@@ -969,7 +1149,8 @@ export function buildTree(
       if (
         'required' in prop &&
         prop.required &&
-        node.props[propName] === undefined
+        node.props[propName] === undefined &&
+        node.texts?.[propName] === undefined
       ) {
         messages.error(`${label} needs ${propName}.`, el.loc.start)
       }
@@ -989,11 +1170,16 @@ export function buildTree(
           }
         }
       }
-      const converted = convertNodes(nodes, {
-        mode,
-        parent: name,
-        ancestors: [...scope.ancestors, name],
-      })
+      const converted = refuseDirect(
+        convertNodes(nodes, {
+          mode,
+          parent: name,
+          ancestors: [...scope.ancestors, name],
+        }),
+        slotName === 'default'
+          ? `directly between the tags of ${label}`
+          : `directly in <template #${slotName}> of ${label}`,
+      )
       // Between a mechanic's items (the <Tab>s of <Tabs>), only the items:
       // whitespace there is nothing. In a named slot (an icon beside a text)
       // it's a space.
@@ -1037,6 +1223,15 @@ export function buildTree(
     return node
   }
 
-  const tree = convertNodes(markup, { mode: 'flow', ancestors: [] })
-  return { tree, children, removals, lines }
+  const tree = refuseDirect(
+    convertNodes(markup, { mode: 'flow', ancestors: [] }),
+    'at the top level',
+  )
+  return {
+    tree,
+    children,
+    texts: Object.fromEntries(texts),
+    removals,
+    lines,
+  }
 }

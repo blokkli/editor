@@ -6,7 +6,12 @@
     :data-bkc="rendered.scope"
     :style="frameStyle"
   >
-    <CompositionNodes :nodes="rendered.tree" :children="childList" />
+    <CompositionNodes
+      :nodes="rendered.tree"
+      :children="childList"
+      :texts="textMap"
+      :texts-field
+    />
   </div>
 </template>
 
@@ -68,6 +73,16 @@ const props = defineProps<{
   children?: Array<FieldListItem | null | undefined> | null
   /** The field that holds them. */
   fieldName?: string
+  /**
+   * The words of the paragraph's texts (`{{ texts.title }}`), in the page's
+   * language. A text that isn't here renders empty.
+   */
+  texts?: Array<{ key: string; value: string } | null | undefined> | null
+  /**
+   * The paragraph's field of texts (`field_texts`): while editing, each text
+   * is edited as `field_texts:<key>`.
+   */
+  textsField?: string
 }>()
 
 /** The module's own rules, the same on every page. */
@@ -98,6 +113,16 @@ const config = useRuntimeConfig().public.blokkli?.composition as
   | undefined
 const publicKeys = config?.publicKeys ?? []
 const revokedKeys = config?.revokedKeys ?? []
+
+// A map: a key can be any identifier, `constructor` too.
+const textMap = computed(
+  () =>
+    new Map(
+      (props.texts ?? []).flatMap((text) =>
+        text ? [[text.key, text.value] as const] : [],
+      ),
+    ),
+)
 
 const stored = computed(() => {
   if (typeof props.value !== 'string') return asStoredComposition(props.value)

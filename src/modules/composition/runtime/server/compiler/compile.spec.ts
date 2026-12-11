@@ -458,9 +458,9 @@ describe('the stored source', () => {
 
   it('resolves constants and their members', () => {
     const tree = compiled(`<script setup>
-const texts = { title: 'Hello', lead: { short: 'World' } }
+const copy = { title: 'Hello', lead: { short: 'World' } }
 </script>
-<h2 :title="texts.title">{{ texts.lead.short }}</h2>`).tree
+<h2 :title="copy.title">{{ copy.lead.short }}</h2>`).tree
     expect(tree).toEqual([
       {
         kind: 'element',
@@ -469,6 +469,109 @@ const texts = { title: 'Hello', lead: { short: 'World' } }
         children: [{ kind: 'text', text: 'World' }],
       },
     ])
+  })
+})
+
+describe('texts of the paragraph', () => {
+  it('refers to them as nodes and by attribute and prop, and lists their keys', () => {
+    const result = compile(`<h2 :title="texts.hint">
+  {{ texts.title }}
+</h2>
+<Range :label="texts.year" min="1930" max="2025"><p>x</p></Range>
+<Tabs><Tab value="a" :label="texts.tabA"><p>a</p></Tab></Tabs>`)
+    if (!result.success) throw new Error(JSON.stringify(result.errors))
+    expect(result.texts).toEqual({
+      hint: 'plain',
+      title: 'plain',
+      year: 'plain',
+      tabA: 'plain',
+    })
+    const [heading, range, tabs] = result.compiled.tree.filter(
+      (node) => node.kind !== 'text',
+    )
+    expect(heading).toEqual({
+      kind: 'element',
+      tag: 'h2',
+      texts: { title: 'hint' },
+      children: [{ kind: 'reference', key: 'title' }],
+    })
+    expect(range).toMatchObject({
+      props: { min: 1930 },
+      texts: { label: 'year' },
+    })
+    expect(range).not.toHaveProperty('props.label')
+    expect(tabs).toMatchObject({
+      slots: { default: [{ name: 'Tab', texts: { label: 'tabA' } }] },
+    })
+  })
+
+  it('keeps literal text, also in text props', () => {
+    const result = compile('<Range label="Jahr"><p>Rund 800 Jahre</p></Range>')
+    if (!result.success) throw new Error(JSON.stringify(result.errors))
+    expect(result.texts).toEqual({})
+    expect(result.compiled.tree[0]).toMatchObject({ props: { label: 'Jahr' } })
+  })
+
+  it('takes a text as a required prop and as the prop a slot replaces', () => {
+    expect(errorsOf('<Range :label="texts.year"><p>x</p></Range>')).toEqual([])
+    expect(errorsOf('<Dialog :label="texts.open"><p>x</p></Dialog>')).toEqual(
+      [],
+    )
+    expect(
+      errorsOf(
+        '<Dialog :label="texts.open"><template #trigger>Open</template><p>x</p></Dialog>',
+      ).map((e) => e.message),
+    ).toEqual([expect.stringContaining('not both')])
+  })
+
+  it('allows any identifier as a key', () => {
+    expect(errorsOf('<p>{{ texts.constructor }}</p>')).toEqual([])
+  })
+
+  // Each source is refused with a message that contains the text, on the line.
+  it.each([
+    ['<p>Rund {{ texts.people }} Einwohner</p>', 'whole content', 1],
+    ['<p>{{ texts.a }}{{ texts.b }}</p>', 'whole content', 1],
+    ['<p>{{ texts.a }}<b>x</b></p>', 'whole content', 1],
+    ['{{ texts.title }}', 'at the top level', 1],
+    ['<Dialog label="x">{{ texts.body }}</Dialog>', 'directly between', 1],
+    [
+      '<Dialog><template #trigger>{{ texts.open }}</template><p>x</p></Dialog>',
+      'directly in <template #trigger>',
+      1,
+    ],
+    [
+      '<ParagraphLink key="l" link="x">{{ texts.label }}</ParagraphLink>',
+      "the paragraph's own field",
+      1,
+    ],
+    [
+      '<ParagraphImage key="a" :alt="texts.alt" />',
+      "a paragraph's values are its own fields",
+      1,
+    ],
+    ['<div :id="texts.c" />', 'words, not structure', 1],
+    ['<a href="#x" :href="texts.target">x</a>', 'only title and aria-label', 1],
+    [
+      '<Tabs :default="texts.a"><Tab value="a" label="A"><p>a</p></Tab></Tabs>',
+      'only a text prop',
+      1,
+    ],
+    ["<p>{{ texts['title'] }}</p>", 'texts.<key>', 1],
+    ['<p>{{ texts.lead.short }}</p>', 'texts.<key>', 1],
+    ['<p>{{ texts }}</p>', 'texts.<key>', 1],
+    ['<p>{{ texts.Title }}</p>', 'a key starts with a lowercase letter', 1],
+    ['<p>{{ texts.a }}</p>\n<h2>{{ texts.a }}</h2>', 'used twice', 2],
+    ['<p :title="texts.a">{{ texts.a }}</p>', 'used twice', 1],
+    [
+      "<script setup>\nconst texts = { a: 'b' }\n</script>",
+      'taken by the paragraph',
+      2,
+    ],
+  ])('refuses %s', (source, message, line) => {
+    const errors = errorsOf(source.replace(/\\n/g, '\n'))
+    expect(errors.map((e) => e.message).join('\n')).toContain(message)
+    expect(errors.find((e) => e.message.includes(message))?.line).toBe(line)
   })
 })
 

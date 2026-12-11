@@ -12,7 +12,7 @@
       :max
       :step="scale.step"
       :value.attr="state.value"
-      :aria-label="label"
+      :aria-label="label.value"
       @input="sync"
     />
   </div>
@@ -27,13 +27,14 @@ import {
   visualValue,
 } from '../../../../mechanics/range'
 import { onReveal } from '../../../../mechanics/reveal'
+import type { CompositionText } from '../../../../types'
 
 // A native slider: its value, from min to max, as --value from 0 to 1 on the
 // root, for the content. While editing it shows its start, and the value of a
 // block selected elsewhere: the canvas takes the pointer.
 
 const props = defineProps<{
-  label: string
+  label: CompositionText
   min: number
   max: number
   step: number

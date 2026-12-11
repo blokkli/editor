@@ -12,12 +12,15 @@ import { computePlacement } from './placement'
 import { moduleCss } from './styles'
 import postcss from 'postcss'
 import type { Rule } from 'postcss'
+import { TEXT_KEY_PATTERN as SHARED_TEXT_KEY_PATTERN } from './format'
 import type {
   CompiledComposition,
   CompositionComponentNode,
   CompositionNode,
   StoredComposition,
 } from './format'
+import { TEXT_KEY_PATTERN } from '../../../../global/helpers/textFieldName'
+import Range from '../blokkli/composition/components/Range/definition'
 import Tabs from '../blokkli/composition/components/Tabs/definition'
 import Tab from '../blokkli/composition/components/Tab/definition'
 import CountTo from '../blokkli/composition/components/CountTo/definition'
@@ -27,8 +30,18 @@ import Dialog from '../blokkli/composition/components/Dialog/definition'
 import Countdown from '../blokkli/composition/components/Countdown/definition'
 import { DEFAULT_CONTROL_STYLES, controlCss } from './controls'
 import { countInside } from './inside'
+import { collectTexts } from './texts'
 
-const components = { Tabs, Tab, CountTo, Steps, Step, Dialog, Countdown }
+const components = {
+  Tabs,
+  Tab,
+  CountTo,
+  Steps,
+  Step,
+  Dialog,
+  Countdown,
+  Range,
+}
 
 const compilerContext: CompilerContext = {
   paragraphs: {
@@ -138,6 +151,14 @@ describe('readCompiled', () => {
     expect(readCompiled(JSON.stringify({ version: 1 }))).toBeNull()
   })
 
+  it('reads version 1, which has no texts of the paragraph', () => {
+    const compiled = compile('<p class="a">x</p>')
+    const encoded = encodeComposition(compiled)
+    expect(readCompiled(JSON.stringify({ ...encoded, version: 1 }))).toEqual(
+      compiled,
+    )
+  })
+
   it("refuses a scope the compiler doesn't write, and the old shape", () => {
     const compiled = compile('<p>x</p>')
     const encoded = encodeComposition(compiled)
@@ -206,6 +227,59 @@ describe('checkTree', () => {
         imageStyle: { ratio: '4/3', width: { md: '50%' } },
       },
     ])
+  })
+
+  it('keeps texts of the paragraph only by a valid key, where they may be', () => {
+    const tree = checkTree(
+      [
+        { kind: 'reference', key: 'title' },
+        { kind: 'reference', key: 'Title' },
+        { kind: 'reference', key: { toString: () => 'x' } },
+        {
+          kind: 'element',
+          tag: 'p',
+          attrs: { title: 'literal' },
+          texts: { title: 'hint', 'aria-label': 'name', href: 'target' },
+          children: [{ kind: 'reference', key: 'lead' }],
+        },
+        {
+          kind: 'component',
+          name: 'Tabs',
+          props: {},
+          texts: { default: 'a' },
+          slots: {},
+        },
+      ],
+      checkContext,
+    )
+    expect(tree).toEqual([
+      { kind: 'reference', key: 'title' },
+      {
+        kind: 'element',
+        tag: 'p',
+        texts: { title: 'hint', 'aria-label': 'name' },
+        children: [{ kind: 'reference', key: 'lead' }],
+      },
+      { kind: 'component', name: 'Tabs', props: {}, slots: {} },
+    ])
+  })
+
+  it('counts a text of the paragraph as a required prop', () => {
+    const range = {
+      kind: 'component',
+      name: 'Range',
+      props: {},
+      texts: { label: 'year' },
+      slots: {},
+    }
+    expect(checkTree([range], checkContext)).toEqual([range])
+    expect(
+      checkTree([{ ...range, texts: { label: 'Year' } }], checkContext),
+    ).toEqual([])
+  })
+
+  it('uses the key pattern of the editor and Drupal', () => {
+    expect(SHARED_TEXT_KEY_PATTERN.source).toBe(TEXT_KEY_PATTERN.source)
   })
 
   it("drops a component whose required prop doesn't pass", () => {
@@ -463,6 +537,35 @@ describe('the compact form', () => {
           },
         ],
       ],
+    ])
+  })
+})
+
+describe('the compact form of texts of the paragraph', () => {
+  it('writes them as references, as nodes and as values, and reads them back', () => {
+    const compiled = compile(
+      '<h2 :title="texts.hint">{{ texts.title }}</h2><Range :label="texts.year"><p>x</p></Range>',
+    )
+    const encoded = encodeComposition(compiled)
+    expect(encoded.tree).toEqual([
+      ['h2', { title: ['$', 'hint'] }, ['$', 'title']],
+      ['@Range', { label: ['$', 'year'] }, { default: [['p', 'x']] }],
+    ])
+    expect(readCompiled(JSON.stringify(encoded))).toEqual(compiled)
+  })
+})
+
+describe('collectTexts', () => {
+  it('lists the texts in document order, a required prop required', () => {
+    const { tree } = compile(
+      '<h2 :title="texts.hint">{{ texts.title }}</h2><Range :label="texts.year"><p>{{ texts.note }}</p></Range><Tabs><Tab value="a" :label="texts.tab"><p>x</p></Tab></Tabs>',
+    )
+    expect(collectTexts(tree, components)).toEqual([
+      { key: 'hint', required: false },
+      { key: 'title', required: false },
+      { key: 'year', required: true },
+      { key: 'note', required: false },
+      { key: 'tab', required: false },
     ])
   })
 })

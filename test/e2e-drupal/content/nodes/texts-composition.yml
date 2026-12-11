@@ -1,0 +1,17 @@
+# A composition whose words are texts of the paragraph, at
+# /en/texts-composition and /de/texte-komposition
+# (features/composition/texts). Its source is compositions/texts.composition.
+# The German translation has no text for `note`: the page shows the English
+# one there.
+key: texts-composition
+type: editorial
+title: { en: Texts composition, de: Texte-Komposition }
+field_paragraphs:
+  - type: composition
+    key: texts-composition
+    composition: texts
+    field_texts:
+      title: { en: Words by key, de: Wörter nach Schlüssel }
+      hint: { en: A hint, de: Ein Hinweis }
+      note: { en: Only in English, de: null }
+      firstTab: { en: First, de: Erste }

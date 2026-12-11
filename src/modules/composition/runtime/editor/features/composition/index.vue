@@ -7,19 +7,32 @@
 </template>
 
 <script lang="ts" setup>
-import { defineBlokkliFeature, onMounted, ref, useBlokkli } from '#imports'
+import {
+  defineBlokkliFeature,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useBlokkli,
+} from '#imports'
 import { Banner, BannerInner } from '#blokkli/editor/components'
 import { escapeHtml } from '#blokkli/editor/helpers/string'
+import { compositionTextsResolver } from '../../texts'
 
 defineBlokkliFeature({
   id: 'composition',
   label: 'Compositions',
   icon: 'bk_mdi_dashboard',
   description:
-    'Checks at the start whether compositions can be shown: WebCrypto to verify their signatures, and style attributes under the Content-Security-Policy.',
+    'Tells the editor which texts each composition has, and checks at the start whether compositions can be shown: WebCrypto to verify their signatures, and style attributes under the Content-Security-Policy.',
 })
 
-const { $t } = useBlokkli()
+const app = useBlokkli()
+const { $t, types } = app
+
+// Each composition's texts, edited as `<field>:<key>`.
+const resolver = compositionTextsResolver(app)
+types.addBlockTextsResolver(resolver)
+onBeforeUnmount(() => types.removeBlockTextsResolver(resolver))
 
 /** What keeps compositions from being shown as they should, escaped. */
 const problem = ref<string | null>(null)

@@ -1,6 +1,11 @@
 <template>
   <div ref="root" :style="{ '--index': current, '--count': items.length }">
-    <div ref="list" data-part="list" role="radiogroup" :aria-label="label">
+    <div
+      ref="list"
+      data-part="list"
+      role="radiogroup"
+      :aria-label="label.value"
+    >
       <button
         v-for="(item, index) in items"
         :key="index"
@@ -16,7 +21,7 @@
         @keydown="onKeydown($event, index)"
       >
         <ItemSlot v-if="item.slots.trigger" :render="item.slots.trigger" />
-        <template v-else>{{ item.props.label }}</template>
+        <TextSpan v-else :text="asText(item.props.label)" />
       </button>
     </div>
     <div
@@ -35,8 +40,13 @@
 
 <script setup lang="ts">
 import { useId, useTemplateRef } from '#imports'
-import type { CompositionComponentItem } from '../../../../types'
+import { asText } from '../../../../types'
+import type {
+  CompositionComponentItem,
+  CompositionText,
+} from '../../../../types'
 import ItemSlot from '../../../../components/ItemSlot'
+import TextSpan from '../../../../components/TextSpan'
 import { useOneAtATime } from '../../../../mechanics/useOneAtATime'
 
 // The WAI-ARIA radio group pattern: the arrows, in both directions, move the
@@ -45,7 +55,7 @@ import { useOneAtATime } from '../../../../mechanics/useOneAtATime'
 const props = withDefaults(
   defineProps<{
     default?: string
-    label: string
+    label: CompositionText
     items?: CompositionComponentItem[]
   }>(),
   { items: () => [] },

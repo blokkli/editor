@@ -10,6 +10,7 @@ import type {
   CompositionChildNode,
   CompositionChildValues,
   CompositionMessage,
+  CompositionTextRole,
 } from '../shared/format'
 import { buildChildren } from './children'
 import {
@@ -29,6 +30,8 @@ export type PreparedWrite = {
   /** The source as stored, beside the value. */
   source: string
   children: AddNewBlocksEventBlock[]
+  /** The texts the source refers to, by key. */
+  texts: Record<string, CompositionTextRole>
   warnings: string[]
 }
 
@@ -153,6 +156,7 @@ export async function prepareWrite(
     value: JSON.stringify(response.value),
     source: response.source,
     children: built.children,
+    texts: response.texts,
     warnings: [
       ...response.warnings,
       ...checkDeclarations(compiled, response.lines),

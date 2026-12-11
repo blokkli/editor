@@ -55,7 +55,9 @@
         :data-bkc-control="unstyled || item.slots.trigger ? undefined : 'dot'"
         :data-state="stateOf(index)"
         :aria-current="index === current ? 'true' : undefined"
-        :aria-label="item.slots.trigger ? undefined : String(item.props.label)"
+        :aria-label="
+          item.slots.trigger ? undefined : asText(item.props.label)?.value
+        "
         @click="show(index)"
       >
         <ItemSlot v-if="item.slots.trigger" :render="item.slots.trigger" />
@@ -76,6 +78,7 @@ import {
   useTemplateRef,
 } from '#imports'
 import { INJECT_IS_EDITING } from '#blokkli/helpers/injections'
+import { asText } from '../../../../types'
 import type { CompositionComponentItem } from '../../../../types'
 import ItemSlot from '../../../../components/ItemSlot'
 import ControlIcon from '../../../../mechanics/ControlIcon'

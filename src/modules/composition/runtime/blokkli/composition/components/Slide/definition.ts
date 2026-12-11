@@ -3,7 +3,7 @@ import { defineCompositionComponent } from '../../../../types'
 // Rendered by its <Slides>: a slide in the track, and a dot. The trigger is the
 // dot's content (a thumbnail), `label` its name.
 export default defineCompositionComponent('Slide', {
-  props: { label: { type: 'string' } },
+  props: { label: { type: 'text' } },
   slots: {
     default: { content: 'flow' },
     trigger: { content: 'trigger', replaces: 'label' },

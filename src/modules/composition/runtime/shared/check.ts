@@ -22,6 +22,7 @@ import {
   isSelectorPart,
 } from './css'
 import { parseDateTime } from './datetime'
+import { TEXT_ATTRIBUTES, TEXT_KEY_PATTERN } from './format'
 import type {
   CompositionCssNode,
   CompositionImageStyle,
@@ -63,6 +64,23 @@ function isString(value: unknown): value is string {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
+}
+
+function isTextKey(value: unknown): value is string {
+  return isString(value) && TEXT_KEY_PATTERN.test(value)
+}
+
+/** The texts of attributes or props: those `allowed` takes, by a valid key. */
+function checkTexts(
+  value: unknown,
+  allowed: (name: string) => boolean,
+): Record<string, string> | undefined {
+  if (!isRecord(value)) return undefined
+  const result: Record<string, string> = {}
+  for (const [name, key] of Object.entries(value)) {
+    if (allowed(name) && isTextKey(key)) result[name] = key
+  }
+  return Object.keys(result).length ? result : undefined
 }
 
 function checkClass(value: unknown): string | undefined {
@@ -135,7 +153,7 @@ function checkProps(
     const v = value[name]
     if (v === undefined) continue
     if (
-      (prop.type === 'string' && isString(v)) ||
+      ((prop.type === 'string' || prop.type === 'text') && isString(v)) ||
       (prop.type === 'time' &&
         isString(v) &&
         /^(?:\d+(?:\.\d+)?|\.\d+)(?:ms|s)$/.test(v)) ||
@@ -155,15 +173,22 @@ function checkNode(node: unknown, ctx: CheckContext): CompositionNode | null {
   switch (node.kind) {
     case 'text':
       return isString(node.text) ? { kind: 'text', text: node.text } : null
+    case 'reference':
+      return isTextKey(node.key) ? { kind: 'reference', key: node.key } : null
     case 'element': {
       const tag = node.tag
       if (!isString(tag) || !Object.hasOwn(ALLOWED_ELEMENTS, tag)) return null
       const allowed = new Set([...GLOBAL_ATTRIBUTES, ...ALLOWED_ELEMENTS[tag]!])
+      // A text of the paragraph replaces a literal of the same attribute.
+      const texts = checkTexts(node.texts, (name) =>
+        TEXT_ATTRIBUTES.includes(name),
+      )
       const attrs: Record<string, string> = {}
       if (isRecord(node.attrs)) {
         for (const [name, value] of Object.entries(node.attrs)) {
           if (!allowed.has(name) || !isString(value)) continue
           if (name === 'href' && !FRAGMENT_PATTERN.test(value)) continue
+          if (texts && Object.hasOwn(texts, name)) continue
           attrs[name] = value
         }
       }
@@ -173,6 +198,7 @@ function checkNode(node: unknown, ctx: CheckContext): CompositionNode | null {
         children: checkTree(node.children, ctx),
       }
       if (Object.keys(attrs).length) result.attrs = attrs
+      if (texts) result.texts = texts
       const className = checkClass(node.class)
       if (className) result.class = className
       const id = checkId(node.id, ctx)
@@ -208,12 +234,25 @@ function checkNode(node: unknown, ctx: CheckContext): CompositionNode | null {
         ? ctx.components[node.name]
         : undefined
       if (!definition || !isString(node.name)) return null
-      const props = checkProps(node.props, definition)
+      // A text of the paragraph replaces a literal of the same prop.
+      const texts = checkTexts(
+        node.texts,
+        (name) => definition.props[name]?.type === 'text',
+      )
+      const props = Object.fromEntries(
+        Object.entries(checkProps(node.props, definition)).filter(
+          ([name]) => !texts || !Object.hasOwn(texts, name),
+        ),
+      )
       // A required prop that doesn't pass (an icon the sprite no longer has):
-      // the component renders nothing, rather than without it.
+      // the component renders nothing, rather than without it. A text counts
+      // as given: a missing one renders empty.
       const missing = Object.entries(definition.props).some(
         ([name, prop]) =>
-          'required' in prop && prop.required && props[name] === undefined,
+          'required' in prop &&
+          prop.required &&
+          props[name] === undefined &&
+          !(texts && Object.hasOwn(texts, name)),
       )
       if (missing) return null
       const slots: Record<string, CompositionNode[]> = {}
@@ -233,6 +272,7 @@ function checkNode(node: unknown, ctx: CheckContext): CompositionNode | null {
         props,
         slots,
       }
+      if (texts) result.texts = texts
       const className = checkClass(node.class)
       if (className) result.class = className
       const id = checkId(node.id, ctx)

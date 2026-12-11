@@ -85,14 +85,54 @@ function decodeCommon(attrs: Record<string, unknown>): Common {
   return result
 }
 
+/** A text of the paragraph, as a node or as an attribute's or prop's value. */
+const REFERENCE = '$'
+
+function encodeReferences(
+  texts: Record<string, string> | undefined,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(texts ?? {}).map(([name, key]) => [name, [REFERENCE, key]]),
+  )
+}
+
+function isReference(value: unknown): value is [string, unknown] {
+  return Array.isArray(value) && value[0] === REFERENCE
+}
+
+/**
+ * Attributes or props, split into their values and the texts among them,
+ * whose keys are decoded unchecked.
+ */
+function splitReferences(values: Record<string, unknown>): {
+  values: Record<string, unknown>
+  texts?: Record<string, string>
+} {
+  const result: Record<string, unknown> = {}
+  const texts: Record<string, string> = {}
+  for (const [name, value] of Object.entries(values)) {
+    if (isReference(value)) texts[name] = value[1] as string
+    else result[name] = value
+  }
+  return Object.keys(texts).length
+    ? { values: result, texts }
+    : { values: result }
+}
+
 /** The compiler's nodes, short. */
 export function encodeTree(nodes: CompositionNode[]): EncodedNode[] {
   return nodes.map((node): EncodedNode => {
     switch (node.kind) {
       case 'text':
         return node.text
+      case 'reference':
+        return [REFERENCE, node.key]
       case 'element': {
-        const attrs = { ...node.attrs, ...encodeCommon(node) }
+        const attrs = {
+          ...node.attrs,
+          ...encodeReferences(node.texts),
+          ...encodeCommon(node),
+        }
         const children = encodeTree(node.children)
         return Object.keys(attrs).length
           ? [node.tag, attrs, ...children]
@@ -112,10 +152,11 @@ export function encodeTree(nodes: CompositionNode[]): EncodedNode[] {
             encodeTree(children),
           ]),
         )
+        const props = { ...node.props, ...encodeReferences(node.texts) }
         const attrs = encodeCommon(node)
         return Object.keys(attrs).length
-          ? ['@' + node.name, node.props, slots, attrs]
-          : ['@' + node.name, node.props, slots]
+          ? ['@' + node.name, props, slots, attrs]
+          : ['@' + node.name, props, slots]
       }
     }
   })
@@ -125,6 +166,7 @@ function decodeNode(node: unknown): CompositionNode | null {
   if (typeof node === 'string') return { kind: 'text', text: node }
   if (!Array.isArray(node) || typeof node[0] !== 'string') return null
   const [head, ...rest] = node as [string, ...unknown[]]
+  if (head === REFERENCE) return { kind: 'reference', key: rest[0] as string }
   if (head.startsWith('#')) {
     const attrs = isRecord(rest[1]) ? rest[1] : {}
     const { class: className, id } = decodeCommon(attrs)
@@ -141,13 +183,14 @@ function decodeNode(node: unknown): CompositionNode | null {
   }
   if (head.startsWith('@')) {
     const slots = isRecord(rest[1]) ? rest[1] : {}
+    const { values: props, texts } = splitReferences(
+      isRecord(rest[0]) ? rest[0] : {},
+    )
     return {
       kind: 'component',
       name: head.slice(1),
-      props: (isRecord(rest[0]) ? rest[0] : {}) as Record<
-        string,
-        string | number | boolean
-      >,
+      props: props as Record<string, string | number | boolean>,
+      ...(texts ? { texts } : {}),
       slots: Object.fromEntries(
         Object.entries(slots).map(([name, children]) => [
           name,
@@ -158,13 +201,17 @@ function decodeNode(node: unknown): CompositionNode | null {
     }
   }
   const attrs = isRecord(rest[0]) ? rest[0] : null
-  const others = Object.fromEntries(
-    Object.entries(attrs ?? {}).filter(([name]) => !COMMON.has(name)),
-  ) as Record<string, string>
+  const { values, texts } = splitReferences(
+    Object.fromEntries(
+      Object.entries(attrs ?? {}).filter(([name]) => !COMMON.has(name)),
+    ),
+  )
+  const others = values as Record<string, string>
   return {
     kind: 'element',
     tag: head,
     ...(Object.keys(others).length ? { attrs: others } : {}),
+    ...(texts ? { texts } : {}),
     ...decodeCommon(attrs ?? {}),
     children: decodeTree(attrs ? rest.slice(1) : rest),
   }

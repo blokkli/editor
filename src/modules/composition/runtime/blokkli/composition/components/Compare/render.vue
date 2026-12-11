@@ -19,7 +19,7 @@
       max="100"
       step="1"
       :value.attr="Math.round(state.value)"
-      :aria-label="label"
+      :aria-label="label.value"
       :aria-valuetext="valueText(state.value)"
       @input="onInput"
     />
@@ -44,6 +44,7 @@ import {
 } from '#blokkli/helpers/injections'
 import ControlIcon from '../../../../mechanics/ControlIcon'
 import { onReveal } from '../../../../mechanics/reveal'
+import type { CompositionText } from '../../../../types'
 
 // Before and after. The pointer is handled on the root: iOS doesn't move a
 // range to a tapped point, and the native input's thumb is hidden. The input
@@ -53,7 +54,7 @@ import { onReveal } from '../../../../mechanics/reveal'
 
 const props = withDefaults(
   defineProps<{
-    label: string
+    label: CompositionText
     value?: number
     unstyled?: boolean
   }>(),

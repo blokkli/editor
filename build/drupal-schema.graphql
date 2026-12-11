@@ -3141,6 +3141,13 @@ interface Paragraph implements Entity & EntityRevisionable {
   "The untyped paragraph options."
   paragraphsBlokkliOptions: ParagraphsBlokkliOptions
 
+  """
+  The texts by key of a paragraph with a field of texts, as compositions and
+  fragments have: a translation's missing keys from the source. Null without
+  such a field or without access to it.
+  """
+  paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
+
   "The status of the paragraph."
   isPublished: Boolean
 
@@ -3245,6 +3252,13 @@ type ParagraphAccordion implements Paragraph & Entity & EntityRevisionable & Ent
 
   "The untyped paragraph options."
   paragraphsBlokkliOptions: ParagraphsBlokkliOptions
+
+  """
+  The texts by key of a paragraph with a field of texts, as compositions and
+  fragments have: a translation's missing keys from the source. Null without
+  such a field or without access to it.
+  """
+  paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
 
   "The status of the paragraph."
   isPublished: Boolean
@@ -3363,6 +3377,13 @@ type ParagraphBanner implements Paragraph & Entity & EntityRevisionable & Entity
   "The untyped paragraph options."
   paragraphsBlokkliOptions: ParagraphsBlokkliOptions
 
+  """
+  The texts by key of a paragraph with a field of texts, as compositions and
+  fragments have: a translation's missing keys from the source. Null without
+  such a field or without access to it.
+  """
+  paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
+
   "The status of the paragraph."
   isPublished: Boolean
 
@@ -3473,6 +3494,13 @@ type ParagraphBlokkliFragment implements Paragraph & Entity & EntityRevisionable
 
   "The untyped paragraph options."
   paragraphsBlokkliOptions: ParagraphsBlokkliOptions
+
+  """
+  The texts by key of a paragraph with a field of texts, as compositions and
+  fragments have: a translation's missing keys from the source. Null without
+  such a field or without access to it.
+  """
+  paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
 
   "The status of the paragraph."
   isPublished: Boolean
@@ -3591,6 +3619,13 @@ type ParagraphCallToAction implements Paragraph & Entity & EntityRevisionable & 
   "The untyped paragraph options."
   paragraphsBlokkliOptions: ParagraphsBlokkliOptions
 
+  """
+  The texts by key of a paragraph with a field of texts, as compositions and
+  fragments have: a translation's missing keys from the source. Null without
+  such a field or without access to it.
+  """
+  paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
+
   "The status of the paragraph."
   isPublished: Boolean
 
@@ -3695,6 +3730,13 @@ type ParagraphChart implements Paragraph & Entity & EntityRevisionable {
 
   "The untyped paragraph options."
   paragraphsBlokkliOptions: ParagraphsBlokkliOptions
+
+  """
+  The texts by key of a paragraph with a field of texts, as compositions and
+  fragments have: a translation's missing keys from the source. Null without
+  such a field or without access to it.
+  """
+  paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
 
   "The status of the paragraph."
   isPublished: Boolean
@@ -3801,6 +3843,13 @@ type ParagraphColumns implements Paragraph & Entity & EntityRevisionable {
   "The untyped paragraph options."
   paragraphsBlokkliOptions: ParagraphsBlokkliOptions
 
+  """
+  The texts by key of a paragraph with a field of texts, as compositions and
+  fragments have: a translation's missing keys from the source. Null without
+  such a field or without access to it.
+  """
+  paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
+
   "The status of the paragraph."
   isPublished: Boolean
 
@@ -3899,6 +3948,13 @@ type ParagraphComposition implements Paragraph & Entity & EntityRevisionable & E
 
   "The untyped paragraph options."
   paragraphsBlokkliOptions: ParagraphsBlokkliOptions
+
+  """
+  The texts by key of a paragraph with a field of texts, as compositions and
+  fragments have: a translation's missing keys from the source. Null without
+  such a field or without access to it.
+  """
+  paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
 
   "The status of the paragraph."
   isPublished: Boolean
@@ -4011,6 +4067,13 @@ type ParagraphContact implements Paragraph & Entity & EntityRevisionable {
   "The untyped paragraph options."
   paragraphsBlokkliOptions: ParagraphsBlokkliOptions
 
+  """
+  The texts by key of a paragraph with a field of texts, as compositions and
+  fragments have: a translation's missing keys from the source. Null without
+  such a field or without access to it.
+  """
+  paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
+
   "The status of the paragraph."
   isPublished: Boolean
 
@@ -4115,6 +4178,13 @@ type ParagraphEmbed implements Paragraph & Entity & EntityRevisionable & EntityT
 
   "The untyped paragraph options."
   paragraphsBlokkliOptions: ParagraphsBlokkliOptions
+
+  """
+  The texts by key of a paragraph with a field of texts, as compositions and
+  fragments have: a translation's missing keys from the source. Null without
+  such a field or without access to it.
+  """
+  paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
 
   "The status of the paragraph."
   isPublished: Boolean
@@ -4227,6 +4297,13 @@ type ParagraphFromLibrary implements Paragraph & Entity & EntityRevisionable {
   "The untyped paragraph options."
   paragraphsBlokkliOptions: ParagraphsBlokkliOptions
 
+  """
+  The texts by key of a paragraph with a field of texts, as compositions and
+  fragments have: a translation's missing keys from the source. Null without
+  such a field or without access to it.
+  """
+  paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
+
   "The status of the paragraph."
   isPublished: Boolean
 
@@ -4325,6 +4402,13 @@ type ParagraphGallery implements Paragraph & Entity & EntityRevisionable {
 
   "The untyped paragraph options."
   paragraphsBlokkliOptions: ParagraphsBlokkliOptions
+
+  """
+  The texts by key of a paragraph with a field of texts, as compositions and
+  fragments have: a translation's missing keys from the source. Null without
+  such a field or without access to it.
+  """
+  paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
 
   "The status of the paragraph."
   isPublished: Boolean
@@ -4430,6 +4514,13 @@ type ParagraphImage implements Paragraph & Entity & EntityRevisionable & EntityT
 
   "The untyped paragraph options."
   paragraphsBlokkliOptions: ParagraphsBlokkliOptions
+
+  """
+  The texts by key of a paragraph with a field of texts, as compositions and
+  fragments have: a translation's missing keys from the source. Null without
+  such a field or without access to it.
+  """
+  paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
 
   "The status of the paragraph."
   isPublished: Boolean
@@ -4548,6 +4639,13 @@ type ParagraphLink implements Paragraph & Entity & EntityRevisionable & EntityTr
   "The untyped paragraph options."
   paragraphsBlokkliOptions: ParagraphsBlokkliOptions
 
+  """
+  The texts by key of a paragraph with a field of texts, as compositions and
+  fragments have: a translation's missing keys from the source. Null without
+  such a field or without access to it.
+  """
+  paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
+
   "The status of the paragraph."
   isPublished: Boolean
 
@@ -4659,6 +4757,13 @@ type ParagraphLinkList implements Paragraph & Entity & EntityRevisionable {
   "The untyped paragraph options."
   paragraphsBlokkliOptions: ParagraphsBlokkliOptions
 
+  """
+  The texts by key of a paragraph with a field of texts, as compositions and
+  fragments have: a translation's missing keys from the source. Null without
+  such a field or without access to it.
+  """
+  paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
+
   "The status of the paragraph."
   isPublished: Boolean
 
@@ -4763,6 +4868,13 @@ type ParagraphSection implements Paragraph & Entity & EntityRevisionable & Entit
 
   "The untyped paragraph options."
   paragraphsBlokkliOptions: ParagraphsBlokkliOptions
+
+  """
+  The texts by key of a paragraph with a field of texts, as compositions and
+  fragments have: a translation's missing keys from the source. Null without
+  such a field or without access to it.
+  """
+  paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
 
   "The status of the paragraph."
   isPublished: Boolean
@@ -4880,6 +4992,13 @@ type ParagraphStep implements Paragraph & Entity & EntityRevisionable & EntityTr
 
   "The untyped paragraph options."
   paragraphsBlokkliOptions: ParagraphsBlokkliOptions
+
+  """
+  The texts by key of a paragraph with a field of texts, as compositions and
+  fragments have: a translation's missing keys from the source. Null without
+  such a field or without access to it.
+  """
+  paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
 
   "The status of the paragraph."
   isPublished: Boolean
@@ -5028,6 +5147,13 @@ type ParagraphSteps implements Paragraph & Entity & EntityRevisionable {
   "The untyped paragraph options."
   paragraphsBlokkliOptions: ParagraphsBlokkliOptions
 
+  """
+  The texts by key of a paragraph with a field of texts, as compositions and
+  fragments have: a translation's missing keys from the source. Null without
+  such a field or without access to it.
+  """
+  paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
+
   "The status of the paragraph."
   isPublished: Boolean
 
@@ -5132,6 +5258,13 @@ type ParagraphStory implements Paragraph & Entity & EntityRevisionable & EntityT
 
   "The untyped paragraph options."
   paragraphsBlokkliOptions: ParagraphsBlokkliOptions
+
+  """
+  The texts by key of a paragraph with a field of texts, as compositions and
+  fragments have: a translation's missing keys from the source. Null without
+  such a field or without access to it.
+  """
+  paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
 
   "The status of the paragraph."
   isPublished: Boolean
@@ -5243,6 +5376,13 @@ type ParagraphTable implements Paragraph & Entity & EntityRevisionable & EntityT
 
   "The untyped paragraph options."
   paragraphsBlokkliOptions: ParagraphsBlokkliOptions
+
+  """
+  The texts by key of a paragraph with a field of texts, as compositions and
+  fragments have: a translation's missing keys from the source. Null without
+  such a field or without access to it.
+  """
+  paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
 
   "The status of the paragraph."
   isPublished: Boolean
@@ -5373,6 +5513,13 @@ type ParagraphTeaser implements Paragraph & Entity & EntityRevisionable & Entity
   "The untyped paragraph options."
   paragraphsBlokkliOptions: ParagraphsBlokkliOptions
 
+  """
+  The texts by key of a paragraph with a field of texts, as compositions and
+  fragments have: a translation's missing keys from the source. Null without
+  such a field or without access to it.
+  """
+  paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
+
   "The status of the paragraph."
   isPublished: Boolean
 
@@ -5483,6 +5630,13 @@ type ParagraphTeaserList implements Paragraph & Entity & EntityRevisionable & En
 
   "The untyped paragraph options."
   paragraphsBlokkliOptions: ParagraphsBlokkliOptions
+
+  """
+  The texts by key of a paragraph with a field of texts, as compositions and
+  fragments have: a translation's missing keys from the source. Null without
+  such a field or without access to it.
+  """
+  paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
 
   "The status of the paragraph."
   isPublished: Boolean
@@ -5595,6 +5749,13 @@ type ParagraphText implements Paragraph & Entity & EntityRevisionable & EntityTr
   "The untyped paragraph options."
   paragraphsBlokkliOptions: ParagraphsBlokkliOptions
 
+  """
+  The texts by key of a paragraph with a field of texts, as compositions and
+  fragments have: a translation's missing keys from the source. Null without
+  such a field or without access to it.
+  """
+  paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
+
   "The status of the paragraph."
   isPublished: Boolean
 
@@ -5706,6 +5867,13 @@ type ParagraphTitle implements Paragraph & Entity & EntityRevisionable & EntityT
   "The untyped paragraph options."
   paragraphsBlokkliOptions: ParagraphsBlokkliOptions
 
+  """
+  The texts by key of a paragraph with a field of texts, as compositions and
+  fragments have: a translation's missing keys from the source. Null without
+  such a field or without access to it.
+  """
+  paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
+
   "The status of the paragraph."
   isPublished: Boolean
 
@@ -5816,6 +5984,13 @@ type ParagraphVideo implements Paragraph & Entity & EntityRevisionable {
 
   "The untyped paragraph options."
   paragraphsBlokkliOptions: ParagraphsBlokkliOptions
+
+  """
+  The texts by key of a paragraph with a field of texts, as compositions and
+  fragments have: a translation's missing keys from the source. Null without
+  such a field or without access to it.
+  """
+  paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
 
   "The status of the paragraph."
   isPublished: Boolean
@@ -5939,6 +6114,13 @@ type ParagraphWidget implements Paragraph & Entity & EntityRevisionable & Entity
 
   "The untyped paragraph options."
   paragraphsBlokkliOptions: ParagraphsBlokkliOptions
+
+  """
+  The texts by key of a paragraph with a field of texts, as compositions and
+  fragments have: a translation's missing keys from the source. Null without
+  such a field or without access to it.
+  """
+  paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
 
   "The status of the paragraph."
   isPublished: Boolean
@@ -8002,6 +8184,15 @@ type ParagraphsBlokkliEditableFieldConfig {
 
   ""
   maxLength: Int!
+}
+
+"A text of a paragraph, by key."
+type ParagraphsBlokkliText {
+  ""
+  key: String!
+
+  ""
+  value: String!
 }
 
 "A field that holds texts by key, as compositions and fragments do."

@@ -4,7 +4,7 @@ import { defineCompositionComponent } from '../../../../types'
 export default defineCompositionComponent('Tab', {
   props: {
     value: { type: 'string', required: true },
-    label: { type: 'string' },
+    label: { type: 'text' },
   },
   slots: {
     default: { content: 'flow' },

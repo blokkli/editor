@@ -1,4 +1,8 @@
 fragment paragraphComposition on ParagraphComposition {
+  texts: paragraphsBlokkliTexts {
+    key
+    value
+  }
   paragraphs: fieldParagraphs {
     ...paragraphsFieldItem
     props {

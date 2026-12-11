@@ -57,6 +57,7 @@ afterAll(() => {
 
 const value = { compiled: '{}', signature: 'sig', kid: 'k1' }
 const children = [{ key: 'hero', bundle: 'image', fields: { media: '1' } }]
+const texts = { title: 'plain' }
 
 const compiling: Handler = (body, res) => {
   if (body.source?.includes('<bad')) {
@@ -72,6 +73,7 @@ const compiling: Handler = (body, res) => {
     // The stand-in stores the source as it came.
     source: body.source,
     children,
+    texts,
     lines: [1],
     warnings: body.source?.includes('warn')
       ? [{ message: 'Careful.', line: 1, column: 0 }]
@@ -103,12 +105,14 @@ describe('compileFiles', () => {
           value: JSON.stringify(value),
           source: '<p>Hi</p>',
           children,
+          texts,
           warnings: [],
         },
         info: {
           value: JSON.stringify(value),
           source: '<p>Info</p>',
           children,
+          texts,
           warnings: [],
         },
       },

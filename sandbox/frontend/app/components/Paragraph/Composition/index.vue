@@ -4,7 +4,9 @@
       v-if="hasValue"
       :value="options.document"
       :children="paragraphs"
+      :texts
       field-name="field_paragraphs"
+      texts-field="field_texts"
     />
     <p v-else-if="isEditing" class="bg-surface p-4 text-muted">
       {{
@@ -25,7 +27,9 @@ import { CompositionRenderer } from '#blokkli/composition/components'
 // of blokkli/composition and the paragraphs it places, and its CSS. The block
 // option holds what Nuxt's server compiled and signed; the renderer verifies
 // the signature. The paragraphs it places (images, links) are in
-// field_paragraphs; the markup places each by its key.
+// field_paragraphs; the markup places each by its key. The texts it refers to
+// ({{ texts.title }}) are in field_texts, by key; editors edit them where they
+// are.
 defineProps<ParagraphCompositionFragment>()
 
 const block = defineBlokkli({
@@ -41,6 +45,9 @@ const block = defineBlokkli({
   },
   propsFieldMapping: {
     paragraphs: { type: 'field', name: 'field_paragraphs' },
+    // Each text is a field of its own, `field_texts:<key>`, which the renderer
+    // marks where it shows it.
+    texts: null,
   },
   editor: {
     icon: 'bk_mdi_dashboard',

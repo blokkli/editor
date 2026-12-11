@@ -13,6 +13,7 @@ import type {
   CompositionChildValues,
   CompositionCompileResponse,
   CompositionMessage,
+  CompositionTextRole,
 } from '../runtime/shared/format'
 import { cwdArg, errorCode, loadEnv } from '../../../cli/shared'
 
@@ -29,6 +30,8 @@ export type CompiledFile = {
    */
   source: string
   children: CompositionChildValues[]
+  /** The texts the source refers to, by key: the paragraph's field holds them. */
+  texts: Record<string, CompositionTextRole>
   warnings: CompositionMessage[]
 }
 
@@ -207,6 +210,7 @@ export async function compileFiles(options: {
       value: JSON.stringify(response.value),
       source: response.source,
       children: response.children,
+      texts: response.texts,
       warnings: response.warnings,
     }
   }

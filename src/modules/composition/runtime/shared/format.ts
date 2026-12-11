@@ -2,7 +2,22 @@
 // signed composition. No imports outside this folder.
 
 /** The version the compiler writes. The renderer converts older ones. */
-export const COMPOSITION_FORMAT_VERSION = 1
+export const COMPOSITION_FORMAT_VERSION = 2
+
+/**
+ * A text's key (`texts.title`): the key of the paragraph's field of texts
+ * that holds its words. The same pattern as the editor's and Drupal's.
+ */
+export const TEXT_KEY_PATTERN = /^[a-z]\w{0,63}$/
+
+/**
+ * The attributes that take a text (`:title="texts.note"`): the others are
+ * structure, not words.
+ */
+export const TEXT_ATTRIBUTES = ['title', 'aria-label']
+
+/** What a text is to the structure: plain text, here. */
+export type CompositionTextRole = 'plain'
 
 /** Declarations of a `style` attribute, as property and value pairs. */
 export type CompositionStyle = [property: string, value: string][]
@@ -22,10 +37,19 @@ export type CompositionImageStyle = {
 
 export type CompositionTextNode = { kind: 'text'; text: string }
 
+/**
+ * A text of the paragraph (`{{ texts.title }}`): its words aren't signed, they
+ * come from the paragraph's field of texts, in the page's language. The whole
+ * content of its element, which editors then edit.
+ */
+export type CompositionReferenceNode = { kind: 'reference'; key: string }
+
 export type CompositionElementNode = {
   kind: 'element'
   tag: string
   attrs?: Record<string, string>
+  /** The attributes whose value is a text (`TEXT_ATTRIBUTES`): their keys. */
+  texts?: Record<string, string>
   class?: string
   id?: string
   style?: CompositionStyle
@@ -47,6 +71,8 @@ export type CompositionComponentNode = {
   kind: 'component'
   name: string
   props: Record<string, string | number | boolean>
+  /** The props of type `text` whose value is a text: their keys. */
+  texts?: Record<string, string>
   class?: string
   id?: string
   style?: CompositionStyle
@@ -55,6 +81,7 @@ export type CompositionComponentNode = {
 
 export type CompositionNode =
   | CompositionTextNode
+  | CompositionReferenceNode
   | CompositionElementNode
   | CompositionChildNode
   | CompositionComponentNode
@@ -97,6 +124,8 @@ export type CompiledComposition = {
  * A node as the signed text writes it, short, as every page view loads it:
  *
  * - text: the string;
+ * - a text of the paragraph: `['$', key]`, also as the value of an attribute
+ *   or a prop;
  * - element: `[tag, attrs?, ...children]`, the attributes with `class`, `id`
  *   and `style` (`prop:value;…`) among them;
  * - placed paragraph: `['#key', bundle, { class?, id?, imageStyle? }?]`;
@@ -153,6 +182,12 @@ export type CompositionMessage = {
   column?: number
 }
 
+/** An element, a placed paragraph or a component. */
+export type CompositionTagNode = Exclude<
+  CompositionNode,
+  CompositionTextNode | CompositionReferenceNode
+>
+
 /**
  * A tree's elements, placed paragraphs and components in document order:
  * depth first, a component's slots in their order. The compile route's `lines`
@@ -160,10 +195,10 @@ export type CompositionMessage = {
  */
 export function nodesInOrder(
   nodes: CompositionNode[],
-  result: Exclude<CompositionNode, CompositionTextNode>[] = [],
-): Exclude<CompositionNode, CompositionTextNode>[] {
+  result: CompositionTagNode[] = [],
+): CompositionTagNode[] {
   for (const node of nodes) {
-    if (node.kind === 'text') continue
+    if (node.kind === 'text' || node.kind === 'reference') continue
     result.push(node)
     if (node.kind === 'element') nodesInOrder(node.children, result)
     else if (node.kind === 'component') {
@@ -190,6 +225,8 @@ export type CompositionCompileResponse =
        */
       source: string
       children: CompositionChildValues[]
+      /** The texts the source refers to, by key: its keys of the field of texts. */
+      texts: Record<string, CompositionTextRole>
       /**
        * The line of each element, placed paragraph and component, in the
        * order of `nodesInOrder`: for the tools' messages. Not signed.

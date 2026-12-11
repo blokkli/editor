@@ -8,9 +8,13 @@ import type { CompiledComposition, EncodedComposition } from './format'
 import { decodeCss, decodeTree } from './compact'
 import { SCOPE_PATTERN } from './css'
 
-/** Each converts a version to the next one: none yet at version 1. */
+/** Each converts a version to the next one. */
 const CONVERTERS: Record<number, (value: Record<string, unknown>) => unknown> =
-  {}
+  {
+    // Version 2 adds the texts of the paragraph (`['$', key]`): a version 1
+    // tree has none, and reads as it is.
+    1: (value) => ({ ...value, version: 2 }),
+  }
 
 /**
  * The compiled composition, converted to the current version and decoded from

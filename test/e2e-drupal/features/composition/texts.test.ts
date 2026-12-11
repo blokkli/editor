@@ -1,0 +1,164 @@
+import { setup, url } from '@nuxt/test-utils/e2e'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import type { Locator, Page } from 'playwright-core'
+import {
+  blockHost,
+  editableOverlay,
+  editableText,
+  openEditableField,
+  plaintextEditor,
+  storedFieldValue,
+  waitForEditableText,
+} from '../../support/editable'
+import { recordHydrationMessages } from '../../support/hydration'
+import { nextMutation } from '../../support/mutations'
+import { dialog } from '../../support/overlays'
+import {
+  resetSandbox,
+  sandboxHost,
+  seedUuid,
+  workerSandbox,
+} from '../../support/sandbox'
+import {
+  editorPath,
+  openAnonymousPage,
+  openEditor,
+} from '../../support/session'
+import { openTranslateDialog, switchLanguage } from '../../support/translations'
+
+const COMPOSITION = seedUuid('paragraph', 'texts-composition')
+
+/** The translate dialog's row of a text of the composition. */
+function batchRow(page: Page, key: string): Locator {
+  return page.locator(
+    `[data-test="translations-batch-row"][data-test-key="${COMPOSITION}:field_texts:${key}"]`,
+  )
+}
+
+/**
+ * A composition whose words are texts of the paragraph
+ * (content/nodes/texts-composition.yml): its source refers to them by key
+ * (compositions/texts.composition), its field_texts holds them per language.
+ * The German translation has no text for `note`.
+ *
+ * Page lifecycle: an anonymous page for the server's HTML, then one editor
+ * page, in English and then in German.
+ */
+describe('composition: texts', async () => {
+  const sandbox = workerSandbox()
+  await setup({ host: sandboxHost(sandbox) })
+
+  beforeAll(() => {
+    resetSandbox(sandbox)
+  })
+
+  test("renders its texts on the server, a translation's missing one from the source", async () => {
+    const page = await openAnonymousPage(sandbox, { public: true })
+    const messages = recordHydrationMessages(page)
+    const pages = [
+      ['/en/texts-composition', 'Words by key', 'A hint', 'First'],
+      [
+        '/de/texte-komposition',
+        'Wörter nach Schlüssel',
+        'Ein Hinweis',
+        'Erste',
+      ],
+    ]
+    for (const [path, title, hint, tab] of pages) {
+      const response = await page.goto(url(path!), { waitUntil: 'hydration' })
+      expect(response?.status()).toBe(200)
+      const html = (await response?.text()) ?? ''
+      expect(html).toMatch(new RegExp(`<h2 title="${hint}"[^>]*>${title}</h2>`))
+      expect(html).toMatch(/<p[^>]*>Only in English<\/p>/)
+      expect(html).toMatch(new RegExp(`<span>${tab}</span>`))
+      expect(html).toContain('<span>Second</span>')
+    }
+    expect(messages).toEqual([])
+    await page.close()
+  })
+
+  let page: Page
+
+  afterAll(async () => {
+    await page?.close()
+  })
+
+  test('editors edit a text where it is, and Drupal stores it', async () => {
+    page = await openEditor(
+      sandbox,
+      'Anna Keller',
+      editorPath('/en/texts-composition', 'texts-composition'),
+    )
+    const host = await blockHost(page, COMPOSITION)
+    // Each element that shows a text is marked with its field name; a literal
+    // label isn't.
+    expect(await editableText(page, 'field_texts:title', host)).toBe(
+      'Words by key',
+    )
+    expect(await editableText(page, 'field_texts:firstTab', host)).toBe('First')
+
+    await openEditableField(page, 'field_texts:title', COMPOSITION)
+    await plaintextEditor(page).fill('Edited words')
+    const stored = nextMutation(page, 'pbUpdateFieldValue')
+    await page.keyboard.press('Enter')
+    expect(await stored).toMatchObject({
+      uuid: COMPOSITION,
+      fieldName: 'field_texts:title',
+      value: 'Edited words',
+      langcode: 'en',
+    })
+    await editableOverlay(page).waitFor({ state: 'detached' })
+    await expect
+      .poll(() => storedFieldValue(page, COMPOSITION, 'field_texts:title'))
+      .toBe('Edited words')
+    // Rendered by Vue again, from the stored texts.
+    await waitForEditableText(page, 'field_texts:title', host, 'Edited words')
+  })
+
+  test('translators translate the texts in the workbench', async () => {
+    await switchLanguage(page, 'de')
+    await openTranslateDialog(page)
+    for (const key of ['title', 'hint', 'note', 'firstTab']) {
+      await batchRow(page, key).waitFor({ state: 'visible' })
+    }
+
+    const toggleAll = page.locator('[data-test="selection-table-toggle-all"]')
+    if (!(await toggleAll.isChecked())) {
+      await toggleAll.click()
+    }
+    await toggleAll.click()
+    await batchRow(page, 'title')
+      .locator('[data-test="translations-batch-row-checkbox"]')
+      .click()
+
+    const apply = page.locator('[data-test="translations-batch-apply"]')
+    await page.locator('[data-test="translations-batch-request"]').click()
+    await expect.poll(() => apply.isDisabled()).toBe(false)
+
+    const imported = nextMutation(page, 'pbBulkTranslateFieldValues')
+    await apply.click()
+    await dialog(page, 'translations-translate').waitFor({ state: 'hidden' })
+    const { items } = await imported
+    expect(items).toEqual([
+      expect.objectContaining({
+        uuid: COMPOSITION,
+        name: 'field_texts:title',
+        langcode: 'de',
+        value: '[DE] Edited words',
+      }),
+    ])
+
+    const host = await blockHost(page, COMPOSITION)
+    await waitForEditableText(
+      page,
+      'field_texts:title',
+      host,
+      '[DE] Edited words',
+    )
+    // The other texts stay as they are. A text in an attribute is edited in
+    // the workbench, not where it is.
+    expect(await storedFieldValue(page, COMPOSITION, 'field_texts:hint')).toBe(
+      'Ein Hinweis',
+    )
+  })
+})
