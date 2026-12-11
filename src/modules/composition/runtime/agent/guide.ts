@@ -14,11 +14,12 @@ import {
   CLASS_PATTERN,
   FORBIDDEN_FUNCTIONS,
   GLOBAL_ATTRIBUTES,
+  MARKUP_CONTAINERS,
   REFUSED_PROPERTIES,
   statefulComponents,
   triggeringComponents,
 } from '../shared/markup'
-import type { ChildType } from './composition'
+import type { ChildType, CompositionTextsField } from './composition'
 
 /** What the guide is written from: the project's definitions. */
 export type GuideInput = {
@@ -34,7 +35,7 @@ export type GuideInput = {
   /** Each component's `guide.md`, by tag. */
   componentGuides: Record<string, string>
   /** The field of compositions' texts; null when they have none. */
-  textsField: string | null
+  textsField: CompositionTextsField | null
 }
 
 const code = (value: string) => '`' + value + '`'
@@ -222,17 +223,37 @@ const DESIGN = `## Design
   marker placed with \`top: 14px\` next to a heading drifts. Use grid or flex
   alignment (\`align-items: center\`, a shared row) instead.`
 
+/** Markup texts, where the field of texts takes them. */
+function describeMarkupTexts(): string {
+  const containers = [...MARKUP_CONTAINERS].map(code).join(', ')
+  return `
+  - **Markup texts** hold running text with structure: paragraphs, lists,
+    bold words, links. \`<div class="intro" v-html="texts.intro" />\` refers to
+    one, and its text in \`texts\` is HTML, which the site filters with its
+    text format. Headings, labels and short lines stay plain.
+    - Only on ${containers}, as the element's whole content.
+    - Not inside a \`<p>\`, a heading, a \`<dt>\`, an \`<a>\`, a \`<summary>\`, a
+      \`<caption>\`, an inline element (\`<span>\`, …) or a trigger.
+    - Style its elements through the container's class (\`.intro p + p\`,
+      \`.intro ul\`).
+  - A key that changes between plain and markup is a new text: give it in
+    \`texts\` again. Its translations are deleted.`
+}
+
 /** How texts are written: referred to by key where compositions have them. */
-function describeTexts(textsField: string | null): string {
+function describeTexts(textsField: CompositionTextsField | null): string {
   if (!textsField) {
     return `- **Texts** are plain text in the markup, in the page's language. They are not
   translated.`
   }
+  const plain = textsField.markup
+    ? 'A plain text has no bold word or link inside it: running text with them is a markup text (below).'
+    : 'A text is plain: no bold word or link inside it.'
   return `- **Texts** are written once, in \`texts\` beside the source (in the page's
   language), and referred to by their key: \`<h2>{{ texts.title }}</h2>\`.
   Editors edit them on the page, translators translate them.
   - A reference is the whole content of its element: \`<p>From {{ texts.date }}</p>\`
-    is refused. A text is plain: no bold word or link inside it.
+    is refused. ${plain}
   - \`title\` and \`aria-label\` take one (\`:title="texts.hint"\`), and so do the
     components' text props (\`:label="texts.tab_news"\`).
   - A key starts with a lowercase letter, then letters, digits and \`_\`. Each
@@ -240,12 +261,12 @@ function describeTexts(textsField: string | null): string {
   - Literal text in the markup is never translated: write it only for what
     isn't words (\`→\`).
   - To change only a wording, write it with update_text_fields
-    (\`${textsField}:<key>\`).`
+    (\`${textsField.name}:<key>\`).${textsField.markup ? describeMarkupTexts() : ''}`
 }
 
 function describeElements(
   reservedIds: string[],
-  textsField: string | null,
+  textsField: CompositionTextsField | null,
 ): string {
   const elements = Object.entries(ALLOWED_ELEMENTS)
     .map(([tag, attrs]) =>

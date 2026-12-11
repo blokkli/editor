@@ -16,6 +16,13 @@ export function canWriteCompositions(app: BlokkliApp): boolean {
   return app.permissions.hasPermission('write_compositions')
 }
 
+/** A field of compositions' texts. */
+export type CompositionTextsField = {
+  name: string
+  /** It takes markup texts (`v-html="texts.intro"`): HTML in its format. */
+  markup: boolean
+}
+
 /** Where a composition lives: its type, the option and the field it places. */
 export type CompositionTarget = {
   bundle: string
@@ -23,7 +30,14 @@ export type CompositionTarget = {
   /** The field of the paragraphs it places; null when its type has none. */
   fieldName: string | null
   /** The field of its texts; null when its type has none. */
-  textsField: string | null
+  textsField: CompositionTextsField | null
+}
+
+/** A field of texts' config, as the composition tools see it. */
+function toTextsField(
+  config: { name: string; markup?: boolean } | undefined,
+): CompositionTextsField | null {
+  return config ? { name: config.name, markup: !!config.markup } : null
 }
 
 /** The option of a type that holds its composition. */
@@ -43,25 +57,32 @@ function targetOf(app: BlokkliApp, bundle: string): CompositionTarget | null {
   const fieldName =
     app.types.fieldConfig.forEntityTypeAndBundle(itemEntityType, bundle)[0]
       ?.name ?? null
-  const textsField =
-    app.types.textsFieldConfig.forEntityTypeAndBundle(itemEntityType, bundle)[0]
-      ?.name ?? null
-  return { bundle, optionKey, fieldName, textsField }
+  return {
+    bundle,
+    optionKey,
+    fieldName,
+    textsField: toTextsField(
+      app.types.textsFieldConfig.forEntityTypeAndBundle(
+        itemEntityType,
+        bundle,
+      )[0],
+    ),
+  }
 }
 
 /**
  * The field of compositions' texts: the first type of composition's with
  * one. Null when no type of composition has texts.
  */
-export function findTextsField(app: BlokkliApp): string | null {
-  return (
+export function findTextsField(app: BlokkliApp): CompositionTextsField | null {
+  return toTextsField(
     app.types.textsFieldConfig
       .all()
       .find(
         (field) =>
           field.entityType === itemEntityType &&
           !!findOptionKey(app, field.entityBundle),
-      )?.name ?? null
+      ),
   )
 }
 

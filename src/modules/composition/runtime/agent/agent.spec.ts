@@ -351,7 +351,7 @@ describe('writeGuide', () => {
       site: '## This site\n\nThe site part.',
       components,
       componentGuides: { Tabs: 'One panel at a time.' },
-      textsField: 'field_texts',
+      textsField: { name: 'field_texts', markup: true },
     })
     for (const tag of Object.keys(ALLOWED_ELEMENTS)) {
       expect(guide).toContain('`' + tag + '`')
@@ -378,6 +378,8 @@ describe('writeGuide', () => {
     expect(guide).toContain('`<h2>{{ texts.title }}</h2>`')
     expect(guide).toContain('update_text_fields\n    (`field_texts:<key>`)')
     expect(guide).not.toContain('They are not\n  translated.')
+    expect(guide).toContain('`<div class="intro" v-html="texts.intro" />`')
+    expect(guide).toContain('running text with them is a markup text')
     expect(guide).toContain(
       'mechanics (`<Tabs>`, `<Dialog>`, `<Popover>`, `<Steps>`, below)',
     )
@@ -387,6 +389,21 @@ describe('writeGuide', () => {
       .find((l) => l.includes("A mechanic's trigger ("))
     expect(events).toContain('`<Tabs>`')
     expect(events).not.toContain('`<Steps>`')
+  })
+
+  it('leaves out markup texts where the field of texts takes none', () => {
+    const guide = writeGuide({
+      tokens,
+      types,
+      reservedIds: [],
+      site: '',
+      components,
+      componentGuides: {},
+      textsField: { name: 'field_texts', markup: false },
+    })
+    expect(guide).toContain('`<h2>{{ texts.title }}</h2>`')
+    expect(guide).toContain('A text is plain: no bold word or link inside it.')
+    expect(guide).not.toContain('v-html')
   })
 
   it('writes an item that goes inside at any depth after its container, once', () => {
@@ -442,13 +459,20 @@ describe('checkTexts', () => {
     'errors' in r
       ? r.errors.map((m) => m.message)
       : r.warnings.map((m) => m.message)
+  /** Stored texts, all of them plain unless `roles` says otherwise. */
+  const stored = (
+    texts: Record<string, string> = {},
+    roles: Record<string, 'plain' | 'markup'> = {},
+  ) => ({ texts, roles: { ...plain(...Object.keys(texts)), ...roles } })
+  const field = { name: 'field_texts', markup: true }
+  const plainField = { name: 'field_texts', markup: false }
 
   it('takes a text for every reference, given or stored', () => {
     const result = checkTexts(
       plain('title', 'lead'),
       { title: 'Neu' },
-      { lead: 'Gespeichert' },
-      'field_texts',
+      stored({ lead: 'Gespeichert' }),
+      field,
       [],
     )
     expect(result).toEqual({
@@ -462,8 +486,8 @@ describe('checkTexts', () => {
     const result = checkTexts(
       plain('title', 'lead', 'note'),
       { lead: '', extra: 'Zu viel' },
-      { lead: 'Gespeichert', note: 'Gespeichert' },
-      'field_texts',
+      stored({ lead: 'Gespeichert', note: 'Gespeichert' }),
+      field,
       [],
     )
     expect(messages(result)).toEqual([
@@ -480,8 +504,8 @@ describe('checkTexts', () => {
         checkTexts(
           plain('title'),
           {},
-          { title: 'A', lead: 'B' },
-          'field_texts',
+          stored({ title: 'A', lead: 'B' }),
+          field,
           ['German', 'French'],
         ),
       ),
@@ -489,18 +513,20 @@ describe('checkTexts', () => {
       'the source no longer refers to texts.lead: its text is deleted in every language, also in German, French',
     ])
     expect(
-      messages(checkTexts(plain(), {}, { lead: 'B' }, 'field_texts', [])),
+      messages(checkTexts(plain(), {}, stored({ lead: 'B' }), field, [])),
     ).toEqual([
       'the source no longer refers to texts.lead: its text is deleted in every language',
     ])
   })
 
   it('refuses texts for a type without them', () => {
-    expect('errors' in checkTexts(plain('title'), {}, {}, null, [])).toBe(true)
-    expect('errors' in checkTexts(plain(), { title: 'A' }, {}, null, [])).toBe(
+    expect('errors' in checkTexts(plain('title'), {}, stored(), null, [])).toBe(
       true,
     )
-    expect(checkTexts(plain(), {}, {}, null, [])).toEqual({
+    expect(
+      'errors' in checkTexts(plain(), { title: 'A' }, stored(), null, []),
+    ).toBe(true)
+    expect(checkTexts(plain(), {}, stored(), null, [])).toEqual({
       textKeys: {},
       texts: {},
       warnings: [],
@@ -509,14 +535,56 @@ describe('checkTexts', () => {
 
   it("doesn't take a key from the prototype", () => {
     expect(
-      messages(
-        checkTexts(plain(), { constructor: 'A' }, {}, 'field_texts', []),
-      ),
+      messages(checkTexts(plain(), { constructor: 'A' }, stored(), field, [])),
     ).toHaveLength(1)
     expect(
-      messages(checkTexts(plain('constructor'), {}, {}, 'field_texts', [])),
+      messages(checkTexts(plain('constructor'), {}, stored(), field, [])),
     ).toEqual([
       'the source refers to texts.constructor, which has no text: give it in texts',
     ])
+  })
+
+  it('takes a markup text only where the field takes them', () => {
+    const keys = { intro: 'markup' as const }
+    const given = { intro: '<p>Hallo</p>' }
+    expect(checkTexts(keys, given, stored(), field, [])).toEqual({
+      textKeys: keys,
+      texts: given,
+      warnings: [],
+    })
+    expect(messages(checkTexts(keys, given, stored(), plainField, []))).toEqual(
+      [
+        'this type of composition takes no markup texts: refer to texts.intro as plain text, {{ texts.intro }} in an element of its own',
+      ],
+    )
+  })
+
+  it('takes a key that changes between plain and markup only with its text', () => {
+    const before = stored({ intro: 'Hallo', title: 'Titel' })
+    expect(
+      messages(
+        checkTexts({ intro: 'markup', title: 'plain' }, {}, before, field, [
+          'German',
+        ]),
+      ),
+    ).toEqual([
+      'the role of texts.intro changes from plain to markup: give its text in texts again, as HTML',
+    ])
+    const back = stored({ intro: '<p>Hallo</p>' }, { intro: 'markup' })
+    expect(messages(checkTexts(plain('intro'), {}, back, field, []))).toEqual([
+      'the role of texts.intro changes from markup to plain: give its text in texts again, as plain text',
+    ])
+  })
+
+  it('warns that a key changing between plain and markup loses its translations', () => {
+    const before = stored({ intro: 'Hallo' })
+    const keys = { intro: 'markup' as const }
+    const given = { intro: '<p>Hallo</p>' }
+    expect(
+      messages(checkTexts(keys, given, before, field, ['German', 'French'])),
+    ).toEqual([
+      'the role of texts.intro changes from plain to markup: its text is deleted in German, French',
+    ])
+    expect(messages(checkTexts(keys, given, before, field, []))).toEqual([])
   })
 })

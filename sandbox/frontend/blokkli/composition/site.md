@@ -73,7 +73,9 @@ don't repeat it: ask the editor to switch the header off.
   font size and weight, lists without bullets, buttons without background or
   border, borders `0 solid` (only a width is needed), images as blocks. Text is
   ink, in the sans font, at the body size: set these only where yours differ.
-  Don't reset any of this again.
+  Don't reset any of this again. The elements of a markup text (`v-html`) start
+  bare too: give its paragraphs their spacing, its lists their bullets and its
+  links their look through the container's class.
 - **Focus rings are the site's:** every link and button gets an outline on
   `:focus-visible`. Don't draw your own. On a dark or coloured ground, set
   `--focus-color: var(--color-white)` on the element with the ground.

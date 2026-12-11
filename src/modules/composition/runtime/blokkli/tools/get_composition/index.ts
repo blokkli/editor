@@ -47,7 +47,7 @@ export default defineBlokkliAgentTool({
     texts: z
       .record(z.string(), z.string())
       .describe(
-        'The texts the source refers to as {{ texts.key }}, by key, in the page language',
+        'The texts the source refers to, by key, in the page language: a markup text (v-html="texts.key") as stored HTML',
       ),
     notice: z
       .string()

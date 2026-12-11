@@ -46,7 +46,7 @@ export default defineBlokkliAgentTool({
       .record(z.string(), z.string())
       .optional()
       .describe(
-        'Texts to write, by key, in the page language: every key new_string adds, and those to change. The others keep their text',
+        'Texts to write, by key, in the page language: every key new_string adds, those to change, and those that change between plain and markup. HTML for a markup text (v-html). The others keep their text',
       ),
   }),
   resultSchema: mutationResultSchema,

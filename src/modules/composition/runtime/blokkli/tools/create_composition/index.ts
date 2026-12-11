@@ -32,7 +32,7 @@ export default defineBlokkliAgentTool({
       .record(z.string(), z.string())
       .optional()
       .describe(
-        'The text of each key the source refers to, in the page language',
+        'The text of each key the source refers to, in the page language: HTML for a markup text (v-html), plain text for the others',
       ),
     parent: parentSchema.describe(
       'The parent entity to add the composition to',

@@ -50,8 +50,8 @@ function errorOf(result: unknown): string {
  * in every language.
  *
  * On the composition of content/nodes/texts-composition.yml: English texts
- * "title", "hint", "note" and "firstTab"; the German translation has its own
- * but "note".
+ * "title", "hint", "note", "firstTab" and the markup text "intro"; the German
+ * translation has its own but "note".
  */
 describe('agent: the texts of compositions', async () => {
   const sandbox = workerSandbox()
@@ -145,6 +145,30 @@ describe('agent: the texts of compositions', async () => {
       .toContain('Hello from the agent')
   })
 
+  test('creates a composition with a markup text, which Drupal filters', async () => {
+    const parent = await withApp(page, (app) => ({
+      type: app.context.value.entityType,
+      uuid: app.context.value.entityUuid,
+      field: 'field_paragraphs',
+    }))
+    const variables = nextMutation(page, 'pbAddComposition')
+    const result = await runAgentTool(page, 'create_composition', {
+      parent,
+      position: 'end',
+      source: '<div class="body" v-html="texts.body" />',
+      texts: {
+        body: '<p>Hello <strong>in markup</strong></p><script>window.bkBodyRan = 1</script>',
+      },
+    })
+    expect(result).toMatchObject({ success: true })
+    expect(await variables).toMatchObject({ textKeys: '{"body":"markup"}' })
+    const body = page.locator('[data-bkc]').last()
+    await expect
+      .poll(() => body.innerHTML())
+      .toContain('<strong>in markup</strong>')
+    expect(await body.innerHTML()).not.toContain('<script')
+  })
+
   test('writes a new text, and deletes a dropped one in every language', async () => {
     expect((await textsIn(page, 'de')).hint).toBe('Ein Hinweis')
 
@@ -184,5 +208,39 @@ describe('agent: the texts of compositions', async () => {
       intro: expect.stringContaining('<p>Eine <strong>Einleitung</strong>'),
       lead: 'A lead',
     })
+  })
+
+  test('changes a text between markup and plain only with its text, and deletes its translations', async () => {
+    expect((await textsIn(page, 'de')).intro).toContain('Einleitung')
+    const edit = (texts?: Record<string, string>) =>
+      runAgentTool(page, 'edit_composition', {
+        uuid: COMPOSITION,
+        old_string: '<div class="intro" v-html="texts.intro" />',
+        new_string: '<p class="intro">{{ texts.intro }}</p>',
+        ...(texts ? { texts } : {}),
+      })
+
+    // The stored HTML isn't a plain text.
+    const sent = countMutations(page, 'pbUpdateComposition')
+    expect(errorOf(await edit())).toContain(
+      'The role of texts.intro changes from markup to plain: give its text in texts again, as plain text',
+    )
+    expect(sent()).toBe(0)
+
+    const variables = nextMutation(page, 'pbUpdateComposition')
+    const result = await edit({ intro: 'A plain intro' })
+    expect(result).toMatchObject({ success: true })
+    expect((result as unknown as { warnings: string[] }).warnings).toContain(
+      'The role of texts.intro changes from markup to plain: its text is deleted in German',
+    )
+    const stored = await variables
+    expect(JSON.parse(stored.textKeys!)).toMatchObject({ intro: 'plain' })
+    expect(JSON.parse(stored.texts!)).toEqual({ intro: 'A plain intro' })
+
+    await expect
+      .poll(() => storedFieldValue(page, COMPOSITION, compositionText('intro')))
+      .toBe('A plain intro')
+    // German has no text of its own any more: it shows the source's.
+    expect((await textsIn(page, 'de')).intro).toBe('A plain intro')
   })
 })

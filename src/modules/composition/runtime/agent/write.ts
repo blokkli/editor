@@ -6,6 +6,7 @@ import { components } from '#blokkli-build/composition-definitions'
 import { compileSource } from '../helpers/compile'
 import { readCompiled } from '../shared/convert'
 import { CHILD_KEY_OPTION } from '../shared/markup'
+import { collectTexts } from '../shared/texts'
 import type {
   CompositionChildNode,
   CompositionChildValues,
@@ -13,11 +14,13 @@ import type {
   CompositionTextRole,
 } from '../shared/format'
 import { checkTexts, getOtherTranslations, readTexts } from './texts'
+import type { StoredTexts } from './texts'
 import { buildChildren } from './children'
 import {
   getAllowedBundles,
   getChildTypes,
   getCurrentChildren,
+  readStored,
   type ChildType,
   type CompositionTarget,
 } from './composition'
@@ -82,6 +85,29 @@ function paragraphMarkup(
 }
 
 /**
+ * A composition's texts as stored now: in the editor's language, with the
+ * roles its stored tree gives them. Nothing for a new one.
+ */
+function readStoredTexts(
+  app: BlokkliApp,
+  target: CompositionTarget,
+  uuid: string | null,
+): StoredTexts {
+  if (!uuid) return { texts: {}, roles: {} }
+  const stored = readStored(app, uuid, target.optionKey)
+  const compiled = stored ? readCompiled(stored.compiled) : null
+  return {
+    texts: readTexts(app, uuid, target.textsField),
+    roles:
+      compiled && compiled !== 'newer'
+        ? Object.fromEntries(
+            collectTexts(compiled.tree, components).map((t) => [t.key, t.role]),
+          )
+        : {},
+  }
+}
+
+/**
  * Compiles a composition's source and prepares its write: the signed value,
  * the paragraphs it places, its texts, and the warnings. Refused, with every
  * message, when the source doesn't compile, a placed paragraph's values don't
@@ -127,7 +153,7 @@ export async function prepareWrite(
   const checked = checkTexts(
     response.texts,
     texts,
-    uuid ? readTexts(ctx.app, uuid, target.textsField) : {},
+    readStoredTexts(ctx.app, target, uuid),
     target.textsField,
     getOtherTranslations(ctx.app),
   )
