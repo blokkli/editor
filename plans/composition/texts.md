@@ -768,16 +768,73 @@ entity_usage (3d).
 
 ### 4. The overlay and Drupal's form
 
-- The texts form in the composition's overlay: every text with its label, plain
-  inputs, markup through the frame, the placeholder showing the fallback, one
-  `updateFieldValueBatched` on close and no option save; the source collapsed,
-  for who may write compositions; "Compile again" saving at once.
-- Translating mode: the overlay with the texts only, Edit and its double-click
-  gated by mode.
-- Drupal: the widget with fixed keys and a control per role; the search
-  processor.
-- Tests: E2E (an off-canvas text, translating mode, nothing written to the
-  option), Kernel (the widget).
+Texts without an element on the canvas (`title` attributes, a component's props,
+a closed tab) are edited in the composition's overlay, translators translate
+them there, Drupal's forms show them and the sandbox's search finds them. Built
+on 2026-12-11 and 12, in three steps: the overlay (4a), translating mode (4b),
+Drupal's widget and the search (4c).
+
+- **4a. The overlay.**
+  - A row's language: `ParagraphsBlokkliTextFieldValue.langcode`, an item's
+    `getLangcode()` for texts (a fallback has the source's), the field's
+    otherwise; in the edit state and `loadTextFieldValuesForLanguage()`, as
+    `TextFieldValue.langcode`.
+  - `NestedEditorOverlay` awaits `beforeClose`, and `false` keeps it open.
+    `complex-options` passes its `save()`: the editor's own `save()` if it
+    exposes one, otherwise `updateOptions` only when `getData()` changed. A
+    complex option type's `translatable` lets the overlay open outside editing
+    mode, for a translatable bundle only. The docs describe the editor's
+    contract.
+  - `CompositionEditor/`: the texts (`Text/`), the source in a collapsed
+    `<details>` for `write_compositions` in editing mode (`Source/`), and
+    `textChanges.ts` (start values, changed texts, problems). A plain text is a
+    `FlexTextarea`; a markup text is shown sanitized and edited in Drupal's
+    frame, one at a time ("Done", "Cancel"). A text is read-only where the
+    field, the permissions or the adapter don't allow writing it. On close one
+    `updateFieldValueBatched`; an empty text in the source language, or one over
+    `maxLength`, keeps the overlay open. "Compile again" saves at once.
+- **4b. Translating mode.** `getComplexOption()` moved to
+  `helpers/complexOption`, with the type's `translatable`. "Edit translation…"
+  and its double-click open the overlay of a block whose complex option type is
+  translatable (the composition's is); Edit no longer opens a complex option
+  outside editing mode. In a translation, a fallback text starts empty, with the
+  source's as its placeholder.
+- **4c. Drupal.**
+  - `ParagraphsBlokkliTextsWidget` (`paragraphs_blokkli_texts`, the field type's
+    default widget): an element per key of the roles (the stored keys without
+    them), labelled with the key. A plain text is a textarea, a markup text a
+    `text_format` in the field's format, disabled without a format, and by core
+    without `use`. In a translation, the source's text is a plain text's
+    placeholder and, without its markup, a markup text's description.
+  - The widget sets the submitted texts in the stored items, in their order and
+    with their other values, so a form submitted unchanged writes nothing; the
+    field drops an emptied text.
+  - `checkValueAccess()` takes `use` only for a markup text that differs from
+    the stored one; `translate_multiple` compares with the translation's texts.
+  - The composition's form display shows the texts, in the module and the
+    sandbox. The sandbox's search processor indexes `getTexts()`.
+- Refinements of the reviewed plan:
+
+  | Item                                            | Planned                         | Built                                                                                         | Why                                                                                                                          |
+  | ----------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+  | An open frame on close                          | counts as changed               | counts once the frame reported a change; `setValue()` on load only for a value changed before | CKEditor normalises HTML on load: an untouched frame would write, and in the source language mark every translation outdated |
+  | Edit's double-click                             | only in editing mode            | no `option:edit-complex` outside editing mode; reusable blocks keep it in translating mode    | it's their only way there; translations refuses library blocks                                                               |
+  | The translating-mode guard                      | in the translations feature     | in `complex-options`' event handler                                                           | the Edit command reaches `option:edit-complex` in any mode                                                                   |
+  | `use` on whole-field writes                     | every non-empty markup value    | every markup value that differs from the stored one, in the translation that is written       | Drupal's forms submit an unchanged markup text from core's disabled element                                                  |
+  | A row's language                                | phase 6                         | phase 4                                                                                       | the placeholder needs it first                                                                                               |
+  | Clearing a text in the source language          | refused                         | refused by the overlay for every text                                                         | Drupal deletes `''` and has no `required`                                                                                    |
+  | The widget's values                             | flattened, empty values dropped | the stored items with the submitted texts                                                     | an unchanged form would write the field (another order, no `source_hash`) and mark every translation outdated                |
+  | A unit test of the template with `translatable` | planned                         | dropped                                                                                       | no harness for the build's templates; the translating-mode E2E test needs the flag                                           |
+
+- Known limits:
+  - Inline editing lets an editor clear a text that isn't required in the source
+    language; the overlay refuses it.
+  - After a German save the block stays marked outdated:
+    `bulk_update_field_values` never clears the flag (phase 5).
+  - Drupal's form of a translation that doesn't exist yet starts with copies of
+    the source's texts, as every field does (`addTranslation()` with the
+    source's values); saving it makes them the translation's own.
+  - The widget labels a text with its key; fragments' labels come with phase 6.
 
 ### 5. Outdated per text
 

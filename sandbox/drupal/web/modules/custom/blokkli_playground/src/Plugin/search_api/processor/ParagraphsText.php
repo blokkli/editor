@@ -7,6 +7,7 @@ namespace Drupal\blokkli_playground\Plugin\search_api\processor;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\TranslatableInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\paragraphs_blokkli\Plugin\Field\FieldType\ParagraphsBlokkliTextsFieldItemList;
 use Drupal\search_api\Attribute\SearchApiProcessor;
 use Drupal\search_api\Datasource\DatasourceInterface;
 use Drupal\search_api\Item\ItemInterface;
@@ -113,6 +114,16 @@ final class ParagraphsText extends ProcessorPluginBase {
       if ($depth > 0 && in_array($type, self::TEXT_TYPES, TRUE)) {
         foreach ($items->getValue() as $value) {
           $text = trim((string) ($value['value'] ?? ''));
+          if ($text !== '') {
+            $texts[] = $text;
+          }
+        }
+      }
+      // A composition's texts, as its page shows them: a translation shows
+      // the source's text of a key it lacks.
+      elseif ($depth > 0 && $items instanceof ParagraphsBlokkliTextsFieldItemList) {
+        foreach ($items->getTexts() as $text) {
+          $text = trim($text);
           if ($text !== '') {
             $texts[] = $text;
           }

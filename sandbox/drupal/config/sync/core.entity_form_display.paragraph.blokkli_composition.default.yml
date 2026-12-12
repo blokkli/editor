@@ -8,6 +8,7 @@ dependencies:
     - paragraphs.paragraphs_type.blokkli_composition
   module:
     - paragraphs
+    - paragraphs_blokkli
 id: paragraph.blokkli_composition.default
 targetEntityType: paragraph
 bundle: blokkli_composition
@@ -31,9 +32,14 @@ content:
         collapse_edit_all: collapse_edit_all
         duplicate: duplicate
     third_party_settings: {  }
+  field_blokkli_composition_texts:
+    type: paragraphs_blokkli_texts
+    weight: 1
+    region: content
+    settings: {  }
+    third_party_settings: {  }
 hidden:
   created: true
-  field_blokkli_composition_texts: true
   publish_on: true
   status: true
   unpublish_on: true
