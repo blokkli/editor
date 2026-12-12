@@ -388,6 +388,27 @@ describe('composition: texts', async () => {
     expect(saves()).toBe(0)
   })
 
+  test('the overlay scrolls with the mouse wheel', async () => {
+    // A short window, so that the texts don't fit.
+    const viewport = page.viewportSize()!
+    await page.setViewportSize({ width: viewport.width, height: 300 })
+    const overlay = await openOverlay(page)
+    try {
+      const editor = overlay.locator('[data-test="composition-editor"]')
+      expect(
+        await editor.evaluate((el) => el.scrollHeight > el.clientHeight),
+      ).toBe(true)
+      await overlayText(overlay, 'hint').hover()
+      await page.mouse.wheel(0, 200)
+      await expect
+        .poll(() => editor.evaluate((el) => el.scrollTop))
+        .toBeGreaterThan(0)
+    } finally {
+      await closeComplexOption(page, 'composition')
+      await page.setViewportSize(viewport)
+    }
+  })
+
   test('translators translate the texts in the workbench', async () => {
     await switchLanguage(page, 'de')
     await openTranslateDialog(page)

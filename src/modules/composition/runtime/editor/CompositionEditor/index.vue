@@ -1,5 +1,9 @@
 <template>
-  <div class="h-full overflow-auto">
+  <div
+    class="h-full overflow-auto"
+    data-test="composition-editor"
+    @wheel.passive.stop
+  >
     <div class="flex flex-col gap-20 p-20 max-w-[960px]">
       <div
         v-if="inputs.length"
