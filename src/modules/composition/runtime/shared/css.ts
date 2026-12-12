@@ -118,7 +118,8 @@ export function checkDeclaration(prop: string, value: string): string | null {
 /**
  * A class the composition's markup sets, renamed with its scope (`day` →
  * `day-<scope>`), in the tree and the CSS: a class of the site's with the same
- * name (`.button`) doesn't reach its elements.
+ * name doesn't reach its elements. The site's classes that compositions may
+ * use (the tokens' `classes`) aren't renamed.
  */
 export function scopedClass(name: string, scope: string): string {
   return `${name}-${scope}`

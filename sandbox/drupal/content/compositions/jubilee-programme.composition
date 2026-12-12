@@ -58,7 +58,7 @@
             <span class="time">{{ texts.swim_time }}</span>
             <span class="what">{{ texts.swim_what }}</span>
             <span class="where"
-              ><ParagraphLink key="pool" class="inline-link"
+              ><ParagraphLink key="pool" class="link"
             /></span>
           </li>
           <li class="event">
@@ -193,12 +193,6 @@
   color: var(--color-muted);
   font-size: var(--text-small);
   line-height: var(--text-small--line-height);
-}
-
-.inline-link {
-  color: var(--color-primary);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
 }
 
 .more-link {

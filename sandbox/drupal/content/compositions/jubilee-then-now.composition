@@ -6,7 +6,7 @@ const picture = { width: { base: '100%', lg: '60%' }, ratio: '3/2' }
   <section class="then-now">
     <div class="copy">
       <h2 class="title">{{ texts.title }}</h2>
-      <p class="text">{{ texts.text }}</p>
+      <div class="rich-text" v-html="texts.text" />
       <blockquote class="quote">
         <p>{{ texts.quote }}</p>
         <footer class="quote-by">{{ texts.quote_by }}</footer>

@@ -93,16 +93,76 @@ function renameStyles(
 }
 
 /**
+ * The site's classes (`context.siteClasses`) as the renaming needs them: every
+ * name that stays as written, and each modifier's classes.
+ */
+function siteClassNames(context: CompilerContext): {
+  names: Set<string>
+  modifierOf: Map<string, string[]>
+} {
+  const names = new Set<string>()
+  const modifierOf = new Map<string, string[]>()
+  for (const [name, definition] of Object.entries(context.siteClasses ?? {})) {
+    names.add(name)
+    for (const modifier of Object.keys(definition.modifiers ?? {})) {
+      names.add(modifier)
+      modifierOf.set(modifier, [...(modifierOf.get(modifier) ?? []), name])
+    }
+  }
+  // A name that is a class of its own needs no other.
+  for (const name of Object.keys(context.siteClasses ?? {})) {
+    modifierOf.delete(name)
+  }
+  return { names, modifierOf }
+}
+
+/**
  * The classes the markup sets, renamed with the scope: in the CSS too, so the
  * site's classes of the same name don't reach the composition's elements.
+ * Except the site's classes that compositions may use (`context.siteClasses`):
+ * they stay as written, in the markup and the CSS, so the site's rules apply.
+ * Returns the renamed ones.
  */
-function renameClasses(tree: CompositionNode[], scope: string): Set<string> {
+function renameClasses(
+  tree: CompositionNode[],
+  scope: string,
+  context: CompilerContext,
+  lines: WeakMap<CompositionNode, number>,
+  messages: Messages,
+): Set<string> {
+  const { names: siteNames, modifierOf } = siteClassNames(context)
   const classes = new Set<string>()
   for (const node of nodesInOrder(tree)) {
     if (!node.class) continue
     const names = node.class.split(/\s+/).filter(Boolean)
-    names.forEach((name) => classes.add(name))
-    node.class = names.map((name) => scopedClass(name, scope)).join(' ')
+    const at = { line: lines.get(node) ?? 0, column: 0 }
+    for (const name of names) {
+      const bases = modifierOf.get(name)
+      if (bases && !bases.some((base) => names.includes(base))) {
+        messages.warn(
+          `class "${name}" only works together with ${bases.map((b) => `"${b}"`).join(' or ')} on the same element.`,
+          at,
+        )
+      }
+      if (
+        siteNames.has(name) &&
+        node.kind === 'component' &&
+        context.components[node.name]?.panel
+      ) {
+        // The module hides inactive panels at zero specificity: a site rule
+        // outside a cascade layer that sets `display` would show them.
+        messages.warn(
+          `class "${name}" is the site's: on a <${node.name}>, its rules may show the panel while it's inactive. Put it on an element inside.`,
+          at,
+        )
+      }
+    }
+    names
+      .filter((name) => !siteNames.has(name))
+      .forEach((name) => classes.add(name))
+    node.class = names
+      .map((name) => (siteNames.has(name) ? name : scopedClass(name, scope)))
+      .join(' ')
   }
   return classes
 }
@@ -191,7 +251,7 @@ export function compileComposition(
       }
     }
   }
-  const classes = renameClasses(tree, scope)
+  const classes = renameClasses(tree, scope, context, lines, messages)
   const css = compileStyles(parsed.styles, {
     scope,
     keyframes,

@@ -1,4 +1,5 @@
 import type {
+  CompositionClass,
   CompositionComponentDefinition,
   CompositionTokenGroup,
 } from '../../types'
@@ -23,6 +24,11 @@ export type CompilerContext = {
   breakpoints: string[]
   /** The token groups, for the warnings about raw values. */
   tokens: Record<string, CompositionTokenGroup>
+  /**
+   * The site's classes a composition may use, by name (`getSiteClasses()`):
+   * the compiler leaves them and their modifiers as written. None when absent.
+   */
+  siteClasses?: Record<string, CompositionClass>
   /** Ids of the app that a composition's id may not take. */
   reservedIds: string[]
 }

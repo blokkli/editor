@@ -14,8 +14,8 @@ const small = { width: { base: '50%', md: '33%' }, ratio: '1/1' }
       <h1 class="title">{{ texts.title }}</h1>
       <p class="lead">{{ texts.lead }}</p>
       <div class="actions">
-        <a class="btn btn-solid" href="#programm">{{ texts.to_programme }}</a>
-        <a class="btn btn-outline" href="#mitmachen">{{ texts.to_join }}</a>
+        <a class="button" href="#programm">{{ texts.to_programme }}</a>
+        <a class="button is-secondary" href="#mitmachen">{{ texts.to_join }}</a>
       </div>
     </div>
 
@@ -85,27 +85,6 @@ const small = { width: { base: '50%', md: '33%' }, ratio: '1/1' }
   flex-wrap: wrap;
   gap: var(--space-sm);
   margin-top: var(--space-xs);
-}
-
-.btn {
-  padding: var(--space-xs) var(--space-md);
-  border: 2px solid var(--color-ink);
-  font-weight: 700;
-  text-decoration: none;
-  transition: background-color 0.2s, color 0.2s;
-}
-.btn-solid {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--color-white);
-}
-.btn-solid:hover {
-  border-color: var(--color-primary-dark);
-  background: var(--color-primary-dark);
-}
-.btn-outline:hover {
-  background: var(--color-ink);
-  color: var(--color-white);
 }
 
 .mosaic {

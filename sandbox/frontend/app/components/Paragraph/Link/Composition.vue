@@ -8,8 +8,9 @@
 import type { ParagraphLinkFragment } from '#graphql-operations'
 
 // A link in a composition: a single <a>, phrasing content, so it can stand
-// inside a sentence or a heading. It has no style of its own: the
-// composition's CSS gives it one, by the class on this element. The label is
+// inside a sentence or a heading. It has no style of its own: the class on
+// this element gives it one, the site's (`button`, `link`) or the
+// composition's. The label is
 // the paragraph's field, edited inline and translated. As SiteLink does, the
 // router follows the site's own pages; other sites, files and Drupal's pages
 // load as a whole.

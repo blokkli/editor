@@ -1342,4 +1342,53 @@ describe('agent: compositions', async () => {
     await expect.poll(selected).toBe(compositionUuid)
     expect(await selected()).not.toBe(under)
   })
+
+  test("keeps the site's classes as written, so the site's CSS styles them", async () => {
+    // The sandbox's tokens list `button` and its modifier `is-secondary`.
+    const result = await runAgentTool(page, 'create_composition', {
+      parent,
+      position: 'end',
+      source: `<div class="actions">
+  <ParagraphLink key="site-button" class="button" link="internal:/en">Find a spot</ParagraphLink>
+</div>
+<style>
+.actions .button { margin-top: var(--space-sm); }
+</style>`,
+    })
+    expect(result).toMatchObject({ success: true })
+
+    const link = page.locator('[data-bkc-child="site-button"][data-bk-uuid]')
+    await expect.poll(() => link.count()).toBe(1)
+    const style = (property: 'minHeight' | 'marginTop' | 'backgroundColor') =>
+      link.evaluate((el, p) => getComputedStyle(el)[p], property)
+    // While editing, the editor adds a class of its own beside it.
+    expect(await link.evaluate((el) => [...el.classList])).toContain('button')
+    // The site's rule (at least 48px high) and the composition's.
+    expect(await style('minHeight')).toBe('48px')
+    expect(await style('marginTop')).not.toBe('0px')
+
+    const uuid = await link.evaluate(
+      (el) =>
+        el
+          .closest('[data-bkc]')!
+          .closest('[data-bk-uuid]')!
+          .getAttribute('data-bk-uuid')!,
+    )
+    const html = await runAgentTool(page, 'get_composition_html', { uuid })
+    expect(html.children[0]!.html).toContain('class="button"')
+
+    const solid = await style('backgroundColor')
+    const edited = await runAgentTool(page, 'edit_composition', {
+      uuid,
+      old_string: 'class="button"',
+      new_string: 'class="button is-secondary"',
+    })
+    expect(edited).toMatchObject({ success: true })
+    await expect
+      .poll(() => link.evaluate((el) => [...el.classList]))
+      .toContain('is-secondary')
+    // Outlined: transparent, where the solid one was red.
+    expect(await style('backgroundColor')).toBe('rgba(0, 0, 0, 0)')
+    expect(solid).not.toBe('rgba(0, 0, 0, 0)')
+  })
 })

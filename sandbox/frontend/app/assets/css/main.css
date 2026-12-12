@@ -1,5 +1,9 @@
 @import 'tailwindcss';
 
+/* A utility the compositions may use (blokkli/composition/tokens.ts, its
+   classes): generated also where no template of the site uses it. */
+@source inline('on-dark');
+
 /*
  * The design system of Blockingen / Bloquens, shown at /<lang>/design-system.
  *
@@ -256,6 +260,16 @@
     @apply mr-1 text-ink;
   }
 
+  /* A text link: in formatted text, and on its own in a composition. */
+  .link,
+  .rich-text a {
+    @apply text-primary underline underline-offset-2 hover:text-primary-dark;
+
+    .on-dark & {
+      @apply text-white hover:text-on-dark;
+    }
+  }
+
   /* Formatted text from Drupal (basic_html). */
   .rich-text {
     @apply flex flex-col gap-4;
@@ -267,14 +281,6 @@
 
     h3 {
       @apply mt-2 text-h3 first:mt-0;
-    }
-
-    a {
-      @apply text-primary underline underline-offset-2 hover:text-primary-dark;
-
-      .on-dark & {
-        @apply text-white hover:text-on-dark;
-      }
     }
 
     /* The "(opens in a new tab)" after an external link, for screen readers

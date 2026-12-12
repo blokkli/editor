@@ -239,4 +239,30 @@ export default defineCompositionTokens({
       },
     },
   },
+  // The site's classes a composition may use, described as the agent needs
+  // them (main.css: @layer components; on-dark is a utility).
+  classes: {
+    button: {
+      description:
+        'A call to action, as everywhere on the site: solid red (`--color-primary`), white semibold text at the body size, at least 48 px high with 24 px of padding at the sides, square corners; dark red on hover. Inline: an icon and the label sit in a row, 8 px apart. On a `<ParagraphLink>` or an `<a href="#…">`.',
+      modifiers: {
+        'is-secondary':
+          'Outlined: a 2 px ink border, transparent, ink text; the surface colour on hover. For a second action next to a button.',
+        'is-on-dark':
+          'For an ink or red ground: white, with red text. With `is-secondary`: a white outline and white text.',
+      },
+    },
+    link: {
+      description:
+        'A text link: red (`--color-primary`), underlined, dark red on hover; in the size and weight of the text around it. Inline. White inside `on-dark`.',
+    },
+    'rich-text': {
+      description:
+        "The container of a markup text (`v-html`): its paragraphs, lists and quotes in a column, 16 px apart; links as `link`; lists with bullets or numbers; `<h2>` and `<h3>` in the site's heading sizes; a quote in the serif, set off by a red line.",
+    },
+    'on-dark': {
+      description:
+        "For an element with an ink or red ground: inside it, the ink, muted and line colours turn light, the focus rings white, and the links of `link` and `rich-text` white. The element's own text colour is still yours (`color: var(--color-white)`).",
+    },
+  },
 })

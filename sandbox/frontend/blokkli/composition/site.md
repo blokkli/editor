@@ -15,12 +15,12 @@ const heroImage = {
 </script>
 
 <template>
-  <div class="hero">
+  <div class="hero on-dark">
     <div class="copy">
       <p class="eyebrow">{{ texts.eyebrow }}</p>
       <h2 class="title">{{ texts.title }}</h2>
       <p class="lead">{{ texts.lead }}</p>
-      <ParagraphLink key="spots" class="cta" link="entity:node/12"
+      <ParagraphLink key="spots" class="button is-on-dark" link="entity:node/12"
         >Find a bathing spot</ParagraphLink
       >
     </div>
@@ -40,7 +40,6 @@ const heroImage = {
   padding: var(--space-lg) var(--space-sm);
   background: var(--color-primary);
   color: var(--color-white);
-  --focus-color: var(--color-white);
 }
 @container (min-width: 64rem) {
   .hero {
@@ -74,11 +73,13 @@ don't repeat it: ask the editor to switch the header off.
   border, borders `0 solid` (only a width is needed), images as blocks. Text is
   ink, in the sans font, at the body size: set these only where yours differ.
   Don't reset any of this again. The elements of a markup text (`v-html`) start
-  bare too: give its paragraphs their spacing, its lists their bullets and its
-  links their look through the container's class.
+  bare too: `rich-text` on its container gives them the site's look.
+- **Your rules win over the site's classes:** theirs are in a cascade layer, so
+  any rule of yours that reaches an element with `button` or `link` changes it.
+  `.hero a { color: … }` recolours a `button` inside: select your own classes.
 - **Focus rings are the site's:** every link and button gets an outline on
-  `:focus-visible`. Don't draw your own. On a dark or coloured ground, set
-  `--focus-color: var(--color-white)` on the element with the ground.
+  `:focus-visible`. Don't draw your own. On a dark or coloured ground, give the
+  element with the ground `on-dark`: its focus rings turn white.
 - **Its place on the page:** the site puts the section in the page's content
   column and spaces it from the sections around it: no outer margin, and no
   padding for that. Padding is for a section with its own ground (a coloured

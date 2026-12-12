@@ -5,6 +5,7 @@ import { compositionChildren } from '#blokkli-build/composition-children'
 import { components, tokens } from '#blokkli-build/composition-definitions'
 import { reservedIds } from '#blokkli-build/composition-config'
 import { compileComposition } from '../compiler'
+import { getSiteClasses } from '../../helpers'
 import { signComposition } from '../compiler/sign'
 import type { CompilerContext } from '../compiler/types'
 import type { CompositionCompileResponse } from '../../shared/format'
@@ -21,6 +22,7 @@ const context: CompilerContext = {
   components,
   breakpoints: Object.keys(tokens.breakpoints),
   tokens: tokens.groups,
+  siteClasses: getSiteClasses(tokens),
   reservedIds,
 }
 

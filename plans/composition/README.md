@@ -91,6 +91,11 @@ guide the model tests checked, and their briefs: `model-test/`.
   have no CSS, so free Tailwind classes would need a compiler at runtime or an
   allowlist built into the site's CSS. The primitives' props still map to
   classes, but those are a fixed set the build generates.
+  - **The site's classes** (the user, 2026-12-12; `site-classes.md`): the
+    project lists classes of its own in `defineCompositionTokens` (`classes`,
+    with a description for the agent and modifiers); the compiler leaves them
+    unrenamed, so a composition's buttons, links and formatted text look like
+    the site's instead of copies of it.
 - **Storage, the direction** (the user, 2026-11-14; the placeholders were
   replaced by child paragraphs on 2026-11-15, see "Texts are child paragraphs"):
   the structure is stored once for all languages, with placeholders for its
@@ -1290,6 +1295,11 @@ Found on the way:
   html-to-image; breakpoints are container queries, so a copy at 375, 768 or
   1280 px wide shows each without changing the viewport). Not chosen: a headless
   browser on the server.
+  - **A tool that measures the rendered composition** (boxes, computed colours,
+    contrast; the user's idea, 2026-12-12): left out, a feature of its own.
+    The widths discussed: the canvas only; a copy of the wrapper at a
+    composition width, in the editor; the page in a hidden iframe at a viewport
+    width (the responsive preview's URL). See `site-classes.md`.
 - **Examples:** finished sections the agent adapts instead of starting from
   nothing.
 - **Interactivity:** state, events and simple logic, without running code that

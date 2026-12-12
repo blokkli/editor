@@ -6,6 +6,7 @@ import { signComposition } from './sign'
 import type { CompilerContext } from './types'
 import type { CompiledComposition } from '../../shared/format'
 import { scopeOf } from '../../shared/scope'
+import { nodesInOrder } from '../../shared/format'
 import Tabs from '../../blokkli/composition/components/Tabs/definition'
 import Tab from '../../blokkli/composition/components/Tab/definition'
 import CountTo from '../../blokkli/composition/components/CountTo/definition'
@@ -763,6 +764,101 @@ describe('scoping and renaming', () => {
     expect(result.css[0]).toMatchObject({
       selector: `.card-${s}:has(.note-${s}):not(.card-wide)`,
     })
+  })
+})
+
+describe("the site's classes", () => {
+  const siteContext: CompilerContext = {
+    ...context,
+    siteClasses: {
+      button: {
+        description: 'A call to action.',
+        modifiers: { 'is-secondary': 'Outlined.' },
+      },
+      'rich-text': { description: 'Formatted text.' },
+    },
+  }
+
+  const compileWith = (source: string) =>
+    compileComposition(source, siteContext)
+
+  function compiledWith(source: string): CompiledComposition {
+    const result = compileWith(source)
+    if (!result.success) {
+      throw new Error(JSON.stringify(result.errors, null, 2))
+    }
+    return result.compiled
+  }
+
+  const warningsOf = (source: string) =>
+    compileWith(source).warnings.map((w) => w.message)
+
+  const classesOf = (result: CompiledComposition) =>
+    nodesInOrder(result.tree)
+      .map((node) => node.class)
+      .filter(Boolean)
+
+  const SOURCE = `<div class="actions"><a class="button cta" href="#a">A</a><ParagraphLink key="l" class="button is-secondary" link="x">B</ParagraphLink></div>
+<Pointer class="rich-text area">x</Pointer>
+<style>
+.actions .button { margin-top: 0 }
+.cta.button { order: 1 }
+.actions:has(.button):not(.rich-text) { gap: 0 }
+</style>`
+
+  it('keeps them and their modifiers as written, on elements, paragraphs and components; the others take the scope', () => {
+    const result = compiledWith(SOURCE)
+    const s = result.scope
+    expect(classesOf(result)).toEqual([
+      `actions-${s}`,
+      `button cta-${s}`,
+      'button is-secondary',
+      `rich-text area-${s}`,
+    ])
+  })
+
+  it('keeps them as written in the CSS too', () => {
+    const result = compiledWith(SOURCE)
+    const s = result.scope
+    expect(
+      result.css.map((node) => ('selector' in node ? node.selector : null)),
+    ).toEqual([
+      `.actions-${s} .button`,
+      `.cta-${s}.button`,
+      `.actions-${s}:has(.button):not(.rich-text)`,
+    ])
+  })
+
+  it('renames them where the project lists none', () => {
+    const result = compiled('<a class="button" href="#a">A</a>')
+    expect(classesOf(result)).toEqual([`button-${result.scope}`])
+  })
+
+  it('warns about a modifier without its class', () => {
+    expect(warningsOf('<a class="is-secondary" href="#a">A</a>')).toEqual([
+      'class "is-secondary" only works together with "button" on the same element.',
+    ])
+    expect(
+      warningsOf('<a class="button is-secondary" href="#a">A</a>'),
+    ).toEqual([])
+  })
+
+  it("warns about one on a panel: the site's rules may show it while it's inactive", () => {
+    expect(
+      warningsOf(
+        '<Tabs class="rich-text"><Tab value="a" label="A" class="rich-text">x</Tab></Tabs>',
+      ),
+    ).toEqual([
+      'class "rich-text" is the site\'s: on a <Tab>, its rules may show the panel while it\'s inactive. Put it on an element inside.',
+    ])
+  })
+
+  it("still warns about a display on the panel's own class beside it", () => {
+    expect(
+      warningsOf(
+        '<Tabs><Tab value="a" label="A" class="day rich-text">x</Tab></Tabs>\n<style>\n.day { display: grid }\n</style>',
+      ).join('\n'),
+    ).toContain(".day is on a <Tab>'s panel")
   })
 })
 

@@ -391,6 +391,71 @@ describe('writeGuide', () => {
     expect(events).not.toContain('`<Steps>`')
   })
 
+  describe("the site's classes", () => {
+    const input = {
+      types,
+      reservedIds: [],
+      site: '',
+      components,
+      componentGuides: {},
+      textsField: { name: 'field_texts', markup: true },
+    }
+
+    it('lists them with their modifiers, and sends the agent to them', () => {
+      const guide = writeGuide({
+        ...input,
+        tokens: {
+          ...tokens,
+          classes: {
+            button: {
+              description: 'Solid red, 48 px high.',
+              modifiers: { 'is-secondary': 'Outlined.' },
+            },
+            'rich-text': { description: 'Formatted text.' },
+          },
+        },
+      })
+      expect(guide).toContain("## The site's classes")
+      expect(guide).toContain('- `button`: Solid red, 48 px high.')
+      expect(guide).toContain('  - `is-secondary`: Outlined.')
+      expect(guide).toContain('- `rich-text`: Formatted text.')
+      expect(guide).toContain('`class="button is-secondary"`')
+      expect(guide).toContain("Except the site's classes (below)")
+      expect(guide).toContain("give it one of the site's classes (below)")
+      expect(guide).toContain("Where one of the site's classes (below)")
+      expect(guide).toContain("**The site's classes first**")
+      expect(guide).not.toContain('SITE_CLASSES')
+      expect(guide).not.toContain('STYLE')
+    })
+
+    it('leaves out names that markup refuses', () => {
+      const guide = writeGuide({
+        ...input,
+        tokens: {
+          ...tokens,
+          classes: {
+            'md:flex': { description: 'A Tailwind variant.' },
+            'bk-x': { description: "The editor's." },
+          },
+        },
+      })
+      expect(guide).not.toContain("## The site's classes")
+      expect(guide).not.toContain('A Tailwind variant.')
+    })
+
+    it('writes the texts without them where the project lists none', () => {
+      const guide = writeGuide({ ...input, tokens })
+      expect(guide).not.toContain("## The site's classes")
+      expect(guide).toContain("doesn't reach your\nelements. You can style")
+      expect(guide).toContain('style it as a button or a link yourself')
+      expect(guide).toContain(
+        "Style its elements through the container's class",
+      )
+      expect(guide).not.toContain('SITE_CLASSES')
+      expect(guide).not.toContain('STYLE')
+    })
+  })
+
   it('leaves out markup texts where the field of texts takes none', () => {
     const guide = writeGuide({
       tokens,

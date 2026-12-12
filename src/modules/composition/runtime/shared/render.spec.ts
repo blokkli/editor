@@ -520,6 +520,19 @@ describe('checkCss and writeCss', () => {
     )
   })
 
+  it("prefixes every part with the scope, also a site's class kept as written", () => {
+    const css = checkCss([
+      {
+        type: 'rule',
+        selector: '.button, .actions-x .button:hover',
+        declarations: [['margin-top', '0']],
+      },
+    ])
+    expect(writeCss(css, { scope })).toBe(
+      `${p} .button, ${p} .actions-x .button:hover { margin-top: 0; }`,
+    )
+  })
+
   it('writes the CSS, without the timelines while editing', () => {
     const css = checkCss([
       {

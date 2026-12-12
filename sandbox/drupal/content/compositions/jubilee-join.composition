@@ -24,7 +24,7 @@ const card = { width: { base: '85%', md: '35%' }, ratio: '3/2' }
               <li>{{ texts.help_fact_deadline }}</li>
             </ul>
             <p class="dialog-link">
-              <ParagraphLink key="help-mail" class="btn" />
+              <ParagraphLink key="help-mail" class="button" />
             </p>
           </Dialog>
         </div>
@@ -49,11 +49,11 @@ const card = { width: { base: '85%', md: '35%' }, ratio: '3/2' }
       </Slide>
     </Slides>
 
-    <Pointer class="banner">
+    <Pointer class="banner on-dark">
       <div class="banner-glow"></div>
       <p class="banner-number">600</p>
       <p class="banner-text">{{ texts.banner_text }}</p>
-      <ParagraphLink key="help-banner" class="btn btn-light" />
+      <ParagraphLink key="help-banner" class="button is-on-dark" />
     </Pointer>
   </section>
 </template>
@@ -127,13 +127,6 @@ const card = { width: { base: '85%', md: '35%' }, ratio: '3/2' }
   font-weight: var(--text-h3--font-weight);
 }
 
-.link {
-  color: var(--color-primary);
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
 .details [data-part='trigger'] {
   color: var(--color-primary);
   font-weight: 700;
@@ -174,19 +167,6 @@ const card = { width: { base: '85%', md: '35%' }, ratio: '3/2' }
   border-left: 3px solid var(--color-primary);
 }
 
-.btn {
-  display: inline-block;
-  padding: var(--space-xs) var(--space-md);
-  background: var(--color-primary);
-  color: var(--color-white);
-  font-weight: 700;
-  text-decoration: none;
-  transition: background-color 0.2s;
-}
-.btn:hover {
-  background: var(--color-primary-dark);
-}
-
 .banner {
   position: relative;
   display: grid;
@@ -196,7 +176,6 @@ const card = { width: { base: '85%', md: '35%' }, ratio: '3/2' }
   overflow: hidden;
   background: var(--color-ink);
   color: var(--color-white);
-  --focus-color: var(--color-white);
 }
 
 .banner-glow {
@@ -234,13 +213,9 @@ const card = { width: { base: '85%', md: '35%' }, ratio: '3/2' }
   line-height: var(--text-lead--line-height);
 }
 
-.btn-light {
+/* Above the glow. */
+.banner .button {
   position: relative;
-  background: var(--color-white);
-  color: var(--color-ink);
-}
-.btn-light:hover {
-  background: var(--color-primary-light);
 }
 
 @container (min-width: 48rem) {

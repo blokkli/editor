@@ -158,7 +158,10 @@ type CssContext = {
    * deliberate.
    */
   conditional?: boolean
-  /** The classes the markup sets: renamed with the scope in the selectors. */
+  /**
+   * The classes the markup sets that take the scope, in the selectors too: all
+   * but the site's classes a composition may use.
+   */
   classes?: Set<string>
   /**
    * The custom properties the composition sets itself: a `var()` of one isn't
@@ -465,8 +468,8 @@ function compileRule(
       )
     }
     // The markup's classes take the scope, as the tree's did: a class of the
-    // site's with the same name stays out. Others (a placed paragraph's own)
-    // stay as written.
+    // site's with the same name stays out. Others (a placed paragraph's own,
+    // the site's classes a composition may use) stay as written.
     selector.walkClasses((node) => {
       if (ctx.classes?.has(node.value)) {
         node.value = scopedClass(node.value, ctx.scope)

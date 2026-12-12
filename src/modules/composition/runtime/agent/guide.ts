@@ -4,10 +4,12 @@
 // comes from its lists and the definitions, so the guide can't say otherwise.
 
 import type {
+  CompositionClass,
   CompositionComponent,
   CompositionComponentProp,
   CompositionTokens,
 } from '../types'
+import { getSiteClasses } from '../helpers'
 import {
   ALLOWED_AT_RULES,
   ALLOWED_ELEMENTS,
@@ -133,7 +135,7 @@ const LINK_TEXT = `  - \`ATTRIBUTE\` is a link URI: a page or another entity fro
     (\`entity:node/12\`, \`entity:taxonomy_term/7\`), a document or other media
     from **search_media** (\`entity:media/405\`), \`internal:/path\` for a path
     without an entity, or another site (\`https://…\`, \`mailto:\`, \`tel:\`).
-  - It has no style of its own: style it as a button or a link yourself.`
+  - It has no style of its own: STYLE.`
 
 const LABEL_TEXT = `  - The label goes between the tags, and editors can edit and translate it.
     Write a document's type and size into it if the editor wants them shown
@@ -148,8 +150,8 @@ const CSS_RULES = `## CSS
 
 Write plain CSS for this section. Comments are fine. Every selector is scoped to
 the composition: \`.card\` only matches inside it. Your classes are your own: a
-class of the site's with the same name (\`.button\`) doesn't reach your
-elements. You can style the paragraphs' elements too (\`.hero img\`).
+class of the site's with the same name (\`.card\`) doesn't reach your
+elements.SITE_CLASSES You can style the paragraphs' elements too (\`.hero img\`).
 
 - **Your outermost element is yours:** the site's wrapper is around it (and is
   the container of your container queries), so style it, give it an id and
@@ -214,7 +216,7 @@ const CSS_MORE = `- **\`content\`** only takes \`""\`, \`counter(name)\` and \`c
 const DESIGN = `## Design
 
 - **Only tokens** for colours, spacing and type sizes: they are the site's
-  design system. Pick by their description.
+  design system. Pick by their description.SITE_CLASSES
 - **Mobile first,** with container queries.
 - **Contrast:** light text on a dark or coloured ground.
 - **One clear hierarchy per section.**
@@ -224,7 +226,7 @@ const DESIGN = `## Design
   alignment (\`align-items: center\`, a shared row) instead.`
 
 /** Markup texts, where the field of texts takes them. */
-function describeMarkupTexts(): string {
+function describeMarkupTexts(hasSiteClasses: boolean): string {
   const containers = [...MARKUP_CONTAINERS].map(code).join(', ')
   return `
   - **Markup texts** hold running text with structure: paragraphs, lists,
@@ -234,14 +236,20 @@ function describeMarkupTexts(): string {
     - Only on ${containers}, as the element's whole content.
     - Not inside a \`<p>\`, a heading, a \`<dt>\`, an \`<a>\`, a \`<summary>\`, a
       \`<caption>\`, an inline element (\`<span>\`, …) or a trigger.
-    - Style its elements through the container's class (\`.intro p + p\`,
-      \`.intro ul\`).
+    - ${
+      hasSiteClasses
+        ? "Where one of the site's classes (below) is for formatted text, give it to the container. Otherwise style its elements through the container's class"
+        : "Style its elements through the container's class"
+    } (\`.intro p + p\`, \`.intro ul\`).
   - A key that changes between plain and markup is a new text: give it in
     \`texts\` again. Its translations are deleted.`
 }
 
 /** How texts are written: referred to by key where compositions have them. */
-function describeTexts(textsField: CompositionTextsField | null): string {
+function describeTexts(
+  textsField: CompositionTextsField | null,
+  hasSiteClasses: boolean,
+): string {
   if (!textsField) {
     return `- **Texts** are plain text in the markup, in the page's language. They are not
   translated.`
@@ -261,12 +269,13 @@ function describeTexts(textsField: CompositionTextsField | null): string {
   - Literal text in the markup is never translated: write it only for what
     isn't words (\`→\`).
   - To change only a wording, write it with update_text_fields
-    (\`${textsField.name}:<key>\`).${textsField.markup ? describeMarkupTexts() : ''}`
+    (\`${textsField.name}:<key>\`).${textsField.markup ? describeMarkupTexts(hasSiteClasses) : ''}`
 }
 
 function describeElements(
   reservedIds: string[],
   textsField: CompositionTextsField | null,
+  hasSiteClasses: boolean,
 ): string {
   const elements = Object.entries(ALLOWED_ELEMENTS)
     .map(([tag, attrs]) =>
@@ -280,7 +289,7 @@ ${elements}.
 
 Every element takes ${['class', 'id', 'style', ...GLOBAL_ATTRIBUTES].map(code).join(', ')}.
 
-${describeTexts(textsField)}
+${describeTexts(textsField, hasSiteClasses)}
 - **\`<a href>\`** only for anchors on the page (\`href="#programm"\`). Every other
   link, to this site or another, is a link paragraph (below): the tool refuses
   any other \`href\`.
@@ -298,6 +307,7 @@ ${describeTexts(textsField)}
 function describeParagraphs(
   types: Record<string, ChildType>,
   tokens: CompositionTokens,
+  hasSiteClasses: boolean,
 ): string {
   const entries = Object.values(types)
   if (!entries.length) return ''
@@ -334,7 +344,14 @@ function describeParagraphs(
         )
         lines.push(MEDIA_TEXT.replace('BREAKPOINTS', breakpoints))
       } else if (field.kind === 'link') {
-        lines.push(LINK_TEXT.replace('ATTRIBUTE', field.attribute))
+        lines.push(
+          LINK_TEXT.replace('ATTRIBUTE', field.attribute).replace(
+            'STYLE',
+            hasSiteClasses
+              ? "give it one of the site's classes (below), or style it yourself"
+              : 'style it as a button or a link yourself',
+          ),
+        )
       } else {
         lines.push(
           `  - \`${field.attribute}\` is the ID of a ${field.targetType ?? 'referenced'} entity (${field.label}).`,
@@ -588,16 +605,62 @@ function describeTokens(t: CompositionTokens): string {
   return lines.join('\n')
 }
 
+/**
+ * The site's classes a composition may use: their names stay as written, so
+ * the site's rules style the element.
+ */
+function describeSiteClasses(
+  classes: Record<string, CompositionClass>,
+): string {
+  const entries = Object.entries(classes)
+  if (!entries.length) return ''
+  const withModifier = entries.find(
+    ([, definition]) => Object.keys(definition.modifiers ?? {}).length,
+  )
+  const example = withModifier
+    ? `${withModifier[0]} ${Object.keys(withModifier[1].modifiers!)[0]}`
+    : null
+  const lines = [
+    "## The site's classes",
+    '',
+    "The site's own classes: they keep their names in your markup, so the site's rules style the element. Use them where they fit, instead of styling your own.",
+    '',
+    "- **Place them, don't restyle them:** your CSS may give them a margin, a grid cell or an order (`.actions .x { margin-top: var(--space-sm) }`), but no colours, sizes or shapes. For another look, use a class of your own instead.",
+  ]
+  if (example) {
+    lines.push(
+      `- **A modifier goes with its class,** on the same element: ${code(`class="${example}"`)}.`,
+    )
+  }
+  lines.push('')
+  for (const [name, definition] of entries) {
+    lines.push(`- ${code(name)}: ${definition.description}`)
+    for (const [modifier, description] of Object.entries(
+      definition.modifiers ?? {},
+    )) {
+      lines.push(`  - ${code(modifier)}: ${description}`)
+    }
+  }
+  return lines.join('\n')
+}
+
 /** The guide, for the agent: read once before writing a composition. */
 export function writeGuide(input: GuideInput): string {
+  const siteClasses = getSiteClasses(input.tokens)
+  const hasSiteClasses = Object.keys(siteClasses).length > 0
   return [
     intro(input.components),
     input.site.trim(),
-    describeElements(input.reservedIds, input.textsField),
-    describeParagraphs(input.types, input.tokens),
+    describeElements(input.reservedIds, input.textsField, hasSiteClasses),
+    describeParagraphs(input.types, input.tokens, hasSiteClasses),
     describeComponents(input.components, input.componentGuides),
     [
-      CSS_RULES,
+      CSS_RULES.replace(
+        'SITE_CLASSES',
+        hasSiteClasses
+          ? " Except the site's classes (below): they keep their names, and the site's rules reach them."
+          : '',
+      ),
       describeLayoutAndBreakpoints(input.tokens),
       describeCssLists(),
       CSS_MORE,
@@ -605,7 +668,13 @@ export function writeGuide(input: GuideInput): string {
       .filter(Boolean)
       .join('\n'),
     describeTokens(input.tokens),
-    DESIGN,
+    describeSiteClasses(siteClasses),
+    DESIGN.replace(
+      'SITE_CLASSES',
+      hasSiteClasses
+        ? "\n- **The site's classes first** for what they describe (a button, a link,\n  formatted text): the section then looks like the rest of the site."
+        : '',
+    ),
   ]
     .filter(Boolean)
     .join('\n\n')

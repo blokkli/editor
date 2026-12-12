@@ -68,12 +68,39 @@ export type CompositionLayout = {
   inset: { from: number; inset: number }[]
 }
 
+/**
+ * A class of the site's that a composition may use: the compiler leaves its
+ * name as written, so the site's rules for it apply.
+ */
+export type CompositionClass = {
+  /**
+   * What it's for and how it looks: what matters to the agent, not every
+   * value (a link: its colour, that it's inline; a button: its colours, its
+   * height). The agent reads it.
+   */
+  description: string
+  /**
+   * The classes that only go with this one (`is-secondary`), with what each
+   * changes.
+   */
+  modifiers?: Record<string, string>
+}
+
 export type CompositionTokens = {
   /** From the smallest to the largest. */
   breakpoints: Record<string, CompositionBreakpoint>
   groups: Record<string, CompositionTokenGroup>
   /** For the sizes of the images in a composition. */
   layout?: CompositionLayout
+  /**
+   * The site's classes a composition may use, by name: a button, a link, the
+   * container of formatted text. Only names that markup takes
+   * (`card-title`, not `md:flex`), none starting with `bk-`; others are
+   * ignored. Keep the site's rules for them in a cascade layer
+   * (`@layer components`): a composition's rules and the module's (which hide
+   * a tab's inactive panels) then win over them.
+   */
+  classes?: Record<string, CompositionClass>
 }
 
 /**

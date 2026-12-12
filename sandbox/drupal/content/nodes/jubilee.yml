@@ -58,7 +58,8 @@ field_paragraphs:
     composition: jubilee-then-now
     field_blokkli_composition_texts:
       title: 'Damals und heute'
-      text: 'Wo um 1900 die Fischerfamilien ihre Netze trockneten, liegen heute das Strandbad und die Uferpromenade. Ziehen Sie den Regler und sehen Sie, was aus dem Seeufer geworden ist – und was geblieben ist.'
+      # A markup text (v-html), in basic_html.
+      text: '<p>Wo um 1900 die Fischerfamilien ihre Netze trockneten, liegen heute das <a href="/de/themen/freizeit-kultur/sportanlagen">Strandbad</a> und die Uferpromenade.</p><p>Ziehen Sie den Regler und sehen Sie, was aus dem Seeufer geworden ist – <strong>und was geblieben ist</strong>.</p>'
       quote: '«Blockingen ist mit dem See gewachsen. Das Jubiläum feiern wir dort, wo alles angefangen hat: am Ufer.»'
       quote_by: 'Claudia Rüfenacht, Gemeindepräsidentin'
       compare_label: 'Das Seeufer um 1900 und heute'
