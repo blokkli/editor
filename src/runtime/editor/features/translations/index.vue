@@ -95,6 +95,7 @@ import {
 import type { Language } from '#blokkli/editor/types/state'
 import { BlokkliTransition } from '#blokkli/editor/components'
 import type { RenderedFieldListItem } from '#blokkli/editor/types/field'
+import { getComplexOption } from '#blokkli/editor/helpers/complexOption'
 import LanguageSwitcher from './LanguageSwitcher/index.vue'
 
 const CsvDialog = defineAsyncComponent(() => import('./CsvDialog/index.vue'))
@@ -176,12 +177,26 @@ const activeLanguage = computed<Language>(() => {
   )
 })
 
-const translateDisabledReason = computed<false | string>(() => {
-  const block = selection.item.value
-  if (!block) {
-    return false
+/**
+ * The complex option that edits a block's translation: of a block that has
+ * no other editing, a type whose editor edits translations.
+ */
+function getTranslatableComplexOption(block: RenderedFieldListItem) {
+  const definition = definitions.getBlockDefinition(
+    block.bundle,
+    block.fieldListType,
+    block.parentBlockBundle,
+  )
+  if (!definition?.editor?.disableEdit) {
+    return
   }
+  const option = getComplexOption(definition)
+  return option?.translatable ? option : undefined
+}
 
+function getTranslateDisabledReason(
+  block: RenderedFieldListItem,
+): false | string {
   if (block.library?.libraryItemUuid) {
     return $t(
       'translateLibraryBlock',
@@ -202,7 +217,12 @@ const translateDisabledReason = computed<false | string>(() => {
     block.parentBlockBundle,
   )
 
-  if (definition?.editor?.disableEdit) {
+  // A block without other editing whose complex option edits translations
+  // opens its overlay.
+  if (
+    definition?.editor?.disableEdit &&
+    !getComplexOption(definition)?.translatable
+  ) {
     return $t('editingDisabled', 'Editing is disabled for this block type.')
   }
   const type = types.getBlockBundleDefinition(block.bundle)
@@ -215,6 +235,11 @@ const translateDisabledReason = computed<false | string>(() => {
   }
 
   return false
+}
+
+const translateDisabledReason = computed<false | string>(() => {
+  const block = selection.item.value
+  return block ? getTranslateDisabledReason(block) : false
 })
 
 const markUpToDateDisabledReason = computed<false | string>(() => {
@@ -240,12 +265,22 @@ const markUpToDateDisabledReason = computed<false | string>(() => {
 
 function onTranslate(items: RenderedFieldListItem[]) {
   const item = items[0]
-  if (item) {
-    eventBus.emit('item:edit', {
-      uuid: item.uuid,
-      bundle: item.bundle,
-    })
+  if (!item) {
+    return
   }
+  const complexOption = getTranslatableComplexOption(item)
+  if (complexOption) {
+    eventBus.emit('option:edit-complex', {
+      uuid: item.uuid,
+      key: complexOption.key,
+      dataType: complexOption.dataType,
+    })
+    return
+  }
+  eventBus.emit('item:edit', {
+    uuid: item.uuid,
+    bundle: item.bundle,
+  })
 }
 
 function onMarkUpToDate(items: RenderedFieldListItem[] | string[]) {
@@ -276,11 +311,7 @@ function onMarkUpToDate(items: RenderedFieldListItem[] | string[]) {
 }
 
 onBlokkliEvent('item:doubleClick', function (block) {
-  if (
-    isTranslating.value &&
-    !translateDisabledReason.value &&
-    permissions.canEditBlock(block.uuid)
-  ) {
+  if (isTranslating.value && !getTranslateDisabledReason(block)) {
     onTranslate([block])
   }
 })

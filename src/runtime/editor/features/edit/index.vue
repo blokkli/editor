@@ -19,6 +19,7 @@ import { onBlokkliEvent } from '#blokkli/editor/composables'
 import type { RenderedFieldListItem } from '#blokkli/editor/types/field'
 import { featureFragmentNames } from '#blokkli-build/editor-config'
 import { fragmentBlockBundle } from '#blokkli-build/config'
+import { getComplexOption } from '#blokkli/editor/helpers/complexOption'
 
 defineBlokkliFeature({
   id: 'edit',
@@ -34,27 +35,6 @@ const { eventBus, selection, state, $t, adapter, definitions, permissions } =
 const userCanEditLibraryItems = computed(() =>
   permissions.hasPermission('edit_library_item'),
 )
-
-function getComplexOption(
-  item: RenderedFieldListItem,
-): { key: string; dataType: string } | undefined {
-  const definition = definitions.getBlockDefinition(
-    item.bundle,
-    item.fieldListType,
-    item.parentBlockBundle,
-  )
-  if (!definition?.options) {
-    return
-  }
-  const keys = Object.keys(definition.options)
-  for (let i = 0; i < keys.length; i++) {
-    const key = keys[i]
-    if (!key) continue
-    const option = definition.options[key]
-    if (option?.type !== 'json' || !option.dataType) continue
-    return { key, dataType: option.dataType }
-  }
-}
 
 // The URL of the library item's page, if the adapter can build it.
 function getLibraryItemEditUrl(item: RenderedFieldListItem): string | null {
@@ -113,7 +93,7 @@ const editDisabledReason = computed<false | string>(() => {
 
   // Editing is explicitly disabled via the definition, but still allow it if
   // the block has a complex option that can be opened.
-  if (definition?.editor?.disableEdit && !getComplexOption(item)) {
+  if (definition?.editor?.disableEdit && !getComplexOption(definition)) {
     return $t('editingDisabled', 'Editing is disabled for this block type.')
   }
 
@@ -196,8 +176,13 @@ function onClick(items: RenderedFieldListItem[]) {
   )
 
   if (definition?.editor?.disableEdit) {
-    const complexOption = getComplexOption(item)
+    const complexOption = getComplexOption(definition)
     if (complexOption) {
+      // Outside editing mode, its translation is edited with "Edit
+      // translation…", which opens it too.
+      if (state.editMode.value !== 'editing') {
+        return
+      }
       eventBus.emit('option:edit-complex', {
         uuid: item.uuid,
         key: complexOption.key,

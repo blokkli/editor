@@ -64,6 +64,28 @@ function overlayInput(overlay: Locator, key: string): Locator {
   )
 }
 
+/**
+ * A text of the composition as the editor has it: in the current language,
+ * or as the adapter loads it in another.
+ */
+function textRow(
+  page: Page,
+  key: string,
+  langcode?: string,
+): Promise<{ value: string; langcode?: string } | null> {
+  return page.evaluate(
+    async ({ uuid, name, langcode }) => {
+      const app = window.__BLOKKLI__!.app!
+      const rows = langcode
+        ? await app.adapter.loadTextFieldValuesForLanguage!(langcode)
+        : app.fieldValue.getTextFieldValues()
+      const row = rows.find((v) => v.uuid === uuid && v.fieldName === name)
+      return row ? { value: row.value, langcode: row.langcode } : null
+    },
+    { uuid: COMPOSITION, name: compositionText(key), langcode },
+  )
+}
+
 /** The translate dialog's row of a text of the composition. */
 function batchRow(page: Page, key: string): Locator {
   return page.locator(
@@ -411,5 +433,61 @@ describe('composition: texts', async () => {
     expect(
       await storedFieldValue(page, COMPOSITION, compositionText('hint')),
     ).toBe('Ein Hinweis')
+  })
+
+  test('translators translate every text in the overlay', async () => {
+    // In German, after the workbench: the translation has no `note`.
+    await selectBlock(page, COMPOSITION)
+    await clickItemAction(page, 'translate')
+    const overlay = complexOptionOverlay(page, 'composition')
+    await overlay
+      .locator('[data-test="composition-texts"]')
+      .waitFor({ state: 'visible' })
+    // The texts only: the source is the same in every language.
+    expect(
+      await overlay.locator('[data-test="composition-source"]').count(),
+    ).toBe(0)
+    expect(await overlayInput(overlay, 'hint').inputValue()).toBe('Ein Hinweis')
+    // A text the translation lacks starts empty, with the English one as
+    // placeholder: what the page shows for it.
+    const note = overlayInput(overlay, 'note')
+    expect(await note.inputValue()).toBe('')
+    await expect.poll(() => note.getAttribute('placeholder')).toBe('A new note')
+
+    await note.fill('Eine neue Notiz')
+    const stored = nextMutation(page, 'pbBulkUpdateFieldValues')
+    await closeComplexOption(page, 'composition')
+    const variables = await stored
+    expect(variables.langcode).toBe('de')
+    expect(variables.items).toEqual([
+      {
+        uuid: COMPOSITION,
+        name: compositionText('note'),
+        value: 'Eine neue Notiz',
+      },
+    ])
+    // German has a text of its own now; English keeps its.
+    await expect
+      .poll(() => textRow(page, 'note'))
+      .toEqual({ value: 'Eine neue Notiz', langcode: 'de' })
+    expect(await textRow(page, 'note', 'en')).toEqual({
+      value: 'A new note',
+      langcode: 'en',
+    })
+
+    // A double-click on the composition opens it too. With Ctrl held, it
+    // goes to the block, past the text under the pointer.
+    const heading = page.locator(
+      `[data-bk-uuid="${COMPOSITION}"] [data-blokkli-editable-field="${compositionText('title')}"]`,
+    )
+    const { x, y } = await pointAt(page, heading)
+    await page.keyboard.down('Control')
+    await page.mouse.dblclick(x, y)
+    await page.keyboard.up('Control')
+    await overlay
+      .locator('[data-test="composition-texts"]')
+      .waitFor({ state: 'visible' })
+    expect(await note.inputValue()).toBe('Eine neue Notiz')
+    await closeComplexOption(page, 'composition')
   })
 })

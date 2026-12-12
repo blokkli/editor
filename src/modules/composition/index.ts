@@ -87,6 +87,8 @@ export default defineBlokkliModule({
       editorIcon: 'bk_mdi_dashboard',
       // It places the paragraphs of its field.
       nestsBlocks: true,
+      // Its texts are translated in it.
+      translatable: true,
     })
 
     // The key that signs compiled compositions (PKCS#8, DER, base64), from
