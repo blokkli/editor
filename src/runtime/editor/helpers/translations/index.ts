@@ -42,24 +42,36 @@ export type ValueTranslationState = 'missing' | 'outdated' | 'translated'
 /**
  * Gets the state of a value in a target language.
  *
+ * A fragment's default translates a default: a target that is its default in
+ * the target language is translated when the source is a default too, and
+ * missing when the source is a text of its own.
+ *
  * @param source - The value in the source language.
  * @param target - The value as the adapter loads it for the target language,
- * if it has one. A value in another language is the source's fallback.
+ * if it has one. A value in another language is the source's fallback, or a
+ * default that the target language lacks.
  * @param targetLanguage - The target language.
  * @param isBlockOutdated - Whether the block's translation is outdated: what
  * tells when the adapter doesn't say per value.
  */
 export function getValueTranslationState(
-  source: Pick<TextFieldValue, 'value'>,
-  target: Pick<TextFieldValue, 'value' | 'langcode' | 'isOutdated'> | undefined,
+  source: Pick<TextFieldValue, 'value' | 'isDefault'>,
+  target:
+    | Pick<TextFieldValue, 'value' | 'langcode' | 'isOutdated' | 'isDefault'>
+    | undefined,
   targetLanguage: string,
   isBlockOutdated: boolean,
 ): ValueTranslationState {
   if (
     !target?.value ||
-    (target.langcode && target.langcode !== targetLanguage) ||
-    target.value === source.value
+    (target.langcode && target.langcode !== targetLanguage)
   ) {
+    return 'missing'
+  }
+  if (target.isDefault) {
+    return source.isDefault ? 'translated' : 'missing'
+  }
+  if (target.value === source.value) {
     return 'missing'
   }
   return (target.isOutdated ?? isBlockOutdated) ? 'outdated' : 'translated'

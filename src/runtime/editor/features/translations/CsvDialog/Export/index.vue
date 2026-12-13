@@ -104,7 +104,8 @@ import {
   type ValueTranslationState,
 } from '#blokkli/editor/helpers/translations'
 
-const { adapter, $t, state, blocks, context, dom, directive } = useBlokkli()
+const { adapter, $t, state, blocks, context, dom, directive, fieldValue } =
+  useBlokkli()
 
 const isLoading = ref(false)
 const onlyOutdated = ref(false)
@@ -246,12 +247,17 @@ async function loadExportData() {
   isLoading.value = true
 
   try {
-    const sourceValues =
-      await adapter.loadTextFieldValuesForLanguage!(sourceLanguage)
+    const sourceValues = fieldValue.withDefaultTexts(
+      await adapter.loadTextFieldValuesForLanguage!(sourceLanguage),
+      sourceLanguage,
+    )
 
     const translationMaps = new Map<string, Map<string, TextFieldValue>>()
     for (const langId of langIds) {
-      const values = await adapter.loadTextFieldValuesForLanguage!(langId)
+      const values = fieldValue.withDefaultTexts(
+        await adapter.loadTextFieldValuesForLanguage!(langId),
+        langId,
+      )
       translationMaps.set(
         langId,
         new Map(values.map((v) => [`${v.uuid}:${v.fieldName}`, v])),

@@ -225,7 +225,8 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const { adapter, $t, state, context, blocks, permissions } = useBlokkli()
+const { adapter, $t, state, context, blocks, permissions, fieldValue } =
+  useBlokkli()
 
 const files = ref<File[]>([])
 const changes = ref<ImportChange[] | null>(null)
@@ -314,7 +315,10 @@ async function loadCurrentValues(
   langcode: string,
 ): Promise<Map<string, TextFieldValue>> {
   const map = new Map<string, TextFieldValue>()
-  const values = await adapter.loadTextFieldValuesForLanguage!(langcode)
+  const values = fieldValue.withDefaultTexts(
+    await adapter.loadTextFieldValuesForLanguage!(langcode),
+    langcode,
+  )
   for (const v of values) {
     map.set(`${v.uuid}:${v.fieldName}`, v)
   }

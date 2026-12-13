@@ -1539,6 +1539,16 @@
             "en": "The default heading",
             "de": "Die vorgegebene Überschrift"
           }
+        },
+        "closing": {
+          "role": "plain",
+          "label": {
+            "en": "Closing"
+          },
+          "required": false,
+          "default": {
+            "en": "Only in English"
+          }
         }
       }
     },

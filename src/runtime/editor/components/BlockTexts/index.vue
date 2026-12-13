@@ -62,8 +62,9 @@ import Text from './Text/index.vue'
 
 // A block's texts by key, in the current language: also those without an
 // element on the page (an attribute, a closed tab's), as a table. A text that
-// is empty shows what the page shows instead: in a translation the source's
-// text, which is beside it, else its default. In a translation, an outdated
+// is empty shows what the page shows instead: a fragment's default, else in a
+// translation the source's text. In a translation, the source's text (or
+// default) is beside it. In a translation, an outdated
 // text is marked. save() saves the changed ones in one batch, with those
 // confirmed as still correct.
 const props = defineProps<{
@@ -122,10 +123,10 @@ const inputs = computed<Input[]>(() =>
         readOnly,
         maxLength: field.maxLength,
         default: text?.default,
-        // An empty text shows the source's, or the default of a text that
-        // has one and may be left as it is.
+        // An empty text shows its default, if it has one and isn't required,
+        // else a translation's shows the source's.
         allowEmpty:
-          isTranslation || (text?.default !== undefined && !text.required),
+          text?.default !== undefined ? !text.required : isTranslation,
       },
     ]
   }),
@@ -152,11 +153,18 @@ const sourceTexts = reactive<Record<string, string>>(
     : {},
 )
 
-/** What an empty input shows: what the page shows while the text is empty. */
+/**
+ * What an empty input shows: what the page shows while the text is empty. A
+ * fragment's default in the current language, else a translation's source
+ * text.
+ */
 const placeholders = computed<Record<string, string>>(() =>
-  isTranslation
-    ? sourceTexts
-    : Object.fromEntries(inputs.value.map((v) => [v.name, v.default ?? ''])),
+  Object.fromEntries(
+    inputs.value.map((v) => [
+      v.name,
+      v.default ?? (isTranslation ? (sourceTexts[v.name] ?? '') : ''),
+    ]),
+  ),
 )
 
 /** The translation's texts as the adapter loads them, by field name. */
@@ -203,8 +211,12 @@ async function loadTranslation() {
   const isOwn = (row: TextFieldValue) =>
     row.entityType === itemEntityType && row.uuid === props.uuid
   const [source, target] = await Promise.allSettled([
-    adapter.loadTextFieldValuesForLanguage(sourceLanguage),
-    adapter.loadTextFieldValuesForLanguage(language),
+    adapter
+      .loadTextFieldValuesForLanguage(sourceLanguage)
+      .then((rows) => fieldValue.withDefaultTexts(rows, sourceLanguage)),
+    adapter
+      .loadTextFieldValuesForLanguage(language)
+      .then((rows) => fieldValue.withDefaultTexts(rows, language)),
   ])
   // Without them, the inputs have no placeholder and no text is marked.
   if (source.status === 'fulfilled') {

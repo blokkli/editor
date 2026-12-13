@@ -96,6 +96,7 @@ import type { Language } from '#blokkli/editor/types/state'
 import { BlokkliTransition } from '#blokkli/editor/components'
 import type { RenderedFieldListItem } from '#blokkli/editor/types/field'
 import { getComplexOption } from '#blokkli/editor/helpers/complexOption'
+import { opensFragmentTexts } from '#blokkli/editor/helpers/fragmentTexts/opens'
 import LanguageSwitcher from './LanguageSwitcher/index.vue'
 
 const CsvDialog = defineAsyncComponent(() => import('./CsvDialog/index.vue'))
@@ -115,6 +116,7 @@ const { adapter } = defineBlokkliFeature({
   description: 'Adds support for block translations.',
 })
 
+const app = useBlokkli()
 const {
   eventBus,
   state,
@@ -126,7 +128,7 @@ const {
   definitions,
   blocks,
   permissions,
-} = useBlokkli()
+} = app
 
 const showCsvDialog = useDialog('translations-csv', 'center')
 const showTranslateDialog = useDialog('translations-translate', 'center')
@@ -218,10 +220,11 @@ function getTranslateDisabledReason(
   )
 
   // A block without other editing whose complex option edits translations
-  // opens its overlay.
+  // opens its overlay, and so does a fragment with texts.
   if (
     definition?.editor?.disableEdit &&
-    !getComplexOption(definition)?.translatable
+    !getComplexOption(definition)?.translatable &&
+    !opensFragmentTexts(app, block)
   ) {
     return $t('editingDisabled', 'Editing is disabled for this block type.')
   }
@@ -266,6 +269,10 @@ const markUpToDateDisabledReason = computed<false | string>(() => {
 function onTranslate(items: RenderedFieldListItem[]) {
   const item = items[0]
   if (!item) {
+    return
+  }
+  if (opensFragmentTexts(app, item)) {
+    eventBus.emit('fragment:edit-texts', { uuid: item.uuid })
     return
   }
   const complexOption = getTranslatableComplexOption(item)

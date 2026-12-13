@@ -119,10 +119,8 @@
                       "
                     />
                     <span
-                      v-else-if="
-                        currentValues.get(item.key) &&
-                        currentValues.get(item.key) !== item.value
-                      "
+                      v-else-if="hasOwnValue(item)"
+                      data-test="translations-batch-row-current"
                       v-text="stripHtml(currentValues.get(item.key)!)"
                     />
                     <span v-else class="text-mono-400 italic">&mdash;</span>
@@ -261,7 +259,8 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const { adapter, $t, state, context, blocks, types, permissions } = useBlokkli()
+const { adapter, $t, state, context, blocks, types, permissions, fieldValue } =
+  useBlokkli()
 
 type SourceItem = TextFieldValue & { key: string }
 
@@ -317,6 +316,18 @@ const currentValues = computed(() => {
   }
   return map
 })
+
+/**
+ * Whether the target language has a value of its own: one that isn't a copy of
+ * the source's, or a fragment's default that translates the source's.
+ */
+function hasOwnValue(item: SourceItem): boolean {
+  const current = currentValues.value.get(item.key)
+  return (
+    !!current &&
+    (current !== item.value || translationState(item) === 'translated')
+  )
+}
 
 function translationState(item: SourceItem): ValueTranslationState {
   return getValueTranslationState(
@@ -488,7 +499,8 @@ async function loadTexts() {
   errorMessage.value = ''
 
   try {
-    const source = await adapter.loadTextFieldValuesForLanguage!(
+    const source = fieldValue.withDefaultTexts(
+      await adapter.loadTextFieldValuesForLanguage!(sourceLanguage.value),
       sourceLanguage.value,
     )
     // Only the fields that the user may change.
@@ -505,7 +517,8 @@ async function loadTexts() {
       }))
 
     // Load current translation values.
-    const current = await adapter.loadTextFieldValuesForLanguage!(
+    const current = fieldValue.withDefaultTexts(
+      await adapter.loadTextFieldValuesForLanguage!(targetLanguage.value),
       targetLanguage.value,
     )
     targetValues.value = new Map(

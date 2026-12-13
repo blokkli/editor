@@ -1,13 +1,16 @@
 import { setup } from '@nuxt/test-utils/e2e'
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest'
-import type { Locator, Page } from 'playwright-core'
+import type { Page } from 'playwright-core'
 import { selectBlock } from '../../support/blocks'
 import {
   closeComplexOption,
   complexOptionOverlay,
 } from '../../support/complexOptions'
 import { blockText, blockTextKeys } from '../../support/blockTexts'
-import { compositionText } from '../../support/composition'
+import {
+  COMPOSITION_TEXTS_FIELD,
+  compositionText,
+} from '../../support/composition'
 import { storedFieldValue } from '../../support/editable'
 import { emitEvent } from '../../support/events'
 import { clickItemAction } from '../../support/itemActions'
@@ -20,10 +23,22 @@ import {
   workerSandbox,
 } from '../../support/sandbox'
 import { editorPath, openEditor } from '../../support/session'
-import { openTranslateDialog, switchLanguage } from '../../support/translations'
+import {
+  batchTextKeys,
+  batchTextRow,
+  closeTranslateDialog,
+  openTranslateDialogFor,
+  switchLanguage,
+  type BlockTexts,
+} from '../../support/translations'
 
 const COMPOSITION = seedUuid('paragraph', 'texts-composition')
 const KEYS = ['title', 'hint', 'note', 'firstTab', 'intro']
+const TEXTS: BlockTexts = {
+  uuid: COMPOSITION,
+  field: COMPOSITION_TEXTS_FIELD,
+  keys: KEYS,
+}
 
 /** Writes a text of the composition in the current language. */
 async function writeText(page: Page, key: string, value: string) {
@@ -64,66 +79,6 @@ function blockOutdated(page: Page): Promise<string[]> {
   )
 }
 
-/** The workbench's row of a text of the composition. */
-function batchRow(page: Page, key: string): Locator {
-  return page.locator(
-    `[data-test="translations-batch-row"][data-test-key="${COMPOSITION}:${compositionText(key)}"]`,
-  )
-}
-
-/** The keys whose rows the workbench shows. */
-async function shownKeys(page: Page): Promise<string[]> {
-  const shown: string[] = []
-  for (const key of KEYS) {
-    if ((await batchRow(page, key).count()) > 0) {
-      shown.push(key)
-    }
-  }
-  return shown
-}
-
-/** The keys whose rows are selected. */
-async function selectedKeys(page: Page): Promise<string[]> {
-  const selected: string[] = []
-  for (const key of KEYS) {
-    const checkbox = batchRow(page, key).locator(
-      '[data-test="translations-batch-row-checkbox"]',
-    )
-    if (await checkbox.isChecked()) {
-      selected.push(key)
-    }
-  }
-  return selected
-}
-
-/** The keys whose rows are marked outdated. */
-async function markedKeys(page: Page): Promise<string[]> {
-  const marked: string[] = []
-  for (const key of KEYS) {
-    const pill = batchRow(page, key).locator(
-      '[data-test="translations-batch-row-outdated"]',
-    )
-    if ((await pill.count()) > 0) {
-      marked.push(key)
-    }
-  }
-  return marked
-}
-
-/** Opens the workbench and waits for the composition's rows. */
-async function openWorkbench(page: Page): Promise<void> {
-  await openTranslateDialog(page)
-  for (const key of KEYS) {
-    await batchRow(page, key).waitFor({ state: 'visible' })
-  }
-}
-
-async function closeWorkbench(page: Page): Promise<void> {
-  const workbench = dialog(page, 'translations-translate')
-  await workbench.locator('[data-test="dialog-cancel"]').click()
-  await workbench.waitFor({ state: 'hidden' })
-}
-
 /**
  * A composition's texts are outdated each on its own: a German text is
  * outdated once its English text changed (content/nodes/texts-composition.yml,
@@ -162,29 +117,34 @@ describe('composition: outdated texts', async () => {
     expect(await outdatedTexts(page)).toEqual(['hint'])
     expect(await blockOutdated(page)).toEqual(['de'])
 
-    await openWorkbench(page)
+    await openTranslateDialogFor(page, TEXTS)
     // The outdated text and the missing one.
-    expect(await selectedKeys(page)).toEqual(['hint', 'note'])
-    expect(await markedKeys(page)).toEqual(['hint'])
+    expect(await batchTextKeys(page, TEXTS, 'selected')).toEqual([
+      'hint',
+      'note',
+    ])
+    expect(await batchTextKeys(page, TEXTS, 'outdated')).toEqual(['hint'])
 
     const onlyOutdated = page.locator(
       '[data-test="translations-batch-only-outdated"]',
     )
     await onlyOutdated.click()
-    await expect.poll(() => shownKeys(page)).toEqual(['hint'])
+    await expect
+      .poll(() => batchTextKeys(page, TEXTS, 'shown'))
+      .toEqual(['hint'])
     await onlyOutdated.click()
-    await expect.poll(() => shownKeys(page)).toEqual(KEYS)
-    await closeWorkbench(page)
+    await expect.poll(() => batchTextKeys(page, TEXTS, 'shown')).toEqual(KEYS)
+    await closeTranslateDialog(page)
   })
 
   test('a translated text is up to date, and so is the composition', async () => {
-    await openWorkbench(page)
+    await openTranslateDialogFor(page, TEXTS)
     const toggleAll = page.locator('[data-test="selection-table-toggle-all"]')
     if (!(await toggleAll.isChecked())) {
       await toggleAll.click()
     }
     await toggleAll.click()
-    await batchRow(page, 'hint')
+    await batchTextRow(page, TEXTS, 'hint')
       .locator('[data-test="translations-batch-row-checkbox"]')
       .click()
 
@@ -204,10 +164,10 @@ describe('composition: outdated texts', async () => {
     await expect.poll(() => blockOutdated(page)).toEqual([])
     expect(await outdatedTexts(page)).toEqual([])
 
-    await openWorkbench(page)
-    expect(await markedKeys(page)).toEqual([])
-    expect(await selectedKeys(page)).toEqual(['note'])
-    await closeWorkbench(page)
+    await openTranslateDialogFor(page, TEXTS)
+    expect(await batchTextKeys(page, TEXTS, 'outdated')).toEqual([])
+    expect(await batchTextKeys(page, TEXTS, 'selected')).toEqual(['note'])
+    await closeTranslateDialog(page)
   })
 
   test('auto-translation translates only the missing and outdated texts', async () => {

@@ -108,6 +108,48 @@ describe('getValueTranslationState', () => {
     ).toBe('translated')
   })
 
+  it('counts a default as translating a default', () => {
+    const sourceDefault = { value: 'Hello', isDefault: true }
+    // The target language's own default, also when it reads the same.
+    for (const value of ['Hallo', 'Hello']) {
+      expect(
+        getValueTranslationState(
+          sourceDefault,
+          { value, langcode: 'de', isDefault: true },
+          'de',
+          true,
+        ),
+      ).toBe('translated')
+    }
+    // A text of the source's own: the default translates nothing.
+    expect(
+      getValueTranslationState(
+        source,
+        { value: 'Hallo', langcode: 'de', isDefault: true },
+        'de',
+        false,
+      ),
+    ).toBe('missing')
+    // A default that the target language lacks: the first one's.
+    expect(
+      getValueTranslationState(
+        sourceDefault,
+        { value: 'Hello', langcode: 'en', isDefault: true },
+        'de',
+        false,
+      ),
+    ).toBe('missing')
+    // A text of the target's own translates the source's default.
+    expect(
+      getValueTranslationState(
+        sourceDefault,
+        { value: 'Hallo', langcode: 'de', isOutdated: false },
+        'de',
+        true,
+      ),
+    ).toBe('translated')
+  })
+
   it("follows the block's state when the adapter doesn't say", () => {
     // Without a language, the value is the target's own.
     expect(
@@ -148,6 +190,20 @@ describe('needsAutoTranslation', () => {
     expect(
       needsAutoTranslation(source, translated('field_texts:title'), 'de', true),
     ).toBe(false)
+  })
+
+  it("never replaces a fragment's default that translates a default", () => {
+    const source = { ...value('field_texts:title', 'Hello'), isDefault: true }
+    const germanDefault = {
+      ...value('field_texts:title', 'Hallo'),
+      langcode: 'de',
+      isDefault: true,
+    }
+    expect(needsAutoTranslation(source, germanDefault, 'de', true)).toBe(false)
+    // A default that German lacks is translated.
+    expect(
+      needsAutoTranslation(source, { ...source, langcode: 'en' }, 'de', false),
+    ).toBe(true)
   })
 
   it('translates every other value', () => {

@@ -25,7 +25,10 @@ import {
   blockTextInput,
   blockTextKeys,
 } from '../../support/blockTexts'
-import { compositionText } from '../../support/composition'
+import {
+  COMPOSITION_TEXTS_FIELD,
+  compositionText,
+} from '../../support/composition'
 import { recordHydrationMessages } from '../../support/hydration'
 import { selectedUuids } from '../../support/selection'
 import { countMutations, nextMutation } from '../../support/mutations'
@@ -41,7 +44,11 @@ import {
   openAnonymousPage,
   openEditor,
 } from '../../support/session'
-import { openTranslateDialog, switchLanguage } from '../../support/translations'
+import {
+  batchTextRow,
+  openTranslateDialogFor,
+  switchLanguage,
+} from '../../support/translations'
 
 const COMPOSITION = seedUuid('paragraph', 'texts-composition')
 
@@ -76,13 +83,6 @@ function textRow(
       return row ? { value: row.value, langcode: row.langcode } : null
     },
     { uuid: COMPOSITION, name: compositionText(key), langcode },
-  )
-}
-
-/** The translate dialog's row of a text of the composition. */
-function batchRow(page: Page, key: string): Locator {
-  return page.locator(
-    `[data-test="translations-batch-row"][data-test-key="${COMPOSITION}:${compositionText(key)}"]`,
   )
 }
 
@@ -395,17 +395,22 @@ describe('composition: texts', async () => {
 
   test('translators translate the texts in the workbench', async () => {
     await switchLanguage(page, 'de')
-    await openTranslateDialog(page)
-    for (const key of ['title', 'hint', 'note', 'firstTab', 'intro']) {
-      await batchRow(page, key).waitFor({ state: 'visible' })
-    }
+    await openTranslateDialogFor(page, {
+      uuid: COMPOSITION,
+      field: COMPOSITION_TEXTS_FIELD,
+      keys: ['title', 'hint', 'note', 'firstTab', 'intro'],
+    })
 
     const toggleAll = page.locator('[data-test="selection-table-toggle-all"]')
     if (!(await toggleAll.isChecked())) {
       await toggleAll.click()
     }
     await toggleAll.click()
-    await batchRow(page, 'title')
+    await batchTextRow(
+      page,
+      { uuid: COMPOSITION, field: COMPOSITION_TEXTS_FIELD },
+      'title',
+    )
       .locator('[data-test="translations-batch-row-checkbox"]')
       .click()
 

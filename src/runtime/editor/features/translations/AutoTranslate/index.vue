@@ -60,6 +60,7 @@ const {
   ui,
   permissions,
   blocks,
+  fieldValue,
 } = useBlokkli()
 
 const phase = ref<'idle' | 'loading' | 'approving'>('idle')
@@ -107,8 +108,12 @@ async function onClick() {
     const selectedUuids = new Set(selection.uuids.value)
 
     const [sourceValues, targetValues] = await Promise.all([
-      adapter.loadTextFieldValuesForLanguage!(sourceLanguage),
-      adapter.loadTextFieldValuesForLanguage!(targetLanguage),
+      adapter.loadTextFieldValuesForLanguage!(sourceLanguage).then((rows) =>
+        fieldValue.withDefaultTexts(rows, sourceLanguage),
+      ),
+      adapter.loadTextFieldValuesForLanguage!(targetLanguage).then((rows) =>
+        fieldValue.withDefaultTexts(rows, targetLanguage),
+      ),
     ])
     const targetByKey = new Map(
       targetValues.map((v) => [`${v.uuid}:${v.fieldName}`, v]),

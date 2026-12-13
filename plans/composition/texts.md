@@ -1030,9 +1030,36 @@ As built (2026-12-13), plan `dreamy-jumping-yao` in `~/.claude/plans/`:
 
 #### 6.3 Translations
 
-- The workbench's rule (a default translates a default), auto-translation
-  leaving defaults alone, Drupal hashing the source's default.
-- Tests: E2E (translate a default), Kernel (hash of a default).
+As built (2026-12-13):
+
+- **Default rows from the editor.** `TextFieldValue.isDefault`; its `langcode`
+  is the default's language (the requested one, else the first).
+  `withFragmentDefaults()` (`helpers/fragmentTexts`) adds a row per text of a
+  fragment's definition that has none, leaves out empty defaults and the keys
+  the definition lacks. `fieldValue.withDefaultTexts(rows, langcode)` applies it
+  to the page's fragments; every caller of `loadTextFieldValuesForLanguage()`
+  passes its rows through it (workbench, AutoTranslate, CSV export and import,
+  `BlockTexts`, the agent's `auto_translate_paragraphs`). A one-string default
+  is every language's.
+- **State rule** (`getValueTranslationState()`): a target that is a default in
+  the target language is translated when the source is a default too, else
+  missing; a default in another language is missing. Auto-translation follows
+  from it.
+- **Overlay in translating mode:** "Edit translation…" opens `fragment-texts`
+  for a fragment with texts (`opensFragmentTexts()`, shared with Edit). The
+  source column shows the source's text or default; a text with a default shows
+  the default in the current language as placeholder, and may be emptied unless
+  required, in every mode.
+- **Drupal:** `getSourceText()` of a field that doesn't fall back gives the
+  stored text, else the info hook's default in the source language
+  (`getShownText()`); `preSave()` compares the source's shown texts. A
+  translation of a default carries the default's hash, and is outdated once the
+  source stores a text or its default changes.
+- **Tests:** Kernel `TextsInfoTest::testSourceHashOfDefault`; unit specs of
+  `withFragmentDefaults()`, `resolveDefaultIn()` and the state rule; E2E
+  `features/fragments/translations.test.ts` (fixture
+  `nodes/fragment-translations.yml`, the fragment's new `closing` without a
+  German default). The workbench helpers moved to `support/translations.ts`.
 
 ## Open
 

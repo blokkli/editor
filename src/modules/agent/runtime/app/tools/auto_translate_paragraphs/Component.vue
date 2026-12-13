@@ -51,7 +51,7 @@ const emit = defineEmits<{
 }>()
 
 const blokkli = useBlokkli()
-const { $t, state, context: entityContext, types } = blokkli
+const { $t, state, context: entityContext, types, fieldValue } = blokkli
 
 const phase = ref<'loading' | 'approving'>('loading')
 const approvalItems = ref<ApprovalItem[]>([])
@@ -109,8 +109,12 @@ onMounted(async () => {
   const requestedUuids = new Set(props.params.uuids)
 
   const [sourceValues, targetValues] = await Promise.all([
-    adapter.loadTextFieldValuesForLanguage!(sourceLanguage),
-    adapter.loadTextFieldValuesForLanguage!(targetLanguage),
+    adapter.loadTextFieldValuesForLanguage!(sourceLanguage).then((rows) =>
+      fieldValue.withDefaultTexts(rows, sourceLanguage),
+    ),
+    adapter.loadTextFieldValuesForLanguage!(targetLanguage).then((rows) =>
+      fieldValue.withDefaultTexts(rows, targetLanguage),
+    ),
   ])
   const targetByKey = new Map(
     targetValues.map((v) => [`${v.uuid}:${v.fieldName}`, v]),

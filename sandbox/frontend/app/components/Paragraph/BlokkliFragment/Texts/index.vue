@@ -61,6 +61,8 @@ const { texts } = defineBlokkliFragment({
       required: true,
       default: { en: 'The default heading', de: 'Die vorgegebene Überschrift' },
     },
+    // A default without German: German shows the English one, untranslated.
+    closing: { label: 'Closing', default: { en: 'Only in English' } },
   },
 })
 </script>

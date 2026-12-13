@@ -7,6 +7,10 @@ import type { DirectiveProvider } from './directive'
 import type { StateProvider } from './state'
 import type { BlockDefinitionProvider } from './types'
 import type { BlocksProvider } from './blocks'
+import {
+  withFragmentDefaults,
+  type FragmentBlockTexts,
+} from '../helpers/fragmentTexts'
 
 /**
  * Simplified field type for editable fields.
@@ -36,6 +40,12 @@ export type TextFieldValue = {
    * the adapter doesn't say: the block's outdated translations tell instead.
    */
   isOutdated?: boolean
+
+  /**
+   * The value is the default that a fragment's code has for a text that isn't
+   * stored; `langcode` is the language of the default.
+   */
+  isDefault?: boolean
 }
 
 /**
@@ -125,6 +135,19 @@ export type FieldValueProvider = {
    * Returns an empty array without a state.
    */
   getTextFieldValues: () => TextFieldValue[]
+
+  /**
+   * The rows of a language as the translation flows read them: with a row of
+   * each fragment's text that isn't stored, holding its default, and without
+   * the texts that a fragment no longer has. Pass every result of the
+   * adapter's `loadTextFieldValuesForLanguage()` through it.
+   *
+   * @see withFragmentDefaults()
+   */
+  withDefaultTexts: (
+    rows: TextFieldValue[],
+    langcode: string,
+  ) => TextFieldValue[]
 
   /**
    * Get all droppable field values (item counts) from the mapped state.
@@ -401,6 +424,50 @@ export default function fieldValueProvider(
     return !types.getBlockText(host, row.fieldName)
   }
 
+  /** The fragment blocks of the page with the texts of their definition. */
+  function getFragmentBlockTexts(): FragmentBlockTexts[] {
+    return blocks.getAllBlocks().flatMap((block): FragmentBlockTexts[] => {
+      const name = block.fragment?.name
+      if (block.bundle !== fragmentBlockBundle || !name) return []
+      const definitionTexts = definitions.getFragmentDefinition(name)?.texts
+      if (!definitionTexts) return []
+      const host: EntityContext = {
+        type: itemEntityType,
+        uuid: block.uuid,
+        bundle: block.bundle,
+      }
+      const texts = types
+        .getEditableFields(host)
+        .flatMap((field): FragmentBlockTexts['texts'] => {
+          const { key } = splitFieldName(field.name)
+          const text = key === null ? undefined : definitionTexts[key]
+          if (!text) return []
+          return [
+            {
+              fieldName: field.name,
+              markup: field.type === 'frame',
+              default: text.default,
+            },
+          ]
+        })
+      return [
+        {
+          uuid: block.uuid,
+          entityType: itemEntityType,
+          entityBundle: block.bundle,
+          texts,
+        },
+      ]
+    })
+  }
+
+  function withDefaultTexts(
+    rows: TextFieldValue[],
+    langcode: string,
+  ): TextFieldValue[] {
+    return withFragmentDefaults(rows, langcode, getFragmentBlockTexts())
+  }
+
   function getTextFieldValues(): TextFieldValue[] {
     // Without a state (it couldn't be loaded), there are no values.
     if (!state.stateAvailable.value) {
@@ -480,6 +547,7 @@ export default function fieldValueProvider(
     readRawValue,
     readFieldValue,
     getTextFieldValues,
+    withDefaultTexts,
     getDroppableFieldValues,
     getDroppableFieldCount,
     getDroppableFieldIds,

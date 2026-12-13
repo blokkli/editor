@@ -66,10 +66,13 @@ function onClosed() {
   uuid.value = null
 }
 
-// In editing mode only: in a translation, the table would show the source's
-// stored texts beside a fragment's, but not the source's defaults.
+// Edit opens it in editing mode, "Edit translation…" in translating mode.
 onBlokkliEvent('fragment:edit-texts', (e) => {
-  if (state.editMode.value !== 'editing' || !permissions.canEditBlock(e.uuid)) {
+  const mode = state.editMode.value
+  if (
+    (mode !== 'editing' && mode !== 'translating') ||
+    !permissions.canEditBlock(e.uuid)
+  ) {
     return
   }
   uuid.value = e.uuid

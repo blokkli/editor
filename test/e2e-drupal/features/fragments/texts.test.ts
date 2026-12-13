@@ -14,6 +14,7 @@ import {
   storedFieldValue,
   waitForEditableText,
 } from '../../support/editable'
+import { fragmentText } from '../../support/fragments'
 import { recordHydrationMessages } from '../../support/hydration'
 import { selectBlock } from '../../support/blocks'
 import {
@@ -39,11 +40,6 @@ import { switchLanguage } from '../../support/translations'
 
 const FRAGMENT = seedUuid('paragraph', 'fragment-texts')
 const WITHOUT_TEXTS = seedUuid('paragraph', 'fragment-without-texts')
-
-/** The name a text of a fragment is edited as: `<field>:<key>`. */
-function fragmentText(key: string): string {
-  return `field_blokkli_fragment_texts:${key}`
-}
 
 /** The fragment's texts, opened with its Edit action. */
 async function openTexts(page: Page): Promise<Locator> {
@@ -281,6 +277,7 @@ describe('fragments: texts', async () => {
       'label',
       'intro',
       'heading',
+      'closing',
     ])
     expect(
       await blockText(overlay, 'label')

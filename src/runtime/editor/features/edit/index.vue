@@ -18,9 +18,9 @@ import { PluginItemAction } from '#blokkli/editor/plugins'
 import { onBlokkliEvent } from '#blokkli/editor/composables'
 import type { RenderedFieldListItem } from '#blokkli/editor/types/field'
 import { featureFragmentNames } from '#blokkli-build/editor-config'
-import { fragmentBlockBundle, itemEntityType } from '#blokkli-build/config'
+import { fragmentBlockBundle } from '#blokkli-build/config'
 import { getComplexOption } from '#blokkli/editor/helpers/complexOption'
-import { splitFieldName } from '../../../../global/helpers/textFieldName'
+import { opensFragmentTexts } from '#blokkli/editor/helpers/fragmentTexts/opens'
 
 defineBlokkliFeature({
   id: 'edit',
@@ -30,16 +30,9 @@ defineBlokkliFeature({
   requiredAdapterMethods: ['formFrameBuilder'],
 })
 
-const {
-  eventBus,
-  selection,
-  state,
-  $t,
-  adapter,
-  definitions,
-  permissions,
-  types,
-} = useBlokkli()
+const app = useBlokkli()
+const { eventBus, selection, state, $t, adapter, definitions, permissions } =
+  app
 
 const userCanEditLibraryItems = computed(() =>
   permissions.hasPermission('edit_library_item'),
@@ -66,23 +59,6 @@ function isFeatureFragment(item: RenderedFieldListItem): boolean {
   )
 }
 
-/**
- * The fragment's definition has texts, which Edit opens if the adapter can
- * save them.
- */
-function hasTexts(item: RenderedFieldListItem): boolean {
-  if (!adapter.updateFieldValueBatched) {
-    return false
-  }
-  return types
-    .getEditableFields({
-      type: itemEntityType,
-      uuid: item.uuid,
-      bundle: item.bundle,
-    })
-    .some((field) => splitFieldName(field.name).key !== null)
-}
-
 const editDisabledReason = computed<false | string>(() => {
   const item = selection.item.value
 
@@ -107,7 +83,7 @@ const editDisabledReason = computed<false | string>(() => {
   // Fragments provided by features can always be edited, others when they
   // have texts.
   if (isFragment(item)) {
-    return isFeatureFragment(item) || hasTexts(item)
+    return isFeatureFragment(item) || opensFragmentTexts(app, item)
       ? false
       : $t('editFragmentNotEditable', 'This fragment cannot be edited.')
   }
@@ -192,7 +168,7 @@ function onClick(items: RenderedFieldListItem[]) {
         uuid: item.uuid,
         name: item.fragment!.name,
       })
-    } else if (hasTexts(item)) {
+    } else if (opensFragmentTexts(app, item)) {
       eventBus.emit('fragment:edit-texts', { uuid: item.uuid })
     }
     return

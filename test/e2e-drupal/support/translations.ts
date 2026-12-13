@@ -1,4 +1,4 @@
-import type { Page } from 'playwright-core'
+import type { Locator, Page } from 'playwright-core'
 import {
   buildCsv,
   type CsvRow,
@@ -54,6 +54,73 @@ export async function openTranslateDialog(page: Page): Promise<void> {
     )
     .first()
     .waitFor({ state: 'visible' })
+}
+
+/** A block's texts by key: `<field>:<key>`. */
+export type BlockTexts = {
+  uuid: string
+  field: string
+  keys: string[]
+}
+
+/** The translate workbench's row of a text of a block. */
+export function batchTextRow(
+  page: Page,
+  texts: Pick<BlockTexts, 'uuid' | 'field'>,
+  key: string,
+): Locator {
+  return page.locator(
+    `[data-test="translations-batch-row"][data-test-key="${texts.uuid}:${texts.field}:${key}"]`,
+  )
+}
+
+/**
+ * The keys of a block's texts whose rows in the translate workbench are
+ * shown, selected or marked outdated, in the order of `texts.keys`.
+ */
+export async function batchTextKeys(
+  page: Page,
+  texts: BlockTexts,
+  state: 'shown' | 'selected' | 'outdated',
+): Promise<string[]> {
+  const keys: string[] = []
+  for (const key of texts.keys) {
+    const row = batchTextRow(page, texts, key)
+    if ((await row.count()) === 0) {
+      continue
+    }
+    const matches =
+      state === 'shown' ||
+      (state === 'selected'
+        ? await row
+            .locator('[data-test="translations-batch-row-checkbox"]')
+            .isChecked()
+        : (await row
+            .locator('[data-test="translations-batch-row-outdated"]')
+            .count()) > 0)
+    if (matches) {
+      keys.push(key)
+    }
+  }
+  return keys
+}
+
+/** Opens the translate workbench and waits for the rows of a block's texts. */
+export async function openTranslateDialogFor(
+  page: Page,
+  texts: BlockTexts,
+): Promise<void> {
+  await openTranslateDialog(page)
+  for (const key of texts.keys) {
+    await batchTextRow(page, texts, key).waitFor({ state: 'visible' })
+  }
+}
+
+/** Closes the translate workbench without applying anything. */
+export async function closeTranslateDialog(page: Page): Promise<void> {
+  const workbench = dialog(page, 'translations-translate')
+  await workbench.locator('[data-test="dialog-cancel"]').click()
+  await workbench.waitFor({ state: 'hidden' })
 }
 
 /**
