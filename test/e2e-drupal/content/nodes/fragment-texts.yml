@@ -1,0 +1,14 @@
+# A fragment's texts (features/fragments/texts), at /en/fragment-texts and
+# /de/fragment-texte: the test fragment `texts_test`
+# (sandbox/frontend/app/components/Paragraph/BlokkliFragment/Texts). Its title
+# is stored in English only: German shows the German default. Its subtitle is
+# never stored. Only editorial and office nodes allow fragments.
+key: fragment-texts
+type: editorial
+title: { en: Fragment texts, de: Fragment-Texte }
+field_paragraphs:
+  - type: blokkli_fragment
+    key: fragment-texts
+    field_blokkli_fragment_name: texts_test
+    field_blokkli_fragment_texts:
+      title: { en: 'A stored title', de: null }

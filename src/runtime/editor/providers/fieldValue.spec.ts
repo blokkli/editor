@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import { itemEntityType } from '#blokkli-build/config'
 import fieldValueProvider, { type TextFieldValue } from './fieldValue'
+import type { BlockText } from './types'
 
 const ENTITY_TYPE = 'content'
 
@@ -14,6 +15,8 @@ function createProvider(options: {
   /** Block uuids the mapped state walked. */
   knownBlocks?: string[]
   rendered?: string
+  /** The texts of blocks by key (`field_texts:title`), as resolvers give them. */
+  blockTexts?: Record<string, BlockText>
 }) {
   const rendered = options.rendered ?? '<p>RENDERED</p>'
   const element = document.createElement('div')
@@ -33,6 +36,7 @@ function createProvider(options: {
   }
   const types = {
     getEditableField: () => ({ type: 'markup' }),
+    getBlockText: (_host: unknown, name: string) => options.blockTexts?.[name],
   }
   const definitions = {
     getProviderDefinition: () => undefined,
@@ -112,6 +116,36 @@ describe('readRawValue', () => {
         'markup',
       ),
     ).toBe('')
+  })
+
+  it("reads a text that isn't stored as its default, which the block shows", () => {
+    // A fragment shows the default of its code until an editor changes the
+    // text: that is what the agent and the translations must read.
+    const provider = createProvider({
+      textFieldValues: [value('block-1', 'field_texts:title', 'Stored')],
+      knownBlocks: ['block-1'],
+      rendered: 'RENDERED',
+      blockTexts: {
+        'field_texts:subtitle': {
+          key: 'subtitle',
+          label: 'Subtitle',
+          default: 'The default',
+        },
+        'field_texts:note': { key: 'note', label: 'Note' },
+      },
+    })
+    const read = (name: string) =>
+      provider.readRawValue(
+        itemEntityType,
+        'block-1',
+        'blokkli_fragment',
+        name,
+        'plain',
+      )
+    expect(read('field_texts:title')).toBe('Stored')
+    expect(read('field_texts:subtitle')).toBe('The default')
+    // A text without a default (a composition's) is empty.
+    expect(read('field_texts:note')).toBe('')
   })
 
   it('falls back to the rendered value when the adapter exposes an empty array', () => {

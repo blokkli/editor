@@ -4,7 +4,10 @@ status: true
 dependencies:
   config:
     - field.field.paragraph.blokkli_fragment.field_blokkli_fragment_name
+    - field.field.paragraph.blokkli_fragment.field_blokkli_fragment_texts
     - paragraphs.paragraphs_type.blokkli_fragment
+  module:
+    - paragraphs_blokkli
 _core:
   default_config_hash: JnsDCk19DeWPU0TxBUAUNqKXmA436vDIUbJK5P1nYnI
 id: paragraph.blokkli_fragment.default
@@ -19,6 +22,12 @@ content:
     settings:
       size: 60
       placeholder: ''
+    third_party_settings: {  }
+  field_blokkli_fragment_texts:
+    type: paragraphs_blokkli_texts
+    weight: 1
+    region: content
+    settings: {  }
     third_party_settings: {  }
 hidden:
   created: true

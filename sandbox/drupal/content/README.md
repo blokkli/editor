@@ -155,6 +155,24 @@ lists the paragraphs that the source places, with their fields:
 - **A countdown's moment must be in the future** (its `future` check): the
   jubilee's on 27 August 2027 fails the bake once it has passed. Move it then.
 
+## Fragments
+
+A fragment paragraph (`blokkli_fragment`) names its fragment, and stores the
+texts that editors changed in `field_blokkli_fragment_texts`, a map by key like
+a composition's (`title: { en: …, de: … }`). Leave out what the fragment's code
+has as its default: only changed texts are stored.
+
+```yaml
+- type: blokkli_fragment
+  field_blokkli_fragment_name: today
+  field_blokkli_fragment_texts:
+    collection: { en: Next pickup, de: null }
+```
+
+A language the map lacks gets the source language's text, as Drupal copies it
+into a new translation. A `null` stores nothing in its language, which then
+shows the fragment's default in that language, never the source's text.
+
 ## Menus and comments
 
 ```yaml

@@ -20,4 +20,5 @@ default_value: {  }
 default_value_callback: ''
 settings:
   format: basic_html
+  source_fallback: true
 field_type: paragraphs_blokkli_texts

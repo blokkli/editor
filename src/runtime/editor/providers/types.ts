@@ -193,6 +193,12 @@ export type BlockText = {
    * The text can't be empty.
    */
   required?: boolean
+
+  /**
+   * What the block shows while the text isn't stored, in the content's
+   * language: a fragment's default.
+   */
+  default?: string
 }
 
 /**
@@ -310,6 +316,16 @@ export type BlockDefinitionProvider = {
    * Removes a resolver of the texts of blocks.
    */
   removeBlockTextsResolver: (resolver: BlockTextsResolver) => void
+
+  /**
+   * Gets a text of a block by its name (`field_texts:title`), as its resolver
+   * gives it.
+   *
+   * @param host - The block.
+   * @param name - The name of the text.
+   * @returns The text, or undefined if the name isn't a text of the block.
+   */
+  getBlockText: (host: EntityContext, name: string) => BlockText | undefined
 
   /**
    * Gets the editable field of a block or of the page by its name.
@@ -437,6 +453,27 @@ export default async function (
     }
   }
 
+  function findBlockText(
+    host: EntityContext,
+    field: string,
+    key: string,
+  ): { textsField: TextsFieldConfig; text: BlockText } | undefined {
+    const textsField = getTextsField(host)
+    if (!textsField || textsField.name !== field) {
+      return undefined
+    }
+    const text = getBlockTexts(host).find((v) => v.key === key)
+    return text ? { textsField, text } : undefined
+  }
+
+  function getBlockText(
+    host: EntityContext,
+    name: string,
+  ): BlockText | undefined {
+    const { field, key } = splitFieldName(name)
+    return key === null ? undefined : findBlockText(host, field, key)?.text
+  }
+
   function getEditableField(
     host: EntityContext,
     name: string,
@@ -446,12 +483,8 @@ export default async function (
       return editableFieldConfig.forName(host.type, host.bundle, name)
     }
 
-    const textsField = getTextsField(host)
-    if (!textsField || textsField.name !== field) {
-      return undefined
-    }
-    const text = getBlockTexts(host).find((v) => v.key === key)
-    return text ? toEditableField(textsField, text) : undefined
+    const found = findBlockText(host, field, key)
+    return found ? toEditableField(found.textsField, found.text) : undefined
   }
 
   function getEditableFields(host: EntityContext): EditableFieldConfig[] {
@@ -598,6 +631,7 @@ export default async function (
     textsFieldConfig,
     addBlockTextsResolver,
     removeBlockTextsResolver,
+    getBlockText,
     getEditableField,
     getEditableFields,
     fieldConfig,

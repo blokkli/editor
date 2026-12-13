@@ -4,15 +4,23 @@
 
 <script lang="ts" setup>
 import { getComponent } from '#blokkli/helpers/imports'
-import { provide, defineBlokkli, inject } from '#imports'
+import { provide, defineBlokkli, inject, computed } from '#imports'
 import {
   INJECT_ALL_COMPONENTS_CHUNK,
   INJECT_FRAGMENT_CONTEXT,
+  INJECT_FRAGMENT_TEXTS,
 } from '#blokkli/helpers/injections'
 import type { BlokkliFragmentName } from '#blokkli-build/definitions'
+import type { FragmentTextItem } from '#blokkli/helpers/fragmentTexts'
 
 export type Props = {
   name: BlokkliFragmentName
+
+  /**
+   * The texts that editors changed, by key, in the page's language. The
+   * fragment's code has the defaults.
+   */
+  texts?: (FragmentTextItem | null)[] | null
 }
 
 const componentProps = defineProps<Props>()
@@ -40,4 +48,8 @@ const component = getComponent(
 )
 
 provide(INJECT_FRAGMENT_CONTEXT, ctx)
+provide(
+  INJECT_FRAGMENT_TEXTS,
+  computed(() => componentProps.texts ?? []),
+)
 </script>

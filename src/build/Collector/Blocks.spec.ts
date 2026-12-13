@@ -539,6 +539,37 @@ describe('validateBlockDefinition', () => {
     })
   })
 
+  describe('fragment texts', () => {
+    test("checks a fragment's texts, and fails the build on an error", () => {
+      const fragment: FragmentDefinitionInputBase = {
+        name: 'test',
+        label: 'Test',
+        texts: {
+          title: { default: { en: 'Title' } },
+          // @ts-expect-error A text needs a default.
+          Lead: { label: 'Lead' },
+        },
+      }
+      const errors = validateBlockDefinition(fragment, mockIcons)
+      expect(errors.map((error) => error.severity)).toEqual(['error', 'error'])
+      expect(errors[0]!.message).toContain('Text "Lead": a key starts with')
+      expect(errors[1]!.message).toContain('Text "Lead" needs a default')
+    })
+
+    test('accepts valid texts', () => {
+      expect(
+        validateBlockDefinition(
+          {
+            name: 'test',
+            label: 'Test',
+            texts: { title: { default: 'Title' } },
+          },
+          mockIcons,
+        ),
+      ).toEqual([])
+    })
+  })
+
   describe('hydrate', () => {
     test.each<BlockHydration>(['never', 'visible', 'idle'])(
       'returns no errors for "%s"',

@@ -1,0 +1,163 @@
+import { setup, url } from '@nuxt/test-utils/e2e'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import type { Page } from 'playwright-core'
+import {
+  blockHost,
+  editableOverlay,
+  editableText,
+  openEditableField,
+  plaintextEditor,
+  storedFieldValue,
+  waitForEditableText,
+} from '../../support/editable'
+import { recordHydrationMessages } from '../../support/hydration'
+import { nextMutation } from '../../support/mutations'
+import {
+  resetSandbox,
+  sandboxHost,
+  seedUuid,
+  workerSandbox,
+} from '../../support/sandbox'
+import {
+  editorPath,
+  openAnonymousPage,
+  openEditor,
+} from '../../support/session'
+
+const FRAGMENT = seedUuid('paragraph', 'fragment-texts')
+
+/** The name a text of a fragment is edited as: `<field>:<key>`. */
+function fragmentText(key: string): string {
+  return `field_blokkli_fragment_texts:${key}`
+}
+
+/**
+ * The texts of a fragment (content/nodes/fragment-texts.yml): the test
+ * fragment `texts_test` declares them with their defaults
+ * (sandbox/frontend/app/components/Paragraph/BlokkliFragment/Texts). Its title
+ * is stored in English only, its subtitle never, and its note is empty by
+ * default.
+ *
+ * Page lifecycle: an anonymous page for the server's HTML, then one editor
+ * page.
+ */
+describe('fragments: texts', async () => {
+  const sandbox = workerSandbox()
+  await setup({ host: sandboxHost(sandbox) })
+
+  beforeAll(() => {
+    resetSandbox(sandbox)
+  })
+
+  test('renders the stored text, else the default in the language, on the server', async () => {
+    const page = await openAnonymousPage(sandbox, { public: true })
+    const messages = recordHydrationMessages(page)
+    const pages = [
+      ['/en/fragment-texts', 'A stored title', 'The default subtitle'],
+      [
+        '/de/fragment-texte',
+        'Der vorgegebene Titel',
+        'Der vorgegebene Untertitel',
+      ],
+    ]
+    for (const [path, title, subtitle] of pages) {
+      const response = await page.goto(url(path!), { waitUntil: 'hydration' })
+      expect(response?.status()).toBe(200)
+      const html = (await response?.text()) ?? ''
+      expect(html).toMatch(
+        new RegExp(`data-test="fragment-texts-title"[^>]*>\\s*${title}\\s*<`),
+      )
+      expect(html).toMatch(
+        new RegExp(
+          `data-test="fragment-texts-subtitle"[^>]*>\\s*${subtitle}\\s*<`,
+        ),
+      )
+      // The note is empty by default: the fragment leaves it out.
+      expect(html).not.toContain('data-test="fragment-texts-note"')
+    }
+    expect(messages).toEqual([])
+    await page.close()
+  })
+
+  let page: Page
+
+  afterAll(async () => {
+    await page?.close()
+  })
+
+  test("a text that isn't stored has its default as its value", async () => {
+    page = await openEditor(
+      sandbox,
+      'Anna Keller',
+      editorPath('/en/fragment-texts', 'fragment-texts'),
+    )
+    const host = await blockHost(page, FRAGMENT)
+    expect(await editableText(page, fragmentText('subtitle'), host)).toBe(
+      'The default subtitle',
+    )
+    // What the agent and the translations read: not an empty text.
+    expect(
+      await page.evaluate(
+        ({ uuid, name }) =>
+          window.__BLOKKLI__!.app!.fieldValue.readRawValue(
+            'paragraph',
+            uuid,
+            'blokkli_fragment',
+            name,
+            'plain',
+          ),
+        { uuid: FRAGMENT, name: fragmentText('subtitle') },
+      ),
+    ).toBe('The default subtitle')
+  })
+
+  test('editors edit a text where it is, and Drupal stores it', async () => {
+    const host = await blockHost(page, FRAGMENT)
+    await openEditableField(page, fragmentText('title'), FRAGMENT)
+    expect(await plaintextEditor(page).inputValue()).toBe('A stored title')
+    await plaintextEditor(page).fill('An edited title')
+    const stored = nextMutation(page, 'pbUpdateFieldValue')
+    await page.keyboard.press('Enter')
+    expect(await stored).toMatchObject({
+      uuid: FRAGMENT,
+      fieldName: fragmentText('title'),
+      value: 'An edited title',
+      langcode: 'en',
+    })
+    await editableOverlay(page).waitFor({ state: 'detached' })
+    await expect
+      .poll(() => storedFieldValue(page, FRAGMENT, fragmentText('title')))
+      .toBe('An edited title')
+    // Rendered by Vue again, from the stored texts.
+    await waitForEditableText(
+      page,
+      fragmentText('title'),
+      host,
+      'An edited title',
+    )
+  })
+
+  test('a cleared text shows its default again', async () => {
+    const host = await blockHost(page, FRAGMENT)
+    await openEditableField(page, fragmentText('title'), FRAGMENT)
+    await plaintextEditor(page).fill('')
+    const stored = nextMutation(page, 'pbUpdateFieldValue')
+    await page.keyboard.press('Enter')
+    expect(await stored).toMatchObject({
+      uuid: FRAGMENT,
+      fieldName: fragmentText('title'),
+      value: '',
+    })
+    await editableOverlay(page).waitFor({ state: 'detached' })
+    // Drupal stores no text for the key.
+    await expect
+      .poll(() => storedFieldValue(page, FRAGMENT, fragmentText('title')))
+      .toBeNull()
+    await waitForEditableText(
+      page,
+      fragmentText('title'),
+      host,
+      'The default title',
+    )
+  })
+})

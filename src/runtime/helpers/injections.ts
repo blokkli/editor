@@ -20,6 +20,7 @@ import type {
   PagerSlotContext,
 } from '#blokkli/types/field'
 import type { Eventbus } from '#blokkli/editor/events'
+import type { FragmentTextItem } from './fragmentTexts'
 import type { DomProvider } from '#blokkli/editor/providers/dom'
 import type { DefinitionProvider } from '#blokkli/editor/providers/definition'
 import type { BlokkliProviderEntityContext } from '#blokkli/types/provider'
@@ -216,6 +217,13 @@ export const INJECT_PROVIDER_CONTEXT = Symbol(
 export const INJECT_FRAGMENT_CONTEXT = Symbol(
   'blokkli_fragment_context',
 ) as InjectionKey<DefineBlokkliContext<any, any>>
+
+/**
+ * The texts that editors stored for the "blokkli_fragment" block.
+ */
+export const INJECT_FRAGMENT_TEXTS = Symbol(
+  'blokkli_fragment_texts',
+) as InjectionKey<ComputedRef<readonly (FragmentTextItem | null | undefined)[]>>
 
 /**
  * The unique key of the current provider.

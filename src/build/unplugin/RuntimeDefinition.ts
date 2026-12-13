@@ -66,6 +66,28 @@ function generateRuntimeArg(definition: ExtractedDefinition) {
   return `${definition.entityType}__${definition.bundle}::${getIdentifier(definition)}`
 }
 
+/**
+ * Gets the arguments that replace a definition in the component's code.
+ *
+ * The component gets the definition's key: the definition itself is only in
+ * the editor's definitions. A fragment also gets the defaults of its texts,
+ * which the page shows until an editor changes a text, on the server too.
+ */
+export function generateRuntimeArgs(definition: ExtractedDefinition): string {
+  const key = `"${generateRuntimeArg(definition)}"`
+  if (!isFragment(definition) || !definition.texts) {
+    return key
+  }
+  const texts = Object.entries(definition.texts).map(([textKey, text]) => [
+    textKey,
+    { default: text.default },
+  ])
+  if (!texts.length) {
+    return key
+  }
+  return `${key}, ${JSON.stringify(Object.fromEntries(texts))}`
+}
+
 export const RuntimeDefinitionPlugin = (
   nuxt: Nuxt,
   helper: ModuleHelper,
@@ -142,8 +164,7 @@ export const RuntimeDefinitionPlugin = (
                 const objectSource = s.slice(start, end)
                 const object = extract(objectSource)
                 if (object) {
-                  const arg = generateRuntimeArg(object)
-                  s.overwrite(start, end, `"${arg}"`)
+                  s.overwrite(start, end, generateRuntimeArgs(object))
                 }
               }
             }

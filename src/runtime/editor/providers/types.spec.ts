@@ -68,6 +68,25 @@ async function createProvider(
   return types
 }
 
+describe('getBlockText', () => {
+  it('finds a text of the block by its name, as the resolver gives it', async () => {
+    const types = await createProvider()
+    expect(types.getBlockText(COMPOSITION, 'field_texts:intro')).toEqual({
+      key: 'intro',
+      label: 'Intro',
+      markup: true,
+      required: true,
+    })
+  })
+
+  it("finds nothing for a field, another field's text or one the block doesn't have", async () => {
+    const types = await createProvider()
+    expect(types.getBlockText(COMPOSITION, 'field_title')).toBeUndefined()
+    expect(types.getBlockText(COMPOSITION, 'field_other:title')).toBeUndefined()
+    expect(types.getBlockText(COMPOSITION, 'field_texts:lead')).toBeUndefined()
+  })
+})
+
 describe('getEditableField', () => {
   it('finds a field by its bundle', async () => {
     const types = await createProvider()

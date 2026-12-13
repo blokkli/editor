@@ -3143,7 +3143,9 @@ interface Paragraph implements Entity & EntityRevisionable {
 
   """
   The texts by key of a paragraph with a field of texts, as compositions and
-  fragments have: a translation's missing keys from the source. Null without
+  fragments have. A composition's translation has the source's text of a key it
+  lacks; a fragment's doesn't, and the fragment shows its default. A paragraph
+  without a translation in the language has its source's texts. Null without
   such a field or without access to it.
   """
   paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
@@ -3255,7 +3257,9 @@ type ParagraphAccordion implements Paragraph & Entity & EntityRevisionable & Ent
 
   """
   The texts by key of a paragraph with a field of texts, as compositions and
-  fragments have: a translation's missing keys from the source. Null without
+  fragments have. A composition's translation has the source's text of a key it
+  lacks; a fragment's doesn't, and the fragment shows its default. A paragraph
+  without a translation in the language has its source's texts. Null without
   such a field or without access to it.
   """
   paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
@@ -3379,7 +3383,9 @@ type ParagraphBanner implements Paragraph & Entity & EntityRevisionable & Entity
 
   """
   The texts by key of a paragraph with a field of texts, as compositions and
-  fragments have: a translation's missing keys from the source. Null without
+  fragments have. A composition's translation has the source's text of a key it
+  lacks; a fragment's doesn't, and the fragment shows its default. A paragraph
+  without a translation in the language has its source's texts. Null without
   such a field or without access to it.
   """
   paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
@@ -3497,7 +3503,9 @@ type ParagraphBlokkliComposition implements Paragraph & Entity & EntityRevisiona
 
   """
   The texts by key of a paragraph with a field of texts, as compositions and
-  fragments have: a translation's missing keys from the source. Null without
+  fragments have. A composition's translation has the source's text of a key it
+  lacks; a fragment's doesn't, and the fragment shows its default. A paragraph
+  without a translation in the language has its source's texts. Null without
   such a field or without access to it.
   """
   paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
@@ -3561,7 +3569,7 @@ type ParagraphBlokkliComposition implements Paragraph & Entity & EntityRevisiona
 }
 
 "blökkli Fragment {entity_type: paragraph, bundle: blokkli_fragment}"
-type ParagraphBlokkliFragment implements Paragraph & Entity & EntityRevisionable {
+type ParagraphBlokkliFragment implements Paragraph & Entity & EntityRevisionable & EntityTranslatable {
   "{field: status} "
   statusRawField: FieldItemListBoolean
 
@@ -3615,7 +3623,9 @@ type ParagraphBlokkliFragment implements Paragraph & Entity & EntityRevisionable
 
   """
   The texts by key of a paragraph with a field of texts, as compositions and
-  fragments have: a translation's missing keys from the source. Null without
+  fragments have. A composition's translation has the source's text of a key it
+  lacks; a fragment's doesn't, and the fragment shows its default. A paragraph
+  without a translation in the language has its source's texts. Null without
   such a field or without access to it.
   """
   paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
@@ -3664,6 +3674,18 @@ type ParagraphBlokkliFragment implements Paragraph & Entity & EntityRevisionable
 
   "Checks if this entity is the latest revision."
   isLatestRevision: Boolean
+
+  "Get all translations."
+  translations: [ParagraphBlokkliFragment]
+
+  "Get a specific translation."
+  translation(
+    ""
+    langcode: Langcode!
+
+    "Return entity in current language if translation language does not exist."
+    fallback: Boolean
+  ): ParagraphBlokkliFragment
 }
 
 "Call to action {entity_type: paragraph, bundle: call_to_action}"
@@ -3739,7 +3761,9 @@ type ParagraphCallToAction implements Paragraph & Entity & EntityRevisionable & 
 
   """
   The texts by key of a paragraph with a field of texts, as compositions and
-  fragments have: a translation's missing keys from the source. Null without
+  fragments have. A composition's translation has the source's text of a key it
+  lacks; a fragment's doesn't, and the fragment shows its default. A paragraph
+  without a translation in the language has its source's texts. Null without
   such a field or without access to it.
   """
   paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
@@ -3851,7 +3875,9 @@ type ParagraphChart implements Paragraph & Entity & EntityRevisionable {
 
   """
   The texts by key of a paragraph with a field of texts, as compositions and
-  fragments have: a translation's missing keys from the source. Null without
+  fragments have. A composition's translation has the source's text of a key it
+  lacks; a fragment's doesn't, and the fragment shows its default. A paragraph
+  without a translation in the language has its source's texts. Null without
   such a field or without access to it.
   """
   paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
@@ -3963,7 +3989,9 @@ type ParagraphColumns implements Paragraph & Entity & EntityRevisionable {
 
   """
   The texts by key of a paragraph with a field of texts, as compositions and
-  fragments have: a translation's missing keys from the source. Null without
+  fragments have. A composition's translation has the source's text of a key it
+  lacks; a fragment's doesn't, and the fragment shows its default. A paragraph
+  without a translation in the language has its source's texts. Null without
   such a field or without access to it.
   """
   paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
@@ -4069,7 +4097,9 @@ type ParagraphContact implements Paragraph & Entity & EntityRevisionable {
 
   """
   The texts by key of a paragraph with a field of texts, as compositions and
-  fragments have: a translation's missing keys from the source. Null without
+  fragments have. A composition's translation has the source's text of a key it
+  lacks; a fragment's doesn't, and the fragment shows its default. A paragraph
+  without a translation in the language has its source's texts. Null without
   such a field or without access to it.
   """
   paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
@@ -4181,7 +4211,9 @@ type ParagraphEmbed implements Paragraph & Entity & EntityRevisionable & EntityT
 
   """
   The texts by key of a paragraph with a field of texts, as compositions and
-  fragments have: a translation's missing keys from the source. Null without
+  fragments have. A composition's translation has the source's text of a key it
+  lacks; a fragment's doesn't, and the fragment shows its default. A paragraph
+  without a translation in the language has its source's texts. Null without
   such a field or without access to it.
   """
   paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
@@ -4299,7 +4331,9 @@ type ParagraphFromLibrary implements Paragraph & Entity & EntityRevisionable {
 
   """
   The texts by key of a paragraph with a field of texts, as compositions and
-  fragments have: a translation's missing keys from the source. Null without
+  fragments have. A composition's translation has the source's text of a key it
+  lacks; a fragment's doesn't, and the fragment shows its default. A paragraph
+  without a translation in the language has its source's texts. Null without
   such a field or without access to it.
   """
   paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
@@ -4405,7 +4439,9 @@ type ParagraphGallery implements Paragraph & Entity & EntityRevisionable {
 
   """
   The texts by key of a paragraph with a field of texts, as compositions and
-  fragments have: a translation's missing keys from the source. Null without
+  fragments have. A composition's translation has the source's text of a key it
+  lacks; a fragment's doesn't, and the fragment shows its default. A paragraph
+  without a translation in the language has its source's texts. Null without
   such a field or without access to it.
   """
   paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
@@ -4517,7 +4553,9 @@ type ParagraphImage implements Paragraph & Entity & EntityRevisionable & EntityT
 
   """
   The texts by key of a paragraph with a field of texts, as compositions and
-  fragments have: a translation's missing keys from the source. Null without
+  fragments have. A composition's translation has the source's text of a key it
+  lacks; a fragment's doesn't, and the fragment shows its default. A paragraph
+  without a translation in the language has its source's texts. Null without
   such a field or without access to it.
   """
   paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
@@ -4641,7 +4679,9 @@ type ParagraphLink implements Paragraph & Entity & EntityRevisionable & EntityTr
 
   """
   The texts by key of a paragraph with a field of texts, as compositions and
-  fragments have: a translation's missing keys from the source. Null without
+  fragments have. A composition's translation has the source's text of a key it
+  lacks; a fragment's doesn't, and the fragment shows its default. A paragraph
+  without a translation in the language has its source's texts. Null without
   such a field or without access to it.
   """
   paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
@@ -4759,7 +4799,9 @@ type ParagraphLinkList implements Paragraph & Entity & EntityRevisionable {
 
   """
   The texts by key of a paragraph with a field of texts, as compositions and
-  fragments have: a translation's missing keys from the source. Null without
+  fragments have. A composition's translation has the source's text of a key it
+  lacks; a fragment's doesn't, and the fragment shows its default. A paragraph
+  without a translation in the language has its source's texts. Null without
   such a field or without access to it.
   """
   paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
@@ -4871,7 +4913,9 @@ type ParagraphSection implements Paragraph & Entity & EntityRevisionable & Entit
 
   """
   The texts by key of a paragraph with a field of texts, as compositions and
-  fragments have: a translation's missing keys from the source. Null without
+  fragments have. A composition's translation has the source's text of a key it
+  lacks; a fragment's doesn't, and the fragment shows its default. A paragraph
+  without a translation in the language has its source's texts. Null without
   such a field or without access to it.
   """
   paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
@@ -4995,7 +5039,9 @@ type ParagraphStep implements Paragraph & Entity & EntityRevisionable & EntityTr
 
   """
   The texts by key of a paragraph with a field of texts, as compositions and
-  fragments have: a translation's missing keys from the source. Null without
+  fragments have. A composition's translation has the source's text of a key it
+  lacks; a fragment's doesn't, and the fragment shows its default. A paragraph
+  without a translation in the language has its source's texts. Null without
   such a field or without access to it.
   """
   paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
@@ -5149,7 +5195,9 @@ type ParagraphSteps implements Paragraph & Entity & EntityRevisionable {
 
   """
   The texts by key of a paragraph with a field of texts, as compositions and
-  fragments have: a translation's missing keys from the source. Null without
+  fragments have. A composition's translation has the source's text of a key it
+  lacks; a fragment's doesn't, and the fragment shows its default. A paragraph
+  without a translation in the language has its source's texts. Null without
   such a field or without access to it.
   """
   paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
@@ -5261,7 +5309,9 @@ type ParagraphStory implements Paragraph & Entity & EntityRevisionable & EntityT
 
   """
   The texts by key of a paragraph with a field of texts, as compositions and
-  fragments have: a translation's missing keys from the source. Null without
+  fragments have. A composition's translation has the source's text of a key it
+  lacks; a fragment's doesn't, and the fragment shows its default. A paragraph
+  without a translation in the language has its source's texts. Null without
   such a field or without access to it.
   """
   paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
@@ -5379,7 +5429,9 @@ type ParagraphTable implements Paragraph & Entity & EntityRevisionable & EntityT
 
   """
   The texts by key of a paragraph with a field of texts, as compositions and
-  fragments have: a translation's missing keys from the source. Null without
+  fragments have. A composition's translation has the source's text of a key it
+  lacks; a fragment's doesn't, and the fragment shows its default. A paragraph
+  without a translation in the language has its source's texts. Null without
   such a field or without access to it.
   """
   paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
@@ -5515,7 +5567,9 @@ type ParagraphTeaser implements Paragraph & Entity & EntityRevisionable & Entity
 
   """
   The texts by key of a paragraph with a field of texts, as compositions and
-  fragments have: a translation's missing keys from the source. Null without
+  fragments have. A composition's translation has the source's text of a key it
+  lacks; a fragment's doesn't, and the fragment shows its default. A paragraph
+  without a translation in the language has its source's texts. Null without
   such a field or without access to it.
   """
   paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
@@ -5633,7 +5687,9 @@ type ParagraphTeaserList implements Paragraph & Entity & EntityRevisionable & En
 
   """
   The texts by key of a paragraph with a field of texts, as compositions and
-  fragments have: a translation's missing keys from the source. Null without
+  fragments have. A composition's translation has the source's text of a key it
+  lacks; a fragment's doesn't, and the fragment shows its default. A paragraph
+  without a translation in the language has its source's texts. Null without
   such a field or without access to it.
   """
   paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
@@ -5751,7 +5807,9 @@ type ParagraphText implements Paragraph & Entity & EntityRevisionable & EntityTr
 
   """
   The texts by key of a paragraph with a field of texts, as compositions and
-  fragments have: a translation's missing keys from the source. Null without
+  fragments have. A composition's translation has the source's text of a key it
+  lacks; a fragment's doesn't, and the fragment shows its default. A paragraph
+  without a translation in the language has its source's texts. Null without
   such a field or without access to it.
   """
   paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
@@ -5869,7 +5927,9 @@ type ParagraphTitle implements Paragraph & Entity & EntityRevisionable & EntityT
 
   """
   The texts by key of a paragraph with a field of texts, as compositions and
-  fragments have: a translation's missing keys from the source. Null without
+  fragments have. A composition's translation has the source's text of a key it
+  lacks; a fragment's doesn't, and the fragment shows its default. A paragraph
+  without a translation in the language has its source's texts. Null without
   such a field or without access to it.
   """
   paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
@@ -5987,7 +6047,9 @@ type ParagraphVideo implements Paragraph & Entity & EntityRevisionable {
 
   """
   The texts by key of a paragraph with a field of texts, as compositions and
-  fragments have: a translation's missing keys from the source. Null without
+  fragments have. A composition's translation has the source's text of a key it
+  lacks; a fragment's doesn't, and the fragment shows its default. A paragraph
+  without a translation in the language has its source's texts. Null without
   such a field or without access to it.
   """
   paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
@@ -6117,7 +6179,9 @@ type ParagraphWidget implements Paragraph & Entity & EntityRevisionable & Entity
 
   """
   The texts by key of a paragraph with a field of texts, as compositions and
-  fragments have: a translation's missing keys from the source. Null without
+  fragments have. A composition's translation has the source's text of a key it
+  lacks; a fragment's doesn't, and the fragment shows its default. A paragraph
+  without a translation in the language has its source's texts. Null without
   such a field or without access to it.
   """
   paragraphsBlokkliTexts: [ParagraphsBlokkliText!]
@@ -8211,6 +8275,13 @@ type ParagraphsBlokkliText {
   Null for a plain text, and for a field without a usable text format.
   """
   processed: String
+
+  """
+  The language of the text: the source's for a text a translation lacks, and
+  for a paragraph without a translation in the language. A fragment shows its
+  default for a text in another language.
+  """
+  langcode: String!
 }
 
 "A field that holds texts by key, as compositions and fragments do."
@@ -8603,7 +8674,8 @@ type ParagraphsBlokkliTextFieldValue {
   """
   The language of the value. A translation shows the source's text of a key it
   lacks, and a paragraph without a translation its source's values: their
-  rows have the source's language.
+  rows have the source's language. A field of texts that doesn't fall back (a
+  fragment's) has no rows of another language.
   """
   langcode: String!
 

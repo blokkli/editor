@@ -4,6 +4,7 @@ status: true
 dependencies:
   config:
     - field.field.paragraph.blokkli_fragment.field_blokkli_fragment_name
+    - field.field.paragraph.blokkli_fragment.field_blokkli_fragment_texts
     - paragraphs.paragraphs_type.blokkli_fragment
 _core:
   default_config_hash: Gz2s-_CFhuoys0S7r2zuIpSoZHnigBcf-ZXtuqAA2m8
@@ -21,4 +22,5 @@ content:
     weight: 0
     region: content
 hidden:
+  field_blokkli_fragment_texts: true
   search_api_excerpt: true

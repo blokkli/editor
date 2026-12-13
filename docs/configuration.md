@@ -333,6 +333,15 @@ library item).
 The block bundle name used to wrap fragment components. See
 [Fragments](/define-blokkli/fragments) for details.
 
+## fragmentTextsField
+
+**Type:** `string`\
+**Default:** `'field_blokkli_fragment_texts'`
+
+The field of the fragment block bundle that stores the fragments' texts that
+editors changed. See
+[Texts that editors change](/define-blokkli/fragments#texts-that-editors-change).
+
 ## schemaOptionsPath
 
 **Type:** `string`\

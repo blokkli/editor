@@ -907,24 +907,72 @@ As built (2026-12-13):
 
 ### 6. Fragments
 
-- The field on `blokkli_fragment`, shipped by `paragraphs_blokkli_fragments`,
-  and the update hook that adds it to existing sites; translation enabled where
-  the site translates paragraphs. A row's and an item's language.
-- The definition's `texts` (defaults, `markup`, `required`, `label`), its types
-  and checks; the build keeps `texts` in the component; the schema file's
-  fragments section and `BlokkliOptionsSchemaHelper` reading it.
-- Handles `{ name, value }`, `<BlokkliFragment>`'s `texts` prop and context, the
-  standalone stub, `GlobalDirectives`, the dev warning for an element that
-  doesn't show its text.
-- The per-block read returning the default; Edit opening the overlay for
-  fragments with texts.
-- The workbench's rule (a default translates a default), auto-translation
-  leaving defaults alone, Drupal hashing the source's default.
+In three steps (decided on 2026-12-13): render and edit in the source language,
+then the overlay and Drupal, then translations.
+
+#### 6.1 Render and edit plain texts
+
+As built (2026-12-13), plan `dreamy-jumping-yao` in `~/.claude/plans/`:
+
+- **Drupal:** `paragraphs_blokkli_fragments` ships the translatable field
+  `field_blokkli_fragment_texts` (format `''`, the texts widget, hidden in the
+  view display) and turns translation on for `blokkli_fragment`
+  (`config/optional`). `paragraphs_blokkli_fragments_update_10001()` adds both
+  to existing sites, translation only where another paragraph type is
+  translated; it is idempotent.
+- **The fallback is a field setting,** `source_fallback`, read as `!== FALSE`: a
+  stored field config without it keeps falling back (`FieldConfigBase` adds
+  default settings only on create). The fragment's field ships it off, the
+  composition's on; the settings form keeps it (`#type => 'value'`).
+  `getTextItems()`, `withMissingTexts()` and `TextFieldValues` (which skips the
+  rows of another language, e.g. a paragraph without the translation served from
+  its default translation) follow it. `ParagraphsBlokkliText.langcode` is new.
+- **The definition's `texts`** (`default`, `label`, `required`; no `markup`
+  yet), checked by `validateFragmentTexts()` (key pattern, a real object, a
+  default that is text, `required` with a non-empty default, unknown properties,
+  200 texts, 20,000 characters). The build passes `{ key: { default } }` as the
+  second argument of `defineBlokkliFragment()` (`generateRuntimeArgs()`).
+- **Handles** `{ name, value }` (`createFragmentTexts()`,
+  `helpers/fragmentTexts`): the stored item in the provider's language, else
+  `resolveTextDefault()` in it (the language's default, else the first). An
+  empty item is no item. `<BlokkliFragment>` takes the `texts` prop and provides
+  it (`INJECT_FRAGMENT_TEXTS`); the standalone stub gives the first default. The
+  module option `fragmentTextsField` names the field.
+- **`GlobalDirectives`** (`directives.d.ts` template) types the directives'
+  values; the dev warning compares the element's trimmed text with the text.
+- **The editor:** `fragmentTextsResolver()` (`editor/helpers/fragmentTexts`),
+  registered in `EditProvider.vue` after `typesProvider`; `BlockText.default`;
+  `types.getBlockText()`; `readRawValue` gives the default for a text without a
+  row.
+- **Sandbox:** Today's texts moved into its definition (en/de/fr); "Open again
+  on @day" stays a site-wide text (placeholder). The test fragment `texts_test`
+  (ignored outside the test seams). The seed's README has fragments.
+- Tests: Kernel (`TextsFieldTest::testSourceFallback`,
+  `TextsFieldDataProducerTest::testWithoutFallback`, the fragments module's
+  `ShippedConfigTest` and `UpdateTest`), unit (checks, the transform, handles,
+  the resolver, `getBlockText`, the default read), E2E
+  `features/fragments/texts.test.ts` (4). Red checks: the setting ignored in
+  `getTextItems()`, no language skip in `TextFieldValues` (Kernel), no texts
+  argument from the transform, no default in `readRawValue` (E2E and unit).
+
+#### 6.2 The overlay and Drupal
+
+- Markup texts with their frame, and the schema file's fragments section with
+  `BlokkliOptionsSchemaHelper` reading it: Drupal knows no role for a fragment
+  key until then (every key is plain).
+- Edit opening the overlay for fragments with texts.
 - Drupal's widget with labels and unused keys from the schema file; the drush
   command that deletes unused keys.
-- Today and QuickLinks converted where their texts are per placement.
-- Tests: unit (handles, build), E2E (edit a default, translate, reset by
-  clearing), Kernel (schema section, hash of a default).
+- The sandbox search processor indexes the source's stored texts for a fragment
+  without a translation (`ParagraphsText.php:133-136`): it should leave them
+  out, as the page does.
+- QuickLinks stays on site-wide texts: its only text is an editor-only hint.
+
+#### 6.3 Translations
+
+- The workbench's rule (a default translates a default), auto-translation
+  leaving defaults alone, Drupal hashing the source's default.
+- Tests: E2E (translate a default), Kernel (hash of a default).
 
 ## Open
 

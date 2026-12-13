@@ -540,6 +540,27 @@ with "DeepL API key is not configured."
 Support for frontend-defined fragments (see
 [Fragments](/define-blokkli/fragments)).
 
+- **The fragment's texts** that editors changed are in its translatable field
+  `field_blokkli_fragment_texts`. A translation that lacks a text doesn't show
+  the source's (the field's setting `source_fallback` is off): the fragment
+  shows its default in that language. Query them in the fragment's GraphQL
+  fragment:
+
+  ```graphql
+  fragment paragraphBlokkliFragment on ParagraphBlokkliFragment {
+    name: fieldBlokkliFragmentName
+    texts: paragraphsBlokkliTexts {
+      key
+      value
+      langcode
+    }
+  }
+  ```
+
+- **On an existing site,** `drush updb` adds the field, and turns translation on
+  for fragments when other paragraph types are translated. Export the config
+  afterwards.
+
 ### paragraphs_blokkli_agent
 
 The [AI agent](/modules/agent/overview): the tokens that let the editor in, and

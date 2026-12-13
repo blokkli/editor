@@ -61,6 +61,7 @@ export default defineNuxtModule<ModuleOptions>({
     chunkNames: ['global'],
     fromLibraryBlockBundle: 'from_library',
     fragmentBlockBundle: 'blokkli_fragment',
+    fragmentTextsField: 'field_blokkli_fragment_texts',
   },
   async setup(moduleOptions, nuxt) {
     const blokkliModules = moduleOptions.modules || []

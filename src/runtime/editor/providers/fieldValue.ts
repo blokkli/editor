@@ -362,9 +362,13 @@ export default function fieldValueProvider(
     // No row for this field. Adapters omit fields with no value, so for an
     // entity the adapter covers this means the field is genuinely empty.
     // Falling back would hand back a rendered placeholder — or filter-injected
-    // markup — as if a human had authored it.
+    // markup — as if a human had authored it. A text with a default (a
+    // fragment's) shows its default while it isn't stored: that is its value.
     if (entityIsCovered(entityType, uuid)) {
-      return ''
+      return (
+        types.getBlockText({ type: entityType, uuid, bundle }, fieldName)
+          ?.default ?? ''
+      )
     }
 
     // The mapped state never walked this entity, so there is no raw value to

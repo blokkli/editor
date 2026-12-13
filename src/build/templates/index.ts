@@ -18,6 +18,7 @@ import optionsSchema from './definitions/optionsSchema'
 import chunkGroup from './definitions/chunkGroup'
 import chunkEditing from './definitions/chunkEditing'
 import importMeta from './definitions/importMeta'
+import directives from './definitions/directives'
 import materialIcons from './definitions/materialIcons'
 import complexOptionTypes from './definitions/complexOptionTypes'
 import type { ModuleTemplate } from './defineTemplate'
@@ -48,6 +49,7 @@ export const TEMPLATES: Template[] = [
   chunkGroup,
   chunkEditing,
   importMeta,
+  directives,
   materialIcons,
   complexOptionTypes,
 ]

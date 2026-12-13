@@ -82,12 +82,48 @@ function isOutsideState(vnode: VNode): boolean {
   return !!getInjection(vnode, INJECT_IS_OUTSIDE_STATE)
 }
 
+/**
+ * The value of `v-blokkli-editable` and `v-blokkli-droppable`: an object with
+ * the field's name, such as a fragment's text. Without it, the argument names
+ * the field.
+ */
+type DirectiveValue = { name: string } | undefined
+
 function getFieldName(
-  binding: DirectiveBinding<any, string, any>,
+  binding: DirectiveBinding<DirectiveValue, string, any>,
 ): string | undefined {
   const fieldName = binding.value?.name || binding.arg
   if (fieldName && typeof fieldName === 'string') {
     return fieldName
+  }
+}
+
+/**
+ * Warns in development when a marked element shows something other than its
+ * text: editing the text replaces the element's content, and whatever else it
+ * shows (a date, an icon) disappears while editing. Only for a value that
+ * carries its text, a fragment's text.
+ */
+function warnOnOtherContent(
+  el: HTMLElement,
+  binding: DirectiveBinding<DirectiveValue, string, any>,
+): void {
+  const value: unknown = binding.value
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    !('value' in value) ||
+    typeof value.value !== 'string'
+  ) {
+    return
+  }
+  const text = value.value.trim()
+  const shown = (el.textContent ?? '').trim()
+  if (shown !== text) {
+    console.warn(
+      `[blökkli] The element of the text "${binding.value?.name}" shows something other than its text. Editing the text replaces the element's content: put anything else next to it.`,
+      { element: el, text, shown },
+    )
   }
 }
 
@@ -100,7 +136,7 @@ function isEditing(): boolean {
 
 function createDirective(
   type: BlokkliDirectiveType,
-): ObjectDirective<HTMLElement, 'name'> {
+): ObjectDirective<HTMLElement, DirectiveValue> {
   const dataset =
     type === 'editable' ? 'blokkliEditableField' : 'blokkliDroppableField'
 
@@ -153,6 +189,10 @@ function createDirective(
 
       app.directive.registerDirectiveElement(el, fieldName, entity, type, false)
       registered.set(el, { app, fieldName, entity })
+
+      if (import.meta.dev && type === 'editable') {
+        warnOnOtherContent(el, binding)
+      }
     },
     beforeUnmount(el: HTMLElement) {
       // What it registered: finding the entity again would need the element

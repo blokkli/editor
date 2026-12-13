@@ -26,6 +26,9 @@ function mapVars(ctx: ModuleContext) {
     fragmentBlockBundle: JSON.stringify(
       ctx.helper.options.fragmentBlockBundle ?? 'blokkli_fragment',
     ),
+    fragmentTextsField: JSON.stringify(
+      ctx.helper.options.fragmentTextsField ?? 'field_blokkli_fragment_texts',
+    ),
     colorPalette: JSON.stringify(buildColorPalette(ctx)),
   }
 }
@@ -41,6 +44,8 @@ export const fromLibraryBlockBundle = ${vars.fromLibraryBlockBundle}
 
 export const fragmentBlockBundle = ${vars.fragmentBlockBundle}
 
+export const fragmentTextsField = ${vars.fragmentTextsField}
+
 export const colorPalette = ${vars.colorPalette}
 `
   },
@@ -54,6 +59,11 @@ export declare const itemEntityType: ${vars.itemEntityType}
 
 export declare const fromLibraryBlockBundle: ${vars.fromLibraryBlockBundle}
 export declare const fragmentBlockBundle: ${vars.fragmentBlockBundle}
+
+/**
+ * The field of the fragment block bundle that holds the texts editors changed.
+ */
+export declare const fragmentTextsField: ${vars.fragmentTextsField}
 
 /**
  * Ordered list of canonical default color ids — one per declared family,

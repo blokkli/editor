@@ -471,7 +471,7 @@ export default defineNuxtConfig({
   },
 
   // The Test Cases sidebar (blokkli/features/test-cases) and the fragments of
-  // the hydration tests, only where the agent's mock is. blökkli finds its
+  // the hydration and texts tests, only where the agent's mock is. blökkli finds its
   // features and blocks through Nuxt, which skips what it ignores; `devOnly`
   // would leave them out of the E2E build too. The page that the pictures of
   // the blocks are taken of, only on the dev server.
@@ -481,6 +481,7 @@ export default defineNuxtConfig({
       : [
           'blokkli/features/test-cases',
           'app/components/Paragraph/BlokkliFragment/Hydration',
+          'app/components/Paragraph/BlokkliFragment/Texts',
         ]),
     ...(devServer ? [] : ['app/pages/block-image']),
   ],

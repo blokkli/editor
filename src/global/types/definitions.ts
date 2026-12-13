@@ -335,12 +335,45 @@ export type BlockDefinitionInputBase<
     : Record<string, PropsFieldMapping | null>
 }
 
+/**
+ * A text of a fragment that editors change, by the key its code refers to it
+ * with.
+ */
+export type FragmentTextDefinition = {
+  /**
+   * What the page shows until an editor changes the text: one text for every
+   * language, or one per language. A language without one shows the first.
+   * `''` for a text that editors may leave out: the component hides it when
+   * it's empty.
+   */
+  default: DefinitionString
+
+  /**
+   * The label in the editor, as a string or one per language. Defaults to the
+   * key.
+   */
+  label?: DefinitionString
+
+  /**
+   * Whether the text can't be empty. Clearing a text that isn't required shows
+   * its default again.
+   */
+  required?: boolean
+}
+
+/**
+ * The texts of a fragment, by key: a lowercase letter, then at most 63
+ * letters, digits or underscores.
+ */
+export type FragmentTextsDefinition = Record<string, FragmentTextDefinition>
+
 export type FragmentDefinitionInputBase<
   Options extends BlockDefinitionOptionsInputBase =
     BlockDefinitionOptionsInputBase,
   GlobalOptions extends string[] | undefined = string[],
   ChunkNames extends string = string,
   Icon extends string = string,
+  Texts extends FragmentTextsDefinition = FragmentTextsDefinition,
 > = {
   /**
    * The unique name of this fragment.
@@ -399,6 +432,16 @@ export type FragmentDefinitionInputBase<
    * These options will be merged with the component-specific options.
    */
   globalOptions?: GlobalOptions
+
+  /**
+   * The texts that editors change, each with its default.
+   *
+   * `defineBlokkliFragment()` returns a handle for each, `texts.<key>`: mark
+   * the element that shows it with `v-blokkli-editable="texts.title"` and show
+   * `texts.title.value`, the stored text in the page's language, else the
+   * default.
+   */
+  texts?: Texts
 
   /**
    * Settings for the behaviour in the editor.

@@ -126,11 +126,4 @@ teaser_list.news_empty;default;No news.;Keine Meldungen.;Aucune actualité.
 teaser_list.publications;default;Official publications;Amtliche Publikationen;Publications officielles
 teaser_list.publications_all;default;All publications;Alle Publikationen;Toutes les publications
 teaser_list.publications_empty;default;No current publications.;Keine aktuellen Publikationen.;Aucune publication en cours.
-today.closed;default;Closed today;Heute geschlossen;Fermé aujourd'hui
-today.collection;default;Next collection;Nächste Abfuhr;Prochain ramassage
-today.collection_note;default;Out on the street by 7:00;Bis 7.00 Uhr an den Strassenrand;Au bord de la route avant 7 h
-today.event_link;default;Details;Details;Détails
-today.household_waste;default;Household waste;Kehricht;Ordures ménagères
-today.label;default;Today;Heute;Aujourd'hui
-today.open;default;Open today;Heute geöffnet;Ouvert aujourd'hui
 today.open_again;default;Open again on @day;Wieder geöffnet am @day;De nouveau ouvert le @day
