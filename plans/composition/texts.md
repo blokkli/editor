@@ -645,9 +645,9 @@ references.
 - Seeds: a fixture for the tests (`texts.composition`,
   `nodes/texts-composition.yml`, English with a German translation missing a
   key); the jubilee's eight compositions in references, their German texts in
-  `nodes/jubilee.yml` (German only, translating it is a content task of its
-  own). The bake fails on a key without a text in the source language and a text
-  without a reference. The other seeded compositions keep literal text.
+  `nodes/jubilee.yml` (German; English followed on 2026-12-13, French is still
+  open). The bake fails on a key without a text in the source language and a
+  text without a reference. The other seeded compositions keep literal text.
 - Copies into a page of another source language merge the source's items
   (`createDuplicateFromData`, the transfer serializer). Only for compositions: a
   fragment's missing key shows its default.

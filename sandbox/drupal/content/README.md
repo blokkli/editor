@@ -145,8 +145,9 @@ lists the paragraphs that the source places, with their fields:
   without a text in the source language, is an error.
 - **Literal text in the source** is the same in every language: write only
   what isn't words there (a year, `800`). The jubilee (`nodes/jubilee.yml`)
-  has its words in `field_blokkli_composition_texts`, in German only
-  (`source: de`): neither the page nor its menu link has a translation yet.
+  has its words in `field_blokkli_composition_texts`, in German (`source: de`)
+  and English: neither the page nor its menu link has a French translation
+  yet.
 - **A countdown's moment must be in the future** (its `future` check): the
   jubilee's on 27 August 2027 fails the bake once it has passed. Move it then.
 

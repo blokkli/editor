@@ -4,8 +4,8 @@ export type MenuTree = MenuLinkFragment & { subtree?: MenuTree[] }
 
 /**
  * The links that have a translation in the language. Drupal shows a link in
- * every language, with its original title in those it has none in: a page in
- * one language (the jubilee's, in German) would be in every language's menu.
+ * every language, with its original title in those it has none in: a page
+ * without a French translation (the jubilee's) would be in the French menu.
  * A link without its entity (a static link) stays.
  */
 export function translatedMenu(tree: MenuTree[], language: string): MenuTree[] {
