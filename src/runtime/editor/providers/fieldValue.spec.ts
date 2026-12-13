@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest'
-import { itemEntityType } from '#blokkli-build/config'
+import { fragmentBlockBundle, itemEntityType } from '#blokkli-build/config'
 import fieldValueProvider, { type TextFieldValue } from './fieldValue'
 import type { BlockText } from './types'
 
@@ -29,6 +29,7 @@ function createProvider(options: {
     findEditable: () => undefined,
   }
   const state = {
+    stateAvailable: { value: true },
     getMappedState: () => ({ textFieldValues: options.textFieldValues }),
     getFieldListItem: (uuid: string) =>
       knownBlocks.has(uuid) ? { uuid, props: {} } : undefined,
@@ -53,16 +54,44 @@ function createProvider(options: {
   )
 }
 
-function value(uuid: string, fieldName: string, v: string): TextFieldValue {
+function value(
+  uuid: string,
+  fieldName: string,
+  v: string,
+  entityBundle = 'text',
+): TextFieldValue {
   return {
     uuid,
     fieldName,
     value: v,
     fieldType: 'markup',
     entityType: itemEntityType,
-    entityBundle: 'text',
+    entityBundle,
   }
 }
+
+describe('getTextFieldValues', () => {
+  it("leaves out the texts that a fragment's definition no longer has", () => {
+    const rows = [
+      value('f1', 'field_texts:title', 'Title', fragmentBlockBundle),
+      value('f1', 'field_texts:removed', 'Removed', fragmentBlockBundle),
+      value('f1', 'field_other', 'Other', fragmentBlockBundle),
+      // A composition's texts all stay: its keys come from the backend too.
+      value('c1', 'field_texts:removed', 'Composition', 'composition'),
+    ]
+    const provider = createProvider({
+      textFieldValues: rows,
+      blockTexts: {
+        'field_texts:title': { key: 'title', label: 'Title' },
+      },
+    })
+    expect(provider.getTextFieldValues().map((row) => row.value)).toEqual([
+      'Title',
+      'Other',
+      'Composition',
+    ])
+  })
+})
 
 describe('readRawValue', () => {
   it('returns the stored value when the adapter exposes it', () => {

@@ -102,7 +102,8 @@ function getFieldName(
  * Warns in development when a marked element shows something other than its
  * text: editing the text replaces the element's content, and whatever else it
  * shows (a date, an icon) disappears while editing. Only for a value that
- * carries its text, a fragment's text.
+ * carries its text, a fragment's plain text: a markup text's element shows
+ * its HTML, whose text isn't the value.
  */
 function warnOnOtherContent(
   el: HTMLElement,
@@ -113,7 +114,8 @@ function warnOnOtherContent(
     !value ||
     typeof value !== 'object' ||
     !('value' in value) ||
-    typeof value.value !== 'string'
+    typeof value.value !== 'string' ||
+    ('markup' in value && value.markup === true)
   ) {
     return
   }

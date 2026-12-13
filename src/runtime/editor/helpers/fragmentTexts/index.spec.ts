@@ -18,6 +18,7 @@ function resolver(overrides: Partial<FragmentTextsResolverContext> = {}) {
                 required: true,
               },
               note: { default: '' },
+              intro: { default: '<p>Intro</p>', markup: true },
             },
           }
         : undefined,
@@ -38,6 +39,14 @@ describe('fragmentTextsResolver', () => {
       },
       // Without a label, the key.
       { key: 'note', label: 'note', required: false, default: '' },
+      // Edited in the backend's rich text form.
+      {
+        key: 'intro',
+        label: 'intro',
+        required: false,
+        default: '<p>Intro</p>',
+        markup: true,
+      },
     ])
   })
 

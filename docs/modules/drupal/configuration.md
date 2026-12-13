@@ -234,11 +234,17 @@ validation, as in Drupal's own forms.
 ### Options Schema
 
 blökkli generates an `options-schema.json` file containing all block option
-definitions. Drupal uses it to show the options in its own paragraphs widget
-(for example on the node edit form), for users with the
-`edit behavior plugin settings` permission. blökkli's own edit forms don't need
-it. Drupal doesn't validate option values against it: the editor's mutations
-store options as they're sent.
+definitions and the texts of fragments (see
+[`schemaOptionsPath`](/configuration#schemaoptionspath)).
+
+- **Options:** Drupal shows them in its own paragraphs widget (for example on
+  the node edit form), for users with the `edit behavior plugin settings`
+  permission. Drupal doesn't validate option values against it: the editor's
+  mutations store options as they're sent.
+- **Fragments' texts:** with the module `paragraphs_blokkli_fragments`, Drupal
+  learns from it which texts of a fragment are markup, their labels and their
+  defaults. The editor needs it for markup texts: without it, Drupal neither
+  opens its rich text form for them nor filters them for the page.
 
 To sync the schema to Drupal, set `schemaOptionsPath` in your Nuxt config to a
 path accessible by Drupal. An absolute path is safest: a relative one is
@@ -256,9 +262,12 @@ blokkli: {
 
 Then set the `schema_file` setting in Drupal to the same file: an absolute path,
 or one relative to the web root (e.g. `../blokkli-options-schema.json`). If the
-file is missing or isn't valid JSON, Drupal shows no options and logs a warning.
-Nuxt writes the file whenever it starts or builds. Commit it, so that Drupal has
-it where Nuxt doesn't run.
+file is missing or isn't valid JSON, Drupal shows no options and logs a warning,
+once until the file changes. A file of an older blökkli (without `version`) has
+options but no fragments. Nuxt writes the file whenever it starts or builds.
+Commit it, so that Drupal has it where Nuxt doesn't run, and clear Drupal's
+caches after deploying a changed file: the page's filtered markup texts are
+cached.
 
 ## Translations
 
@@ -552,11 +561,20 @@ Support for frontend-defined fragments (see
     texts: paragraphsBlokkliTexts {
       key
       value
+      processed
       langcode
     }
   }
   ```
 
+- **What the texts are** comes from the schema file (see
+  [Options Schema](#options-schema)), through
+  `hook_paragraphs_blokkli_texts_info()`. Unlike the keys of a composition, it
+  restricts nothing: a text of a key that the fragment no longer has stays until
+  an editor clears it in Drupal's form, which marks it.
+- **Markup texts** (`markup: true`) need a text format on the field of texts
+  (its setting `format`, as for compositions). The module ships the field
+  without one.
 - **On an existing site,** `drush updb` adds the field, and turns translation on
   for fragments when other paragraph types are translated. Export the config
   afterwards.

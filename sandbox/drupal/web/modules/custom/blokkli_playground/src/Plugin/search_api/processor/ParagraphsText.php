@@ -7,6 +7,7 @@ namespace Drupal\blokkli_playground\Plugin\search_api\processor;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\TranslatableInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\paragraphs_blokkli\ParagraphsBlokkliTexts;
 use Drupal\paragraphs_blokkli\Plugin\Field\FieldType\ParagraphsBlokkliTextsFieldItemList;
 use Drupal\search_api\Attribute\SearchApiProcessor;
 use Drupal\search_api\Datasource\DatasourceInterface;
@@ -14,6 +15,7 @@ use Drupal\search_api\Item\ItemInterface;
 use Drupal\search_api\Processor\ProcessorPluginBase;
 use Drupal\search_api\Processor\ProcessorProperty;
 use Drupal\search_api\SearchApiException;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Adds the text of a node's paragraphs, in the indexed item's language.
@@ -53,6 +55,20 @@ final class ParagraphsText extends ProcessorPluginBase {
    * How deep paragraphs nest at most (section > accordion > columns > text).
    */
   private const MAX_DEPTH = 8;
+
+  /**
+   * The roles, labels and defaults of texts by key.
+   */
+  protected ParagraphsBlokkliTexts $texts;
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
+    $processor = parent::create($container, $configuration, $plugin_id, $plugin_definition);
+    $processor->texts = $container->get('paragraphs_blokkli.texts');
+    return $processor;
+  }
 
   /**
    * {@inheritdoc}
@@ -119,10 +135,8 @@ final class ParagraphsText extends ProcessorPluginBase {
           }
         }
       }
-      // A composition's texts, as its page shows them: a translation shows
-      // the source's text of a key it lacks.
       elseif ($depth > 0 && $items instanceof ParagraphsBlokkliTextsFieldItemList) {
-        foreach ($items->getTexts() as $text) {
+        foreach ($this->shownTexts($items, $langcode) as $text) {
           $text = trim($text);
           if ($text !== '') {
             $texts[] = $text;
@@ -140,6 +154,33 @@ final class ParagraphsText extends ProcessorPluginBase {
         }
       }
     }
+  }
+
+  /**
+   * Gets the texts by key as the page shows them.
+   *
+   * A composition's translation shows the source's text of a key it lacks. A
+   * fragment's shows the default of a text it lacks, and none of the source's:
+   * not even those of a paragraph without the translation. A stored text that
+   * the fragment no longer has isn't shown.
+   *
+   * @return string[]
+   *   The texts.
+   */
+  private function shownTexts(ParagraphsBlokkliTextsFieldItemList $items, string $langcode): array {
+    if ($items->fallsBack()) {
+      return $items->getTexts();
+    }
+    $stored = $items->getLangcode() === $langcode ? $items->getTexts() : [];
+    $info = $this->texts->getInfo($items);
+    if ($info === NULL) {
+      return $stored;
+    }
+    $shown = [];
+    foreach ($info as $key => $text) {
+      $shown[] = $stored[$key] ?? ParagraphsBlokkliTexts::resolveText($text['default'] ?? NULL, $langcode);
+    }
+    return $shown;
   }
 
 }

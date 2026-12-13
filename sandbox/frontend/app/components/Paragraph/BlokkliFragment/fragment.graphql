@@ -3,6 +3,7 @@ fragment paragraphBlokkliFragment on ParagraphBlokkliFragment {
   texts: paragraphsBlokkliTexts {
     key
     value
+    processed
     langcode
   }
 }

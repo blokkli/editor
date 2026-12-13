@@ -3,10 +3,14 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import type { Page } from 'playwright-core'
 import {
   blockHost,
+  editableFrame,
   editableOverlay,
   editableText,
+  frameSrc,
   openEditableField,
   plaintextEditor,
+  saveByClickAway,
+  setFrameValue,
   storedFieldValue,
   waitForEditableText,
 } from '../../support/editable'
@@ -23,6 +27,7 @@ import {
   openAnonymousPage,
   openEditor,
 } from '../../support/session'
+import { switchLanguage } from '../../support/translations'
 
 const FRAGMENT = seedUuid('paragraph', 'fragment-texts')
 
@@ -36,7 +41,9 @@ function fragmentText(key: string): string {
  * fragment `texts_test` declares them with their defaults
  * (sandbox/frontend/app/components/Paragraph/BlokkliFragment/Texts). Its title
  * is stored in English only, its subtitle never, and its note is empty by
- * default.
+ * default. Its intro is markup, stored in English with a link: the site's
+ * filter gives the link a target. A text of "removed", which the fragment no
+ * longer has, is stored too.
  *
  * Page lifecycle: an anonymous page for the server's HTML, then one editor
  * page.
@@ -53,15 +60,23 @@ describe('fragments: texts', async () => {
     const page = await openAnonymousPage(sandbox, { public: true })
     const messages = recordHydrationMessages(page)
     const pages = [
-      ['/en/fragment-texts', 'A stored title', 'The default subtitle'],
+      [
+        '/en/fragment-texts',
+        'A stored title',
+        'The default subtitle',
+        // What Drupal filtered: the site's filter gives a link its target.
+        /data-test="fragment-texts-intro"[^>]*>\s*<p>A <a href="https:\/\/example\.com" target="_blank"[^>]*>stored/,
+      ],
       [
         '/de/fragment-texte',
         'Der vorgegebene Titel',
         'Der vorgegebene Untertitel',
+        // The default, as its code has it.
+        /data-test="fragment-texts-intro"[^>]*>\s*<p>Die vorgegebene <strong>Einleitung<\/strong><\/p>/,
       ],
-    ]
-    for (const [path, title, subtitle] of pages) {
-      const response = await page.goto(url(path!), { waitUntil: 'hydration' })
+    ] as const
+    for (const [path, title, subtitle, intro] of pages) {
+      const response = await page.goto(url(path), { waitUntil: 'hydration' })
       expect(response?.status()).toBe(200)
       const html = (await response?.text()) ?? ''
       expect(html).toMatch(
@@ -74,6 +89,11 @@ describe('fragments: texts', async () => {
       )
       // The note is empty by default: the fragment leaves it out.
       expect(html).not.toContain('data-test="fragment-texts-note"')
+      expect(html).toMatch(intro)
+      // A text that the fragment no longer has isn't shown.
+      expect(
+        await page.locator('[data-test="fragment-texts"]').innerText(),
+      ).not.toContain('An old text')
     }
     expect(messages).toEqual([])
     await page.close()
@@ -159,5 +179,82 @@ describe('fragments: texts', async () => {
       host,
       'The default title',
     )
+  })
+
+  test('the editor reads no text that the fragment no longer has', async () => {
+    // The scores and checks read these rows: the page doesn't show "removed".
+    const rows = await page.evaluate(
+      (uuid) =>
+        window
+          .__BLOKKLI__!.app!.fieldValue.getTextFieldValues()
+          .filter((row) => row.uuid === uuid)
+          .map((row) => row.fieldName),
+      FRAGMENT,
+    )
+    expect(rows).toContain(fragmentText('intro'))
+    expect(rows).not.toContain(fragmentText('removed'))
+    // A markup text's raw value is what Drupal stores, not what it filtered.
+    expect(
+      await page.evaluate(
+        ({ uuid, name }) =>
+          window.__BLOKKLI__!.app!.fieldValue.readRawValue(
+            'paragraph',
+            uuid,
+            'blokkli_fragment',
+            name,
+            'markup',
+          ),
+        { uuid: FRAGMENT, name: fragmentText('intro') },
+      ),
+    ).toBe('<p>A <a href="https://example.com">stored</a> intro</p>')
+  })
+
+  test("a markup text is edited in Drupal's frame, and the page shows what Drupal filtered", async () => {
+    await openEditableField(page, fragmentText('intro'), FRAGMENT)
+    await editableFrame(page)
+    expect(await frameSrc(page)).toContain(
+      `/edit/rich_text/${fragmentText('intro')}/${FRAGMENT}?`,
+    )
+    const host = await blockHost(page, FRAGMENT)
+    await setFrameValue(
+      page,
+      '<p>An <a href="https://example.org">edited</a> intro</p>',
+    )
+    // The live preview: Drupal formats the text into the block.
+    await expect
+      .poll(() => editableText(page, fragmentText('intro'), host), {
+        timeout: 10_000,
+      })
+      .toMatch(/^An edited/)
+    const stored = nextMutation(page, 'pbUpdateFieldValue')
+    await saveByClickAway(page)
+    const variables = await stored
+    expect(variables).toMatchObject({
+      uuid: FRAGMENT,
+      fieldName: fragmentText('intro'),
+      langcode: 'en',
+    })
+    expect(variables.value).toContain(
+      '<a href="https://example.org">edited</a>',
+    )
+    await editableOverlay(page).waitFor({ state: 'detached' })
+    // Rendered by Vue again, from what Drupal filtered.
+    const intro = page.locator(
+      `[data-bk-uuid="${FRAGMENT}"] [data-test="fragment-texts-intro"]`,
+    )
+    await expect
+      .poll(() => intro.innerHTML())
+      .toMatch(/<a href="https:\/\/example\.org" target="_blank"[^>]*>edited/)
+  })
+
+  test("a translation's frame starts from the default in its language", async () => {
+    // The fragment has no German translation: the page shows the German
+    // defaults, not the English texts.
+    await switchLanguage(page, 'de')
+    await openEditableField(page, fragmentText('intro'), FRAGMENT)
+    const frame = await editableFrame(page)
+    await expect
+      .poll(() => frame.locator('.ck-editor__editable').innerText())
+      .toBe('Die vorgegebene Einleitung')
   })
 })

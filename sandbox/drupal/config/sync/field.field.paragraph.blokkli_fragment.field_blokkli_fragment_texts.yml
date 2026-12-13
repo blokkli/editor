@@ -4,6 +4,7 @@ status: true
 dependencies:
   config:
     - field.storage.paragraph.field_blokkli_fragment_texts
+    - filter.format.basic_html
     - paragraphs.paragraphs_type.blokkli_fragment
   module:
     - paragraphs_blokkli
@@ -18,6 +19,6 @@ translatable: true
 default_value: {  }
 default_value_callback: ''
 settings:
-  format: ''
+  format: basic_html
   source_fallback: false
 field_type: paragraphs_blokkli_texts

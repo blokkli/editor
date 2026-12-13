@@ -1,5 +1,6 @@
 import type { EntityContext } from '#blokkli/types'
-import { itemEntityType } from '#blokkli-build/config'
+import { fragmentBlockBundle, itemEntityType } from '#blokkli-build/config'
+import { splitFieldName } from '../../../global/helpers/textFieldName'
 import type { PropsFieldMapping } from '../../../global/types/definitions'
 import type { DefinitionProvider } from './definition'
 import type { DirectiveProvider } from './directive'
@@ -376,6 +377,30 @@ export default function fieldValueProvider(
     return readValue(entityType, uuid, bundle, fieldName, fieldType)
   }
 
+  /**
+   * Whether a row is a text that its fragment's definition no longer has. The
+   * backend keeps it until an editor clears it, but the page doesn't show it,
+   * so neither do the scores and checks that read the rows.
+   *
+   * Only fragments: their definition is all there is of their keys. Other
+   * blocks with texts by key, a composition's, keep every row.
+   */
+  function isUnusedText(row: TextFieldValue): boolean {
+    if (
+      row.entityType !== itemEntityType ||
+      row.entityBundle !== fragmentBlockBundle ||
+      splitFieldName(row.fieldName).key === null
+    ) {
+      return false
+    }
+    const host = {
+      type: row.entityType,
+      uuid: row.uuid,
+      bundle: row.entityBundle,
+    }
+    return !types.getBlockText(host, row.fieldName)
+  }
+
   function getTextFieldValues(): TextFieldValue[] {
     // Without a state (it couldn't be loaded), there are no values.
     if (!state.stateAvailable.value) {
@@ -385,7 +410,7 @@ export default function fieldValueProvider(
     // Read from mapped state if available (provided by adapter's mapState).
     const mappedState = state.getMappedState()
     if (mappedState.textFieldValues) {
-      return mappedState.textFieldValues
+      return mappedState.textFieldValues.filter((row) => !isUnusedText(row))
     }
 
     // Fallback: read from directive system using field configs.

@@ -512,19 +512,24 @@ What keeps unsigned texts from becoming code, markup, URLs or CSS.
     needs the permission. The name parser refuses a key that isn't in the set.
   - Fragments: the options schema file gets a section of fragments, written by
     the build (`src/build/templates/definitions/optionsSchema.ts`): per fragment
-    name, its keys with role, label, `required` and defaults.
-    `BlokkliOptionsSchemaHelper` reads it by the paragraph's fragment name
-    (today the file is keyed by bundle, and `blokkli_fragment` is `{}`). It's
-    advice: Drupal neither refuses nor deletes keys by it, since the file lags
-    behind when the frontend deploys before Drupal.
+    name, its keys with role, label, `required` and defaults. The file's layout
+    becomes `{ version: 2, bundles, fragments }` (the user, 2026-12-13; a
+    top-level key beside the bundles was the alternative). It's advice: Drupal
+    neither refuses nor deletes keys by it, since the file lags behind when the
+    frontend deploys before Drupal. A second hook carries it,
+    `hook_paragraphs_blokkli_texts_info` (role, label, default per key); the
+    restricting `hook_paragraphs_blokkli_texts_keys` stays for compositions (the
+    user, 2026-12-13). Not chosen as the source: generated Drupal config, a
+    runtime fetch from the frontend, the role stored per paragraph.
   - A key removed from a fragment's code keeps its values in every language. The
     page doesn't render it, the editor's lookup hides it, Drupal's form marks it
-    unused and search skips it. A drush command deletes such values on purpose;
-    nothing deletes them as a side effect of an edit (a rolled-back deploy would
-    lose translations). Renaming a key is a removal plus a new key: the edits
-    stay with the old one unless an update hook moves them. Changing a key
-    between plain and markup is treated the same way: stored markup would show
-    its tags as text.
+    unused and search skips it. Nothing deletes such values as a side effect of
+    an edit (a rolled-back deploy would lose translations); clearing one in
+    Drupal's form deletes it. No drush command (the user, 2026-12-13): its only
+    source of truth, the file, can be stale or missing, and it would only tidy
+    up. Renaming a key is a removal plus a new key: the edits stay with the old
+    one unless an update hook moves them. Changing a key between plain and
+    markup is treated the same way: stored markup would show its tags as text.
   - Not chosen: compositions only (fragment markup as raw HTML in Drupal's form,
     removed keys unnoticed); neither (Drupal's form can't pick a control per
     text, orphans indexed); the role stored per item (every write path, the CSV
@@ -907,8 +912,8 @@ As built (2026-12-13):
 
 ### 6. Fragments
 
-In three steps (decided on 2026-12-13): render and edit in the source language,
-then the overlay and Drupal, then translations.
+In steps (decided on 2026-12-13): render and edit in the source language, then
+Drupal's knowledge of the texts, then Edit for fragments, then translations.
 
 #### 6.1 Render and edit plain texts
 
@@ -955,17 +960,50 @@ As built (2026-12-13), plan `dreamy-jumping-yao` in `~/.claude/plans/`:
   `getTextItems()`, no language skip in `TextFieldValues` (Kernel), no texts
   argument from the transform, no default in `readRawValue` (E2E and unit).
 
-#### 6.2 The overlay and Drupal
+#### 6.2a Drupal knows a fragment's texts
 
-- Markup texts with their frame, and the schema file's fragments section with
-  `BlokkliOptionsSchemaHelper` reading it: Drupal knows no role for a fragment
-  key until then (every key is plain).
-- Edit opening the overlay for fragments with texts.
-- Drupal's widget with labels and unused keys from the schema file; the drush
-  command that deletes unused keys.
-- The sandbox search processor indexes the source's stored texts for a fragment
-  without a translation (`ParagraphsText.php:133-136`): it should leave them
-  out, as the page does.
+Split from 6.2 on 2026-12-13. As built, plan `dreamy-jumping-yao` in
+`~/.claude/plans/`:
+
+- **The schema file** is `{ version: 2, bundles, fragments }`
+  (`buildOptionsSchema()`); a fragment's texts have `role`, `label` (per
+  language), `required` and `default` (a string stays a string), in the
+  definition's order (Drupal's form shows them so; fragments are sorted).
+  `BlokkliOptionsSchemaHelper` reads version 2, a file without `version` as
+  bundles only (a newer module with an older frontend), and nothing of another
+  version; it logs a warning once per problem and file state (State), since page
+  requests read it too. `getFragmentTexts()` skips malformed entries.
+- **`hook_paragraphs_blokkli_texts_info`:** `getInfo()`, `getRoles()` (the keys'
+  roles, then the info's), `getRole()` (the keys, else the info),
+  `resolveText()`; `checkValueAccess()` reads both. The constraint reads only
+  the keys. `paragraphs_blokkli_fragments` implements it (`TextsInfoHooks`) for
+  any texts field of a `blokkli_fragment`.
+- **The widget:** labels in the interface language; the info's keys, then the
+  stored ones it lacks, marked "The page no longer shows this text. Clearing it
+  deletes it."; a field that doesn't fall back shows the default where a text is
+  empty. **The frame** starts from the default in the language for a text that
+  isn't stored, and for a paragraph without the translation.
+- **Markup texts:** `markup: true` in the definition (checked, passed to the
+  code); the handle has `markup` and gives `processed` for a stored text (never
+  the raw value), else the default; a dev warning for a stored one without
+  `processed`. The directive's warning skips markup handles.
+- **The editor** leaves out the rows of a fragment's texts that its definition
+  lacks (`getTextFieldValues()`): the scores and checks don't count them.
+- **Sandbox:** `field_blokkli_fragment_texts` has `basic_html`; the search
+  indexes what a fragment's page shows; `texts_test` has a markup intro.
+- Tests: Kernel (`TextsInfoTest` in core and in the fragments module,
+  `OptionsSchemaFormTest`'s layouts,
+  `TextsFieldDataProducerTest:: testAdvisedMarkup`), unit (the file, checks,
+  transform, handles, resolver, the row filter), E2E
+  `features/fragments/texts.test.ts` (7). Red checks: `getRole()` without the
+  info, the frame without the default (Kernel), the row filter off, a markup
+  handle giving the raw value (unit).
+
+#### 6.2b Edit for fragments
+
+- Move the composition's texts table (`CompositionEditor` and `Text/`) into
+  core, and let Edit open it in `NestedEditorOverlay` for fragments with texts
+  (today Edit refuses fragments that aren't a feature's).
 - QuickLinks stays on site-wide texts: its only text is an editor-only hint.
 
 #### 6.3 Translations

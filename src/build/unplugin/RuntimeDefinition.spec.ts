@@ -9,13 +9,15 @@ function evaluate(args: string): unknown[] {
 }
 
 describe('generateRuntimeArgs', () => {
-  test("gives a fragment's code the defaults of its texts, without the editor's properties", () => {
+  test("gives a fragment's code the defaults of its texts and which are markup, without the editor's properties", () => {
     const definition = parseTsObject<ExtractedDefinition>(`{
       name: 'today',
       label: 'Today',
       texts: {
         title: { label: { en: 'Title' }, default: { en: 'Today', de: 'Heute' }, required: true },
         note: { default: "It's \\"quoted\\"" },
+        intro: { default: '<p>Intro</p>', markup: true },
+        lead: { default: 'Lead', markup: false },
       },
     }`).object
     const [key, texts] = evaluate(generateRuntimeArgs(definition))
@@ -23,6 +25,8 @@ describe('generateRuntimeArgs', () => {
     expect(texts).toEqual({
       title: { default: { en: 'Today', de: 'Heute' } },
       note: { default: 'It\'s "quoted"' },
+      intro: { default: '<p>Intro</p>', markup: true },
+      lead: { default: 'Lead' },
     })
   })
 

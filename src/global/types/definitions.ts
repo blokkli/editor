@@ -359,6 +359,13 @@ export type FragmentTextDefinition = {
    * its default again.
    */
   required?: boolean
+
+  /**
+   * Whether the text is HTML in the format of the field of texts. Editors edit
+   * it in the backend's rich text form, and the page gets what the backend
+   * filtered from it. The default is the developer's and is rendered as it is.
+   */
+  markup?: boolean
 }
 
 /**

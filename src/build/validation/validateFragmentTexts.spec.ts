@@ -28,6 +28,7 @@ describe('validateFragmentTexts', () => {
           label: { en: 'Lead', de: 'Lead' },
           required: true,
         },
+        intro: { default: '<p>Intro</p>', markup: true },
       }),
     ).toEqual([])
   })
@@ -87,6 +88,12 @@ describe('validateFragmentTexts', () => {
     ).toEqual([expect.stringContaining('is required')])
     expect(messages({ title: { default: 'x', required: 'yes' } })).toEqual([
       expect.stringContaining('"required" must be true or false'),
+    ])
+  })
+
+  test('refuses a "markup" that is not true or false', () => {
+    expect(messages({ title: { default: 'x', markup: 'yes' } })).toEqual([
+      expect.stringContaining('"markup" must be true or false'),
     ])
   })
 

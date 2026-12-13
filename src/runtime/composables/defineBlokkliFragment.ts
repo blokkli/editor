@@ -18,7 +18,25 @@ import { fragmentTextsField } from '#blokkli-build/config'
 import {
   createFragmentTexts,
   type FragmentTextDefaults,
+  type FragmentTextItem,
 } from '../helpers/fragmentTexts'
+
+const warnedUnprocessed = new Set<string>()
+
+/**
+ * Warns once per key about a stored markup text without its filtered HTML.
+ */
+function warnUnprocessed(key: string, item: FragmentTextItem) {
+  if (warnedUnprocessed.has(key)) {
+    return
+  }
+  warnedUnprocessed.add(key)
+  console.warn(
+    item.processed === undefined
+      ? `[blökkli] The markup text "${key}" of a fragment has no filtered HTML: the fragment's GraphQL fragment has to query "processed" of its texts.`
+      : `[blökkli] The backend doesn't know the text "${key}" of a fragment as markup: its schema file may be outdated, or its caches not cleared.`,
+  )
+}
 
 export function defineBlokkliFragment<
   T extends BlockDefinitionOptionsInput = BlockDefinitionOptionsInput,
@@ -75,6 +93,7 @@ export function defineBlokkliFragment<
     fragmentTextsField,
     () => items?.value ?? [],
     () => ctx.provider.value?.language,
+    import.meta.dev ? warnUnprocessed : undefined,
   ) as FragmentTexts<X>
 
   return {

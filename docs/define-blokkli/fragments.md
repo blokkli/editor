@@ -166,11 +166,13 @@ const { texts } = defineBlokkliFragment({
   it, the key.
 - **`required`**: the text can't be empty. Clearing a text that isn't required
   shows its default again.
+- **`markup: true`**: the text is HTML, see [Markup texts](#markup-texts).
 
-`texts.<key>` is a handle with two properties: `name`, the text's field name in
-the editor, and `value`, the text in the page's language. Mark the element that
-shows the text with the handle (`v-blokkli-editable="texts.title"`), and use
-`.value` everywhere else. The value is plain text: never pass it to `v-html`.
+`texts.<key>` is a handle with three properties: `name`, the text's field name
+in the editor, `value`, the text in the page's language, and `markup`. Mark the
+element that shows the text with the handle
+(`v-blokkli-editable="texts.title"`), and use `.value` everywhere else. The
+value of a plain text is plain text: never pass it to `v-html`.
 
 - **The page's language first:** the text an editor stored in it, else the
   default in it. A translation that lacks a text shows the default in its
@@ -180,13 +182,51 @@ shows the text with the handle (`v-blokkli-editable="texts.title"`), and use
   icon).
 - **The backend stores the texts in a field of the fragment block,** by default
   `field_blokkli_fragment_texts` (`fragmentTextsField`). The block gets them in
-  its `texts` prop, a list of `{ key, value, langcode }`: a text in another
-  language than the page's is left out.
+  its `texts` prop, a list of `{ key, value, processed, langcode }`: a text in
+  another language than the page's is left out.
 - **A key that the code no longer has** keeps its stored texts, so a key that
-  comes back gets them again.
+  comes back gets them again. The page, the editor's scores and checks, and the
+  backend's search leave it out; Drupal's own form marks it, and clearing it
+  there deletes it.
 - **The build checks the texts** and fails on a key the backend can't store, a
   missing default, or more than 200 texts. `texts` must be a literal like the
   rest of the definition.
+- **The backend learns the texts from the schema file**
+  ([`schemaOptionsPath`](/configuration#schemaoptionspath)): which are markup,
+  their labels and defaults. After changing a fragment's texts, deploy the
+  regenerated file and clear the backend's caches.
+
+### Markup texts
+
+A text with `markup: true` is HTML in the format of the field of texts. Editors
+edit it in the backend's rich text form, and its value is what the backend
+filtered from it: render it with `v-html`.
+
+```vue
+<template>
+  <div v-blokkli-editable="texts.intro" v-html="texts.intro.value" />
+</template>
+
+<script lang="ts" setup>
+const { texts } = defineBlokkliFragment({
+  name: 'banner',
+  label: 'Banner',
+  texts: {
+    intro: {
+      markup: true,
+      default: { en: '<p>Welcome</p>', de: '<p>Willkommen</p>' },
+    },
+  },
+})
+</script>
+```
+
+- **The value is never the stored HTML,** only what the backend filtered
+  (`processed`): query it in the fragment block's GraphQL fragment. A stored
+  text without it shows nothing, and the editor warns in development.
+- **The default is the developer's** and is rendered as it is.
+- **The field of texts needs a text format** in the backend; without one, the
+  editor shows markup texts but can't edit them.
 
 ## Using Fragments in a Field
 

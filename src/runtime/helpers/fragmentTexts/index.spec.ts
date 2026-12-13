@@ -68,6 +68,39 @@ describe('getFragmentText', () => {
   })
 })
 
+describe('getFragmentText of a markup text', () => {
+  const definition = { en: '<p>Intro</p>' }
+
+  it('gives what the backend filtered, never the stored value', () => {
+    const items: FragmentTextItem[] = [
+      {
+        key: 'intro',
+        value: '<p onclick="x()">Now</p>',
+        langcode: 'en',
+        processed: '<p>Now</p>',
+      },
+    ]
+    expect(getFragmentText(items, 'intro', definition, 'en', true)).toBe(
+      '<p>Now</p>',
+    )
+  })
+
+  it('gives nothing for a stored text without its filtered HTML', () => {
+    for (const processed of [null, undefined]) {
+      const items: FragmentTextItem[] = [
+        { key: 'intro', value: '<p>Now</p>', langcode: 'en', processed },
+      ]
+      expect(getFragmentText(items, 'intro', definition, 'en', true)).toBe('')
+    }
+  })
+
+  it('gives the default as it is without a stored text', () => {
+    expect(getFragmentText([], 'intro', definition, 'en', true)).toBe(
+      '<p>Intro</p>',
+    )
+  })
+})
+
 describe('createFragmentTexts', () => {
   it('names each text by the field and the key, and reads its value anew', () => {
     const items = ref<FragmentTextItem[]>([])
@@ -88,6 +121,43 @@ describe('createFragmentTexts', () => {
 
     language.value = 'de'
     expect(shown.value).toBe('Heute')
+  })
+
+  it('marks a markup text, and reports a stored one without filtered HTML', () => {
+    const items = ref<FragmentTextItem[]>([])
+    const unprocessed: string[] = []
+    const texts = createFragmentTexts(
+      {
+        intro: { default: '<p>Intro</p>', markup: true },
+        title: { default: 'Title' },
+      },
+      'field_texts',
+      () => items.value,
+      () => 'en',
+      (key) => unprocessed.push(key),
+    )
+    expect(texts.intro!.markup).toBe(true)
+    expect(texts.title!.markup).toBe(false)
+    expect(texts.intro!.value).toBe('<p>Intro</p>')
+
+    items.value = [
+      { key: 'intro', value: '<p>Now</p>', langcode: 'en', processed: null },
+      { key: 'title', value: 'Now', langcode: 'en' },
+    ]
+    expect(texts.intro!.value).toBe('')
+    expect(texts.title!.value).toBe('Now')
+    expect(unprocessed).toEqual(['intro'])
+
+    items.value = [
+      {
+        key: 'intro',
+        value: '<p>Now</p>',
+        langcode: 'en',
+        processed: '<p>Now</p>',
+      },
+    ]
+    expect(texts.intro!.value).toBe('<p>Now</p>')
+    expect(unprocessed).toEqual(['intro'])
   })
 
   it('gives no handles without defaults', () => {

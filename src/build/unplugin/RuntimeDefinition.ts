@@ -71,7 +71,8 @@ function generateRuntimeArg(definition: ExtractedDefinition) {
  *
  * The component gets the definition's key: the definition itself is only in
  * the editor's definitions. A fragment also gets the defaults of its texts,
- * which the page shows until an editor changes a text, on the server too.
+ * which the page shows until an editor changes a text, on the server too, and
+ * which of them are markup: their value is the backend's filtered HTML.
  */
 export function generateRuntimeArgs(definition: ExtractedDefinition): string {
   const key = `"${generateRuntimeArg(definition)}"`
@@ -80,7 +81,9 @@ export function generateRuntimeArgs(definition: ExtractedDefinition): string {
   }
   const texts = Object.entries(definition.texts).map(([textKey, text]) => [
     textKey,
-    { default: text.default },
+    text.markup
+      ? { default: text.default, markup: true }
+      : { default: text.default },
   ])
   if (!texts.length) {
     return key

@@ -356,6 +356,33 @@ blokkli: {
 }
 ```
 
+The file is for the backend: the options of each bundle, and the texts of each
+fragment, with their roles (`plain` or `markup`), labels and defaults.
+
+```json
+{
+  "version": 2,
+  "bundles": { "text": { "align": { "type": "radios", … } } },
+  "fragments": {
+    "banner": {
+      "texts": {
+        "intro": {
+          "role": "markup",
+          "label": { "en": "Intro" },
+          "required": false,
+          "default": { "en": "<p>Welcome</p>" }
+        }
+      }
+    }
+  }
+}
+```
+
+Labels are one per language; a default given as a string is the same in every
+language and stays a string. Update blökkli in the frontend and the backend
+together: the Drupal module reads a file without `version` as the options of
+bundles only, and an older module can't read this layout.
+
 ## getBundlePropsType
 
 **Type:**

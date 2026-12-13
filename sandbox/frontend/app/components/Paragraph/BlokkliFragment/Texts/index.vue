@@ -17,6 +17,13 @@
     >
       {{ texts.note.value }}
     </p>
+    <!-- Drupal's filtered HTML, or the default. -->
+    <div
+      v-blokkli-editable="texts.intro"
+      class="rich-text"
+      data-test="fragment-texts-intro"
+      v-html="texts.intro.value"
+    />
   </section>
 </template>
 
@@ -39,6 +46,15 @@ const { texts } = defineBlokkliFragment({
     // Empty by default: the fragment leaves it out.
     note: { label: 'Note', default: '' },
     label: { label: 'Name for screen readers', default: 'Texts' },
+    // Edited in Drupal's rich text form.
+    intro: {
+      label: 'Intro',
+      markup: true,
+      default: {
+        en: '<p>The default <strong>intro</strong></p>',
+        de: '<p>Die vorgegebene <strong>Einleitung</strong></p>',
+      },
+    },
   },
 })
 </script>

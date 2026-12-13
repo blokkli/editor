@@ -15,13 +15,22 @@ export type FragmentTextItem = {
    * language has its source's texts, which the fragment leaves out.
    */
   langcode?: string | null
+
+  /**
+   * A markup text as the backend filtered it, the HTML the page shows. Null
+   * when the backend doesn't know the text as markup.
+   */
+  processed?: string | null
 }
 
 /**
- * What the build keeps of a fragment's texts in its code: the defaults, by
- * key.
+ * What the build keeps of a fragment's texts in its code, by key: the
+ * defaults, and which are markup.
  */
-export type FragmentTextDefaults = Record<string, { default: DefinitionString }>
+export type FragmentTextDefaults = Record<
+  string,
+  { default: DefinitionString; markup?: boolean }
+>
 
 /**
  * Gets a text's default in a language: the one for the language, else the
@@ -41,26 +50,46 @@ export function resolveTextDefault(
 }
 
 /**
- * Gets what a fragment shows of a text: what an editor stored in the
- * language, else the default in the language.
+ * Finds what an editor stored of a text in a language.
  *
  * An item without a language counts, and without a language every item does.
  * An empty item is no item: clearing a text shows its default again.
+ */
+function findFragmentTextItem(
+  items: readonly (FragmentTextItem | null | undefined)[],
+  key: string,
+  langcode?: string | null,
+): FragmentTextItem | undefined {
+  return (
+    items.find(
+      (item) =>
+        !!item &&
+        item.key === key &&
+        item.value !== '' &&
+        (!langcode || !item.langcode || item.langcode === langcode),
+    ) ?? undefined
+  )
+}
+
+/**
+ * Gets what a fragment shows of a text: what an editor stored in the
+ * language, else the default in the language.
+ *
+ * A markup text shows what the backend filtered, never the stored value: that
+ * one could hold any HTML. Without it, it shows nothing.
  */
 export function getFragmentText(
   items: readonly (FragmentTextItem | null | undefined)[],
   key: string,
   definition: DefinitionString,
   langcode?: string | null,
+  markup = false,
 ): string {
-  const item = items.find(
-    (item) =>
-      !!item &&
-      item.key === key &&
-      item.value !== '' &&
-      (!langcode || !item.langcode || item.langcode === langcode),
-  )
-  return item ? item.value : resolveTextDefault(definition, langcode)
+  const item = findFragmentTextItem(items, key, langcode)
+  if (!item) {
+    return resolveTextDefault(definition, langcode)
+  }
+  return markup ? (item.processed ?? '') : item.value
 }
 
 /**
@@ -68,22 +97,38 @@ export function getFragmentText(
  *
  * A handle is a stable object: its `value` reads the items and the language
  * each time, so templates and computeds that read it update.
+ *
+ * `onUnprocessed` is called with a stored markup text that has no filtered
+ * HTML: the page shows nothing for it.
  */
 export function createFragmentTexts(
   defaults: FragmentTextDefaults | null | undefined,
   fieldName: string,
   getItems: () => readonly (FragmentTextItem | null | undefined)[],
   getLangcode: () => string | null | undefined,
+  onUnprocessed?: (key: string, item: FragmentTextItem) => void,
 ): Record<string, FragmentTextHandle> {
   return Object.fromEntries(
-    Object.entries(defaults ?? {}).map(([key, text]) => [
-      key,
-      Object.freeze({
-        name: buildTextFieldName(fieldName, key),
-        get value() {
-          return getFragmentText(getItems(), key, text.default, getLangcode())
-        },
-      }),
-    ]),
+    Object.entries(defaults ?? {}).map(([key, text]) => {
+      const markup = !!text.markup
+      return [
+        key,
+        Object.freeze({
+          name: buildTextFieldName(fieldName, key),
+          markup,
+          get value() {
+            const items = getItems()
+            const langcode = getLangcode()
+            if (onUnprocessed && markup) {
+              const item = findFragmentTextItem(items, key, langcode)
+              if (item && typeof item.processed !== 'string') {
+                onUnprocessed(key, item)
+              }
+            }
+            return getFragmentText(items, key, text.default, langcode, markup)
+          },
+        }),
+      ]
+    }),
   )
 }

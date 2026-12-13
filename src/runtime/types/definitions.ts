@@ -146,9 +146,16 @@ export type FragmentTextHandle = {
 
   /**
    * The text: what an editor stored in the page's language, else the
-   * default. Raw text: never for `v-html`.
+   * default. A plain text is raw text: never for `v-html`. A markup text is
+   * HTML: what the backend filtered from the stored text, or the default.
    */
   readonly value: string
+
+  /**
+   * Whether the text is markup (`markup: true` in the definition): its
+   * `value` is HTML, for `v-html`.
+   */
+  readonly markup: boolean
 }
 
 /**

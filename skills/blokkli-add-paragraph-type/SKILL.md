@@ -326,9 +326,10 @@ const { options } = defineBlokkli({
   finds classes in the files it scans.
 - **The schema file for Drupal** (`schemaOptionsPath` in Nuxt, `schema_file` in
   `paragraphs_blokkli.settings`):
-  - It's only for Drupal's own paragraphs widget, e.g. on the node edit form.
-    The editor doesn't need it, and Drupal doesn't validate option values
-    against it.
+  - It gives Drupal's own paragraphs widget the options, e.g. on the node edit
+    form; Drupal doesn't validate option values against it. It also tells Drupal
+    which texts of a fragment are markup: the editor needs it for those. Commit
+    it, and clear Drupal's caches after deploying a changed file.
   - Use an absolute `schemaOptionsPath`: a relative one resolves against Nuxt's
     source directory.
   - A relative `schema_file` is relative to the web root. If the file is missing
