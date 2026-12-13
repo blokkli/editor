@@ -463,7 +463,8 @@ export function getResolvedOptions(
  * end up written back, baking that output into the stored content.
  *
  * Returns null for fields with no text payload (`table`), matching the way
- * callers skip them.
+ * callers skip them. `isDefault`: the value is a fragment's default, as the
+ * text isn't stored.
  */
 export function readAgentFieldValue(
   app: BlokkliApp,
@@ -471,11 +472,9 @@ export function readAgentFieldValue(
   uuid: string,
   bundle: string,
   fieldName: string,
-): { fieldType: FieldValueType; value: string } | null {
-  const cfg = app.types.getEditableField(
-    { type: entityType, bundle, uuid },
-    fieldName,
-  )
+): { fieldType: FieldValueType; value: string; isDefault: boolean } | null {
+  const host = { type: entityType, bundle, uuid }
+  const cfg = app.types.getEditableField(host, fieldName)
   if (!cfg || cfg.type === 'table') {
     return null
   }
@@ -490,6 +489,7 @@ export function readAgentFieldValue(
       fieldName,
       fieldType,
     ),
+    isDefault: app.fieldValue.isDefaultText(host, fieldName),
   }
 }
 
@@ -507,11 +507,17 @@ export function readBlockContentFields(
   uuid: string,
   entityType: string,
   bundle: string,
-): Array<{ fieldName: string; fieldType: FieldValueType; value: string }> {
+): Array<{
+  fieldName: string
+  fieldType: FieldValueType
+  value: string
+  isDefault: boolean
+}> {
   const result: Array<{
     fieldName: string
     fieldType: FieldValueType
     value: string
+    isDefault: boolean
   }> = []
   const configs = app.types.getEditableFields({
     type: entityType,
@@ -525,6 +531,7 @@ export function readBlockContentFields(
       fieldName: cfg.name,
       fieldType: read.fieldType,
       value: read.value,
+      isDefault: read.isDefault,
     })
   }
   return result

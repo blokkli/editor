@@ -1061,6 +1061,23 @@ As built (2026-12-13):
   `nodes/fragment-translations.yml`, the fragment's new `closing` without a
   German default). The workbench helpers moved to `support/translations.ts`.
 
+#### 6.4 The agent
+
+As built (2026-12-13), after a review of the agent's tools: every reader goes
+through `readAgentFieldValue()`, which already gave the stored text or the
+default in the current language, and `update_text_fields` already took the
+texts. What was missing:
+
+- The fragments prompt said fragments have no content users edit. It now names
+  `get_content_fields` and `update_text_fields`.
+- `get_content_fields` gives every plain and markup field its `label`, and
+  `isDefault` where the value is a fragment's default
+  (`fieldValue.isDefaultText()`).
+- Tests: `fieldValue.spec.ts`, E2E `features/agent/tools/fragment-texts.test.ts`
+  (red without the marker).
+- Not built: refusing an empty value for a required text (the overlay does; the
+  page then shows the default).
+
 ## Open
 
 Nothing: every question of the review on 2026-12-11 is decided.

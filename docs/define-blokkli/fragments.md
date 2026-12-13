@@ -192,6 +192,9 @@ value of a plain text is plain text: never pass it to `v-html`.
   untranslated, and auto-translation fills it. A text whose default is the same
   in every language (one string) is translated everywhere. "Edit translation…"
   opens the overlay with the source's texts beside the translation's.
+- **The agent reads and changes the texts** like other text fields
+  (`get_content_fields`, `update_text_fields`): each with its label, and a text
+  that shows its default marked as such.
 - **The backend stores the texts in a field of the fragment block,** by default
   `field_blokkli_fragment_texts` (`fragmentTextsField`). The block gets them in
   its `texts` prop, a list of `{ key, value, processed, langcode }`: a text in

@@ -117,6 +117,15 @@ export type FieldValueProvider = {
   ) => string
 
   /**
+   * Whether a text shows its default: a text with a default (a fragment's)
+   * that isn't stored. `readRawValue()` gives the default then.
+   *
+   * False when the adapter exposes no raw values for the entity: nothing tells
+   * then.
+   */
+  isDefaultText: (host: EntityContext, fieldName: string) => boolean
+
+  /**
    * Read the current value and field type of an editable field.
    *
    * Uses the correct strategy based on the field's configuration:
@@ -350,6 +359,32 @@ export default function fieldValueProvider(
     return !!state.getFieldListItem(uuid)
   }
 
+  function findRawRow(
+    values: TextFieldValue[],
+    entityType: string,
+    uuid: string,
+    fieldName: string,
+  ): TextFieldValue | undefined {
+    return values.find(
+      (v) =>
+        v.uuid === uuid &&
+        v.entityType === entityType &&
+        v.fieldName === fieldName,
+    )
+  }
+
+  function isDefaultText(host: EntityContext, fieldName: string): boolean {
+    if (types.getBlockText(host, fieldName)?.default === undefined) {
+      return false
+    }
+    const values = getRawFieldValues()
+    return (
+      !!values &&
+      entityIsCovered(host.type, host.uuid) &&
+      !findRawRow(values, host.type, host.uuid, fieldName)
+    )
+  }
+
   /** True once we've warned about an adapter that exposes no raw values. */
   let warnedMissingRawValues = false
 
@@ -374,13 +409,9 @@ export default function fieldValueProvider(
       return readValue(entityType, uuid, bundle, fieldName, fieldType)
     }
 
-    for (let i = 0; i < values.length; i++) {
-      const v = values[i]!
-      if (v.uuid === uuid && v.entityType === entityType) {
-        if (v.fieldName === fieldName) {
-          return v.value
-        }
-      }
+    const row = findRawRow(values, entityType, uuid, fieldName)
+    if (row) {
+      return row.value
     }
 
     // No row for this field. Adapters omit fields with no value, so for an
@@ -545,6 +576,7 @@ export default function fieldValueProvider(
     resolveFieldType,
     readValue,
     readRawValue,
+    isDefaultText,
     readFieldValue,
     getTextFieldValues,
     withDefaultTexts,

@@ -175,6 +175,17 @@ describe('readRawValue', () => {
     expect(read('field_texts:subtitle')).toBe('The default')
     // A text without a default (a composition's) is empty.
     expect(read('field_texts:note')).toBe('')
+
+    const isDefault = (name: string, uuid = 'block-1') =>
+      provider.isDefaultText(
+        { type: itemEntityType, uuid, bundle: 'blokkli_fragment' },
+        name,
+      )
+    expect(isDefault('field_texts:subtitle')).toBe(true)
+    expect(isDefault('field_texts:title')).toBe(false)
+    expect(isDefault('field_texts:note')).toBe(false)
+    // A block the state never walked: nothing tells.
+    expect(isDefault('field_texts:subtitle', 'block-2')).toBe(false)
   })
 
   it('falls back to the rendered value when the adapter exposes an empty array', () => {
