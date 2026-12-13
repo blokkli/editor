@@ -6,8 +6,10 @@
 # refers to ({{ texts.title }}). What isn't words (the years, 800) stays in the source.
 #
 # German, the source, and English: the page and its menu link have no French
-# translation yet. The header is off, so the hero has the h1. Once 27 August
-# 2027 has passed, the countdown's date fails the bake: move the jubilee then.
+# translation yet. The hero's English lead is outdated: it translates an
+# earlier German lead. The header is off, so the hero has the h1. Once 27
+# August 2027 has passed, the countdown's date fails the bake: move the jubilee
+# then.
 key: jubilee
 type: editorial
 source: de
@@ -21,6 +23,7 @@ field_paragraphs:
   - type: blokkli_composition
     key: jubilee-hero
     composition: jubilee-hero
+    outdated_texts: { en: [lead] }
     field_blokkli_composition_texts:
       eyebrow: { de: 'Jubiläum 1227–2027', en: 'Jubilee 1227–2027' }
       title: { de: '800 Jahre Blockingen', en: '800 years of Blockingen' }

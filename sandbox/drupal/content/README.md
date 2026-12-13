@@ -78,7 +78,8 @@ field_paragraphs:
   translated node: the editor shows it as untranslated there.
 - **A plain value on a translatable field** is the same in every language.
 - **`outdated: [fr]`** flags the French translation of the entity and its
-  paragraphs as outdated.
+  paragraphs as outdated. A composition is outdated while one of its texts is:
+  there, it makes every French text outdated.
 - The UI texts in `texts.csv` stay English-based, like the defaults in the
   frontend's code.
 
@@ -143,6 +144,9 @@ lists the paragraphs that the source places, with their fields:
   page in one language. A `null` leaves a text out of its language, which then
   shows the source's. A key the source doesn't refer to, or one it refers to
   without a text in the source language, is an error.
+- **`outdated_texts: { en: [lead] }`** makes texts of a translation outdated:
+  they translate an earlier source text (the jubilee's hero). Each must have a
+  text of its own in that language.
 - **Literal text in the source** is the same in every language: write only
   what isn't words there (a year, `800`). The jubilee (`nodes/jubilee.yml`)
   has its words in `field_blokkli_composition_texts`, in German (`source: de`)

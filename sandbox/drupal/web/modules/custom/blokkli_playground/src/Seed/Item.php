@@ -33,6 +33,9 @@ final class Item {
     // Paragraphs: behavior settings beside the options, by plugin ID (a
     // composition's source).
     public readonly array $behaviorSettings = [],
+    // Entities with a field of texts: the keys of the outdated texts, by
+    // language.
+    public readonly array $outdatedTexts = [],
   ) {}
 
 }

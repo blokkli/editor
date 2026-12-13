@@ -25,6 +25,7 @@ use Drupal\datetime\Plugin\Field\FieldType\DateTimeItemInterface;
 use Drupal\paragraphs\ParagraphInterface;
 use Drupal\paragraphs_blokkli\BlokkliOptionsSchemaHelper;
 use Drupal\paragraphs_blokkli\ParagraphsBlokkliTexts;
+use Drupal\paragraphs_blokkli\Plugin\Field\FieldType\ParagraphsBlokkliTextsFieldItemList;
 use Drupal\paragraphs_blokkli_composition\CompositionSource;
 use Drupal\pathauto\PathautoGeneratorInterface;
 use Drupal\user\UserInterface;
@@ -67,6 +68,7 @@ final class Seeder {
     'source',
     'options',
     'outdated',
+    'outdated_texts',
     'frontend_route',
     'invalid',
     'deleted',
@@ -529,7 +531,79 @@ final class Seeder {
       invalid: ($data['invalid'] ?? FALSE) === TRUE,
       deleted: ($data['deleted'] ?? FALSE) === TRUE,
       behaviorSettings: $behaviorSettings,
+      outdatedTexts: $this->outdatedTexts($data['outdated_texts'] ?? NULL, $outdated, $source, $translations, $values, $this->textsFieldName($definitions), $path),
     );
+  }
+
+  /**
+   * The texts of an entity's field of texts that are outdated, by language.
+   *
+   * Every text of an outdated language: an entity with a field of texts is
+   * outdated while one of its texts is. And the texts that `outdated_texts`
+   * names, `{ de: [title, lead] }`.
+   *
+   * @param mixed $named
+   *   The entity's `outdated_texts`.
+   * @param string[] $outdated
+   *   The outdated languages; a paragraph's are its host's.
+   * @param string $source
+   *   The source language.
+   * @param string[] $translations
+   *   The languages the entity gets a translation in.
+   * @param array $values
+   *   The entity's converted values, by language.
+   * @param string|null $textsField
+   *   The entity's field of texts, NULL if it has none.
+   * @param string $path
+   *   Where the entity is, for messages.
+   *
+   * @return array<string, string[]>
+   *   The keys of the outdated texts, by language.
+   */
+  private function outdatedTexts(mixed $named, array $outdated, string $source, array $translations, array $values, ?string $textsField, string $path): array {
+    $at = $this->at($path, 'outdated_texts');
+    if ($textsField === NULL) {
+      if ($named !== NULL) {
+        $this->error("$at: only an entity with a field of texts has outdated texts");
+      }
+      return [];
+    }
+    // The keys of a translation's own texts.
+    $own = fn (string $langcode): array => array_column($values[$langcode][$textsField] ?? [], 'key');
+    $keys = [];
+    foreach (array_intersect($outdated, $translations) as $langcode) {
+      $keys[$langcode] = $own($langcode);
+    }
+    if ($named === NULL) {
+      return $keys;
+    }
+    if (!is_array($named) || array_is_list($named)) {
+      $this->error("$at: expected the keys of the texts by language, { de: [title] }");
+      return $keys;
+    }
+    foreach ($named as $langcode => $list) {
+      $langcode = (string) $langcode;
+      if ($langcode === $source) {
+        $this->error("$at.$langcode: the source language's texts are never outdated");
+        continue;
+      }
+      if (!in_array($langcode, $translations, TRUE)) {
+        $this->error("$at.$langcode: there's no translation in '$langcode'");
+        continue;
+      }
+      if (!is_array($list) || !array_is_list($list)) {
+        $this->error("$at.$langcode: expected a list of keys");
+        continue;
+      }
+      foreach ($list as $key) {
+        if (!is_string($key) || !in_array($key, $own($langcode), TRUE)) {
+          $this->error("$at.$langcode: there's no text '" . (is_scalar($key) ? $key : '') . "' in '$langcode'");
+          continue;
+        }
+        $keys[$langcode][] = $key;
+      }
+    }
+    return array_map(fn (array $list): array => array_values(array_unique($list)), $keys);
   }
 
   /**
@@ -1128,6 +1202,10 @@ final class Seeder {
       }
     }
 
+    foreach ($item->outdatedTexts as $langcode => $keys) {
+      $this->markTextsOutdated($entity->getTranslation($langcode), $keys);
+    }
+
     $problems = [];
     foreach ($item->invalid ? [] : [$item->source, ...$item->translations] as $langcode) {
       foreach ($entity->getTranslation($langcode)->validate() as $violation) {
@@ -1138,6 +1216,32 @@ final class Seeder {
       throw new SeedException($problems);
     }
     return $entity;
+  }
+
+  /**
+   * Makes texts of a translation outdated.
+   *
+   * Their hash becomes that of an empty source text: no source text of the
+   * files is empty, so it differs from their source's. Saving keeps it.
+   *
+   * @param \Drupal\Core\Entity\ContentEntityInterface $translation
+   *   The translation.
+   * @param string[] $keys
+   *   The keys of its outdated texts.
+   */
+  private function markTextsOutdated(ContentEntityInterface $translation, array $keys): void {
+    foreach ($translation->getFields() as $items) {
+      if (!$items instanceof ParagraphsBlokkliTextsFieldItemList) {
+        continue;
+      }
+      $values = $items->getValue();
+      foreach ($values as $delta => $value) {
+        if (in_array($value['key'] ?? NULL, $keys, TRUE)) {
+          $values[$delta]['source_hash'] = ParagraphsBlokkliTextsFieldItemList::sourceHash(NULL);
+        }
+      }
+      $items->setValue($values);
+    }
   }
 
   /**
