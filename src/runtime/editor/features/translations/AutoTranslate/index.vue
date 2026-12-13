@@ -7,7 +7,7 @@
     :description="
       $t(
         'translationsAutoTranslateDescription',
-        'Automatically translate all texts of this block.',
+        'Automatically translate the texts of this block.',
       )
     "
     icon="bk_mdi_translate"
@@ -48,9 +48,19 @@ import type {
   DiffApplyPayload,
 } from '#blokkli/editor/components/DiffApproval/types'
 import type { TextFieldValue } from '#blokkli/editor/providers/fieldValue'
+import { needsAutoTranslation } from '#blokkli/editor/helpers/translations'
 
-const { adapter, $t, state, context, selection, types, ui, permissions } =
-  useBlokkli()
+const {
+  adapter,
+  $t,
+  state,
+  context,
+  selection,
+  types,
+  ui,
+  permissions,
+  blocks,
+} = useBlokkli()
 
 const phase = ref<'idle' | 'loading' | 'approving'>('idle')
 const approvalItems = ref<ApprovalItem[]>([])
@@ -96,9 +106,14 @@ async function onClick() {
     const targetLanguage = context.value.language
     const selectedUuids = new Set(selection.uuids.value)
 
-    const sourceValues =
-      await adapter.loadTextFieldValuesForLanguage!(sourceLanguage)
-    const toTranslate = sourceValues.filter(
+    const [sourceValues, targetValues] = await Promise.all([
+      adapter.loadTextFieldValuesForLanguage!(sourceLanguage),
+      adapter.loadTextFieldValuesForLanguage!(targetLanguage),
+    ])
+    const targetByKey = new Map(
+      targetValues.map((v) => [`${v.uuid}:${v.fieldName}`, v]),
+    )
+    const candidates = sourceValues.filter(
       (v) =>
         selectedUuids.has(v.uuid) &&
         permissions.canEditFieldValue(
@@ -106,8 +121,28 @@ async function onClick() {
           v.fieldName,
         ),
     )
+    if (!candidates.length) {
+      return
+    }
 
+    const toTranslate = candidates.filter((v) =>
+      needsAutoTranslation(
+        v,
+        targetByKey.get(`${v.uuid}:${v.fieldName}`),
+        targetLanguage,
+        !!blocks
+          .getBlock(v.uuid)
+          ?.outdatedTranslations.includes(targetLanguage),
+      ),
+    )
     if (!toTranslate.length) {
+      emitMessage(
+        $t(
+          'translationsAutoTranslateNothing',
+          'Every text of the selection is translated and up to date.',
+        ),
+        'warning',
+      )
       return
     }
 

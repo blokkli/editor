@@ -366,6 +366,10 @@ msgctxt "aiAgentAutoTranslateSomeApplied"
 msgid "@applied of @total translations applied"
 msgstr ""
 
+msgctxt "aiAgentAutoTranslateUpToDate"
+msgid "Every text is translated and up to date"
+msgstr ""
+
 msgctxt "aiAgentAwaitingApproval"
 msgid "Awaiting your approval"
 msgstr "Wartet uf dini Bestätigung..."
@@ -2180,7 +2184,7 @@ msgid "Y-axis start"
 msgstr "Y-Achse-Aafangswärt"
 
 msgctxt "checkingReadability"
-msgid "Checking readability..."
+msgid "Checking readability"
 msgstr ""
 
 msgctxt "clearInput"
@@ -4250,7 +4254,11 @@ msgid "Auto-translate"
 msgstr ""
 
 msgctxt "translationsAutoTranslateDescription"
-msgid "Automatically translate all texts of this block."
+msgid "Automatically translate the texts of this block."
+msgstr ""
+
+msgctxt "translationsAutoTranslateNothing"
+msgid "Every text of the selection is translated and up to date."
 msgstr ""
 
 msgctxt "translationsBannerButton"
@@ -4366,6 +4374,10 @@ msgstr ""
 
 msgctxt "translationsMarkUpToDateDisabled"
 msgid "No selected blocks have an outdated translation."
+msgstr ""
+
+msgctxt "translationsOutdated"
+msgid "Outdated"
 msgstr ""
 
 msgctxt "translationsRequestFailed"

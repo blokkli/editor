@@ -29,6 +29,12 @@ export type TextFieldValue = {
    * Without it, the value is the requested language's own.
    */
   langcode?: string
+
+  /**
+   * Whether the value translates a source that has changed since. Missing if
+   * the adapter doesn't say: the block's outdated translations tell instead.
+   */
+  isOutdated?: boolean
 }
 
 /**

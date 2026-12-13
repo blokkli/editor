@@ -306,6 +306,7 @@ ${configInputFocalPoint}
         'entityBundle',
         'isTranslatable',
         'langcode',
+        'isOutdated',
       ].filter((field) =>
         getTypeFields('ParagraphsBlokkliTextFieldValue').has(field),
       )

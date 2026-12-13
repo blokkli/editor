@@ -235,27 +235,26 @@ rules and competes with the agent's by specificity. So:
 
 - **The helper is `getSiteClasses(tokens)`** (`runtime/helpers/index.ts`): the
   listed classes with only valid names, as a record; the compiler's
-  `siteClasses` takes that record (descriptions included), and builds its
-  names and each modifier's classes once per compile (`siteClassNames`).
-- **Warnings:** `class "is-secondary" only works together with "button" on the
-  same element.`; `class "rich-text" is the site's: on a <Tab>, its rules may
-  show the panel while it's inactive. Put it on an element inside.`
-- **The guide:** the section "The site's classes" after the tokens; the
-  modifier example is the first class's first modifier; the texts with and
-  without listed classes.
-- **The sandbox:** `on-dark` replaces `--focus-color` in `site.md`'s example
-  and on `jubilee-join`'s banner. `jubilee-then-now`'s markup text is
+  `siteClasses` takes that record (descriptions included), and builds its names
+  and each modifier's classes once per compile (`siteClassNames`).
+- **Warnings:**
+  `class "is-secondary" only works together with "button" on the same element.`;
+  `class "rich-text" is the site's: on a <Tab>, its rules may show the panel while it's inactive. Put it on an element inside.`
+- **The guide:** the section "The site's classes" after the tokens; the modifier
+  example is the first class's first modifier; the texts with and without listed
+  classes.
+- **The sandbox:** `on-dark` replaces `--focus-color` in `site.md`'s example and
+  on `jubilee-join`'s banner. `jubilee-then-now`'s markup text is
   `<div class="rich-text" v-html="texts.text" />`, without rules of its own.
-- **The E2E test** is the last of `features/agent/tools/composition.test.ts`:
-  an earlier test counts every placed paragraph on the page.
-- **Verified:** the unit tests red without the exception in `renameClasses`
-  (3 tests) and without the modifier warning (1), green restored; the E2E test
-  red with the mutated compiler (`button-cb6el6u`), green restored;
-  `bun run verify` 11/11; E2E `features/composition` and the agent's
-  composition tools, 5 files, 40 tests; `ddev bake` compiled the 8
-  compositions, the jubilee page stores `button`, `button is-secondary`,
-  `button is-on-dark`, `on-dark`, `link` and `rich-text` unrenamed, and
-  `config:status` is clean.
+- **The E2E test** is the last of `features/agent/tools/composition.test.ts`: an
+  earlier test counts every placed paragraph on the page.
+- **Verified:** the unit tests red without the exception in `renameClasses` (3
+  tests) and without the modifier warning (1), green restored; the E2E test red
+  with the mutated compiler (`button-cb6el6u`), green restored; `bun run verify`
+  11/11; E2E `features/composition` and the agent's composition tools, 5 files,
+  40 tests; `ddev bake` compiled the 8 compositions, the jubilee page stores
+  `button`, `button is-secondary`, `button is-on-dark`, `on-dark`, `link` and
+  `rich-text` unrenamed, and `config:status` is clean.
 
 ## Follow-up, not here
 

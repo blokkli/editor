@@ -1296,10 +1296,10 @@ Found on the way:
   1280 px wide shows each without changing the viewport). Not chosen: a headless
   browser on the server.
   - **A tool that measures the rendered composition** (boxes, computed colours,
-    contrast; the user's idea, 2026-12-12): left out, a feature of its own.
-    The widths discussed: the canvas only; a copy of the wrapper at a
-    composition width, in the editor; the page in a hidden iframe at a viewport
-    width (the responsive preview's URL). See `site-classes.md`.
+    contrast; the user's idea, 2026-12-12): left out, a feature of its own. The
+    widths discussed: the canvas only; a copy of the wrapper at a composition
+    width, in the editor; the page in a hidden iframe at a viewport width (the
+    responsive preview's URL). See `site-classes.md`.
 - **Examples:** finished sections the agent adapts instead of starting from
   nothing.
 - **Interactivity:** state, events and simple logic, without running code that

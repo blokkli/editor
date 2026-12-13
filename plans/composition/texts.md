@@ -846,6 +846,53 @@ Drupal's widget and the search (4c).
 - Tests: Kernel (hash on every path, the flag), E2E (one changed text of many is
   the only one preselected).
 
+As built (2026-12-13):
+
+- **The hash** (`ParagraphsBlokkliTextsFieldItemList`): `sourceHash()` is sha256
+  of the source text (`''` for a key the source lacks); `getSourceText()` is the
+  one place that reads the source, for phase 6's defaults. `isOutdated()`: an
+  own item with a hash that differs from the source text's; no hash, a fallback
+  or a key the source lacks is not outdated.
+- **Set when written, not at save:** mutations never save, so the hash is set
+  where they write. `updateText()` hashes the written key even with its text
+  unchanged (DeepL returns the current German after a typo fix); `applyTexts()`
+  writes an unchanged text when it is outdated. Edit and `translate_multiple`
+  hash only changed keys and ignore the hashes a form submits (they may come
+  from an undone "Mark as up to date"). A new translation's texts get the
+  source's hash in `entity_translation_create` (`TextsHooks`); copies rebase
+  theirs onto the new source (`ParagraphsBlokkliHelper::rebaseSourceHashes()`:
+  duplicates, copies, detach, import, templates, conversion). Presave covers
+  writes outside blökkli: an item without a hash gets one; a changed text with
+  an unchanged hash gets the source's, unless its source text changed in the
+  same save.
+- **The flag:** a paragraph with a translatable field of texts is outdated in a
+  language exactly while one of its texts is
+  (`ParagraphsBlokkliHelper::getOutdatedTextsLangcodes()`, where the edit state
+  collects the map for the editor and publish). The stored flag is ignored for
+  it, so a source change saved outside blökkli shows too.
+  `ParagraphMutationContext::clearTranslationOutdated()` refreshes the
+  translation's hashes; `clearOutdated` of `bulk_translate_field_values` marks
+  nothing it didn't write.
+- **GraphQL:** `ParagraphsBlokkliTextFieldValue.isOutdated`; any other value of
+  a paragraph follows the paragraph's flag.
+- **The editor:** `TextFieldValue.isOutdated`; `getValueTranslationState()` and
+  `needsAutoTranslation()` (`helpers/translations`) decide for the workbench
+  (preselection, "Only outdated", a pill), the CSV export's filter, the item
+  action and the agent's `auto_translate_paragraphs`. Other fields translate as
+  before. The workbench no longer shows a fallback as the current value (phase
+  2's limit); the phase 4 limit (the block stays outdated after a German save)
+  is gone with the derived flag.
+- Tests: `TextsOutdatedTest` (11), `CompositionTextsTest::testOutdatedTexts`,
+  `TextsFieldDataProducerTest::testOutdated`, the helpers' unit tests,
+  `features/composition/outdated.test.ts` (4). Red checks: without the write
+  hash, the presave guard, the rebase, the derived flag (Kernel) and per-row
+  preselection (E2E).
+- Known limits:
+  - The overlay in translating mode marks no outdated text.
+  - The YAML's `outdated:` stays per node: no seeded outdated text.
+  - Writing a translation's text makes it up to date on every path, also a
+    search and replace in the translation.
+
 ### 6. Fragments
 
 - The field on `blokkli_fragment`, shipped by `paragraphs_blokkli_fragments`,

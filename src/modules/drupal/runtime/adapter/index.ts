@@ -978,6 +978,7 @@ export default defineBlokkliEditAdapter<ParagraphsBlokkliEditStateFragment>(
               entityType: tfv.entityType,
               entityBundle: tfv.entityBundle,
               langcode: tfv.langcode,
+              isOutdated: tfv.isOutdated,
             })),
         )
     }

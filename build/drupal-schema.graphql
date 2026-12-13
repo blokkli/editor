@@ -8606,6 +8606,13 @@ type ParagraphsBlokkliTextFieldValue {
   rows have the source's language.
   """
   langcode: String!
+
+  """
+  Whether the value translates a source that has changed since. A text by key
+  is outdated on its own; any other value of a paragraph when its translation
+  is. Always false for the source's values and the host entity's.
+  """
+  isOutdated: Boolean!
 }
 
 ""
