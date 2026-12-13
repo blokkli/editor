@@ -1,10 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import {
-  textsToSave,
-  startValues,
-  textProblems,
-  type TextInput,
-} from './textChanges'
+import { textsToSave, startValues, textProblems, type TextInput } from './index'
 
 const rows = [
   { fieldName: 'texts:title', value: 'Hallo', langcode: 'de' },
@@ -13,10 +8,10 @@ const rows = [
 ]
 
 const inputs: TextInput[] = [
-  { name: 'texts:title', maxLength: 10, readOnly: false },
-  { name: 'texts:note', maxLength: 10, readOnly: false },
-  { name: 'texts:hint', maxLength: 10, readOnly: false },
-  { name: 'texts:intro', maxLength: 10, readOnly: true },
+  { name: 'texts:title', maxLength: 10, readOnly: false, allowEmpty: false },
+  { name: 'texts:note', maxLength: 10, readOnly: false, allowEmpty: false },
+  { name: 'texts:hint', maxLength: 10, readOnly: false, allowEmpty: false },
+  { name: 'texts:intro', maxLength: 10, readOnly: true, allowEmpty: false },
 ]
 
 describe('startValues', () => {
@@ -88,15 +83,16 @@ describe('textProblems', () => {
     { fieldName: 'texts:note', value: 'Far too long' },
   ]
 
-  test('in the source language, an empty text and a long one', () => {
-    expect(textProblems(inputs, changed, false)).toEqual({
+  test('an empty text and a long one', () => {
+    expect(textProblems(inputs, changed)).toEqual({
       'texts:title': 'empty',
       'texts:note': 'tooLong',
     })
   })
 
-  test("in a translation, an empty text is the source's", () => {
-    expect(textProblems(inputs, changed, true)).toEqual({
+  test('a text that allows it may be empty, but not too long', () => {
+    const allowing = inputs.map((input) => ({ ...input, allowEmpty: true }))
+    expect(textProblems(allowing, changed)).toEqual({
       'texts:note': 'tooLong',
     })
   })

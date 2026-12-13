@@ -1476,6 +1476,38 @@ msgctxt "blockSchedulerUnpublished"
 msgid "Unpublished"
 msgstr "Non publié"
 
+msgctxt "blockTextConfirm"
+msgid "Mark as still correct"
+msgstr ""
+
+msgctxt "blockTextConfirmed"
+msgid "Still correct"
+msgstr ""
+
+msgctxt "blockTextDone"
+msgid "Done"
+msgstr ""
+
+msgctxt "blockTextEdit"
+msgid "Edit"
+msgstr ""
+
+msgctxt "blockTextEmpty"
+msgid "The text cannot be empty."
+msgstr ""
+
+msgctxt "blockTextTooLong"
+msgid "The text is too long."
+msgstr ""
+
+msgctxt "blockTextsSaveError"
+msgid "The texts could not be saved."
+msgstr ""
+
+msgctxt "blockTextsText"
+msgid "Text"
+msgstr ""
+
 msgctxt "blockTransferClipboardError"
 msgid "Failed to write to the clipboard. Please check your browser permissions."
 msgstr ""
@@ -2136,7 +2168,7 @@ msgid "Y-axis start"
 msgstr "Début de l'axe Y"
 
 msgctxt "checkingReadability"
-msgid "Checking readability..."
+msgid "Checking readability"
 msgstr ""
 
 msgctxt "clearInput"
@@ -2450,38 +2482,6 @@ msgstr "Ce navigateur ne peut vérifier les signatures qu'à une adresse https."
 msgctxt "compositionSourceVerified"
 msgid "The source of this composition. It changes through the assistant."
 msgstr "La source de cette composition. Elle se modifie avec l'assistant IA."
-
-msgctxt "compositionTextConfirm"
-msgid "Mark as still correct"
-msgstr ""
-
-msgctxt "compositionTextConfirmed"
-msgid "Still correct"
-msgstr ""
-
-msgctxt "compositionTextDone"
-msgid "Done"
-msgstr ""
-
-msgctxt "compositionTextEdit"
-msgid "Edit"
-msgstr ""
-
-msgctxt "compositionTextEmpty"
-msgid "The text cannot be empty."
-msgstr ""
-
-msgctxt "compositionTextTooLong"
-msgid "The text is too long."
-msgstr ""
-
-msgctxt "compositionTextsKey"
-msgid "Key"
-msgstr ""
-
-msgctxt "compositionTextsSaveError"
-msgid "The texts could not be saved."
-msgstr ""
 
 msgctxt "conversionsConvertTo"
 msgid "Convert to: @bundle"
@@ -2936,6 +2936,10 @@ msgstr ""
 
 msgctxt "formSearchOther"
 msgid "Other"
+msgstr ""
+
+msgctxt "fragmentTextsTitle"
+msgid "Edit texts"
 msgstr ""
 
 msgctxt "fragmentsAddFragmentAction"

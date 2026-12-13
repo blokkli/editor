@@ -365,6 +365,11 @@ export interface EventbusEvents {
    */
   'fragment:edit': { name: string; uuid: string }
 
+  /**
+   * Emitted when editing the texts of a fragment that has texts.
+   */
+  'fragment:edit-texts': { uuid: string }
+
   'analyze:ignore': { resultId: string; identifier: string }
   'analyze:unignore': { resultId: string; identifier: string }
 }

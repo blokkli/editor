@@ -1528,6 +1528,17 @@
             "en": "<p>The default <strong>intro</strong></p>",
             "de": "<p>Die vorgegebene <strong>Einleitung</strong></p>"
           }
+        },
+        "heading": {
+          "role": "plain",
+          "label": {
+            "en": "Heading"
+          },
+          "required": true,
+          "default": {
+            "en": "The default heading",
+            "de": "Die vorgegebene Überschrift"
+          }
         }
       }
     },

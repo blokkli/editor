@@ -1001,10 +1001,32 @@ Split from 6.2 on 2026-12-13. As built, plan `dreamy-jumping-yao` in
 
 #### 6.2b Edit for fragments
 
-- Move the composition's texts table (`CompositionEditor` and `Text/`) into
-  core, and let Edit open it in `NestedEditorOverlay` for fragments with texts
-  (today Edit refuses fragments that aren't a feature's).
-- QuickLinks stays on site-wide texts: its only text is an editor-only hint.
+As built (2026-12-13), plan `dreamy-jumping-yao` in `~/.claude/plans/`:
+
+- **The texts table is core:** `components/BlockTexts` (with `Text/`) and
+  `helpers/blockTexts` (moved from the composition's `textChanges.ts`). The
+  composition's overlay wraps it with its source. `data-test` and translation
+  keys went from `composition-text*` / `compositionText*` to `block-text*` /
+  `blockText*`; the header is "Text".
+- **Empty:** `TextInput.allowEmpty` (a translation's text; a text with a default
+  that isn't `required`) replaces the translation flag in `textProblems()`. A
+  text that isn't stored starts empty, its default as the placeholder (in
+  editing mode; a translation's placeholder stays the source's).
+- **Edit:** a fragment whose definition has texts (and an adapter with
+  `updateFieldValueBatched`) emits `fragment:edit-texts`; the feature
+  `fragment-texts` opens `NestedEditorOverlay` with the table, in editing mode
+  only. A feature's fragment keeps `fragment:edit`; one without texts can't be
+  edited.
+- **Sandbox:** `texts_test` has a required `heading` that no element shows;
+  `fragment-texts.yml` stores it and adds `hydrate_default`, a fragment without
+  texts.
+- Tests: unit (`allowEmpty`), E2E `features/fragments/texts.test.ts` (4 new: the
+  rows by label and order, a text without an element saved and cleared, a
+  required one refused, a fragment without texts). Red checks: `allowEmpty`
+  ignored (unit), Edit without the texts check (E2E, 4 fail).
+- Not built: a "restore the default" action (clearing does it; a required text
+  has no way back but typing it). QuickLinks stays on site-wide texts: its only
+  text is an editor-only hint.
 
 #### 6.3 Translations
 

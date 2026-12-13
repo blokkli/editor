@@ -3,8 +3,9 @@
 # (sandbox/frontend/app/components/Paragraph/BlokkliFragment/Texts). Its title
 # is stored in English only: German shows the German default. Its subtitle is
 # never stored. Its intro is markup, stored in English with a link, which the
-# site's filter gives a target. "removed" is a text that the fragment no longer
-# has. Only editorial and office nodes allow fragments.
+# site's filter gives a target. Its heading is required, and stored in English.
+# "removed" is a text that the fragment no longer has. Below it, a fragment
+# without texts. Only editorial and office nodes allow fragments.
 key: fragment-texts
 type: editorial
 title: { en: Fragment texts, de: Fragment-Texte }
@@ -17,4 +18,8 @@ field_paragraphs:
       intro:
         en: '<p>A <a href="https://example.com">stored</a> intro</p>'
         de: null
+      heading: { en: 'A stored heading', de: null }
       removed: { en: 'An old text', de: null }
+  - type: blokkli_fragment
+    key: fragment-without-texts
+    field_blokkli_fragment_name: hydrate_default

@@ -55,6 +55,12 @@ const { texts } = defineBlokkliFragment({
         de: '<p>Die vorgegebene <strong>Einleitung</strong></p>',
       },
     },
+    // Shown nowhere: editors reach it in the overlay of Edit only.
+    heading: {
+      label: 'Heading',
+      required: true,
+      default: { en: 'The default heading', de: 'Die vorgegebene Überschrift' },
+    },
   },
 })
 </script>

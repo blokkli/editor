@@ -1,5 +1,5 @@
-// What the composition's overlay saves of its texts: the texts whose value
-// differs from what the input started with, in the current language.
+// What the overlay of a block's texts saves: the texts whose value differs
+// from what the input started with, in the current language.
 
 /** A text's stored value, as the edit state has it. */
 export type TextRow = {
@@ -19,6 +19,12 @@ export type TextInput = {
   name: string
   maxLength?: number
   readOnly: boolean
+
+  /**
+   * The text may be saved empty: the page then shows something else, a
+   * translation's the source's text, a fragment's its default.
+   */
+  allowEmpty: boolean
 }
 
 /** Why a text can't be saved. */
@@ -76,20 +82,17 @@ export function textsToSave(
 
 /**
  * What keeps changed texts from being saved, by field name. A text can't be
- * longer than its field allows. In the source language it can't be empty:
- * the page would show nothing. In a translation, an empty text shows the
- * source's.
+ * longer than its field allows, nor empty unless it allows it.
  */
 export function textProblems(
   inputs: TextInput[],
   changed: { fieldName: string; value: string }[],
-  isTranslation: boolean,
 ): Record<string, TextProblem> {
   const problems: Record<string, TextProblem> = {}
   for (const { fieldName, value } of changed) {
     const input = inputs.find((v) => v.name === fieldName)
     if (!input) continue
-    if (!isTranslation && value.trim() === '') {
+    if (!input.allowEmpty && value.trim() === '') {
       problems[fieldName] = 'empty'
     } else if (input.maxLength && value.length > input.maxLength) {
       problems[fieldName] = 'tooLong'

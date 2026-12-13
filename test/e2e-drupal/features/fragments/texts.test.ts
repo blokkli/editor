@@ -1,6 +1,6 @@
 import { setup, url } from '@nuxt/test-utils/e2e'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
-import type { Page } from 'playwright-core'
+import type { Locator, Page } from 'playwright-core'
 import {
   blockHost,
   editableFrame,
@@ -15,7 +15,15 @@ import {
   waitForEditableText,
 } from '../../support/editable'
 import { recordHydrationMessages } from '../../support/hydration'
-import { nextMutation } from '../../support/mutations'
+import { selectBlock } from '../../support/blocks'
+import {
+  blockText,
+  blockTextInput,
+  blockTextKeys,
+} from '../../support/blockTexts'
+import { clickItemAction, itemActionDisabled } from '../../support/itemActions'
+import { countMutations, nextMutation } from '../../support/mutations'
+import { closeNestedEditor, nestedEditorOverlay } from '../../support/overlays'
 import {
   resetSandbox,
   sandboxHost,
@@ -30,10 +38,27 @@ import {
 import { switchLanguage } from '../../support/translations'
 
 const FRAGMENT = seedUuid('paragraph', 'fragment-texts')
+const WITHOUT_TEXTS = seedUuid('paragraph', 'fragment-without-texts')
 
 /** The name a text of a fragment is edited as: `<field>:<key>`. */
 function fragmentText(key: string): string {
   return `field_blokkli_fragment_texts:${key}`
+}
+
+/** The fragment's texts, opened with its Edit action. */
+async function openTexts(page: Page): Promise<Locator> {
+  await selectBlock(page, FRAGMENT)
+  await clickItemAction(page, 'edit')
+  const overlay = nestedEditorOverlay(page, 'fragment-texts')
+  await overlay
+    .locator('[data-test="block-texts"]')
+    .waitFor({ state: 'visible' })
+  return overlay
+}
+
+/** The fragment section's name for screen readers: its text `label`. */
+function sectionLabel(page: Page): Promise<string | null> {
+  return page.locator('[data-test="fragment-texts"]').getAttribute('aria-label')
 }
 
 /**
@@ -247,6 +272,101 @@ describe('fragments: texts', async () => {
       .toMatch(/<a href="https:\/\/example\.org" target="_blank"[^>]*>edited/)
   })
 
+  test('Edit opens every text of the fragment, by label, in its order', async () => {
+    const overlay = await openTexts(page)
+    expect(await blockTextKeys(overlay)).toEqual([
+      'title',
+      'subtitle',
+      'note',
+      'label',
+      'intro',
+      'heading',
+    ])
+    expect(
+      await blockText(overlay, 'label')
+        .locator('[data-test="block-text-label"]')
+        .innerText(),
+    ).toBe('Name for screen readers')
+    // A text that isn't stored is empty, and shows its default.
+    const subtitle = blockTextInput(overlay, 'subtitle')
+    expect(await subtitle.inputValue()).toBe('')
+    expect(await subtitle.getAttribute('placeholder')).toBe(
+      'The default subtitle',
+    )
+    expect(await blockTextInput(overlay, 'heading').inputValue()).toBe(
+      'A stored heading',
+    )
+    // The markup intro shows its text, which opens Drupal's frame.
+    const intro = blockText(overlay, 'intro')
+    const preview = intro.locator('[data-test="block-text-edit-intro"]')
+    expect(await preview.innerText()).toContain('An edited intro')
+    await preview.click()
+    await editableFrame(page)
+    expect(await frameSrc(page)).toContain(
+      `/edit/rich_text/${fragmentText('intro')}/`,
+    )
+    await intro.locator('[data-test="block-text-cancel"]').click()
+
+    // Nothing changed: closing stores nothing.
+    const saves = countMutations(page, 'pbBulkUpdateFieldValues')
+    await closeNestedEditor(page, 'fragment-texts')
+    expect(saves()).toBe(0)
+  })
+
+  test('a text without an element is saved, and cleared shows its default', async () => {
+    let overlay = await openTexts(page)
+    await blockTextInput(overlay, 'label').fill('Some texts')
+    let stored = nextMutation(page, 'pbBulkUpdateFieldValues')
+    await closeNestedEditor(page, 'fragment-texts')
+    expect((await stored).items).toEqual([
+      { uuid: FRAGMENT, name: fragmentText('label'), value: 'Some texts' },
+    ])
+    await expect.poll(() => sectionLabel(page)).toBe('Some texts')
+
+    overlay = await openTexts(page)
+    expect(await blockTextInput(overlay, 'label').inputValue()).toBe(
+      'Some texts',
+    )
+    await blockTextInput(overlay, 'label').fill('')
+    stored = nextMutation(page, 'pbBulkUpdateFieldValues')
+    await closeNestedEditor(page, 'fragment-texts')
+    expect((await stored).items).toEqual([
+      { uuid: FRAGMENT, name: fragmentText('label'), value: '' },
+    ])
+    await expect
+      .poll(() => storedFieldValue(page, FRAGMENT, fragmentText('label')))
+      .toBeNull()
+    await expect.poll(() => sectionLabel(page)).toBe('Texts')
+  })
+
+  test('a required text keeps the overlay open when emptied', async () => {
+    const overlay = await openTexts(page)
+    const saves = countMutations(page, 'pbBulkUpdateFieldValues')
+    await blockTextInput(overlay, 'heading').fill('')
+    await page
+      .locator('[data-test="nested-editor-overlay-close-fragment-texts"]')
+      .click()
+    await expect
+      .poll(() =>
+        blockText(overlay, 'heading').getAttribute('data-test-invalid'),
+      )
+      .toBe('true')
+    expect(await overlay.isVisible()).toBe(true)
+
+    // Its text back, nothing changed: closing stores nothing.
+    await blockTextInput(overlay, 'heading').fill('A stored heading')
+    await closeNestedEditor(page, 'fragment-texts')
+    expect(saves()).toBe(0)
+  })
+
+  test("a fragment without texts can't be edited", async () => {
+    await selectBlock(page, WITHOUT_TEXTS)
+    expect(await itemActionDisabled(page, 'edit')).toBe(true)
+    await selectBlock(page, FRAGMENT)
+    expect(await itemActionDisabled(page, 'edit')).toBe(false)
+  })
+
+  // Last: it switches the page to German.
   test("a translation's frame starts from the default in its language", async () => {
     // The fragment has no German translation: the page shows the German
     // defaults, not the English texts.

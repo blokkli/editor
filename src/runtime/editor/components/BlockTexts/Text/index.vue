@@ -1,6 +1,6 @@
 <template>
   <tr
-    :data-test="'composition-text-' + textKey"
+    :data-test="'block-text-' + textKey"
     :data-test-text-key="textKey"
     :data-test-invalid="!!problem"
     :data-test-read-only="readOnly"
@@ -9,18 +9,24 @@
     :data-test-confirmed="isMarkedConfirmed"
   >
     <td class="align-top whitespace-nowrap">
-      <label :for="id" class="block pt-[12px] text-mono-700">{{ label }}</label>
+      <label
+        :for="id"
+        class="block pt-[12px] text-mono-700"
+        data-test="block-text-label"
+      >
+        {{ label }}
+      </label>
     </td>
 
     <td
       v-if="source !== undefined"
       class="align-top"
-      data-test="composition-text-source"
+      data-test="block-text-source"
     >
       <!-- eslint-disable vue/no-v-html -- the text, sanitised -->
       <div
         v-if="markup"
-        class="bk-composition-text-markup pt-[12px]"
+        class="bk-block-text-markup pt-[12px]"
         v-html="sourceHtml"
       />
       <!-- eslint-enable vue/no-v-html -->
@@ -37,7 +43,7 @@
             v-if="!markup"
             :id
             v-model="modelValue"
-            data-test="composition-text-input"
+            data-test="block-text-input"
             textarea-class
             :placeholder
             :disabled="readOnly"
@@ -46,7 +52,7 @@
           <div
             v-else-if="isOpen"
             class="flex flex-col gap-10"
-            data-test="composition-text-frame"
+            data-test="block-text-frame"
           >
             <div class="border border-mono-300 bg-white">
               <InputFrame
@@ -65,15 +71,15 @@
               <button
                 type="button"
                 class="bk-button bk-scheme-accent bk-is-small"
-                data-test="composition-text-done"
+                data-test="block-text-done"
                 @click="$emit('close')"
               >
-                {{ $t('compositionTextDone', 'Done') }}
+                {{ $t('blockTextDone', 'Done') }}
               </button>
               <button
                 type="button"
                 class="bk-button bk-is-small"
-                data-test="composition-text-cancel"
+                data-test="block-text-cancel"
                 @click="cancel"
               >
                 {{ $t('cancel', 'Cancel') }}
@@ -86,10 +92,10 @@
             :id
             role="button"
             tabindex="0"
-            class="bk-composition-text-markup bg-white border border-mono-400 rounded p-10 text-base cursor-pointer hover:border-mono-600 focus-visible:outline-none focus-visible:border-scheme-dark"
+            class="bk-block-text-markup bg-white border border-mono-400 rounded p-10 text-base cursor-pointer hover:border-mono-600 focus-visible:outline-none focus-visible:border-scheme-dark"
             :class="{ 'text-mono-500': !modelValue }"
-            :data-test="'composition-text-edit-' + textKey"
-            :aria-label="$t('compositionTextEdit', 'Edit')"
+            :data-test="'block-text-edit-' + textKey"
+            :aria-label="$t('blockTextEdit', 'Edit')"
             @click="open"
             @keydown.enter.prevent="open"
             @keydown.space.prevent="open"
@@ -98,7 +104,7 @@
           <div
             v-else
             :id
-            class="bk-composition-text-markup border border-mono-300 rounded p-10 text-base"
+            class="bk-block-text-markup border border-mono-300 rounded p-10 text-base"
             :class="{ 'text-mono-500': !modelValue }"
             v-html="previewHtml"
           />
@@ -114,25 +120,25 @@
         >
           <Pill
             v-if="isMarkedOutdated"
-            data-test="composition-text-outdated"
+            data-test="block-text-outdated"
             :text="$t('translationsOutdated', 'Outdated')"
           />
           <ButtonAction
             v-if="isMarkedOutdated && !readOnly"
             icon="bk_mdi_check"
-            data-test="composition-text-confirm"
-            :label="$t('compositionTextConfirm', 'Mark as still correct')"
+            data-test="block-text-confirm"
+            :label="$t('blockTextConfirm', 'Mark as still correct')"
             @click="$emit('confirm')"
           />
           <Pill
             v-if="isMarkedConfirmed"
-            data-test="composition-text-confirmed"
-            :text="$t('compositionTextConfirmed', 'Still correct')"
+            data-test="block-text-confirmed"
+            :text="$t('blockTextConfirmed', 'Still correct')"
           />
           <ButtonAction
             v-if="isMarkedConfirmed"
             icon="bk_mdi_undo"
-            data-test="composition-text-confirm-undo"
+            data-test="block-text-confirm-undo"
             :label="$t('undo', 'Undo')"
             @click="$emit('unconfirm')"
           />
@@ -148,11 +154,11 @@ import { ButtonAction, FlexTextarea, Pill } from '#blokkli/editor/components'
 import { parseHtmlDocument, sanitizeHtml } from '#blokkli/editor/helpers/html'
 import InputFrame from '#blokkli/editor/features/editable-field/Overlay/Frame/index.vue'
 import type { EntityContext } from '#blokkli/types'
-import type { TextProblem } from '../../textChanges'
+import type { TextProblem } from '#blokkli/editor/helpers/blockTexts'
 
-// A text of the composition as a row of the overlay's table: its key, the
-// source's text when translating, and its value. A markup text shows its text,
-// which opens Drupal's frame in its place.
+// A text of a block as a row of the overlay's table: its label, the source's
+// text when translating, and its value. A markup text shows its text, which
+// opens Drupal's frame in its place.
 const props = defineProps<{
   /** The text's field name, `<field>:<key>`. */
   name: string
@@ -161,7 +167,7 @@ const props = defineProps<{
   markup: boolean
   readOnly: boolean
   host: EntityContext
-  /** The source's text, shown when the input is empty. */
+  /** What the page shows while the text is empty. */
   placeholder: string
   /** The source's text in a column of its own; none outside a translation. */
   source?: string
@@ -186,7 +192,7 @@ const modelValue = defineModel<string>({ required: true })
 
 const { $t } = useBlokkli()
 
-const id = computed(() => 'composition-text-' + props.textKey)
+const id = computed(() => 'block-text-' + props.textKey)
 
 const frame = useTemplateRef('frame')
 
@@ -213,7 +219,7 @@ function cancel() {
 
 /**
  * The frame loads the stored text by itself (a translation's missing text:
- * the source's). Only a value changed before gets pushed: it reports what
+ * the source's; a fragment's: its default). Only a value changed before gets pushed: it reports what
  * it gets back, so an untouched frame changes nothing.
  */
 function onFrameReady() {
@@ -232,7 +238,7 @@ const previewHtml = computed(() => {
   )
   for (const link of doc.body.querySelectorAll('a')) {
     const text = doc.createElement('span')
-    text.className = 'bk-composition-text-link'
+    text.className = 'bk-block-text-link'
     text.append(...link.childNodes)
     link.replaceWith(text)
   }
@@ -244,16 +250,16 @@ const sourceHtml = computed(() => sanitizeHtml(props.source ?? '', 'richText'))
 const problemText = computed(() => {
   switch (props.problem) {
     case 'empty':
-      return $t('compositionTextEmpty', 'The text cannot be empty.')
+      return $t('blockTextEmpty', 'The text cannot be empty.')
     case 'tooLong':
-      return $t('compositionTextTooLong', 'The text is too long.')
+      return $t('blockTextTooLong', 'The text is too long.')
   }
   return ''
 })
 </script>
 
 <style lang="postcss">
-.bk-composition-text-markup {
+.bk-block-text-markup {
   p,
   ul,
   ol,
@@ -272,7 +278,7 @@ const problemText = computed(() => {
   }
 
   a,
-  .bk-composition-text-link {
+  .bk-block-text-link {
     @apply underline;
   }
 }

@@ -1531,6 +1531,38 @@ msgctxt "blockSchedulerUnpublished"
 msgid "Unpublished"
 msgstr "Nicht publiziert"
 
+msgctxt "blockTextConfirm"
+msgid "Mark as still correct"
+msgstr "Als weiterhin korrekt markieren"
+
+msgctxt "blockTextConfirmed"
+msgid "Still correct"
+msgstr "Weiterhin korrekt"
+
+msgctxt "blockTextDone"
+msgid "Done"
+msgstr "Fertig"
+
+msgctxt "blockTextEdit"
+msgid "Edit"
+msgstr "Bearbeiten"
+
+msgctxt "blockTextEmpty"
+msgid "The text cannot be empty."
+msgstr "Der Text darf nicht leer sein."
+
+msgctxt "blockTextTooLong"
+msgid "The text is too long."
+msgstr "Der Text ist zu lang."
+
+msgctxt "blockTextsSaveError"
+msgid "The texts could not be saved."
+msgstr "Die Texte konnten nicht gespeichert werden."
+
+msgctxt "blockTextsText"
+msgid "Text"
+msgstr "Text"
+
 msgctxt "blockTransferClipboardError"
 msgid "Failed to write to the clipboard. Please check your browser permissions."
 msgstr ""
@@ -2228,7 +2260,7 @@ msgid "Y-axis start"
 msgstr "Y-Achsen-Startwert"
 
 msgctxt "checkingReadability"
-msgid "Checking readability..."
+msgid "Checking readability"
 msgstr "Lesbarkeit wird geprüft"
 
 msgctxt "clearInput"
@@ -2547,38 +2579,6 @@ msgstr "Dieser Browser kann Signaturen nur unter einer https-Adresse prüfen."
 msgctxt "compositionSourceVerified"
 msgid "The source of this composition. It changes through the assistant."
 msgstr "Der Quelltext dieser Komposition. Er wird über den KI-Assistenten geändert."
-
-msgctxt "compositionTextConfirm"
-msgid "Mark as still correct"
-msgstr "Als weiterhin korrekt markieren"
-
-msgctxt "compositionTextConfirmed"
-msgid "Still correct"
-msgstr "Weiterhin korrekt"
-
-msgctxt "compositionTextDone"
-msgid "Done"
-msgstr "Fertig"
-
-msgctxt "compositionTextEdit"
-msgid "Edit"
-msgstr "Bearbeiten"
-
-msgctxt "compositionTextEmpty"
-msgid "The text cannot be empty."
-msgstr "Der Text darf nicht leer sein."
-
-msgctxt "compositionTextTooLong"
-msgid "The text is too long."
-msgstr "Der Text ist zu lang."
-
-msgctxt "compositionTextsKey"
-msgid "Key"
-msgstr "Schlüssel"
-
-msgctxt "compositionTextsSaveError"
-msgid "The texts could not be saved."
-msgstr "Die Texte konnten nicht gespeichert werden."
 
 msgctxt "conversionsConvertTo"
 msgid "Convert to: @bundle"
@@ -3055,6 +3055,10 @@ msgstr "Keine Ergebnisse."
 msgctxt "formSearchOther"
 msgid "Other"
 msgstr "Andere"
+
+msgctxt "fragmentTextsTitle"
+msgid "Edit texts"
+msgstr "Texte bearbeiten"
 
 msgctxt "fragmentsAddFragmentAction"
 msgid "Fragment"

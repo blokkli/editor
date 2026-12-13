@@ -6,6 +6,7 @@ import {
   closeComplexOption,
   complexOptionOverlay,
 } from '../../support/complexOptions'
+import { blockText, blockTextKeys } from '../../support/blockTexts'
 import { compositionText } from '../../support/composition'
 import { storedFieldValue } from '../../support/editable'
 import { emitEvent } from '../../support/events'
@@ -107,15 +108,6 @@ async function markedKeys(page: Page): Promise<string[]> {
     }
   }
   return marked
-}
-
-/** The keys whose rows the composition's overlay marks with the attribute. */
-function overlayKeys(overlay: Locator, attribute: string): Promise<string[]> {
-  return overlay
-    .locator(`[data-test-text-key][${attribute}="true"]`)
-    .evaluateAll((rows) =>
-      rows.map((row) => row.getAttribute('data-test-text-key')!),
-    )
 }
 
 /** Opens the workbench and waits for the composition's rows. */
@@ -273,21 +265,21 @@ describe('composition: outdated texts', async () => {
     await selectBlock(page, COMPOSITION)
     await clickItemAction(page, 'translate')
     const overlay = complexOptionOverlay(page, 'composition')
-    const hint = overlay.locator('[data-test="composition-text-hint"]')
+    const hint = blockText(overlay, 'hint')
     await hint.waitFor({ state: 'visible' })
     // The English text beside the German one.
     await expect
-      .poll(() =>
-        hint.locator('[data-test="composition-text-source"]').textContent(),
-      )
+      .poll(() => hint.locator('[data-test="block-text-source"]').textContent())
       .toBe('Another hint')
     await expect
-      .poll(() => overlayKeys(overlay, 'data-test-outdated'))
+      .poll(() => blockTextKeys(overlay, 'data-test-outdated'))
       .toEqual(['hint'])
 
-    await hint.locator('[data-test="composition-text-confirm"]').click()
-    expect(await overlayKeys(overlay, 'data-test-outdated')).toEqual([])
-    expect(await overlayKeys(overlay, 'data-test-confirmed')).toEqual(['hint'])
+    await hint.locator('[data-test="block-text-confirm"]').click()
+    expect(await blockTextKeys(overlay, 'data-test-outdated')).toEqual([])
+    expect(await blockTextKeys(overlay, 'data-test-confirmed')).toEqual([
+      'hint',
+    ])
 
     // Saved as it is.
     const stored = nextMutation(page, 'pbBulkUpdateFieldValues')

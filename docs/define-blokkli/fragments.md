@@ -180,6 +180,11 @@ value of a plain text is plain text: never pass it to `v-html`.
 - **Editing replaces the element's content.** Put only the text in it: the
   editor warns in development when the element shows anything else (a date, an
   icon).
+- **Edit opens all of a fragment's texts** in an overlay, by label and in the
+  order of the definition: also those without an element, such as an attribute's
+  or a text hidden while it's empty. A text that isn't stored is empty there,
+  with its default as the placeholder. Closing the overlay saves the changed
+  texts. A fragment without texts can't be edited.
 - **The backend stores the texts in a field of the fragment block,** by default
   `field_blokkli_fragment_texts` (`fragmentTextsField`). The block gets them in
   its `texts` prop, a list of `{ key, value, processed, langcode }`: a text in
