@@ -2,7 +2,12 @@ import { setup } from '@nuxt/test-utils/e2e'
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest'
 import type { Locator, Page } from 'playwright-core'
 import { selectBlock } from '../../support/blocks'
+import {
+  closeComplexOption,
+  complexOptionOverlay,
+} from '../../support/complexOptions'
 import { compositionText } from '../../support/composition'
+import { storedFieldValue } from '../../support/editable'
 import { emitEvent } from '../../support/events'
 import { clickItemAction } from '../../support/itemActions'
 import { nextMutation } from '../../support/mutations'
@@ -102,6 +107,15 @@ async function markedKeys(page: Page): Promise<string[]> {
     }
   }
   return marked
+}
+
+/** The keys whose rows the composition's overlay marks with the attribute. */
+function overlayKeys(overlay: Locator, attribute: string): Promise<string[]> {
+  return overlay
+    .locator(`[data-test-text-key][${attribute}="true"]`)
+    .evaluateAll((rows) =>
+      rows.map((row) => row.getAttribute('data-test-text-key')!),
+    )
 }
 
 /** Opens the workbench and waits for the composition's rows. */
@@ -241,6 +255,46 @@ describe('composition: outdated texts', async () => {
     await clickItemAction(page, 'mark-translation-up-to-date')
     expect((await cleared).uuids).toEqual([COMPOSITION])
 
+    await expect.poll(() => blockOutdated(page)).toEqual([])
+    expect(await outdatedTexts(page)).toEqual([])
+  })
+
+  test("the overlay marks an outdated text, and one that's still correct is up to date", async () => {
+    await switchLanguage(page, 'en')
+    await writeText(page, 'hint', 'Another hint')
+    await switchLanguage(page, 'de')
+    expect(await outdatedTexts(page)).toEqual(['hint'])
+    const german = await storedFieldValue(
+      page,
+      COMPOSITION,
+      compositionText('hint'),
+    )
+
+    await selectBlock(page, COMPOSITION)
+    await clickItemAction(page, 'translate')
+    const overlay = complexOptionOverlay(page, 'composition')
+    const hint = overlay.locator('[data-test="composition-text-hint"]')
+    await hint.waitFor({ state: 'visible' })
+    // The English text beside the German one.
+    await expect
+      .poll(() =>
+        hint.locator('[data-test="composition-text-source"]').textContent(),
+      )
+      .toBe('Another hint')
+    await expect
+      .poll(() => overlayKeys(overlay, 'data-test-outdated'))
+      .toEqual(['hint'])
+
+    await hint.locator('[data-test="composition-text-confirm"]').click()
+    expect(await overlayKeys(overlay, 'data-test-outdated')).toEqual([])
+    expect(await overlayKeys(overlay, 'data-test-confirmed')).toEqual(['hint'])
+
+    // Saved as it is.
+    const stored = nextMutation(page, 'pbBulkUpdateFieldValues')
+    await closeComplexOption(page, 'composition')
+    expect((await stored).items).toEqual([
+      { uuid: COMPOSITION, name: compositionText('hint'), value: german },
+    ])
     await expect.poll(() => blockOutdated(page)).toEqual([])
     expect(await outdatedTexts(page)).toEqual([])
   })

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import {
-  changedTexts,
+  textsToSave,
   startValues,
   textProblems,
   type TextInput,
@@ -37,12 +37,12 @@ describe('startValues', () => {
   })
 })
 
-describe('changedTexts', () => {
+describe('textsToSave', () => {
   const start = startValues(rows, 'en')
 
   test('only the texts that differ from the start, in order', () => {
     expect(
-      changedTexts(inputs, start, {
+      textsToSave(inputs, start, {
         ...start,
         'texts:hint': 'Hinweis',
         'texts:note': 'Notiz',
@@ -54,17 +54,31 @@ describe('changedTexts', () => {
   })
 
   test('nothing when nothing changed', () => {
-    expect(changedTexts(inputs, start, { ...start })).toEqual([])
+    expect(textsToSave(inputs, start, { ...start })).toEqual([])
   })
 
   test('a cleared text is a change; a read-only one is left out', () => {
     expect(
-      changedTexts(inputs, start, {
+      textsToSave(inputs, start, {
         ...start,
         'texts:title': '',
         'texts:intro': '<p>New</p>',
       }),
     ).toEqual([{ fieldName: 'texts:title', value: '' }])
+  })
+
+  test('a confirmed text as it is, in order; a read-only one is left out', () => {
+    expect(
+      textsToSave(
+        inputs,
+        start,
+        { ...start, 'texts:hint': 'Hinweis' },
+        new Set(['texts:intro', 'texts:hint', 'texts:title']),
+      ),
+    ).toEqual([
+      { fieldName: 'texts:title', value: 'Hallo' },
+      { fieldName: 'texts:hint', value: 'Hinweis' },
+    ])
   })
 })
 

@@ -296,17 +296,11 @@ describe('composition: texts', async () => {
     const overlay = await openOverlay(page)
     // In the order of the composition: the heading's attribute first.
     const texts = await overlay
-      .locator(
-        '[data-test="composition-texts"] > [data-test^="composition-text-"]',
-      )
+      .locator('[data-test="composition-texts"] [data-test-text-key]')
       .evaluateAll((elements) =>
-        elements.map((element) => element.getAttribute('data-test')),
+        elements.map((element) => element.getAttribute('data-test-text-key')),
       )
-    expect(texts).toEqual(
-      ['hint', 'title', 'note', 'intro', 'firstTab'].map(
-        (key) => `composition-text-${key}`,
-      ),
-    )
+    expect(texts).toEqual(['hint', 'title', 'note', 'intro', 'firstTab'])
     // The source follows, collapsed.
     const source = overlay.locator('[data-test="composition-source"]')
     expect(await source.isVisible()).toBe(true)

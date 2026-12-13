@@ -888,10 +888,22 @@ As built (2026-12-13):
   hash, the presave guard, the rebase, the derived flag (Kernel) and per-row
   preselection (E2E).
 - Known limits:
-  - The overlay in translating mode marks no outdated text.
-  - The YAML's `outdated:` stays per node: no seeded outdated text.
   - Writing a translation's text makes it up to date on every path, also a
     search and replace in the translation.
+- Finished on 2026-12-13 (the two other limits):
+  - **The overlay is a table** in both modes (`SelectionTable`, the
+    workbench's): the key, the source's text in translating mode, the value. A
+    markup text's rendered text (its links as text) opens Drupal's frame in its
+    cell. In translating mode it loads the translation's texts too and marks an
+    outdated one; "Mark as still correct" saves it unchanged on close
+    (`textsToSave()`), which refreshes its hash.
+  - **Seeded outdated texts:** `outdated_texts: { en: [lead] }` on a composition
+    gives those texts the hash of an empty source; a node's `outdated:` makes
+    every text of its compositions outdated in that language. The jubilee's
+    English hero lead is outdated.
+  - Tests: `textChanges.spec.ts`, `features/composition/outdated.test.ts` (the
+    overlay's mark and "still correct"; red without the mark); the bake fails on
+    an unknown key and on the source language.
 
 ### 6. Fragments
 

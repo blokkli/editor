@@ -49,17 +49,25 @@ export function startValues(
 }
 
 /**
- * The texts whose value differs from the start, in the order of the inputs.
- * Read-only texts are left out.
+ * The texts to save, in the order of the inputs: those whose value differs
+ * from the start, and the confirmed ones as they are. Saving a translation's
+ * text makes it up to date, also unchanged. Read-only texts are left out.
+ *
+ * @param confirmed - The field names of the texts confirmed as still correct.
  */
-export function changedTexts(
+export function textsToSave(
   inputs: TextInput[],
   start: Record<string, string>,
   values: Record<string, string>,
+  confirmed: ReadonlySet<string> = new Set(),
 ): { fieldName: string; value: string }[] {
   return inputs
     .filter((input) => !input.readOnly)
-    .filter((input) => (values[input.name] ?? '') !== (start[input.name] ?? ''))
+    .filter(
+      (input) =>
+        confirmed.has(input.name) ||
+        (values[input.name] ?? '') !== (start[input.name] ?? ''),
+    )
     .map((input) => ({
       fieldName: input.name,
       value: values[input.name] ?? '',

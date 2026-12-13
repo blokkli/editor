@@ -1977,8 +1977,9 @@ Not covered:
 
 ### Content
 
-- **Translations:** the plain texts aren't translatable for now (see "Plain text
-  in the markup"). Decided, not built: `texts.md`.
+- **Translations:** a composition's words are texts of the paragraph, by key,
+  translated and outdated per text (`texts.md`, phases 1 to 5 built; phase 6,
+  fragments, open).
 - **Rich text:** the markup's own `<strong>`, `<a>` and the like (see "Plain
   text in the markup").
 - **Links: internal ones are placed link paragraphs** (the user, 2026-11-24):

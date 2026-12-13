@@ -2184,7 +2184,7 @@ msgid "Y-axis start"
 msgstr "Y-Achse-Aafangswärt"
 
 msgctxt "checkingReadability"
-msgid "Checking readability"
+msgid "Checking readability..."
 msgstr ""
 
 msgctxt "clearInput"
@@ -2501,6 +2501,14 @@ msgctxt "compositionSourceVerified"
 msgid "The source of this composition. It changes through the assistant."
 msgstr "Dr Quelltext vo dere Komposition. Er wird über dr KI-Assischtänt gänderet."
 
+msgctxt "compositionTextConfirm"
+msgid "Mark as still correct"
+msgstr ""
+
+msgctxt "compositionTextConfirmed"
+msgid "Still correct"
+msgstr ""
+
 msgctxt "compositionTextDone"
 msgid "Done"
 msgstr ""
@@ -2515,6 +2523,10 @@ msgstr ""
 
 msgctxt "compositionTextTooLong"
 msgid "The text is too long."
+msgstr ""
+
+msgctxt "compositionTextsKey"
+msgid "Key"
 msgstr ""
 
 msgctxt "compositionTextsSaveError"
