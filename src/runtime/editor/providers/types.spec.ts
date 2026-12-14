@@ -4,6 +4,7 @@ import typesProvider, { type BlockTextsResolver } from './types'
 
 const COMPOSITION = { type: 'paragraph', bundle: 'composition', uuid: 'c1' }
 const OTHER_COMPOSITION = { ...COMPOSITION, uuid: 'c2' }
+const FRAGMENT = { type: 'paragraph', bundle: 'blokkli_fragment', uuid: 'f1' }
 
 const TITLE = {
   name: 'field_title',
@@ -15,10 +16,17 @@ const TITLE = {
   maxLength: 255,
 }
 
+const FRAGMENT_NAME = {
+  ...TITLE,
+  name: 'field_blokkli_fragment_name',
+  entityBundle: 'blokkli_fragment',
+  label: 'Name',
+}
+
 /**
  * The composition has a plain title and a field of texts, which takes markup
  * texts unless `markup` is false. The resolver knows the texts of the
- * composition "c1" only.
+ * composition "c1" only. The fragment has a plain name and a field of texts.
  */
 async function createProvider(
   options: {
@@ -30,7 +38,7 @@ async function createProvider(
   const adapter = {
     getAllBundles: () => Promise.resolve([]),
     getFieldConfig: () => Promise.resolve([]),
-    getEditableFieldConfig: () => Promise.resolve([TITLE]),
+    getEditableFieldConfig: () => Promise.resolve([TITLE, FRAGMENT_NAME]),
     getTextsFieldConfig: () =>
       Promise.resolve([
         {
@@ -41,6 +49,14 @@ async function createProvider(
           maxLength: 20000,
           markup: options.markup ?? true,
           readOnly: options.readOnly,
+        },
+        {
+          name: 'field_blokkli_fragment_texts',
+          entityType: 'paragraph',
+          entityBundle: 'blokkli_fragment',
+          label: 'Texts',
+          maxLength: 20000,
+          markup: true,
         },
       ]),
   }
@@ -208,5 +224,27 @@ describe('resolvers', () => {
     const text = { type: 'paragraph', bundle: 'text', uuid: 't1' }
     expect(types.getEditableFields(text)).toEqual([])
     expect(types.getEditableField(text, 'field_texts:title')).toBeUndefined()
+  })
+})
+
+describe('a fragment', () => {
+  it('edits its texts, none of its fields', async () => {
+    const types = await createProvider({
+      resolver: (block) =>
+        block.uuid === 'f1' ? [{ key: 'title', label: 'Title' }] : null,
+    })
+    expect(
+      types.getEditableField(FRAGMENT, 'field_blokkli_fragment_name'),
+    ).toBeUndefined()
+    expect(
+      types.editableFieldConfig.forName(
+        'paragraph',
+        'blokkli_fragment',
+        'field_blokkli_fragment_name',
+      ),
+    ).toBeUndefined()
+    expect(types.getEditableFields(FRAGMENT).map((v) => v.name)).toEqual([
+      'field_blokkli_fragment_texts:title',
+    ])
   })
 })

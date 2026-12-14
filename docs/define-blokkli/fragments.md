@@ -337,3 +337,7 @@ export default defineNuxtConfig({
 
 Its field of texts is set by the `fragmentTextsField` option, by default
 `field_blokkli_fragment_texts`.
+
+The editor changes only the texts of a fragment block, none of its fields: its
+name says which fragment it is, and stays the one it was added as. The Drupal
+module refuses a mutation that changes the name.

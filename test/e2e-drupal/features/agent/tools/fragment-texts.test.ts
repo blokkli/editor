@@ -18,7 +18,10 @@ import { switchLanguage } from '../../../support/translations'
 
 const FRAGMENT = seedUuid('paragraph', 'fragment-texts')
 
-/** The fragment's texts as get_content_fields gives them, by key. */
+/**
+ * The fields get_content_fields gives for the fragment: its texts by key, any
+ * other by its name.
+ */
 async function contentFields(page: Page) {
   const result = await runAgentTool(page, 'get_content_fields', {
     uuids: [FRAGMENT],
@@ -26,9 +29,10 @@ async function contentFields(page: Page) {
   })
   const prefix = fragmentText('')
   return Object.fromEntries(
-    Object.entries(result[FRAGMENT] ?? {})
-      .filter(([name]) => name.startsWith(prefix))
-      .map(([name, field]) => [name.slice(prefix.length), field]),
+    Object.entries(result[FRAGMENT] ?? {}).map(([name, field]) => [
+      name.startsWith(prefix) ? name.slice(prefix.length) : name,
+      field,
+    ]),
   )
 }
 
@@ -63,7 +67,8 @@ describe('agent: the texts of a fragment', async () => {
 
   test('get_content_fields gives every text with its label, the defaults marked', async () => {
     const fields = await contentFields(page)
-    // In the definition's order, without the text it no longer has.
+    // In the definition's order, without the text it no longer has. Its name
+    // isn't for editors.
     expect(Object.keys(fields)).toEqual([
       'title',
       'subtitle',

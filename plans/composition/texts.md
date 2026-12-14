@@ -1078,6 +1078,21 @@ texts. What was missing:
 - Not built: refusing an empty value for a required text (the overlay does; the
   page then shows the default).
 
+#### 6.5 The fragment's name
+
+As built (2026-12-14). The agent listed `field_blokkli_fragment_name` as a plain
+field: Drupal's editable field config has every string field, and a mutation
+could change the name, rendering another fragment than the field allowed.
+
+- The editor: `types` leaves the fragment bundle's fields out of the editable
+  field config, so a fragment edits only its texts (`types.spec.ts`; E2E
+  `fragment-texts.test.ts` lists every field, red without the filter).
+- Drupal: `NameAccessHooks` in the fragments module denies `edit` of the name
+  unless the paragraph is new and has none. A fragment added in the edit state
+  is still new, hence "has none". `AddFragment` checks access before it sets the
+  name; a pasted fragment is checked on an empty paragraph. Kernel
+  `NameAccessTest` (red without the hook and with `isNew()` alone).
+
 ## Open
 
 Nothing: every question of the review on 2026-12-11 is decided.

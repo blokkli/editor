@@ -4,7 +4,7 @@ import type { AdapterContext, BlokkliAdapter } from '../adapter'
 import type { SelectionProvider } from './selection'
 import { computed } from '#imports'
 import { onlyUnique } from '../../helpers'
-import { itemEntityType } from '#blokkli-build/config'
+import { fragmentBlockBundle, itemEntityType } from '#blokkli-build/config'
 import type {
   DroppableFieldConfig,
   EditableFieldConfig,
@@ -286,7 +286,8 @@ export type BlockDefinitionProvider = {
   /**
    * Map of editable field configurations.
    *
-   * Defines which fields support inline editing and their configuration.
+   * Defines which fields support inline editing and their configuration. A
+   * fragment has none: its texts are what changes.
    */
   editableFieldConfig: ConfigMap<EditableFieldConfig>
 
@@ -379,9 +380,14 @@ export default async function (
   const bundleDefinitions = await adapter.getAllBundles()
 
   const fieldConfig = new ConfigMap(await adapter.getFieldConfig())
-  const editableFieldConfigData = adapter.getEditableFieldConfig
-    ? await adapter.getEditableFieldConfig()
-    : []
+  // A fragment is the frontend's code: only its texts change. Its own fields
+  // say which fragment it is, as its name does.
+  const editableFieldConfigData = (
+    adapter.getEditableFieldConfig ? await adapter.getEditableFieldConfig() : []
+  ).filter(
+    (v) =>
+      v.entityType !== itemEntityType || v.entityBundle !== fragmentBlockBundle,
+  )
   const editableFieldConfig = new ConfigMap(editableFieldConfigData)
   const droppableFieldConfigData = adapter.getDroppableFieldConfig
     ? await adapter.getDroppableFieldConfig()
