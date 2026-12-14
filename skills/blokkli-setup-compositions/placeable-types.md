@@ -1,0 +1,102 @@
+# Making a paragraph type placeable
+
+A composition places real paragraphs of the project's types: an image, a link, a
+video. The agent writes one as a tag (`<ParagraphImage key="hero" media="42">`);
+Drupal stores it in `field_blokkli_composition_parts`; editors edit it in place
+like any paragraph.
+
+## Which types fit
+
+The agent sets a placed paragraph's **reference and link fields** as attributes
+and **one text field**, the one its component edits, as what's between the tags.
+The attribute is the field's name without `field_`, with `-` for `_`
+(`field_media` → `media`, `field_link_items` → `link-items`). A reference takes
+the entity's ID (`media="42"`), a link a link URI (`entity:node/12`,
+`https://…`). Types whose content is that fit: an image, a link, a video, a
+teaser of a page. The agent never fills a type's other fields.
+
+## Three places, in step
+
+| Where   | What                                                                                                                                              |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Drupal  | `field_blokkli_composition_parts` allows the type. `drush cex`.                                                                                   |
+| GraphQL | The composition's fragment spreads the type's fragment in `props`.                                                                                |
+| Nuxt    | A component for the type with `renderFor: [{ parentBundle: 'blokkli_composition' }]`, e.g. `Link/Composition.vue` next to the type's `index.vue`. |
+
+Without the Nuxt component the compiler refuses the agent's tag; without the
+fragment the paragraph renders empty.
+
+```vue [components/Paragraph/Link/Composition.vue]
+<template>
+  <a :href="link?.url?.path">
+    <span v-blokkli-editable:field_title>{{ title }}</span>
+  </a>
+</template>
+
+<script lang="ts" setup>
+import type { ParagraphLinkFragment } from '#graphql-operations'
+
+defineProps<ParagraphLinkFragment>()
+
+defineBlokkli({
+  bundle: 'link',
+  renderFor: [{ parentBundle: 'blokkli_composition' }],
+  chunkName: 'composition',
+})
+</script>
+```
+
+## The component's rules
+
+- **One root element, no look of its own.** The composition's class, id and key
+  arrive on the root; the agent's CSS styles it. The agent's guide shows the
+  component's elements and static classes, so keep both plain.
+- **The tag** is `Paragraph` plus the type in PascalCase: `call_to_action` →
+  `<ParagraphCallToAction>`.
+- **Its text** is the field of `v-blokkli-editable:<field>`: what the agent
+  writes between the tags. Without one, the tag is self-closing.
+- **A root `<a>` or `<button>`** keeps the type out of triggers (a tab's, a
+  dialog's), which render inside a `<button>`: intended, since a link inside a
+  button is invalid HTML.
+- **Images:** `useCompositionChild()` from `#blokkli/composition/child` returns
+  a computed `{ key, placement }`. `placement` (null without an image style) has
+  `sizes` for the `<img>`, `widths` per window width, `maxWidth`, the crop's
+  `ratio`, and `priority` for an image above the fold. Pick the image style and
+  the `srcset` from it:
+
+  ```vue
+  <template>
+    <div>
+      <img
+        :src
+        :srcset
+        :sizes="placement?.sizes"
+        :loading="placement?.priority ? 'eager' : 'lazy'"
+        :fetchpriority="placement?.priority ? 'high' : undefined"
+        :alt="media?.image?.alt ?? ''"
+      />
+    </div>
+  </template>
+
+  <script lang="ts" setup>
+  import { useCompositionChild } from '#blokkli/composition/child'
+
+  const child = useCompositionChild()
+  const placement = computed(() => child.value?.placement ?? null)
+  </script>
+  ```
+
+  The sizes come from the agent's widths and the layout in `tokens.ts`
+  ([styling.md](styling.md)).
+
+## Removing a type later
+
+A type that's no longer placeable (its component for compositions removed, or
+its `renderFor` changed) is dropped from every stored composition when the page
+renders, without a notice. Have the agent rewrite the compositions that place it
+first: their sources are in Drupal's database
+(`SELECT DISTINCT id FROM paragraphs_item_field_data WHERE type = 'blokkli_composition' AND behavior_settings LIKE '%<ParagraphVideo%'`).
+
+**Done when** a source with the type's tag compiles (SKILL.md, "The check"), and
+in the editor a composition the agent builds with it shows the paragraph, whose
+text edits inline.

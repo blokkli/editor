@@ -19,7 +19,7 @@ compatibility: >-
   backend (drush, config export) and the Nuxt project.
 metadata:
   author: blokkli
-  version: '1.1.5'
+  version: '1.1.6'
   targets: '@blokkli/editor 2.x, paragraphs_blokkli 2.x'
   docs: https://docs.blokk.li/modules/drupal/blocks
 ---
@@ -117,6 +117,9 @@ assign them yourself.
 - **Library items** take their allowed types from `allow_library_conversion`,
   not from a field.
 - **Templates** allow every type.
+- **Compositions** (`blokkli_composition`) place a type only when it's set up
+  for them: `placeable-types.md` of the `blokkli-setup-compositions` skill.
+  Removing a placeable type drops its paragraphs from every stored composition.
 - The editor's add list offers the types allowed in the page's fields plus one
   level of nesting. A type that's only allowed deeper is only reachable in a
   selected container.

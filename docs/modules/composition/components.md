@@ -173,3 +173,23 @@ from `#blokkli/composition/components`.
 when to use it, its parts and states to style (`data-part`, `data-state`, custom
 properties), what's hidden for the agent already, and an example. Write it for a
 reader who knows CSS and HTML but not your component.
+
+## Changing a component
+
+A page checks each stored composition against the current definitions when it
+renders, and drops what doesn't fit, without a notice:
+
+| Change                                                                  | Stored compositions                                             |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------- |
+| An optional prop or slot added, an enum widened, `min` or `max` changed | unchanged                                                       |
+| A prop removed, renamed or retyped; an enum narrowed                    | the component renders without that value (the prop's default)   |
+| A slot removed                                                          | the component renders without that slot's content               |
+| A required prop added, or the component removed                         | the component is dropped, with its texts and placed blocks      |
+| `render.vue`'s parts, states or structure                               | at once: stored CSS for a renamed part or state matches nothing |
+| `guide.md`                                                              | only compositions the agent writes from then on                 |
+
+So a definition only grows, and `render.vue` keeps its parts and states. To
+change a component anyway, add one with a new tag, have the agent move the
+compositions over, then remove the old one. The same holds for a paragraph type
+that compositions place: removing its component for compositions drops its
+blocks from them.
