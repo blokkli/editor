@@ -58,7 +58,6 @@ const { texts } = defineBlokkliFragment({
     // Shown nowhere: editors reach it in the overlay of Edit only.
     heading: {
       label: 'Heading',
-      required: true,
       default: { en: 'The default heading', de: 'Die vorgegebene Überschrift' },
     },
     // A default without German: German shows the English one, untranslated.

@@ -97,8 +97,9 @@ were decided with the user the same day.
   - The overlay shows what appears instead as the input's placeholder, so
     clearing the input is the reset; no delete API. A fragment's text that
     editors may remove has the default `''`, and the component hides it when
-    empty. Required texts (a component's required props, a fragment's text with
-    `required: true`) refuse `''`.
+    empty. A component's required props refuse `''`. A fragment's texts have no
+    `required` (removed on 2026-12-14, see 6.6): each has a default, so clearing
+    one never leaves it empty.
   - Not chosen: blank as a value of its own, with a reset action and a delete
     path (two empty states, a new API, and adapters omit empty fields,
     `fieldValue.ts:310-315`).
@@ -210,12 +211,12 @@ const { texts } = defineBlokkliFragment({
 ```
 
 - **The key is written once, in the definition.** Each text has its defaults per
-  language, optionally `markup: true`, `required: true` and a `label` (else the
-  key). The build reads the definition statically, so the editor, the translate
-  workbench and the agent know every key, type, label and default before
-  anything is stored. The values are literals: no `$texts()`, variables or
-  imports (the definitions are evaluated without scope, `Blocks.ts:271`). Keys
-  follow the key pattern, and `__proto__` and its kind are refused.
+  language, optionally `markup: true` and a `label` (else the key). The build
+  reads the definition statically, so the editor, the translate workbench and
+  the agent know every key, type, label and default before anything is stored.
+  The values are literals: no `$texts()`, variables or imports (the definitions
+  are evaluated without scope, `Blocks.ts:271`). Keys follow the key pattern,
+  and `__proto__` and its kind are refused.
 - **`texts.<key>` is a handle `{ name, value }`** (the user, 2026-12-10). `name`
   is the editor's field name (`field_texts:title`; the developer never writes
   the field's name). `value` is a getter for the current text: the stored one in
@@ -1075,8 +1076,8 @@ texts. What was missing:
   (`fieldValue.isDefaultText()`).
 - Tests: `fieldValue.spec.ts`, E2E `features/agent/tools/fragment-texts.test.ts`
   (red without the marker).
-- Not built: refusing an empty value for a required text (the overlay does; the
-  page then shows the default).
+- Not built: refusing an empty value for a required text. Dropped with
+  `required` itself (6.6).
 
 #### 6.5 The fragment's name
 
@@ -1092,6 +1093,22 @@ could change the name, rendering another fragment than the field allowed.
   is still new, hence "has none". `AddFragment` checks access before it sets the
   name; a pasted fragment is checked on an empty paragraph. Kernel
   `NameAccessTest` (red without the hook and with `isNew()` alone).
+
+#### 6.6 No required fragment texts
+
+Removed on 2026-12-14 (the user). The build gives every text a default, and a
+required one a non-empty default; clearing a text shows its default. So
+`required: true` never kept a text from being empty: it only kept editors from
+the reset.
+
+- The build refuses `required` as an unknown property; the schema file and
+  `BlokkliOptionsSchemaHelper::getFragmentTexts()` no longer have it, and the
+  fragment resolver doesn't set `BlockText.required`. A composition's texts keep
+  it: a component's required text prop, which inline editing doesn't clear. The
+  overlay lets every text with a default be emptied.
+- `texts_test`'s `heading` isn't required; the E2E "a required text keeps the
+  overlay open when emptied" is gone ("a text without an element is saved, and
+  cleared shows its default" covers clearing).
 
 ## Open
 

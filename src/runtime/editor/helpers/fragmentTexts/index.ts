@@ -73,7 +73,6 @@ export function fragmentTextsResolver(
           (text.label &&
             resolveDefinitionString(text.label, interfaceLanguage)) ||
           key,
-        required: !!text.required,
         default: resolveTextDefault(text.default, contentLanguage),
         ...(text.markup ? { markup: true } : {}),
       }),

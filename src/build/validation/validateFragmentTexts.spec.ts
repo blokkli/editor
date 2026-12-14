@@ -23,11 +23,7 @@ describe('validateFragmentTexts', () => {
       messages({
         title: { default: { en: 'Title', de: 'Titel' }, label: 'Title' },
         note: { default: '' },
-        lead_2: {
-          default: 'Lead',
-          label: { en: 'Lead', de: 'Lead' },
-          required: true,
-        },
+        lead_2: { default: 'Lead', label: { en: 'Lead', de: 'Lead' } },
         intro: { default: '<p>Intro</p>', markup: true },
       }),
     ).toEqual([])
@@ -80,14 +76,9 @@ describe('validateFragmentTexts', () => {
     expect(messages({ title: { default: 'x', defualt: 'y' } })).toEqual([
       expect.stringContaining('unknown property "defualt"'),
     ])
-  })
-
-  test('refuses a required text with an empty default', () => {
-    expect(
-      messages({ title: { default: { en: 'Title', de: '' }, required: true } }),
-    ).toEqual([expect.stringContaining('is required')])
-    expect(messages({ title: { default: 'x', required: 'yes' } })).toEqual([
-      expect.stringContaining('"required" must be true or false'),
+    // A text always shows something: its default, when it's cleared.
+    expect(messages({ title: { default: 'x', required: true } })).toEqual([
+      expect.stringContaining('unknown property "required"'),
     ])
   })
 

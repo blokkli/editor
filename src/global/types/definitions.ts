@@ -341,10 +341,10 @@ export type BlockDefinitionInputBase<
  */
 export type FragmentTextDefinition = {
   /**
-   * What the page shows until an editor changes the text: one text for every
-   * language, or one per language. A language without one shows the first.
-   * `''` for a text that editors may leave out: the component hides it when
-   * it's empty.
+   * What the page shows until an editor changes the text, and again once they
+   * clear it: one text for every language, or one per language. A language
+   * without one shows the first. `''` for a text that editors may leave out:
+   * the component hides it when it's empty.
    */
   default: DefinitionString
 
@@ -353,12 +353,6 @@ export type FragmentTextDefinition = {
    * key.
    */
   label?: DefinitionString
-
-  /**
-   * Whether the text can't be empty. Clearing a text that isn't required shows
-   * its default again.
-   */
-  required?: boolean
 
   /**
    * Whether the text is HTML in the format of the field of texts. Editors edit

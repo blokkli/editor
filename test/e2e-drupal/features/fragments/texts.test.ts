@@ -336,26 +336,6 @@ describe('fragments: texts', async () => {
     await expect.poll(() => sectionLabel(page)).toBe('Texts')
   })
 
-  test('a required text keeps the overlay open when emptied', async () => {
-    const overlay = await openTexts(page)
-    const saves = countMutations(page, 'pbBulkUpdateFieldValues')
-    await blockTextInput(overlay, 'heading').fill('')
-    await page
-      .locator('[data-test="nested-editor-overlay-close-fragment-texts"]')
-      .click()
-    await expect
-      .poll(() =>
-        blockText(overlay, 'heading').getAttribute('data-test-invalid'),
-      )
-      .toBe('true')
-    expect(await overlay.isVisible()).toBe(true)
-
-    // Its text back, nothing changed: closing stores nothing.
-    await blockTextInput(overlay, 'heading').fill('A stored heading')
-    await closeNestedEditor(page, 'fragment-texts')
-    expect(saves()).toBe(0)
-  })
-
   test("a fragment without texts can't be edited", async () => {
     await selectBlock(page, WITHOUT_TEXTS)
     expect(await itemActionDisabled(page, 'edit')).toBe(true)

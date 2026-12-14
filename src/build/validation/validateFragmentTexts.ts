@@ -16,7 +16,7 @@ export const MAX_FRAGMENT_TEXT_LENGTH = 20000
 /**
  * The properties of a text's definition.
  */
-const TEXT_PROPERTIES = ['default', 'label', 'required', 'markup']
+const TEXT_PROPERTIES = ['default', 'label', 'markup']
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return (
@@ -113,18 +113,6 @@ export function validateFragmentTexts(texts: unknown): ValidationError[] {
     ) {
       errors.push({
         message: `${name}: a default has at most ${MAX_FRAGMENT_TEXT_LENGTH} characters.`,
-        severity: 'error',
-      })
-    }
-
-    if (text.required !== undefined && typeof text.required !== 'boolean') {
-      errors.push({
-        message: `${name}: "required" must be true or false.`,
-        severity: 'error',
-      })
-    } else if (text.required && defaults?.some((value) => value === '')) {
-      errors.push({
-        message: `${name} is required, so its default can't be empty.`,
         severity: 'error',
       })
     }

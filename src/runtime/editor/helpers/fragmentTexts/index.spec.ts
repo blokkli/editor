@@ -22,7 +22,6 @@ function resolver(overrides: Partial<FragmentTextsResolverContext> = {}) {
               collection: {
                 label: { en: 'Collection', de: 'Abfuhr' },
                 default: { en: 'Next collection', de: 'Nächste Abfuhr' },
-                required: true,
               },
               note: { default: '' },
               intro: { default: '<p>Intro</p>', markup: true },
@@ -38,22 +37,11 @@ function resolver(overrides: Partial<FragmentTextsResolverContext> = {}) {
 describe('fragmentTextsResolver', () => {
   it("gives a fragment block's texts: labels in the interface's language, defaults in the content's", () => {
     expect(resolver()(BLOCK)).toEqual([
-      {
-        key: 'collection',
-        label: 'Abfuhr',
-        required: true,
-        default: 'Next collection',
-      },
+      { key: 'collection', label: 'Abfuhr', default: 'Next collection' },
       // Without a label, the key.
-      { key: 'note', label: 'note', required: false, default: '' },
+      { key: 'note', label: 'note', default: '' },
       // Edited in the backend's rich text form.
-      {
-        key: 'intro',
-        label: 'intro',
-        required: false,
-        default: '<p>Intro</p>',
-        markup: true,
-      },
+      { key: 'intro', label: 'intro', default: '<p>Intro</p>', markup: true },
     ])
   })
 

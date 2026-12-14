@@ -3,7 +3,7 @@
 # (sandbox/frontend/app/components/Paragraph/BlokkliFragment/Texts). Its title
 # is stored in English only: German shows the German default. Its subtitle is
 # never stored. Its intro is markup, stored in English with a link, which the
-# site's filter gives a target. Its heading is required, and stored in English.
+# site's filter gives a target. Its heading is stored in English.
 # "removed" is a text that the fragment no longer has. Below it, a fragment
 # without texts. Only editorial and office nodes allow fragments.
 key: fragment-texts

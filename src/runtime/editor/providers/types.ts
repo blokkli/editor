@@ -190,7 +190,8 @@ export type BlockText = {
   markup?: boolean
 
   /**
-   * The text can't be empty.
+   * The text can't be empty: a composition's text that a component requires.
+   * A fragment's text shows its default when it's cleared.
    */
   required?: boolean
 

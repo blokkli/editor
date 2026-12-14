@@ -100,7 +100,6 @@ export function buildOptionsSchema(
           ...(text.label !== undefined
             ? { label: normalizeDefinitionString(text.label) }
             : {}),
-          required: !!text.required,
           default: text.default,
         }
       }

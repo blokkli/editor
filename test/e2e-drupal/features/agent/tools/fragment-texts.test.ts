@@ -100,10 +100,7 @@ describe('agent: the texts of a fragment', async () => {
       type: 'markup',
       currentValue: '<p>A <a href="https://example.com">stored</a> intro</p>',
     })
-    expect(fields.heading).toMatchObject({
-      currentValue: 'A stored heading',
-      required: true,
-    })
+    expect(fields.heading).toMatchObject({ currentValue: 'A stored heading' })
   })
 
   test('update_text_fields changes a text without an element', async () => {

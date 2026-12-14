@@ -123,10 +123,9 @@ const inputs = computed<Input[]>(() =>
         readOnly,
         maxLength: field.maxLength,
         default: text?.default,
-        // An empty text shows its default, if it has one and isn't required,
-        // else a translation's shows the source's.
-        allowEmpty:
-          text?.default !== undefined ? !text.required : isTranslation,
+        // An empty text shows its default, if it has one, else a
+        // translation's shows the source's.
+        allowEmpty: text?.default !== undefined || isTranslation,
       },
     ]
   }),

@@ -115,7 +115,7 @@ Reference global options defined in `nuxt.config.ts`, same as in
 
 ### texts
 
-**Type:** `Record<string, { default, label?, required? }>`
+**Type:** `Record<string, { default, label?, markup? }>`
 
 The fragment's texts that editors change, by key. See
 [Texts](#texts-that-editors-change).
@@ -160,12 +160,11 @@ const { texts } = defineBlokkliFragment({
 - **A key** starts with a lowercase letter, followed by at most 63 letters,
   digits or underscores.
 - **`default`** is a string, or one per language. A language without one shows
-  the first. `''` is a text that editors may leave out: hide its element while
-  the text is empty.
+  the first. Clearing a text shows its default again, so a text is never empty
+  unless its default is. `''` is a text that editors may leave out: hide its
+  element while the text is empty.
 - **`label`** is the label in the editor, a string or one per language. Without
   it, the key.
-- **`required`**: the text can't be empty. Clearing a text that isn't required
-  shows its default again.
 - **`markup: true`**: the text is HTML, see [Markup texts](#markup-texts).
 
 `texts.<key>` is a handle with three properties: `name`, the text's field name

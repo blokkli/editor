@@ -1485,7 +1485,6 @@
           "label": {
             "en": "Title"
           },
-          "required": false,
           "default": {
             "en": "The default title",
             "de": "Der vorgegebene Titel"
@@ -1496,7 +1495,6 @@
           "label": {
             "en": "Subtitle"
           },
-          "required": false,
           "default": {
             "en": "The default subtitle",
             "de": "Der vorgegebene Untertitel"
@@ -1507,7 +1505,6 @@
           "label": {
             "en": "Note"
           },
-          "required": false,
           "default": ""
         },
         "label": {
@@ -1515,7 +1512,6 @@
           "label": {
             "en": "Name for screen readers"
           },
-          "required": false,
           "default": "Texts"
         },
         "intro": {
@@ -1523,7 +1519,6 @@
           "label": {
             "en": "Intro"
           },
-          "required": false,
           "default": {
             "en": "<p>The default <strong>intro</strong></p>",
             "de": "<p>Die vorgegebene <strong>Einleitung</strong></p>"
@@ -1534,7 +1529,6 @@
           "label": {
             "en": "Heading"
           },
-          "required": true,
           "default": {
             "en": "The default heading",
             "de": "Die vorgegebene Überschrift"
@@ -1545,7 +1539,6 @@
           "label": {
             "en": "Closing"
           },
-          "required": false,
           "default": {
             "en": "Only in English"
           }
@@ -1561,7 +1554,6 @@
             "de": "Name für Screenreader",
             "fr": "Nom pour les lecteurs d'écran"
           },
-          "required": false,
           "default": {
             "en": "Today",
             "de": "Heute",
@@ -1575,7 +1567,6 @@
             "de": "Geöffnet",
             "fr": "Ouvert"
           },
-          "required": false,
           "default": {
             "en": "Open today",
             "de": "Heute geöffnet",
@@ -1589,7 +1580,6 @@
             "de": "Geschlossen",
             "fr": "Fermé"
           },
-          "required": false,
           "default": {
             "en": "Closed today",
             "de": "Heute geschlossen",
@@ -1603,7 +1593,6 @@
             "de": "Abfuhr",
             "fr": "Ramassage"
           },
-          "required": false,
           "default": {
             "en": "Next collection",
             "de": "Nächste Abfuhr",
@@ -1617,7 +1606,6 @@
             "de": "Abfall",
             "fr": "Déchets"
           },
-          "required": false,
           "default": {
             "en": "Household waste",
             "de": "Kehricht",
@@ -1631,7 +1619,6 @@
             "de": "Hinweis zur Abfuhr",
             "fr": "Remarque sur le ramassage"
           },
-          "required": false,
           "default": {
             "en": "Out on the street by 7:00",
             "de": "Bis 7.00 Uhr an den Strassenrand",
@@ -1645,7 +1632,6 @@
             "de": "Link zur Veranstaltung",
             "fr": "Lien vers l'événement"
           },
-          "required": false,
           "default": {
             "en": "Details",
             "de": "Details",

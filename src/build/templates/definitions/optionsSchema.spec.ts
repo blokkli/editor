@@ -41,17 +41,13 @@ describe('buildOptionsSchema', () => {
     })
   })
 
-  test("gives each fragment's texts: role, label per language, required and default", () => {
+  test("gives each fragment's texts: role, label per language and default", () => {
     const schema = build([
       {
         name: 'today',
         label: 'Today',
         texts: {
-          title: {
-            label: 'Title',
-            default: { de: 'Heute', en: 'Today' },
-            required: true,
-          },
+          title: { label: 'Title', default: { de: 'Heute', en: 'Today' } },
           intro: { default: '<p>Intro</p>', markup: true },
         },
       },
@@ -63,11 +59,10 @@ describe('buildOptionsSchema', () => {
       today: {
         texts: {
           // A default as a string is the same in every language.
-          intro: { role: 'markup', required: false, default: '<p>Intro</p>' },
+          intro: { role: 'markup', default: '<p>Intro</p>' },
           title: {
             role: 'plain',
             label: { en: 'Title' },
-            required: true,
             default: { de: 'Heute', en: 'Today' },
           },
         },
