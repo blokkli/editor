@@ -12,7 +12,7 @@
       {{
         $texts(
           'composition.empty',
-          'An empty composition: ask the assistant to design one, or write its source in the options.',
+          'An empty composition: ask the assistant to design one.',
         )
       }}
     </p>

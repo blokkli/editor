@@ -5,6 +5,7 @@ callout.info;default;Information;Information;Information
 callout.success;default;Success;Erfolg;Succès
 callout.warning;default;Warning;Warnung;Avertissement
 chart.empty;default;No data yet: edit the chart to add some.;Noch keine Daten: Bearbeiten Sie das Diagramm, um welche zu erfassen.;Pas encore de données : modifiez le graphique pour en saisir.
+composition.empty;default;An empty composition: ask the assistant to design one.;Eine leere Komposition: Bitten Sie den KI-Assistenten, eine zu gestalten.;Une composition vide : demandez à l'assistant IA d'en concevoir une.
 contact.label;default;Contact;Kontakt;Contact
 contact.office_link;default;Opening hours and location;Öffnungszeiten und Standort;Horaires d'ouverture et adresse
 contact.unavailable;default;The office of this contact isn't available.;Das Amt dieses Kontakts ist nicht verfügbar.;Le service de ce contact n'est pas disponible.
