@@ -1,6 +1,7 @@
 // blökkli's command line: a namespace per module (`blokkli composition
-// compile`), each loaded only when one of its commands runs. In this
-// repository: `bun run blokkli <module> <command>`.
+// compile`), each loaded only when one of its commands runs. In a project:
+// `npx blokkli <module> <command>` (bin/blokkli.mjs, the build in dist/cli/).
+// In this repository: `bun run blokkli <module> <command>`.
 
 import { defineCommand, runMain as runCommandMain } from 'citty'
 

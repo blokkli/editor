@@ -6,14 +6,6 @@ import type { TemplateDependency } from '../../../build/templates/defineTemplate
 import type { ModuleHelper } from '../../../build/ModuleHelper'
 import { extractFirstStringArg } from '../../../build/helpers'
 
-const DEFINITION = 'definition.ts'
-const RENDER = 'render.vue'
-const GUIDE = 'guide.md'
-const TOKENS = 'tokens.ts'
-const SITE = 'site.md'
-const ICONS = 'icons.ts'
-const ADAPTER = 'adapter.ts'
-
 type FileKind =
   | 'definition'
   | 'render'
@@ -33,14 +25,20 @@ const DIRECTORY_KINDS: DirectoryFileKind[] = [
   'adapter',
 ]
 
+// By file name. A code file is TypeScript in a project, and JavaScript in
+// blökkli's package (dist/, built from blökkli's own TypeScript).
 const KINDS: Record<string, FileKind> = {
-  [DEFINITION]: 'definition',
-  [RENDER]: 'render',
-  [GUIDE]: 'guide',
-  [TOKENS]: 'tokens',
-  [SITE]: 'site',
-  [ICONS]: 'icons',
-  [ADAPTER]: 'adapter',
+  'definition.ts': 'definition',
+  'definition.js': 'definition',
+  'render.vue': 'render',
+  'guide.md': 'guide',
+  'tokens.ts': 'tokens',
+  'tokens.js': 'tokens',
+  'site.md': 'site',
+  'icons.ts': 'icons',
+  'icons.js': 'icons',
+  'adapter.ts': 'adapter',
+  'adapter.js': 'adapter',
 }
 
 export type CollectedComponent = {
@@ -103,13 +101,11 @@ export class CompositionCollector extends Collector<CollectedCompositionFile> {
       const files = await resolveFiles(
         dir,
         [
-          `components/*/${DEFINITION}`,
-          `components/*/${RENDER}`,
-          `components/*/${GUIDE}`,
-          TOKENS,
-          SITE,
-          ICONS,
-          ADAPTER,
+          'components/*/definition.{ts,js}',
+          'components/*/render.vue',
+          'components/*/guide.md',
+          '{tokens,icons,adapter}.{ts,js}',
+          'site.md',
         ],
         { followSymbolicLinks: false },
       )

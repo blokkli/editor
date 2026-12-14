@@ -27,9 +27,13 @@
     "url": "git+https://github.com/blokkli/editor.git"
   },
   "files": [
+    "bin",
     "dist",
     "skills"
   ],
+  "bin": {
+    "blokkli": "./bin/blokkli.mjs"
+  },
   "type": "module",
   "sideEffects": false,
   "main": "./dist/module.mjs",
@@ -49,6 +53,9 @@
       ],
       "charts": [
         "./dist/modules/charts/index.d.mts"
+      ],
+      "composition": [
+        "./dist/modules/composition/index.d.mts"
       ],
       "iframes": [
         "./dist/modules/iframes/index.d.mts"
@@ -84,6 +91,10 @@
     "./charts": {
       "types": "./dist/modules/charts/index.d.mts",
       "import": "./dist/modules/charts/index.mjs"
+    },
+    "./composition": {
+      "types": "./dist/modules/composition/index.d.mts",
+      "import": "./dist/modules/composition/index.mjs"
     },
     "./iframes": {
       "types": "./dist/modules/iframes/index.d.mts",
