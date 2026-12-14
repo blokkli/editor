@@ -17,10 +17,11 @@ signs it; the page renders the signed **output**. Editors edit only its texts
 and the paragraphs it places; its structure and CSS change only through the
 agent (or "Compile again" of the stored source).
 
-The module isn't published yet: `package.json` has no `./composition` export,
-`build.config.ts` no entry, and the CLI no `bin`. Only the sandbox runs it
-(`sandbox/frontend/nuxt.config.ts` imports it from `src/`). Its Drupal side is
-on the submodule's branch `compositions`.
+Projects import it as `@blokkli/editor/composition` (`build.config.ts` builds it
+into `dist/modules/composition/`); the sandbox imports it from `src/`. Its
+Drupal side is on the submodule's branch `compositions`. The docs for projects
+are `docs/modules/composition/` and `docs/cli.md`; the consumer skill is
+`skills/blokkli-setup-compositions/`.
 
 ## Terms
 
@@ -56,7 +57,7 @@ Paths that don't start with `src/`, `sandbox/`, `test/` or `.ddev/` are below
 | `runtime/editor/`                                                     | `CompositionEditor` (texts, then the source), `texts.ts` (the texts resolver), `features/composition` (start checks).                                                                                                                                                                                                 |
 | `runtime/helpers/compile.ts`                                          | The editor's call of the compile route (the tools and "Compile again").                                                                                                                                                                                                                                               |
 | `runtime/runtimeAdapter.ts`, `runtime/types.ts`                       | `defineCompositionAdapter`, and the project's API: `defineCompositionComponent`, `defineCompositionTokens`, `defineCompositionIcons`.                                                                                                                                                                                 |
-| `cli/`                                                                | The CLI's `composition keys` and `composition compile` (entry `src/cli/index.ts`, run as `bun run blokkli …`).                                                                                                                                                                                                        |
+| `cli/`                                                                | The CLI's `composition keys` and `composition compile` (entry `src/cli/index.ts`).                                                                                                                                                                                                                                    |
 
 ## The security model
 
@@ -149,30 +150,16 @@ and signs it with the environment's current private key.
 
 ## The project's side
 
-A project's files live in `<rootDir>/blokkli/composition/`; each replaces
-blökkli's of the same name, a component by its tag. The sandbox is the reference
-(`sandbox/frontend/blokkli/composition/`).
-
-| File          | What                                                                                                                                                  |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tokens.ts`   | Breakpoints (container queries), token groups, `layout`, `classes`. Site classes' own rules belong in a cascade layer, so a composition's CSS wins.   |
-| `site.md`     | The site's part of the agent's guide: its look, its voice, how sections are built.                                                                    |
-| `icons.ts`    | `defineCompositionIcons({ names })`, read by the compiler on Nitro too: import only what Nitro resolves.                                              |
-| `adapter.ts`  | `defineCompositionAdapter`: `icon()`, `controlIcons`, `texts(language)` (the mechanics' texts beyond en/de/fr/it), `styles` per mechanic, `timeZone`. |
-| `components/` | The project's own components and replacements.                                                                                                        |
-
-Also in the app:
-
-- The composition paragraph's component
-  (`sandbox/frontend/app/components/Paragraph/BlokkliComposition/index.vue`): an
-  option `{ type: 'json', dataType: 'composition' }` and
-  `<CompositionRenderer :value :children :texts field-name texts-field />`.
-- Promoted types (`Paragraph/Image/Composition.vue`,
-  `Paragraph/Link/Composition.vue`): one root element; their editable text field
-  comes from `v-blokkli-editable:<field>`; `useCompositionChild()` gives the key
-  and the image placement.
-- nuxt-security's XSS validator off for `/api/blokkli/composition/**` (it
-  refuses markup), and the CSP above.
+A project's files live in `<rootDir>/blokkli/composition/` (`tokens.ts`,
+`site.md`, `icons.ts`, `adapter.ts`, `components/`); each replaces blökkli's of
+the same name, a component by its tag. The collector also accepts `.js` names:
+from the package, blökkli's own files are built JavaScript. What each file
+holds, the composition paragraph's component, the promoted types and the CSP are
+in the docs (`docs/modules/composition/setup.md`, `site.md`, `components.md`);
+the sandbox is the reference (`sandbox/frontend/blokkli/composition/`,
+`sandbox/frontend/app/components/Paragraph/BlokkliComposition/`,
+`Paragraph/{Image,Link}/Composition.vue`). A change to what projects write goes
+into the docs and `skills/blokkli-setup-compositions/` too.
 
 ## Texts
 
@@ -243,8 +230,11 @@ ddev (its `CLAUDE.md`). The schema loop: the `drupal` and `sandbox` skills.
 
 ## Keys, the token and the CLI
 
-- The CLI is `blokkli` (`src/cli/index.ts`, citty), run in this repo as
-  `bun run blokkli …`; it has no `bin` yet.
+- The CLI is `blokkli` (`src/cli/index.ts`, citty): in this repo
+  `bun run blokkli …` (the source), in a project `npx blokkli …`
+  (`bin/blokkli.mjs`, the build in `dist/cli/`). Its commands import the
+  runtime's built files from `dist/` (an external in `build.config.ts`), not
+  copies.
 - `bun run composition:keys` (`blokkli composition keys`) prints
   `NUXT_BLOKKLI_COMPOSITION_PRIVATE_KEY` (PKCS#8, base64) and
   `NUXT_PUBLIC_BLOKKLI_COMPOSITION_PUBLIC_KEYS` (`[{ kid, spki }]`).
