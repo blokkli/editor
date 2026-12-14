@@ -357,11 +357,38 @@ fragment blokkliTextFieldValue on ParagraphsBlokkliTextFieldValue {
       disableFeature('agent')
     }
 
-    // Feature: Fragments.
-    if (graphql.schemaHasType('ParagraphBlokkliFragment')) {
-      addGraphqlDocument('features/fragments.graphql')
-    } else {
+    // Feature: Fragments. Its document has the fragment's name, which the
+    // GraphQL server only has when it exposes the field.
+    if (!graphql.schemaHasType('ParagraphBlokkliFragment')) {
       disableFeature('fragments')
+    } else if (
+      !getTypeFields('ParagraphBlokkliFragment').has('fieldBlokkliFragmentName')
+    ) {
+      helper.logger.warn(
+        'Missing GraphQL field "fieldBlokkliFragmentName" on type "ParagraphBlokkliFragment". Please enable the field "field_blokkli_fragment_name" in your Drupal GraphQL schema configuration. The "fragments" feature will be disabled.',
+      )
+      disableFeature('fragments')
+    } else {
+      addGraphqlDocument('features/fragments.graphql')
+
+      // An app's fragment of the same name would override the module's, and
+      // blökkli's fragment component reads its fields: the build fails, as it
+      // does for an invalid document.
+      const fragmentsDocument = resolver.resolve('features/fragments.graphql')
+      helper.nuxt.hook('nuxt-graphql-middleware:build', ({ output }) => {
+        const fragment = output
+          .getGeneratedCode()
+          .find(
+            (code) =>
+              code.identifier === 'fragment' &&
+              code.graphqlName === 'paragraphBlokkliFragment',
+          )
+        if (fragment?.filePath && fragment.filePath !== fragmentsDocument) {
+          throw new Error(
+            `blökkli's Drupal module provides the GraphQL fragment "paragraphBlokkliFragment": remove its definition in ${fragment.filePath}. To query more fields of a fragment paragraph, define a fragment with another name on "ParagraphBlokkliFragment" and spread it next to "...paragraphBlokkliFragment".`,
+          )
+        }
+      })
     }
 
     // Feature: Transform.

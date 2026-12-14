@@ -549,23 +549,17 @@ with "DeepL API key is not configured."
 Support for frontend-defined fragments (see
 [Fragments](/define-blokkli/fragments)).
 
+- **The GraphQL fragment** `paragraphBlokkliFragment` comes with blökkli's
+  Drupal module: a fragment paragraph's name and texts, which blökkli's fragment
+  component reads. Spread it in the `paragraph` fragment and in each fragment
+  whose paragraphs field allows fragments (see
+  [GraphQL Fragments](/modules/drupal/graphql#what-the-module-provides)). The
+  GraphQL server must expose `field_blokkli_fragment_name`; without it, the
+  Drupal module disables fragments and says so.
 - **The fragment's texts** that editors changed are in its translatable field
   `field_blokkli_fragment_texts`. A translation that lacks a text doesn't show
   the source's (the field's setting `source_fallback` is off): the fragment
-  shows its default in that language. Query them in the fragment's GraphQL
-  fragment:
-
-  ```graphql
-  fragment paragraphBlokkliFragment on ParagraphBlokkliFragment {
-    name: fieldBlokkliFragmentName
-    texts: paragraphsBlokkliTexts {
-      key
-      value
-      processed
-      langcode
-    }
-  }
-  ```
+  shows its default in that language.
 
 - **What the texts are** comes from the schema file (see
   [Options Schema](#options-schema)), through

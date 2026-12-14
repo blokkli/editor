@@ -1,9 +1,0 @@
-fragment paragraphBlokkliFragment on ParagraphBlokkliFragment {
-  name: fieldBlokkliFragmentName
-  texts: paragraphsBlokkliTexts {
-    key
-    value
-    processed
-    langcode
-  }
-}

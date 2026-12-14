@@ -204,14 +204,11 @@ If fragments don't appear at all in the editor, check:
 2. The paragraph field in Drupal must allow `blokkli_fragment` (or whatever you
    configured as `fragmentBlockBundle`) as a valid paragraph bundle
 3. The GraphQL server must expose the `blokkli_fragment` bundle and its
-   `field_blokkli_fragment_name` field, and the app's `paragraph` fragment must
-   spread a fragment for it:
-
-   ```graphql
-   fragment paragraphBlokkliFragment on ParagraphBlokkliFragment {
-     name: fieldBlokkliFragmentName
-   }
-   ```
+   `field_blokkli_fragment_name` field. Without the field, the Drupal module
+   disables fragments and warns about it when Nuxt starts.
+4. The app's `paragraph` fragment must spread `...paragraphBlokkliFragment`,
+   which the Drupal module provides, as must each fragment whose paragraphs
+   field allows fragments.
 
 If the "Fragment" action appears in the editor but can't be used in a field, or
 a specific fragment is missing from the list, the fragment name is not included
@@ -227,6 +224,21 @@ list:
 ```
 
 See [Fragments](/define-blokkli/fragments) for the full setup.
+
+## "The Drupal module provides the GraphQL fragment paragraphBlokkliFragment"
+
+Nuxt doesn't start, or the build fails:
+
+```
+blökkli's Drupal module provides the GraphQL fragment "paragraphBlokkliFragment": remove its definition in …
+```
+
+The app defines its own `paragraphBlokkliFragment`, as setups did before the
+Drupal module provided it. It would override the module's, whose fields
+blökkli's fragment component reads. Delete the app's definition and keep the
+spread. To query more fields of a fragment paragraph, define a fragment with
+another name on `ParagraphBlokkliFragment` and spread it next to
+`...paragraphBlokkliFragment`.
 
 ## Scheduling options don't appear on paragraphs
 
