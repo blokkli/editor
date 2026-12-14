@@ -214,6 +214,21 @@ These tools are handled entirely on the server:
 | `from-library-reusable-paragraphs` | How to work with reusable paragraphs from the library          |
 | `adding-new-paragraphs`            | Comprehensive guide for adding paragraphs with nested children |
 
+## The Composition Module's Tools
+
+With the [composition module](/modules/composition/), the agent has the skill
+`composition` (bespoke sections no paragraph type offers) and six more tools,
+for users who may write compositions (the adapter's `write_compositions`):
+
+| Tool                    | Description                                                                                                                |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `get_composition_guide` | The guide: what a composition may hold, the paragraphs it places, the CSS rules, the design tokens, the site's conventions |
+| `get_composition`       | A composition's source and its texts                                                                                       |
+| `get_composition_html`  | The rendered HTML of the paragraphs a composition places                                                                   |
+| `create_composition`    | Add a composition (editing mode only)                                                                                      |
+| `edit_composition`      | Replace one part of a composition's source (editing mode only)                                                             |
+| `update_composition`    | Replace a composition's whole source (editing mode only)                                                                   |
+
 ## Error Types
 
 | Error Type       | Cause                           |
