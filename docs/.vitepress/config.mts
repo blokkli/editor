@@ -248,6 +248,16 @@ export default defineConfig({
           ],
         },
         {
+          text: 'Composition',
+          collapsed: true,
+          items: [
+            { text: 'Overview', link: '/modules/composition/' },
+            { text: 'Setup', link: '/modules/composition/setup' },
+            { text: "The Site's Files", link: '/modules/composition/site' },
+            { text: 'Components', link: '/modules/composition/components' },
+          ],
+        },
+        {
           text: 'Drupal',
           collapsed: true,
           items: [
@@ -301,6 +311,7 @@ export default defineConfig({
           items: [
             { text: 'Configuration', link: '/configuration' },
             { text: 'Security', link: '/security' },
+            { text: 'CLI', link: '/cli' },
           ],
         },
         {

@@ -573,6 +573,27 @@ Support for frontend-defined fragments (see
   for fragments when other paragraph types are translated. Export the config
   afterwards.
 
+### paragraphs_blokkli_composition
+
+Stores [compositions](/modules/composition/) (see their
+[setup](/modules/composition/setup#_5-drupal)):
+
+- **The paragraph type** `blokkli_composition`, with the field
+  `field_blokkli_composition_parts` for the paragraphs a composition places
+  (restrict it to the types your frontend renders inside one), and the
+  translatable field `field_blokkli_composition_texts` for its words, by key.
+  Markup texts need a text format on the texts field (its setting `format`, as
+  for fragments).
+- **The permission** "Write blökkli compositions"
+  (`write blokkli compositions`): only its holders get a token for the purpose
+  `composition`, which the frontend's compile route signs with.
+- **The mutations** `add_composition` and `update_composition`: the signed
+  output, the source, the text keys and every placed paragraph in one mutation.
+  Drupal stores the output as an opaque string and never parses it.
+- **The GraphQL extension** "Paragraphs Blokkli Composition": the query
+  `compositionSource(uuid)` on the edit state, which the editor reads the source
+  with. Enable it, the paragraph type and the parts field in the GraphQL server.
+
 ### paragraphs_blokkli_agent
 
 The [AI agent](/modules/agent/overview): the tokens that let the editor in, and
