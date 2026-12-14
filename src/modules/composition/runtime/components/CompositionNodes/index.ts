@@ -164,7 +164,7 @@ export default defineComponent({
       const item = props.children[index]
       if (!item || item.bundle !== node.bundle) return null
       const placement = node.imageStyle
-        ? computePlacement(node.imageStyle, tokens.layout, tokens.breakpoints)
+        ? computePlacement(node.imageStyle, tokens.width, tokens.breakpoints)
         : null
       const attrs = { id: node.id, 'data-bkc-child': node.key }
       return h(CompositionChild, { childKey: node.key, placement }, () =>

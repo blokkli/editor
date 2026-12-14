@@ -25,19 +25,19 @@ are `docs/modules/composition/` and `docs/cli.md`; the consumer skill is
 
 ## Terms
 
-| Term                 | What it is                                                                                                                                                                                             |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| source               | What the agent writes: HTML elements, components (`<Tabs>`), placed paragraphs (`<ParagraphImage key media>`), `{{ texts.key }}`, a `<script setup>` of literals, a `<style>`.                         |
-| output               | The option's value, `StoredComposition` (`runtime/shared/format.ts`): `{ compiled, signature, kid }`. `compiled` is the JSON of an `EncodedComposition` (version, scope, tree, CSS).                   |
-| signature, kid       | ECDSA P-256 over `compiled`; `kid` names the key (first 8 bytes of the SHA-256 of its SPKI). The signature proves where an output comes from, not that it's safe: the compiler signs what it compiled. |
-| scope                | `scopeOf(source)` (`runtime/shared/scope.ts`). The wrapper gets `data-bkc="<scope>"`; every selector is prefixed with it, and class, keyframe, counter, anchor and timeline names renamed.             |
-| placed paragraph     | A real paragraph of the project's types in `field_blokkli_composition_parts`, placed by its key (the option `bkCompositionKey`). Despite the field's name: no structure is there.                      |
-| promoted type        | A paragraph type with a component for compositions (`renderFor: [{ parentBundle: 'blokkli_composition' }]`); its tag is `Paragraph` + the PascalCase bundle.                                           |
-| component            | A tag the compiler knows: blökkli's mechanics (`Tabs`, `Slides`, `Choice`, `Dialog`, …), `<Icon>`, and the project's own.                                                                              |
-| mechanic             | A headless component: state, roles and keys; the look is the agent's CSS on `data-part`/`data-state` and custom properties, plus the site's controls (`data-bkc-control`).                             |
-| tokens, site classes | `blokkli/composition/tokens.ts` (`defineCompositionTokens`): breakpoints, token groups (CSS variables), the layout for image sizes, and the site's classes, which keep their names.                    |
-| text key             | `texts.<key>` in the source; its words are in `field_blokkli_composition_texts`, by key and language. Role `plain` or `markup` (`v-html`). Literal text in the source is structure.                    |
-| guide                | What `get_composition_guide` returns: generated from the definitions, tokens, children, `site.md` and each component's `guide.md`.                                                                     |
+| Term                 | What it is                                                                                                                                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| source               | What the agent writes: HTML elements, components (`<Tabs>`), placed paragraphs (`<ParagraphImage key media>`), `{{ texts.key }}`, a `<script setup>` of literals, a `<style>`.                                      |
+| output               | The option's value, `StoredComposition` (`runtime/shared/format.ts`): `{ compiled, signature, kid }`. `compiled` is the JSON of an `EncodedComposition` (version, scope, tree, CSS).                                |
+| signature, kid       | ECDSA P-256 over `compiled`; `kid` names the key (first 8 bytes of the SHA-256 of its SPKI). The signature proves where an output comes from, not that it's safe: the compiler signs what it compiled.              |
+| scope                | `scopeOf(source)` (`runtime/shared/scope.ts`). The wrapper gets `data-bkc="<scope>"`; every selector is prefixed with it, and class, keyframe, counter, anchor and timeline names renamed.                          |
+| placed paragraph     | A real paragraph of the project's types in `field_blokkli_composition_parts`, placed by its key (the option `bkCompositionKey`). Despite the field's name: no structure is there.                                   |
+| promoted type        | A paragraph type with a component for compositions (`renderFor: [{ parentBundle: 'blokkli_composition' }]`); its tag is `Paragraph` + the PascalCase bundle.                                                        |
+| component            | A tag the compiler knows: blökkli's mechanics (`Tabs`, `Slides`, `Choice`, `Dialog`, …), `<Icon>`, and the project's own.                                                                                           |
+| mechanic             | A headless component: state, roles and keys; the look is the agent's CSS on `data-part`/`data-state` and custom properties, plus the site's controls (`data-bkc-control`).                                          |
+| tokens, site classes | `blokkli/composition/tokens.ts` (`defineCompositionTokens`): breakpoints, token groups (CSS variables), the composition's `width` (image sizes, the agent's range), and the site's classes, which keep their names. |
+| text key             | `texts.<key>` in the source; its words are in `field_blokkli_composition_texts`, by key and language. Role `plain` or `markup` (`v-html`). Literal text in the source is structure.                                 |
+| guide                | What `get_composition_guide` returns: generated from the definitions, tokens, children, `site.md` and each component's `guide.md`.                                                                                  |
 
 ## Where things are
 
@@ -100,7 +100,7 @@ What a page once rendered keeps rendering.
   `runtime/shared/render.spec.ts`.
 - Values the page decides render at render time: token values, image sizes
   (`runtime/shared/placement.ts`), the site's controls. A changed theme or
-  layout needs no compile. A changed list of site classes does: stored outputs
+  `width` needs no compile. A changed list of site classes does: stored outputs
   keep their renamed classes until compiled again.
 
 | Outcome (`verifyComposition`)                          | Renders                            |

@@ -59,13 +59,21 @@ export type CompositionBreakpoint = {
 }
 
 /**
- * How wide a composition is for a given window width: the window's width less
- * an inset, at most `maxWidth`. In CSS pixels.
+ * How wide a composition is, from the page's container it sits in: the window
+ * less a gutter on each side, at most `max`. In CSS pixels.
  */
-export type CompositionLayout = {
-  maxWidth: number
-  /** The inset from a window width on, e.g. the gutters left and right. */
-  inset: { from: number; inset: number }[]
+export type CompositionWidth = {
+  /**
+   * The widest the composition gets: the container's content, without its
+   * gutters. When the CSS caps the container with its padding
+   * (`width: 1380px; padding-inline: 48px`), that's 1380 − 2 × 48.
+   */
+  max: number
+  /**
+   * The container's gutter on each side (its `padding-inline`), from a window
+   * width on: `{ 0: 16, 1024: 32 }`. None below the smallest window width.
+   */
+  gutters?: Record<number, number>
 }
 
 /**
@@ -90,8 +98,8 @@ export type CompositionTokens = {
   /** From the smallest to the largest. */
   breakpoints: Record<string, CompositionBreakpoint>
   groups: Record<string, CompositionTokenGroup>
-  /** For the sizes of the images in a composition. */
-  layout?: CompositionLayout
+  /** How wide a composition is: for the sizes of its images, and the agent. */
+  width?: CompositionWidth
   /**
    * The site's classes a composition may use, by name: a button, a link, the
    * container of formatted text. Only names that markup takes

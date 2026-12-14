@@ -308,9 +308,9 @@ defineBlokkli({
   translators translate it.
 - **Where it's placed:** `useCompositionChild()` from
   `#blokkli/composition/child` returns its `key`, and for an image its
-  `placement`: the `sizes` attribute from the composition's layout, the widths
-  per breakpoint, the crop's `ratio`, and `priority` for an image above the
-  fold.
+  `placement`: the `sizes` attribute from the agent's image widths and the
+  composition's `width` in `tokens.ts`, the largest width per window width, the
+  crop's `ratio`, and `priority` for an image above the fold.
 - **A root `<a>` or `<button>`** keeps the type out of a tab's or a dialog's
   trigger: a link can't go inside a button.
 

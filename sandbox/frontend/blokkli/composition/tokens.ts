@@ -7,16 +7,12 @@ import { defineCompositionTokens } from '#blokkli/composition/types'
 // (main.css again): the compiler names the token a raw value equals or comes
 // close to.
 export default defineCompositionTokens({
-  // How wide a composition is: the page's widest container (container-wide in
-  // main.css), 75rem at most, less the gutters on both sides (1rem, 2rem from
-  // md, 3rem from lg). For the sizes of its images.
-  layout: {
-    maxWidth: 1200,
-    inset: [
-      { from: 0, inset: 32 },
-      { from: 768, inset: 64 },
-      { from: 1024, inset: 96 },
-    ],
+  // How wide a composition is, for the sizes of its images: the page's widest
+  // container (container-wide in main.css), whose content is 75rem at most,
+  // with a gutter of 1rem on each side, 2rem from md, 3rem from lg.
+  width: {
+    max: 1200,
+    gutters: { 0: 16, 768: 32, 1024: 48 },
   },
   breakpoints: {
     sm: {

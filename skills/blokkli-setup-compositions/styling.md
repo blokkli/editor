@@ -17,8 +17,8 @@ Find in the site's frontend:
 - where its design values live: custom properties in the theme
   (`:root { --color-ink: … }`), a Tailwind theme (`@theme`, or `tailwind.config`
   in v3), Sass variables;
-- the page's content container: its widest width and its gutters per window
-  width;
+- the page's content container: its widest width (with or without its padding)
+  and its padding per window width;
 - its breakpoints;
 - the few classes that carry its look and that a section needs: a button, a text
   link, the container of formatted text, a dark ground. Not layout utilities;
@@ -33,13 +33,11 @@ Find in the site's frontend:
 import { defineCompositionTokens } from '#blokkli/composition/types'
 
 export default defineCompositionTokens({
-  // The page's widest container (1200 px) less both gutters.
-  layout: {
-    maxWidth: 1200,
-    inset: [
-      { from: 0, inset: 32 },
-      { from: 768, inset: 64 },
-    ],
+  // The container's content: 1200 px at most, a gutter of 16 px on each side,
+  // 32 px from a 768 px window on.
+  width: {
+    max: 1200,
+    gutters: { 0: 16, 768: 32 },
   },
   breakpoints: {
     md: { label: 'Medium', minWidth: '48rem' },
@@ -117,9 +115,17 @@ export default defineCompositionTokens({
   don't define them, so the theme must.
 - **`breakpoints`** are the site's, from the smallest, with `minWidth`. The
   agent writes them as container queries on the composition's own width.
-- **`layout`** is the page's content container: `maxWidth`, and the `inset`
-  (both gutters together) from each window width on. Placed images get their
-  `sizes` from it.
+- **`width`** is how wide the container makes a composition: the window less a
+  gutter on each side, at most `max`. Placed images get their `sizes` from it,
+  and the agent its range.
+  - `max` is the content's widest, without the gutters. A container capped with
+    its padding (`xl:w-[1380px] px-12`) gives 1380 − 2 × 48 = 1284.
+  - `gutters` is the container's `padding-inline` on each side, from a window
+    width on (`{ 0: 16, 1024: 32, 1280: 48 }`).
+  - A container that isn't the window less gutters (a share of the window, fixed
+    widths per breakpoint), or compositions at full width or inside other
+    paragraphs: describe the widest the composition gets. Images are then too
+    large, never blurry.
 
 ## 3. The site's classes
 
@@ -185,10 +191,10 @@ List what you compared.
 
 ## When a change reaches stored compositions
 
-| Change                                                                          | Stored compositions                                                                                          |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| A token's value (the theme's CSS, `propertyValue`), the layout, controls, icons | at once, when the page renders                                                                               |
-| A token removed or renamed                                                      | their CSS keeps `var(--old)`, which then resolves to nothing: keep old names, or have the agent rewrite them |
-| A class added to `classes`                                                      | only when compiled again: until then they have it renamed                                                    |
-| A class removed from `classes`                                                  | they keep its name, and the site's rule, until compiled again                                                |
-| A `description`, `site.md`                                                      | only compositions the agent writes from then on                                                              |
+| Change                                                                         | Stored compositions                                                                                          |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| A token's value (the theme's CSS, `propertyValue`), the width, controls, icons | at once, when the page renders                                                                               |
+| A token removed or renamed                                                     | their CSS keeps `var(--old)`, which then resolves to nothing: keep old names, or have the agent rewrite them |
+| A class added to `classes`                                                     | only when compiled again: until then they have it renamed                                                    |
+| A class removed from `classes`                                                 | they keep its name, and the site's rule, until compiled again                                                |
+| A `description`, `site.md`                                                     | only compositions the agent writes from then on                                                              |

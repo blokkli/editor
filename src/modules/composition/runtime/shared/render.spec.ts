@@ -8,7 +8,7 @@ import { readCompiled } from './convert'
 import { encodeComposition, splitDeclarations } from './compact'
 import { checkCss, checkTree, writeCss } from './check'
 import type { CheckContext } from './check'
-import { computePlacement } from './placement'
+import { compositionWidthRange, computePlacement } from './placement'
 import { moduleCss } from './styles'
 import postcss from 'postcss'
 import type { Rule } from 'postcss'
@@ -693,15 +693,8 @@ describe('the round trip', () => {
 })
 
 describe('computePlacement', () => {
-  // The sandbox's layout: 75rem at most, less gutters of 16, 32 and 48 px.
-  const layout = {
-    maxWidth: 1200,
-    inset: [
-      { from: 0, inset: 32 },
-      { from: 768, inset: 64 },
-      { from: 1024, inset: 96 },
-    ],
-  }
+  // The sandbox's width: 75rem at most, gutters of 16, 32 and 48 px.
+  const width = { max: 1200, gutters: { 0: 16, 768: 32, 1024: 48 } }
   const breakpoints = {
     sm: { label: 'S', minWidth: '30rem' },
     md: { label: 'M', minWidth: '48rem' },
@@ -711,7 +704,7 @@ describe('computePlacement', () => {
   it('gives a share per breakpoint in window widths', () => {
     const placement = computePlacement(
       { width: { base: '100%', md: '50%' }, ratio: '4/3' },
-      layout,
+      width,
       breakpoints,
     )
     expect(placement.sizes).toBe(
@@ -723,10 +716,57 @@ describe('computePlacement', () => {
   })
 
   it('takes a fixed length', () => {
-    const placement = computePlacement({ width: '20rem' }, layout, breakpoints)
+    const placement = computePlacement({ width: '20rem' }, width, breakpoints)
     expect(placement.sizes).toBe('320px')
     expect(placement.maxWidth).toBe(320)
     expect(placement.ratio).toBeUndefined()
+  })
+
+  it('takes the whole window up to 1920 px without a width', () => {
+    const placement = computePlacement({}, undefined, breakpoints)
+    expect(placement.sizes).toBe('(min-width: 1920px) 1920px, 100vw')
+    expect(placement.maxWidth).toBe(1920)
+  })
+
+  it('has no gutter below the smallest window width that names one', () => {
+    const placement = computePlacement(
+      {},
+      { max: 1000, gutters: { 600: 20 } },
+      {},
+    )
+    expect(placement.sizes).toBe(
+      '(min-width: 1040px) 1000px, (min-width: 600px) calc(100vw - 40px), 100vw',
+    )
+  })
+
+  it('ignores gutters that are no width', () => {
+    const placement = computePlacement(
+      {},
+      { max: 1000, gutters: { 0: -8, x: 10 } as Record<number, number> },
+      {},
+    )
+    expect(placement.sizes).toBe('(min-width: 1000px) 1000px, 100vw')
+  })
+})
+
+describe('compositionWidthRange', () => {
+  const breakpoints = {
+    md: { label: 'M', minWidth: '48rem' },
+    xl: { label: 'XL', minWidth: '80rem' },
+  }
+
+  it('gives the width on a 320 px phone and at most, and the breakpoints out of reach', () => {
+    expect(
+      compositionWidthRange(
+        { max: 1200, gutters: { 0: 16, 768: 32 } },
+        breakpoints,
+      ),
+    ).toEqual({
+      window: 320,
+      narrowest: 288,
+      widest: 1200,
+      unreachable: ['xl'],
+    })
   })
 })
 

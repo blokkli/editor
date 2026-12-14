@@ -86,7 +86,7 @@ defineBlokkli({
   </script>
   ```
 
-  The sizes come from the agent's widths and the layout in `tokens.ts`
+  The sizes come from the agent's widths and the `width` in `tokens.ts`
   ([styling.md](styling.md)).
 
 ## Removing a type later

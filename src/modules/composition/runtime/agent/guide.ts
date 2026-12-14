@@ -10,6 +10,7 @@ import type {
   CompositionTokens,
 } from '../types'
 import { getSiteClasses } from '../helpers'
+import { compositionWidthRange } from '../shared/placement'
 import {
   ALLOWED_AT_RULES,
   ALLOWED_ELEMENTS,
@@ -504,7 +505,7 @@ function toPx(value: string): string {
   return value
 }
 
-function describeLayoutAndBreakpoints(t: CompositionTokens): string {
+function describeWidthAndBreakpoints(t: CompositionTokens): string {
   const lines: string[] = []
   const breakpoints = Object.entries(t.breakpoints).filter(
     ([, b]) => b.minWidth,
@@ -514,17 +515,13 @@ function describeLayoutAndBreakpoints(t: CompositionTokens): string {
       `- **Breakpoints are container queries** on the composition's own width (its wrapper is the container): ${breakpoints.map(([id, b]) => `${code(`@container (min-width: ${b.minWidth})`)} (${id})`).join(', ')}. Mobile first: the base styles are the narrowest. Check what fits at each one.`,
     )
   }
-  const layout = t.layout
-  if (layout) {
-    const gutters = layout.inset
-      .map((step) =>
-        step.from
-          ? `${step.inset / 2}px from ${step.from}px`
-          : `${step.inset / 2}px`,
-      )
-      .join(', ')
+  if (t.width) {
+    const range = compositionWidthRange(t.width, t.breakpoints)
+    const unreachable = range.unreachable.length
+      ? ` ${range.unreachable.map(code).join(', ')} never ${range.unreachable.length > 1 ? 'apply' : 'applies'}: the composition is never that wide.`
+      : ''
     lines.push(
-      `- **Its width:** the composition is at most ${layout.maxWidth}px wide; on narrower windows, the window less a gutter on each side (${gutters}).`,
+      `- **Its width:** ${range.narrowest}px on a ${range.window}px phone, ${range.widest}px at most.${unreachable}`,
     )
   }
   return lines.join('\n')
@@ -661,7 +658,7 @@ export function writeGuide(input: GuideInput): string {
           ? " Except the site's classes (below): they keep their names, and the site's rules reach them."
           : '',
       ),
-      describeLayoutAndBreakpoints(input.tokens),
+      describeWidthAndBreakpoints(input.tokens),
       describeCssLists(),
       CSS_MORE,
     ]

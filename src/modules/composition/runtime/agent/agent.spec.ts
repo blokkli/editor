@@ -318,6 +318,7 @@ describe('writeGuide', () => {
   const tokens: CompositionTokens = {
     breakpoints: {
       md: { label: 'M', minWidth: '48rem' },
+      xl: { label: 'XL', minWidth: '80rem' },
     },
     groups: {
       text: {
@@ -334,13 +335,7 @@ describe('writeGuide', () => {
         },
       },
     },
-    layout: {
-      maxWidth: 1200,
-      inset: [
-        { from: 0, inset: 32 },
-        { from: 768, inset: 64 },
-      ],
-    },
+    width: { max: 1200, gutters: { 0: 16, 768: 32 } },
   }
 
   it('writes the rules, the paragraphs, the tokens and the site', () => {
@@ -365,7 +360,10 @@ describe('writeGuide', () => {
       '| `h1` | 34px–56px | 1.08 | The page title size. |',
     )
     expect(guide).toContain('`@container (min-width: 48rem)` (md)')
-    expect(guide).toContain('at most 1200px wide')
+    expect(guide).toContain('288px on a 320px phone, 1200px at most')
+    expect(guide).toContain(
+      '`xl` never applies: the composition is never that wide.',
+    )
     expect(guide).toContain('`__nuxt`')
     expect(guide).toContain('### `<Tabs default>…</Tabs>`')
     expect(guide).toContain('### `<Tab value label>…</Tab>`')

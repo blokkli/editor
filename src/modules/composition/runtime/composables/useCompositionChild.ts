@@ -7,7 +7,8 @@ export type CompositionChildContext = {
   key: string
   /**
    * How its image is shown: its sizes from the composition's markup
-   * (`:image-style`) and the site's layout. Null without one.
+   * (`:image-style`) and the composition's `width` in tokens.ts. Null
+   * without one.
    */
   placement: CompositionImagePlacement | null
 }

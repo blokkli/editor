@@ -7,13 +7,13 @@ them are optional.
 
 | File          | What                                                                                                  |
 | ------------- | ----------------------------------------------------------------------------------------------------- |
-| `tokens.ts`   | The design tokens and breakpoints a composition's CSS may use, the layout, the site's classes         |
+| `tokens.ts`   | How wide a composition is, the design tokens and breakpoints its CSS may use, the site's classes      |
 | `site.md`     | The site's part of the agent's guide: its base styles, its place on the page, an example              |
 | `icons.ts`    | The names of the icons `<Icon>` and the controls take                                                 |
 | `adapter.ts`  | How icons render, the controls' look, the mechanics' texts, the time zone                             |
 | `components/` | Components of your own, and replacements of blökkli's ([Components](/modules/composition/components)) |
 
-A change to a token's value, the layout or the controls' look applies to every
+A change to a token's value, the width or the controls' look applies to every
 stored composition at once: the page reads them when it renders. A change to the
 list of site classes needs the compositions that use them to be compiled again.
 
@@ -23,14 +23,11 @@ list of site classes needs the compositions that use them to be compiled again.
 import { defineCompositionTokens } from '#blokkli/composition/types'
 
 export default defineCompositionTokens({
-  // How wide a composition is, for the sizes of its images: the window less
-  // the gutters, at most the widest container.
-  layout: {
-    maxWidth: 1200,
-    inset: [
-      { from: 0, inset: 32 },
-      { from: 768, inset: 64 },
-    ],
+  // How wide a composition is: the container's content, 1200 px at most, with
+  // a gutter of 16 px on each side, 32 px from a 768 px window on.
+  width: {
+    max: 1200,
+    gutters: { 0: 16, 768: 32 },
   },
   // For the agent's @container rules, from the smallest.
   breakpoints: {
@@ -93,8 +90,20 @@ export default defineCompositionTokens({
   is.
 - **`properties`** are the custom properties that come with a token, by their
   suffix: `{ 'line-height': '1.08' }` for `--text-h1--line-height`.
-- **`layout`** turns the agent's image widths into the `sizes` attribute of
-  placed images.
+- **`width`** is how wide the container makes a composition: the window less a
+  gutter on each side, at most `max`. Placed images get their `sizes` from it
+  and the agent's image widths; the agent gets the range (288 px on a 320 px
+  phone, 1200 px at most).
+  - **`max`** is the widest the container's content gets, without its gutters.
+    If your CSS caps the container with its padding
+    (`width: 1380px; padding-inline: 48px`), subtract them: 1380 − 2 × 48
+    = 1284.
+  - **`gutters`** are the container's `padding-inline` on each side, from a
+    window width on. Below the smallest window width there is none.
+  - A container that isn't the window less gutters, such as a share of the
+    window or a fixed width per breakpoint, can't be described yet, nor can
+    compositions at full width or inside other paragraphs. Describe the widest
+    the composition gets: its images are then too large, never blurry.
 - **Site classes** keep their names in the compiled CSS, so your rules for them
   apply. Put those rules in a cascade layer (`@layer components { … }`): a
   composition's own rules then win over them. Only names that markup takes
