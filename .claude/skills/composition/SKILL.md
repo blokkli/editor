@@ -260,7 +260,10 @@ ddev (its `CLAUDE.md`). The schema loop: the `drupal` and `sandbox` skills.
   renderer's checks), `runtime/shared/datetime.spec.ts`, the mechanics' specs,
   `runtime/components/CompositionNodes/texts.spec.ts`,
   `runtime/helpers/index.spec.ts`, `cli/*.spec.ts`;
-  `runtime/shared/render.bench.ts` measures rendering.
+  `runtime/shared/render.bench.ts` measures rendering (2026-12-05, the jubilee
+  page's seven compositions: 0.94 ms in Node from the stored strings to the
+  checked tree and CSS; in a production build, server rendering and the browser
+  cost no more than the larger DOM).
 - E2E: `test/e2e-drupal/features/composition/` (`seeded`, `texts`, `outdated`,
   `own-component`), helpers in `support/composition.ts`.
 - Fixtures are sources, never signed values:
@@ -269,6 +272,9 @@ ddev (its `CLAUDE.md`). The schema loop: the `drupal` and `sandbox` skills.
   (`composition: <name>`, `sandbox/drupal/content/README.md`). The bakes compile
   them with `--strict` (`.ddev/compile-compositions.sh`): a new warning fails
   the bake.
+- **The model test** (`model-test/`, next to this skill): four briefs, and how
+  to check with a model that a change to what the agent reads (the guide, a
+  component's `guide.md`, the sandbox's `site.md`) still yields good sources.
 - E2E rebakes by itself when the compiler, `runtime/shared/`, the sandbox's
   `blokkli/composition/` or the promoted types change (`globalSetup.ts` hashes
   them). The dev site needs `ddev bake` (the `sandbox` skill).

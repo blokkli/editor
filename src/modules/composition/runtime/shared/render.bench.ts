@@ -6,8 +6,8 @@
 //
 //   bunx vitest bench --project unit --run src/modules/composition/runtime/shared/render.bench.ts
 //
-// Vue's rendering and the browser's work are measured on the page itself
-// (plans/composition/implementation.md, "Rendering, measured").
+// Vue's rendering and the browser's work aren't measured here: measure them on
+// the page itself, in a production build.
 
 import { bench, describe } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
