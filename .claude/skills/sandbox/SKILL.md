@@ -397,7 +397,8 @@ sandbox/drupal/web/sites/default/files/sandboxes/<id>/   its public files
    frontend's compile route (`--compile-url`, `http://127.0.0.1:3000` by
    default) into a temp file. So the frontend must run, with
    `NUXT_BLOKKLI_AUTH_SECRET` and the composition keys; a source that fails,
-   warnings included, stops the bake before anything changes;
+   warnings included, stops the bake before anything changes (what the compiler
+   checks: the `composition` skill);
 2. deletes the dev site's database and media files;
 3. `drush site:install --existing-config` (with the interface translations);
 4. `drush blokkli-playground:seed --source=<lang> --compositions=<file>`;
