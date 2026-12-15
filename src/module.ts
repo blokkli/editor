@@ -395,6 +395,10 @@ export default defineNuxtModule<ModuleOptions>({
       for (const cssFile of context.getCSSFiles()) {
         nuxt.options.watch.push(dirname(cssFile))
       }
+      // The project's blokkli/ folder (compositions, the agent's tools and
+      // prompts, chart types): Nuxt only watches app/, server/ and shared/, so
+      // a new file or an edited guide would otherwise need a restart.
+      nuxt.options.watch.push(resolve(nuxt.options.rootDir, 'blokkli'))
 
       nuxt.hook('builder:watch', async (event, providedFilePath) => {
         // In <= 3.15 this path is relative to src dir.
