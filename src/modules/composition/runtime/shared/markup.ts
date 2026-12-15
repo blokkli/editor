@@ -69,6 +69,7 @@ export const GLOBAL_ATTRIBUTES = [
   'hidden',
   'aria-label',
   'aria-hidden',
+  'aria-current',
 ]
 
 /**

@@ -471,6 +471,31 @@ const copy = { title: 'Hello', lead: { short: 'World' } }
       },
     ])
   })
+
+  it('marks the current item of a list', () => {
+    const tree = compiled(
+      '<ol><li>{{ texts.then }}</li><li aria-current="step">{{ texts.now }}</li></ol>',
+    ).tree
+    expect(tree).toEqual([
+      {
+        kind: 'element',
+        tag: 'ol',
+        children: [
+          {
+            kind: 'element',
+            tag: 'li',
+            children: [{ kind: 'reference', key: 'then' }],
+          },
+          {
+            kind: 'element',
+            tag: 'li',
+            attrs: { 'aria-current': 'step' },
+            children: [{ kind: 'reference', key: 'now' }],
+          },
+        ],
+      },
+    ])
+  })
 })
 
 describe('texts of the paragraph', () => {

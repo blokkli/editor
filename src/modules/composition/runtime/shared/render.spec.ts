@@ -220,6 +220,12 @@ describe('checkTree', () => {
           children: [],
         },
         {
+          kind: 'element',
+          tag: 'li',
+          attrs: { 'aria-current': 'step', 'aria-expanded': 'true' },
+          children: [],
+        },
+        {
           kind: 'child',
           key: 'hero',
           bundle: 'image',
@@ -241,6 +247,12 @@ describe('checkTree', () => {
         children: [{ kind: 'text', text: 'Link' }],
       },
       { kind: 'element', tag: 'a', attrs: { href: '#programm' }, children: [] },
+      {
+        kind: 'element',
+        tag: 'li',
+        attrs: { 'aria-current': 'step' },
+        children: [],
+      },
       {
         kind: 'child',
         key: 'hero',

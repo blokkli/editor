@@ -303,6 +303,10 @@ ${describeTexts(textsField, hasSiteClasses)}
 - **\`style\`** takes declarations (\`style="--i: 3; grid-column: span 2"\`), and
   \`:style\` an object of constants. Prefer classes; use \`style\` for a value per
   element.
+- **\`aria-current\`** marks the current item of a timeline, a list of steps or
+  dates (\`<li aria-current="step">\`; also \`page\`, \`date\`, \`time\`,
+  \`location\`, \`true\`). Its look comes from \`[aria-current]\` in the CSS: a
+  screen reader hears what the eye sees.
 - **Ids** are rendered as written. Give an element one only where something
   should jump to it, from this composition or from anywhere else on the page
   (\`id="programm"\` for \`href="#programm"\`). Ids starting with ${reserved.join(', ')} are refused${reservedIds.length ? `, and so are ${reservedIds.map(code).join(', ')}` : ''}.
