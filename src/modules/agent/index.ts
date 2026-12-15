@@ -7,6 +7,7 @@ import createClientTemplate from './build/templates/client'
 import createPromptsTemplate from './build/templates/prompts'
 import createServerTemplate from './build/templates/server'
 import { agentToolStripPlugin } from './build/AgentToolStripPlugin'
+import { missingAgentPackages } from './build/packages'
 import type {
   AgentModuleOptions,
   AgentModuleOptionsRoutes,
@@ -39,6 +40,12 @@ export default defineBlokkliModule<AgentModuleOptions>({
     }
     if (!options.provider) {
       throw new Error('Missing blökkli agent option "provider".')
+    }
+    const missing = await missingAgentPackages(options.provider)
+    if (missing.length) {
+      throw new Error(
+        `The blökkli agent needs packages that aren't installed: ${missing.join(', ')} (npm i ${missing.join(' ')}).`,
+      )
     }
     if (!ctx.helper.nuxt.options.nitro?.experimental?.websocket) {
       ctx.helper.logger

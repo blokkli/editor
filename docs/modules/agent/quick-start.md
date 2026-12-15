@@ -81,7 +81,8 @@ out of version control.
 
 The agent's packages are peer dependencies. Install them in your Nuxt app: the
 provider's SDK, `@anthropic-ai/sdk` (or `openai`), and `mammoth` and `turndown`,
-which turn documents and web pages into text for the agent.
+which turn documents and web pages into text for the agent. Without one, Nuxt
+stops at start and names it.
 
 ## Step 4: Set Up the Adapter
 

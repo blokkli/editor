@@ -16,7 +16,7 @@ compatibility: >-
   the web server's config.
 metadata:
   author: blokkli
-  version: '1.0.1'
+  version: '1.0.2'
   targets: '@blokkli/editor 2.x, paragraphs_blokkli 2.x'
   docs: https://docs.blokk.li/modules/agent/overview
 ---
@@ -105,8 +105,9 @@ export default defineNuxtConfig({
 })
 ```
 
-- **The provider's SDK** is a peer dependency: install `@anthropic-ai/sdk` (or
-  `openai`).
+- **Its packages** are peer dependencies: install the provider's SDK
+  (`@anthropic-ai/sdk` or `openai`), `turndown` and `mammoth` (web pages and
+  documents into text). The module stops at start and names a missing one.
 - **WebSockets:** the module throws without `nitro.experimental.websocket`.
 - **Models:**
   - The default model (`isDefault`) runs the conversation.
