@@ -50,7 +50,8 @@ defineBlokkli({
 
 - **One root element, no look of its own.** The composition's class, id and key
   arrive on the root; the agent's CSS styles it. The agent's guide shows the
-  component's elements and static classes, so keep both plain.
+  component's elements and static classes, so keep both plain. The one look an
+  image has: it fills its root (below).
 - **The tag** is `Paragraph` plus the type in PascalCase: `call_to_action` →
   `<ParagraphCallToAction>`.
 - **Its text** is the field of `v-blokkli-editable:<field>`: what the agent
@@ -62,7 +63,20 @@ defineBlokkli({
   a computed `{ key, placement }`. `placement` (null without an image style) has
   `sizes` for the `<img>`, `widths` per window width, `maxWidth`, the crop's
   `ratio`, and `priority` for an image above the fold. Pick the image style and
-  the `srcset` from it:
+  the `srcset` from it.
+
+  The agent's guide promises the agent: its CSS sizes the root (a grid cell, a
+  height, an `aspect-ratio`), the image covers it, cropped around the media's
+  focal point, and in a box without a height the image shows the crop's ratio.
+  The component keeps that promise:
+  - the `<img>` fills its root:
+    `display: block; width: 100%; height: 100%; object-fit: cover`. As utility
+    classes, or in a cascade layer (`@layer components`), so the composition's
+    CSS outweighs them: the agent sets `contain` for a logo;
+  - `object-position` at the focal point, where the site's media have one (or
+    the image service crops around it);
+  - `width` and `height` from `placement.ratio`, so a box without a height shows
+    the crop's ratio and its space is reserved before the image loads.
 
   ```vue
   <template>
@@ -71,18 +85,40 @@ defineBlokkli({
         :src
         :srcset
         :sizes="placement?.sizes"
+        :width="dimensions?.width"
+        :height="dimensions?.height"
+        :alt="media?.image?.alt ?? ''"
         :loading="placement?.priority ? 'eager' : 'lazy'"
         :fetchpriority="placement?.priority ? 'high' : undefined"
-        :alt="media?.image?.alt ?? ''"
+        class="block h-full w-full object-cover"
+        :style="objectPosition"
       />
     </div>
   </template>
 
   <script lang="ts" setup>
+  import type { ParagraphImageFragment } from '#graphql-operations'
   import { useCompositionChild } from '#blokkli/composition/child'
+
+  const props = defineProps<ParagraphImageFragment>()
 
   const child = useCompositionChild()
   const placement = computed(() => child.value?.placement ?? null)
+
+  // The crop's ratio if the agent chose one, else the image's own.
+  const dimensions = computed(() => {
+    const image = props.media?.image
+    if (!image?.width || !image.height) return undefined
+    const ratio = placement.value?.ratio
+    return ratio
+      ? { width: image.width, height: Math.round(image.width / ratio) }
+      : { width: image.width, height: image.height }
+  })
+
+  const objectPosition = computed(() => {
+    const point = props.media?.image?.focalPoint
+    return point ? { objectPosition: `${point.x}% ${point.y}%` } : undefined
+  })
   </script>
   ```
 
@@ -99,4 +135,5 @@ first: their sources are in Drupal's database
 
 **Done when** a source with the type's tag compiles (SKILL.md, "The check"), and
 in the editor a composition the agent builds with it shows the paragraph, whose
-text edits inline.
+text edits inline. An image, placed in a box with a height, covers it, cropped
+around its focal point; in a box without a height, it shows the crop's ratio.

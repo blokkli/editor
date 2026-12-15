@@ -302,7 +302,8 @@ defineBlokkli({
 ```
 
 - **One root element.** The composition's class, id and key go on it: the
-  agent's CSS styles it like any element. Give it no look of its own.
+  agent's CSS styles it like any element. Give it no look of its own, except
+  that an image fills it (below).
 - **Its text** is the field in `v-blokkli-editable:<field>`: what the agent
   writes between the tags (a link's label). Editors edit it in place, and
   translators translate it.
@@ -311,6 +312,15 @@ defineBlokkli({
   `placement`: the `sizes` attribute from the agent's image widths and the
   composition's `width` in `tokens.ts`, the largest width per window width, the
   crop's `ratio`, and `priority` for an image above the fold.
+- **An image fills its root:** the agent's CSS sizes the root, and its guide
+  promises that the image covers it, cropped around the media's focal point.
+  - The `<img>` gets
+    `display: block; width: 100%; height: 100%; object-fit: cover`, as utility
+    classes or in a cascade layer, so the composition's CSS can change it
+    (`contain` for a logo).
+  - `object-position` at the focal point, where the media have one.
+  - `width` and `height` from `placement.ratio`: a box without a height then
+    shows the crop's ratio, with its space reserved before the image loads.
 - **A root `<a>` or `<button>`** keeps the type out of a tab's or a dialog's
   trigger: a link can't go inside a button.
 
