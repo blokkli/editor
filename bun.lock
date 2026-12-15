@@ -44,7 +44,6 @@
         "ufo": "^1.6.4",
         "unplugin": "^3.7.0",
         "vue-echarts": "^8.3.2",
-        "zod": "^4.6.7",
       },
       "devDependencies": {
         "@anthropic-ai/sdk": "^0.104.2",
@@ -115,6 +114,7 @@
         "vue-tsc": "^3.3.5",
         "vue3-click-away": "^1.2.4",
         "vuepal": "^3.2.2",
+        "zod": "^4.6.7",
       },
       "peerDependencies": {
         "@anthropic-ai/sdk": "*",
@@ -139,6 +139,7 @@
         "turndown": "^7.2.2",
         "typescript": "^5.0.0 || ^6.0.0",
         "vue": "^3.5.34",
+        "zod": "^4.5.0",
       },
       "optionalPeers": [
         "@anthropic-ai/sdk",
@@ -155,6 +156,7 @@
         "syllable",
         "tailwindcss",
         "turndown",
+        "zod",
       ],
     },
   },

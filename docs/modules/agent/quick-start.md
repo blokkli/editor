@@ -80,9 +80,9 @@ The backend signs the agent's tokens with the same secret (step 4). Keep both
 out of version control.
 
 The agent's packages are peer dependencies. Install them in your Nuxt app: the
-provider's SDK, `@anthropic-ai/sdk` (or `openai`), and `mammoth` and `turndown`,
-which turn documents and web pages into text for the agent. Without one, Nuxt
-stops at start and names it.
+provider's SDK, `@anthropic-ai/sdk` (or `openai`), `mammoth` and `turndown`,
+which turn documents and web pages into text for the agent, and `zod` (4.5 or
+newer), the tools' schemas. Without one, Nuxt stops at start and names it.
 
 ## Step 4: Set Up the Adapter
 

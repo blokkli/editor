@@ -12,7 +12,7 @@ describe('missingAgentPackages', () => {
     expect(
       await missingAgentPackages(
         'anthropic',
-        only('turndown', 'mammoth', '@anthropic-ai/sdk'),
+        only('turndown', 'mammoth', 'zod', '@anthropic-ai/sdk'),
       ),
     ).toEqual([])
   })
@@ -20,18 +20,22 @@ describe('missingAgentPackages', () => {
   it("names what isn't installed, the provider's SDK included", async () => {
     expect(await missingAgentPackages('openai', only('mammoth'))).toEqual([
       'turndown',
+      'zod',
       'openai',
     ])
   })
 
   it("asks only for the configured provider's SDK", async () => {
     expect(
-      await missingAgentPackages('anthropic', only('turndown', 'mammoth')),
+      await missingAgentPackages(
+        'anthropic',
+        only('turndown', 'mammoth', 'zod'),
+      ),
     ).toEqual(['@anthropic-ai/sdk'])
   })
 
   it('resolves them from the module, as Nitro and Vite will', async () => {
-    // All three are dev dependencies of this repository.
+    // All of them are dev dependencies of this repository.
     expect(await missingAgentPackages('anthropic')).toEqual([])
   })
 })

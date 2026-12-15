@@ -107,7 +107,9 @@ export default defineNuxtConfig({
 
 - **Its packages** are peer dependencies: install the provider's SDK
   (`@anthropic-ai/sdk` or `openai`), `turndown` and `mammoth` (web pages and
-  documents into text). The module stops at start and names a missing one.
+  documents into text), and `zod` 4.5 or newer (the tools' schemas: the
+  project's tools and blökkli's share one copy). The module stops at start and
+  names a missing one.
 - **WebSockets:** the module throws without `nitro.experimental.websocket`.
 - **Models:**
   - The default model (`isDefault`) runs the conversation.

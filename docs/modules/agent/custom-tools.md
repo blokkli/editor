@@ -21,6 +21,9 @@ blokkli/
 
 ## Basic Structure
 
+A tool's parameters are a [zod](https://zod.dev) schema. zod is a peer
+dependency of blökkli: your tools and blökkli's use your app's copy.
+
 ```ts
 // blokkli/tools/my-tool.ts
 import { z } from 'zod'
