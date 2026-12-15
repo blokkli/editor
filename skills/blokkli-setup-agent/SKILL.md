@@ -53,6 +53,9 @@ drush en paragraphs_blokkli_agent
   $config['paragraphs_blokkli.settings']['auth_secret'] = getenv('NUXT_BLOKKLI_AUTH_SECRET') ?: '';
   ```
 
+  - Drupal may read another variable, e.g. from its own `.env` in another
+    container: the names may differ, the value must be Nuxt's
+    `NUXT_BLOKKLI_AUTH_SECRET`.
   - Never put it in exported config: `drush cex` should keep writing
     `auth_secret: ''`.
   - Don't use the settings form (`/admin/config/content/blokkli`) for it: the

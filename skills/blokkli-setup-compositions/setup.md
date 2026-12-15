@@ -6,14 +6,19 @@ come after: [placeable-types.md](placeable-types.md).
 
 ## 1. Drupal
 
-1. `drush en paragraphs_blokkli_composition`. It brings the paragraph type
-   `blokkli_composition` with `field_blokkli_composition_parts` (the placed
-   paragraphs) and `field_blokkli_composition_texts` (the words, by key).
+1. Update `paragraphs_blokkli` and run its updates (`drush updb`, then
+   `drush cex`), then `drush en paragraphs_blokkli_composition`. It brings the
+   paragraph type `blokkli_composition` with `field_blokkli_composition_parts`
+   (the placed paragraphs) and `field_blokkli_composition_texts` (the words, by
+   key).
 2. Allow `blokkli_composition` in the paragraphs fields where compositions may
    go.
 3. Restrict `field_blokkli_composition_parts` to the placeable paragraph types
-   ([placeable-types.md](placeable-types.md)), e.g. `image` and `link`.
-   Installed, it allows every type but compositions.
+   ([placeable-types.md](placeable-types.md)), e.g. `image` and `link`, before
+   step 5. Installed, it allows every type but compositions (`negate`), which
+   graphql_core_schema doesn't read: it types the field
+   `[ParagraphBlokkliComposition]`, and the fragments of placed paragraphs fail
+   validation.
 4. For markup texts (`v-html="texts.intro"`): choose a text format in the texts
    field's settings ("Text format of markup texts"), e.g. `basic_html`. The
    format must use "Limit allowed HTML tags and correct faulty HTML" and allow
@@ -25,13 +30,18 @@ come after: [placeable-types.md](placeable-types.md).
    `paragraphsBlokkliTexts`; their field needs no exposing.
 6. The permission "Write blökkli compositions" (`write blokkli compositions`)
    for the roles that may build compositions, next to "Use blökkli AI agent".
+   With `paragraphs_type_permissions`, `blokkli_composition` gets the
+   permissions the other types have: "view" for every role that sees pages
+   (anonymous too), "create", "update" and "delete" for the editing roles.
+   Without "view", visitors see no composition.
 7. `auth_secret` is set from the environment, as for the agent
    (blokkli-setup-agent). Without it Drupal makes no tokens, and the agent is
    hidden.
 8. With `content_translation`, the module's optional config makes the type
    translatable: the texts field per language, the parts field and the option
    (the structure) shared. Leave it that way.
-9. `drush cex`, then update the schema the Nuxt app reads.
+9. `drush cex`, `drush cr` (the GraphQL schema's cache doesn't notice a changed
+   field), then update the schema the Nuxt app reads.
 
 **Done when** the schema has `ParagraphBlokkliComposition` with
 `fieldBlokkliCompositionParts` and `paragraphsBlokkliTexts`, the mutations
@@ -65,10 +75,16 @@ tools need them.
 2. `npx blokkli composition keys` prints a key pair as two `.env` lines:
    `NUXT_BLOKKLI_COMPOSITION_PRIVATE_KEY` and
    `NUXT_PUBLIC_BLOKKLI_COMPOSITION_PUBLIC_KEYS`. One pair per environment
-   (section 4), never in the repository.
-3. `NUXT_BLOKKLI_AUTH_SECRET` is the agent's, the same value as Drupal's
-   `auth_secret`. `keys` doesn't make it.
-4. The Content-Security-Policy, if the project sends one:
+   (section 4), never in the repository. They fill
+   `runtimeConfig.blokkli.composition.privateKey` and
+   `runtimeConfig.public.blokkli.composition.publicKeys` (Nuxt's `NUXT_` and
+   `NUXT_PUBLIC_` rule): `nuxt.config.ts` needs nothing.
+3. `NUXT_BLOKKLI_AUTH_SECRET` (`runtimeConfig.blokkli.authSecret`) is the
+   agent's, the same value as Drupal's `auth_secret`. Drupal may read a variable
+   of another name; the values must match. `keys` doesn't make it.
+4. The Content-Security-Policy, if the project sends one with any of
+   `default-src`, `style-src`, `style-src-elem` or `style-src-attr` (without
+   them, nothing to change):
    - `'style-src-attr': ["'unsafe-inline'"]`, a directive of its own;
    - `style-src` allows the renderer's `<style>` elements: with nuxt-security's
      nonce (`'nonce-{{nonce}}'`) nothing more is needed; without a nonce,

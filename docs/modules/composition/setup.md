@@ -64,6 +64,10 @@ NUXT_PUBLIC_BLOKKLI_COMPOSITION_PUBLIC_KEYS=[{"kid":"8fc090f6e5b3e88f","spki":"M
   from staging signs nothing that production renders.
 - **The private key stays on the server.** Nuxt reads it into the private
   runtime config; only the compile route uses it. Never commit it.
+- **Nothing goes in `nuxt.config.ts`.** By Nuxt's `NUXT_` and `NUXT_PUBLIC_`
+  rule, the lines fill `runtimeConfig.blokkli.composition.privateKey` and
+  `runtimeConfig.public.blokkli.composition.publicKeys`, which the module
+  declares.
 - **The public keys are a JSON list.** A `.env` file takes the line as printed.
   In a shell, quote it with single quotes: unquoted, the shell removes the
   double quotes, and no signature verifies.
@@ -103,14 +107,17 @@ NUXT_BLOKKLI_AUTH_SECRET=…
 
 Any random string, for example from `openssl rand -hex 32`, the same as Drupal's
 `auth_secret` (see
-[the agent's setup](/modules/agent/quick-start#drupal-adapter)). If the agent
-works, it's set.
+[the agent's setup](/modules/agent/quick-start#drupal-adapter)). It fills
+`runtimeConfig.blokkli.authSecret`. Drupal may read it from a variable of
+another name: the values must match. If the agent works, it's set.
 
 ## 4. The Content-Security-Policy
 
 A composition renders style attributes (`style="--i: 3"`, a value per element)
-and `<style>` elements (its CSS, one per composition). Under a strict policy
-such as the one in [Security](/security#content-security-policy):
+and `<style>` elements (its CSS, one per composition). A policy with none of
+`default-src`, `style-src`, `style-src-elem` and `style-src-attr` restricts no
+styles: nothing to change. Under a strict policy such as the one in
+[Security](/security#content-security-policy):
 
 - **`style-src-attr 'unsafe-inline'`** allows the style attributes. It's a
   directive of its own: next to a nonce in `style-src`, browsers ignore
@@ -147,15 +154,19 @@ WebCrypto, so no signature can be verified).
 ## 5. Drupal
 
 1. **Enable** `paragraphs_blokkli_composition`
-   ([Drupal Submodules](/modules/drupal/configuration#paragraphs-blokkli-composition)).
-   It adds the paragraph type `blokkli_composition` and its fields:
+   ([Drupal Submodules](/modules/drupal/configuration#paragraphs-blokkli-composition)),
+   after updating `paragraphs_blokkli` and running its updates (`drush updb`,
+   then `drush cex`). It adds the paragraph type `blokkli_composition` and its
+   fields:
    - `field_blokkli_composition_parts`: the paragraphs a composition places;
    - `field_blokkli_composition_texts`: its words, by key and language.
 2. **Allow the type** `blokkli_composition` in the paragraphs fields where
    compositions may go.
 3. **Restrict the parts field** to the types your frontend renders inside a
-   composition (see [step 7](#_7-blocks-a-composition-places)). It allows every
-   type but compositions.
+   composition (see [step 7](#_7-blocks-a-composition-places)), before exposing
+   it. Installed, it allows every type but compositions (`negate`), which
+   graphql_core_schema doesn't read: it types the field as compositions, and the
+   fragment of a placed block fails validation.
 4. **Markup texts** (`v-html="texts.intro"`) need a text format, chosen in the
    texts field's settings ("Text format of markup texts"), for example
    `basic_html`. The format must use the filter "Limit allowed HTML tags and
@@ -164,7 +175,8 @@ WebCrypto, so no signature can be verified).
    have plain texts only.
 5. **The GraphQL server:** enable the extension "Paragraphs Blokkli
    Composition", the paragraph type `blokkli_composition` and the field
-   `field_blokkli_composition_parts`. Then update the schema your app reads.
+   `field_blokkli_composition_parts`. Then `drush cr` (the schema's cache
+   doesn't notice a changed field) and update the schema your app reads.
    blökkli's Drupal module finds the composition mutations and the
    `compositionSource` query in the schema and registers the adapter methods
    that the agent's tools need.
@@ -172,6 +184,10 @@ WebCrypto, so no signature can be verified).
    (`write blokkli compositions`), for the roles that may build compositions.
    They need "Use blökkli AI agent" too. Drupal gives a token for compositions
    only to them.
+7. **With `paragraphs_type_permissions`,** grant `blokkli_composition` the
+   permissions your other types have: "View" to every role that sees pages
+   (anonymous too), "Create", "Update" and "Delete" to the editing roles.
+   Without "View", visitors see no composition.
 
 With `content_translation`, the module's optional config makes the type
 translatable: the texts are per language, the structure and the placed

@@ -105,6 +105,9 @@ enabled:
    $config['paragraphs_blokkli.settings']['auth_secret'] = getenv('NUXT_BLOKKLI_AUTH_SECRET') ?: '';
    ```
 
+   Drupal may read another variable, for example from its own `.env`: the names
+   may differ, the values must match.
+
    Without a secret, Drupal makes no tokens and the editor hides the agent. A
    site can turn the agent off on some of its instances this way (and
    compositions with it, which take tokens too).
