@@ -68,8 +68,13 @@ Every task ends with a source that compiles against the running app. Write
 npx blokkli composition compile --url <the app's URL> --strict check.composition
 ```
 
+- Run it where the app's `.env` is (or pass that directory as `--cwd`); `--url`
+  is how that machine reaches the running app. In DDEV, both are in the web
+  container:
+  `ddev exec -d <the app's directory> npx blokkli composition compile --url http://localhost:<Nuxt's port> …`.
 - It reads `NUXT_BLOKKLI_AUTH_SECRET` from the environment or the project's
-  `.env`.
+  `.env`, and makes its own token from it: it passes even when Drupal's
+  `auth_secret` differs.
 - It prints a JSON object with an entry per file, named after it: `check.value`
   is the signed value, a JSON string with `compiled`, `signature` and `kid`.
 - A refused source prints its errors with their line, and exits 1. `--strict`
@@ -79,7 +84,8 @@ npx blokkli composition compile --url <the app's URL> --strict check.composition
   [troubleshooting.md](troubleshooting.md).
 
 Then, as a user with "Write blökkli compositions", ask the agent in the editor
-for what the task changed.
+for what the task changed. That proves Drupal's secret matches Nuxt's: without a
+match, the editor's compile gets a 401.
 
 ## Stored compositions follow the code
 

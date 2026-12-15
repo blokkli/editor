@@ -35,9 +35,14 @@ with its own private key, so the values verify in that app's environment.
 | `--strict` | Fail on warnings too                                    | `false`                 |
 | `--cwd`    | The project's directory, whose `.env` is read           | `.`                     |
 
+- **Where to run it:** where the app's `.env` is (or name that directory with
+  `--cwd`); `--url` is how that machine reaches the running app. In DDEV, both
+  are in the web container:
+  `ddev exec -d <the app's directory> npx blokkli composition compile --url http://localhost:<Nuxt's port> …`.
 - **The token:** the command makes the route's token itself, from
   `NUXT_BLOKKLI_AUTH_SECRET`: in the environment or in the project's `.env`. It
-  must be the app's secret.
+  must be the app's secret. So it passes even when Drupal's `auth_secret`
+  differs: only the editor shows that (its compile gets a 401).
 - **The output** is a JSON object with an entry per file, named after it
   (`hero.composition` → `hero`): the signed `value` (the block option's value),
   the `source`, the placed blocks, the texts and the warnings.

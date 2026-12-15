@@ -93,7 +93,8 @@ tools need them.
      `'/api/blokkli/composition/**': { security: { xssValidator: false } }`.
 
 **Done when** the CLI signs a source against the running app (SKILL.md, "The
-check").
+check"). It makes its own token, so whether Drupal's `auth_secret` matches only
+shows in section 5.
 
 ## 3. The composition paragraph's component
 
@@ -209,6 +210,8 @@ As a user with "Write blökkli compositions":
 1. No banner at the start: a banner means an http origin or a policy that blocks
    style attributes ([troubleshooting.md](troubleshooting.md)).
 2. Ask the agent for a section with tabs. It appears; its texts edit inline.
+   This proves Drupal's `auth_secret` matches Nuxt's secret: otherwise the
+   compile gets a 401.
 3. Publish, then load the page logged out: the composition shows, the browser's
    console has no Content-Security-Policy violation, and where Nuxt renders the
    page on the server, its HTML has an element with `data-bkc`.
