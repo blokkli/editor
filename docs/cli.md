@@ -46,4 +46,8 @@ with its own private key, so the values verify in that app's environment.
   with `--strict` has warnings, the command writes nothing and exits with 1.
 - **The app's answers** are explained in the message: 401 (the secret isn't the
   app's), 404 (no composition module, or the wrong URL), 400 (nuxt-security's
-  XSS validator), 503 (no private key).
+  XSS validator), 503 (no private key, or Nuxt's dev server still starting). Any
+  other failure comes with the app's own message: in dev an error's cause, in
+  production its server log has it.
+- **The secret** is read from the `.env` in the current directory, or in
+  `--cwd`. Without it, the message names the directory it looked in.

@@ -1036,7 +1036,19 @@ describe('drift: stored as written, left out by the renderer', () => {
     const { warnings } = drift(
       '<ParagraphImage key="a" media="1" :image-style="{ width: { base: \'100%\', xl: \'50%\' } }" />',
     )
-    expect(warnings.join('\n')).toContain('no breakpoint "xl" (any more)')
+    expect(warnings.join('\n')).toContain(
+      'the site has no breakpoint "xl" (any more), so the page leaves it out. Breakpoints: base, sm, md, lg.',
+    )
+  })
+
+  it('says so when the site has no breakpoints', () => {
+    const result = compileComposition(
+      '<ParagraphImage key="a" media="1" :image-style="{ width: { base: \'100%\', md: \'50%\' } }" />',
+      { ...context, breakpoints: [] },
+    )
+    expect(result.warnings.map((w) => w.message).join('\n')).toContain(
+      'the site has no breakpoints, so the page leaves it out: only base applies.',
+    )
   })
 
   it('keeps an icon the site has no more, which shows nothing', () => {

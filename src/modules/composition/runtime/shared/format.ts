@@ -255,6 +255,13 @@ export function formatVersionOf(tree: CompositionNode[]): number {
 export const COMPOSITION_COMPILE_ROUTE = '/api/blokkli/composition/compile'
 
 /**
+ * The compile route's message when it has no private key (503). The CLI tells
+ * it by these words from other 503s, such as Nuxt's dev server starting.
+ */
+export const COMPOSITION_NO_KEY_MESSAGE =
+  'No key to sign compositions is configured.'
+
+/**
  * The compile route's answer: the signed value with the placed paragraphs'
  * values, or the errors with their lines.
  */

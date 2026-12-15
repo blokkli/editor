@@ -4,11 +4,14 @@
 // CLI only needs the app's auth secret, for a token.
 
 import { readFile, writeFile } from 'node:fs/promises'
-import { basename, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { defineCommand } from 'citty'
 import { joinURL } from 'ufo'
 import { createAuthToken } from '../../../runtime/server/helpers/authToken'
-import { COMPOSITION_COMPILE_ROUTE } from '../runtime/shared/format'
+import {
+  COMPOSITION_COMPILE_ROUTE,
+  COMPOSITION_NO_KEY_MESSAGE,
+} from '../runtime/shared/format'
 import type {
   CompositionChildValues,
   CompositionCompileResponse,
@@ -67,14 +70,18 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
-/** h3's error answer: `{ statusCode, statusMessage }`. */
-function statusMessage(body: unknown): string {
-  return body &&
-    typeof body === 'object' &&
-    'statusMessage' in body &&
-    typeof body.statusMessage === 'string'
-    ? body.statusMessage
-    : ''
+/**
+ * What the app says went wrong: h3's error answer has a `message` (in dev an
+ * unhandled error's cause, in production "Server Error") and a
+ * `statusMessage`; Nuxt's dev server's only a `message`.
+ */
+function errorMessage(body: unknown): string {
+  if (!body || typeof body !== 'object') return ''
+  for (const key of ['message', 'statusMessage']) {
+    const value: unknown = Reflect.get(body, key)
+    if (typeof value === 'string' && value.trim()) return value.trim()
+  }
+  return ''
 }
 
 function isCompileResponse(body: unknown): body is CompositionCompileResponse {
@@ -117,8 +124,8 @@ async function post(
   }
   const body = await readJson(response)
   if (response.ok && isCompileResponse(body)) return { response: body }
-  const message = statusMessage(body)
-  const status = `${response.status}${message ? ` ${message}` : ''}`
+  const message = errorMessage(body)
+  const status = `${response.status}${message ? `: ${message}` : ''}`
   switch (response.status) {
     case 401:
       return {
@@ -129,9 +136,18 @@ async function post(
         failure: `no compile route at ${endpoint} (404): is the composition module enabled there, and the URL right?`,
       }
     case 503:
-      return {
-        failure: `the app has no key to sign with (${status}): set NUXT_BLOKKLI_COMPOSITION_PRIVATE_KEY there.`,
+      if (message === COMPOSITION_NO_KEY_MESSAGE) {
+        return {
+          failure: `the app has no key to sign with (${status}): set NUXT_BLOKKLI_COMPOSITION_PRIVATE_KEY there.`,
+        }
       }
+      // Nuxt's dev server while it starts.
+      if (response.headers.has('retry-after')) {
+        return {
+          failure: `the app isn't ready yet (${status}): try again once it is.`,
+        }
+      }
+      break
     case 400:
       return {
         failure: `the app refused the request (${status}). With nuxt-security, its XSS validator refuses the compile route unless the route is exempt.`,
@@ -140,6 +156,11 @@ async function post(
       return {
         failure: `the source is over the app's request size limit (${status}).`,
       }
+  }
+  if (response.status >= 500) {
+    return {
+      failure: `the app failed (${status}). Its server log has the details.`,
+    }
   }
   const location = response.headers.get('location')
   return {
@@ -217,6 +238,25 @@ export async function compileFiles(options: {
   return { results, messages, ok }
 }
 
+/**
+ * The app's auth secret, from the environment or the project's `.env`; when
+ * it's missing, where it was looked for.
+ */
+export function authSecret(
+  cwd: string,
+): { secret: string } | { error: string } {
+  const name = 'NUXT_BLOKKLI_AUTH_SECRET'
+  const dir = resolve(cwd)
+  const found = loadEnv(dir)
+  const secret = process.env[name]
+  if (secret) return { secret }
+  return {
+    error: found
+      ? `${name} isn't set, neither in the environment nor in ${join(dir, '.env')}.`
+      : `${name} isn't set, and ${dir} has no .env: run the command in the app's directory, or name it with --cwd.`,
+  }
+}
+
 export default defineCommand({
   meta: {
     name: 'compile',
@@ -246,15 +286,13 @@ export default defineCommand({
     },
   },
   async run({ args }) {
-    loadEnv(args.cwd)
-    const secret = process.env.NUXT_BLOKKLI_AUTH_SECRET
-    if (!secret) {
-      console.error(
-        "NUXT_BLOKKLI_AUTH_SECRET isn't set: the app's auth secret, from its .env.",
-      )
+    const auth = authSecret(args.cwd)
+    if ('error' in auth) {
+      console.error(auth.error)
       process.exitCode = 1
       return
     }
+    const secret = auth.secret
     const files: { path: string; source: string }[] = []
     for (const path of args._) {
       try {

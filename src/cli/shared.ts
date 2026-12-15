@@ -15,9 +15,10 @@ export const cwdArg = {
 
 /**
  * The project's `.env`, as Nuxt reads it: a variable already set wins. Unlike
- * Nuxt's loader, `${VAR}` isn't expanded. Nothing without the file.
+ * Nuxt's loader, `${VAR}` isn't expanded. Nothing without the file. Returns
+ * whether there was one.
  */
-export function loadEnv(cwd: string): void {
+export function loadEnv(cwd: string): boolean {
   const path = resolve(cwd, '.env')
   // Bun before 1.4 doesn't have it.
   const loadEnvFile = (process as { loadEnvFile?: (path: string) => void })
@@ -28,8 +29,10 @@ export function loadEnv(cwd: string): void {
     } else {
       readEnvFile(path)
     }
+    return true
   } catch (e) {
     if (errorCode(e) !== 'ENOENT') throw e
+    return false
   }
 }
 

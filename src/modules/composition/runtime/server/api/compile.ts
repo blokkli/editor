@@ -8,6 +8,7 @@ import { compileComposition } from '../compiler'
 import { getSiteClasses } from '../../helpers'
 import { signComposition } from '../compiler/sign'
 import type { CompilerContext } from '../compiler/types'
+import { COMPOSITION_NO_KEY_MESSAGE } from '../../shared/format'
 import type { CompositionCompileResponse } from '../../shared/format'
 import { encodeComposition } from '../../shared/compact'
 
@@ -56,7 +57,7 @@ export default defineEventHandler(
     if (!privateKey) {
       throw createError({
         statusCode: 503,
-        statusMessage: 'No key to sign compositions is configured.',
+        statusMessage: COMPOSITION_NO_KEY_MESSAGE,
       })
     }
 

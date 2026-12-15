@@ -958,9 +958,12 @@ export function buildTree(
               breakpoint !== 'base' &&
               !context.breakpoints.includes(breakpoint)
             ) {
-              // Stored as written: the renderer leaves the width out.
+              // Stored as written: the renderer leaves the width out, and
+              // uses it again once the site has the breakpoint.
               messages.warn(
-                `${where} width.${breakpoint}: the site has no breakpoint "${breakpoint}" (any more), so it's left out. Breakpoints: base, ${context.breakpoints.join(', ')}.`,
+                context.breakpoints.length
+                  ? `${where} width.${breakpoint}: the site has no breakpoint "${breakpoint}" (any more), so the page leaves it out. Breakpoints: base, ${context.breakpoints.join(', ')}.`
+                  : `${where} width.${breakpoint}: the site has no breakpoints, so the page leaves it out: only base applies.`,
                 attr.at,
               )
             }

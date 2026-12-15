@@ -1,10 +1,22 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from 'vitest'
+import { mkdtempSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { Server, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { validateAuthToken } from '../../../runtime/server/helpers/authToken'
 import { errorCode } from '../../../cli/shared'
-import { compileFiles } from './compile'
+import { COMPOSITION_NO_KEY_MESSAGE } from '../runtime/shared/format'
+import { authSecret, compileFiles } from './compile'
 
 // A stand-in for the app's compile route, which answers as h3 does.
 
@@ -24,8 +36,13 @@ function json(res: ServerResponse, status: number, body: unknown) {
   res.end(JSON.stringify(body))
 }
 
-function h3Error(res: ServerResponse, status: number, statusMessage: string) {
-  json(res, status, { statusCode: status, statusMessage })
+function h3Error(
+  res: ServerResponse,
+  status: number,
+  statusMessage: string,
+  message = statusMessage,
+) {
+  json(res, status, { statusCode: status, statusMessage, message })
 }
 
 beforeAll(async () => {
@@ -179,7 +196,7 @@ describe('compileFiles', () => {
     [413, 'Payload Too Large', "over the app's request size limit"],
     [
       503,
-      'No key to sign compositions is configured.',
+      COMPOSITION_NO_KEY_MESSAGE,
       'set NUXT_BLOKKLI_COMPOSITION_PRIVATE_KEY there',
     ],
   ])('explains a %i, and stops there', async (status, message, text) => {
@@ -218,6 +235,55 @@ describe('compileFiles', () => {
       files: files(['a.composition', '<p />']),
     })
     expect(redirect.messages[0]).toContain('302, a redirect to /login')
+  })
+
+  it("shows what failed: the cause in dev, the log's place in production", async () => {
+    handler = (_, res) =>
+      h3Error(res, 500, 'Server Error', "Cannot find package 'turndown'")
+    const dev = await compileFiles({
+      url,
+      secret: SECRET,
+      files: files(['a.composition', '<p />']),
+    })
+    expect(dev.messages[0]).toContain(
+      "the app failed (500: Cannot find package 'turndown'). Its server log has the details.",
+    )
+
+    handler = (_, res) => h3Error(res, 500, 'Server Error')
+    const production = await compileFiles({
+      url,
+      secret: SECRET,
+      files: files(['a.composition', '<p />']),
+    })
+    expect(production.messages[0]).toContain(
+      'the app failed (500: Server Error). Its server log has the details.',
+    )
+  })
+
+  it('tells an app that is still starting from one without a key', async () => {
+    // Nuxt's dev server, while it starts.
+    handler = (_, res) => {
+      res.writeHead(503, {
+        'content-type': 'application/json',
+        'retry-after': '1',
+      })
+      res.end(
+        JSON.stringify({
+          error: true,
+          status: 503,
+          message: 'Starting Nuxt...',
+          hint: 'Please retry once the dev server is ready.',
+        }),
+      )
+    }
+    const result = await compileFiles({
+      url,
+      secret: SECRET,
+      files: files(['a.composition', '<p />']),
+    })
+    expect(result.messages).toEqual([
+      "a.composition: error: the app isn't ready yet (503: Starting Nuxt...): try again once it is.",
+    ])
   })
 
   it('says nothing answers on a closed port', async () => {
@@ -266,5 +332,46 @@ describe('errorCode', () => {
       ),
     ).toBe('ECONNREFUSED')
     expect(errorCode(new TypeError('fetch failed'))).toBeUndefined()
+  })
+})
+
+describe('authSecret', () => {
+  const NAME = 'NUXT_BLOKKLI_AUTH_SECRET'
+  const outside = process.env[NAME]
+
+  beforeEach(() => {
+    Reflect.deleteProperty(process.env, NAME)
+  })
+
+  afterEach(() => {
+    Reflect.deleteProperty(process.env, NAME)
+    Reflect.deleteProperty(process.env, 'BK_OTHER')
+    if (outside !== undefined) process.env[NAME] = outside
+  })
+
+  function project(env?: string): string {
+    const dir = mkdtempSync(join(tmpdir(), 'blokkli-secret-'))
+    if (env !== undefined) writeFileSync(join(dir, '.env'), env)
+    return dir
+  }
+
+  it('reads it from the .env', () => {
+    expect(authSecret(project(`${NAME}=from-file\n`))).toEqual({
+      secret: 'from-file',
+    })
+  })
+
+  it('names the directory without a .env, and --cwd', () => {
+    const dir = project()
+    expect(authSecret(dir)).toEqual({
+      error: `${NAME} isn't set, and ${dir} has no .env: run the command in the app's directory, or name it with --cwd.`,
+    })
+  })
+
+  it('names the .env without the secret', () => {
+    const dir = project('BK_OTHER=1\n')
+    expect(authSecret(dir)).toEqual({
+      error: `${NAME} isn't set, neither in the environment nor in ${join(dir, '.env')}.`,
+    })
   })
 })
