@@ -14,7 +14,14 @@ and starts in the middle; `value` is the start. A before and after is
   selected moves the slider to its `--v`: without one, it stays out of sight.
 
   ```vue
-  <Range class="eras" label="Jahr" min="1850" max="2025" step="25" value="1850">
+  <Range
+    class="eras"
+    :label="texts.year"
+    min="1850"
+    max="2025"
+    step="25"
+    value="1850"
+  >
     <div class="pics">
       <div class="pic" style="--v: 0"><ParagraphImage key="year-1850" /></div>
       <div class="pic" style="--v: 0.5714"><ParagraphImage key="year-1950" /></div>

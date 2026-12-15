@@ -262,15 +262,26 @@ export function buildTree(
     return others
   }
 
-  /** Texts of the paragraph directly in a slot or at the top level: refused. */
+  /**
+   * Texts of the paragraph directly in a slot or at the top level: refused.
+   * The message suggests an element the place takes (`<span>` where only
+   * phrasing content goes), and the text prop a slot replaces.
+   */
   function refuseDirect(
     nodes: CompositionNode[],
     where: string,
+    fix: { wrapper: 'p' | 'span'; prop?: { name: string; on: string } } = {
+      wrapper: 'p',
+    },
   ): CompositionNode[] {
     return nodes.filter((node) => {
       if (node.kind !== 'reference') return true
+      const reference = referenceExample(node)
+      const prop = fix.prop
+        ? ` For a text alone: :${fix.prop.name}="${TEXTS}.${node.key}" on ${fix.prop.on} instead of the slot.`
+        : ''
       messages.error(
-        `${referenceExample(node)} ${where}: a text goes inside an element of its own (<p>${referenceExample(node)}</p>), which editors then edit.`,
+        `${reference} ${where}: a text goes inside an element of its own (<${fix.wrapper}>${reference}</${fix.wrapper}>), which editors then edit.${prop}`,
         referencePositions.get(node),
       )
       return false
@@ -1301,6 +1312,15 @@ export function buildTree(
         slotName === 'default'
           ? `directly between the tags of ${label}`
           : `directly in <template #${slotName}> of ${label}`,
+        {
+          wrapper:
+            mode === 'trigger' || PHRASING_ELEMENTS.has(definition.root)
+              ? 'span'
+              : 'p',
+          prop: slots[slotName]!.replaces
+            ? { name: slots[slotName]!.replaces!, on: label }
+            : undefined,
+        },
       )
       // Between a mechanic's items (the <Tab>s of <Tabs>), only the items:
       // whitespace there is nothing. In a named slot (an icon beside a text)

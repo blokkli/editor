@@ -8,8 +8,9 @@ stand inside a `<p>` or a heading. Inside it, one `<span>` per unit
 
 ```vue
 <p class="soon">
-  Noch <Countdown class="left" to="2027-06-11T10:00" smallest="days" /> bis
-  zum Seefest
+  <span>{{ texts.soon }}</span>
+  <Countdown class="left" to="2027-06-11T10:00" smallest="days" />
+  <span>{{ texts.festival }}</span>
 </p>
 ```
 
@@ -25,9 +26,10 @@ stand inside a `<p>` or a heading. Inside it, one `<span>` per unit
   `data-state="zero"`: `[data-state='zero'] { display: none; }` drops "0 Tage".
   The last unit is never marked.
 - **When the time is up,** the root has `data-state="ended"` (before that,
-  `running`), and `<template #ended>` shows instead of the units: text only
-  ("Das Fest läuft!"), never a paragraph, as it isn't shown while editing before
-  the moment. Without it, the units stay at 0.
+  `running`), and `<template #ended>` shows instead of the units: a text in an
+  element of its own (`<span>{{ texts.ended }}</span>`), never a placed
+  paragraph, as it isn't shown while editing before the moment. Without it, the
+  units stay at 0.
 - **In a trigger,** take `smallest="minutes"` or larger: the trigger's name
   changes with every tick.
 - **It renders in the browser only:** until then its space is held, empty. The

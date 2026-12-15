@@ -12,18 +12,20 @@ first.
 - **Tabs on narrow widths, everything side by side on wide ones:** one `<Tabs>`,
   and a container query that shows every panel and hides the list. Never write a
   panel's content twice. The one exception is a tab's head: if the columns need
-  heads, write it again at the top of its panel, as a heading, shown only above
-  the switch. A trigger is a tab, not a heading, so don't keep the list visible
-  as the columns' heads.
+  heads, write it again at the top of its panel, as a heading with a text of its
+  own, shown only above the switch. A trigger is a tab, not a heading, so don't
+  keep the list visible as the columns' heads.
 
   ```vue
   <Tabs default="mon" class="days">
-    <Tab value="mon" class="day">
-      <template #trigger>Monday</template>
-      <h3 class="day-head">Monday</h3>
-      …
+    <Tab value="mon" :label="texts.mon" class="day">
+      <h3 class="day-head">{{ texts.mon_head }}</h3>
+      <p>{{ texts.mon_hours }}</p>
     </Tab>
-    …
+    <Tab value="tue" :label="texts.tue" class="day">
+      <h3 class="day-head">{{ texts.tue_head }}</h3>
+      <p>{{ texts.tue_hours }}</p>
+    </Tab>
   </Tabs>
   ```
 

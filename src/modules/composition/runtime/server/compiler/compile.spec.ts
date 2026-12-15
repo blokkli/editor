@@ -574,6 +574,31 @@ describe('texts of the paragraph', () => {
     expect(errors.map((e) => e.message).join('\n')).toContain(message)
     expect(errors.find((e) => e.message.includes(message))?.line).toBe(line)
   })
+
+  // The element it suggests must be one the place takes: a trigger and an
+  // inline component take no <p>.
+  it.each([
+    ['{{ texts.title }}', '(<p>{{ texts.title }}</p>)'],
+    [
+      '<Dialog label="x">{{ texts.body }}</Dialog>',
+      '(<p>{{ texts.body }}</p>)',
+    ],
+    [
+      '<Dialog><template #trigger>{{ texts.open }}</template><p>x</p></Dialog>',
+      '(<span>{{ texts.open }}</span>)',
+    ],
+    [
+      '<Dialog><template #trigger>{{ texts.open }}</template><p>x</p></Dialog>',
+      ':label="texts.open" on <Dialog> instead of the slot',
+    ],
+    [
+      '<p><Countdown to="2027-06-11"><template #ended>{{ texts.ended }}</template></Countdown></p>',
+      '(<span>{{ texts.ended }}</span>)',
+    ],
+  ])('suggests for %s: %s', (source, suggestion) => {
+    const errors = errorsOf(source)
+    expect(errors.map((e) => e.message).join('\n')).toContain(suggestion)
+  })
 })
 
 describe('markup texts of the paragraph', () => {

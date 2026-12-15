@@ -355,6 +355,8 @@ describe('writeGuide', () => {
     expect(guide).toContain('`<ParagraphImage key media :image-style />`')
     expect(guide).toContain('`<ParagraphLink key link>label</ParagraphLink>`')
     expect(guide).toContain('A card that is one link')
+    // A link's label is its own field, even where compositions have texts.
+    expect(guide).toContain('in plain words, not a `{{ texts.… }}`')
     expect(guide).toContain('`--text-{name}--line-height`')
     expect(guide).toContain(
       '| `h1` | 34px–56px | 1.08 | The page title size. |',
@@ -492,6 +494,8 @@ describe('writeGuide', () => {
     // Without a field of texts, texts are written into the markup.
     expect(guide).toContain('They are not\n  translated.')
     expect(guide).not.toContain('{{ texts.')
+    // The components' examples refer to texts: their words go there instead.
+    expect(guide).toContain('write the words in its place')
   })
 
   it("names the site's controls, and the slots that only show with unstyled", () => {

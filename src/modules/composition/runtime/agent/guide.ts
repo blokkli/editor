@@ -138,8 +138,13 @@ const LINK_TEXT = `  - \`ATTRIBUTE\` is a link URI: a page or another entity fro
     without an entity, or another site (\`https://…\`, \`mailto:\`, \`tel:\`).
   - It has no style of its own: STYLE.`
 
-const LABEL_TEXT = `  - The label goes between the tags, and editors can edit and translate it.
-    Write a document's type and size into it if the editor wants them shown
+/** Where compositions have texts, the label is still words in the markup. */
+const LABEL_NOT_A_TEXT = `  - The label goes between the tags in plain words, not a \`{{ texts.… }}\`:
+    it's the paragraph's own field, which editors edit and translators translate.`
+
+const LABEL_TEXT = `  - The label goes between the tags, and editors can edit and translate it.`
+
+const LABEL_MORE = `    Write a document's type and size into it if the editor wants them shown
     (\`Programm als PDF · 1.2 MB\`).
   - **A card that is one link:** the label is plain text, so the link can't wrap
     the card. Put it on the card's title and stretch it over the card:
@@ -253,7 +258,8 @@ function describeTexts(
 ): string {
   if (!textsField) {
     return `- **Texts** are plain text in the markup, in the page's language. They are not
-  translated.`
+  translated. Where a component's example refers to a text
+  (\`:label="texts.year"\`), write the words in its place (\`label="Jahr"\`).`
   }
   const plain = textsField.markup
     ? 'A plain text has no bold word or link inside it: running text with them is a markup text (below).'
@@ -309,6 +315,7 @@ function describeParagraphs(
   types: Record<string, ChildType>,
   tokens: CompositionTokens,
   hasSiteClasses: boolean,
+  hasTexts: boolean,
 ): string {
   const entries = Object.values(types)
   if (!entries.length) return ''
@@ -359,7 +366,9 @@ function describeParagraphs(
         )
       }
     }
-    if (child.textField) lines.push(LABEL_TEXT)
+    if (child.textField) {
+      lines.push(hasTexts ? LABEL_NOT_A_TEXT : LABEL_TEXT, LABEL_MORE)
+    }
   }
   return lines.join('\n')
 }
@@ -649,7 +658,12 @@ export function writeGuide(input: GuideInput): string {
     intro(input.components),
     input.site.trim(),
     describeElements(input.reservedIds, input.textsField, hasSiteClasses),
-    describeParagraphs(input.types, input.tokens, hasSiteClasses),
+    describeParagraphs(
+      input.types,
+      input.tokens,
+      hasSiteClasses,
+      !!input.textsField,
+    ),
     describeComponents(input.components, input.componentGuides),
     [
       CSS_RULES.replace(

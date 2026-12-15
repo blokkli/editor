@@ -9,11 +9,11 @@ and the handle (`data-part="handle"`, with `data-part="line"` and
 is where the handle starts.
 
 ```vue
-<Compare class="seefeld" label="Seefeld around 1900 and today">
+<Compare class="seefeld" :label="texts.compare">
   <template #before><ParagraphImage key="then" media="22" /></template>
   <template #after><ParagraphImage key="today" media="1" /></template>
-  <p class="tag tag-then">Around 1900</p>
-  <p class="tag tag-now">Today</p>
+  <p class="tag tag-then">{{ texts.then }}</p>
+  <p class="tag tag-now">{{ texts.now }}</p>
 </Compare>
 ```
 
