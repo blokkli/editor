@@ -220,3 +220,24 @@ As a user with "Write blökkli compositions":
 
 **Done when** all four hold. Next: [placeable-types.md](placeable-types.md) for
 images and links, [styling.md](styling.md) for the site's look.
+
+## Several sites
+
+One Nuxt app for several Drupal sites, each with a database of its own:
+
+- **Section 1 on each site:** the updates, the module, the config and the
+  permissions, on every site's database (`drush --uri=<site> …`). **Done when**
+  each site's schema passes section 1's check.
+- **One secret:** every site's `auth_secret` equals the app's
+  `NUXT_BLOKKLI_AUTH_SECRET`. On a site with another one, the editor's compile
+  gets a 401.
+- **One `tokens.ts`** for every site:
+  - a token's `property` must be a custom property every site's theme sets; its
+    value then differs per site. Where a theme inlines its value (`rounded-box`
+    compiled to `var(--theme-radius-box, 0)`, with no `--radius-box`), name the
+    site's property in `propertyValue`: `'var(--theme-radius-box, 0)'`;
+  - `cssValue` is one site's value: the compiler's warnings about raw values
+    compare with it only.
+  - `site.md` says what differs per site (corners rounded on some).
+- **Section 5 on each site,** and the loop's comparison (styling.md, "The
+  loop"): what differs per site (corners, a font scale) only shows there.

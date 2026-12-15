@@ -350,6 +350,25 @@ defineBlokkli({
 The agent learns the placeable types from these components: their tag, their
 text field and their template's elements and classes.
 
+## Several sites
+
+One Nuxt app for several Drupal sites, each with a database of its own:
+
+- **[Step 5](#_5-drupal) on each site:** the updates, the module, the config and
+  the permissions, on every site's database (`drush --uri=<site> …`).
+- **One secret:** every site's `auth_secret` equals the app's
+  `NUXT_BLOKKLI_AUTH_SECRET`. On a site with another one, the editor's compile
+  gets a 401.
+- **One [`tokens.ts`](./site#tokens-ts)** for every site:
+  - a token's `property` must be a custom property every site's theme sets; its
+    value then differs per site. Where a theme inlines its value (`rounded-box`
+    compiled to `var(--theme-radius-box, 0)`, with no `--radius-box`), name the
+    site's property in `propertyValue`: `'var(--theme-radius-box, 0)'`;
+  - `cssValue` is one site's value: the compiler's warnings about raw values
+    compare with it only.
+- **Look at each site:** compositions on every site's theme, not only the main
+  one. What differs per site (corners, a font scale) only shows there.
+
 ## Troubleshooting
 
 | What you see                                                  | Why                                                                                                  | What to do                                                                              |

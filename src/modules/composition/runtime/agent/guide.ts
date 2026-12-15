@@ -272,7 +272,9 @@ function describeTexts(
   - \`title\` and \`aria-label\` take one (\`:title="texts.hint"\`), and so do the
     components' text props (\`:label="texts.tab_news"\`).
   - A key starts with a lowercase letter, then letters, digits and \`_\`. Each
-    is referred to once.
+    is referred to once. Labels that repeat (a price per card: "Adults",
+    "Children") need a key each: a \`<table>\` with row and column heads
+    (\`<th scope="row">\`) names each once, and is the better markup for them.
   - Literal text in the markup is never translated: write it only for what
     isn't words (\`→\`).
   - To change only a wording, write it with update_text_fields

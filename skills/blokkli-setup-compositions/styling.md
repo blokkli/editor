@@ -187,10 +187,14 @@ About a page of text.
 
 ## 6. The loop
 
-1. **Test sources:** three to five sections typical for the site (a hero with an
-   image and a button, cards, tabs), as `.composition` files outside the app's
-   folders, e.g. `compositions/`. Write them as the agent should: tokens and
-   site classes only.
+1. **Test sources from the site's real pages:** three to five sections, found in
+   the content: titles that recur (opening hours, a project's current state),
+   and pages where the paragraph types fit badly (a table used as a timeline,
+   opening hours in three tables). With their real texts, images and links:
+   generic sections (a hero, cards, tabs) test little of what editors need. As
+   `.composition` files outside the app's folders, e.g. `compositions/`. Write
+   them as the agent should: tokens and site classes only, each text by key and
+   in one place.
 2. **Compile them** with `--strict` (SKILL.md, "The check"). A warning names the
    token a raw value matches, or the tokens that exist when a `var(--text-base)`
    names none. Fix `tokens.ts` where it lacks the token or has a wrong
@@ -201,8 +205,9 @@ About a page of text.
 4. Repeat 2 and 3.
 
 **Done when** the test sources compile with `--strict` without warnings, and a
-person has compared the agent's sections with the site's own in the browser.
-List what you compared.
+person has compared the agent's sections with the site's own in the browser, on
+every site of a multi-site project (setup.md, "Several sites"). List what you
+compared.
 
 ## When a change reaches stored compositions
 
