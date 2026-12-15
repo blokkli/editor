@@ -240,6 +240,7 @@ const { options } = defineBlokkli({
     texts: null,
   },
   editor: {
+    icon: 'bk_mdi_dashboard',
     previewWidth: 1200,
     addBehaviour: 'no-form',
     disableEdit: true,
@@ -286,10 +287,11 @@ fragment paragraphBlokkliComposition on ParagraphBlokkliComposition {
 ## 7. Blocks a composition places
 
 A composition places real paragraphs: an image with its media, a link with its
-target. The agent writes them as tags: `<ParagraphImage key="hero" media="42">`.
-The tag is `Paragraph` and the type's name in PascalCase (`call_to_action` →
-`<ParagraphCallToAction>`). A type is placeable when it's set up in three
-places:
+target. The agent writes them as tags: `<ParagraphImage key="hero" media="42">`,
+where the attribute is the field's name without `field_` (`field_image` →
+`image`). The tag is `Paragraph` and the type's name in PascalCase
+(`call_to_action` → `<ParagraphCallToAction>`). A type is placeable when it's
+set up in three places:
 
 | Where   | What                                                                                                       |
 | ------- | ---------------------------------------------------------------------------------------------------------- |
@@ -327,7 +329,12 @@ defineBlokkli({
   `#blokkli/composition/child` returns its `key`, and for an image its
   `placement`: the `sizes` attribute from the agent's image widths and the
   composition's `width` in `tokens.ts`, the largest width per window width, the
-  crop's `ratio`, and `priority` for an image above the fold.
+  crop's `ratio`, and `priority` for an image above the fold. It's `null` when
+  the agent wrote no `:image-style`: the image is then as wide as the
+  composition, so load your site's full-width image style.
+- **Its files:** a `srcset` of your image style's derivatives, from which the
+  browser picks with `sizes`; or, with an image service that scales to any
+  width, a URL per width in `placement.widths` and per density (1×, 2×).
 - **An image fills its root:** the agent's CSS sizes the root, and its guide
   promises that the image covers it, cropped around the media's focal point.
   - The `<img>` gets

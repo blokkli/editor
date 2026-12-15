@@ -60,10 +60,11 @@ defineBlokkli({
   dialog's), which render inside a `<button>`: intended, since a link inside a
   button is invalid HTML.
 - **Images:** `useCompositionChild()` from `#blokkli/composition/child` returns
-  a computed `{ key, placement }`. `placement` (null without an image style) has
-  `sizes` for the `<img>`, `widths` per window width, `maxWidth`, the crop's
-  `ratio`, and `priority` for an image above the fold. Pick the image style and
-  the `srcset` from it.
+  a computed `{ key, placement }`. `placement` has `sizes` for the `<img>`,
+  `widths` per window width, `maxWidth`, the crop's `ratio`, and `priority` for
+  an image above the fold. It's null when the agent wrote no `:image-style`: the
+  image is then as wide as the composition, so the component loads the site's
+  full-width image style (what a full-width image paragraph loads).
 
   The agent's guide promises the agent: its CSS sizes the root (a grid cell, a
   height, an `aspect-ratio`), the image covers it, cropped around the media's
@@ -84,7 +85,7 @@ defineBlokkli({
       <img
         :src
         :srcset
-        :sizes="placement?.sizes"
+        :sizes
         :width="dimensions?.width"
         :height="dimensions?.height"
         :alt="media?.image?.alt ?? ''"
@@ -119,11 +120,53 @@ defineBlokkli({
     const point = props.media?.image?.focalPoint
     return point ? { objectPosition: `${point.x}% ${point.y}%` } : undefined
   })
+
+  // src, srcset and sizes: below.
   </script>
   ```
 
   The sizes come from the agent's widths and the `width` in `tokens.ts`
   ([styling.md](styling.md)).
+
+  `src`, `srcset` and `sizes`, in one of two ways. **The site's image styles**
+  (fixed widths, Drupal's derivatives): every derivative with its width, and the
+  browser picks with `sizes`.
+
+  ```ts
+  // The derivatives the image's fragment has: { url, width }[].
+  const srcset = computed(() =>
+    derivatives.value.map((d) => `${d.url} ${d.width}w`).join(', '),
+  )
+  const src = computed(() => derivatives.value.at(-1)?.url)
+  // Without a placement: the full-width image style's sizes.
+  const sizes = computed(() => placement.value?.sizes ?? FULL_WIDTH_SIZES)
+  ```
+
+  **An image service** that scales to any width: a URL per width the image is
+  shown at and per density, cropped to `ratio` when there is one. With Rokka,
+  `imageUrl` is `buildRokkaUrl()` of `@rokka-io/nuxt`, with a stack that crops
+  when there's a height.
+
+  ```ts
+  // Without a placement: the full-width image style's widths and sizes.
+  const widths = computed(() => placement.value?.widths ?? FULL_WIDTH_WIDTHS)
+  const sizes = computed(() => placement.value?.sizes ?? FULL_WIDTH_SIZES)
+
+  function url(width: number, density: number) {
+    const ratio = placement.value?.ratio
+    const height = ratio ? Math.round(width / ratio) : undefined
+    return imageUrl(width * density, height && height * density)
+  }
+
+  const srcset = computed(() =>
+    [...new Set(widths.value.map((w) => w.width))]
+      .flatMap((width) => [1, 2].map((d) => `${url(width, d)} ${width * d}w`))
+      .join(', '),
+  )
+  const src = computed(() =>
+    url(Math.max(...widths.value.map((w) => w.width)), 1),
+  )
+  ```
 
 ## Removing a type later
 

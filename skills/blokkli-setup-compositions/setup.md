@@ -140,6 +140,7 @@ const { options } = defineBlokkli({
     texts: null,
   },
   editor: {
+    icon: 'bk_mdi_dashboard',
     previewWidth: 1200,
     addBehaviour: 'no-form',
     disableEdit: true,
