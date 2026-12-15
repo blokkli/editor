@@ -260,5 +260,9 @@ export default defineCompositionTokens({
       description:
         "For an element with an ink or red ground: inside it, the ink, muted and line colours turn light, the focus rings white, and the links of `link` and `rich-text` white. The element's own text colour is still yours (`color: var(--color-white)`).",
     },
+    'sr-only': {
+      description:
+        'Text only screen readers hear, hidden on the screen: the label of an icon-only control, an empty table head.',
+    },
   },
 })

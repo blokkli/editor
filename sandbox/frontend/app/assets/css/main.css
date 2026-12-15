@@ -1,8 +1,8 @@
 @import 'tailwindcss';
 
-/* A utility the compositions may use (blokkli/composition/tokens.ts, its
-   classes): generated also where no template of the site uses it. */
-@source inline('on-dark');
+/* The utilities the compositions may use (the classes in tokens.ts):
+   generated also where no template of the site uses them. */
+@source '../../../blokkli/composition/tokens.ts';
 
 /*
  * The design system of Blockingen / Bloquens, shown at /<lang>/design-system.

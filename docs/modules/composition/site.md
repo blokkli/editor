@@ -78,10 +78,15 @@ export default defineCompositionTokens({
 })
 ```
 
-- **Groups** become custom properties: `property` names them (`--color-ink`).
-  The agent's CSS uses those, not raw values. If your theme doesn't define a
-  group's properties, `propertyValue` gives their value, and every composition
-  defines them.
+- **Groups** become custom properties: `property` names them (`--color-ink`),
+  one pattern per group: tokens named another way (`--grid-gap` next to
+  `--spacing-*`) get a group of their own. The agent's CSS uses those, not raw
+  values. If your theme doesn't define a group's properties, `propertyValue`
+  gives their value, and every composition defines them.
+- **The properties must be in the compiled CSS,** not only in the theme's
+  source: check the CSS your site serves. Tailwind v4 emits a theme variable
+  only when something uses it (`@theme static` emits them all); a JS theme
+  through `@config` inlines its values, so it needs `propertyValue`.
 - **`kind`** (`color`, `space`, `text`, `font`) and a token's **`cssValue`** let
   the compiler warn when the agent writes a raw value that equals a token or
   comes close to one. A value that grows with the window is a range
@@ -108,6 +113,13 @@ export default defineCompositionTokens({
   apply. Put those rules in a cascade layer (`@layer components { … }`): a
   composition's own rules then win over them. Only names that markup takes
   (`card-title`, not `md:flex`), none starting with `bk-`.
+  - A Tailwind utility (`sr-only`, an `@utility`) is only generated when a
+    scanned file names it, and compositions are stored in Drupal: add
+    `@source '../../../blokkli/composition/tokens.ts';` (the path from your CSS
+    file).
+  - List your screen-reader-only class (`sr-only`, `visually-hidden`), for the
+    label of an icon-only control or an empty table head. Without it, the agent
+    writes that CSS into every composition.
 
 ## site.md
 

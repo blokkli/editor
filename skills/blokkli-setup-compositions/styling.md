@@ -98,11 +98,17 @@ export default defineCompositionTokens({
 
 - **`property` names the theme's own custom properties:** `{name}` is the
   token's key (`--color-{name}` for `ink` is `--color-ink`), so stored CSS
-  follows the theme. A group without `property` doesn't reach the agent.
+  follows the theme. A group without `property` doesn't reach the agent. One
+  pattern per group: tokens named another way (`--grid-gap` next to
+  `--spacing-*`) get a group of their own.
+- **The property must be in the compiled CSS,** not only in the theme's source:
+  check the CSS the site serves. Tailwind v4 emits a theme variable only when
+  something uses it; `@theme static { … }` emits them all.
 - **`propertyValue` only where the theme has no custom property** (Sass,
-  Tailwind v3): every composition then defines it when it renders, with the
-  token's `value` for `{token}`. A token's own `propertyValue` wins. Without a
-  `propertyValue`, `value` is unused.
+  Tailwind v3, a JS theme through `@config`, which inlines its values): every
+  composition then defines it when it renders, with the token's `value` for
+  `{token}`. A token's own `propertyValue` wins. Without a `propertyValue`,
+  `value` is unused.
 - **`kind` and `cssValue`** make the compiler warn about raw values: it names
   the token a raw colour, spacing, font size or font family equals or comes
   close to. `cssValue` is what the token resolves to on the site; one that grows
@@ -141,6 +147,15 @@ export default defineCompositionTokens({
   Tailwind's layers count). A composition's CSS is unlayered and wins over any
   layer. Unlayered site rules would win over the composition's instead, and over
   the rule that hides a tab's inactive panels.
+- **Tailwind utilities** (`sr-only`, an `@utility`) are only generated when a
+  scanned file names them, and compositions are stored in Drupal. Have Tailwind
+  scan `tokens.ts`, which names them all:
+  `@source '../../../blokkli/composition/tokens.ts';` (the path from the CSS
+  file). Rules written in CSS need nothing.
+- **A screen-reader-only class** (`sr-only`, `visually-hidden`) belongs in the
+  list: text only screen readers hear, such as the label of an icon-only control
+  or an empty table head. Without it, the agent writes that CSS into every
+  composition.
 
 ## 4. site.md
 
