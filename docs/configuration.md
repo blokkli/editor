@@ -333,6 +333,24 @@ library item).
 The block bundle name used to wrap fragment components. See
 [Fragments](/define-blokkli/fragments) for details.
 
+## addList.maxNestingDepth
+
+**Type:** `number`\
+**Default:** no limit
+
+How many levels below the page the add list looks for block bundles. 1 lists
+only the bundles that the page's fields allow, 2 also those that these blocks
+allow, and so on. The add list still only shows a bundle once a field that
+accepts it is on the page.
+
+```typescript
+blokkli: {
+  addList: {
+    maxNestingDepth: 3,
+  },
+}
+```
+
 ## schemaOptionsPath
 
 **Type:** `string`\

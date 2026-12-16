@@ -27,6 +27,9 @@ function mapVars(ctx: ModuleContext) {
       ctx.helper.options.fragmentBlockBundle ?? 'blokkli_fragment',
     ),
     colorPalette: JSON.stringify(buildColorPalette(ctx)),
+    addListMaxNestingDepth: JSON.stringify(
+      ctx.helper.options.addList?.maxNestingDepth ?? null,
+    ),
   }
 }
 
@@ -42,6 +45,8 @@ export const fromLibraryBlockBundle = ${vars.fromLibraryBlockBundle}
 export const fragmentBlockBundle = ${vars.fragmentBlockBundle}
 
 export const colorPalette = ${vars.colorPalette}
+
+export const addListMaxNestingDepth = ${vars.addListMaxNestingDepth}
 `
   },
   (ctx) => {
@@ -63,6 +68,12 @@ export declare const fragmentBlockBundle: ${vars.fragmentBlockBundle}
  * walks it as a fallback cascade when a requested id can't be resolved.
  */
 export declare const colorPalette: string[]
+
+/**
+ * How many levels below the page the add list looks for block bundles.
+ * null: no limit.
+ */
+export declare const addListMaxNestingDepth: number | null
 `
   },
 )
