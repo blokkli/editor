@@ -31,6 +31,11 @@ export type UpdateCompositionEvent = {
    * removed; one left out stays as it is.
    */
   texts: Record<string, string>
+  /**
+   * The composition paragraph's own options (its frame), as stored: each is
+   * set in the same mutation; the others stay as they are.
+   */
+  options?: Record<string, string>
 }
 
 /** A new composition, with its whole state, in one mutation. */

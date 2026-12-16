@@ -200,6 +200,11 @@ into the docs and `skills/blokkli-setup-compositions/` too.
 - `runtime/agent/tags.ts` writes the placed paragraphs' current values into the
   source the agent reads; `runtime/agent/children.ts` computes the children for
   the one mutation.
+- `create_composition` and `update_composition` take the paragraph's own
+  `options` (the frame, when `tokens.ts` has one per option value), checked
+  against its type (`runtime/agent/options.ts`) and sent in the same mutation;
+  `edit_composition` doesn't (a frame change alone is `set_paragraph_options`).
+  `get_composition` reports the frame's value.
 - Tests: `runtime/agent/agent.spec.ts`,
   `test/e2e-drupal/features/agent/tools/composition.test.ts` and
   `composition-texts.test.ts` (the `agent-e2e-testing` skill).
@@ -214,8 +219,8 @@ into the docs and `skills/blokkli-setup-compositions/` too.
   `composition` (`AuthTokenHooks`): the compile route signs only with such a
   token;
 - the mutations `add_composition` and `update_composition`: the output, the
-  source, the text keys and every placed paragraph in one mutation. Drupal never
-  parses the output;
+  source, the text keys, the composition's own options (its frame, `options`)
+  and every placed paragraph in one mutation. Drupal never parses the output;
 - the source in behavior settings, read by the editor through
   `compositionSource(uuid)` on the edit state.
 

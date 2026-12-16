@@ -37,6 +37,10 @@ export default defineConfig({
               import.meta.dirname,
               './src/runtime/constants',
             ),
+            '#blokkli/agent/app': path.resolve(
+              import.meta.dirname,
+              './src/modules/agent/runtime/app',
+            ),
             '#blokkli/runtime-helpers': path.resolve(
               import.meta.dirname,
               './src/runtime/helpers/runtimeHelpers',

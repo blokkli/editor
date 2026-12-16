@@ -2140,6 +2140,9 @@ export default defineBlokkliEditAdapter<ParagraphsBlokkliEditStateFragment>(
           values: mapBlockValues(child, config.droppableFieldConfig),
         })),
       )
+    // The composition's own options, as a JSON object; none leaves them.
+    const compositionOptions = (options: UpdateCompositionEvent['options']) =>
+      options && Object.keys(options).length ? JSON.stringify(options) : null
 
     if (hasMutation('pbUpdateComposition')) {
       adapter.updateComposition = (e: UpdateCompositionEvent) =>
@@ -2155,6 +2158,7 @@ export default defineBlokkliEditAdapter<ParagraphsBlokkliEditStateFragment>(
           children: compositionChildren(e.children),
           textKeys: JSON.stringify(e.textKeys),
           texts: JSON.stringify(e.texts),
+          options: compositionOptions(e.options),
         }).then(mapMutation)
     }
 
@@ -2177,6 +2181,7 @@ export default defineBlokkliEditAdapter<ParagraphsBlokkliEditStateFragment>(
           children: compositionChildren(e.children),
           textKeys: JSON.stringify(e.textKeys),
           texts: JSON.stringify(e.texts),
+          options: compositionOptions(e.options),
         }).then(mapMutation)
     }
 

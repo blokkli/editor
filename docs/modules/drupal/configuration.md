@@ -588,8 +588,9 @@ Stores [compositions](/modules/composition/) (see their
   (`write blokkli compositions`): only its holders get a token for the purpose
   `composition`, which the frontend's compile route signs with.
 - **The mutations** `add_composition` and `update_composition`: the signed
-  output, the source, the text keys and every placed paragraph in one mutation.
-  Drupal stores the output as an opaque string and never parses it.
+  output, the source, the text keys, the composition's own options (its frame)
+  and every placed paragraph in one mutation. Drupal stores the output as an
+  opaque string and never parses it.
 - **The GraphQL extension** "Paragraphs Blokkli Composition": the query
   `compositionSource(uuid)` on the edit state, which the editor reads the source
   with. Enable it, the paragraph type and the parts field in the GraphQL server.

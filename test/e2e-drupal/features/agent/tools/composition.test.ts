@@ -10,6 +10,7 @@ import {
   selectBlock,
 } from '../../../support/blocks'
 import { runAgentTool } from '../../../support/agent'
+import { nextMutation } from '../../../support/mutations'
 import {
   answerDropLanguages,
   dropLanguages,
@@ -114,6 +115,39 @@ describe('agent: compositions', async () => {
           .textContent(),
       )
       .toContain('Find a spot')
+  })
+
+  test('sets its frame in the same mutation, and refuses an option it lacks', async () => {
+    const added = nextMutation(page, 'pbAddComposition')
+    const result = await runAgentTool(page, 'create_composition', {
+      parent,
+      position: 'end',
+      options: { width: 'full' },
+      source: '<p class="note">Edge to edge</p>',
+    })
+    expect(result).toMatchObject({ success: true })
+    const variables = await added
+    expect(JSON.parse(variables.options ?? '{}')).toEqual({ width: 'full' })
+    expect(JSON.parse(variables.value)).toHaveProperty('signature')
+
+    await expect
+      .poll(async () => {
+        const read = await runAgentTool(page, 'get_composition', {
+          uuid: variables.uuid,
+        })
+        return (read as { frame?: Record<string, string> }).frame
+      })
+      .toEqual({ width: 'full' })
+
+    const refused = await runAgentTool(page, 'create_composition', {
+      parent,
+      position: 'end',
+      options: { width: 'huge' },
+      source: '<p>Too wide</p>',
+    })
+    expect((refused as unknown as { error: string }).error).toBe(
+      'Option "width" value must be one of: content, wide, full',
+    )
   })
 
   test('shows what sticks out of the composition, over what is around it', async () => {

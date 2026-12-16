@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
 import {
   mutationResultSchema,
+  optionValueSchema,
   parentSchema,
   positionSchema,
 } from '#blokkli/agent/app/tools/schemas'
@@ -11,6 +12,7 @@ import {
   findCompositionType,
 } from '../../../agent/composition'
 import { prepareWrite } from '../../../agent/write'
+import { resolveOwnOptions } from '../../../agent/options'
 
 export default defineBlokkliAgentTool({
   name: 'create_composition',
@@ -34,6 +36,12 @@ export default defineBlokkliAgentTool({
       .describe(
         'The text of each key the source refers to, in the page language: HTML for a markup text (v-html), plain text for the others',
       ),
+    options: z
+      .record(z.string(), optionValueSchema)
+      .optional()
+      .describe(
+        "The composition paragraph's own options, by key: its frame (get_composition_guide names the option and its values). Without, the defaults.",
+      ),
     parent: parentSchema.describe(
       'The parent entity to add the composition to',
     ),
@@ -50,6 +58,8 @@ export default defineBlokkliAgentTool({
     }
     const target = findCompositionType(ctx.app, field.allowedBundles)
     if ('error' in target) return target
+    const own = resolveOwnOptions(ctx.app, target, params.options)
+    if ('error' in own) return own
 
     const resolved = resolvePosition(
       ctx.app,
@@ -72,8 +82,8 @@ export default defineBlokkliAgentTool({
       type: 'add' as const,
       label: ctx.app.$t('aiAgentCreateCompositionDone', 'Added composition'),
       result: { warnings: write.warnings },
-      // One step: the composition with its output, its source, its texts and
-      // the paragraphs it places.
+      // One step: the composition with its options, its output, its source,
+      // its texts and the paragraphs it places.
       apply: (adapter) =>
         adapter.addComposition({
           host: {
@@ -91,6 +101,7 @@ export default defineBlokkliAgentTool({
           children: write.children,
           textKeys: write.textKeys,
           texts: write.texts,
+          options: own.options,
         }),
     }
   },

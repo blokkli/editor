@@ -7,6 +7,8 @@ import {
   readStored,
 } from '../../../agent/composition'
 import { readSource } from '../../../agent/source'
+import { readOwnOption } from '../../../agent/options'
+import { tokens } from '#blokkli-build/composition-definitions'
 import { readTexts } from '../../../agent/texts'
 import {
   verifyComposition,
@@ -49,6 +51,12 @@ export default defineBlokkliAgentTool({
       .describe(
         'The texts the source refers to, by key, in the page language: a markup text (v-html="texts.key") as stored HTML',
       ),
+    frame: z
+      .record(z.string(), z.string())
+      .optional()
+      .describe(
+        'The frame it is in: its option and the value, which create_composition and update_composition set in options',
+      ),
     notice: z
       .string()
       .optional()
@@ -72,11 +80,21 @@ export default defineBlokkliAgentTool({
         )
       : 'verified'
 
+    // The frame, when an option of the paragraph picks it.
+    const frameOption =
+      tokens.frame && 'option' in tokens.frame ? tokens.frame.option : null
+    const frameValue = frameOption
+      ? readOwnOption(ctx.app, target, params.uuid, frameOption)
+      : undefined
+
     return {
       label: ctx.app.$t('aiAgentGetCompositionDone', 'Read the composition'),
       result: {
         source: read.source,
         texts: readTexts(ctx.app, params.uuid, target.textsField),
+        ...(frameOption && frameValue
+          ? { frame: { [frameOption]: frameValue } }
+          : {}),
         ...(outcome !== 'verified' ? { notice: NOTICES[outcome] } : {}),
       },
       affectedUuids: [params.uuid],

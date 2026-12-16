@@ -1,11 +1,15 @@
 import { z } from 'zod'
 import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
-import { mutationResultSchema } from '#blokkli/agent/app/tools/schemas'
+import {
+  mutationResultSchema,
+  optionValueSchema,
+} from '#blokkli/agent/app/tools/schemas'
 import {
   canWriteCompositions,
   findComposition,
 } from '../../../agent/composition'
 import { prepareWrite } from '../../../agent/write'
+import { resolveOwnOptions } from '../../../agent/options'
 
 export default defineBlokkliAgentTool({
   name: 'update_composition',
@@ -30,12 +34,20 @@ export default defineBlokkliAgentTool({
       .describe(
         'Texts to write, by key, in the page language: every new key the source refers to, those to change, and those that change between plain and markup. HTML for a markup text (v-html). The others keep their text',
       ),
+    options: z
+      .record(z.string(), optionValueSchema)
+      .optional()
+      .describe(
+        "The composition paragraph's own options, by key: its frame (get_composition_guide names the option and its values). Those left out stay as they are.",
+      ),
   }),
   resultSchema: mutationResultSchema,
   requiredAdapterMethods: ['getAuthToken', 'updateComposition'],
   async execute(ctx, params) {
     const target = findComposition(ctx.app, params.uuid)
     if ('error' in target) return target
+    const own = resolveOwnOptions(ctx.app, target, params.options)
+    if ('error' in own) return own
 
     const write = await prepareWrite(
       ctx,
@@ -61,6 +73,7 @@ export default defineBlokkliAgentTool({
           children: write.children,
           textKeys: write.textKeys,
           texts: write.texts,
+          options: own.options,
         }),
     }
   },

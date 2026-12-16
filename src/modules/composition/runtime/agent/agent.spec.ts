@@ -13,6 +13,7 @@ import { buildChildren } from './children'
 import { checkNesting } from './nesting'
 import { writeGuide } from './guide'
 import { checkTexts } from './texts'
+import { checkOwnOptions } from './options'
 import type { ChildType } from './composition'
 import Tabs from '../blokkli/composition/components/Tabs/definition'
 import Tab from '../blokkli/composition/components/Tab/definition'
@@ -430,7 +431,7 @@ describe('writeGuide', () => {
       textsField: { name: 'field_texts', markup: true },
     })
     expect(guide).toContain(
-      "**Its frame** is the paragraph's option `width`, which editors may switch: design for each.",
+      "**Its frame** is the paragraph's option `width`: set it in `options` when you create or update the composition (a change of the frame alone: set_paragraph_options). Editors may switch it: design for each.",
     )
     expect(guide).toContain(
       '  - `content`: The text column. 288px on a 320px phone, 704px on a 768px tablet, 752px on a 1440px desktop; 960px at most. `xl` never applies in it.',
@@ -702,5 +703,52 @@ describe('checkTexts', () => {
       'the role of texts.intro changes from plain to markup: its text is deleted in German, French',
     ])
     expect(messages(checkTexts(keys, given, before, field, []))).toEqual([])
+  })
+})
+
+describe('checkOwnOptions', () => {
+  const available = [
+    {
+      property: 'document',
+      option: {
+        type: 'json',
+        label: 'Composition',
+        default: '{}',
+        dataType: 'composition',
+      },
+    },
+    {
+      property: 'width',
+      option: {
+        type: 'radios',
+        label: 'Width',
+        default: 'content',
+        options: { content: 'Content', wide: 'Wide', full: 'Full' },
+      },
+    },
+    {
+      property: 'dark',
+      option: { type: 'checkbox', label: 'Dark', default: false },
+    },
+  ] as Parameters<typeof checkOwnOptions>[0]
+
+  it('gives the values as the backend stores them', () => {
+    expect(
+      checkOwnOptions(available, 'document', { width: 'full', dark: true }),
+    ).toEqual({ options: { width: 'full', dark: '1' } })
+  })
+
+  it("refuses the composition's own option, an unknown one and a wrong value", () => {
+    expect(checkOwnOptions(available, 'document', { document: '{}' })).toEqual({
+      error:
+        'Option "document" is the composition itself: write it as the source.',
+    })
+    expect(checkOwnOptions(available, 'document', { size: 'large' })).toEqual({
+      error:
+        'Option "size" is not an option of the composition paragraph. Its options: width, dark.',
+    })
+    expect(checkOwnOptions(available, 'document', { width: 'huge' })).toEqual({
+      error: 'Option "width" value must be one of: content, wide, full',
+    })
   })
 })

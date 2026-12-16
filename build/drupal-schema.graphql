@@ -7584,6 +7584,9 @@ type ParagraphsEditMutationState {
 
     "The texts to write in the language, by key, as a JSON object."
     texts: String
+
+    "The composition's own options (its frame), by key, as a JSON object of strings. Without, they stay as they are."
+    options: String
   ): ParagraphsBlokkliMutationResult
 
   "Adds a composition with its output, its source, its texts and its children."
@@ -7629,6 +7632,9 @@ type ParagraphsEditMutationState {
 
     "The texts to write in the language, by key, as a JSON object."
     texts: String
+
+    "The composition's own options (its frame), by key, as a JSON object of strings. Without, they stay as they are."
+    options: String
   ): ParagraphsBlokkliMutationResult
 
   "Converts an existing paragraph to another type."

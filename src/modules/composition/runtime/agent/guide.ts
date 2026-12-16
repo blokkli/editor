@@ -541,7 +541,7 @@ function describeWidthAndBreakpoints(t: CompositionTokens): string {
     lines.push(`- **Its width:** ${width.text}${unreachable}`)
   } else if (t.frame && 'option' in t.frame) {
     lines.push(
-      `- **Its frame** is the paragraph's option ${code(t.frame.option)}, which editors may switch: design for each.`,
+      `- **Its frame** is the paragraph's option ${code(t.frame.option)}: set it in \`options\` when you create or update the composition (a change of the frame alone: set_paragraph_options). Editors may switch it: design for each.`,
     )
     for (const { value, width: frame } of frames) {
       const width = describeWidth(frame, t.breakpoints)
