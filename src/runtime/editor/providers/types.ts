@@ -4,7 +4,7 @@ import type { AdapterContext, BlokkliAdapter } from '../adapter'
 import type { SelectionProvider } from './selection'
 import { computed } from '#imports'
 import { onlyUnique } from '../../helpers'
-import { itemEntityType } from '#blokkli-build/config'
+import { itemEntityType, addListMaxNestingDepth } from '#blokkli-build/config'
 import type {
   DroppableFieldConfig,
   EditableFieldConfig,
@@ -381,17 +381,32 @@ export default async function (
     .flatMap((v) => v.allowedBundles)
     .filter(Boolean)
 
-  const bundlesAllowedOnBlocks =
-    bundlesAllowedOnPage
-      .flatMap((bundle) =>
-        fieldConfig.forEntityTypeAndBundle(itemEntityType, bundle),
-      )
-      .flatMap((v) => v.allowedBundles) || []
-
-  const allAllowedBundles = [
-    ...bundlesAllowedOnPage,
-    ...bundlesAllowedOnBlocks,
-  ].filter(onlyUnique)
+  // Collect the bundles level by level: those the page allows, then those
+  // the blocks of the previous level allow. A bundle is visited once, so a
+  // block that allows itself doesn't loop.
+  const allAllowedBundles = bundlesAllowedOnPage.filter(onlyUnique)
+  let currentLevel = [...allAllowedBundles]
+  let depth = 1
+  while (
+    currentLevel.length &&
+    (addListMaxNestingDepth === null || depth < addListMaxNestingDepth)
+  ) {
+    const nextLevel: string[] = []
+    for (const bundle of currentLevel) {
+      const nested = fieldConfig
+        .forEntityTypeAndBundle(itemEntityType, bundle)
+        .flatMap((v) => v.allowedBundles)
+        .filter(Boolean)
+      for (const nestedBundle of nested) {
+        if (!allAllowedBundles.includes(nestedBundle)) {
+          allAllowedBundles.push(nestedBundle)
+          nextLevel.push(nestedBundle)
+        }
+      }
+    }
+    currentLevel = nextLevel
+    depth++
+  }
 
   const generallyAvailableBundles = bundleDefinitions.filter((v) =>
     allAllowedBundles.includes(v.id),

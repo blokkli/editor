@@ -154,6 +154,20 @@ export type ModuleOptions = {
   fragmentBlockBundle?: string
 
   /**
+   * Options for the add list.
+   */
+  addList?: {
+    /**
+     * How many levels below the page the add list looks for block bundles.
+     *
+     * 1 lists only the bundles that the page's fields allow. 2 adds the
+     * bundles that those blocks allow, and so on. Without a value there is
+     * no limit.
+     */
+    maxNestingDepth?: number
+  }
+
+  /**
    * Provide overrides for the translations.
    */
   translations?: Record<string, Record<string, string>>
