@@ -280,6 +280,11 @@ fragment paragraphBlokkliComposition on ParagraphBlokkliComposition {
 - **Editors don't edit the source.** `disableEdit` and `addBehaviour: 'no-form'`
   keep the option form away; the agent builds and changes compositions. The
   option's editor shows the texts and the source, read-only.
+- **The frame:** the element around the renderer is the container that `frame`
+  in `tokens.ts` describes
+  ([The Site's Files](/modules/composition/site#tokens-ts)). When an option
+  picks it (a global `width`), render the container for its value and pass the
+  value: `:frame="options.width"`.
 - **`chunkName: 'composition'`** is optional: with `'composition'` in
   [`chunkNames`](/configuration#chunknames), the renderer and the signature
   check load only on pages that have a composition.
@@ -330,8 +335,8 @@ defineBlokkli({
   text, and the build warns.
 - **Where it's placed:** `useCompositionChild()` from
   `#blokkli/composition/child` returns its `key`, and for an image its
-  `placement`: the `sizes` attribute from the agent's image widths and the
-  composition's `width` in `tokens.ts`, the largest width per window width, the
+  `placement`: the `sizes` attribute from the agent's image widths and the frame
+  around the composition in `tokens.ts`, the largest width per window width, the
   crop's `ratio`, and `priority` for an image above the fold. It's `null` when
   the agent wrote no `:image-style`: the image is then as wide as the
   composition, so load your site's full-width image style.

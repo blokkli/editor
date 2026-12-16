@@ -7,10 +7,11 @@ import type {
   CompositionClass,
   CompositionComponent,
   CompositionComponentProp,
+  CompositionFrameWidth,
   CompositionTokens,
 } from '../types'
 import { getSiteClasses } from '../helpers'
-import { compositionWidthRange } from '../shared/placement'
+import { describeFrameWidth, frameValues } from '../shared/frame'
 import {
   ALLOWED_AT_RULES,
   ALLOWED_ELEMENTS,
@@ -530,16 +531,49 @@ function describeWidthAndBreakpoints(t: CompositionTokens): string {
       `- **Breakpoints are container queries** on the composition's own width (its wrapper is the container): ${breakpoints.map(([id, b]) => `${code(`@container (min-width: ${b.minWidth})`)} (${id})`).join(', ')}. Mobile first: the base styles are the narrowest. Check what fits at each one.`,
     )
   }
-  if (t.width) {
-    const range = compositionWidthRange(t.width, t.breakpoints)
-    const unreachable = range.unreachable.length
-      ? ` ${range.unreachable.map(code).join(', ')} never ${range.unreachable.length > 1 ? 'apply' : 'applies'}: the composition is never that wide.`
+  const frames = frameValues(t.frame)
+  const [only] = frames
+  if (only && only.value === null) {
+    const width = describeWidth(only.width, t.breakpoints)
+    const unreachable = width.unreachable.length
+      ? ` ${width.unreachable.map(code).join(', ')} never ${width.unreachable.length > 1 ? 'apply' : 'applies'}: the composition is never that wide.`
       : ''
+    lines.push(`- **Its width:** ${width.text}${unreachable}`)
+  } else if (t.frame && 'option' in t.frame) {
     lines.push(
-      `- **Its width:** ${range.narrowest}px on a ${range.window}px phone, ${range.widest}px at most.${unreachable}`,
+      `- **Its frame** is the paragraph's option ${code(t.frame.option)}, which editors may switch: design for each.`,
     )
+    for (const { value, width: frame } of frames) {
+      const width = describeWidth(frame, t.breakpoints)
+      const unreachable = width.unreachable.length
+        ? ` ${width.unreachable.map(code).join(', ')} never ${width.unreachable.length > 1 ? 'apply' : 'applies'} in it.`
+        : ''
+      lines.push(`  - ${code(value ?? '')}: ${width.text}${unreachable}`)
+    }
   }
   return lines.join('\n')
+}
+
+/**
+ * A frame's description and its width on a phone, a tablet and a desktop,
+ * and the breakpoints it never reaches.
+ */
+function describeWidth(
+  frame: CompositionFrameWidth,
+  breakpoints: CompositionTokens['breakpoints'],
+): { text: string; unreachable: string[] } {
+  const width = describeFrameWidth(frame, breakpoints)
+  const at = width.at
+    .map((a) => `${a.width}px on a ${a.window}px ${a.device}`)
+    .join(', ')
+  const most = width.grows
+    ? 'it grows with the window.'
+    : `${width.widest}px at most.`
+  const description = frame.description ? `${frame.description} ` : ''
+  return {
+    text: `${description}${at}; ${most}`,
+    unreachable: width.unreachable,
+  }
 }
 
 function describeCssLists(): string {

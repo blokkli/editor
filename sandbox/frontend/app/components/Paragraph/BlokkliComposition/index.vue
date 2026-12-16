@@ -1,10 +1,11 @@
 <template>
-  <div :class="[spacing, { 'container-wide': hasContainer }]">
+  <div :class="[spacing, width && WIDTH_CLASSES[width]]">
     <CompositionRenderer
       v-if="hasValue"
       :value="options.document"
       :children="paragraphs"
       :texts
+      :frame="width ?? undefined"
       field-name="field_blokkli_composition_parts"
       texts-field="field_blokkli_composition_texts"
     />
@@ -31,11 +32,14 @@ import { CompositionRenderer } from '#blokkli/composition/components'
 // are in field_blokkli_composition_parts; the markup places each by its key.
 // The texts it refers to ({{ texts.title }}) are in
 // field_blokkli_composition_texts, by key; editors edit them where they are.
+// The global option `width` picks its container, the frame its images are
+// sized for (`frame` in blokkli/composition/tokens.ts).
 defineProps<ParagraphBlokkliCompositionFragment>()
 
 const block = defineBlokkli({
   bundle: 'blokkli_composition',
   chunkName: 'composition',
+  globalOptions: ['width'],
   options: {
     document: {
       type: 'json',
@@ -55,12 +59,17 @@ const block = defineBlokkli({
     previewWidth: 1200,
     addBehaviour: 'no-form',
     disableEdit: true,
+    // The width only where it has an effect (useBlockWidth).
+    determineVisibleOptions: (ctx) =>
+      ctx.parentType || ctx.entity.entityBundle === 'page'
+        ? ['document']
+        : ['document', 'width'],
   },
 })
 const { options } = block
 const isEditing = import.meta.blokkliEditing
 const spacing = useBlockSpacing(block)
-const hasContainer = useHasContainer(block)
+const width = useBlockWidth(block)
 
 const hasValue = computed(() => !!options.value.document?.compiled)
 </script>

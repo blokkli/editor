@@ -107,6 +107,8 @@
   "commentsMarkAsResolved": "Segna come risolto",
   "commentsMarkAsUnresolved": "Segna come non risolto",
   "commentsShowResolved": "Mostra risolti",
+  "compositionCheckFrameOption": "I riquadri in tokens.ts sono scelti dall'opzione @option, che il tipo di blocco delle composizioni non ha: le immagini delle composizioni sono dimensionate per il riquadro più largo.",
+  "compositionCheckFrameValues": "I riquadri in tokens.ts non corrispondono ai valori dell'opzione @option delle composizioni: @values. Un valore senza riquadro riceve il più largo.",
   "compositionCheckNoCrypto": "Le composizioni non vengono mostrate: questo browser può verificarne le firme solo a un indirizzo https.",
   "compositionCheckStyleAttributes": "La Content-Security-Policy del sito blocca gli attributi style: le composizioni renderizzate sul server li perdono. Consentirli con style-src-attr 'unsafe-inline'.",
   "compositionCompileAgain": "Compila di nuovo",

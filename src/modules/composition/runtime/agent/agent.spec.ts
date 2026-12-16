@@ -335,7 +335,13 @@ describe('writeGuide', () => {
         },
       },
     },
-    width: { max: 1200, gutters: { 0: 16, 768: 32 } },
+    frame: {
+      ranges: {
+        0: { vw: 100, px: -32 },
+        768: { vw: 100, px: -64 },
+        1264: { px: 1200 },
+      },
+    },
   }
 
   it('writes the rules, the paragraphs, the tokens and the site', () => {
@@ -362,7 +368,9 @@ describe('writeGuide', () => {
       '| `h1` | 34px–56px | 1.08 | The page title size. |',
     )
     expect(guide).toContain('`@container (min-width: 48rem)` (md)')
-    expect(guide).toContain('288px on a 320px phone, 1200px at most')
+    expect(guide).toContain(
+      '**Its width:** 288px on a 320px phone, 704px on a 768px tablet, 1200px on a 1440px desktop; 1200px at most.',
+    )
     expect(guide).toContain(
       '`xl` never applies: the composition is never that wide.',
     )
@@ -389,6 +397,47 @@ describe('writeGuide', () => {
       .find((l) => l.includes("A mechanic's trigger ("))
     expect(events).toContain('`<Tabs>`')
     expect(events).not.toContain('`<Steps>`')
+  })
+
+  it("describes each frame the paragraph's option picks", () => {
+    const guide = writeGuide({
+      tokens: {
+        ...tokens,
+        frame: {
+          option: 'width',
+          widths: {
+            content: {
+              description: 'The text column.',
+              ranges: {
+                0: { vw: 100, px: -32 },
+                768: { vw: 100, px: -64 },
+                1024: { vw: 100, px: -448 },
+                1296: { px: 752 },
+              },
+            },
+            full: {
+              description: 'The whole window: draw your own background.',
+              ranges: { 0: { vw: 100 } },
+            },
+          },
+        },
+      },
+      types,
+      reservedIds: [],
+      site: '',
+      components,
+      componentGuides: {},
+      textsField: { name: 'field_texts', markup: true },
+    })
+    expect(guide).toContain(
+      "**Its frame** is the paragraph's option `width`, which editors may switch: design for each.",
+    )
+    expect(guide).toContain(
+      '  - `content`: The text column. 288px on a 320px phone, 704px on a 768px tablet, 752px on a 1440px desktop; 960px at most. `xl` never applies in it.',
+    )
+    expect(guide).toContain(
+      '  - `full`: The whole window: draw your own background. 320px on a 320px phone, 768px on a 768px tablet, 1440px on a 1440px desktop; it grows with the window.',
+    )
   })
 
   describe("the site's classes", () => {

@@ -17,8 +17,9 @@ Find in the site's frontend:
 - where its design values live: custom properties in the theme
   (`:root { --color-ink: … }`), a Tailwind theme (`@theme`, or `tailwind.config`
   in v3), Sass variables;
-- the page's content container: its widest width (with or without its padding)
-  and its padding per window width;
+- the containers a section can sit in: each one's content box (its width less
+  its padding) per window width, and whether editors pick one with an option of
+  the paragraph (a global `width`);
 - its breakpoints;
 - the few classes that carry its look and that a section needs: a button, a text
   link, the container of formatted text, a dark ground. Not layout utilities;
@@ -33,11 +34,25 @@ Find in the site's frontend:
 import { defineCompositionTokens } from '#blokkli/composition/types'
 
 export default defineCompositionTokens({
-  // The container's content: 1200 px at most, a gutter of 16 px on each side,
-  // 32 px from a 768 px window on.
-  width: {
-    max: 1200,
-    gutters: { 0: 16, 768: 32 },
+  // The frame around a composition, which the paragraph's option `width`
+  // picks: its content box per window width.
+  frame: {
+    option: 'width',
+    widths: {
+      // 1200 px at most, a gutter of 16 px on each side, 32 px from 768 px on.
+      wide: {
+        description: "The page's wide container, aligned with the header.",
+        ranges: {
+          0: { vw: 100, px: -32 },
+          768: { vw: 100, px: -64 },
+          1264: { px: 1200 },
+        },
+      },
+      full: {
+        description: 'The whole window, edge to edge: no gutter.',
+        ranges: { 0: { vw: 100 } },
+      },
+    },
   },
   breakpoints: {
     md: { label: 'Medium', minWidth: '48rem' },
@@ -121,17 +136,24 @@ export default defineCompositionTokens({
   don't define them, so the theme must.
 - **`breakpoints`** are the site's, from the smallest, with `minWidth`. The
   agent writes them as container queries on the composition's own width.
-- **`width`** is how wide the container makes a composition: the window less a
-  gutter on each side, at most `max`. Placed images get their `sizes` from it,
-  and the agent its range.
-  - `max` is the content's widest, without the gutters. A container capped with
-    its padding (`xl:w-[1380px] px-12`) gives 1380 − 2 × 48 = 1284.
-  - `gutters` is the container's `padding-inline` on each side, from a window
-    width on (`{ 0: 16, 1024: 32, 1280: 48 }`).
-  - A container that isn't the window less gutters (a share of the window, fixed
-    widths per breakpoint), or compositions at full width or inside other
-    paragraphs: describe the widest the composition gets. Images are then too
-    large, never blurry.
+- **`frame`** is the container the composition paragraph's component renders a
+  composition in. Placed images get their `sizes` from its width; the agent gets
+  its width on a phone, a tablet and a desktop.
+  - One frame for every composition: `{ description, ranges }`. When an option
+    of the paragraph (its own or a global one, radios) picks the container:
+    `{ option, widths: { <value>: { description, ranges } } }`, an entry per
+    value; the component passes the value as `:frame` (setup.md).
+  - `ranges`: the content box (width less `padding-inline`) from a window width
+    on, `vw` percent of the window plus `px`, an entry wherever the container's
+    CSS changes, its cap included. Derive them from the CSS: a gutter of 16 px
+    on each side is `{ vw: 100, px: -32 }`; 10 of 12 columns with 14 px gutters
+    is `{ vw: 83.33, px: -29 }`; a capped container is `{ px: 1200 }` from the
+    window width where the cap starts. Then measure the content box in the
+    browser in the middle of each range and at its edges.
+  - `description` tells the agent what the frame is and looks like ("The text
+    column, aligned with the text paragraphs"; "The whole window: no gutter").
+  - A composition inside another paragraph fills its column: its images are then
+    too large, never blurry.
 
 ## 3. The site's classes
 
@@ -211,10 +233,10 @@ compared.
 
 ## When a change reaches stored compositions
 
-| Change                                                                         | Stored compositions                                                                                          |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| A token's value (the theme's CSS, `propertyValue`), the width, controls, icons | at once, when the page renders                                                                               |
-| A token removed or renamed                                                     | their CSS keeps `var(--old)`, which then resolves to nothing: keep old names, or have the agent rewrite them |
-| A class added to `classes`                                                     | only when compiled again: until then they have it renamed                                                    |
-| A class removed from `classes`                                                 | they keep its name, and the site's rule, until compiled again                                                |
-| A `description`, `site.md`                                                     | only compositions the agent writes from then on                                                              |
+| Change                                                                       | Stored compositions                                                                                          |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| A token's value (the theme's CSS, `propertyValue`), a frame, controls, icons | at once, when the page renders                                                                               |
+| A token removed or renamed                                                   | their CSS keeps `var(--old)`, which then resolves to nothing: keep old names, or have the agent rewrite them |
+| A class added to `classes`                                                   | only when compiled again: until then they have it renamed                                                    |
+| A class removed from `classes`                                               | they keep its name, and the site's rule, until compiled again                                                |
+| A `description`, `site.md`                                                   | only compositions the agent writes from then on                                                              |

@@ -20,6 +20,7 @@ import { componentRenderers } from '#blokkli-build/composition-components'
 import type {
   CompositionComponentDefinition,
   CompositionComponentItem,
+  CompositionFrameWidth,
   CompositionPropValue,
   CompositionText,
 } from '../../types'
@@ -104,6 +105,14 @@ export default defineComponent({
       type: String,
       default: '',
     },
+    /**
+     * The frame around the composition: how wide it is, for the sizes of its
+     * images. Without it, the whole window up to 1920 px.
+     */
+    frame: {
+      type: Object as PropType<CompositionFrameWidth | undefined>,
+      default: undefined,
+    },
   },
   setup(props) {
     const isEditing = inject(INJECT_IS_EDITING, false)
@@ -164,7 +173,7 @@ export default defineComponent({
       const item = props.children[index]
       if (!item || item.bundle !== node.bundle) return null
       const placement = node.imageStyle
-        ? computePlacement(node.imageStyle, tokens.width, tokens.breakpoints)
+        ? computePlacement(node.imageStyle, props.frame, tokens.breakpoints)
         : null
       const attrs = { id: node.id, 'data-bkc-child': node.key }
       return h(CompositionChild, { childKey: node.key, placement }, () =>

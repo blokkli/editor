@@ -7,12 +7,41 @@ import { defineCompositionTokens } from '#blokkli/composition/types'
 // (main.css again): the compiler names the token a raw value equals or comes
 // close to.
 export default defineCompositionTokens({
-  // How wide a composition is, for the sizes of its images: the page's widest
-  // container (container-wide in main.css), whose content is 75rem at most,
-  // with a gutter of 1rem on each side, 2rem from md, 3rem from lg.
-  width: {
-    max: 1200,
-    gutters: { 0: 16, 768: 32, 1024: 48 },
+  // The frame around a composition: the block's global option `width` picks
+  // the container (app/utils/width.ts), as for images and texts. Its content
+  // box per window width, from main.css: a gutter of 1rem on each side, 2rem
+  // from md, 3rem from lg; container-wide is 75rem at most, container-content
+  // leaves room for the detail page's sidebar (18rem, 24rem from xl, and 4rem
+  // between) from lg.
+  frame: {
+    option: 'width',
+    widths: {
+      content: {
+        description:
+          'The text column, aligned with the text paragraphs. From 1024 px it leaves room on the right for the sidebar of detail pages.',
+        ranges: {
+          0: { vw: 100, px: -32 },
+          768: { vw: 100, px: -64 },
+          1024: { vw: 100, px: -448 },
+          1280: { vw: 100, px: -544 },
+          1296: { px: 752 },
+        },
+      },
+      wide: {
+        description: "The page's wide container, aligned with the header.",
+        ranges: {
+          0: { vw: 100, px: -32 },
+          768: { vw: 100, px: -64 },
+          1024: { vw: 100, px: -96 },
+          1296: { px: 1200 },
+        },
+      },
+      full: {
+        description:
+          'The whole window, edge to edge: no gutter. Keep text away from the edges yourself.',
+        ranges: { 0: { vw: 100 } },
+      },
+    },
   },
   breakpoints: {
     sm: {

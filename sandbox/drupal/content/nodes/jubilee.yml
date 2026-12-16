@@ -23,6 +23,7 @@ field_paragraphs:
   - type: blokkli_composition
     key: jubilee-hero
     composition: jubilee-hero
+    options: { width: wide }
     outdated_texts: { en: [lead] }
     field_blokkli_composition_texts:
       eyebrow: { de: 'Jubiläum 1227–2027', en: 'Jubilee 1227–2027' }
@@ -55,6 +56,7 @@ field_paragraphs:
   - type: blokkli_composition
     key: jubilee-numbers
     composition: jubilee-numbers
+    options: { width: wide }
     field_blokkli_composition_texts:
       title: { de: 'Das Jubiläum in Zahlen', en: 'The jubilee in numbers' }
       years: { de: 'Jahre seit der ersten Urkunde', en: 'years since the first charter' }
@@ -65,6 +67,7 @@ field_paragraphs:
   - type: blokkli_composition
     key: jubilee-then-now
     composition: jubilee-then-now
+    options: { width: wide }
     field_blokkli_composition_texts:
       title: { de: 'Damals und heute', en: 'Then and now' }
       # A markup text (v-html), in basic_html.
@@ -91,6 +94,7 @@ field_paragraphs:
   - type: blokkli_composition
     key: jubilee-programme
     composition: jubilee-programme
+    options: { width: wide }
     field_blokkli_composition_texts:
       title: { de: 'Programm', en: 'Programme' }
       intro:
@@ -152,6 +156,7 @@ field_paragraphs:
   - type: blokkli_composition
     key: jubilee-chronicle
     composition: jubilee-chronicle
+    options: { width: wide }
     field_blokkli_composition_texts:
       title: { de: '800 Jahre in sechs Momenten', en: '800 years in six moments' }
       year_1227_title: { de: 'Ein Dorf am See', en: 'A village by the lake' }
@@ -207,6 +212,7 @@ field_paragraphs:
   - type: blokkli_composition
     key: jubilee-growth
     composition: jubilee-growth
+    options: { width: wide }
     field_blokkli_composition_texts:
       title: { de: 'Wie Blockingen gewachsen ist', en: 'How Blockingen has grown' }
       text:
@@ -250,6 +256,7 @@ field_paragraphs:
   - type: blokkli_composition
     key: jubilee-join
     composition: jubilee-join
+    options: { width: wide }
     field_blokkli_composition_texts:
       title: { de: 'Mitmachen', en: 'Get involved' }
       intro:
@@ -316,6 +323,7 @@ field_paragraphs:
   - type: blokkli_composition
     key: jubilee-practical
     composition: jubilee-practical
+    options: { width: wide }
     field_blokkli_composition_texts:
       title: { de: 'Praktisch', en: 'Practical information' }
       arrival_title: { de: 'Anreise', en: 'Getting here' }

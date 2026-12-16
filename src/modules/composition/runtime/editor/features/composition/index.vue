@@ -3,6 +3,9 @@
     <Banner v-if="problem" id="composition-checks" scheme="yellow">
       <BannerInner icon="bk_mdi_warning" :text="problem" />
     </Banner>
+    <Banner v-if="frameProblem" id="composition-frame" scheme="yellow">
+      <BannerInner icon="bk_mdi_warning" :text="frameProblem" />
+    </Banner>
   </Teleport>
 </template>
 
@@ -16,7 +19,12 @@ import {
 } from '#imports'
 import { Banner, BannerInner } from '#blokkli/editor/components'
 import { escapeHtml } from '#blokkli/editor/helpers/string'
+import { getAvailableOptions } from '#blokkli/editor/helpers/options'
+import { tokens } from '#blokkli-build/composition-definitions'
+import { compositionBundles } from '#blokkli-build/composition-children'
 import { compositionTextsResolver } from '../../texts'
+import { canWriteCompositions } from '../../../agent/composition'
+import { frameProblems } from '../../../shared/frame'
 
 defineBlokkliFeature({
   id: 'composition',
@@ -37,7 +45,33 @@ onBeforeUnmount(() => types.removeBlockTextsResolver(resolver))
 /** What keeps compositions from being shown as they should, escaped. */
 const problem = ref<string | null>(null)
 
+/**
+ * The values of the option that picks the frame, for a type of composition:
+ * null when the type doesn't have it as radios.
+ */
+function frameOptionValues(bundle: string, option: string): string[] | null {
+  const definition = app.definitions.getDefaultDefinition(bundle)
+  const found = getAvailableOptions(
+    definition?.options,
+    definition?.globalOptions as string[] | undefined,
+    app.definitions.globalOptions.value as Parameters<
+      typeof getAvailableOptions
+    >[2],
+  ).find((item) => item.property === option)
+  return found?.option.type === 'radios'
+    ? Object.keys(found.option.options)
+    : null
+}
+
+/**
+ * Where the frames in tokens.ts don't match the option that picks them, for
+ * who writes compositions: their images are then sized for the widest frame.
+ * Escaped.
+ */
+const frameProblem = ref<string | null>(null)
+
 onMounted(() => {
+  checkFrame()
   // On an http origin there is no crypto.subtle: no signature can be checked,
   // so the browser shows no composition.
   if (!globalThis.crypto?.subtle) {
@@ -68,4 +102,28 @@ onMounted(() => {
     )
   }
 })
+
+function checkFrame() {
+  const option =
+    tokens.frame && 'option' in tokens.frame ? tokens.frame.option : null
+  if (!option || !canWriteCompositions(app)) return
+  for (const bundle of compositionBundles) {
+    const found = frameProblems(tokens.frame, frameOptionValues(bundle, option))
+    if (!found) continue
+    frameProblem.value = escapeHtml(
+      found.missingOption
+        ? $t(
+            'compositionCheckFrameOption',
+            "The frames in tokens.ts are picked by the option @option, which the composition block type doesn't have: the images of compositions are sized for the widest frame.",
+          ).replace('@option', option)
+        : $t(
+            'compositionCheckFrameValues',
+            "The frames in tokens.ts don't match the values of the composition's option @option: @values. A value without a frame gets the widest.",
+          )
+            .replace('@option', option)
+            .replace('@values', found.values.join(', ')),
+    )
+    return
+  }
+}
 </script>

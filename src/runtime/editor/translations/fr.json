@@ -111,6 +111,8 @@
   "commentsMarkAsResolved": "Marquer comme résolu",
   "commentsMarkAsUnresolved": "Marquer comme non résolu",
   "commentsShowResolved": "Afficher les résolus",
+  "compositionCheckFrameOption": "Les cadres de tokens.ts sont choisis par l'option @option, que le type de bloc des compositions n'a pas : les images des compositions sont dimensionnées pour le cadre le plus large.",
+  "compositionCheckFrameValues": "Les cadres de tokens.ts ne correspondent pas aux valeurs de l'option @option des compositions : @values. Une valeur sans cadre reçoit le plus large.",
   "compositionCheckNoCrypto": "Les compositions ne s'affichent pas : ce navigateur ne peut vérifier leurs signatures qu'à une adresse https.",
   "compositionCheckStyleAttributes": "La Content-Security-Policy du site bloque les attributs style : les compositions rendues sur le serveur les perdent. Autorisez-les avec style-src-attr 'unsafe-inline'.",
   "compositionCompileAgain": "Compiler à nouveau",

@@ -557,6 +557,8 @@
   "commentsShowResolved": "Erledigti aazeige",
   "commentsTourText": "Zeigt alli Kommentär für die aktuelli Sitte aa.",
   "complexOptionsSaveError": "Die Daten konnten nicht gespeichert werden.",
+  "compositionCheckFrameOption": "D Rahme i tokens.ts wärded mit de Option @option gwählt, wo de Blocktyp vo de Kompositione nöd hät: D Bilder vo Kompositione wärded für de breitischt Rahme bemässe.",
+  "compositionCheckFrameValues": "D Rahme i tokens.ts passed nöd zu de Wärt vo de Kompositions-Option @option: @values. En Wärt ohni Rahme überchunnt de breitischt.",
   "compositionCheckNoCrypto": "Kompositione wärde nid aazeigt: Dä Browser cha ihri Signature nume under ere https-Adrässe prüefe.",
   "compositionCheckStyleAttributes": "D Content-Security-Policy vo de Websiite blockiert style-Attribut: Kompositione, wo uf em Server grenderet wärde, verlüüred sie. Erlaubed Sie sie mit style-src-attr 'unsafe-inline'.",
   "compositionCompileAgain": "Nomol kompiliere",

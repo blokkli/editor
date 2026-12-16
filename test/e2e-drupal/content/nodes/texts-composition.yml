@@ -12,6 +12,7 @@ field_paragraphs:
   - type: blokkli_composition
     key: texts-composition
     composition: texts
+    options: { width: wide }
     field_blokkli_composition_texts:
       title: { en: Words by key, de: Wörter nach Schlüssel }
       hint: { en: A hint, de: Ein Hinweis }

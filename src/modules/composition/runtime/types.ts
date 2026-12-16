@@ -59,22 +59,58 @@ export type CompositionBreakpoint = {
 }
 
 /**
- * How wide a composition is, from the page's container it sits in: the window
- * less a gutter on each side, at most `max`. In CSS pixels.
+ * A composition's width from a window width on, in CSS pixels: `vw` percent of
+ * the window plus `px`. `{ vw: 100, px: -32 }` is the window less a gutter of
+ * 16 on each side; `{ px: 864 }` a container at its `max-width`.
  */
-export type CompositionWidth = {
-  /**
-   * The widest the composition gets: the container's content, without its
-   * gutters. When the CSS caps the container with its padding
-   * (`width: 1380px; padding-inline: 48px`), that's 1380 − 2 × 48.
-   */
-  max: number
-  /**
-   * The container's gutter on each side (its `padding-inline`), from a window
-   * width on: `{ 0: 16, 1024: 32 }`. None below the smallest window width.
-   */
-  gutters?: Record<number, number>
+export type CompositionFrameRange = {
+  vw?: number
+  px?: number
 }
+
+/**
+ * How wide the container around a composition makes it: its content box (the
+ * container's width less its `padding-inline`), from a window width on, one
+ * entry wherever the container's CSS changes, its cap included. Derive it
+ * from the container's CSS, then measure its content box in the middle of each
+ * range. A container that is 10 of 12 columns with 14 px gutters below 1280,
+ * 8 of 12 from 1280, at most 864:
+ *
+ * ```ts
+ * {
+ *   0: { vw: 100, px: -32 },
+ *   768: { vw: 83.33, px: -29 },
+ *   1024: { vw: 83.33, px: -57 },
+ *   1280: { vw: 66.67, px: -56 },
+ *   1380: { px: 864 },
+ * }
+ * ```
+ */
+export type CompositionFrameRanges = Record<number, CompositionFrameRange>
+
+/** A frame: what it looks like, for the agent, and its width. */
+export type CompositionFrameWidth = {
+  /**
+   * What the frame is and looks like: what the agent designs for ("The text
+   * column, aligned with the text blocks"; "The whole window: draw your own
+   * background").
+   */
+  description?: string
+  ranges: CompositionFrameRanges
+}
+
+/**
+ * The frame around a composition, which the project's component renders: one
+ * for every composition, or one per value of the composition paragraph's
+ * option (`option`) that picks it, by value. In the second form, each value
+ * the option has needs an entry.
+ */
+export type CompositionFrameConfig =
+  | CompositionFrameWidth
+  | {
+      option: string
+      widths: Record<string, CompositionFrameWidth>
+    }
 
 /**
  * A class of the site's that a composition may use: the compiler leaves its
@@ -98,8 +134,11 @@ export type CompositionTokens = {
   /** From the smallest to the largest. */
   breakpoints: Record<string, CompositionBreakpoint>
   groups: Record<string, CompositionTokenGroup>
-  /** How wide a composition is: for the sizes of its images, and the agent. */
-  width?: CompositionWidth
+  /**
+   * The frame around a composition, and how wide it makes it: for the sizes of
+   * its images, and the agent. Without it, the whole window up to 1920 px.
+   */
+  frame?: CompositionFrameConfig
   /**
    * The site's classes a composition may use, by name: a button, a link, the
    * container of formatted text. Only names that markup takes

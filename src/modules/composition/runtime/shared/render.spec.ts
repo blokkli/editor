@@ -8,7 +8,7 @@ import { readCompiled } from './convert'
 import { encodeComposition, splitDeclarations } from './compact'
 import { checkCss, checkTree, writeCss } from './check'
 import type { CheckContext } from './check'
-import { compositionWidthRange, computePlacement } from './placement'
+import { computePlacement } from './placement'
 import { moduleCss } from './styles'
 import postcss from 'postcss'
 import type { Rule } from 'postcss'
@@ -705,8 +705,15 @@ describe('the round trip', () => {
 })
 
 describe('computePlacement', () => {
-  // The sandbox's width: 75rem at most, gutters of 16, 32 and 48 px.
-  const width = { max: 1200, gutters: { 0: 16, 768: 32, 1024: 48 } }
+  // The sandbox's wide container: 75rem at most, gutters of 16, 32 and 48 px.
+  const frame = {
+    ranges: {
+      0: { vw: 100, px: -32 },
+      768: { vw: 100, px: -64 },
+      1024: { vw: 100, px: -96 },
+      1296: { px: 1200 },
+    },
+  }
   const breakpoints = {
     sm: { label: 'S', minWidth: '30rem' },
     md: { label: 'M', minWidth: '48rem' },
@@ -716,7 +723,7 @@ describe('computePlacement', () => {
   it('gives a share per breakpoint in window widths', () => {
     const placement = computePlacement(
       { width: { base: '100%', md: '50%' }, ratio: '4/3' },
-      width,
+      frame,
       breakpoints,
     )
     expect(placement.sizes).toBe(
@@ -728,22 +735,28 @@ describe('computePlacement', () => {
   })
 
   it('takes a fixed length', () => {
-    const placement = computePlacement({ width: '20rem' }, width, breakpoints)
+    const placement = computePlacement({ width: '20rem' }, frame, breakpoints)
     expect(placement.sizes).toBe('320px')
     expect(placement.maxWidth).toBe(320)
     expect(placement.ratio).toBeUndefined()
   })
 
-  it('takes the whole window up to 1920 px without a width', () => {
+  it('takes the whole window up to 1920 px without a frame', () => {
     const placement = computePlacement({}, undefined, breakpoints)
     expect(placement.sizes).toBe('(min-width: 1920px) 1920px, 100vw')
     expect(placement.maxWidth).toBe(1920)
   })
 
-  it('has no gutter below the smallest window width that names one', () => {
+  it('follows the frame from range to range', () => {
     const placement = computePlacement(
       {},
-      { max: 1000, gutters: { 600: 20 } },
+      {
+        ranges: {
+          0: { vw: 100 },
+          600: { vw: 100, px: -40 },
+          1040: { px: 1000 },
+        },
+      },
       {},
     )
     expect(placement.sizes).toBe(
@@ -751,34 +764,38 @@ describe('computePlacement', () => {
     )
   })
 
-  it('ignores gutters that are no width', () => {
+  it('takes a share of the window, and a frame that narrows', () => {
+    const placement = computePlacement(
+      { width: { base: '100%', md: '50%' } },
+      {
+        ranges: {
+          0: { vw: 100, px: -32 },
+          768: { vw: 83.33, px: -29 },
+          1280: { vw: 66.67, px: -56 },
+          1380: { px: 864 },
+        },
+      },
+      breakpoints,
+    )
+    expect(placement.sizes).toBe(
+      '(min-width: 1380px) 432px, (min-width: 1280px) calc(33.34vw - 28px), (min-width: 957px) calc(41.67vw - 14px), (min-width: 768px) calc(83.33vw - 29px), calc(100vw - 32px)',
+    )
+  })
+
+  it('leaves out frame entries that are no width', () => {
     const placement = computePlacement(
       {},
-      { max: 1000, gutters: { 0: -8, x: 10 } as Record<number, number> },
+      {
+        ranges: {
+          0: { vw: 100 },
+          1000: { px: 1000 },
+          500: { vw: -10 },
+          ['x' as unknown as number]: { px: 10 },
+        },
+      },
       {},
     )
     expect(placement.sizes).toBe('(min-width: 1000px) 1000px, 100vw')
-  })
-})
-
-describe('compositionWidthRange', () => {
-  const breakpoints = {
-    md: { label: 'M', minWidth: '48rem' },
-    xl: { label: 'XL', minWidth: '80rem' },
-  }
-
-  it('gives the width on a 320 px phone and at most, and the breakpoints out of reach', () => {
-    expect(
-      compositionWidthRange(
-        { max: 1200, gutters: { 0: 16, 768: 32 } },
-        breakpoints,
-      ),
-    ).toEqual({
-      window: 320,
-      narrowest: 288,
-      widest: 1200,
-      unreachable: ['xl'],
-    })
   })
 })
 

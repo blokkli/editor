@@ -11,6 +11,7 @@
       :children="childList"
       :texts="textMap"
       :texts-field
+      :frame="frameWidth"
     />
   </div>
 </template>
@@ -54,6 +55,7 @@ import { readCompiled } from '../../shared/convert'
 import { checkCss, checkTree, writeCss } from '../../shared/check'
 import type { CheckContext } from '../../shared/check'
 import { moduleCss } from '../../shared/styles'
+import { resolveFrame } from '../../shared/frame'
 import { controlCss } from '../../shared/controls'
 import { useCompositionAdapter } from '../../composables/useCompositionAdapter'
 import { INJECT_COMPOSITION_SELECTION } from '../../mechanics/reveal'
@@ -87,10 +89,19 @@ const props = defineProps<{
    * Drupal): while editing, each text is edited as `<field>:<key>`.
    */
   textsField?: string
+  /**
+   * The value of the paragraph's option that picks the frame around it, when
+   * `tokens.ts` has a frame per value (`frame.option`). Its images are sized
+   * for that frame; without it, for the widest.
+   */
+  frame?: string
 }>()
 
 /** The module's own rules, the same on every page. */
 const MODULE_CSS = moduleCss(getTokenProperties(tokens))
+
+/** The frame around the composition, for the sizes of its images. */
+const frameWidth = computed(() => resolveFrame(tokens.frame, props.frame))
 
 /** What the renderer checks against: the current definitions. */
 const CHECK_CONTEXT: CheckContext = {

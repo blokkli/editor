@@ -180,6 +180,10 @@ fragment paragraphBlokkliComposition on ParagraphBlokkliComposition {
 - **The source is read-only for editors.** `disableEdit` and
   `addBehaviour: 'no-form'` keep the option form away; the agent writes the
   source.
+- **The frame:** the element around the renderer is the container `frame` in
+  `tokens.ts` describes (styling.md). When an option picks it (a global
+  `width`), add it to `globalOptions`, render the container for its value and
+  pass the value: `:frame="options.width"`.
 - **`chunkName: 'composition'`** (optional) with
   `blokkli: { chunkNames: ['global', 'composition'] }` in `nuxt.config.ts`: only
   pages with a composition load the renderer.

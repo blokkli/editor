@@ -7,13 +7,13 @@ them are optional.
 
 | File          | What                                                                                                  |
 | ------------- | ----------------------------------------------------------------------------------------------------- |
-| `tokens.ts`   | How wide a composition is, the design tokens and breakpoints its CSS may use, the site's classes      |
+| `tokens.ts`   | The frame around a composition, the design tokens and breakpoints its CSS may use, the site's classes |
 | `site.md`     | The site's part of the agent's guide: its base styles, its place on the page, an example              |
 | `icons.ts`    | The names of the icons `<Icon>` and the controls take                                                 |
 | `adapter.ts`  | How icons render, the controls' look, the mechanics' texts, the time zone                             |
 | `components/` | Components of your own, and replacements of blökkli's ([Components](/modules/composition/components)) |
 
-A change to a token's value, the width or the controls' look applies to every
+A change to a token's value, a frame or the controls' look applies to every
 stored composition at once: the page reads them when it renders. A change to the
 list of site classes needs the compositions that use them to be compiled again.
 
@@ -23,11 +23,26 @@ list of site classes needs the compositions that use them to be compiled again.
 import { defineCompositionTokens } from '#blokkli/composition/types'
 
 export default defineCompositionTokens({
-  // How wide a composition is: the container's content, 1200 px at most, with
-  // a gutter of 16 px on each side, 32 px from a 768 px window on.
-  width: {
-    max: 1200,
-    gutters: { 0: 16, 768: 32 },
+  // The frame around a composition, which the block's option `width` picks:
+  // its content box per window width.
+  frame: {
+    option: 'width',
+    widths: {
+      // 1200 px at most, with a gutter of 16 px on each side, 32 px from a
+      // 768 px window on.
+      wide: {
+        description: "The page's wide container, aligned with the header.",
+        ranges: {
+          0: { vw: 100, px: -32 },
+          768: { vw: 100, px: -64 },
+          1264: { px: 1200 },
+        },
+      },
+      full: {
+        description: 'The whole window, edge to edge: no gutter.',
+        ranges: { 0: { vw: 100 } },
+      },
+    },
   },
   // For the agent's @container rules, from the smallest.
   breakpoints: {
@@ -95,20 +110,28 @@ export default defineCompositionTokens({
   is.
 - **`properties`** are the custom properties that come with a token, by their
   suffix: `{ 'line-height': '1.08' }` for `--text-h1--line-height`.
-- **`width`** is how wide the container makes a composition: the window less a
-  gutter on each side, at most `max`. Placed images get their `sizes` from it
-  and the agent's image widths; the agent gets the range (288 px on a 320 px
-  phone, 1200 px at most).
-  - **`max`** is the widest the container's content gets, without its gutters.
-    If your CSS caps the container with its padding
-    (`width: 1380px; padding-inline: 48px`), subtract them: 1380 − 2 × 48
-    = 1284.
-  - **`gutters`** are the container's `padding-inline` on each side, from a
-    window width on. Below the smallest window width there is none.
-  - A container that isn't the window less gutters, such as a share of the
-    window or a fixed width per breakpoint, can't be described yet, nor can
-    compositions at full width or inside other paragraphs. Describe the widest
-    the composition gets: its images are then too large, never blurry.
+- **`frame`** is the frame around a composition: the container your composition
+  block renders it in
+  ([The composition block](/modules/composition/setup#_6-the-composition-block)).
+  Placed images get their `sizes` from its width and the agent's image widths;
+  the agent gets its width on a phone, a tablet and a desktop.
+  - **One frame** for every composition is `{ description, ranges }`. When
+    editors pick the container with an option of the composition block (its own,
+    or a global one, as radios), give one per value:
+    `{ option, widths: { <value>: { description, ranges } } }`, and pass the
+    value to the renderer. The editor's start check warns who writes
+    compositions when the values and the entries don't match. A value without an
+    entry gets the widest frame.
+  - **`ranges`** is the frame's content box (its width less its
+    `padding-inline`) from a window width on: `vw` percent of the window plus
+    `px`. Add an entry wherever the container's CSS changes, its cap included. A
+    container of 10 of 12 columns is `{ vw: 83.33, px: … }`; one at its
+    `max-width` is `{ px: 1200 }`. Check each range by measuring the content box
+    in the browser.
+  - **`description`** is for the agent: what the frame is and how it looks.
+  - Without `frame`, a composition is the whole window, up to 1920 px. A
+    composition inside another block fills its column, narrower than its frame:
+    its images are then too large, never blurry.
 - **Site classes** keep their names in the compiled CSS, so your rules for them
   apply. Put those rules in a cascade layer (`@layer components { … }`): a
   composition's own rules then win over them. Only names that markup takes

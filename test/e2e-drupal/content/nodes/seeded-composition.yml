@@ -9,6 +9,7 @@ field_paragraphs:
   - type: blokkli_composition
     key: seeded-composition
     composition: seeded
+    options: { width: wide }
     field_blokkli_composition_parts:
       - type: image
         key: seeded-picture

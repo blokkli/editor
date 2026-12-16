@@ -1,10 +1,11 @@
 // How wide an image is shown, from what the agent wrote (`:image-style`) and
-// how wide the site's container makes a composition (`width` in tokens.ts):
-// the renderer computes it when it renders, so a changed width applies
+// how wide the frame around a composition makes it (`frame` in tokens.ts):
+// the renderer computes it when it renders, so a changed frame applies
 // without compiling again. No imports outside this folder (types aside).
 
-import type { CompositionBreakpoint, CompositionWidth } from '../types'
+import type { CompositionBreakpoint, CompositionFrameWidth } from '../types'
 import type { CompositionImageStyle } from './format'
+import { frameLines, frameWidthAt, toPx, WIDEST_WINDOW } from './frame'
 
 /** What a placed image's component gets: the sizes the site's image styles fill. */
 export type CompositionImagePlacement = {
@@ -18,13 +19,6 @@ export type CompositionImagePlacement = {
   ratio?: number
   /** Above the fold: loaded first, not lazily. */
   priority: boolean
-}
-
-/** `48rem` or `768px` in CSS pixels (16 to the rem). */
-function toPx(value: string | undefined): number {
-  const match = /^(\d+(?:\.\d+)?)(rem|px)?$/.exec((value ?? '').trim())
-  if (!match) return 0
-  return Number(match[1]) * (match[2] === 'px' ? 1 : 16)
 }
 
 /** The value at a breakpoint: the last one set at or below it. */
@@ -55,100 +49,39 @@ function round(value: number, digits = 2): number {
   return Math.round(value * f) / f
 }
 
-/** Without a width: the whole window, up to 1920 px. */
-const DEFAULT_MAX = 1920
-
-/** The widest the composition gets. */
-function maxOf(width: CompositionWidth | undefined): number {
-  return width && width.max > 0 ? width.max : DEFAULT_MAX
-}
-
-/**
- * Both gutters together from a window width on, from the smallest: none below
- * the smallest window width that names one. A key or value that is no width
- * is left out.
- */
-function insetsOf(
-  width: CompositionWidth | undefined,
-): { from: number; inset: number }[] {
-  const insets = Object.entries(width?.gutters ?? {})
-    .map(([from, gutter]) => ({ from: Number(from), inset: 2 * gutter }))
-    .filter(
-      (i) =>
-        Number.isFinite(i.from) &&
-        i.from >= 0 &&
-        Number.isFinite(i.inset) &&
-        i.inset >= 0,
-    )
-    .sort((a, b) => a.from - b.from)
-  if (!insets.length || insets[0]!.from > 0)
-    insets.unshift({ from: 0, inset: 0 })
-  return insets
-}
-
-/** The narrowest window the agent is told about: a small phone. */
-const NARROWEST_WINDOW = 320
-
-/**
- * What the agent needs to know of its width: how wide the composition is on
- * a small phone (`window`) and at most, and the breakpoints it never reaches.
- */
-export function compositionWidthRange(
-  width: CompositionWidth | undefined,
-  breakpointDefinitions: Record<string, CompositionBreakpoint>,
-): {
-  window: number
-  narrowest: number
-  widest: number
-  unreachable: string[]
-} {
-  const max = maxOf(width)
-  const inset =
-    insetsOf(width)
-      .filter((i) => i.from <= NARROWEST_WINDOW)
-      .at(-1)?.inset ?? 0
-  return {
-    window: NARROWEST_WINDOW,
-    narrowest: Math.max(0, Math.min(NARROWEST_WINDOW - inset, max)),
-    widest: max,
-    unreachable: Object.entries(breakpointDefinitions)
-      .filter(([, b]) => toPx(b.minWidth) > max)
-      .map(([id]) => id),
-  }
+/** A share of `px`, as the `sizes` attribute writes it. */
+function pxTerm(px: number): string {
+  const rounded = Math.round(px)
+  return rounded < 0 ? ` - ${-rounded}px` : ` + ${rounded}px`
 }
 
 /**
  * The image's sizes per window width: its share of the composition (a
  * percentage, or a fixed length) at each of the composition's breakpoints,
- * and the composition's width at each window width (the window less both
- * gutters, at most its `max`).
+ * and the composition's width at each window width, from its frame.
  */
 export function computePlacement(
   style: CompositionImageStyle,
-  compositionWidth: CompositionWidth | undefined,
+  frame: CompositionFrameWidth | undefined,
   breakpointDefinitions: Record<string, CompositionBreakpoint>,
 ): CompositionImagePlacement {
-  const maxWidth = maxOf(compositionWidth)
-  const insets = insetsOf(compositionWidth)
-  const insetAt = (w: number) =>
-    insets.filter((i) => i.from <= w).at(-1)?.inset ?? 0
+  const lines = frameLines(frame)
 
   const breakpoints = Object.entries(breakpointDefinitions)
     .map(([id, b]) => ({ id, min: toPx(b.minWidth) }))
     .filter((b) => b.min > 0)
     .sort((a, b) => a.min - b.min)
 
-  // The window widths where something changes: a gutter, a breakpoint of the
-  // composition, the composition's largest width.
+  // The window widths where something changes: the frame, or a breakpoint of
+  // the composition.
   const points = new Set<number>([0])
-  insets.forEach((entry, i) => {
-    const next = insets[i + 1]?.from ?? Infinity
-    points.add(entry.from)
-    for (const w of [
-      ...breakpoints.map((b) => b.min + entry.inset),
-      maxWidth + entry.inset,
-    ]) {
-      if (w >= entry.from && w < next) points.add(w)
+  lines.forEach((line, i) => {
+    const next = lines[i + 1]?.from ?? Infinity
+    points.add(line.from)
+    if (line.p === 0) return
+    for (const b of breakpoints) {
+      const w = Math.ceil((b.min - line.q) / line.p)
+      if (w > line.from && w < next) points.add(w)
     }
   })
   const starts = [...points].sort((a, b) => a - b)
@@ -157,27 +90,28 @@ export function computePlacement(
   const ranges: Range[] = []
   starts.forEach((from, i) => {
     const to = starts[i + 1] ?? Infinity
-    const inset = insetAt(from)
-    const width = Math.min(from - inset, maxWidth)
+    const line = lines.filter((l) => l.from <= from).at(-1) ?? lines[0]!
+    const width = frameWidthAt(lines, from)
     const active = breakpoints.filter((b) => b.min <= width).map((b) => b.id)
     const value = resolveAt(style.width, active) ?? '100%'
-    const largest = Math.min(to - inset, maxWidth)
+    // The widest the composition gets in the range: at its end, or, when it
+    // grows without end, at the widest window.
+    const largest = Math.max(
+      0,
+      line.p * (Number.isFinite(to) ? to : Math.max(from, WIDEST_WINDOW)) +
+        line.q,
+    )
     let range: Range
     if (value.endsWith('%')) {
       const share = Math.min(Math.max(Number.parseFloat(value), 0), 100) / 100
-      const capped = from - inset >= maxWidth
-      const size = capped
-        ? `${Math.ceil(share * maxWidth)}px`
-        : inset
-          ? `calc(${round(share * 100)}vw - ${Math.round(share * inset)}px)`
-          : `${round(share * 100)}vw`
-      range = {
-        from,
-        size,
-        width: Math.ceil(
-          share * (Number.isFinite(largest) ? largest : maxWidth),
-        ),
-      }
+      const vw = round(share * line.p * 100)
+      const size =
+        line.p === 0
+          ? `${Math.ceil(share * line.q)}px`
+          : Math.round(share * line.q)
+            ? `calc(${vw}vw${pxTerm(share * line.q)})`
+            : `${vw}vw`
+      range = { from, size, width: Math.ceil(share * largest) }
     } else {
       // A fixed length, the same at every window width.
       const px = Math.ceil(toPx(value))

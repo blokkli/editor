@@ -130,7 +130,7 @@ defineBlokkli({
   </script>
   ```
 
-  The sizes come from the agent's widths and the `width` in `tokens.ts`
+  The sizes come from the agent's widths and the `frame` in `tokens.ts`
   ([styling.md](styling.md)).
 
   `src`, `srcset` and `sizes`, in one of two ways. **The site's image styles**
