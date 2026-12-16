@@ -321,10 +321,13 @@ defineBlokkli({
 
 - **One root element.** The composition's class, id and key go on it: the
   agent's CSS styles it like any element. Give it no look of its own, except
-  that an image fills it (below).
-- **Its text** is the field in `v-blokkli-editable:<field>`: what the agent
-  writes between the tags (a link's label). Editors edit it in place, and
-  translators translate it.
+  that an image fills it (below). A root that is a component (`<NuxtLink>`, your
+  site's link component) renders an element the template doesn't show: name it
+  with `rootTag: 'a'` in `defineBlokkli()`. Without it, the build warns.
+- **Its text** is the one field it marks with `v-blokkli-editable`: what the
+  agent writes between the tags (a link's label). Editors edit it in place, and
+  translators translate it. A component that edits more than one field takes no
+  text, and the build warns.
 - **Where it's placed:** `useCompositionChild()` from
   `#blokkli/composition/child` returns its `key`, and for an image its
   `placement`: the `sizes` attribute from the agent's image widths and the
@@ -347,8 +350,9 @@ defineBlokkli({
 - **A root `<a>` or `<button>`** keeps the type out of a tab's or a dialog's
   trigger: a link can't go inside a button.
 
-The agent learns the placeable types from these components: their tag, their
-text field and their template's elements and classes.
+The agent learns the placeable types from these components: blökkli reads their
+tag, their text field, their root and their template's elements and classes with
+Vue's template parser.
 
 ## Several sites
 

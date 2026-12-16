@@ -248,6 +248,25 @@ export type BlockDefinitionInputBase<
       >[]
 
   /**
+   * The element the component renders as its root, when its template's root
+   * is a component (`<NuxtLink>`, the site's link component) that renders it.
+   * Otherwise it's read from the template.
+   *
+   * For a component that a composition places: the compiler keeps a placed
+   * `<a>` or `<button>` out of a trigger, and the agent's guide names it.
+   *
+   * @example
+   * ```ts
+   * defineBlokkli({
+   *   bundle: 'link',
+   *   renderFor: [{ parentBundle: 'blokkli_composition' }],
+   *   rootTag: 'a',
+   * })
+   * ```
+   */
+  rootTag?: keyof HTMLElementTagNameMap
+
+  /**
    * The name of the chunk group.
    *
    * If this value is set, the component will be assigned to this

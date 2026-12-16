@@ -52,10 +52,15 @@ defineBlokkli({
   arrive on the root; the agent's CSS styles it. The agent's guide shows the
   component's elements and static classes, so keep both plain. The one look an
   image has: it fills its root (below).
+- **A root that is a component** (`<NuxtLink>`, the site's link component, such
+  as `VuepalLink`): reuse it, and name the element it renders with
+  `rootTag: 'a'` in `defineBlokkli()`. Without it, the build warns, the compiler
+  can't keep the paragraph out of triggers, and the guide doesn't name the root.
 - **The tag** is `Paragraph` plus the type in PascalCase: `call_to_action` →
   `<ParagraphCallToAction>`.
-- **Its text** is the field of `v-blokkli-editable:<field>`: what the agent
-  writes between the tags. Without one, the tag is self-closing.
+- **Its text** is the one field it marks with `v-blokkli-editable`: what the
+  agent writes between the tags. Without one, the tag is self-closing; with more
+  than one, the build warns and it takes no text.
 - **A root `<a>` or `<button>`** keeps the type out of triggers (a tab's, a
   dialog's), which render inside a `<button>`: intended, since a link inside a
   button is invalid HTML.

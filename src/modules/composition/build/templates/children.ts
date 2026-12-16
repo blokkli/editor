@@ -1,6 +1,7 @@
 import { defineCodeTemplate } from '../../../../build/templates/defineTemplate'
 import { isBlock } from '../../../../build/Collector/Blocks'
 import type { BlockDefinitionInputBase } from '../../../../global/types/definitions'
+import { describePlacedComponent } from '../placedComponent'
 
 /**
  * `call_to_action` → `ParagraphCallToAction`: a placed paragraph never looks
@@ -16,41 +17,8 @@ function bundleToTag(bundle: string): string {
   )
 }
 
-/**
- * The root element of a component's template, if it's a plain element
- * (`div`, `a`): the compiler keeps links out of triggers by it. None for a
- * component or a dynamic root.
- */
-function rootTagOf(fileContents: string): string | undefined {
-  const tag =
-    /<template(?:\s[^>]*)?>\s*(?:<!--[\s\S]*?-->\s*)*<([a-zA-Z][\w-]*)/.exec(
-      fileContents,
-    )?.[1]
-  return tag && /^[a-z]/.test(tag) && tag !== 'component' ? tag : undefined
-}
-
-/**
- * What the agent's guide shows of a component's template: its elements, its
- * static classes (the guide keeps those it can select), and whether it's no
- * picture of the result (`v-if`, `v-html`, a dynamic element).
- */
-function templateSummary(fileContents: string) {
-  const template =
-    /<template(?:\s[^>]*)?>([\s\S]*)<\/template>/.exec(fileContents)?.[1] ?? ''
-  const tags = new Set<string>()
-  for (const match of template.matchAll(/<([a-z][\w-]*)/g)) {
-    if (match[1] !== 'template' && match[1] !== 'component') tags.add(match[1]!)
-  }
-  const classes = new Set<string>()
-  for (const match of template.matchAll(/\sclass="([^"]*)"/g)) {
-    for (const name of match[1]!.split(/\s+/)) if (name) classes.add(name)
-  }
-  return {
-    tags: [...tags],
-    classes: [...classes],
-    dynamic: /\s(?:v-if|v-else|v-else-if|v-html|:is)[\s=>]/.test(template),
-  }
-}
+/** Each warning once: the template runs again on every change of a block. */
+const warned = new Set<string>()
 
 /**
  * The paragraph types a composition can place: those with a component for
@@ -88,10 +56,10 @@ export default defineCodeTemplate(
         tag: string
         textField?: string
         rootTag?: string
-        template: ReturnType<typeof templateSummary>
+        template: ReturnType<typeof describePlacedComponent>['template']
       }
     > = {}
-    for (const { definition: d, fileContents } of files) {
+    for (const { definition: d, fileContents, filePath } of files) {
       const renderFor = d.renderFor
         ? Array.isArray(d.renderFor)
           ? d.renderFor
@@ -102,13 +70,19 @@ export default defineCodeTemplate(
           'parentBundle' in r && compositionBundles.includes(r.parentBundle),
       )
       if (isChild) {
-        const textField = /v-blokkli-editable:([\w.]+)/.exec(fileContents)?.[1]
-        const rootTag = rootTagOf(fileContents)
+        const { textField, rootTag, template, warnings } =
+          describePlacedComponent(fileContents, d.rootTag)
+        for (const warning of warnings) {
+          const message = `${ctx.helper.toModuleBuildRelative(filePath)}: ${warning}`
+          if (warned.has(message)) continue
+          warned.add(message)
+          ctx.helper.logger.warn(message)
+        }
         children[d.bundle] = {
           tag: bundleToTag(d.bundle),
           ...(textField ? { textField } : {}),
           ...(rootTag ? { rootTag } : {}),
-          template: templateSummary(fileContents),
+          template,
         }
       }
     }
