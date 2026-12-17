@@ -32,6 +32,7 @@ schema_configuration:
       metatag: metatag
       paragraphs_blokkli_agent: paragraphs_blokkli_agent
       paragraphs_blokkli_comment: paragraphs_blokkli_comment
+      paragraphs_blokkli_composition: paragraphs_blokkli_composition
       paragraphs_blokkli_deepl: paragraphs_blokkli_deepl
       paragraphs_blokkli_edit: paragraphs_blokkli_edit
       paragraphs_blokkli_library: paragraphs_blokkli_library
@@ -121,6 +122,7 @@ schema_configuration:
         behavior_settings: behavior_settings
         created: created
         default_langcode: default_langcode
+        field_blokkli_composition_parts: field_blokkli_composition_parts
         field_blokkli_fragment_name: field_blokkli_fragment_name
         field_caption: field_caption
         field_lead: field_lead
@@ -223,6 +225,8 @@ schema_configuration:
         chart:
           enabled: true
         columns:
+          enabled: true
+        blokkli_composition:
           enabled: true
         contact:
           enabled: true

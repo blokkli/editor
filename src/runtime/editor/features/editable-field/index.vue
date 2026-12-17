@@ -104,11 +104,7 @@ const buildEditable = (
     return
   }
 
-  const config = types.editableFieldConfig.forName(
-    host.type,
-    host.bundle,
-    fieldName,
-  )
+  const config = types.getEditableField(host, fieldName)
 
   if (!config) {
     let message = `Failed to load editable field config for field "${fieldName}" on entity type "${host.type}" of bundle "${host.bundle}"`

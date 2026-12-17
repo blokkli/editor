@@ -87,7 +87,7 @@
                     :checked="isRowSelected(row)"
                     @change="toggleRow(row)"
                   />
-                  <span class="!mt-0 before:!mt-0" />
+                  <span class="mt-0! before:mt-0!" />
                 </div>
               </td>
               <td>
@@ -124,7 +124,7 @@
                         v-model="selected[row.changes[lang]!.id]"
                         type="checkbox"
                       />
-                      <span class="!mt-0 before:!mt-0" />
+                      <span class="mt-0! before:mt-0!" />
                     </div>
                     <DiffValue
                       :before="row.changes[lang]!.current"
@@ -153,7 +153,7 @@
         <div class="mt-15">
           <FormToggle
             v-model="markUpToDate"
-            class="!h-auto"
+            class="h-auto!"
             :label="$t('translationsMarkUpToDate', 'Mark as up-to-date')"
           />
         </div>
@@ -225,7 +225,8 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const { adapter, $t, state, context, blocks, permissions } = useBlokkli()
+const { adapter, $t, state, context, blocks, permissions, fieldValue } =
+  useBlokkli()
 
 const files = ref<File[]>([])
 const changes = ref<ImportChange[] | null>(null)
@@ -314,7 +315,10 @@ async function loadCurrentValues(
   langcode: string,
 ): Promise<Map<string, TextFieldValue>> {
   const map = new Map<string, TextFieldValue>()
-  const values = await adapter.loadTextFieldValuesForLanguage!(langcode)
+  const values = fieldValue.withDefaultTexts(
+    await adapter.loadTextFieldValuesForLanguage!(langcode),
+    langcode,
+  )
   for (const v of values) {
     map.set(`${v.uuid}:${v.fieldName}`, v)
   }

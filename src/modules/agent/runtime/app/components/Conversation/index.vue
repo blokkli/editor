@@ -19,7 +19,7 @@
       :tool-details
       is-active
     />
-    <Thinking v-if="isThinking" />
+    <Thinking v-if="isThinking" :label="thinkingLabel" />
   </div>
 </template>
 
@@ -35,6 +35,8 @@ const props = defineProps<{
   history: ConversationItem[]
   activeItem: ActiveItem | null
   isThinking: boolean
+  /** What it's doing meanwhile: a tool whose call the model writes. */
+  thinkingLabel?: string | null
   toolDetails: Map<string, unknown>
   inlineFeedback?: AgentConversationFeedbackItem[]
 }>()

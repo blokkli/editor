@@ -7,6 +7,7 @@ import createClientTemplate from './build/templates/client'
 import createPromptsTemplate from './build/templates/prompts'
 import createServerTemplate from './build/templates/server'
 import { agentToolStripPlugin } from './build/AgentToolStripPlugin'
+import { missingAgentPackages } from './build/packages'
 import type {
   AgentModuleOptions,
   AgentModuleOptionsRoutes,
@@ -40,6 +41,12 @@ export default defineBlokkliModule<AgentModuleOptions>({
     if (!options.provider) {
       throw new Error('Missing blökkli agent option "provider".')
     }
+    const missing = await missingAgentPackages(options.provider)
+    if (missing.length) {
+      throw new Error(
+        `The blökkli agent needs packages that aren't installed: ${missing.join(', ')} (npm i ${missing.join(' ')}).`,
+      )
+    }
     if (!ctx.helper.nuxt.options.nitro?.experimental?.websocket) {
       ctx.helper.logger
         .error(`Nitro experimental WebSocket support is not enabled.
@@ -69,7 +76,7 @@ export default defineNuxtConfig({
     // @ts-expect-error Can indeed not exit, even if the types says it does.
     ctx.helper.nuxt.options.runtimeConfig.blokkli.agent ||= {}
     ctx.helper.nuxt.options.runtimeConfig.blokkli.agent.apiKey ||= ''
-    ctx.helper.nuxt.options.runtimeConfig.blokkli.agent.authSecret ||= ''
+    // The tokens' secret is blökkli's own: runtimeConfig.blokkli.authSecret.
 
     ctx.helper.addAlias(
       '#blokkli/agent/app',
@@ -125,11 +132,13 @@ export default defineNuxtConfig({
     })
     ctx.context.addCollector(promptsCollector)
 
-    // Add project tools and prompts directories to app TypeScript includes.
+    // The tools and prompts directories, the project's and the modules', in the
+    // app's TypeScript includes.
     ctx.helper.addAppTsInclude(projectToolsDir)
     ctx.helper.addAppTsInclude(projectPromptsDir)
     for (const dir of moduleBlokkliDirs) {
       ctx.helper.addAppTsInclude(path.join(dir, 'tools'))
+      ctx.helper.addAppTsInclude(path.join(dir, 'prompts'))
     }
 
     // Initialize skills collector with both module and project directories
@@ -233,9 +242,14 @@ export default defineNuxtConfig({
       handler: moduleResolver.resolve('./runtime/server/route'),
     })
 
-    // Add project skills and system-prompts directories to Nitro TypeScript includes.
+    // The skills and system-prompts directories, the project's and the
+    // modules', in Nitro's TypeScript includes.
     ctx.helper.addServerTsInclude(projectSkillsDir)
     ctx.helper.addServerTsInclude(projectSystemPromptsDir)
+    for (const dir of moduleBlokkliDirs) {
+      ctx.helper.addServerTsInclude(path.join(dir, 'skills'))
+      ctx.helper.addServerTsInclude(path.join(dir, 'system-prompts'))
+    }
 
     nuxt.hook('nitro:config', (nitroConfig) => {
       // Register the agent tool strip plugin for Nitro's Rollup build.

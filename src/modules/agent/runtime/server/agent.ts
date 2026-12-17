@@ -9,7 +9,7 @@ import { enableMock, toolDefinitions } from '#blokkli-build/agent-server'
 const sessionManager = new SessionManager(toolDefinitions)
 
 const config = useRuntimeConfig()
-const authSecret = config.blokkli?.agent?.authSecret || ''
+const authSecret = config.blokkli?.authSecret || ''
 const apiKey = config.blokkli?.agent?.apiKey || ''
 
 export default defineWebSocketHandler({

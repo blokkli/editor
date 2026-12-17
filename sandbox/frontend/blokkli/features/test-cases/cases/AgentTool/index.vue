@@ -27,6 +27,7 @@
 </template>
 
 <script setup lang="ts">
+import { z } from 'zod'
 import { ref, useBlokkli, onMounted } from '#imports'
 import {
   createToolMap,
@@ -36,6 +37,7 @@ import {
   isToolError,
 } from '#blokkli/agent/app/helpers/index'
 import { buildNewParagraphsTree } from '#blokkli/agent/app/helpers/mutationResult'
+import { stripSchemaOverhead } from '#blokkli/agent/server/server-tools'
 import { mcpTools } from '#blokkli-build/agent-client'
 import { itemEntityType } from '#blokkli-build/config'
 import type { AgentToolMap, AgentToolName } from '#blokkli-build/agent-client'
@@ -170,8 +172,19 @@ function onComponentDone(result: Record<string, unknown>) {
   resolveComponent = null
 }
 
+/** A tool's description and parameters as the server sends them to the model. */
+function getAgentToolDefinition(name: AgentToolName) {
+  const tool = getToolDefinition(toolMap, name)
+  return {
+    description: tool.description,
+    input_schema: stripSchemaOverhead(
+      z.toJSONSchema(tool.paramsSchema),
+    ) as Record<string, unknown>,
+  }
+}
+
 onMounted(() => {
-  emit('register', { runAgentTool, runComponentTool })
+  emit('register', { runAgentTool, runComponentTool, getAgentToolDefinition })
 })
 
 defineOptions({

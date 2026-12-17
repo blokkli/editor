@@ -95,11 +95,8 @@ const {
   eventBus,
   state,
   selection,
-  dom,
-  theme,
   context,
   definitions,
-  blocks,
   ui,
   permissions,
 } = useBlokkli()
@@ -125,37 +122,13 @@ function onPointerUp(e: PointerEvent) {
   ui.actionsToolbarLocked.value = true
   ui.isChangingOptions.value = true
 
+  // A mouse ends the change when it leaves the actions toolbar.
   if (e.pointerType === 'touch') {
     pointerTimeout = window.setTimeout(() => {
-      stopChangingOptions()
+      ui.actionsToolbarLocked.value = false
+      ui.stopChangingOptions()
     }, 2000)
   }
-}
-
-function stopChangingOptions() {
-  if (pointerTimeout) {
-    clearTimeout(pointerTimeout)
-  }
-  if (!ui.isChangingOptions.value) {
-    return
-  }
-
-  if (Array.isArray(props.uuids)) {
-    // Refresh the rects of the blocks because they might have changed.
-    props.uuids.forEach((uuid) => {
-      dom.refreshBlockRect(uuid)
-      const block = blocks.getBlock(uuid)
-      if (block) {
-        const el = dom.getDragElement(block)
-        if (el) {
-          theme.invalidateCachedStyle(el)
-        }
-      }
-    })
-  }
-  ui.actionsToolbarLocked.value = false
-  ui.isChangingOptions.value = false
-  eventBus.emit('option:finish-change')
 }
 
 class OptionCollector {

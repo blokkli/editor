@@ -49,18 +49,25 @@ This skill is the procedure and the traps.
   - the bundle `blokkli_fragment` under `bundles`
   - `field_blokkli_fragment_name` under `fields`
 - Export the config (`drush cex`), and update the schema in Nuxt. Without the
-  type `ParagraphBlokkliFragment`, the Drupal module disables fragments.
+  type `ParagraphBlokkliFragment`, or without its field
+  `fieldBlokkliFragmentName`, the Drupal module disables fragments.
 
-**The GraphQL fragment,** spread in the `paragraph` fragment and in every
-container's fragment whose field allows fragments:
+**The GraphQL fragment** `paragraphBlokkliFragment` comes with blökkli's Drupal
+module: the fragment's name and the texts that editors changed (the field
+`field_blokkli_fragment_texts`, added by `drush updb` on an existing site).
+Spread `...paragraphBlokkliFragment` in the `paragraph` fragment and in every
+container's fragment whose field allows fragments. Don't define it in the app:
+the build fails on an app's definition ("blökkli's Drupal module provides the
+GraphQL fragment …"), since it would override the module's. Delete such a
+definition from an earlier setup. For more fields of a fragment paragraph,
+define a fragment with another name on `ParagraphBlokkliFragment` and spread it
+next to `...paragraphBlokkliFragment`.
 
-```graphql
-fragment paragraphBlokkliFragment on ParagraphBlokkliFragment {
-  name: fieldBlokkliFragmentName
-}
-```
-
-Keep the alias `name`: blökkli's fragment component reads it.
+**The schema file** (`schemaOptionsPath` in Nuxt, `schema_file` in
+`paragraphs_blokkli.settings`) tells Drupal the fragments' texts: which are
+markup, their labels and defaults. Markup texts also need a text format on
+`field_blokkli_fragment_texts` (its setting `format`). After changing a
+fragment's texts, deploy the regenerated file and clear Drupal's caches.
 
 ## 2. The component
 
@@ -99,6 +106,11 @@ defineBlokkliFragment({
   `options`, `parentType`, `fieldListType`, `provider` (the host).
 - **One root element, always rendered while editing.** Show a placeholder when
   there's nothing to show, so that editors can select and move it.
+- **Texts that editors change:** declare them in `texts`, each with a default
+  (one per language or one for all), and render them with the returned handles:
+  `v-blokkli-editable="texts.title"` on the element, `.value` for the text. A
+  text with `markup: true` is HTML: `v-html="texts.intro.value"`, which is what
+  Drupal filtered, or the default. See the docs' "Fragments" page.
 
 ## 3. Allow it in the field
 

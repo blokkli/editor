@@ -19,7 +19,7 @@ compatibility: >-
   backend (drush, config export) and the Nuxt project.
 metadata:
   author: blokkli
-  version: '1.1.5'
+  version: '1.1.6'
   targets: '@blokkli/editor 2.x, paragraphs_blokkli 2.x'
   docs: https://docs.blokk.li/modules/drupal/blocks
 ---
@@ -117,6 +117,9 @@ assign them yourself.
 - **Library items** take their allowed types from `allow_library_conversion`,
   not from a field.
 - **Templates** allow every type.
+- **Compositions** (`blokkli_composition`) place a type only when it's set up
+  for them: `placeable-types.md` of the `blokkli-setup-compositions` skill.
+  Removing a placeable type drops its paragraphs from every stored composition.
 - The editor's add list offers the types allowed in the page's fields plus one
   level of nesting. A type that's only allowed deeper is only reachable in a
   selected container.
@@ -326,9 +329,10 @@ const { options } = defineBlokkli({
   finds classes in the files it scans.
 - **The schema file for Drupal** (`schemaOptionsPath` in Nuxt, `schema_file` in
   `paragraphs_blokkli.settings`):
-  - It's only for Drupal's own paragraphs widget, e.g. on the node edit form.
-    The editor doesn't need it, and Drupal doesn't validate option values
-    against it.
+  - It gives Drupal's own paragraphs widget the options, e.g. on the node edit
+    form; Drupal doesn't validate option values against it. It also tells Drupal
+    which texts of a fragment are markup: the editor needs it for those. Commit
+    it, and clear Drupal's caches after deploying a changed file.
   - Use an absolute `schemaOptionsPath`: a relative one resolves against Nuxt's
     source directory.
   - A relative `schema_file` is relative to the web root. If the file is missing

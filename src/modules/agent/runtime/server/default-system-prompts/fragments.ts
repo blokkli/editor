@@ -14,7 +14,7 @@ export default defineBlokkliAgentSystemPrompt({
         label: f.label,
         description: f.description,
       })),
-      'Fragments are hardcoded content components that can be added to the page. They have no content that can be edited by users.',
+      "Fragments are content components from the frontend's code that can be added to the page. Some have texts that users change: get_content_fields lists a placed fragment's texts (`<field>:<key>`, each with a label), update_text_fields changes them. A text that isn't stored shows the fragment's default (`isDefault`).",
     )
   },
 })

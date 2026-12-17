@@ -5,7 +5,7 @@
         :value="fullUrl"
         :size="430"
         level="H"
-        class="!w-full !h-auto aspect-square"
+        class="w-full! h-auto! aspect-square"
       />
     </PanelSection>
     <PanelSection :title="$t('link', 'Link')" padded>

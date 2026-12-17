@@ -18,7 +18,10 @@ import {
   calculateIntersection,
   getBounds,
   intersects,
+  isDoubleClick,
+  isInsideRect,
 } from '#blokkli/editor/helpers/geometry'
+import type { TimedClick } from '#blokkli/editor/helpers/geometry'
 import { modulo } from '#blokkli/editor/helpers/math'
 import {
   computed,
@@ -31,8 +34,10 @@ import {
 import { itemEntityType } from '#blokkli-build/config'
 import {
   defineItemDropdownAction,
+  defineRenderer,
   onBlokkliEvent,
 } from '#blokkli/editor/composables'
+import { CLICKABLE_ATTRIBUTE } from '#blokkli/helpers/directiveEntity'
 import type { Rectangle } from '#blokkli/editor/types/geometry'
 import type { RenderedFieldListItem } from '#blokkli/editor/types/field'
 
@@ -45,7 +50,8 @@ defineBlokkliFeature({
   id: 'selection',
   icon: 'bk_mdi_select',
   label: 'Selection',
-  description: 'Renders an overlay that highlights the selected blocks.',
+  description:
+    'Renders an overlay that highlights the selected blocks, and passes clicks on their v-blokkli-clickable elements to them (a double click on an editable in one opens it).',
 })
 
 const {
@@ -60,7 +66,128 @@ const {
   state,
   blocks,
   permissions,
+  keyboard,
+  directive,
 } = useBlokkli()
+
+/**
+ * The `v-blokkli-clickable` element under the point, in a selected block: the
+ * first click selects the block, as for any. Found by its rectangle: while
+ * editing, the page takes no pointer events. The point must be inside the
+ * block's own rectangle too, since a clickable clipped by an `overflow` keeps
+ * its full one. Where a host places blocks with its own markup, one can lie
+ * on another (an open dialog's backdrop over the composition's buttons, the
+ * dialog's text over the backdrop): the one the browser shows, or none.
+ */
+function clickableAt(x: number, y: number): HTMLElement | null {
+  for (const uuid of selection.uuids.value) {
+    const element = dom.registeredBlocks.value[uuid]
+    if (!element || !isInsideRect(x, y, element.getBoundingClientRect())) {
+      continue
+    }
+    const under: HTMLElement[] = []
+    for (const candidate of element.querySelectorAll<HTMLElement>(
+      `[${CLICKABLE_ATTRIBUTE}]:not(:disabled)`,
+    )) {
+      // A nested block's clickables wait for that block to be selected; a
+      // link would take the editor away.
+      if (
+        candidate.closest('[data-bk-uuid]')?.getAttribute('data-bk-uuid') !==
+          uuid ||
+        candidate.closest('a[href]')
+      ) {
+        continue
+      }
+      if (isInsideRect(x, y, candidate.getBoundingClientRect())) {
+        under.push(candidate)
+      }
+    }
+    if (!under.length) continue
+    const shown = dom.getShownElementAt(under, x, y)
+    if (shown) return shown
+    // Elsewhere the last: the inner one of nested clickables, and the one on
+    // top.
+    if (shown === undefined) return under[under.length - 1]!
+  }
+  return null
+}
+
+/** The text of a block under the point that the user may edit, and its element. */
+function editableAt(x: number, y: number) {
+  const field = directive.getEditableAtPoint(x, y)
+  if (
+    !field ||
+    field.type !== itemEntityType ||
+    !permissions.canEditFieldValue(field, field.fieldName)
+  ) {
+    return null
+  }
+  const element = directive.findEditableElement(field.fieldName, field)
+  return element ? { field, element } : null
+}
+
+/**
+ * The last click on a text, also the one that selected its block: a second one
+ * there makes a double click.
+ */
+let lastTextClick: (TimedClick & { key: string }) | null = null
+
+// The cursor asks every frame: the answer only changes when the pointer, the
+// artboard or the selection does.
+let cursorCache: { key: string; pointer: boolean } | null = null
+
+// The canvas takes every click. A renderer that draws nothing claims the
+// clicks on clickables of selected blocks, before the canvas selects or counts
+// a double click: only the element gets them. With Ctrl or Shift, the canvas
+// selects as usual. Every edit mode: it only changes what's visible.
+void defineRenderer('clickables', {
+  // Above the hover's `grab`, below the add buttons.
+  zIndex: 500,
+  collector: () => null,
+  render: () => {},
+  enabled: () =>
+    !selection.isDragging.value &&
+    !selection.isMultiSelecting.value &&
+    !selection.activeFieldLabel.value,
+  cursor: () => {
+    const { x, y } = animation.getMouseCoords()
+    const offset = ui.artboardOffset.value
+    const key = [x, y, offset.x, offset.y, ...selection.uuids.value].join(':')
+    if (cursorCache?.key !== key) {
+      cursorCache = { key, pointer: !!clickableAt(x, y) }
+    }
+    return cursorCache.pointer ? 'pointer' : null
+  },
+  onClick: ({ mouse }) => {
+    if (keyboard.isPressingControl.value || keyboard.isPressingShift.value) {
+      return false
+    }
+    const click = { x: mouse.x, y: mouse.y, time: Date.now() }
+    const previous = lastTextClick
+    const editable = editableAt(mouse.x, mouse.y)
+    lastTextClick = editable ? { ...click, key: editable.field.key } : null
+    const clickable = clickableAt(mouse.x, mouse.y)
+    if (!clickable) return false
+    // A double click on a text in it edits the text. The first click selects
+    // the block or is the element's (the tab shows); the second opens the
+    // text instead of clicking again, which would close what the first opened.
+    if (
+      editable &&
+      clickable.contains(editable.element) &&
+      previous?.key === editable.field.key &&
+      isDoubleClick(previous, click)
+    ) {
+      lastTextClick = null
+      eventBus.emit('editable:open', {
+        fieldName: editable.field.fieldName,
+        uuid: editable.field.uuid,
+      })
+      return true
+    }
+    clickable.click()
+    return true
+  },
+})
 
 const originatesFromTextInput = (e: Event): boolean =>
   e.target instanceof HTMLInputElement ||

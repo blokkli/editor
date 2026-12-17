@@ -859,14 +859,25 @@ export default function (
     eventBus.emit('animationFrame:after')
   })
 
+  // The canvas only draws on request. What changes what it shows without the
+  // artboard moving: the pointer (hover), a box scrolled inside the page (a
+  // carousel's track), a block that changed its size (an image that loaded).
   function onWindowMouseMove(e: MouseEvent) {
     mouseX = e.pageX
     mouseY = e.pageY
+    requestDraw()
   }
+
+  let pageElement: HTMLElement | null = null
 
   onMounted(() => {
     document.body.addEventListener('wheel', requestDraw, { passive: false })
     window.addEventListener('pointermove', onWindowMouseMove, { capture: true })
+    pageElement = ui.artboardElement()
+    pageElement.addEventListener('scroll', requestDraw, {
+      capture: true,
+      passive: true,
+    })
   })
 
   onBeforeUnmount(() => {
@@ -874,6 +885,7 @@ export default function (
     window.removeEventListener('pointermove', onWindowMouseMove, {
       capture: true,
     })
+    pageElement?.removeEventListener('scroll', requestDraw, { capture: true })
   })
 
   const requestDraw = () => (iterator = 120)
@@ -884,6 +896,7 @@ export default function (
   onBlokkliEvent('select:toggle', requestDraw)
   onBlokkliEvent('option:update', requestDraw)
   onBlokkliEvent('state:reloaded', requestDraw)
+  onBlokkliEvent('block:resize', requestDraw)
 
   // During native drag (file drop from OS), pointermove doesn't fire.
   // The DragIndicator feeds coordinates via this event instead.

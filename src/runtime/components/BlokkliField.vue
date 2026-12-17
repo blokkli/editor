@@ -1,61 +1,78 @@
 <template>
-  <slot
-    v-if="!isGlobalProxyMode && !rendersPager"
-    :items="filteredList"
-    :shown-index="null"
-  />
-  <Component
-    :is="DraggableList"
-    v-if="rendersEditorList"
-    :list="filteredList"
-    :name
-    :entity
-    :field-key
-    :allowed-fragments
-    :nesting-level
-    :drop-alignment
-    :field-list-type
-    :class="proxyMode ? attrs.class : [attrs.class, editorListClass]"
-    :list-class="proxyMode ? editorListClass : undefined"
-    :is-nested
-    :z-index
-    :language="providerEntity?.language"
-    :proxy-mode
-    :tag
-    :global-proxy-mode="!!isGlobalProxyMode"
-    :should-render-item="shouldRenderItem"
-  >
-    <!-- The slot renders the shown block below the band. -->
-    <template v-if="rendersSlot" #default="slotProps">
-      <slot v-bind="slotProps" />
-    </template>
-  </Component>
-  <component
-    :is="tag"
-    v-else-if="
-      !editOnly &&
-      (filteredList.length || isEditing || isPreview) &&
-      !proxyMode &&
-      !isGlobalProxyMode
-    "
-    :class="[
-      attrs.class,
-      {
-        [nonEmptyClass]: filteredList.length,
-      },
-      listClass,
-    ]"
-  >
-    <BlokkliItem
-      v-for="(item, i) in filteredList"
-      :key="item.uuid + fieldListType"
-      v-bind="item"
-      :parent-type
-      :data-bk-uuid="isPreview ? item.uuid : undefined"
-      :index="i"
+  <!-- Measuring: the field the editor measures in renders what it asked for. -->
+  <template v-if="isMeasuring">
+    <component
+      :is="tag"
+      v-if="measured"
+      :class="[attrs.class, listClass, nonEmptyClass]"
+    >
+      <Component
+        :is="measured.component"
+        :key="measured.id"
+        v-bind="measured.props"
+        @ready="measured.ready"
+      />
+    </component>
+  </template>
+  <template v-else>
+    <slot
+      v-if="!isGlobalProxyMode && !rendersPager"
+      :items="filteredList"
+      :shown-index="null"
     />
-  </component>
-  <slot v-if="!isGlobalProxyMode" name="after" :items="filteredList" />
+    <Component
+      :is="DraggableList"
+      v-if="rendersEditorList"
+      :list="filteredList"
+      :name
+      :entity
+      :field-key
+      :allowed-fragments
+      :nesting-level
+      :drop-alignment
+      :field-list-type
+      :class="proxyMode ? attrs.class : [attrs.class, editorListClass]"
+      :list-class="proxyMode ? editorListClass : undefined"
+      :is-nested
+      :z-index
+      :language="providerEntity?.language"
+      :proxy-mode
+      :tag
+      :global-proxy-mode="!!isGlobalProxyMode"
+      :should-render-item="shouldRenderItem"
+    >
+      <!-- The slot renders the shown block below the band. -->
+      <template v-if="rendersSlot" #default="slotProps">
+        <slot v-bind="slotProps" />
+      </template>
+    </Component>
+    <component
+      :is="tag"
+      v-else-if="
+        !editOnly &&
+        (filteredList.length || isEditing || isPreview) &&
+        !proxyMode &&
+        !isGlobalProxyMode
+      "
+      :class="[
+        attrs.class,
+        {
+          [nonEmptyClass]: filteredList.length,
+        },
+        listClass,
+      ]"
+    >
+      <BlokkliItem
+        v-for="(item, i) in filteredList"
+        :key="item.uuid + fieldListType"
+        v-bind="item"
+        :parent-type
+        :data-bk-uuid="isPreview ? item.uuid : undefined"
+        :index="i"
+      />
+    </component>
+    <slot v-if="!isGlobalProxyMode" name="after" :items="filteredList" />
+  </template>
 </template>
 
 <script lang="ts" setup>
@@ -87,6 +104,7 @@ import {
   INJECT_GLOBAL_PROXY_MODE,
   INJECT_FIELD_USES_PROXY,
   INJECT_FIELD_PARENT_TYPE,
+  INJECT_MEASURE_TARGET,
 } from '../helpers/injections'
 import type { FieldDropAlignment } from '#blokkli/types/field'
 import type { VueClassProp } from '#blokkli/types/vue'
@@ -240,6 +258,17 @@ const entity = inject(INJECT_ENTITY_CONTEXT)
 if (!entity) {
   throw new Error('Missing entity context.')
 }
+
+// In the measuring mode: what the editor asked this field to render, if
+// anything.
+const measure = inject(INJECT_MEASURE_TARGET, null)
+const isMeasuring = !!measure
+const measured = computed(() => {
+  const target = measure?.value
+  return target && target.host === entity.uuid && target.field === props.name
+    ? target
+    : null
+})
 
 // The type of the block that holds the field: its blocks are nested in it.
 const parentType = isNested ? entity.bundle : ''

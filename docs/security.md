@@ -94,6 +94,25 @@ server, that's a style element in the head, which needs the page's nonce:
 [nuxt-security](#nuxt-security) adds it. In the browser, it's a constructable
 stylesheet, which the policy doesn't restrict.
 
+### Compositions
+
+A [composition](/modules/composition/) is markup and CSS that the agent writes.
+Nuxt's server compiles it, refuses what isn't allowed, and signs the result; the
+page verifies the signature and checks the tree again before it renders it. A
+composition has no scripts, no event handlers and no expressions, and its CSS
+loads nothing (`url()`, `@import`, `@font-face` are refused).
+
+- **Keys:** the private key is in Nuxt's server only, one per environment
+  ([Setup](/modules/composition/setup#_2-make-keys)). A key that leaks lets its
+  holder sign compositions, but the page's second check still keeps scripts and
+  event handlers off the page. Revoke it: its compositions then render without
+  their CSS until they're compiled again.
+- **Who writes:** the compile route signs only with a token from the backend for
+  compositions, which Drupal gives to users with "Write blökkli compositions".
+- **Texts:** a composition's words render as text, a markup text
+  (`v-html="texts.intro"`) as the HTML the backend filtered with its field's
+  text format.
+
 ## Content-Security-Policy
 
 The editor works under a strict policy: scripts only with the page's nonce, no
@@ -107,6 +126,7 @@ default-src 'none';
 script-src 'nonce-…' 'strict-dynamic';
 script-src-attr 'none';
 style-src 'self' 'nonce-…';
+style-src-attr 'unsafe-inline';
 img-src 'self' blob: https://i.ytimg.com;
 font-src 'self';
 connect-src 'self';
@@ -137,6 +157,12 @@ What the editor needs:
 - **`frame-src`:** the editor frames the forms and the rich text editor of your
   backend. Add its origin if it isn't the frontend's. The same goes for
   `img-src` and `media-src`, if your backend serves the files.
+- **`style-src-attr`:**
+  [compositions](/modules/composition/setup#_4-the-content-security-policy)
+  render style attributes on the server (`style="--i: 3"`). Allow them with
+  `style-src-attr 'unsafe-inline'`, a directive of its own: next to a nonce,
+  browsers ignore `'unsafe-inline'` in `style-src`. Their `<style>` elements
+  take the page's nonce.
 - **No `eval`:** the agent module sets zod's `jitless` mode when the app starts,
   so zod doesn't compile schemas with `new Function`. That's zod's global
   setting, so your own zod schemas on the client run without compiling too.
@@ -185,6 +211,8 @@ export default defineNuxtConfig({
         'script-src': ["'nonce-{{nonce}}'", "'strict-dynamic'"],
         'script-src-attr': ["'none'"],
         'style-src': ["'self'", "'nonce-{{nonce}}'"],
+        // For compositions only.
+        'style-src-attr': ["'unsafe-inline'"],
         'img-src': ["'self'", 'blob:', 'https://i.ytimg.com'],
         'font-src': ["'self'"],
         'connect-src': ["'self'"],
@@ -208,6 +236,8 @@ export default defineNuxtConfig({
     // agent's prompts.
     '/api/graphql_middleware/**': { security: { xssValidator: false } },
     '/api/blokkli/agent/**': { security: { xssValidator: false } },
+    // A composition's source, which the server compiles and checks.
+    '/api/blokkli/composition/**': { security: { xssValidator: false } },
   },
 })
 ```

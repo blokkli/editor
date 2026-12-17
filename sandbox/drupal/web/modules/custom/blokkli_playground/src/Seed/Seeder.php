@@ -24,6 +24,9 @@ use Drupal\Core\State\StateInterface;
 use Drupal\datetime\Plugin\Field\FieldType\DateTimeItemInterface;
 use Drupal\paragraphs\ParagraphInterface;
 use Drupal\paragraphs_blokkli\BlokkliOptionsSchemaHelper;
+use Drupal\paragraphs_blokkli\ParagraphsBlokkliTexts;
+use Drupal\paragraphs_blokkli\Plugin\Field\FieldType\ParagraphsBlokkliTextsFieldItemList;
+use Drupal\paragraphs_blokkli_composition\CompositionSource;
 use Drupal\pathauto\PathautoGeneratorInterface;
 use Drupal\user\UserInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -65,10 +68,19 @@ final class Seeder {
     'source',
     'options',
     'outdated',
+    'outdated_texts',
     'frontend_route',
     'invalid',
     'deleted',
+    'composition',
   ];
+
+  /**
+   * The option of a composition's paragraph: its tag's key in the source.
+   *
+   * CHILD_KEY_OPTION in src/modules/composition/runtime/shared/markup.ts.
+   */
+  private const COMPOSITION_KEY_OPTION = 'bkCompositionKey';
 
   /**
    * How the files refer to other entities, e.g. `{ node: town-hall }`.
@@ -141,6 +153,16 @@ final class Seeder {
    */
   private array $frontendRoutes = [];
 
+  /**
+   * The bake's compiled compositions by name, or NULL without them.
+   */
+  private ?array $compositions = NULL;
+
+  /**
+   * The compositions the paragraphs use: [name => TRUE].
+   */
+  private array $usedCompositions = [];
+
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly EntityFieldManagerInterface $entityFieldManager,
@@ -157,23 +179,36 @@ final class Seeder {
     private readonly PathautoGeneratorInterface $pathautoGenerator,
     #[Autowire(service: 'paragraphs_blokkli.options_schema_helper')]
     private readonly BlokkliOptionsSchemaHelper $optionsSchema,
+    #[Autowire(service: 'paragraphs_blokkli.texts')]
+    private readonly ParagraphsBlokkliTexts $texts,
   ) {}
 
   /**
    * Seeds the content of a directory with the given original language.
+   *
+   * @param string $directory
+   *   The content directory.
+   * @param string $source
+   *   The original language.
+   * @param string|null $compositions
+   *   The compiled sources of compositions/, as the bake writes them
+   *   (`blokkli composition compile --out`).
    *
    * @return int[]
    *   The number of created entities by entity type.
    *
    * @throws \Drupal\blokkli_playground\Seed\SeedException
    */
-  public function seed(string $directory, string $source): array {
+  public function seed(string $directory, string $source, ?string $compositions = NULL): array {
     $this->directory = rtrim($directory, '/');
     $this->source = $source;
     $this->languages = array_keys($this->languageManager->getLanguages());
     $this->timezone = new \DateTimeZone($this->configFactory->get('system.date')->get('timezone.default') ?: 'UTC');
     if (!in_array($source, $this->languages, TRUE)) {
       throw new SeedException(["The source language '$source' isn't a language of the site (" . implode(', ', $this->languages) . ').']);
+    }
+    if ($compositions !== NULL) {
+      $this->compositions = $this->readCompositions($compositions);
     }
     // The admin comes from the installation.
     $this->keys['user']['admin'] = TRUE;
@@ -197,6 +232,9 @@ final class Seeder {
       if (!isset($this->keys[$ref->entityType][$ref->key])) {
         $this->error("$path: there's no $ref->entityType '$ref->key'");
       }
+    }
+    foreach (array_keys(array_diff_key($this->compositions ?? [], $this->usedCompositions)) as $name) {
+      $this->error("compositions/$name.composition: no paragraph uses it (composition: $name)");
     }
     $this->reserveNodeIds($items['node']);
     $items['node'] = $this->sortNodes($items['node']);
@@ -467,6 +505,16 @@ final class Seeder {
         $options = $this->options($bundle, $data['options'], $source, $this->at($path, 'options'));
       }
     }
+    $behaviorSettings = [];
+    if (array_key_exists('composition', $data)) {
+      if ($entityType !== 'paragraph') {
+        $this->error("$path: only paragraphs have a composition");
+      }
+      else {
+        $textsField = $this->textsFieldName($definitions);
+        $options = $this->composition($bundle, $data['composition'], $options, $paragraphs, $this->textsOf($definitions, $values), $textsField === NULL ? NULL : $definitions[$textsField], $path, $behaviorSettings);
+      }
+    }
 
     return new Item(
       entityType: $entityType,
@@ -482,7 +530,80 @@ final class Seeder {
       path: $path,
       invalid: ($data['invalid'] ?? FALSE) === TRUE,
       deleted: ($data['deleted'] ?? FALSE) === TRUE,
+      behaviorSettings: $behaviorSettings,
+      outdatedTexts: $this->outdatedTexts($data['outdated_texts'] ?? NULL, $outdated, $source, $translations, $values, $this->textsFieldName($definitions), $path),
     );
+  }
+
+  /**
+   * The texts of an entity's field of texts that are outdated, by language.
+   *
+   * Every text of an outdated language: an entity with a field of texts is
+   * outdated while one of its texts is. And the texts that `outdated_texts`
+   * names, `{ de: [title, lead] }`.
+   *
+   * @param mixed $named
+   *   The entity's `outdated_texts`.
+   * @param string[] $outdated
+   *   The outdated languages; a paragraph's are its host's.
+   * @param string $source
+   *   The source language.
+   * @param string[] $translations
+   *   The languages the entity gets a translation in.
+   * @param array $values
+   *   The entity's converted values, by language.
+   * @param string|null $textsField
+   *   The entity's field of texts, NULL if it has none.
+   * @param string $path
+   *   Where the entity is, for messages.
+   *
+   * @return array<string, string[]>
+   *   The keys of the outdated texts, by language.
+   */
+  private function outdatedTexts(mixed $named, array $outdated, string $source, array $translations, array $values, ?string $textsField, string $path): array {
+    $at = $this->at($path, 'outdated_texts');
+    if ($textsField === NULL) {
+      if ($named !== NULL) {
+        $this->error("$at: only an entity with a field of texts has outdated texts");
+      }
+      return [];
+    }
+    // The keys of a translation's own texts.
+    $own = fn (string $langcode): array => array_column($values[$langcode][$textsField] ?? [], 'key');
+    $keys = [];
+    foreach (array_intersect($outdated, $translations) as $langcode) {
+      $keys[$langcode] = $own($langcode);
+    }
+    if ($named === NULL) {
+      return $keys;
+    }
+    if (!is_array($named) || array_is_list($named)) {
+      $this->error("$at: expected the keys of the texts by language, { de: [title] }");
+      return $keys;
+    }
+    foreach ($named as $langcode => $list) {
+      $langcode = (string) $langcode;
+      if ($langcode === $source) {
+        $this->error("$at.$langcode: the source language's texts are never outdated");
+        continue;
+      }
+      if (!in_array($langcode, $translations, TRUE)) {
+        $this->error("$at.$langcode: there's no translation in '$langcode'");
+        continue;
+      }
+      if (!is_array($list) || !array_is_list($list)) {
+        $this->error("$at.$langcode: expected a list of keys");
+        continue;
+      }
+      foreach ($list as $key) {
+        if (!is_string($key) || !in_array($key, $own($langcode), TRUE)) {
+          $this->error("$at.$langcode: there's no text '" . (is_scalar($key) ? $key : '') . "' in '$langcode'");
+          continue;
+        }
+        $keys[$langcode][] = $key;
+      }
+    }
+    return array_map(fn (array $list): array => array_values(array_unique($list)), $keys);
   }
 
   /**
@@ -536,6 +657,22 @@ final class Seeder {
    * Converts a field's value from the files into field items.
    */
   private function convert(FieldDefinitionInterface $definition, mixed $value, string $at): array {
+    // Texts by key are a map, `{ title: …, lead: … }`; a null leaves a key
+    // out of its language, which then shows the source's.
+    if ($definition->getType() === 'paragraphs_blokkli_texts') {
+      if (!is_array($value) || ($value && array_is_list($value))) {
+        $this->error("$at: expected the texts as a map by key");
+        return [];
+      }
+      $converted = [];
+      foreach ($value as $key => $text) {
+        if ($text !== NULL) {
+          $converted[] = ['key' => (string) $key, 'value' => $text];
+        }
+      }
+      return $converted;
+    }
+
     $items = is_array($value) && array_is_list($value) ? $value : [$value];
     $converted = [];
     foreach ($items as $delta => $item) {
@@ -664,6 +801,198 @@ final class Seeder {
         is_bool($value) => $value ? '1' : '0',
         default => (string) $value,
       };
+    }
+    return $options;
+  }
+
+  /**
+   * Reads the bake's compiled compositions.
+   *
+   * As `blokkli composition compile --out` writes them:
+   * { name: { value, source, children, warnings } }.
+   */
+  private function readCompositions(string $file): array {
+    $json = is_file($file) ? file_get_contents($file) : FALSE;
+    if ($json === FALSE) {
+      $this->error("--compositions: can't read $file");
+      return [];
+    }
+    try {
+      $data = json_decode($json, TRUE, 512, JSON_THROW_ON_ERROR);
+    }
+    catch (\JsonException $e) {
+      $this->error("--compositions: $file isn't JSON: " . $e->getMessage());
+      return [];
+    }
+    if (!is_array($data) || ($data && array_is_list($data))) {
+      $this->error("--compositions: $file isn't what `blokkli composition compile --out` writes");
+      return [];
+    }
+    return $data;
+  }
+
+  /**
+   * The texts by key of an entity's field of texts, by language.
+   *
+   * @param \Drupal\Core\Field\FieldDefinitionInterface[] $definitions
+   *   The entity's field definitions.
+   * @param array $values
+   *   The entity's converted values, by language.
+   *
+   * @return array<string, array<string, mixed>>
+   *   The texts by key, by language: none without a field of texts.
+   */
+  private function textsOf(array $definitions, array $values): array {
+    $name = $this->textsFieldName($definitions);
+    if ($name === NULL) {
+      return [];
+    }
+    return array_map(fn (array $fields) => array_column($fields[$name] ?? [], 'value', 'key'), $values);
+  }
+
+  /**
+   * The name of an entity's field of texts.
+   *
+   * @param \Drupal\Core\Field\FieldDefinitionInterface[] $definitions
+   *   The entity's field definitions.
+   *
+   * @return string|null
+   *   The field's name, or NULL if the entity has none.
+   */
+  private function textsFieldName(array $definitions): ?string {
+    foreach ($definitions as $name => $definition) {
+      if ($definition->getType() === 'paragraphs_blokkli_texts') {
+        return (string) $name;
+      }
+    }
+    return NULL;
+  }
+
+  /**
+   * Gives a composition its signed value and its source, and checks them.
+   *
+   * Both come from the bake's compiled sources: the value as the option's
+   * string, stored as it is, the source as stored beside it (the editor's,
+   * which pages don't load). The source only places the paragraphs, by key;
+   * their fields are in the files. Each tag the source places needs one of the
+   * composition's paragraphs, with its key in the option bkCompositionKey and
+   * the tag's paragraph type. The texts it refers to are in the files, in the
+   * paragraph's field of texts: each in the source language, and no other.
+   *
+   * @param string $bundle
+   *   The paragraph type.
+   * @param mixed $name
+   *   The source's name: compositions/<name>.composition.
+   * @param array $options
+   *   The paragraph's options, converted.
+   * @param array $paragraphs
+   *   The paragraph's own paragraphs by field, as items.
+   * @param array $texts
+   *   The paragraph's texts by key, by language; the source language first.
+   * @param \Drupal\Core\Field\FieldDefinitionInterface|null $textsDefinition
+   *   The paragraph's field of texts, NULL if it has none. Its text format
+   *   takes the markup texts.
+   * @param string $path
+   *   Where it is, for messages.
+   * @param array $behaviorSettings
+   *   The paragraph's other behavior settings, by plugin ID: gets the source
+   *   and the keys of its texts.
+   *
+   * @return array
+   *   The options, with the signed value.
+   */
+  private function composition(string $bundle, mixed $name, array $options, array $paragraphs, array $texts, ?FieldDefinitionInterface $textsDefinition, string $path, array &$behaviorSettings): array {
+    $at = $this->at($path, 'composition');
+    $textsField = $textsDefinition?->getName();
+    if (!is_string($name) || $name === '') {
+      $this->error("$at: expected the name of a source in compositions/");
+      return $options;
+    }
+    if ($this->compositions === NULL) {
+      $this->error("$at: the sources in compositions/ are compiled by the bake (blokkli-playground:seed --compositions=<file>)");
+      return $options;
+    }
+    $entry = $this->compositions[$name] ?? NULL;
+    if (!is_array($entry) || !is_string($entry['value'] ?? NULL) || !is_string($entry['source'] ?? NULL) || !is_array($entry['children'] ?? NULL) || !is_array($entry['texts'] ?? NULL)) {
+      $this->error("$at: there's no compiled source '$name' (compositions/$name.composition)");
+      return $options;
+    }
+    $this->usedCompositions[$name] = TRUE;
+    $option = NULL;
+    foreach ($this->optionsSchema->getOptionsForBundle($bundle) as $optionName => $definition) {
+      if (is_array($definition) && ($definition['dataType'] ?? NULL) === 'composition') {
+        $option = (string) $optionName;
+        break;
+      }
+    }
+    if ($option === NULL) {
+      $this->error("$at: the paragraph type '$bundle' has no composition option");
+      return $options;
+    }
+    if (array_key_exists($option, $options)) {
+      $this->error("$at: the option '$option' is the source's, not one of the options");
+      return $options;
+    }
+    // The strings the editor stores, as they are.
+    $options[$option] = $entry['value'];
+    $behaviorSettings[CompositionSource::PLUGIN_ID] = [
+      CompositionSource::KEY => $entry['source'],
+      CompositionSource::TEXTS_KEY => $entry['texts'],
+    ];
+
+    $sourceTexts = reset($texts) ?: [];
+    foreach (array_keys($entry['texts']) as $key) {
+      if (!isset($sourceTexts[$key]) || $sourceTexts[$key] === '') {
+        $where = $textsField ?? "the field of texts that the paragraph type '$bundle' lacks";
+        $this->error("$path: compositions/$name.composition refers to texts.$key: give it a text in $where, in the source language");
+      }
+    }
+    // A markup text (`v-html`) needs a text format on the field.
+    $format = $textsDefinition ? $this->texts->getFormat($textsDefinition) : NULL;
+    foreach ($entry['texts'] as $key => $role) {
+      if ($role === ParagraphsBlokkliTexts::ROLE_MARKUP && $format === NULL) {
+        $where = $textsField ?? "the field of texts that the paragraph type '$bundle' lacks";
+        $this->error("$path: compositions/$name.composition has texts.$key as a markup text (v-html): $where needs a text format for markup texts");
+      }
+    }
+    foreach ($texts as $langcode => $languageTexts) {
+      foreach (array_keys($languageTexts) as $key) {
+        if (!isset($entry['texts'][$key])) {
+          $this->error($this->at($path, (string) $textsField) . ".$key: compositions/$name.composition has no texts.$key ($langcode)");
+        }
+      }
+    }
+
+    $placed = [];
+    foreach ($paragraphs as $items) {
+      foreach ($items as $item) {
+        $key = $item->options[self::COMPOSITION_KEY_OPTION] ?? NULL;
+        if ($key === NULL) {
+          $this->error("$item->path: a composition's paragraph needs the option " . self::COMPOSITION_KEY_OPTION . ', the key of its tag in the source');
+        }
+        elseif (isset($placed[$key])) {
+          $this->error("$item->path: another paragraph has the key '$key'");
+        }
+        else {
+          $placed[$key] = $item;
+        }
+      }
+    }
+    foreach ($entry['children'] as $child) {
+      $key = is_array($child) ? (string) ($child['key'] ?? '') : '';
+      $type = is_array($child) ? (string) ($child['bundle'] ?? '') : '';
+      $item = $placed[$key] ?? NULL;
+      if (!$item) {
+        $this->error("$path: the source places '$key', a paragraph of type '$type' with " . self::COMPOSITION_KEY_OPTION . ": $key");
+        continue;
+      }
+      if ($item->bundle !== $type) {
+        $this->error("$item->path: the source places '$key' as a paragraph of type '$type'");
+      }
+      unset($placed[$key]);
+    }
+    foreach ($placed as $key => $item) {
+      $this->error("$item->path: compositions/$name.composition places no '$key'");
     }
     return $options;
   }
@@ -855,6 +1184,11 @@ final class Seeder {
     if ($item->options && $entity instanceof ParagraphInterface) {
       $entity->setBehaviorSettings('paragraphs_blokkli_data', $item->options);
     }
+    if ($entity instanceof ParagraphInterface) {
+      foreach ($item->behaviorSettings as $pluginId => $settings) {
+        $entity->setBehaviorSettings($pluginId, $settings);
+      }
+    }
 
     $metadata = $this->contentTranslationManager->isEnabled($item->entityType, $item->bundle);
     foreach ($item->translations as $langcode) {
@@ -863,6 +1197,10 @@ final class Seeder {
         $this->contentTranslationManager->getTranslationMetadata($translation)->setSource($item->source);
         $this->contentTranslationManager->getTranslationMetadata($translation)->setOutdated(in_array($langcode, $item->outdated, TRUE));
       }
+    }
+
+    foreach ($item->outdatedTexts as $langcode => $keys) {
+      $this->markTextsOutdated($entity->getTranslation($langcode), $keys);
     }
 
     $problems = [];
@@ -875,6 +1213,32 @@ final class Seeder {
       throw new SeedException($problems);
     }
     return $entity;
+  }
+
+  /**
+   * Makes texts of a translation outdated.
+   *
+   * Their hash becomes that of an empty source text: no source text of the
+   * files is empty, so it differs from their source's. Saving keeps it.
+   *
+   * @param \Drupal\Core\Entity\ContentEntityInterface $translation
+   *   The translation.
+   * @param string[] $keys
+   *   The keys of its outdated texts.
+   */
+  private function markTextsOutdated(ContentEntityInterface $translation, array $keys): void {
+    foreach ($translation->getFields() as $items) {
+      if (!$items instanceof ParagraphsBlokkliTextsFieldItemList) {
+        continue;
+      }
+      $values = $items->getValue();
+      foreach ($values as $delta => $value) {
+        if (in_array($value['key'] ?? NULL, $keys, TRUE)) {
+          $values[$delta]['source_hash'] = ParagraphsBlokkliTextsFieldItemList::sourceHash(NULL);
+        }
+      }
+      $items->setValue($values);
+    }
   }
 
   /**

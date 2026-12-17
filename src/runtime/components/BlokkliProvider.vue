@@ -52,6 +52,17 @@
       <div v-if="!isReady" style="height: 100vh" />
     </ClientOnly>
 
+    <ClientOnly v-else-if="isMeasuring">
+      <MeasureProvider>
+        <slot
+          :is-editing="false"
+          :can-edit
+          :is-preview="false"
+          :entity="entity as any"
+        />
+      </MeasureProvider>
+    </ClientOnly>
+
     <slot
       v-else
       :is-editing
@@ -100,6 +111,7 @@ import type PreviewProviderSFC from './../editor/components/PreviewProvider.vue'
 import type EditProviderSFC from './../editor/components/EditProvider.vue'
 import type BlokkliRootErrorBoundarySFC from './../editor/components/BlokkliRootErrorBoundary.vue'
 import type EditIndicatorSFC from './../editor/components/EditIndicator.vue'
+import type MeasureProviderSFC from './../editor/components/MeasureProvider.vue'
 
 type BlokkliProviderProps = {
   /**
@@ -232,6 +244,14 @@ const BlokkliRootErrorBoundary = (
     : null
 ) as typeof BlokkliRootErrorBoundarySFC
 
+const MeasureProvider = (
+  import.meta.client
+    ? defineAsyncComponent(
+        () => import('./../editor/components/MeasureProvider.vue'),
+      )
+    : null
+) as typeof MeasureProviderSFC
+
 const EditIndicator = (
   import.meta.client
     ? defineAsyncComponent(
@@ -270,11 +290,22 @@ const isPreviewing = computed<boolean>(
   () => !!props.entityUuid && route.query.blokkliPreview === props.entityUuid,
 )
 
+// The page as a visitor sees it, but only the field the editor measures in
+// renders, and only what it asks for.
+const isMeasuring = computed<boolean>(
+  () =>
+    isClient &&
+    !isInEditor.value &&
+    !!props.entityUuid &&
+    route.query.blokkliMeasure === props.entityUuid,
+)
+
 const showIndicator = computed<boolean>(
   () =>
     !!props.permissions.length &&
     !route.query.blokkliEditing &&
-    !route.query.blokkliPreview,
+    !route.query.blokkliPreview &&
+    !route.query.blokkliMeasure,
 )
 
 function edit(): void {

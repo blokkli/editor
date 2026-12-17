@@ -21,8 +21,8 @@
             :class="[
               'bk-scheme-' + option.theme,
               {
-                '!bg-scheme-normal !text-scheme-text': rating === option.value,
-                '!text-mono-300': submitted && option.value !== rating,
+                'bg-scheme-normal! text-scheme-text!': rating === option.value,
+                'text-mono-300!': submitted && option.value !== rating,
               },
             ]"
           >

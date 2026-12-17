@@ -1,0 +1,48 @@
+import { z } from 'zod'
+import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
+import { components, tokens } from '#blokkli-build/composition-definitions'
+import { reservedIds } from '#blokkli-build/composition-config'
+import { componentGuides, site } from '#blokkli-build/composition-guide'
+import { writeGuide } from '../../../agent/guide'
+import {
+  canWriteCompositions,
+  findTextsField,
+  getChildTypes,
+} from '../../../agent/composition'
+
+export default defineBlokkliAgentTool({
+  name: 'get_composition_guide',
+  description:
+    "Get the guide to compositions: what the markup may hold, the site's paragraphs a composition places (images, links), the rules of its CSS, the design tokens, the breakpoints and the site's own conventions. Call it once before you write a composition.",
+  category: 'query',
+  lazy: true,
+  prunedSummary: () => 'composition guide',
+  modes: ['editing', 'readonly', 'translating', 'review'],
+  isAvailable: canWriteCompositions,
+  label($t) {
+    return $t('aiAgentGetCompositionGuideRunning', 'Reading the style guide', {
+      more: true,
+    })
+  },
+  paramsSchema: z.object({}),
+  resultSchema: z.object({ guide: z.string() }),
+  execute(ctx) {
+    return {
+      label: ctx.app.$t(
+        'aiAgentGetCompositionGuideDone',
+        'Read the style guide',
+      ),
+      result: {
+        guide: writeGuide({
+          tokens,
+          types: getChildTypes(ctx.app),
+          reservedIds,
+          site,
+          components,
+          componentGuides,
+          textsField: findTextsField(ctx.app),
+        }),
+      },
+    }
+  },
+})

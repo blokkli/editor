@@ -4,7 +4,7 @@ import { enableMock, toolDefinitions } from '#blokkli-build/agent-server'
 import type { UsageTurn, RoutingRequest } from '../shared/types'
 import { resolveSkills } from './helpers/skills'
 import { preprocessPrompt } from './helpers/routing'
-import { validateToken } from './helpers/security'
+import { validateAuthToken } from '#blokkli/server/helpers/authToken'
 
 const config = useRuntimeConfig()
 
@@ -19,8 +19,8 @@ export default defineEventHandler(async (event) => {
 
   // Routing calls the model with the server's key: only for clients the
   // backend let in, like the WebSocket and the stream.
-  const authSecret = config.blokkli?.agent?.authSecret
-  if (!authSecret || !validateToken(body.authToken, authSecret)) {
+  const authSecret = config.blokkli?.authSecret || ''
+  if (!validateAuthToken(body.authToken, authSecret, 'agent')) {
     throw createError({ statusCode: 401, message: 'Unauthorized' })
   }
 

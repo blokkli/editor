@@ -140,15 +140,15 @@ development.
 
 ## Environment Variables
 
-| Variable                         | Description                                           |
-| -------------------------------- | ----------------------------------------------------- |
-| `NUXT_BLOKKLI_AGENT_API_KEY`     | API key for the LLM provider (Anthropic or OpenAI)    |
-| `NUXT_BLOKKLI_AGENT_AUTH_SECRET` | Secret used for HMAC signing of WebSocket auth tokens |
+| Variable                     | Description                                                       |
+| ---------------------------- | ----------------------------------------------------------------- |
+| `NUXT_BLOKKLI_AGENT_API_KEY` | API key for the LLM provider (Anthropic or OpenAI)                |
+| `NUXT_BLOKKLI_AUTH_SECRET`   | Secret of the backend's tokens (`getAuthToken`), for HMAC signing |
 
-Both are set via Nuxt runtime config under `runtimeConfig.blokkli.agent`. The
-backend signs the tokens with the same secret: with the Drupal adapter,
-`paragraphs_blokkli_agent`'s `auth_secret` (see
-[Quick Start](/modules/agent/quick-start)).
+They are set via Nuxt runtime config: `runtimeConfig.blokkli.agent.apiKey` and
+`runtimeConfig.blokkli.authSecret`. The backend signs the tokens with the same
+secret: with the Drupal adapter, the `auth_secret` of
+`paragraphs_blokkli.settings` (see [Quick Start](/modules/agent/quick-start)).
 
 ## Example: OpenAI Configuration
 
@@ -173,5 +173,5 @@ agentModule({
 
 ```bash
 NUXT_BLOKKLI_AGENT_API_KEY=sk-...
-NUXT_BLOKKLI_AGENT_AUTH_SECRET=my-secret
+NUXT_BLOKKLI_AUTH_SECRET=my-secret
 ```

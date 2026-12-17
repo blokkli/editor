@@ -31,6 +31,15 @@ met. With that it's possible to render block components based on context.
 
 [Learn more about the `renderFor` property](/define-blokkli/render-for)
 
+## rootTag
+
+**Type:** `keyof HTMLElementTagNameMap | undefined`
+
+The element the component renders as its root, when its template's root is a
+component (`<NuxtLink>`, your site's link component). Otherwise blökkli reads it
+from the template. Only components that a composition places need it:
+[Blocks a composition places](/modules/composition/setup#_7-blocks-a-composition-places).
+
 ## chunkName
 
 **Type:** `string|undefined`

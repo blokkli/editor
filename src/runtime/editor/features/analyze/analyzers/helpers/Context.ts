@@ -264,11 +264,7 @@ export class AnalyzerContext {
    * the host entity. Returns null if the field is not an editable text field.
    */
   public readRawValue(host: EntityContext, fieldName: string): string | null {
-    const fieldType = this.fieldValue.resolveFieldType(
-      host.type,
-      host.bundle,
-      fieldName,
-    )
+    const fieldType = this.fieldValue.resolveFieldType(host, fieldName)
     if (!fieldType) {
       return null
     }

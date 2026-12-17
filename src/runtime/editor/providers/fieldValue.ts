@@ -1,11 +1,16 @@
 import type { EntityContext } from '#blokkli/types'
-import { itemEntityType } from '#blokkli-build/config'
+import { fragmentBlockBundle, itemEntityType } from '#blokkli-build/config'
+import { splitFieldName } from '../../../global/helpers/textFieldName'
 import type { PropsFieldMapping } from '../../../global/types/definitions'
 import type { DefinitionProvider } from './definition'
 import type { DirectiveProvider } from './directive'
 import type { StateProvider } from './state'
 import type { BlockDefinitionProvider } from './types'
 import type { BlocksProvider } from './blocks'
+import {
+  withFragmentDefaults,
+  type FragmentBlockTexts,
+} from '../helpers/fragmentTexts'
 
 /**
  * Simplified field type for editable fields.
@@ -22,6 +27,25 @@ export type TextFieldValue = {
   fieldType: FieldValueType
   entityType: string
   entityBundle: string
+
+  /**
+   * The language of the value. A translation's missing text, or a block
+   * without a translation, has the source language's value, and its language.
+   * Without it, the value is the requested language's own.
+   */
+  langcode?: string
+
+  /**
+   * Whether the value translates a source that has changed since. Missing if
+   * the adapter doesn't say: the block's outdated translations tell instead.
+   */
+  isOutdated?: boolean
+
+  /**
+   * The value is the default that a fragment's code has for a text that isn't
+   * stored; `langcode` is the language of the default.
+   */
+  isDefault?: boolean
 }
 
 /**
@@ -46,12 +70,12 @@ export type ReadFieldValueResult = {
 
 export type FieldValueProvider = {
   /**
-   * Resolve an editable field config to its simplified type.
+   * Resolve the editable field config of a block or the page to its
+   * simplified type.
    * Returns 'plain' for text fields, 'markup' for rich text/frame fields, null for unsupported.
    */
   resolveFieldType: (
-    entityType: string,
-    bundle: string,
+    host: EntityContext,
     fieldName: string,
   ) => FieldValueType | null
 
@@ -93,6 +117,15 @@ export type FieldValueProvider = {
   ) => string
 
   /**
+   * Whether a text shows its default: a text with a default (a fragment's)
+   * that isn't stored. `readRawValue()` gives the default then.
+   *
+   * False when the adapter exposes no raw values for the entity: nothing tells
+   * then.
+   */
+  isDefaultText: (host: EntityContext, fieldName: string) => boolean
+
+  /**
    * Read the current value and field type of an editable field.
    *
    * Uses the correct strategy based on the field's configuration:
@@ -111,6 +144,19 @@ export type FieldValueProvider = {
    * Returns an empty array without a state.
    */
   getTextFieldValues: () => TextFieldValue[]
+
+  /**
+   * The rows of a language as the translation flows read them: with a row of
+   * each fragment's text that isn't stored, holding its default, and without
+   * the texts that a fragment no longer has. Pass every result of the
+   * adapter's `loadTextFieldValuesForLanguage()` through it.
+   *
+   * @see withFragmentDefaults()
+   */
+  withDefaultTexts: (
+    rows: TextFieldValue[],
+    langcode: string,
+  ) => TextFieldValue[]
 
   /**
    * Get all droppable field values (item counts) from the mapped state.
@@ -141,15 +187,10 @@ export default function fieldValueProvider(
   blocks: BlocksProvider,
 ): FieldValueProvider {
   function resolveFieldType(
-    entityType: string,
-    bundle: string,
+    host: EntityContext,
     fieldName: string,
   ): FieldValueType | null {
-    const config = types.editableFieldConfig.forName(
-      entityType,
-      bundle,
-      fieldName,
-    )
+    const config = types.getEditableField(host, fieldName)
     if (!config) return null
     if (config.type === 'table') return null
     if (config.type === 'frame' || config.type === 'markup') return 'markup'
@@ -172,11 +213,7 @@ export default function fieldValueProvider(
     fieldName: string,
     host: EntityContext,
   ): ReadFieldValueResult | null {
-    const cfg = types.editableFieldConfig.forName(
-      host.type,
-      host.bundle,
-      fieldName,
-    )
+    const cfg = types.getEditableField(host, fieldName)
     if (!cfg || cfg.type === 'table') {
       return null
     }
@@ -322,6 +359,32 @@ export default function fieldValueProvider(
     return !!state.getFieldListItem(uuid)
   }
 
+  function findRawRow(
+    values: TextFieldValue[],
+    entityType: string,
+    uuid: string,
+    fieldName: string,
+  ): TextFieldValue | undefined {
+    return values.find(
+      (v) =>
+        v.uuid === uuid &&
+        v.entityType === entityType &&
+        v.fieldName === fieldName,
+    )
+  }
+
+  function isDefaultText(host: EntityContext, fieldName: string): boolean {
+    if (types.getBlockText(host, fieldName)?.default === undefined) {
+      return false
+    }
+    const values = getRawFieldValues()
+    return (
+      !!values &&
+      entityIsCovered(host.type, host.uuid) &&
+      !findRawRow(values, host.type, host.uuid, fieldName)
+    )
+  }
+
   /** True once we've warned about an adapter that exposes no raw values. */
   let warnedMissingRawValues = false
 
@@ -346,26 +409,94 @@ export default function fieldValueProvider(
       return readValue(entityType, uuid, bundle, fieldName, fieldType)
     }
 
-    for (let i = 0; i < values.length; i++) {
-      const v = values[i]!
-      if (v.uuid === uuid && v.entityType === entityType) {
-        if (v.fieldName === fieldName) {
-          return v.value
-        }
-      }
+    const row = findRawRow(values, entityType, uuid, fieldName)
+    if (row) {
+      return row.value
     }
 
     // No row for this field. Adapters omit fields with no value, so for an
     // entity the adapter covers this means the field is genuinely empty.
     // Falling back would hand back a rendered placeholder — or filter-injected
-    // markup — as if a human had authored it.
+    // markup — as if a human had authored it. A text with a default (a
+    // fragment's) shows its default while it isn't stored: that is its value.
     if (entityIsCovered(entityType, uuid)) {
-      return ''
+      return (
+        types.getBlockText({ type: entityType, uuid, bundle }, fieldName)
+          ?.default ?? ''
+      )
     }
 
     // The mapped state never walked this entity, so there is no raw value to
     // be had. Nothing better than the rendered one.
     return readValue(entityType, uuid, bundle, fieldName, fieldType)
+  }
+
+  /**
+   * Whether a row is a text that its fragment's definition no longer has. The
+   * backend keeps it until an editor clears it, but the page doesn't show it,
+   * so neither do the scores and checks that read the rows.
+   *
+   * Only fragments: their definition is all there is of their keys. Other
+   * blocks with texts by key, a composition's, keep every row.
+   */
+  function isUnusedText(row: TextFieldValue): boolean {
+    if (
+      row.entityType !== itemEntityType ||
+      row.entityBundle !== fragmentBlockBundle ||
+      splitFieldName(row.fieldName).key === null
+    ) {
+      return false
+    }
+    const host = {
+      type: row.entityType,
+      uuid: row.uuid,
+      bundle: row.entityBundle,
+    }
+    return !types.getBlockText(host, row.fieldName)
+  }
+
+  /** The fragment blocks of the page with the texts of their definition. */
+  function getFragmentBlockTexts(): FragmentBlockTexts[] {
+    return blocks.getAllBlocks().flatMap((block): FragmentBlockTexts[] => {
+      const name = block.fragment?.name
+      if (block.bundle !== fragmentBlockBundle || !name) return []
+      const definitionTexts = definitions.getFragmentDefinition(name)?.texts
+      if (!definitionTexts) return []
+      const host: EntityContext = {
+        type: itemEntityType,
+        uuid: block.uuid,
+        bundle: block.bundle,
+      }
+      const texts = types
+        .getEditableFields(host)
+        .flatMap((field): FragmentBlockTexts['texts'] => {
+          const { key } = splitFieldName(field.name)
+          const text = key === null ? undefined : definitionTexts[key]
+          if (!text) return []
+          return [
+            {
+              fieldName: field.name,
+              markup: field.type === 'frame',
+              default: text.default,
+            },
+          ]
+        })
+      return [
+        {
+          uuid: block.uuid,
+          entityType: itemEntityType,
+          entityBundle: block.bundle,
+          texts,
+        },
+      ]
+    })
+  }
+
+  function withDefaultTexts(
+    rows: TextFieldValue[],
+    langcode: string,
+  ): TextFieldValue[] {
+    return withFragmentDefaults(rows, langcode, getFragmentBlockTexts())
   }
 
   function getTextFieldValues(): TextFieldValue[] {
@@ -377,7 +508,7 @@ export default function fieldValueProvider(
     // Read from mapped state if available (provided by adapter's mapState).
     const mappedState = state.getMappedState()
     if (mappedState.textFieldValues) {
-      return mappedState.textFieldValues
+      return mappedState.textFieldValues.filter((row) => !isUnusedText(row))
     }
 
     // Fallback: read from directive system using field configs.
@@ -385,16 +516,13 @@ export default function fieldValueProvider(
     const fields = state.mutatedFields.value
     for (const field of fields) {
       for (const item of field.list) {
-        const configs = types.editableFieldConfig.forEntityTypeAndBundle(
-          itemEntityType,
-          item.bundle,
-        )
-        for (const config of configs) {
-          const result = readFieldValue(config.name, {
-            type: itemEntityType,
-            uuid: item.uuid,
-            bundle: item.bundle,
-          })
+        const host: EntityContext = {
+          type: itemEntityType,
+          uuid: item.uuid,
+          bundle: item.bundle,
+        }
+        for (const config of types.getEditableFields(host)) {
+          const result = readFieldValue(config.name, host)
           if (result && result.value.trim()) {
             values.push({
               uuid: item.uuid,
@@ -448,8 +576,10 @@ export default function fieldValueProvider(
     resolveFieldType,
     readValue,
     readRawValue,
+    isDefaultText,
     readFieldValue,
     getTextFieldValues,
+    withDefaultTexts,
     getDroppableFieldValues,
     getDroppableFieldCount,
     getDroppableFieldIds,

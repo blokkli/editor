@@ -17,7 +17,7 @@
       @pointermove.prevent.stop
     >
       <div
-        class="absolute top-[0.069em] left-[0.069em] right-[0.069em] h-[0.7em]"
+        class="absolute top-[0.069em] h-[0.7em] inset-x-[0.069em]"
         :class="[
           unresolvedCount > 0
             ? 'text-yellow-dark group-hover:text-yellow-light'

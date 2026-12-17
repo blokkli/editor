@@ -24,9 +24,9 @@
             v-if="item.thumbnail"
             :src="item.thumbnail"
             :alt="item.label"
-            class="w-full h-full object-cover"
+            class="object-cover size-full"
           />
-          <Icon v-else name="bk_mdi_image" class="w-20 h-20 text-mono-300" />
+          <Icon v-else name="bk_mdi_image" class="text-mono-300 size-20" />
         </div>
         <div
           class="text-sm text-mono-700 flex-1 break-words max-w-full overflow-hidden"

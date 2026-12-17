@@ -1,0 +1,236 @@
+<template>
+  <section id="mitmachen" class="join">
+    <header class="head">
+      <h2 class="title">{{ texts.title }}</h2>
+      <p class="intro">{{ texts.intro }}</p>
+    </header>
+
+    <Slides class="cards">
+      <Slide class="card" :label="texts.help_label">
+        <ParagraphImage key="help-image" class="card-image" />
+        <div class="card-body">
+          <h3 class="card-title">{{ texts.help_title }}</h3>
+          <p>{{ texts.help_text }}</p>
+          <Dialog class="details" :label="texts.help_details">
+            <h3 class="dialog-title">{{ texts.help_details_title }}</h3>
+            <ul class="facts">
+              <li>{{ texts.help_fact_shifts }}</li>
+              <li>{{ texts.help_fact_food }}</li>
+              <li>{{ texts.help_fact_age }}</li>
+              <li>{{ texts.help_fact_deadline }}</li>
+            </ul>
+            <p class="dialog-link">
+              <ParagraphLink key="help-mail" class="button" />
+            </p>
+          </Dialog>
+        </div>
+      </Slide>
+
+      <Slide class="card" :label="texts.parade_label">
+        <ParagraphImage key="parade-image" class="card-image" />
+        <div class="card-body">
+          <h3 class="card-title">{{ texts.parade_title }}</h3>
+          <p>{{ texts.parade_text }}</p>
+          <p class="card-link"><ParagraphLink key="clubs" class="link" /></p>
+        </div>
+      </Slide>
+
+      <Slide class="card" :label="texts.memories_label">
+        <ParagraphImage key="memories-image" class="card-image" />
+        <div class="card-body">
+          <h3 class="card-title">{{ texts.memories_title }}</h3>
+          <p>{{ texts.memories_text }}</p>
+          <p class="card-link"><ParagraphLink key="memories-mail" class="link" /></p>
+        </div>
+      </Slide>
+    </Slides>
+
+    <Pointer class="banner on-dark">
+      <div class="banner-glow"></div>
+      <p class="banner-number">600</p>
+      <p class="banner-text">{{ texts.banner_text }}</p>
+      <ParagraphLink key="help-banner" class="button is-on-dark" />
+    </Pointer>
+  </section>
+</template>
+
+<style>
+.join {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.head {
+  display: grid;
+  gap: var(--space-xs);
+  max-width: 48rem;
+}
+
+.title {
+  font-family: var(--font-serif);
+  font-size: var(--text-h2);
+  line-height: var(--text-h2--line-height);
+  font-weight: var(--text-h2--font-weight);
+}
+
+.cards {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.cards [data-part='slide'] {
+  width: 85%;
+}
+
+/* The controls share the row below the track. */
+.cards [data-part='prev'],
+.cards [data-part='next'],
+.cards [data-part='dots'] {
+  grid-area: 2 / 1;
+  align-self: center;
+}
+.cards [data-part='prev'] {
+  justify-self: start;
+}
+.cards [data-part='next'] {
+  justify-self: end;
+}
+.cards [data-part='dots'] {
+  justify-self: center;
+}
+
+.card {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  margin-right: var(--space-sm);
+  background: var(--color-surface);
+}
+
+.card-image {
+  aspect-ratio: 3 / 2;
+}
+
+.card-body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-xs);
+  padding: var(--space-sm);
+}
+
+.card-title {
+  font-size: var(--text-h3);
+  line-height: var(--text-h3--line-height);
+  font-weight: var(--text-h3--font-weight);
+}
+
+.details [data-part='trigger'] {
+  color: var(--color-primary);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.details [data-part='dialog'] {
+  width: min(32rem, 90vw);
+  padding: var(--space-md);
+  background: var(--color-white);
+  box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.25);
+}
+.details [data-part='dialog'][data-state='open'] {
+  display: grid;
+  gap: var(--space-sm);
+}
+.details [data-part='close'] {
+  position: absolute;
+  top: var(--space-xs);
+  right: var(--space-xs);
+}
+
+.dialog-title {
+  padding-right: var(--space-lg);
+  font-family: var(--font-serif);
+  font-size: var(--text-h2);
+  line-height: var(--text-h2--line-height);
+  font-weight: var(--text-h2--font-weight);
+}
+
+.facts {
+  display: grid;
+  gap: var(--space-xs);
+}
+.facts li {
+  padding-left: var(--space-sm);
+  border-left: 3px solid var(--color-primary);
+}
+
+.banner {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: var(--space-sm);
+  padding: var(--space-lg) var(--space-md);
+  overflow: hidden;
+  background: var(--color-ink);
+  color: var(--color-white);
+}
+
+.banner-glow {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.4s;
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .banner:hover .banner-glow {
+    opacity: 1;
+    background: radial-gradient(
+      circle at calc(var(--x) * 100%) calc(var(--y) * 100%),
+      color-mix(in srgb, var(--color-primary) 55%, transparent),
+      transparent 45%
+    );
+  }
+}
+
+.banner-number {
+  position: relative;
+  font-family: var(--font-serif);
+  font-size: calc(var(--text-h1) * 1.6);
+  line-height: 1;
+  font-weight: var(--text-h1--font-weight);
+}
+
+.banner-text {
+  position: relative;
+  max-width: 30rem;
+  font-family: var(--font-serif);
+  font-size: var(--text-lead);
+  line-height: var(--text-lead--line-height);
+}
+
+/* Above the glow. */
+.banner .button {
+  position: relative;
+}
+
+@container (min-width: 48rem) {
+  /* Still one per view, with the next one peeking: the dots follow it. */
+  .cards [data-part='slide'] {
+    width: 70%;
+  }
+  .card {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto;
+  }
+  .card-body {
+    align-content: center;
+    padding: var(--space-md);
+  }
+  .banner {
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: var(--space-md);
+  }
+}
+</style>

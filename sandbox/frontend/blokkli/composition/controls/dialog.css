@@ -1,0 +1,27 @@
+/*
+ * The site's close button and backdrop of <Dialog>, in every composition. The
+ * dialog's box is the composition's. Selectors in :where().
+ */
+:where([data-bkc-control='dialog'])::backdrop {
+  background: rgb(30 28 27 / 0.75);
+}
+
+:where([data-bkc-control='close']) {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--color-white);
+  color: var(--color-ink);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.2);
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+:where([data-bkc-control='close']:focus-visible) {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}

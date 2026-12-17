@@ -136,6 +136,8 @@ import cacheProvider from '#blokkli/editor/providers/cache'
 import workspacesProvider from '#blokkli/editor/providers/workspaces'
 import configProvider from '#blokkli/editor/providers/config'
 import pagerProvider from '#blokkli/editor/providers/pager'
+import { fragmentTextsResolver } from '#blokkli/editor/helpers/fragmentTexts'
+import { fragmentBlockBundle, itemEntityType } from '#blokkli-build/config'
 import { eventBus } from '#blokkli/editor/events'
 import '#blokkli-build/styles.css'
 import getAdapter from '#blokkli-build/edit-adapter'
@@ -253,10 +255,10 @@ const ui = uiProvider(
 )
 const config = configProvider(ui.interfaceLanguage)
 const definitions = definitionProvider(props.providerType, ui.interfaceLanguage)
-const dom = domProvider(ui, debug, state, element)
+const dom = domProvider(ui, debug, state, element, eventBus)
 const theme = themeProvider(element)
 const blocks = blocksProvider(state, dom, context)
-const permissionsInstance = await permissionsProvider(adapter, blocks)
+const permissionsInstance = await permissionsProvider(adapter, blocks, dom)
 const user = await userProvider(adapter)
 const selection = selectionProvider(blocks, permissionsInstance)
 const pager = pagerProvider(state, selection)
@@ -270,6 +272,21 @@ const animation = animationProvider(
   keyboard,
 )
 const types = await typesProvider(adapter, selection, context)
+// A fragment's texts, edited as `<field>:<key>`. Every fragment block can
+// have them, so this doesn't depend on the fragments feature, which adds them.
+types.addBlockTextsResolver(
+  fragmentTextsResolver({
+    fragmentBlockBundle,
+    itemEntityType,
+    getFragmentName: (uuid) => {
+      const name = state.getFieldListItem(uuid)?.props?.name
+      return typeof name === 'string' ? name : undefined
+    },
+    getFragmentDefinition: (name) => definitions.getFragmentDefinition(name),
+    getInterfaceLanguage: () => ui.interfaceLanguage.value,
+    getContentLanguage: () => context.value.language,
+  }),
+)
 const indicators = indicatorsProvider()
 const directive = directiveProvider(debug, ui)
 const fields = fieldsProvider(dom, types, state)

@@ -23,6 +23,9 @@ You have SEVERAL skills available that you MUST use!!
   `test/e2e-drupal/features/agent/` (mock-provider scripts, tool-bypass tests)
 - **sandbox** => Use when working on `sandbox/` or `.ddev/`: how the Drupal
   site, its Nuxt app, the control app and the sandboxes are set up
+- **composition** => Use when working on `./src/modules/composition` or
+  `paragraphs_blokkli_composition`: the compiler, renderer, mechanics, the
+  agent's composition tools, composition texts and fixtures
 
 ## NON-NEGOTIABLE RULES (READ THIS EVERY TIME)
 
@@ -147,6 +150,7 @@ bun run docs:preview           # Preview built docs
 ```bash
 bun run texts                  # Sync translation PO/JSON files (see /translations skill)
 bun run material-icons         # Regenerate used-icons list (see /icons skill)
+bun run blokkli <module> <cmd> # blökkli's CLI (src/cli/), e.g. `composition compile`
 ```
 
 ## Architecture Overview

@@ -27,14 +27,16 @@ context.registerComplexOptionType({
 })
 ```
 
-| Field                 | Description                                                                                     |
-| --------------------- | ----------------------------------------------------------------------------------------------- |
-| `id`                  | Unique identifier for the type. Blocks reference it via `dataType` (here, `'map'`).             |
-| `typeName`            | The TypeScript type name of the stored value, exported from `typePath` (e.g. `BlokkliMapData`). |
-| `typePath`            | Absolute path to the module that exports `typeName`. Used to type the option value.             |
-| `editorComponentPath` | Absolute path to the Vue component that provides the editor UI.                                 |
-| `editTitle`           | Title shown above the editor. Produced with `$t(key, default)` → `{ key, defaultTranslation }`. |
-| `editorIcon`          | The [icon](/define-blokkli/icons) for the edit action.                                          |
+| Field                  | Description                                                                                     |
+| ---------------------- | ----------------------------------------------------------------------------------------------- |
+| `id`                   | Unique identifier for the type. Blocks reference it via `dataType` (here, `'map'`).             |
+| `typeName`             | The TypeScript type name of the stored value, exported from `typePath` (e.g. `BlokkliMapData`). |
+| `typePath`             | Absolute path to the module that exports `typeName`. Used to type the option value.             |
+| `editorComponentPath`  | Absolute path to the Vue component that provides the editor UI.                                 |
+| `editTitle`            | Title shown above the editor. Produced with `$t(key, default)` → `{ key, defaultTranslation }`. |
+| `editorIcon`           | The [icon](/define-blokkli/icons) for the edit action.                                          |
+| `translatable`         | Optional. The editor also opens in translating mode, from "Edit translation…" (see below).      |
+| `measureComponentPath` | Optional. A component the editor measures the value in, on the page (see below).                |
 
 ## Consuming it in a block
 
@@ -80,12 +82,57 @@ it however your block needs.
 
 ## The editor component
 
-`editorComponentPath` points to a Vue component that reads and writes the typed
-value. It receives the current value and emits updates, so the editor and the
-stored option stay in sync. Rather than reproduce the contract here, use the
-built-in editors as working references — the [charts](/modules/charts/setup) and
-[iframes](/modules/iframes/setup) modules each ship a complete complex-option
-editor.
+`editorComponentPath` points to a Vue component that edits the typed value. It
+gets three props:
+
+- `data`: the option's current value, parsed (`null` when it has none).
+- `uuid`: the block's UUID.
+- `optionKey`: the key of the option.
+
+It exposes (`defineExpose`):
+
+- `getData()`: the value as the editor has it. When the user closes the overlay,
+  it is stored if it differs from `data`.
+- `save()`, optional: saves on close instead, e.g. through other adapter methods
+  than `updateOptions`. It resolves to `false` to keep the overlay open, e.g.
+  when an input is invalid or the adapter refused the change. `getData()` is
+  then not stored.
+
+A type with `translatable: true` also opens in translating mode, on a block
+whose bundle is translatable, from "Edit translation…" and a double-click. Its
+editor must then edit only what differs per language (the option is shared by
+every translation) and save it through `save()`; `state.editMode` tells it the
+mode.
+
+## The measuring component
+
+Some values only show their size on the page: how wide an element is at each
+window width depends on the site's CSS around it. `measureComponentPath` points
+to a component the editor measures them in.
+
+The editor opens the page of the entity it edits in a hidden frame, with
+`?blokkliMeasure=<entity uuid>`: the page renders as a visitor sees it, but the
+entity's fields render nothing. Then it asks the page for the component, in one
+field, with the props it hands over:
+
+```typescript
+const box = await frame.contentWindow.__blokkliMeasure.render({
+  host: '<entity uuid>',
+  field: 'field_paragraphs',
+  type: 'map',
+  props: { data },
+})
+```
+
+The field renders the component in place of its blocks. The component emits
+`ready` with its element once that is ready to measure: the promise resolves
+with it. A later request replaces the component, and the earlier promise
+rejects. The [composition module](/modules/composition/setup) measures its
+images this way.
+
+Use the built-in editors as working references: the
+[charts](/modules/charts/setup) and [iframes](/modules/iframes/setup) modules
+each ship a complete complex-option editor.
 
 ## See also
 

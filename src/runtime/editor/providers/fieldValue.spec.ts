@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest'
-import { itemEntityType } from '#blokkli-build/config'
+import { fragmentBlockBundle, itemEntityType } from '#blokkli-build/config'
 import fieldValueProvider, { type TextFieldValue } from './fieldValue'
+import type { BlockText } from './types'
 
 const ENTITY_TYPE = 'content'
 
@@ -14,6 +15,8 @@ function createProvider(options: {
   /** Block uuids the mapped state walked. */
   knownBlocks?: string[]
   rendered?: string
+  /** The texts of blocks by key (`field_texts:title`), as resolvers give them. */
+  blockTexts?: Record<string, BlockText>
 }) {
   const rendered = options.rendered ?? '<p>RENDERED</p>'
   const element = document.createElement('div')
@@ -26,15 +29,15 @@ function createProvider(options: {
     findEditable: () => undefined,
   }
   const state = {
+    stateAvailable: { value: true },
     getMappedState: () => ({ textFieldValues: options.textFieldValues }),
     getFieldListItem: (uuid: string) =>
       knownBlocks.has(uuid) ? { uuid, props: {} } : undefined,
     mutatedEntity: { value: {} },
   }
   const types = {
-    editableFieldConfig: {
-      forName: () => ({ type: 'markup' }),
-    },
+    getEditableField: () => ({ type: 'markup' }),
+    getBlockText: (_host: unknown, name: string) => options.blockTexts?.[name],
   }
   const definitions = {
     getProviderDefinition: () => undefined,
@@ -51,16 +54,44 @@ function createProvider(options: {
   )
 }
 
-function value(uuid: string, fieldName: string, v: string): TextFieldValue {
+function value(
+  uuid: string,
+  fieldName: string,
+  v: string,
+  entityBundle = 'text',
+): TextFieldValue {
   return {
     uuid,
     fieldName,
     value: v,
     fieldType: 'markup',
     entityType: itemEntityType,
-    entityBundle: 'text',
+    entityBundle,
   }
 }
+
+describe('getTextFieldValues', () => {
+  it("leaves out the texts that a fragment's definition no longer has", () => {
+    const rows = [
+      value('f1', 'field_texts:title', 'Title', fragmentBlockBundle),
+      value('f1', 'field_texts:removed', 'Removed', fragmentBlockBundle),
+      value('f1', 'field_other', 'Other', fragmentBlockBundle),
+      // A composition's texts all stay: its keys come from the backend too.
+      value('c1', 'field_texts:removed', 'Composition', 'composition'),
+    ]
+    const provider = createProvider({
+      textFieldValues: rows,
+      blockTexts: {
+        'field_texts:title': { key: 'title', label: 'Title' },
+      },
+    })
+    expect(provider.getTextFieldValues().map((row) => row.value)).toEqual([
+      'Title',
+      'Other',
+      'Composition',
+    ])
+  })
+})
 
 describe('readRawValue', () => {
   it('returns the stored value when the adapter exposes it', () => {
@@ -114,6 +145,47 @@ describe('readRawValue', () => {
         'markup',
       ),
     ).toBe('')
+  })
+
+  it("reads a text that isn't stored as its default, which the block shows", () => {
+    // A fragment shows the default of its code until an editor changes the
+    // text: that is what the agent and the translations must read.
+    const provider = createProvider({
+      textFieldValues: [value('block-1', 'field_texts:title', 'Stored')],
+      knownBlocks: ['block-1'],
+      rendered: 'RENDERED',
+      blockTexts: {
+        'field_texts:subtitle': {
+          key: 'subtitle',
+          label: 'Subtitle',
+          default: 'The default',
+        },
+        'field_texts:note': { key: 'note', label: 'Note' },
+      },
+    })
+    const read = (name: string) =>
+      provider.readRawValue(
+        itemEntityType,
+        'block-1',
+        'blokkli_fragment',
+        name,
+        'plain',
+      )
+    expect(read('field_texts:title')).toBe('Stored')
+    expect(read('field_texts:subtitle')).toBe('The default')
+    // A text without a default (a composition's) is empty.
+    expect(read('field_texts:note')).toBe('')
+
+    const isDefault = (name: string, uuid = 'block-1') =>
+      provider.isDefaultText(
+        { type: itemEntityType, uuid, bundle: 'blokkli_fragment' },
+        name,
+      )
+    expect(isDefault('field_texts:subtitle')).toBe(true)
+    expect(isDefault('field_texts:title')).toBe(false)
+    expect(isDefault('field_texts:note')).toBe(false)
+    // A block the state never walked: nothing tells.
+    expect(isDefault('field_texts:subtitle', 'block-2')).toBe(false)
   })
 
   it('falls back to the rendered value when the adapter exposes an empty array', () => {

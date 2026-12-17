@@ -1,0 +1,115 @@
+<template>
+  <section class="chronik">
+    <h2 class="title">Chronik</h2>
+    <ol class="timeline">
+      <li class="moment" style="--i: 0">
+        <p class="year"><time datetime="1177">1177</time></p>
+        <p class="text">Erste urkundliche Erwähnung als «Blochingen».</p>
+      </li>
+      <li class="moment" style="--i: 1">
+        <p class="year"><time datetime="1512">1512</time></p>
+        <p class="text">
+          Bau der Dorfkirche aus Steinen des eigenen Steinbruchs.
+        </p>
+      </li>
+      <li class="moment" style="--i: 2">
+        <p class="year"><time datetime="1896">1896</time></p>
+        <p class="text">Eröffnung des Schulhauses am heutigen Dorfplatz.</p>
+      </li>
+      <li class="moment" style="--i: 3">
+        <p class="year"><time datetime="2027">2027</time></p>
+        <p class="text">Das Dorf feiert sein 850-jähriges Bestehen.</p>
+      </li>
+    </ol>
+  </section>
+</template>
+
+<style>
+.chronik {
+  display: grid;
+  gap: var(--space-md);
+  color: var(--color-ink);
+}
+
+.title {
+  font-family: var(--font-serif);
+  font-size: var(--text-h2);
+  line-height: var(--text-h2--line-height);
+  font-weight: var(--text-h2--font-weight);
+}
+
+/* Phones: vertical rule on the left, one moment below the other. */
+.timeline {
+  display: grid;
+}
+
+.moment {
+  --year-size: calc(var(--text-h2) * 1.25);
+  position: relative;
+  display: grid;
+  gap: var(--space-xs);
+  align-content: start;
+  padding: 0 0 var(--space-md) var(--space-md);
+  border-left: 2px solid var(--color-ink);
+}
+
+/* The square, centred on the rule and on the year's first line. */
+.moment::before {
+  content: '';
+  position: absolute;
+  top: calc(var(--year-size) * var(--text-h1--line-height) / 2);
+  left: -1px;
+  width: 1rem;
+  height: 1rem;
+  translate: -50% -50%;
+  background: var(--color-primary);
+}
+
+.year {
+  font-family: var(--font-serif);
+  font-size: var(--year-size);
+  line-height: var(--text-h1--line-height);
+  font-weight: var(--text-h1--font-weight);
+  letter-spacing: var(--text-h1--letter-spacing);
+}
+
+.text {
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+}
+
+/* Wide: four equal columns along a horizontal rule across the whole width. */
+@container (min-width: 48rem) {
+  .timeline {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .moment {
+    padding: var(--space-md) var(--space-sm) 0 0;
+    border-left: 0;
+    border-top: 2px solid var(--color-ink);
+  }
+
+  .moment::before {
+    top: -1px;
+    left: 0;
+    translate: 0 -50%;
+  }
+}
+
+/* Reveal: one after another, each fades in and rises a little. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 1rem;
+  }
+}
+
+@supports (animation-timeline: view()) {
+  .moment {
+    animation: rise linear both;
+    animation-timeline: view();
+    animation-range: entry calc(var(--i) * 10%) cover calc(30% + var(--i) * 10%);
+  }
+}
+</style>

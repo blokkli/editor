@@ -125,8 +125,9 @@ Traefik sends every hostname to the web container's nginx on port 80.
     sent none: the control app's, nginx's own pages and the files it serves.
   - nuxt-security's XSS validator is off for the editor's routes (it refuses
     markup), its rate limiter off everywhere (behind nginx every request comes
-    from 127.0.0.1). `xss` is pinned to 1.0.15 (`overrides` in the root
-    `package.json`): 1.0.16 crashes the validator (nuxt-security#767).
+    from 127.0.0.1), and so is `removeLoggers`: Vite 8 ignores it, and the E2E
+    tests need the errors Vue logs. `xss` is pinned to 1.0.15 (`overrides` in
+    the root `package.json`): 1.0.16 crashes the validator (nuxt-security#767).
 - **Mutations only as JSON:** nginx answers 415 to a request to
   `/api/graphql_middleware/mutation/…` whose content type isn't
   `application/json`. The middleware would read a `text/plain` or form body too,
@@ -151,8 +152,8 @@ Traefik sends every hostname to the web container's nginx on port 80.
   `ddev exec curl http://127.0.0.1/en/graphql -H 'X-Forwarded-Host: <id>.blokkli.ddev.site' …`.
 - **SSR only for anonymous visitors, and only locally**
   (`sandbox/frontend/server/middleware/spa.ts`): a session cookie,
-  `blokkliEditing`/`blokkliPreview` in the URL, or `IS_DDEV_HOSTED=true` gets
-  the SPA.
+  `blokkliEditing`/`blokkliPreview`/`blokkliMeasure` in the URL, or
+  `IS_DDEV_HOSTED=true` gets the SPA.
 
 ## Drupal
 
@@ -263,8 +264,9 @@ Traefik sends every hostname to the web container's nginx on port 80.
 
 ### blokkli_playground
 
-- Drush `blokkli-playground:seed [--source] [--content]` (refuses when nodes
-  exist; rebuilds node access at the end) and
+- Drush `blokkli-playground:seed [--source] [--content] [--compositions]`
+  (refuses when nodes exist; rebuilds node access at the end; `--compositions`
+  is the bake's file of signed compositions) and
   `blokkli-playground:template <dir>` (image derivatives, router, a GraphQL
   warm-up, then `VACUUM INTO <dir>/db.sqlite`, switched to WAL mode: otherwise
   the first parallel requests to a fresh copy race to switch it, and the losers
@@ -387,13 +389,21 @@ sandbox/drupal/web/sites/default/files/sandboxes/<id>/   its public files
 
 ## Bake and reset
 
-`ddev bake [--source=en|de|fr]` (about 25 s):
+`ddev bake [--source=en|de|fr] [--compile-url=<url>]` (about 35 s):
 
-1. deletes the dev site's database and media files;
-2. `drush site:install --existing-config` (with the interface translations);
-3. `drush blokkli-playground:seed --source=<lang>`;
-4. `drush search-api:index`, `drush cr`;
-5. `drush blokkli-playground:template sandboxes/_template/<lang>` and copies the
+1. compiles and signs the content's compositions (`content/compositions/`,
+   `.ddev/compile-compositions.sh`):
+   `bun run blokkli composition compile --strict` posts each source to the
+   frontend's compile route (`--compile-url`, `http://127.0.0.1:3000` by
+   default) into a temp file. So the frontend must run, with
+   `NUXT_BLOKKLI_AUTH_SECRET` and the composition keys; a source that fails,
+   warnings included, stops the bake before anything changes (what the compiler
+   checks: the `composition` skill);
+2. deletes the dev site's database and media files;
+3. `drush site:install --existing-config` (with the interface translations);
+4. `drush blokkli-playground:seed --source=<lang> --compositions=<file>`;
+5. `drush search-api:index`, `drush cr`;
+6. `drush blokkli-playground:template sandboxes/_template/<lang>` and copies the
    media files into the template.
 
 - `--source` is the content's original language; the others become translations.
@@ -431,9 +441,14 @@ host, with ddev running: `bun run test:e2e-drupal` or
   `sandbox/drupal/content`. `ddev bake-e2e` installs into a scratch sandbox
   (`e2ebake`), so the dev site stays as it is. vitest's global setup bakes when
   its fingerprint changes: config, the seed code, the fixtures, the fakes,
-  `bake-e2e`, the dumped GraphQL schema and the plugins of the module and the
-  custom modules (the template caches the schema and the plugin definitions),
-  and the date (seeded dates are relative to the bake). About 16 s.
+  `bake-e2e`, the dumped GraphQL schema, `blokkli_playground`'s hooks and the
+  plugins of the module and the custom modules (the template caches the schema,
+  the container and the plugin definitions), what the fixtures' compositions are
+  compiled with (the compiler, the sandbox's composition config, the children's
+  components, `compile-compositions.sh`) and the environment's public keys, and
+  the date (seeded dates are relative to the bake). About 25 s. `bake-e2e`
+  compiles the fixtures' compositions like `ddev bake`, with the frontend's
+  daemon.
 - **One sandbox per vitest worker:** `e2e1`, `e2e2`, … (`VITEST_POOL_ID`).
   `resetSandbox()` makes it a fresh copy of the template in about 20 ms: plain
   file copies on the host, the database last. Each spec file resets in
@@ -676,7 +691,9 @@ host, with ddev running: `bun run test:e2e-drupal` or
 | ------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------- |
 | `NUXT_SANDBOX_LOGIN_SECRET`                                   | settings.php, the control app                                                           | a public fallback (hosted: settings.php throws) |
 | `DRUPAL_HASH_SALT`                                            | settings.php                                                                            | a public fallback (hosted: throws)              |
-| `NUXT_BLOKKLI_AGENT_AUTH_SECRET`                              | settings.php (dev site, premium sandboxes), the frontend                                | no agent                                        |
+| `NUXT_BLOKKLI_AUTH_SECRET`                                    | settings.php (dev site, premium sandboxes), the frontend, the bakes                     | no agent, no compositions, no bake              |
+| `NUXT_BLOKKLI_COMPOSITION_PRIVATE_KEY`                        | the frontend (`bun run composition:keys` makes a pair)                                  | no compositions, no bake                        |
+| `NUXT_PUBLIC_BLOKKLI_COMPOSITION_PUBLIC_KEYS`                 | the frontend: the private key's public half, as a JSON list                             | no composition renders                          |
 | `NUXT_BLOKKLI_AGENT_API_KEY`                                  | the frontend                                                                            | the agent only replays mock scripts             |
 | `DEEPL_AUTH_KEY`                                              | settings.php (not in E2E sandboxes)                                                     | no DeepL translation                            |
 | `ROKKA_API_KEY`, `ROKKA_ORG`                                  | settings.php (not in E2E sandboxes)                                                     | no uploads to Rokka in a sandbox set up for it  |
@@ -727,14 +744,17 @@ The same ddev project runs on a server, for internal use (the hosted instance).
   (a rewritten one is reset to, unless the checkout has local changes), updates
   the submodule, runs composer and bun, and builds both apps into `.output-next`
   (`SANDBOX_OUTPUT_DIR`) while the running ones keep serving `.output`. Then it
+  starts the new frontend on `127.0.0.1:3002` (nothing but the bakes uses it:
+  they compile the seeded compositions with the new compiler, `--compile-url`),
   stops the control app (no claims while the templates change), bakes the de, fr
-  and en templates, stops the frontend, swaps the builds, updates premium
-  sandboxes and deletes the others, and restarts. A failure starts the apps it
-  stopped again. A sandbox that fails to update or to be deleted doesn't stop
-  the others or the restart: the deploy fails at its end. It refuses to run
-  without `IS_DDEV_HOSTED=true`, with `ddev.site` hostnames, or without the
-  three secrets above, so it can't run locally. Run it again every week or so:
-  seeded dates are relative to the bake.
+  and en templates, stops the frontend on 3002 and the running one, swaps the
+  builds, updates premium sandboxes and deletes the others, and restarts. A
+  failure stops the one on 3002 and starts the apps it stopped again. A sandbox
+  that fails to update or to be deleted doesn't stop the others or the restart:
+  the deploy fails at its end. It refuses to run without `IS_DDEV_HOSTED=true`,
+  with `ddev.site` hostnames, or without the hash salt, the login secret, the
+  admin password, the auth secret and the composition keys, so it can't run
+  locally. Run it again every week or so: seeded dates are relative to the bake.
 - **GitHub** (`.github/workflows/ci.yml`) runs it after every push to `dev` that
   passes the checks (below), unless the push only changes `plans/`, `docs/`,
   `skills/`, `.claude/` or `test/`.
@@ -747,13 +767,17 @@ The same ddev project runs on a server, for internal use (the hosted instance).
 - GitHub (`.github/workflows/ci.yml`) checks every push and pull request:
   `bun run verify -- ci` (checks instead of fixes, fails instead of skipping),
   `bun run sandbox:build`, `ddev bake` and the E2E tests, with ddev on the
-  runner and a random agent secret in `.ddev/.env.web`.
+  runner, and a random auth secret and a fresh composition key pair in
+  `.ddev/.env.web`.
 - **On GitHub, the E2E tests run against builds:** the frontend's E2E build
   (`SANDBOX_E2E_BUILD=true`), which replaces its deploy build, and the control
   app's build. `SANDBOX_SERVE_BUILD=true` in `.ddev/.env.web` makes
   `nuxt-daemon.sh` serve them, without the rest of hosting. The dev server
   compiles every module on its first request, too slowly for a test on GitHub's
-  runners, and reloads the pages when it finds a new dependency.
+  runners, and reloads the pages when it finds a new dependency. The E2E build
+  has Nuxt's `debug: { hydration: true }`: a production build doesn't compare
+  attributes at hydration, so an id from `useId()` that differs between the
+  server and the browser would pass the specs that expect no hydration messages.
 - **To run them against the builds locally:**
   `ddev exec -d /var/www/html env SANDBOX_E2E_BUILD=true node_modules/.bin/nuxi build sandbox/frontend`,
   the same without the variable for `sandbox/control`, then a
@@ -772,19 +796,20 @@ The same ddev project runs on a server, for internal use (the hosted instance).
 
 ## Symptoms
 
-| Symptom                                                         | Cause                                                                                                       |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| 502 with the Nuxt page                                          | daemon down, `node_modules` missing, or an invalid GraphQL document                                         |
-| "This sandbox is private"                                       | not logged in (`ddev drush uli`), or no preview grant; in an E2E spec, an anonymous page without `public`   |
-| A change in `src/build/` or `src/module.ts` doesn't show        | the daemon keeps the module's build code when it restarts for a config change: `ddev nuxt restart`          |
-| The "unknown sandbox" page                                      | no `sandboxes/<id>/db.sqlite`                                                                               |
-| drush: "There's no sandbox '…'"                                 | `--uri` names a sandbox that doesn't exist                                                                  |
-| A new option isn't validated or offered in Drupal               | the options schema wasn't regenerated: `ddev nuxt restart`, commit it                                       |
-| "Cannot find name" in a sandbox typecheck after a config change | stale `.nuxt`: `ddev nuxt [control] restart`                                                                |
-| A new service or route is missing in a sandbox                  | its database's caches: `drush --uri=… cr`, bake for the templates                                           |
-| No agent in a sandbox                                           | not premium (`lifetime.json`), or no auth secret                                                            |
-| No "Sandbox" button                                             | not logged in with toolbar access, or a sandbox without `--expires`                                         |
-| A claim fails with `rate_limit` locally                         | 3 claims an hour, shared by everyone locally                                                                |
-| A block has empty props while editing                           | its fragment isn't in the `paragraph` union                                                                 |
-| A block's drag copy looks different                             | its layout depends on an ancestor's class                                                                   |
-| The editor shows an outdated state after a change elsewhere     | a cached GraphQL result without the tag that invalidates it: `drush cr` confirms; fix the tag in the module |
+| Symptom                                                             | Cause                                                                                                       |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| 502 with the Nuxt page                                              | daemon down, `node_modules` missing, or an invalid GraphQL document                                         |
+| "This sandbox is private"                                           | not logged in (`ddev drush uli`), or no preview grant; in an E2E spec, an anonymous page without `public`   |
+| A change in `src/build/` or `src/module.ts` doesn't show            | the daemon keeps the module's build code when it restarts for a config change: `ddev nuxt restart`          |
+| The "unknown sandbox" page                                          | no `sandboxes/<id>/db.sqlite`                                                                               |
+| drush: "There's no sandbox '…'"                                     | `--uri` names a sandbox that doesn't exist                                                                  |
+| A new option isn't validated or offered in Drupal                   | the options schema wasn't regenerated: `ddev nuxt restart`, commit it                                       |
+| A fragment's markup text is empty, or its frame says "isn't markup" | the options schema is outdated or cached: `ddev nuxt restart`, then `ddev drush cr`                         |
+| "Cannot find name" in a sandbox typecheck after a config change     | stale `.nuxt`: `ddev nuxt [control] restart`                                                                |
+| A new service or route is missing in a sandbox                      | its database's caches: `drush --uri=… cr`, bake for the templates                                           |
+| No agent in a sandbox                                               | not premium (`lifetime.json`), or no auth secret                                                            |
+| No "Sandbox" button                                                 | not logged in with toolbar access, or a sandbox without `--expires`                                         |
+| A claim fails with `rate_limit` locally                             | 3 claims an hour, shared by everyone locally                                                                |
+| A block has empty props while editing                               | its fragment isn't in the `paragraph` union                                                                 |
+| A block's drag copy looks different                                 | its layout depends on an ancestor's class                                                                   |
+| The editor shows an outdated state after a change elsewhere         | a cached GraphQL result without the tag that invalidates it: `drush cr` confirms; fix the tag in the module |

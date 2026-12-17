@@ -5,6 +5,7 @@ callout.info;default;Information;Information;Information
 callout.success;default;Success;Erfolg;Succès
 callout.warning;default;Warning;Warnung;Avertissement
 chart.empty;default;No data yet: edit the chart to add some.;Noch keine Daten: Bearbeiten Sie das Diagramm, um welche zu erfassen.;Pas encore de données : modifiez le graphique pour en saisir.
+composition.empty;default;An empty composition: ask the assistant to design one.;Eine leere Komposition: Bitten Sie den KI-Assistenten, eine zu gestalten.;Une composition vide : demandez à l'assistant IA d'en concevoir une.
 contact.label;default;Contact;Kontakt;Contact
 contact.office_link;default;Opening hours and location;Öffnungszeiten und Standort;Horaires d'ouverture et adresse
 contact.unavailable;default;The office of this contact isn't available.;Das Amt dieses Kontakts ist nicht verfügbar.;Le service de ce contact n'est pas disponible.
@@ -126,11 +127,4 @@ teaser_list.news_empty;default;No news.;Keine Meldungen.;Aucune actualité.
 teaser_list.publications;default;Official publications;Amtliche Publikationen;Publications officielles
 teaser_list.publications_all;default;All publications;Alle Publikationen;Toutes les publications
 teaser_list.publications_empty;default;No current publications.;Keine aktuellen Publikationen.;Aucune publication en cours.
-today.closed;default;Closed today;Heute geschlossen;Fermé aujourd'hui
-today.collection;default;Next collection;Nächste Abfuhr;Prochain ramassage
-today.collection_note;default;Out on the street by 7:00;Bis 7.00 Uhr an den Strassenrand;Au bord de la route avant 7 h
-today.event_link;default;Details;Details;Détails
-today.household_waste;default;Household waste;Kehricht;Ordures ménagères
-today.label;default;Today;Heute;Aujourd'hui
-today.open;default;Open today;Heute geöffnet;Ouvert aujourd'hui
 today.open_again;default;Open again on @day;Wieder geöffnet am @day;De nouveau ouvert le @day

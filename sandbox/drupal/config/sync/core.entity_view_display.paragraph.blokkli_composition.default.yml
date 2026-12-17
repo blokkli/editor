@@ -1,0 +1,17 @@
+uuid: 643b7cfb-b11a-4247-8e9c-d4a1866dd474
+langcode: en
+status: true
+dependencies:
+  config:
+    - field.field.paragraph.blokkli_composition.field_blokkli_composition_parts
+    - field.field.paragraph.blokkli_composition.field_blokkli_composition_texts
+    - paragraphs.paragraphs_type.blokkli_composition
+id: paragraph.blokkli_composition.default
+targetEntityType: paragraph
+bundle: blokkli_composition
+mode: default
+content: {  }
+hidden:
+  field_blokkli_composition_parts: true
+  field_blokkli_composition_texts: true
+  search_api_excerpt: true

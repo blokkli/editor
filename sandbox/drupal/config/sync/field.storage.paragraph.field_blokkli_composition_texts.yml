@@ -1,0 +1,19 @@
+uuid: 41afef32-2f23-4269-b871-d96290bfa282
+langcode: en
+status: true
+dependencies:
+  module:
+    - paragraphs
+    - paragraphs_blokkli
+id: paragraph.field_blokkli_composition_texts
+field_name: field_blokkli_composition_texts
+entity_type: paragraph
+type: paragraphs_blokkli_texts
+settings: {  }
+module: paragraphs_blokkli
+locked: false
+cardinality: -1
+translatable: true
+indexes: {  }
+persist_with_no_fields: false
+custom_storage: false

@@ -86,7 +86,7 @@
                   :checked="selected[item.key]"
                   @change="selected[item.key] = !selected[item.key]"
                 />
-                <span class="!mt-0 before:!mt-0" />
+                <span class="mt-0! before:mt-0!" />
               </div>
             </td>
             <td v-text="stripHtml(item.value)" />
@@ -119,15 +119,18 @@
                       "
                     />
                     <span
-                      v-else-if="
-                        currentValues.get(item.key) &&
-                        currentValues.get(item.key) !== item.value
-                      "
+                      v-else-if="hasOwnValue(item)"
+                      data-test="translations-batch-row-current"
                       v-text="stripHtml(currentValues.get(item.key)!)"
                     />
                     <span v-else class="text-mono-400 italic">&mdash;</span>
                   </div>
                   <div class="flex items-center gap-5 shrink-0 relative">
+                    <Pill
+                      v-if="translationState(item) === 'outdated'"
+                      data-test="translations-batch-row-outdated"
+                      :text="$t('translationsOutdated', 'Outdated')"
+                    />
                     <Pill
                       v-if="editedTranslations.has(item.key)"
                       data-test="translations-batch-edited"
@@ -222,7 +225,7 @@
       </button>
       <FormToggle
         v-model="markUpToDate"
-        class="!h-auto"
+        class="h-auto!"
         :label="$t('translationsMarkUpToDate', 'Mark as up-to-date')"
       />
     </template>
@@ -246,18 +249,24 @@ import SelectionTable from '../SelectionTable/index.vue'
 import RowError from '../RowError/index.vue'
 import { parseHtml } from '#blokkli/editor/helpers/html'
 import { getViolationText, matchViolationsToTexts } from '../violations'
+import {
+  getValueTranslationState,
+  type ValueTranslationState,
+} from '#blokkli/editor/helpers/translations'
 import Editor from './Editor/index.vue'
 
 const emit = defineEmits<{
   close: []
 }>()
 
-const { adapter, $t, state, context, blocks, types, permissions } = useBlokkli()
+const { adapter, $t, state, context, blocks, types, permissions, fieldValue } =
+  useBlokkli()
 
 type SourceItem = TextFieldValue & { key: string }
 
 const sourceValues = ref<SourceItem[]>([])
-const currentValues = ref<Map<string, string>>(new Map())
+/** The target language's values, by key. */
+const targetValues = ref<Map<string, TextFieldValue>>(new Map())
 const translations = ref<Map<string, string>>(new Map())
 const editedTranslations = ref<Map<string, string>>(new Map())
 const discardedProposals = ref<Set<string>>(new Set())
@@ -295,12 +304,38 @@ const outdatedUuids = computed(() => {
 })
 
 /**
- * A current value that is absent or identical to the source text is the
- * untranslated fallback, not a real translation.
+ * The current translations, by key: the target language's own values. The
+ * source's text that a translation lacks is no translation.
  */
-function isMissingTranslation(item: SourceItem): boolean {
+const currentValues = computed(() => {
+  const map = new Map<string, string>()
+  for (const [key, value] of targetValues.value) {
+    if (!value.langcode || value.langcode === targetLanguage.value) {
+      map.set(key, value.value)
+    }
+  }
+  return map
+})
+
+/**
+ * Whether the target language has a value of its own: one that isn't a copy of
+ * the source's, or a fragment's default that translates the source's.
+ */
+function hasOwnValue(item: SourceItem): boolean {
   const current = currentValues.value.get(item.key)
-  return !current || current === item.value
+  return (
+    !!current &&
+    (current !== item.value || translationState(item) === 'translated')
+  )
+}
+
+function translationState(item: SourceItem): ValueTranslationState {
+  return getValueTranslationState(
+    item,
+    targetValues.value.get(item.key),
+    targetLanguage.value,
+    outdatedUuids.value.has(item.uuid),
+  )
 }
 
 const filteredValues = computed(() => {
@@ -311,13 +346,13 @@ const filteredValues = computed(() => {
 
   if (onlyOutdated.value) {
     items = items.filter(
-      (item) => isRefused(item) || outdatedUuids.value.has(item.uuid),
+      (item) => isRefused(item) || translationState(item) === 'outdated',
     )
   }
 
   if (onlyUntranslated.value) {
     items = items.filter(
-      (item) => isRefused(item) || isMissingTranslation(item),
+      (item) => isRefused(item) || translationState(item) === 'missing',
     )
   }
 
@@ -421,9 +456,8 @@ function rowError(item: SourceItem): string | undefined {
  * (needs `buildEditableFrameUrl`), `markup`/`table` → not editable.
  */
 function editConfigFor(item: SourceItem): 'plain' | 'frame' | null {
-  const config = types.editableFieldConfig.forName(
-    item.entityType,
-    item.entityBundle,
+  const config = types.getEditableField(
+    { type: item.entityType, bundle: item.entityBundle, uuid: item.uuid },
     item.fieldName,
   )
   if (!config) return null
@@ -465,7 +499,8 @@ async function loadTexts() {
   errorMessage.value = ''
 
   try {
-    const source = await adapter.loadTextFieldValuesForLanguage!(
+    const source = fieldValue.withDefaultTexts(
+      await adapter.loadTextFieldValuesForLanguage!(sourceLanguage.value),
       sourceLanguage.value,
     )
     // Only the fields that the user may change.
@@ -482,20 +517,18 @@ async function loadTexts() {
       }))
 
     // Load current translation values.
-    const current = await adapter.loadTextFieldValuesForLanguage!(
+    const current = fieldValue.withDefaultTexts(
+      await adapter.loadTextFieldValuesForLanguage!(targetLanguage.value),
       targetLanguage.value,
     )
-    const map = new Map<string, string>()
-    for (const v of current) {
-      map.set(`${v.uuid}:${v.fieldName}`, v.value)
-    }
-    currentValues.value = map
+    targetValues.value = new Map(
+      current.map((v) => [`${v.uuid}:${v.fieldName}`, v]),
+    )
 
     // Preselect only fields that need attention: missing or outdated
     // translations. Everything can still be selected via the header checkbox.
     for (const item of sourceValues.value) {
-      selected.value[item.key] =
-        isMissingTranslation(item) || outdatedUuids.value.has(item.uuid)
+      selected.value[item.key] = translationState(item) !== 'translated'
     }
   } catch (e: any) {
     errorMessage.value = e?.message || 'Failed to load texts.'

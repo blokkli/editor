@@ -109,9 +109,8 @@ function resolveHost(
 function resolveFieldLabel(uuid: string, fieldName: string): string {
   const host = resolveHost(uuid)
   if (!host) return fieldName
-  const config = types.editableFieldConfig.forName(
-    host.entityType,
-    host.bundle,
+  const config = types.getEditableField(
+    { type: host.entityType, bundle: host.bundle, uuid },
     fieldName,
   )
   return config?.label || fieldName
@@ -123,9 +122,8 @@ function getFieldType(
 ): 'plain' | 'markup' | null {
   const host = resolveHost(uuid)
   if (!host) return null
-  const cfg = types.editableFieldConfig.forName(
-    host.entityType,
-    host.bundle,
+  const cfg = types.getEditableField(
+    { type: host.entityType, bundle: host.bundle, uuid },
     fieldName,
   )
   if (!cfg || cfg.type === 'table') return null

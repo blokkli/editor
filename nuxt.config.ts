@@ -33,37 +33,6 @@ export default defineNuxtConfig({
       // './src/modules/drupal/graphql/features/templates.graphql',
       './sandbox/drupal/mocks.graphql',
     ],
-    documents: [
-      `
-fragment paragraphsBlokkliPublishOptions on ParagraphsBlokkliPublishOptions {
-  canPublish
-  isRevisionable
-  hasRevisionLogMessage
-  lastChanged
-  canSchedule
-  publishOn
-  revisionLogMessage
-}
-
-fragment paragraphsBlokkliParagraphEditContext on ParagraphsBlokkliParagraphEditContext {
-  isPublished
-  isNew
-  publishOn
-  unpublishOn
-}
-
-fragment blokkliParagraphType on ParagraphsBlokkliParagraphType {
-  id
-  label
-  description
-  allowReusable
-  isTranslatable
-  permissions
-  hasPublishOn
-  hasUnpublishOn
-}
-`,
-    ],
   },
   nitro: {
     experimental: {
@@ -77,7 +46,6 @@ fragment blokkliParagraphType on ParagraphsBlokkliParagraphType {
         include: [
           '../src/modules/agent/runtime/server/**/*',
           '../src/modules/agent/runtime/shared/**/*',
-          '../src/modules/charts/runtime/blokkli/skills/**/*',
         ],
       },
     },
@@ -106,6 +74,10 @@ fragment blokkliParagraphType on ParagraphsBlokkliParagraphType {
         '../src/runtime/types/**/*',
         '../src/global/**/*',
         '../src/modules/drupal/runtime/**/*',
+        // The Drupal adapter implements the composition module's methods,
+        // whose events have the types of its format.
+        '../src/modules/composition/runtime/helpers/adapterTypes.ts',
+        '../src/modules/composition/runtime/shared/format.ts',
         '../src/modules/agent/runtime/app/**/*',
         '../src/modules/agent/runtime/shared/**/*',
         '../src/modules/table-of-contents/runtime/**/*',
@@ -136,6 +108,10 @@ fragment blokkliParagraphType on ParagraphsBlokkliParagraphType {
         '../playground/.config/blokkli.ts',
       ],
       exclude: [
+        // The CLI imports runtime code, which this composite project
+        // excludes: the sandbox's server typecheck covers it.
+        '../src/cli/**/*',
+        '../src/modules/*/cli/**/*',
         '../src/runtime/**/*',
         '../src/modules/*/runtime/**/*',
         '../src/modules/agent/runtime/**/*',

@@ -306,7 +306,9 @@ async function selectAndFocusAddedBlock(
   }
 
   if (addBehaviour?.startsWith('editable:')) {
-    const editableField = addBehaviour.split(':')[1]
+    // Everything after the prefix: the name of a text has a colon of its own
+    // (`editable:field_texts:title`).
+    const editableField = addBehaviour.slice('editable:'.length)
     if (!editableField) {
       return
     }

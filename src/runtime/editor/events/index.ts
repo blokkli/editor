@@ -339,6 +339,14 @@ export interface EventbusEvents {
   'animator:add': AnimatorAddEvent
 
   'ui:resized': undefined
+
+  /**
+   * Emitted after the blocks were measured again because they may have moved:
+   * a block or the page changed its size, a box in the page scrolled, a
+   * transition or an animation ended. What the canvas draws around them and
+   * the fields in them may have moved too.
+   */
+  'block:resize': undefined
   'ui:update-rects': undefined
   'add-list:change': undefined
   'window:clickAway': undefined
@@ -356,6 +364,11 @@ export interface EventbusEvents {
    * Emitted when editing a fragment provided by a feature.
    */
   'fragment:edit': { name: string; uuid: string }
+
+  /**
+   * Emitted when editing the texts of a fragment that has texts.
+   */
+  'fragment:edit-texts': { uuid: string }
 
   'analyze:ignore': { resultId: string; identifier: string }
   'analyze:unignore': { resultId: string; identifier: string }

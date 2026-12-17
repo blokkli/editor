@@ -104,6 +104,28 @@ function getDeepestUuid(uuids: string[]): string | null {
   return deepestUuid
 }
 
+// The last answer of the browser's hit testing: it only changes when the
+// pointer, the artboard or the selection does.
+let shownCache: {
+  key: string
+  shown: string | null
+} | null = null
+
+function getShownBlock(
+  uuid: string | null,
+  mouseX: number,
+  mouseY: number,
+  offset: { x: number; y: number },
+  scale: number,
+): string | null {
+  if (!uuid) return null
+  const key = [uuid, mouseX, mouseY, offset.x, offset.y, scale].join(':')
+  if (shownCache?.key !== key) {
+    shownCache = { key, shown: dom.getShownBlockAt(uuid, mouseX, mouseY) }
+  }
+  return shownCache.shown
+}
+
 function createHoverState(): HoverState {
   return {
     positions: new Float32Array(MAX_RECTS * 4),
@@ -142,6 +164,7 @@ class HoverRectangleBufferCollector extends RectangleBufferCollector<HoverRectan
 }
 
 function resetHoverState() {
+  shownCache = null
   previousHoveredUuids = []
   previousDeepestUuid = null
   previousEditableFieldRect = null
@@ -235,7 +258,20 @@ function updateHoverState(
     }
   }
 
-  const deepestUuid = getDeepestUuid(hoveredUuids)
+  // Where a host places its blocks with its own markup, the one the browser
+  // shows there, and not the blocks under it. None on the own markup of an
+  // element that keeps the selection (an open dialog's box).
+  const candidate = getDeepestUuid(hoveredUuids)
+  const deepestUuid = getShownBlock(candidate, mouseX, mouseY, offset, scale)
+  if (candidate && !deepestUuid) {
+    hoveredUuids.length = 0
+  } else if (deepestUuid) {
+    const shown = dom.registeredBlocks.value[deepestUuid]
+    for (let i = hoveredUuids.length - 1; i >= 0; i--) {
+      const el = dom.registeredBlocks.value[hoveredUuids[i]!]
+      if (shown && el && !el.contains(shown)) hoveredUuids.splice(i, 1)
+    }
+  }
 
   // Filter out selected blocks.
   const selectedUuids = selection.uuids.value

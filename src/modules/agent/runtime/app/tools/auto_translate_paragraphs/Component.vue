@@ -24,6 +24,7 @@ import type {
   DiffApplyPayload,
 } from '#blokkli/editor/components/DiffApproval/types'
 import type { TextFieldValue } from '#blokkli/editor/providers/fieldValue'
+import { needsAutoTranslation } from '#blokkli/editor/helpers/translations'
 import {
   skippedFieldsMessage,
   appendAgentNote,
@@ -50,7 +51,7 @@ const emit = defineEmits<{
 }>()
 
 const blokkli = useBlokkli()
-const { $t, state, context: entityContext, types } = blokkli
+const { $t, state, context: entityContext, types, fieldValue } = blokkli
 
 const phase = ref<'loading' | 'approving'>('loading')
 const approvalItems = ref<ApprovalItem[]>([])
@@ -80,11 +81,11 @@ function emitFailure(failure: string): void {
 function resolveFieldLabel(
   entityType: string,
   bundle: string,
+  uuid: string,
   fieldName: string,
 ): string {
-  const config = types.editableFieldConfig.forName(
-    entityType,
-    bundle,
+  const config = types.getEditableField(
+    { type: entityType, bundle, uuid },
     fieldName,
   )
   return config?.label || fieldName
@@ -107,9 +108,18 @@ onMounted(async () => {
 
   const requestedUuids = new Set(props.params.uuids)
 
-  const sourceValues =
-    await adapter.loadTextFieldValuesForLanguage!(sourceLanguage)
-  const toTranslate = sourceValues.filter(
+  const [sourceValues, targetValues] = await Promise.all([
+    adapter.loadTextFieldValuesForLanguage!(sourceLanguage).then((rows) =>
+      fieldValue.withDefaultTexts(rows, sourceLanguage),
+    ),
+    adapter.loadTextFieldValuesForLanguage!(targetLanguage).then((rows) =>
+      fieldValue.withDefaultTexts(rows, targetLanguage),
+    ),
+  ])
+  const targetByKey = new Map(
+    targetValues.map((v) => [`${v.uuid}:${v.fieldName}`, v]),
+  )
+  const candidates = sourceValues.filter(
     (v) =>
       requestedUuids.has(v.uuid) &&
       v.value.trim().length > 0 &&
@@ -119,13 +129,38 @@ onMounted(async () => {
       ),
   )
 
-  if (!toTranslate.length) {
+  if (!candidates.length) {
     emitDone({
       acceptedCount: 0,
       rejectedByUser: {},
       label: $t('aiAgentAutoTranslateNoFields', 'No text fields to translate'),
       agentMessage:
         'No text fields were found on the requested paragraphs in the source language. Use get_page_structure or get_content_fields to inspect what is editable.',
+    })
+    return
+  }
+
+  const toTranslate = candidates.filter((v) =>
+    needsAutoTranslation(
+      v,
+      targetByKey.get(`${v.uuid}:${v.fieldName}`),
+      targetLanguage,
+      !!blokkli.blocks
+        .getBlock(v.uuid)
+        ?.outdatedTranslations.includes(targetLanguage),
+    ),
+  )
+
+  if (!toTranslate.length) {
+    emitDone({
+      acceptedCount: 0,
+      rejectedByUser: {},
+      label: $t(
+        'aiAgentAutoTranslateUpToDate',
+        'Every text is translated and up to date',
+      ),
+      agentMessage:
+        "Every text of the requested paragraphs is already translated and up to date: auto-translation only fills texts that are missing or outdated. To retranslate a text anyway, use `delegate_text_rewrite` with `template: 'translate'`.",
     })
     return
   }
@@ -179,7 +214,12 @@ onMounted(async () => {
       uuid,
       fieldName,
       fieldLabel: source
-        ? resolveFieldLabel(source.entityType, source.entityBundle, fieldName)
+        ? resolveFieldLabel(
+            source.entityType,
+            source.entityBundle,
+            uuid,
+            fieldName,
+          )
         : fieldName,
       value: result.translatedText,
       segments,

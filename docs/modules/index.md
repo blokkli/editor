@@ -45,6 +45,9 @@ dependencies are pre-bundled lazily, so an unused module costs nothing.
   reads, creates, edits, moves, and deletes blocks through natural language.
 - [**Charts**](/modules/charts/) — data-driven charts (bar, pie, line, and more)
   with an extensible chart-type system.
+- [**Composition**](/modules/composition/) — one-off sections that the agent
+  builds from HTML, the site's tokens and blocks; signed on the server, checked
+  again on the page.
 - [**Iframes**](/modules/iframes/) — responsive iframe embeds with per-viewport
   height management.
 - [**Readability**](/modules/readability/) — text readability analysis wired

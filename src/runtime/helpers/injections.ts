@@ -1,4 +1,4 @@
-import type { InjectionKey, ComputedRef, Component } from 'vue'
+import type { InjectionKey, ComputedRef, Component, ShallowRef } from 'vue'
 import type { EntityContext } from './../types'
 import type { DebugLogger } from '#blokkli/editor/providers/debug'
 import type {
@@ -20,9 +20,11 @@ import type {
   PagerSlotContext,
 } from '#blokkli/types/field'
 import type { Eventbus } from '#blokkli/editor/events'
+import type { FragmentTextItem } from './fragmentTexts'
 import type { DomProvider } from '#blokkli/editor/providers/dom'
 import type { DefinitionProvider } from '#blokkli/editor/providers/definition'
 import type { BlokkliProviderEntityContext } from '#blokkli/types/provider'
+import type { MeasureTarget } from '#blokkli/types/measure'
 
 type ItemEditContext = {
   eventBus: Eventbus
@@ -218,6 +220,13 @@ export const INJECT_FRAGMENT_CONTEXT = Symbol(
 ) as InjectionKey<DefineBlokkliContext<any, any>>
 
 /**
+ * The texts that editors stored for the "blokkli_fragment" block.
+ */
+export const INJECT_FRAGMENT_TEXTS = Symbol(
+  'blokkli_fragment_texts',
+) as InjectionKey<ComputedRef<readonly (FragmentTextItem | null | undefined)[]>>
+
+/**
  * The unique key of the current provider.
  */
 export const INJECT_PROVIDER_KEY = Symbol(
@@ -260,3 +269,11 @@ export const INJECT_EDIT_LOGGER = Symbol(
 export const INJECT_ALL_COMPONENTS_CHUNK = Symbol(
   'blokkli_all_components_chunk',
 ) as InjectionKey<Record<string, Component>>
+
+/**
+ * In the measuring mode: the request the editor made, which one field
+ * renders. Every other field renders nothing.
+ */
+export const INJECT_MEASURE_TARGET = Symbol(
+  'blokkli_measure_target',
+) as InjectionKey<Readonly<ShallowRef<MeasureTarget | null>>>

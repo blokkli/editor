@@ -6,6 +6,9 @@ import {
   countBlocks,
 } from '#blokkli/agent/app/helpers/pageStructure'
 import type { PageStructureBlock } from '#blokkli/agent/shared/types'
+import { getAvailableOptions } from '#blokkli/editor/helpers/options'
+import type { BlokkliApp } from '#blokkli/editor/types/app'
+import { buildBlockOptionsMap } from '../helpers'
 
 export const paramsSchema = z.object({
   uuid: z
@@ -30,6 +33,53 @@ export const resultSchema = z.object({
 // ---------------------------------------------------------------------------
 // XML formatting helpers
 // ---------------------------------------------------------------------------
+
+/**
+ * The page's own options (the host's, e.g. whether it shows a header), with
+ * their values: a section may depend on them.
+ */
+function formatPageOptions(app: BlokkliApp): string[] {
+  const { entityType, entityBundle } = app.context.value
+  const definition = app.definitions.getProviderDefinition(
+    entityType,
+    entityBundle,
+  )
+  if (!definition?.options) return []
+  const available = getAvailableOptions(
+    definition.options,
+    definition.globalOptions as string[] | undefined,
+    app.definitions.globalOptions.value as Record<string, any>,
+  )
+  const current = buildBlockOptionsMap(
+    available,
+    app.state.mutatedOptions,
+    'HOST',
+  )
+  // A definition's labels may be one per language ({ en, de }).
+  const label = (value: unknown) =>
+    app.definitions.resolveDefinitionString(
+      value as Parameters<
+        BlokkliApp['definitions']['resolveDefinitionString']
+      >[0],
+    )
+  return available.map(({ property, option }) => {
+    const choices =
+      'options' in option && option.options
+        ? Object.entries(option.options as Record<string, unknown>).map(
+            ([value, choice]) =>
+              `${value}: ${label(
+                choice && typeof choice === 'object' && 'label' in choice
+                  ? choice.label
+                  : choice,
+              )}`,
+          )
+        : []
+    const values = choices.length
+      ? ` values="${escapeXml(choices.join('; '))}"`
+      : ''
+    return `  <PageOption name="${escapeXml(property)}" label="${escapeXml(label(option.label))}" value="${escapeXml(String(current[property]?.currentValue ?? ''))}"${values} />`
+  })
+}
 
 function escapeXml(s: string): string {
   return s
@@ -75,7 +125,7 @@ function formatBlock(block: PageStructureBlock, indent: string): string {
 export default defineBlokkliAgentTool({
   name: 'get_page_structure',
   description:
-    'Get page structure as an XML tree of paragraphs, their fields, and content previews. Without a UUID, returns the full page. With a UUID, returns that paragraph and its subtree.',
+    'Get page structure as an XML tree of paragraphs, their fields, and content previews. Without a UUID, returns the full page with its own options (<PageOption>, e.g. whether the page shows a header). With a UUID, returns that paragraph and its subtree.',
   category: 'query',
   lazy: true,
   volatile: true,
@@ -117,6 +167,8 @@ export default defineBlokkliAgentTool({
     lines.push(
       `<Page uuid="${pageContext.entityUuid}" type="${escapeXml(pageContext.entityType)}" bundle="${escapeXml(pageContext.entityBundle)}">`,
     )
+
+    lines.push(...formatPageOptions(ctx.app))
 
     if (ps.entityContentFields) {
       for (const [name, value] of Object.entries(ps.entityContentFields)) {

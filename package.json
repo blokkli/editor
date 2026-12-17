@@ -27,9 +27,13 @@
     "url": "git+https://github.com/blokkli/editor.git"
   },
   "files": [
+    "bin",
     "dist",
     "skills"
   ],
+  "bin": {
+    "blokkli": "./bin/blokkli.mjs"
+  },
   "type": "module",
   "sideEffects": false,
   "main": "./dist/module.mjs",
@@ -49,6 +53,9 @@
       ],
       "charts": [
         "./dist/modules/charts/index.d.mts"
+      ],
+      "composition": [
+        "./dist/modules/composition/index.d.mts"
       ],
       "iframes": [
         "./dist/modules/iframes/index.d.mts"
@@ -84,6 +91,10 @@
     "./charts": {
       "types": "./dist/modules/charts/index.d.mts",
       "import": "./dist/modules/charts/index.mjs"
+    },
+    "./composition": {
+      "types": "./dist/modules/composition/index.d.mts",
+      "import": "./dist/modules/composition/index.mjs"
     },
     "./iframes": {
       "types": "./dist/modules/iframes/index.d.mts",
@@ -131,6 +142,8 @@
     "changelog": "node ./scripts/changelog/index.cjs",
     "texts": "node ./scripts/texts/index.cjs",
     "material-icons": "node ./scripts/material-icons/index.cjs",
+    "blokkli": "bun ./src/cli/index.ts",
+    "composition:keys": "bun ./src/cli/index.ts composition keys",
     "lint": "bunx oxlint && eslint ./src",
     "lint:fix": "bunx oxlint --fix && eslint ./src --fix",
     "test": "bun run test:unit && bun run test:e2e-drupal",
@@ -145,22 +158,25 @@
     "docs:preview": "vitepress preview docs"
   },
   "dependencies": {
-    "@floating-ui/dom": "^1.7.6",
+    "@babel/parser": "^7.29.17",
+    "@floating-ui/dom": "^1.8.0",
     "@material-symbols/svg-600": "0.45.1",
-    "@nuxt/kit": "^4.6.1",
-    "@tiptap/core": "^3.26.1",
-    "@tiptap/extension-emoji": "^3.26.1",
-    "@tiptap/extension-list": "^3.26.1",
-    "@tiptap/extension-mention": "^3.26.1",
-    "@tiptap/extension-task-item": "^3.26.1",
-    "@tiptap/extension-task-list": "^3.26.1",
-    "@tiptap/pm": "^3.26.1",
-    "@tiptap/starter-kit": "^3.26.1",
-    "@tiptap/suggestion": "^3.26.1",
-    "@tiptap/vue-3": "^3.26.1",
-    "artboard-deluxe": "^0.1.5",
+    "@nuxt/kit": "^4.7.1",
+    "@tiptap/core": "^3.35.1",
+    "@tiptap/extension-emoji": "^3.35.1",
+    "@tiptap/extension-list": "^3.35.1",
+    "@tiptap/extension-mention": "^3.35.1",
+    "@tiptap/extension-task-item": "^3.35.1",
+    "@tiptap/extension-task-list": "^3.35.1",
+    "@tiptap/pm": "^3.35.1",
+    "@tiptap/starter-kit": "^3.35.1",
+    "@tiptap/suggestion": "^3.35.1",
+    "@tiptap/vue-3": "^3.35.1",
+    "@vue/compiler-dom": "^3.5.47",
+    "artboard-deluxe": "^0.2.0",
+    "citty": "^0.2.2",
     "defu": "^6.1.7",
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.1",
     "echarts": "^6.1.0",
     "estree-walker-ts": "^1.1.0",
     "fzf": "^0.5.2",
@@ -168,89 +184,90 @@
     "h3": "^1.15.11",
     "html-diff-ts": "^1.4.2",
     "json5": "^2.2.3",
-    "marked": "^18.0.5",
+    "marked": "^18.4.0",
     "mitt": "^3.0.1",
     "ohash": "^2.0.12",
-    "papaparse": "^5.5.3",
+    "papaparse": "^5.7.1",
     "pathe": "^2.0.3",
     "pofile": "^1.1.4",
-    "qrcode.vue": "^3.10.0",
-    "twgl.js": "^7.0.0",
+    "postcss": "^8.5.34",
+    "postcss-selector-parser": "^7.2.1",
+    "qrcode.vue": "^3.11.1",
+    "twgl.js": "^7.0.5",
     "ufo": "^1.6.4",
-    "unplugin": "^3.0.0",
-    "vue-echarts": "^8.0.1",
-    "zod": "^4.4.3"
+    "unplugin": "^3.7.0",
+    "vue-echarts": "^8.3.2"
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "^0.104.1",
-    "@ckeditor/ckeditor5-vue": "^8.1.1",
-    "@fontsource-variable/source-sans-3": "^5.3.0",
-    "@fontsource-variable/source-serif-4": "^5.3.0",
-    "@nuxt/devtools": "^3.4.3",
-    "@nuxt/eslint-config": "^1.16.0",
-    "@nuxt/module-builder": "^1.0.2",
-    "@nuxt/schema": "^4.6.1",
-    "@nuxt/test-utils": "^4.0.3",
+    "@anthropic-ai/sdk": "^0.104.2",
+    "@babel/types": "^7.29.17",
+    "@ckeditor/ckeditor5-vue": "^8.2.0",
+    "@fontsource-variable/source-sans-3": "^5.3.2",
+    "@fontsource-variable/source-serif-4": "^5.3.2",
+    "@nuxt/devtools": "^3.4.4",
+    "@nuxt/eslint-config": "^1.17.0",
+    "@nuxt/module-builder": "^1.0.4",
+    "@nuxt/schema": "^4.7.1",
+    "@nuxt/test-utils": "^4.4.0",
     "@tailwindcss/forms": "^0.5.11",
-    "@tailwindcss/postcss": "^4.3.1",
+    "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/typography": "^0.5.20",
-    "@tailwindcss/vite": "^4.3.1",
+    "@tailwindcss/vite": "^4.3.5",
     "@thedutchcoder/postcss-rem-to-px": "^0.0.2",
     "@types/gettext-parser": "^9.0.0",
     "@types/micromatch": "^4.0.10",
-    "@types/node": "^25.9.3",
+    "@types/node": "^25.9.12",
     "@types/papaparse": "^5.5.2",
     "@types/turndown": "^5.0.6",
-    "@vue/test-utils": "^2.4.11",
-    "axe-core": "^4.12.1",
+    "@vue/test-utils": "^2.6.0",
+    "axe-core": "^4.14.1",
     "changelogen": "^0.6.2",
-    "ckeditor5": "^48.2.0",
-    "commander": "^15.0.0",
-    "deepl-node": "^1.27.0",
-    "eld": "^2.1.0",
-    "eslint": "^10.5.0",
-    "eslint-plugin-oxlint": "^1.69.0",
-    "eslint-plugin-sonarjs": "^4.0.3",
-    "eslint-plugin-tailwindcss": "^4.0.0-beta.0",
-    "gettext-parser": "^9.0.2",
+    "ckeditor5": "^48.5.3",
+    "commander": "^15.1.0",
+    "deepl-node": "^1.29.0",
+    "eld": "^2.1.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-oxlint": "^1.96.0",
+    "eslint-plugin-sonarjs": "^4.2.3",
+    "eslint-plugin-tailwindcss": "^4.4.0",
+    "gettext-parser": "^9.1.1",
     "jsdom": "^30.1.3",
-    "mammoth": "^1.12.0",
-    "nuxt": "^4.6.1",
-    "nuxt-easy-texts": "^2.2.0",
-    "nuxt-graphql-middleware": "^5.4.0",
-    "nuxt-language-negotiation": "^2.0.2",
-    "nuxt-page-dependencies": "^1.2.0",
+    "mammoth": "^1.13.1",
+    "nuxt": "^4.7.1",
+    "nuxt-easy-texts": "^2.3.1",
+    "nuxt-graphql-middleware": "^5.5.2",
+    "nuxt-language-negotiation": "^2.1.0",
+    "nuxt-page-dependencies": "^1.2.1",
     "nuxt-security": "^2.6.0",
     "nuxt-svg-icon-sprite": "^2.0.2",
-    "openai": "^6.17.0",
+    "openai": "^6.49.0",
     "oxc-parser": "^0.135.0",
-    "oxc-walker": "^1.0.0",
+    "oxc-walker": "^1.1.1",
     "oxfmt": "^0.54.0",
-    "oxlint": "^1.69.0",
-    "playwright-core": "^1.60.0",
-    "postcss": "^8.5.15",
+    "oxlint": "^1.96.0",
+    "playwright-core": "^1.65.2",
     "postcss-cli": "^11.0.1",
-    "postcss-import": "^16.1.1",
+    "postcss-import": "^16.2.0",
     "postcss-mixins": "^12.1.2",
     "postcss-nested-import": "^1.3.0",
-    "postcss-nesting": "^14.0.0",
+    "postcss-nesting": "^14.0.3",
     "postcss-replace": "^2.0.1",
-    "postcss-selector-parser": "^7.1.4",
     "postcss-url": "^10.1.4",
-    "prettier": "^3.8.4",
+    "prettier": "^3.10.2",
     "syllable": "^5.0.1",
-    "tailwindcss": "^4.2.4",
-    "tsx": "^4.22.4",
-    "turndown": "^7.2.4",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
+    "turndown": "^7.2.5",
     "typescript": "^6.0.3",
     "unbuild": "^3.6.1",
-    "vite-plugin-glsl": "^1.6.0",
-    "vitepress": "^2.0.0-alpha.17",
-    "vitest": "^4.1.9",
-    "vue-router": "^5.1.0",
+    "vite-plugin-glsl": "^1.6.4",
+    "vitepress": "^2.0.0-alpha.21",
+    "vitest": "^4.1.12",
+    "vue-router": "^5.6.1",
     "vue-tsc": "^3.3.5",
     "vue3-click-away": "^1.2.4",
-    "vuepal": "^3.0.6"
+    "vuepal": "^3.2.2",
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "@anthropic-ai/sdk": "*",
@@ -267,16 +284,15 @@
     "openai": "*",
     "oxc-parser": ">=0.98.0",
     "oxc-walker": ">=0.5.0",
-    "postcss": "*",
     "postcss-import": "*",
     "postcss-nesting": "*",
     "postcss-replace": "*",
-    "postcss-selector-parser": "*",
     "syllable": "*",
     "tailwindcss": "*",
     "turndown": "^7.2.2",
     "typescript": "^5.0.0 || ^6.0.0",
-    "vue": "^3.5.34"
+    "vue": "^3.5.34",
+    "zod": "^4.5.0"
   },
   "peerDependenciesMeta": {
     "@anthropic-ai/sdk": {
@@ -303,9 +319,6 @@
     "openai": {
       "optional": true
     },
-    "postcss": {
-      "optional": true
-    },
     "postcss-import": {
       "optional": true
     },
@@ -313,9 +326,6 @@
       "optional": true
     },
     "postcss-replace": {
-      "optional": true
-    },
-    "postcss-selector-parser": {
       "optional": true
     },
     "syllable": {
@@ -326,11 +336,14 @@
     },
     "turndown": {
       "optional": true
+    },
+    "zod": {
+      "optional": true
     }
   },
   "overrides": {
     "lodash": "^4.17.24",
-    "vue": "^3.5.34",
+    "vue": "^3.5.47",
     "xss": "1.0.15"
   },
   "engines": {

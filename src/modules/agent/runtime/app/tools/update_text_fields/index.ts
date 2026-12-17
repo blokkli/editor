@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
 import {
   requireBundlePermission,
-  requireCanChangeBlockField,
+  requireCanChangeBlockContent,
 } from '../../helpers/validation'
 import { onlyUnique } from '#blokkli/helpers'
 import { fieldDiffResultSchema } from '../schemas'
@@ -110,9 +110,8 @@ export default defineBlokkliAgentTool({
     ): string | undefined => {
       const host = resolveHost(ctx.app, uuid)
       if (!host) return 'paragraph not found'
-      const field = ctx.app.types.editableFieldConfig.forName(
-        host.entityType,
-        host.bundle,
+      const field = ctx.app.types.getEditableField(
+        { type: host.entityType, bundle: host.bundle, uuid },
         fieldName,
       )
       if (!field) return 'field not found'
@@ -162,7 +161,7 @@ export default defineBlokkliAgentTool({
     }
 
     // Check ancestor restrictions
-    const ancestorDenied = requireCanChangeBlockField(ctx.app, blockUuids)
+    const ancestorDenied = requireCanChangeBlockContent(ctx.app, blockUuids)
     if (ancestorDenied) return ancestorDenied
 
     return {

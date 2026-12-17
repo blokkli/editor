@@ -12,7 +12,10 @@
 #
 # The running Nuxt apps keep serving while the new ones are built and the
 # templates baked, so a failed build or bake leaves them running. Drupal runs
-# the new code from the update on.
+# the new code from the update on. The bakes compile and sign the seeded
+# compositions with the new frontend, which runs on a port of its own for them
+# (127.0.0.1:3002): the running one is the previous release, whose compiler
+# may not know what the content uses.
 #
 # The premium sandboxes the control app's cleanup keeps stay, with their
 # content and files: `drush blokkli-sandbox:update` runs `drush deploy` on
@@ -43,8 +46,10 @@ case ",$(web_env DDEV_HOSTNAME)," in
   *.ddev.site,*) fail "the hostnames are ddev.site ones: set project_tld to the hosted domain in .ddev/config.local.yaml." ;;
 esac
 
-# settings.php and the control app refuse to run without them.
-for variable in DRUPAL_HASH_SALT NUXT_SANDBOX_LOGIN_SECRET NUXT_ADMIN_PASSWORD; do
+# settings.php and the control app refuse to run without them, and the bakes
+# need the last three to sign the seeded compositions.
+for variable in DRUPAL_HASH_SALT NUXT_SANDBOX_LOGIN_SECRET NUXT_ADMIN_PASSWORD \
+  NUXT_BLOKKLI_AUTH_SECRET NUXT_BLOKKLI_COMPOSITION_PRIVATE_KEY NUXT_PUBLIC_BLOKKLI_COMPOSITION_PUBLIC_KEYS; do
   [ -n "$(web_env "$variable")" ] || fail "$variable isn't set (.ddev/.env.web)."
 done
 
@@ -72,8 +77,53 @@ stop_app() {
   stopped+=("$1")
 }
 
+# The new frontend's server for the bakes (see above), in the web container.
+# Nothing but the bakes talks to it; nginx doesn't know the port.
+NEXT_FRONTEND_PROCESS='^node sandbox/frontend/[.]output-next/server/index[.]mjs'
+next_frontend() {
+  case "$1" in
+    start)
+      ddev exec --raw -d /var/www/html -- bash -c '
+        # Its answer would pass for the new one.
+        if [ "$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 http://127.0.0.1:3002/ || true)" != 000 ]; then
+          echo "ddev deploy: something answers on 127.0.0.1:3002 already." >&2
+          exit 1
+        fi
+        NITRO_HOST=127.0.0.1 NITRO_PORT=3002 setsid nohup node sandbox/frontend/.output-next/server/index.mjs \
+          </dev/null >/tmp/nuxt-frontend-next.log 2>&1 &
+        pid=$!
+        for _ in $(seq 60); do
+          if ! kill -0 "$pid" 2>/dev/null; then
+            cat /tmp/nuxt-frontend-next.log
+            echo "ddev deploy: the new frontend stopped." >&2
+            exit 1
+          fi
+          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 http://127.0.0.1:3002/ || true)
+          [ "$code" != 000 ] && exit 0
+          sleep 1
+        done
+        cat /tmp/nuxt-frontend-next.log
+        echo "ddev deploy: the new frontend does not answer on 127.0.0.1:3002." >&2
+        exit 1
+      '
+      ;;
+    # Also one that an aborted deploy left running.
+    stop)
+      ddev exec --raw -- bash -c '
+        pkill -f "$1" || exit 0
+        for _ in $(seq 30); do
+          pgrep -f "$1" >/dev/null || exit 0
+          sleep 1
+        done
+        pkill -9 -f "$1" || true
+      ' _ "$NEXT_FRONTEND_PROCESS"
+      ;;
+  esac
+}
+
 restart_stopped() {
   local status=$?
+  next_frontend stop || true
   if [ "$status" -ne 0 ] && [ "${#stopped[@]}" -gt 0 ]; then
     echo "ddev deploy: failed, starting the Nuxt apps again." >&2
     for app in "${stopped[@]}"; do
@@ -103,10 +153,15 @@ ddev exec -d /var/www/html bun install --frozen-lockfile
 
 # Next to the running builds (.output), which the swap below replaces.
 echo "== Building the Nuxt apps"
+next_frontend stop
 for app in frontend control; do
   rm -rf "sandbox/$app/.output-next"
 done
 ddev exec -d /var/www/html env SANDBOX_OUTPUT_DIR=.output-next bun run sandbox:build
+
+# Before the claim page stops: a build that doesn't start fails here.
+echo "== Starting the new frontend for the bakes"
+next_frontend start
 
 # The control app hands out sandboxes, which are copies of the templates.
 echo "== Stopping the claim page"
@@ -115,9 +170,11 @@ stop_app control
 # Every language with a template. The default site is only what the templates
 # are made of: nginx doesn't serve it when hosted.
 echo "== Baking the templates"
-ddev bake --source=de
-ddev bake --source=fr
-ddev bake
+ddev bake --source=de --compile-url=http://127.0.0.1:3002
+ddev bake --source=fr --compile-url=http://127.0.0.1:3002
+ddev bake --compile-url=http://127.0.0.1:3002
+# The swap moves its directory.
+next_frontend stop
 
 # nginx shows its 502 page from here on.
 echo "== Swapping in the new builds"

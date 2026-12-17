@@ -88,7 +88,7 @@ function onMouseLeave() {
   if (ui.actionsToolbarLocked.value || ui.isChangingOptions.value) {
     mouseLeaveTimeout = window.setTimeout(() => {
       ui.actionsToolbarLocked.value = false
-      ui.isChangingOptions.value = false
+      ui.stopChangingOptions()
     }, 500)
   }
 }

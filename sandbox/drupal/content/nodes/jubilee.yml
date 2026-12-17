@@ -1,0 +1,375 @@
+# The jubilee "800 Jahre Blockingen", 27 to 29 August 2027: a page of
+# compositions, one per section, with every mechanic. Their sources are in
+# compositions/jubilee-*.composition; the bake signs them. Their images and
+# links are the paragraphs here, by the key of their tag (bkCompositionKey), and
+# their words are in field_blokkli_composition_texts, by the key the source
+# refers to ({{ texts.title }}). What isn't words (the years, 800) stays in the source.
+#
+# German, the source, and English: the page and its menu link have no French
+# translation yet. The hero's English lead is outdated: it translates an
+# earlier German lead. The header is off, so the hero has the h1. Once 27
+# August 2027 has passed, the countdown's date fails the bake: move the jubilee
+# then.
+key: jubilee
+type: editorial
+source: de
+title: { de: 800 Jahre Blockingen, en: 800 years of Blockingen }
+field_lead:
+  de: Vom 27. bis 29. August 2027 feiert Blockingen sein Jubiläum.
+  en: From 27 to 29 August 2027, Blockingen celebrates its jubilee.
+field_host_options:
+  - { key: header, value: none }
+field_paragraphs:
+  - type: blokkli_composition
+    key: jubilee-hero
+    composition: jubilee-hero
+    options: { width: wide }
+    outdated_texts: { en: [lead] }
+    field_blokkli_composition_texts:
+      eyebrow: { de: 'Jubiläum 1227–2027', en: 'Jubilee 1227–2027' }
+      title: { de: '800 Jahre Blockingen', en: '800 years of Blockingen' }
+      lead:
+        de: '1227 erscheint «Bloquingen» zum ersten Mal in einer Urkunde: ein Fischerdorf mit einer Kapelle und einer Fähre über den See. Vom 27. bis 29. August 2027 feiert der Ort sein Jubiläum – mit Festumzug, Seefest, Konzerten und offenen Türen.'
+        en: 'In 1227, “Bloquingen” appears in a charter for the first time: a fishing village with a chapel and a ferry across the lake. From 27 to 29 August 2027, the town celebrates its jubilee – with a parade, a lake festival, concerts and open doors.'
+      to_programme: { de: 'Zum Programm', en: 'See the programme' }
+      to_join: { de: 'Mitmachen', en: 'Get involved' }
+      countdown_label: { de: 'Bis zur Eröffnung', en: 'Until the opening' }
+      countdown_ended: { de: 'Das Fest läuft!', en: 'The festival is on!' }
+      countdown_note:
+        de: 'Freitag, 27. August, 18 Uhr, Dorfplatz'
+        en: 'Friday, 27 August, 18:00, village square'
+      years_label: { de: 'Jahre am See', en: 'years by the lake' }
+    field_blokkli_composition_parts:
+      - type: image
+        key: jubilee-hero-old-town
+        options: { bkCompositionKey: old-town }
+        field_media: { media: old-town }
+      - type: image
+        key: jubilee-hero-regatta
+        options: { bkCompositionKey: regatta }
+        field_media: { media: regatta }
+      - type: image
+        key: jubilee-hero-band
+        options: { bkCompositionKey: band }
+        field_media: { media: band-concert }
+
+  - type: blokkli_composition
+    key: jubilee-numbers
+    composition: jubilee-numbers
+    options: { width: wide }
+    field_blokkli_composition_texts:
+      title: { de: 'Das Jubiläum in Zahlen', en: 'The jubilee in numbers' }
+      years: { de: 'Jahre seit der ersten Urkunde', en: 'years since the first charter' }
+      days: { de: 'Festtage am See', en: 'festival days by the lake' }
+      events: { de: 'Programmpunkte', en: 'events' }
+      helpers: { de: 'Helferinnen und Helfer', en: 'volunteers' }
+
+  - type: blokkli_composition
+    key: jubilee-then-now
+    composition: jubilee-then-now
+    options: { width: wide }
+    field_blokkli_composition_texts:
+      title: { de: 'Damals und heute', en: 'Then and now' }
+      # A markup text (v-html), in basic_html.
+      text:
+        de: '<p>Wo um 1900 die Fischerfamilien ihre Netze trockneten, liegen heute das <a href="/de/themen/freizeit-kultur/sportanlagen">Strandbad</a> und die Uferpromenade.</p><p>Ziehen Sie den Regler und sehen Sie, was aus dem Seeufer geworden ist – <strong>und was geblieben ist</strong>.</p>'
+        en: '<p>Where fishing families dried their nets around 1900, there are now the <a href="/en/topics/leisure-culture/sports-facilities">lakeside pool</a> and the promenade.</p><p>Drag the slider and see what has become of the lakeshore – <strong>and what has stayed</strong>.</p>'
+      quote:
+        de: '«Blockingen ist mit dem See gewachsen. Das Jubiläum feiern wir dort, wo alles angefangen hat: am Ufer.»'
+        en: '“Blockingen grew with the lake. We celebrate the jubilee where it all began: on the shore.”'
+      quote_by: { de: 'Martine Blaser, Gemeindepräsidentin', en: 'Martine Blaser, mayor' }
+      compare_label: { de: 'Das Seeufer um 1900 und heute', en: 'The lakeshore around 1900 and today' }
+      then: { de: 'Um 1900', en: 'Around 1900' }
+      now: { de: 'Heute', en: 'Today' }
+    field_blokkli_composition_parts:
+      - type: image
+        key: jubilee-then
+        options: { bkCompositionKey: then }
+        field_media: { media: lakeshore-1900 }
+      - type: image
+        key: jubilee-now
+        options: { bkCompositionKey: now }
+        field_media: { media: town-from-lake }
+
+  - type: blokkli_composition
+    key: jubilee-programme
+    composition: jubilee-programme
+    options: { width: wide }
+    field_blokkli_composition_texts:
+      title: { de: 'Programm', en: 'Programme' }
+      intro:
+        de: 'Drei Tage, drei Schwerpunkte: Eröffnung im Dorf, Seefest am Ufer und offene Türen in Vereinen, Werkstätten und im Rathaus.'
+        en: 'Three days, three themes: the opening in the village, a festival on the shore and open doors at clubs, workshops and the town hall.'
+      fri_tab_date: { de: 'Fr 27.', en: 'Fri 27' }
+      fri_tab_motto: { de: 'Eröffnung', en: 'Opening' }
+      fri_date: { de: 'Freitag, 27. August', en: 'Friday, 27 August' }
+      fri_motto: { de: 'Eröffnung', en: 'Opening' }
+      opening_time: { de: '18.00', en: '18:00' }
+      opening_what: { de: 'Eröffnung mit dem Gemeinderat', en: 'Opening with the municipal council' }
+      opening_where: { de: 'Dorfplatz', en: 'Village square' }
+      concert_time: { de: '19.30', en: '19:30' }
+      concert_what: { de: 'Jubiläumskonzert der Musikgesellschaft', en: 'Jubilee concert by the town band' }
+      concert_where: { de: 'Festzelt am See', en: 'Festival tent by the lake' }
+      lights_time: { de: '21.30', en: '21:30' }
+      lights_what: { de: 'Lichterweg durch die Altstadt', en: 'Trail of lights through the old town' }
+      lights_where: { de: 'Start beim Rathaus', en: 'Starts at the town hall' }
+      sat_tab_date: { de: 'Sa 28.', en: 'Sat 28' }
+      sat_tab_motto: { de: 'Seefest', en: 'Lake festival' }
+      sat_date: { de: 'Samstag, 28. August', en: 'Saturday, 28 August' }
+      sat_motto: { de: 'Seefest', en: 'Lake festival' }
+      parade_time: { de: '10.00', en: '10:00' }
+      parade_what: { de: 'Festumzug: 800 Jahre in 40 Bildern', en: 'Parade: 800 years in 40 scenes' }
+      parade_where: { de: 'Bahnhof bis Seepromenade', en: 'From the station to the promenade' }
+      regatta_time: { de: '13.00', en: '13:00' }
+      regatta_what: { de: 'Regatta der Ruder- und Segelclubs', en: 'Regatta of the rowing and sailing clubs' }
+      regatta_where: { de: 'Hafen', en: 'Harbour' }
+      swim_time: { de: '15.00', en: '15:00' }
+      swim_what: { de: 'Seeüberquerung zum Mitschwimmen', en: 'Swim across the lake, open to all' }
+      fireworks_time: { de: '22.00', en: '22:00' }
+      fireworks_what: { de: 'Feuerwerk über dem See', en: 'Fireworks over the lake' }
+      fireworks_where: { de: 'Uferpromenade', en: 'Lakeside promenade' }
+      sun_tab_date: { de: 'So 29.', en: 'Sun 29' }
+      sun_tab_motto: { de: 'Offene Türen', en: 'Open doors' }
+      sun_date: { de: 'Sonntag, 29. August', en: 'Sunday, 29 August' }
+      sun_motto: { de: 'Offene Türen', en: 'Open doors' }
+      service_time: { de: '10.00', en: '10:00' }
+      service_what: { de: 'Zweisprachiger Festgottesdienst', en: 'Bilingual festival service' }
+      service_where: { de: 'Kirche', en: 'Church' }
+      doors_time: { de: '11.00', en: '11:00' }
+      doors_what: { de: 'Offene Türen in Vereinen und Werkstätten', en: 'Open doors at clubs and workshops' }
+      doors_where: { de: 'Ganzer Ort', en: 'All over town' }
+      tour_time: { de: '14.00', en: '14:00' }
+      tour_what: { de: 'Führung: 800 Jahre in 80 Minuten', en: 'Guided tour: 800 years in 80 minutes' }
+      tour_where: { de: 'Treffpunkt Rathaus', en: 'Meet at the town hall' }
+    field_blokkli_composition_parts:
+      - type: link
+        key: jubilee-programme-pool
+        options: { bkCompositionKey: pool }
+        field_link: { node: lakeside-pool }
+        field_title: { de: Strandbad, en: Lakeside pool }
+      - type: link
+        key: jubilee-programme-events
+        options: { bkCompositionKey: events }
+        field_link: { node: events }
+        field_title: { de: Alle Veranstaltungen in Blockingen, en: All events in Blockingen }
+
+  - type: blokkli_composition
+    key: jubilee-chronicle
+    composition: jubilee-chronicle
+    options: { width: wide }
+    field_blokkli_composition_texts:
+      title: { de: '800 Jahre in sechs Momenten', en: '800 years in six moments' }
+      year_1227_title: { de: 'Ein Dorf am See', en: 'A village by the lake' }
+      year_1227_text:
+        de: 'Eine Urkunde nennt «Bloquingen» zum ersten Mal: ein Fischerdorf mit einer Kapelle und einer Fähre über den See.'
+        en: 'A charter names “Bloquingen” for the first time: a fishing village with a chapel and a ferry across the lake.'
+      year_1476_title: { de: 'Das Marktrecht', en: 'Market rights' }
+      year_1476_text:
+        de: 'Weinbauern vom Hang und Fischer vom See verkaufen ihre Waren auf dem Dorfplatz, Händler aus beiden Sprachgebieten kommen dazu.'
+        en: 'Winegrowers from the slopes and fishermen from the lake sell their goods on the village square, joined by traders from both language regions.'
+      year_1652_title: { de: 'Das Rathaus am See', en: 'The town hall by the lake' }
+      year_1652_text:
+        de: 'Das Rathaus erhält seine heutige Gestalt. Bis heute tagt hier der Gemeinderat.'
+        en: 'The town hall takes on its present form. The municipal council still meets here today.'
+      year_1864_title: { de: 'Die Eisenbahn kommt', en: 'The railway arrives' }
+      year_1864_text:
+        de: 'Mit dem Bahnhof kommt die Industrie. In wenigen Jahrzehnten wächst Blockingen von 2000 auf über 5000 Einwohnerinnen und Einwohner.'
+        en: 'With the station comes industry. Within a few decades, Blockingen grows from 2,000 to over 5,000 inhabitants.'
+      year_1911_title: { de: 'Das Strandbad öffnet', en: 'The lakeside pool opens' }
+      year_1911_text:
+        de: 'Wo früher die Boote lagen, baden nun die Familien. Das Strandbad ist bis heute der beliebteste Ort im Sommer.'
+        en: 'Where the boats used to lie, families now swim. The lakeside pool is still the most popular place in summer.'
+      year_2027_title: { de: '800 Jahre', en: '800 years' }
+      year_2027_text:
+        de: 'Rund 15 000 Menschen leben heute in Blockingen, auf Deutsch und auf Französisch. Im August feiern sie gemeinsam.'
+        en: 'Around 15,000 people live in Blockingen today, in German and in French. In August, they celebrate together.'
+    field_blokkli_composition_parts:
+      - type: image
+        key: jubilee-chronicle-1227
+        options: { bkCompositionKey: year-1227 }
+        field_media: { media: jetty-view }
+      - type: image
+        key: jubilee-chronicle-1476
+        options: { bkCompositionKey: year-1476 }
+        field_media: { media: market }
+      - type: image
+        key: jubilee-chronicle-1652
+        options: { bkCompositionKey: year-1652 }
+        field_media: { media: town-hall }
+      - type: image
+        key: jubilee-chronicle-1864
+        options: { bkCompositionKey: year-1864 }
+        field_media: { media: station-opening }
+      - type: image
+        key: jubilee-chronicle-1911
+        options: { bkCompositionKey: year-1911 }
+        field_media: { media: pool-opening }
+      - type: image
+        key: jubilee-chronicle-2027
+        options: { bkCompositionKey: year-2027 }
+        field_media: { media: village-square }
+
+  - type: blokkli_composition
+    key: jubilee-growth
+    composition: jubilee-growth
+    options: { width: wide }
+    field_blokkli_composition_texts:
+      title: { de: 'Wie Blockingen gewachsen ist', en: 'How Blockingen has grown' }
+      text:
+        de: 'Ziehen Sie den Regler durch die Jahrzehnte: von der Altstadtgasse bis zu den neuen Quartieren am Hang.'
+        en: 'Drag the slider through the decades: from the lanes of the old town to the new neighbourhoods on the slope.'
+      range_label: { de: 'Jahr', en: 'Year' }
+      year_1930_people: { de: 'Rund 6000 Einwohnerinnen und Einwohner', en: 'Around 6,000 inhabitants' }
+      year_1930_text:
+        de: 'Das Dorf ist die Altstadt: Gassen zwischen Kirche und See, vor den Läden parkieren die ersten Autos.'
+        en: 'The village is the old town: lanes between the church and the lake, with the first cars parked outside the shops.'
+      year_1965_people: { de: 'Rund 9000 Einwohnerinnen und Einwohner', en: 'Around 9,000 inhabitants' }
+      year_1965_text:
+        de: 'Für die vielen Kinder baut die Gemeinde das Schulhaus Seefeld, mit Klassen für beide Sprachen.'
+        en: 'For its many children, the municipality builds Seefeld school, with classes in both languages.'
+      year_1990_people: { de: 'Rund 12 000 Einwohnerinnen und Einwohner', en: 'Around 12,000 inhabitants' }
+      year_1990_text:
+        de: 'Das Rathaus wird zu klein: Die Verwaltung zieht ins neue Verwaltungszentrum beim Bahnhof.'
+        en: 'The town hall becomes too small: the administration moves to the new administrative centre by the station.'
+      year_2025_people: { de: 'Rund 15 000 Einwohnerinnen und Einwohner', en: 'Around 15,000 inhabitants' }
+      year_2025_text:
+        de: 'Am Hang entstehen neue Wohnstrassen mit Gärten, und das Schulhaus Seefeld bekommt zwei Klassenzimmer mehr.'
+        en: 'New residential streets with gardens appear on the slope, and Seefeld school gains two more classrooms.'
+    field_blokkli_composition_parts:
+      - type: image
+        key: jubilee-growth-1930
+        options: { bkCompositionKey: year-1930 }
+        field_media: { media: old-town-lane-1930 }
+      - type: image
+        key: jubilee-growth-1965
+        options: { bkCompositionKey: year-1965 }
+        field_media: { media: seefeld-school }
+      - type: image
+        key: jubilee-growth-1990
+        options: { bkCompositionKey: year-1990 }
+        field_media: { media: administrative-centre }
+      - type: image
+        key: jubilee-growth-2025
+        options: { bkCompositionKey: year-2025 }
+        field_media: { media: residential-street }
+
+  - type: blokkli_composition
+    key: jubilee-join
+    composition: jubilee-join
+    options: { width: wide }
+    field_blokkli_composition_texts:
+      title: { de: 'Mitmachen', en: 'Get involved' }
+      intro:
+        de: 'Das Jubiläum ist ein Fest von allen für alle. Drei Wege, wie Sie dabei sein können.'
+        en: 'The jubilee is a celebration by everyone, for everyone. Three ways to take part.'
+      help_label: { de: 'Helfen', en: 'Volunteer' }
+      help_title: { de: 'Helfen', en: 'Volunteer' }
+      help_text:
+        de: 'Am Festzelt, beim Umzug oder am Strand: Für drei Tage braucht das Fest rund 600 Helferinnen und Helfer.'
+        en: 'At the festival tent, at the parade or on the beach: for three days, the festival needs around 600 volunteers.'
+      help_details: { de: 'Was Helfen bedeutet', en: 'What volunteering involves' }
+      help_details_title: { de: 'Was Helfen bedeutet', en: 'What volunteering involves' }
+      help_fact_shifts: { de: 'Einsätze von vier Stunden, einzeln oder als Verein', en: 'Four-hour shifts, on your own or as a club' }
+      help_fact_food: { de: 'Verpflegung und ein Jubiläums-T-Shirt für alle', en: 'Meals and a jubilee T-shirt for everyone' }
+      help_fact_age: { de: 'Ab 16 Jahren, an der Bar ab 18', en: 'From 16, at the bar from 18' }
+      help_fact_deadline: { de: 'Anmeldung bis 30. Juni 2027', en: 'Sign up by 30 June 2027' }
+      parade_label: { de: 'Im Umzug mitlaufen', en: 'Walk in the parade' }
+      parade_title: { de: 'Im Umzug mitlaufen', en: 'Walk in the parade' }
+      parade_text:
+        de: '40 Bilder aus 800 Jahren: Vereine, Schulklassen und Familien zeigen, wie Blockingen früher lebte. Eine Gruppe meldet sich über ihren Verein an.'
+        en: '40 scenes from 800 years: clubs, school classes and families show how Blockingen used to live. Groups sign up through their club.'
+      memories_label: { de: 'Erinnerungen teilen', en: 'Share your memories' }
+      memories_title: { de: 'Erinnerungen teilen', en: 'Share your memories' }
+      memories_text:
+        de: 'Alte Fotos, Briefe, Geschichten: Die schönsten zeigt die Ausstellung «Blockingen erzählt» im Rathaus.'
+        en: 'Old photos, letters, stories: the finest are shown in the exhibition “Blockingen tells its story” at the town hall.'
+      banner_text:
+        de: 'Hände machen das Fest möglich. Sind Ihre dabei?'
+        en: 'Many hands make the festival happen. Will yours be among them?'
+    field_blokkli_composition_parts:
+      - type: image
+        key: jubilee-join-help-image
+        options: { bkCompositionKey: help-image }
+        field_media: { media: welcome-evening }
+      - type: link
+        key: jubilee-join-help-mail
+        options: { bkCompositionKey: help-mail }
+        field_link: 'mailto:fest@blockingen.ch'
+        field_title: { de: Als Helferin oder Helfer melden, en: Sign up as a volunteer }
+      - type: image
+        key: jubilee-join-parade-image
+        options: { bkCompositionKey: parade-image }
+        field_media: { media: games-afternoon }
+      - type: link
+        key: jubilee-join-clubs
+        options: { bkCompositionKey: clubs }
+        field_link: { node: clubs }
+        field_title: { de: Vereine in Blockingen, en: Clubs in Blockingen }
+      - type: image
+        key: jubilee-join-memories-image
+        options: { bkCompositionKey: memories-image }
+        field_media: { media: older-residents }
+      - type: link
+        key: jubilee-join-memories-mail
+        options: { bkCompositionKey: memories-mail }
+        field_link: 'mailto:erinnerungen@blockingen.ch'
+        field_title: { de: Erinnerungen einsenden, en: Send in your memories }
+      - type: link
+        key: jubilee-join-help-banner
+        options: { bkCompositionKey: help-banner }
+        field_link: 'mailto:fest@blockingen.ch'
+        field_title: { de: Jetzt melden, en: Sign up now }
+
+  - type: blokkli_composition
+    key: jubilee-practical
+    composition: jubilee-practical
+    options: { width: wide }
+    field_blokkli_composition_texts:
+      title: { de: 'Praktisch', en: 'Practical information' }
+      arrival_title: { de: 'Anreise', en: 'Getting here' }
+      # One sentence around the pass: before it, the pass, after it.
+      arrival_before:
+        de: 'Blockingen ist autofrei während des Festes. Mit dem'
+        en: 'Blockingen is car-free during the festival. With the'
+      pass: { de: 'Festpass', en: 'festival pass' }
+      pass_text:
+        de: 'Das Festbändel für alle drei Tage, für 20 Franken an den Kassen beim Bahnhof und am Hafen. Kinder bis 16 Jahre feiern gratis.'
+        en: 'The wristband for all three days, CHF 20 at the ticket desks at the station and the harbour. Children up to 16 celebrate for free.'
+      arrival_after:
+        de: 'fahren Sie mit Zug und Schiff zum halben Preis.'
+        en: 'you travel by train and boat at half price.'
+      ways_label: { de: 'Anreise', en: 'Getting here' }
+      train_label: { de: 'Zug', en: 'Train' }
+      train_lead: { de: 'Alle 15 Minuten ab Biel und ab Neuchâtel.', en: 'Every 15 minutes from Biel and from Neuchâtel.' }
+      train_text:
+        de: 'Vom Bahnhof sind es fünf Minuten zu Fuss bis zum Dorfplatz. Am Samstag fahren bis 1.30 Uhr Extrazüge.'
+        en: 'The village square is a five-minute walk from the station. On Saturday, extra trains run until 1:30.'
+      boat_label: { de: 'Schiff', en: 'Boat' }
+      boat_lead: { de: 'Stündlich vom anderen Ufer, direkt zum Fest.', en: 'Every hour from the other shore, straight to the festival.' }
+      boat_text:
+        de: 'Das Kursschiff legt am Festhafen an. Am Samstagabend fährt nach dem Feuerwerk ein Extraschiff.'
+        en: 'The scheduled boat docks at the festival harbour. On Saturday evening, an extra boat leaves after the fireworks.'
+      bike_label: { de: 'Velo', en: 'Bike' }
+      bike_lead: { de: 'Gratis Veloparking beim Schulhaus Seefeld.', en: 'Free bike parking at Seefeld school.' }
+      bike_text:
+        de: 'Der Uferweg ist während des Festes für Velos gesperrt: Bitte nehmen Sie die Seestrasse.'
+        en: 'The lakeside path is closed to bikes during the festival: please take Seestrasse.'
+      faq_title: { de: 'Gut zu wissen', en: 'Good to know' }
+      shuttle_question: { de: 'Gibt es einen Shuttle?', en: 'Is there a shuttle?' }
+      shuttle_answer:
+        de: 'Ein Shuttlebus fährt alle zehn Minuten zwischen Bahnhof, Dorfplatz und Strandbad, gratis mit dem Festpass.'
+        en: 'A shuttle bus runs every ten minutes between the station, the village square and the lakeside pool, free with the festival pass.'
+      access_question: { de: 'Ist das Fest barrierefrei?', en: 'Is the festival accessible?' }
+      access_answer:
+        de: 'Alle Festplätze sind stufenlos erreichbar. Beim Rathaus und beim Festzelt gibt es rollstuhlgängige Toiletten.'
+        en: 'All festival sites can be reached without steps. There are wheelchair-accessible toilets at the town hall and the festival tent.'
+      stay_question: { de: 'Wo kann ich übernachten?', en: 'Where can I stay?' }
+      stay_answer:
+        de: 'Die Hotels sind früh ausgebucht. Der Campingplatz am See öffnet für das Fest eine zusätzliche Wiese.'
+        en: 'The hotels book up early. The campsite by the lake opens an extra meadow for the festival.'
+    field_blokkli_composition_parts:
+      - type: link
+        key: jubilee-practical-timetable
+        options: { bkCompositionKey: timetable }
+        field_link: 'https://www.sbb.ch'
+        field_title: { de: Fahrplan auf sbb.ch, en: Timetable on sbb.ch }

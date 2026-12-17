@@ -10,6 +10,20 @@ export const SLOT_ITEM_ATTRIBUTE = 'data-bk-slot-item'
 export const SLOT_ITEM_SHOWN_ATTRIBUTE = 'data-bk-slot-shown'
 
 /**
+ * The attribute `v-blokkli-clickable` puts on an element while editing: the
+ * canvas passes clicks on it to it, once its block is selected.
+ */
+export const CLICKABLE_ATTRIBUTE = 'data-blokkli-clickable'
+
+/**
+ * An element whose own markup keeps the selection while editing, inside a
+ * field whose host places its blocks: a click on it, not on a block inside it
+ * nor on a clickable, changes nothing. An open dialog's box: on the page, a
+ * click inside it doesn't close it either.
+ */
+export const KEEPS_SELECTION_ATTRIBUTE = 'data-blokkli-keeps-selection'
+
+/**
  * The closest element that a block in such a slot rendered.
  */
 export type SlotItemMarker = {

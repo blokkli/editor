@@ -629,7 +629,7 @@ export type MockScript = z.infer<typeof mockScriptSchema>
  * the listed skills/tools directly. Clients with a mock script always send it.
  */
 export const routingRequestSchema = z.object({
-  /** A fresh token from the adapter's `getAgentAuthToken()`. */
+  /** A fresh token from the adapter's `getAuthToken('agent')`. */
   authToken: z.string(),
   prompt: z.string(),
   toolNames: z.array(z.string()),
@@ -732,6 +732,11 @@ export type ServerMessage =
       params: Record<string, unknown>
     }
   | { type: 'thinking'; content?: string }
+  /**
+   * The model started a tool call: its input is still streaming. The client
+   * shows the tool until the call arrives (`tool_call`) or the turn ends.
+   */
+  | { type: 'tool_start'; tool: string }
   | { type: 'text_delta'; content: string }
   | { type: 'done'; message?: string }
   | {

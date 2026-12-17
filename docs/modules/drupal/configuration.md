@@ -234,11 +234,17 @@ validation, as in Drupal's own forms.
 ### Options Schema
 
 blökkli generates an `options-schema.json` file containing all block option
-definitions. Drupal uses it to show the options in its own paragraphs widget
-(for example on the node edit form), for users with the
-`edit behavior plugin settings` permission. blökkli's own edit forms don't need
-it. Drupal doesn't validate option values against it: the editor's mutations
-store options as they're sent.
+definitions and the texts of fragments (see
+[`schemaOptionsPath`](/configuration#schemaoptionspath)).
+
+- **Options:** Drupal shows them in its own paragraphs widget (for example on
+  the node edit form), for users with the `edit behavior plugin settings`
+  permission. Drupal doesn't validate option values against it: the editor's
+  mutations store options as they're sent.
+- **Fragments' texts:** with the module `paragraphs_blokkli_fragments`, Drupal
+  learns from it which texts of a fragment are markup, their labels and their
+  defaults. The editor needs it for markup texts: without it, Drupal neither
+  opens its rich text form for them nor filters them for the page.
 
 To sync the schema to Drupal, set `schemaOptionsPath` in your Nuxt config to a
 path accessible by Drupal. An absolute path is safest: a relative one is
@@ -256,9 +262,12 @@ blokkli: {
 
 Then set the `schema_file` setting in Drupal to the same file: an absolute path,
 or one relative to the web root (e.g. `../blokkli-options-schema.json`). If the
-file is missing or isn't valid JSON, Drupal shows no options and logs a warning.
-Nuxt writes the file whenever it starts or builds. Commit it, so that Drupal has
-it where Nuxt doesn't run.
+file is missing or isn't valid JSON, Drupal shows no options and logs a warning,
+once until the file changes. A file of an older blökkli (without `version`) has
+options but no fragments. Nuxt writes the file whenever it starts or builds.
+Commit it, so that Drupal has it where Nuxt doesn't run, and clear Drupal's
+caches after deploying a changed file: the page's filtered markup texts are
+cached.
 
 ## Translations
 
@@ -539,6 +548,52 @@ with "DeepL API key is not configured."
 
 Support for frontend-defined fragments (see
 [Fragments](/define-blokkli/fragments)).
+
+- **The GraphQL fragment** `paragraphBlokkliFragment` comes with blökkli's
+  Drupal module: a fragment paragraph's name and texts, which blökkli's fragment
+  component reads. Spread it in the `paragraph` fragment and in each fragment
+  whose paragraphs field allows fragments (see
+  [GraphQL Fragments](/modules/drupal/graphql#what-the-module-provides)). The
+  GraphQL server must expose `field_blokkli_fragment_name`; without it, the
+  Drupal module disables fragments and says so.
+- **The fragment's texts** that editors changed are in its translatable field
+  `field_blokkli_fragment_texts`. A translation that lacks a text doesn't show
+  the source's (the field's setting `source_fallback` is off): the fragment
+  shows its default in that language.
+
+- **What the texts are** comes from the schema file (see
+  [Options Schema](#options-schema)), through
+  `hook_paragraphs_blokkli_texts_info()`. Unlike the keys of a composition, it
+  restricts nothing: a text of a key that the fragment no longer has stays until
+  an editor clears it in Drupal's form, which marks it.
+- **Markup texts** (`markup: true`) need a text format on the field of texts
+  (its setting `format`, as for compositions). The module ships the field
+  without one.
+- **On an existing site,** `drush updb` adds the field, and turns translation on
+  for fragments when other paragraph types are translated. Export the config
+  afterwards.
+
+### paragraphs_blokkli_composition
+
+Stores [compositions](/modules/composition/) (see their
+[setup](/modules/composition/setup#_5-drupal)):
+
+- **The paragraph type** `blokkli_composition`, with the field
+  `field_blokkli_composition_parts` for the paragraphs a composition places
+  (restrict it to the types your frontend renders inside one), and the
+  translatable field `field_blokkli_composition_texts` for its words, by key.
+  Markup texts need a text format on the texts field (its setting `format`, as
+  for fragments).
+- **The permission** "Write blökkli compositions"
+  (`write blokkli compositions`): only its holders get a token for the purpose
+  `composition`, which the frontend's compile route signs with.
+- **The mutations** `add_composition` and `update_composition`: the signed
+  output, the source, the text keys, the composition's own options (its frame)
+  and every placed paragraph in one mutation. Drupal stores the output as an
+  opaque string and never parses it.
+- **The GraphQL extension** "Paragraphs Blokkli Composition": the query
+  `compositionSource(uuid)` on the edit state, which the editor reads the source
+  with. Enable it, the paragraph type and the parts field in the GraphQL server.
 
 ### paragraphs_blokkli_agent
 

@@ -19,6 +19,8 @@ import { onBlokkliEvent } from '#blokkli/editor/composables'
 import type { RenderedFieldListItem } from '#blokkli/editor/types/field'
 import { featureFragmentNames } from '#blokkli-build/editor-config'
 import { fragmentBlockBundle } from '#blokkli-build/config'
+import { getComplexOption } from '#blokkli/editor/helpers/complexOption'
+import { opensFragmentTexts } from '#blokkli/editor/helpers/fragmentTexts/opens'
 
 defineBlokkliFeature({
   id: 'edit',
@@ -28,33 +30,13 @@ defineBlokkliFeature({
   requiredAdapterMethods: ['formFrameBuilder'],
 })
 
+const app = useBlokkli()
 const { eventBus, selection, state, $t, adapter, definitions, permissions } =
-  useBlokkli()
+  app
 
 const userCanEditLibraryItems = computed(() =>
   permissions.hasPermission('edit_library_item'),
 )
-
-function getComplexOption(
-  item: RenderedFieldListItem,
-): { key: string; dataType: string } | undefined {
-  const definition = definitions.getBlockDefinition(
-    item.bundle,
-    item.fieldListType,
-    item.parentBlockBundle,
-  )
-  if (!definition?.options) {
-    return
-  }
-  const keys = Object.keys(definition.options)
-  for (let i = 0; i < keys.length; i++) {
-    const key = keys[i]
-    if (!key) continue
-    const option = definition.options[key]
-    if (option?.type !== 'json' || !option.dataType) continue
-    return { key, dataType: option.dataType }
-  }
-}
 
 // The URL of the library item's page, if the adapter can build it.
 function getLibraryItemEditUrl(item: RenderedFieldListItem): string | null {
@@ -85,12 +67,12 @@ const editDisabledReason = computed<false | string>(() => {
     return false
   }
 
-  // Nothing changes in a field that can't change, nor inside a restricted
-  // block. A reusable block edits its library item, which they don't
-  // restrict.
+  // Nothing changes in a read-only field, nor inside a restricted block; a
+  // block that its host places is edited where it is. A reusable block edits
+  // its library item, which they don't restrict.
   if (
     !item.library?.libraryItemUuid &&
-    !permissions.canChangeBlockField(item.uuid)
+    !permissions.canChangeBlockContent(item.uuid)
   ) {
     return $t(
       'noEditPermission',
@@ -98,9 +80,10 @@ const editDisabledReason = computed<false | string>(() => {
     )
   }
 
-  // Fragments provided by features can always be edited.
+  // Fragments provided by features can always be edited, others when they
+  // have texts.
   if (isFragment(item)) {
-    return isFeatureFragment(item)
+    return isFeatureFragment(item) || opensFragmentTexts(app, item)
       ? false
       : $t('editFragmentNotEditable', 'This fragment cannot be edited.')
   }
@@ -113,7 +96,7 @@ const editDisabledReason = computed<false | string>(() => {
 
   // Editing is explicitly disabled via the definition, but still allow it if
   // the block has a complex option that can be opened.
-  if (definition?.editor?.disableEdit && !getComplexOption(item)) {
+  if (definition?.editor?.disableEdit && !getComplexOption(definition)) {
     return $t('editingDisabled', 'Editing is disabled for this block type.')
   }
 
@@ -185,6 +168,8 @@ function onClick(items: RenderedFieldListItem[]) {
         uuid: item.uuid,
         name: item.fragment!.name,
       })
+    } else if (opensFragmentTexts(app, item)) {
+      eventBus.emit('fragment:edit-texts', { uuid: item.uuid })
     }
     return
   }
@@ -196,8 +181,13 @@ function onClick(items: RenderedFieldListItem[]) {
   )
 
   if (definition?.editor?.disableEdit) {
-    const complexOption = getComplexOption(item)
+    const complexOption = getComplexOption(definition)
     if (complexOption) {
+      // Outside editing mode, its translation is edited with "Edit
+      // translation…", which opens it too.
+      if (state.editMode.value !== 'editing') {
+        return
+      }
       eventBus.emit('option:edit-complex', {
         uuid: item.uuid,
         key: complexOption.key,

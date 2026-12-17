@@ -366,6 +366,10 @@ msgctxt "aiAgentAutoTranslateSomeApplied"
 msgid "@applied of @total translations applied"
 msgstr ""
 
+msgctxt "aiAgentAutoTranslateUpToDate"
+msgid "Every text is translated and up to date"
+msgstr ""
+
 msgctxt "aiAgentAwaitingApproval"
 msgid "Awaiting your approval"
 msgstr "Wartet uf dini Bestätigung..."
@@ -437,6 +441,14 @@ msgstr "Diagramm drzuegfüegt"
 msgctxt "aiAgentCreateChartRunning"
 msgid "Creating chart"
 msgstr "Diagramm würd erstellt..."
+
+msgctxt "aiAgentCreateCompositionDone"
+msgid "Added composition"
+msgstr "Komposition drzuegfüegt"
+
+msgctxt "aiAgentCreateCompositionRunning"
+msgid "Creating composition"
+msgstr "Komposition würd erstellt..."
 
 msgctxt "aiAgentCreatePlan"
 msgid "Plan: @label"
@@ -517,6 +529,14 @@ msgstr "Blöck wärde dupliziert..."
 msgctxt "aiAgentDuplicateBlocksToFieldDone"
 msgid "Duplicated @count blocks to @field"
 msgstr "@count Blöck in @field dupliziert"
+
+msgctxt "aiAgentEditCompositionDone"
+msgid "Edited composition"
+msgstr "Komposition bearbeitet"
+
+msgctxt "aiAgentEditCompositionRunning"
+msgid "Editing composition"
+msgstr "Komposition würd bearbeitet..."
 
 msgctxt "aiAgentErrorAuthentication"
 msgid "API authentication failed. Please check your API key."
@@ -675,6 +695,30 @@ msgstr "Underblöck vo @bundle gholt"
 msgctxt "aiAgentGetChildBlocksNone"
 msgid "@bundle has no child fields"
 msgstr "@bundle het käi Underfälder"
+
+msgctxt "aiAgentGetCompositionDone"
+msgid "Read the composition"
+msgstr "Komposition gläse"
+
+msgctxt "aiAgentGetCompositionGuideDone"
+msgid "Read the style guide"
+msgstr "Styleguide gläse"
+
+msgctxt "aiAgentGetCompositionGuideRunning"
+msgid "Reading the style guide"
+msgstr "Styleguide würd gläse..."
+
+msgctxt "aiAgentGetCompositionHtmlDone"
+msgid "Read the composition's markup"
+msgstr "Markup vo dr Komposition gläse"
+
+msgctxt "aiAgentGetCompositionHtmlRunning"
+msgid "Reading the composition's markup"
+msgstr "Markup vo dr Komposition würd gläse..."
+
+msgctxt "aiAgentGetCompositionRunning"
+msgid "Reading the composition"
+msgstr "Komposition würd gläse..."
 
 msgctxt "aiAgentGetContentFieldsDone"
 msgid "Got content fields of @bundle block"
@@ -975,6 +1019,14 @@ msgstr "Diagramm aktualisiert"
 msgctxt "aiAgentUpdateChartRunning"
 msgid "Updating chart"
 msgstr "Diagramm würd aktualisiert..."
+
+msgctxt "aiAgentUpdateCompositionDone"
+msgid "Updated composition"
+msgstr "Komposition aktualisiert"
+
+msgctxt "aiAgentUpdateCompositionRunning"
+msgid "Updating composition"
+msgstr "Komposition würd aktualisiert..."
 
 msgctxt "aiAgentUpdateOptionsOnBlockDone"
 msgid "Updated @count option(s) on block"
@@ -1385,6 +1437,10 @@ msgctxt "blockOption_bkVisibleLanguages_label"
 msgid "Visible languages"
 msgstr "Sichtbari Sproche"
 
+msgctxt "blockPlacedByHost"
+msgid "This block stays where the block around it places it."
+msgstr "Dä Block bliibt det, wo ne dä übergeordneti Block platziert."
+
 msgctxt "blockSchedulerDialogLead"
 msgid ""
 "Schedule automatic publishing and unpublishing dates for the selected "
@@ -1453,6 +1509,38 @@ msgstr "Planungsdate erfolgriich aktualisiert."
 msgctxt "blockSchedulerUnpublished"
 msgid "Unpublished"
 msgstr "Nid publiziert"
+
+msgctxt "blockTextConfirm"
+msgid "Mark as still correct"
+msgstr ""
+
+msgctxt "blockTextConfirmed"
+msgid "Still correct"
+msgstr ""
+
+msgctxt "blockTextDone"
+msgid "Done"
+msgstr ""
+
+msgctxt "blockTextEdit"
+msgid "Edit"
+msgstr ""
+
+msgctxt "blockTextEmpty"
+msgid "The text cannot be empty."
+msgstr ""
+
+msgctxt "blockTextTooLong"
+msgid "The text is too long."
+msgstr ""
+
+msgctxt "blockTextsSaveError"
+msgid "The texts could not be saved."
+msgstr ""
+
+msgctxt "blockTextsText"
+msgid "Text"
+msgstr ""
 
 msgctxt "blockTransferClipboardError"
 msgid "Failed to write to the clipboard. Please check your browser permissions."
@@ -2329,6 +2417,196 @@ msgctxt "complexOptionsSaveError"
 msgid "The data could not be saved."
 msgstr ""
 
+msgctxt "compositionCheckFrameOption"
+msgid ""
+"The frames in tokens.ts are picked by the option @option, which the "
+"composition block type doesn't have: the images of compositions are sized "
+"for the widest frame."
+msgstr ""
+"D Rahme i tokens.ts wärded mit de Option @option gwählt, wo de Blocktyp vo "
+"de Kompositione nöd hät: D Bilder vo Kompositione wärded für de breitischt "
+"Rahme bemässe."
+
+msgctxt "compositionCheckFrameValues"
+msgid ""
+"The frames in tokens.ts don't match the values of the composition's option "
+"@option: @values. A value without a frame gets the widest."
+msgstr ""
+"D Rahme i tokens.ts passed nöd zu de Wärt vo de Kompositions-Option "
+"@option: @values. En Wärt ohni Rahme überchunnt de breitischt."
+
+msgctxt "compositionCheckNoCrypto"
+msgid ""
+"Compositions are not shown: this browser can only check their signatures on "
+"an https address."
+msgstr ""
+"Kompositione wärde nid aazeigt: Dä Browser cha ihri Signature nume under "
+"ere https-Adrässe prüefe."
+
+msgctxt "compositionCheckStyleAttributes"
+msgid ""
+"The site's Content-Security-Policy blocks style attributes: compositions "
+"rendered on the server lose them. Allow them with style-src-attr "
+"'unsafe-inline'."
+msgstr ""
+"D Content-Security-Policy vo de Websiite blockiert style-Attribut: "
+"Kompositione, wo uf em Server grenderet wärde, verlüüred sie. Erlaubed Sie "
+"sie mit style-src-attr 'unsafe-inline'."
+
+msgctxt "compositionCompileAgain"
+msgid "Compile again"
+msgstr "Nomol kompiliere"
+
+msgctxt "compositionCompileChangesSource"
+msgid ""
+"Compiled again, its source would change: ask the assistant to write the "
+"composition anew."
+msgstr ""
+"Nomol kompiliert, würd sich dr Quelltext ändere: Bitte dr KI-Assischtänt "
+"fröge, d Komposition neu z schriibe."
+
+msgctxt "compositionCompileFailed"
+msgid "The composition could not be compiled."
+msgstr "D Komposition het nid chönne kompiliert wärde."
+
+msgctxt "compositionCompileNoToken"
+msgid "You can't compile compositions: you may not write them."
+msgstr "Kompositione cha nume kompiliere, wer sie dörf schriibe."
+
+msgctxt "compositionCompiled"
+msgid "The composition was compiled again."
+msgstr "D Komposition isch nomol kompiliert worde."
+
+msgctxt "compositionCopySource"
+msgid "Copy source"
+msgstr "Quelltext kopiere"
+
+msgctxt "compositionEditTitle"
+msgid "Composition"
+msgstr "Komposition"
+
+msgctxt "compositionEmpty"
+msgid "Empty"
+msgstr "Leer"
+
+msgctxt "compositionEmptyDescription"
+msgid "Ask the assistant to design one."
+msgstr "Dr KI-Assischtänt cha eini entwärfe."
+
+msgctxt "compositionImagesMeasured"
+msgid "Images measured"
+msgstr "Bilder vermässe"
+
+msgctxt "compositionImagesMeasuredDescription"
+msgid "They load at the width they're shown at."
+msgstr "Sie wärde i dr Breiti glade, i dere sie aazeigt wärde."
+
+msgctxt "compositionImagesNested"
+msgid "Inside another block, they load at the composition's full width."
+msgstr "In eme andere Block wärde sie i dr volle Breiti vo dr Komposition glade."
+
+msgctxt "compositionImagesUnmeasured"
+msgid "Images not measured"
+msgstr "Bilder nid vermässe"
+
+msgctxt "compositionImagesUnmeasuredDescription"
+msgid "They load at the composition's full width until it's compiled again."
+msgstr ""
+"Sie wärde i dr volle Breiti vo dr Komposition glade, bis sie nomol "
+"kompiliert wird."
+
+msgctxt "compositionNoTexts"
+msgid "This composition has no texts."
+msgstr "Die Komposition het kei Texte."
+
+msgctxt "compositionNoticeInvalid"
+msgid ""
+"This composition isn't shown: its signature doesn't verify. Someone who may "
+"write compositions can compile it again when editing it."
+msgstr ""
+"Die Komposition wird nid aazeigt, wil ihri Signatur ungültig isch. Wer "
+"Kompositione dörf schriibe, cha sie bim Bearbeite nomol kompiliere."
+
+msgctxt "compositionNoticeNewer"
+msgid "This composition comes from a newer version of the editor: reload the page."
+msgstr ""
+"Die Komposition stammt us ere neuere Version vom Editor: Bitte d Siite neu "
+"lade."
+
+msgctxt "compositionNoticeRevoked"
+msgid ""
+"This composition was signed with a revoked key and is shown without its "
+"styles. Someone who may write compositions can compile it again when "
+"editing it."
+msgstr ""
+"Die Komposition isch mit eme widerruefene Schlüssel signiert worde und wird "
+"ohni ihri Styles aazeigt. Wer Kompositione dörf schriibe, cha sie bim "
+"Bearbeite nomol kompiliere."
+
+msgctxt "compositionNoticeUnsupported"
+msgid ""
+"Compositions are only shown on an https address: this browser can only "
+"check their signature there."
+msgstr ""
+"Kompositione wärde nume under ere https-Adrässe aazeigt: Nume det cha dä "
+"Browser ihri Signatur prüefe."
+
+msgctxt "compositionSignatureInvalid"
+msgid "Signature doesn't verify"
+msgstr "Signatur ungültig"
+
+msgctxt "compositionSignatureInvalidDescription"
+msgid "Not shown until it's compiled again."
+msgstr "Wird nid aazeigt, bis sie nomol kompiliert wird."
+
+msgctxt "compositionSignatureRevoked"
+msgid "Signed with a revoked key"
+msgstr "Mit eme widerruefene Schlüssel signiert"
+
+msgctxt "compositionSignatureRevokedDescription"
+msgid "Shown without its styles until it's compiled again."
+msgstr "Wird ohni ihri Styles aazeigt, bis sie nomol kompiliert wird."
+
+msgctxt "compositionSignatureUnchecked"
+msgid "Signature not checked"
+msgstr "Signatur nid prüeft"
+
+msgctxt "compositionSignatureVerified"
+msgid "Signature verified"
+msgstr "Signatur prüeft"
+
+msgctxt "compositionSource"
+msgid "Source"
+msgstr "Quelltext"
+
+msgctxt "compositionSourceUnavailable"
+msgid "The composition's source couldn't be loaded."
+msgstr "Dr Quelltext vo dr Komposition het nid chönne glade wärde."
+
+msgctxt "compositionSourceUnpaired"
+msgid ""
+"The stored source doesn't belong to what the page shows. Ask the assistant "
+"to write the composition anew."
+msgstr ""
+"Dr gspeichereti Quelltext ghört nid zu dem, wo d Siite zeigt. Bitte dr "
+"KI-Assischtänt fröge, d Komposition neu z schriibe."
+
+msgctxt "compositionSourceUnsupported"
+msgid "This browser can only check signatures on an https address."
+msgstr "Dä Browser cha Signature nume under ere https-Adrässe prüefe."
+
+msgctxt "compositionSourceVerified"
+msgid "The source of this composition. It changes through the assistant."
+msgstr "Dr Quelltext vo dere Komposition. Er wird über dr KI-Assischtänt gänderet."
+
+msgctxt "compositionState"
+msgid "State"
+msgstr "Status"
+
+msgctxt "compositionTexts"
+msgid "Texts"
+msgstr "Texte"
+
 msgctxt "conversionsConvertTo"
 msgid "Convert to: @bundle"
 msgstr "Konvertiere zu: @bundle"
@@ -2787,6 +3065,10 @@ msgstr ""
 
 msgctxt "formSearchOther"
 msgid "Other"
+msgstr ""
+
+msgctxt "fragmentTextsTitle"
+msgid "Edit texts"
 msgstr ""
 
 msgctxt "fragmentsAddFragmentAction"
@@ -4062,7 +4344,11 @@ msgid "Auto-translate"
 msgstr ""
 
 msgctxt "translationsAutoTranslateDescription"
-msgid "Automatically translate all texts of this block."
+msgid "Automatically translate the texts of this block."
+msgstr ""
+
+msgctxt "translationsAutoTranslateNothing"
+msgid "Every text of the selection is translated and up to date."
 msgstr ""
 
 msgctxt "translationsBannerButton"
@@ -4178,6 +4464,10 @@ msgstr ""
 
 msgctxt "translationsMarkUpToDateDisabled"
 msgid "No selected blocks have an outdated translation."
+msgstr ""
+
+msgctxt "translationsOutdated"
+msgid "Outdated"
 msgstr ""
 
 msgctxt "translationsRequestFailed"

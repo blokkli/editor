@@ -21,7 +21,7 @@
           :options="radioOptions"
           class="bk-agent-tool-question-options"
         />
-        <div v-if="isOtherSelected" class="px-10 pt-5 pb-5">
+        <div v-if="isOtherSelected" class="px-10 py-5">
           <textarea
             ref="otherTextarea"
             v-model="otherText"

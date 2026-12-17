@@ -30,8 +30,13 @@ export type LiveProjectionOptions = {
 export class ConversationHistory {
   /** Recent user turns kept uncompressed (age ceiling). */
   static readonly KEEP_RECENT_TURNS = 8
-  /** Token budget for full tool-result content kept live (size ceiling). */
-  static readonly DEFAULT_LIVE_TOKEN_BUDGET = 6000
+  /**
+   * Token budget for full tool-result content kept live (size ceiling). It
+   * holds a task's working set: the composition guide (about 5,000 tokens)
+   * and the compositions of a page together. At 6,000 they pushed each other
+   * out, and the agent read them again and again.
+   */
+  static readonly DEFAULT_LIVE_TOKEN_BUDGET = 50000
   /** User turns kept when projecting for persistence. */
   static readonly PERSISTENCE_KEEP_TURNS = 7
 

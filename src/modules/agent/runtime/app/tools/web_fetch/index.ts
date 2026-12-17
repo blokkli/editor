@@ -39,7 +39,7 @@ export default defineBlokkliAgentTool({
     const { $t } = ctx.app
 
     // The server fetches for us, so it needs a fresh token, like the stream.
-    const authToken = await ctx.adapter.getAgentAuthToken?.()
+    const authToken = await ctx.adapter.getAuthToken?.('agent')
     const response = await fetch(routeFetch, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

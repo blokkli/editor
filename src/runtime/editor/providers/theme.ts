@@ -298,6 +298,11 @@ export default function (element: ElementProvider): ThemeProvider {
     dragStyle.reset()
   })
 
+  // Options can change a block's colours before the state reloads.
+  onBlokkliEvent('option:finish-change', function () {
+    dragStyle.reset()
+  })
+
   return {
     accent,
     mono,

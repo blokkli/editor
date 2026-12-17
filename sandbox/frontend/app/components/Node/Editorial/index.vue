@@ -8,6 +8,7 @@
       <template #header>
         <slot name="header" :entity :is-editing :options :breadcrumb>
           <HostHeader
+            v-if="options.header !== 'none'"
             :title="entity.title"
             :lead="entity.lead"
             :image="entity.hero"
@@ -72,6 +73,11 @@ const { options } = defineBlokkliProvider(props, {
         },
         plain: {
           label: { en: 'No image', de: 'Kein Bild', fr: 'Sans image' },
+        },
+        // No header band: the page's first section (a composition) writes
+        // the title as its h1.
+        none: {
+          label: { en: 'None', de: 'Keiner', fr: 'Aucun' },
         },
       },
     },

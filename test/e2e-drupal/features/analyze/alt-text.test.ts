@@ -8,8 +8,14 @@ import {
   openSidebar,
 } from '../../support/sidebar'
 import { emitEvent } from '../../support/events'
+import { canvasAtRest, pointAt } from '../../support/blocks'
 import { resetSandbox, sandboxHost, workerSandbox } from '../../support/sandbox'
-import { editorPath, openEditor, revertAllChanges } from '../../support/session'
+import {
+  editorPath,
+  openEditor,
+  revertAllChanges,
+  withApp,
+} from '../../support/session'
 
 /**
  * The built-in `blokkli:image-alt-text` analyzer (registered by the sandbox's
@@ -125,5 +131,56 @@ describe('Analyze — built-in alt text analyzer', async () => {
     ).toBe(1)
     // The pass row stays, listing the images that do have an alt text (none).
     expect(await validResult().count()).toBe(1)
+  })
+
+  test('outlines the image where it is after the layout shifts', async () => {
+    await addImageBlock('The hills')
+    await expect.poll(() => missingResult().count()).toBe(1)
+
+    const img = page.locator('[data-bk-uuid] img').first()
+    const tooltip = page.locator('[data-test="highlight-tooltip"]')
+
+    // The outline's tooltip sits on its top edge, at its left: where the
+    // outline is, against where the image is. Null without the tooltip.
+    async function outlineOffset() {
+      if (!(await tooltip.isVisible())) return null
+      const [t, i] = [
+        (await tooltip.boundingBox())!,
+        (await img.boundingBox())!,
+      ]
+      return {
+        x: Math.round(t.x - i.x),
+        y: Math.round(t.y + t.height - i.y),
+      }
+    }
+
+    // The pointer stays on the image's lower part, inside the outline before
+    // and after the shift: the same hover throughout.
+    await pointAt(page, img)
+    const box = (await img.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.75)
+    await expect.poll(outlineOffset).toEqual({ x: 0, y: 0 })
+
+    // Later, the pointer at rest: the canvas has stopped drawing. The page's
+    // height is pinned, so only the block's new size tells the canvas to draw.
+    await withApp(page, (app) => {
+      const el = app.ui.artboardElement()
+      el.style.height = `${el.offsetHeight + 1000}px`
+    })
+    await canvasAtRest(page)
+
+    // A shift inside the block, as content above the image that loads late
+    // makes: the block grows, the image moves down. The outline and its
+    // tooltip follow.
+    await img.evaluate((el) => {
+      const above = document.createElement('div')
+      above.style.height = '160px'
+      el.closest('[data-bk-uuid]')!.prepend(above)
+    })
+    await expect.poll(outlineOffset).toEqual({ x: 0, y: 0 })
+
+    await withApp(page, (app) => {
+      app.ui.artboardElement().style.height = ''
+    })
   })
 })

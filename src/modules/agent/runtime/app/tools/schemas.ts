@@ -292,3 +292,90 @@ export const mutationSuccessSchema = z.union([
     error: z.string().describe('Error message'),
   }),
 ])
+
+/**
+ * A content-field value the model can author. We deliberately accept several
+ * equivalent shapes: the LLM has strong, correct priors about the backend's own
+ * data model (a Drupal link field is `{ uri, title }`, an entity reference is
+ * `{ target_id }`) and otherwise fails validation on its first, natural
+ * attempt. Every shape is collapsed to the canonical value via
+ * `normalizeContentFieldValue` before it reaches the adapter, so the adapter
+ * boundary stays the single normalization point and nothing downstream changes.
+ */
+export const contentFieldValueSchema = z.union(
+  [
+    z
+      .string()
+      .describe(
+        'Text for plain/markup fields, or a URL/link URI (https://…, mailto:, tel:, internal:/path, entity:type/id) for link fields.',
+      ),
+    z
+      .object({
+        uri: z
+          .string()
+          .describe('The link target: an absolute URL or a backend link URI.'),
+        title: z
+          .string()
+          .optional()
+          .describe(
+            'Optional link text. Accepted, but the URI is what gets stored — some backends do not persist the title yet.',
+          ),
+      })
+      .describe('Link field value with an optional title.'),
+    z
+      .object({
+        entityType: z.string().describe('Entity type (e.g. "media", "node").'),
+        entityId: z.string().describe('Entity ID.'),
+      })
+      .describe(
+        'Entity reference for reference fields (media, content references), from search_media / search_content results.',
+      ),
+    z
+      .object({
+        target_id: z.string().describe('The referenced entity ID.'),
+        target_type: z
+          .string()
+          .optional()
+          .describe('The referenced entity type, if known.'),
+      })
+      .describe(
+        'Entity reference in the backend-native { target_id } shape (equivalent to { entityType, entityId }).',
+      ),
+  ],
+  {
+    error:
+      'Content field value must be one of: a text/URL string; a link object { uri, title? }; or an entity reference { entityType, entityId } or { target_id, target_type? }.',
+  },
+)
+
+/**
+ * The accepted input shapes for a single content-field value, mirroring
+ * `contentFieldValueSchema`. Normalized to `CanonicalFieldValue` before use.
+ */
+export type ContentFieldInput =
+  | string
+  | { uri: string; title?: string }
+  | { entityType: string; entityId: string }
+  | { target_id: string; target_type?: string }
+
+/** The canonical value carried downstream (see BlockFieldValue). */
+export type CanonicalFieldValue =
+  | string
+  | { entityType: string; entityId: string }
+
+/**
+ * Collapse any accepted content-field input shape into the canonical value the
+ * adapter consumes. Link objects reduce to their `uri` (the title is not
+ * carried downstream yet); backend-native `{ target_id }` references become
+ * `{ entityType, entityId }`.
+ */
+export function normalizeContentFieldValue(
+  value: ContentFieldInput,
+): CanonicalFieldValue {
+  if (typeof value === 'string') return value
+  if ('uri' in value) return value.uri
+  if ('target_id' in value) {
+    return { entityType: value.target_type ?? '', entityId: value.target_id }
+  }
+  return { entityType: value.entityType, entityId: value.entityId }
+}

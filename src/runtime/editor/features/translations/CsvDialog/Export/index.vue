@@ -98,13 +98,23 @@ import type { Language } from '#blokkli/editor/types/state'
 import PanelSection from '#blokkli/editor/components/Panel/Section/index.vue'
 import PanelAction from '#blokkli/editor/components/Panel/Action/index.vue'
 import SelectionTable from '../../SelectionTable/index.vue'
+import type { TextFieldValue } from '#blokkli/editor/providers/fieldValue'
+import {
+  getValueTranslationState,
+  type ValueTranslationState,
+} from '#blokkli/editor/helpers/translations'
 
-const { adapter, $t, state, blocks, context, dom, directive } = useBlokkli()
+const { adapter, $t, state, blocks, context, dom, directive, fieldValue } =
+  useBlokkli()
 
 const isLoading = ref(false)
 const onlyOutdated = ref(false)
 const onlyMissing = ref(false)
 const exportRows = ref<MultiLangRow[]>([])
+/** The state of each row's translations, by row key and language. */
+const rowStates = ref<Map<string, Record<string, ValueTranslationState>>>(
+  new Map(),
+)
 const selectedLanguages = ref<string[]>([])
 
 const availableLanguages = computed<Language[]>(() => {
@@ -131,19 +141,11 @@ const filteredRows = computed(() => {
 
   if (onlyOutdated.value) {
     const activeLangIds = activeLanguages.value.map((l) => l.id)
-    const outdatedUuids = new Set(
-      blocks
-        .getAllBlocks()
-        .filter((b) =>
-          b.outdatedTranslations.some((lang) => activeLangIds.includes(lang)),
-        )
-        .map((b) => b.uuid),
-    )
     rows = rows.filter((row) => {
       // Host entity fields don't have outdated state, always include them.
       if (row.entityType !== itemEntityType) return true
-      const uuid = row.key.substring(0, row.key.indexOf(':'))
-      return outdatedUuids.has(uuid)
+      const states = rowStates.value.get(row.key)
+      return activeLangIds.some((lang) => states?.[lang] === 'outdated')
     })
   }
 
@@ -245,17 +247,21 @@ async function loadExportData() {
   isLoading.value = true
 
   try {
-    const sourceValues =
-      await adapter.loadTextFieldValuesForLanguage!(sourceLanguage)
+    const sourceValues = fieldValue.withDefaultTexts(
+      await adapter.loadTextFieldValuesForLanguage!(sourceLanguage),
+      sourceLanguage,
+    )
 
-    const translationMaps = new Map<string, Map<string, string>>()
+    const translationMaps = new Map<string, Map<string, TextFieldValue>>()
     for (const langId of langIds) {
-      const values = await adapter.loadTextFieldValuesForLanguage!(langId)
-      const map = new Map<string, string>()
-      for (const v of values) {
-        map.set(`${v.uuid}:${v.fieldName}`, v.value)
-      }
-      translationMaps.set(langId, map)
+      const values = fieldValue.withDefaultTexts(
+        await adapter.loadTextFieldValuesForLanguage!(langId),
+        langId,
+      )
+      translationMaps.set(
+        langId,
+        new Map(values.map((v) => [`${v.uuid}:${v.fieldName}`, v])),
+      )
     }
 
     // Separate host entity fields from block fields.
@@ -316,14 +322,26 @@ async function loadExportData() {
 
     const sortedValues = [...hostFields, ...sortedBlockFields]
 
+    const states = new Map<string, Record<string, ValueTranslationState>>()
     exportRows.value = sortedValues.map((sv) => {
       const key = `${sv.uuid}:${sv.fieldName}`
       const translations: Record<string, string> = {}
+      const rowState: Record<string, ValueTranslationState> = {}
+      const block = blocks.getBlock(sv.uuid)
       for (const langId of langIds) {
-        translations[langId] = translationMaps.get(langId)?.get(key) ?? ''
+        const target = translationMaps.get(langId)?.get(key)
+        translations[langId] = target?.value ?? ''
+        rowState[langId] = getValueTranslationState(
+          sv,
+          target,
+          langId,
+          !!block?.outdatedTranslations.includes(langId),
+        )
       }
+      states.set(key, rowState)
       return { key, source: sv.value, entityType: sv.entityType, translations }
     })
+    rowStates.value = states
   } finally {
     isLoading.value = false
   }

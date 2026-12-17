@@ -2726,8 +2726,10 @@ export default defineBlokkliEditAdapter((ctx) => {
     return '/edit-template/' + e.templateUuid
   }
 
-  adapter.getAgentAuthToken = () =>
-    $fetch<{ token: string }>('/api/blokkli/agent/token').then((v) => v.token)
+  adapter.getAuthToken = (purpose) =>
+    $fetch<{ token: string }>('/api/blokkli/agent/token', {
+      query: { purpose },
+    }).then((v) => v.token)
 
   const conversationParams = () => ({
     entityType: ctx.value.entityType,

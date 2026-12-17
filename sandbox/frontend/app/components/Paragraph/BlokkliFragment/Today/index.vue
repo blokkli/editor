@@ -1,27 +1,43 @@
 <template>
-  <section :aria-label="$texts('today.label', 'Today')" class="container-wide">
+  <section :aria-label="texts.label.value" class="container-wide">
     <div
       class="grid divide-y divide-line border-y border-t-ink border-b-line md:grid-cols-3 md:divide-x md:divide-y-0"
     >
       <div
         v-for="item in items"
-        :key="item.label"
+        :key="item.key"
         class="flex flex-col gap-1 py-5 md:px-6 md:first:pl-0"
       >
-        <h2 class="text-label text-muted uppercase">{{ item.label }}</h2>
+        <h2
+          v-blokkli-editable="item.label.handle"
+          class="text-label text-muted uppercase"
+        >
+          {{ item.label.value }}
+        </h2>
         <p class="flex items-center gap-2 font-semibold">
           <span v-if="item.open" class="size-2.5 shrink-0 bg-success" />
-          {{ item.value }}
+          <span>
+            <span v-blokkli-editable="item.value.handle">{{
+              item.value.value
+            }}</span>
+            <template v-if="item.detail"> · {{ item.detail }}</template>
+          </span>
         </p>
         <SiteLink
           v-if="item.link"
           :to="item.link.to"
           class="self-start text-small text-primary underline hover:text-primary-dark"
         >
-          {{ item.link.label }}
+          <span v-blokkli-editable="item.link.label.handle">{{
+            item.link.label.value
+          }}</span>
         </SiteLink>
-        <p v-else-if="item.note" class="text-small text-muted">
-          {{ item.note }}
+        <p
+          v-else-if="item.note"
+          v-blokkli-editable="item.note.handle"
+          class="text-small text-muted"
+        >
+          {{ item.note.value }}
         </p>
       </div>
     </div>
@@ -29,17 +45,81 @@
 </template>
 
 <script lang="ts" setup>
+import type { FragmentTextHandle } from '#blokkli/types/definitions'
+
 // What's on today, for the home page only: whether the site config page's
 // office is open today, the next household waste collection, and the config
 // page's event (e.g. the next assembly).
 // Before the await: the editor needs the definition during setup.
-defineBlokkliFragment({
+const { texts } = defineBlokkliFragment({
   name: 'today',
   label: { en: 'Today', de: 'Heute', fr: "Aujourd'hui" },
   description: {
     en: "An office's hours today, the next collection and an event, from the site config page.",
     de: 'Die heutigen Öffnungszeiten eines Amts, die nächste Abfuhr und eine Veranstaltung, von der Konfigurationsseite «Website».',
     fr: "Les horaires du jour d'un service, le prochain ramassage et un événement, tirés de la page de configuration « Site ».",
+  },
+  texts: {
+    label: {
+      label: {
+        en: 'Name for screen readers',
+        de: 'Name für Screenreader',
+        fr: "Nom pour les lecteurs d'écran",
+      },
+      default: { en: 'Today', de: 'Heute', fr: "Aujourd'hui" },
+    },
+    open: {
+      label: { en: 'Open', de: 'Geöffnet', fr: 'Ouvert' },
+      default: {
+        en: 'Open today',
+        de: 'Heute geöffnet',
+        fr: "Ouvert aujourd'hui",
+      },
+    },
+    closed: {
+      label: { en: 'Closed', de: 'Geschlossen', fr: 'Fermé' },
+      default: {
+        en: 'Closed today',
+        de: 'Heute geschlossen',
+        fr: "Fermé aujourd'hui",
+      },
+    },
+    collection: {
+      label: { en: 'Collection', de: 'Abfuhr', fr: 'Ramassage' },
+      default: {
+        en: 'Next collection',
+        de: 'Nächste Abfuhr',
+        fr: 'Prochain ramassage',
+      },
+    },
+    household_waste: {
+      label: { en: 'Waste', de: 'Abfall', fr: 'Déchets' },
+      default: {
+        en: 'Household waste',
+        de: 'Kehricht',
+        fr: 'Ordures ménagères',
+      },
+    },
+    collection_note: {
+      label: {
+        en: 'Note on the collection',
+        de: 'Hinweis zur Abfuhr',
+        fr: 'Remarque sur le ramassage',
+      },
+      default: {
+        en: 'Out on the street by 7:00',
+        de: 'Bis 7.00 Uhr an den Strassenrand',
+        fr: 'Au bord de la route avant 7 h',
+      },
+    },
+    event_link: {
+      label: {
+        en: 'Link to the event',
+        de: 'Link zur Veranstaltung',
+        fr: "Lien vers l'événement",
+      },
+      default: { en: 'Details', de: 'Details', fr: 'Détails' },
+    },
   },
   editor: {
     icon: 'bk_mdi_today',
@@ -78,12 +158,23 @@ function formatDay(date: Date, timeZone: string): string {
   }).format(date)
 }
 
+// A text of an item: one of the fragment's texts, which editors change, or
+// one from the site config page.
+type Text = { value: string; handle?: FragmentTextHandle }
+
+function fromHandle(handle: FragmentTextHandle): Text {
+  return { value: handle.value, handle }
+}
+
 type Item = {
-  label: string
-  value: string
+  key: string
+  label: Text
+  value: Text
+  // After the value: the day of the collection.
+  detail?: string
   open?: boolean
-  note?: string
-  link?: { label: string; to: string }
+  note?: Text
+  link?: { label: Text; to: string }
 }
 
 const officeItem = computed<Item | null>(() => {
@@ -95,10 +186,13 @@ const officeItem = computed<Item | null>(() => {
   const hours = hoursOfDay(office.hours, weekday)
   if (hours.length) {
     return {
-      label: office.title,
-      value: $texts('today.open', 'Open today'),
+      key: 'office',
+      label: { value: office.title },
+      value: fromHandle(texts.open),
       open: true,
-      note: new Intl.ListFormat(LOCALES[language.value]).format(hours),
+      note: {
+        value: new Intl.ListFormat(LOCALES[language.value]).format(hours),
+      },
     }
   }
   // The next day it's open, within a week.
@@ -106,14 +200,18 @@ const officeItem = computed<Item | null>(() => {
     .map((offset) => (weekday + offset) % 7)
     .find((day) => hoursOfDay(office.hours, day).length)
   return {
-    label: office.title,
-    value: $texts('today.closed', 'Closed today'),
+    key: 'office',
+    label: { value: office.title },
+    value: fromHandle(texts.closed),
+    // A text with a placeholder: a site-wide one.
     note:
       next === undefined
         ? undefined
-        : $texts('today.open_again', 'Open again on @day', {
-            '@day': weekdayName(next, language.value),
-          }),
+        : {
+            value: $texts('today.open_again', 'Open again on @day', {
+              '@day': weekdayName(next, language.value),
+            }),
+          },
   }
 })
 
@@ -123,9 +221,11 @@ const collectionItem = computed<Item>(() => {
     date.getUTCDate() + ((COLLECTION_DAY - date.getUTCDay() + 7) % 7),
   )
   return {
-    label: $texts('today.collection', 'Next collection'),
-    value: `${$texts('today.household_waste', 'Household waste')} · ${formatDay(date, 'UTC')}`,
-    note: $texts('today.collection_note', 'Out on the street by 7:00'),
+    key: 'collection',
+    label: fromHandle(texts.collection),
+    value: fromHandle(texts.household_waste),
+    detail: formatDay(date, 'UTC'),
+    note: fromHandle(texts.collection_note),
   }
 })
 
@@ -135,10 +235,11 @@ const eventItem = computed<Item | null>(() => {
     return null
   }
   return {
-    label: event.title,
-    value: formatDay(new Date(event.date.start), 'Europe/Zurich'),
+    key: 'event',
+    label: { value: event.title },
+    value: { value: formatDay(new Date(event.date.start), 'Europe/Zurich') },
     link: {
-      label: $texts('today.event_link', 'Details'),
+      label: fromHandle(texts.event_link),
       to: event.url.path,
     },
   }

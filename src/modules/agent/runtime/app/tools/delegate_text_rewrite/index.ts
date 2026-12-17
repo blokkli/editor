@@ -4,7 +4,7 @@ import { readAgentFieldValue, resolveHost } from '../helpers'
 import { runReadabilityAnalysis } from '../readability'
 import {
   requireBundlePermission,
-  requireCanChangeBlockField,
+  requireCanChangeBlockContent,
 } from '../../helpers/validation'
 import { onlyUnique } from '#blokkli/helpers'
 import { fieldDiffResultSchema } from '../schemas'
@@ -137,7 +137,7 @@ export default defineBlokkliAgentTool({
       .filter((uuid) => uuid !== context.value.entityUuid)
       .filter(onlyUnique)
     if (blockUuids.length) {
-      const ancestorDenied = requireCanChangeBlockField(ctx.app, blockUuids)
+      const ancestorDenied = requireCanChangeBlockContent(ctx.app, blockUuids)
       if (ancestorDenied) return ancestorDenied
     }
 
@@ -164,8 +164,10 @@ export default defineBlokkliAgentTool({
         continue
       }
       if (
-        ctx.app.types.editableFieldConfig.forName(entityType, bundle, fieldName)
-          ?.readOnly
+        ctx.app.types.getEditableField(
+          { type: entityType, bundle, uuid },
+          fieldName,
+        )?.readOnly
       ) {
         skipped.push({ uuid, fieldName, reason: SKIPPED_READ_ONLY })
         continue

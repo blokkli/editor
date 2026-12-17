@@ -61,6 +61,7 @@ export default defineNuxtModule<ModuleOptions>({
     chunkNames: ['global'],
     fromLibraryBlockBundle: 'from_library',
     fragmentBlockBundle: 'blokkli_fragment',
+    fragmentTextsField: 'field_blokkli_fragment_texts',
   },
   async setup(moduleOptions, nuxt) {
     const blokkliModules = moduleOptions.modules || []
@@ -282,6 +283,15 @@ export default defineNuxtModule<ModuleOptions>({
       '#blokkli/runtime-helpers',
       resolver.resolve('runtime/helpers/runtimeHelpers'),
     )
+    // Code of Nuxt's server that sub-modules share: the tokens' check.
+    helper.addAlias('#blokkli/server', resolver.resolve('runtime/server'))
+    helper.addServerTsInclude(resolver.resolve('runtime/server'))
+
+    // The secret that signs the tokens of the backend (`getAuthToken`), which
+    // the agent and compositions check (NUXT_BLOKKLI_AUTH_SECRET).
+    // @ts-expect-error Can indeed not exist, even if the types say it does.
+    nuxt.options.runtimeConfig.blokkli ||= {}
+    nuxt.options.runtimeConfig.blokkli.authSecret ||= ''
 
     // Add TypeScript includes for user-defined blokkli modules.
     // Node/build context (index.ts, build/) is covered transitively
@@ -385,6 +395,10 @@ export default defineNuxtModule<ModuleOptions>({
       for (const cssFile of context.getCSSFiles()) {
         nuxt.options.watch.push(dirname(cssFile))
       }
+      // The project's blokkli/ folder (compositions, the agent's tools and
+      // prompts, chart types): Nuxt only watches app/, server/ and shared/, so
+      // a new file or an edited guide would otherwise need a restart.
+      nuxt.options.watch.push(resolve(nuxt.options.rootDir, 'blokkli'))
 
       nuxt.hook('builder:watch', async (event, providedFilePath) => {
         // In <= 3.15 this path is relative to src dir.

@@ -1,4 +1,5 @@
-import type { Page } from 'playwright-core'
+import type { Locator, Page } from 'playwright-core'
+import { expect } from 'vitest'
 import { withApp } from './session'
 import { emitEvent } from './events'
 // Pull the dragging-overlay's event-bus augmentation into the e2e TS program so
@@ -372,6 +373,31 @@ export function nextFrames(page: Page): Promise<void> {
 }
 
 /**
+ * Resolve once the editor's canvas has stopped drawing: no frame for 300ms. It
+ * draws on request (the pointer, a scroll, a resize) and for two seconds after.
+ */
+export function canvasAtRest(page: Page): Promise<void> {
+  return page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const bus = window.__BLOKKLI__!.app!.eventBus
+        let last = performance.now()
+        const onFrame = () => (last = performance.now())
+        bus.on('animationFrame', onFrame)
+        const started = last
+        const check = window.setInterval(() => {
+          const now = performance.now()
+          if (now - last < 300 && now - started < 10000) return
+          window.clearInterval(check)
+          bus.off('animationFrame', onFrame)
+          if (now - last < 300) reject(new Error('The canvas kept drawing.'))
+          else resolve()
+        }, 50)
+      }),
+  )
+}
+
+/**
  * Where to drop a dragged block. Defaults to the start of the host entity's
  * `field_paragraphs` field; pass `fieldName`/`entityUuid` to target another field, or
  * `block`/`position` to insert relative to an existing block.
@@ -460,4 +486,48 @@ export async function dragNewBlockIntoPage(
   await page.mouse.move(center.x, center.y, { steps: 12 })
   await nextFrames(page)
   await page.mouse.up()
+}
+
+/**
+ * Where to click an element for real, through the editor's canvas: its
+ * rectangle centred in the viewport (in the artboard's coordinates), once it's
+ * on screen and the artboard has stopped moving. Returns its centre. Asked
+ * again while it's off screen: the artboard takes a new page height with the
+ * next frame, and can't scroll past the old one until then.
+ */
+export async function pointAt(
+  page: Page,
+  target: Locator,
+): Promise<{ x: number; y: number }> {
+  const scrollTo = () =>
+    target.evaluate((el) => {
+      const app = window.__BLOKKLI__!.app!
+      const r = el.getBoundingClientRect()
+      const scale = app.ui.artboardScale.value
+      app.eventBus.emit('scrollIntoView', {
+        rect: {
+          ...app.ui.toArtboardCoords({ x: r.x, y: r.y }),
+          width: r.width / scale,
+          height: r.height / scale,
+        },
+        immediate: true,
+      })
+    })
+  await scrollTo()
+  const height = page.viewportSize()!.height
+  let last = ''
+  await expect
+    .poll(async () => {
+      const box = await target.boundingBox()
+      const inView = !!box && box.y > 0 && box.y + box.height < height
+      // The same box twice: the artboard's scroll may still be on its way.
+      const key = JSON.stringify(box)
+      const settled = inView && key === last
+      last = key
+      if (!inView) await scrollTo()
+      return settled
+    })
+    .toBe(true)
+  const box = (await target.boundingBox())!
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }

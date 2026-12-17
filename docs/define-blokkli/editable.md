@@ -3,6 +3,9 @@
 You can make text fields directly editable within blökkli. Currently there are
 two ways to do that: Editable fields and droppable areas.
 
+For a block's own controls (a slider's arrows, a tab), see
+[Clickable Elements](/define-blokkli/clickable).
+
 ## Editable Fields
 
 Using the `v-blokkli-editable` directive you can annotate a DOM element that
@@ -33,6 +36,15 @@ be implemented.
 blökkli will check the returned field configs from the `getEditableFieldConfig`
 method to find a config that matches the current context. This tells blökkli
 wether the field is required or if it defines a max length.
+
+The directive also takes an object with the field's name as its value. A
+fragment's texts are such objects:
+
+```vue
+<h2 v-blokkli-editable="texts.title">{{ texts.title.value }}</h2>
+```
+
+See [Fragments](/define-blokkli/fragments#texts-that-editors-change).
 
 ## Droppable Fields
 

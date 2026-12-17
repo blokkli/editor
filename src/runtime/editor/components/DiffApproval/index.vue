@@ -370,11 +370,7 @@ const editing = ref<EditingState | null>(null)
 function editConfigForItem(item: ApprovalItem): EditableFieldConfig | null {
   const host = resolveHost(item.uuid)
   if (!host) return null
-  const config = types.editableFieldConfig.forName(
-    host.type,
-    host.bundle,
-    item.fieldName,
-  )
+  const config = types.getEditableField(host, item.fieldName)
   if (!config) return null
   if (config.type === 'plain') return config
   if (config.type === 'frame') {

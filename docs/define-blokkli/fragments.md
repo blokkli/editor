@@ -113,6 +113,13 @@ const { options } = defineBlokkliFragment({
 Reference global options defined in `nuxt.config.ts`, same as in
 `defineBlokkli()`.
 
+### texts
+
+**Type:** `Record<string, { default, label?, markup? }>`
+
+The fragment's texts that editors change, by key. See
+[Texts](#texts-that-editors-change).
+
 ### editor
 
 **Type:** [type.BlokkliDefinitionInputEditorBase]
@@ -122,6 +129,118 @@ fragments don't pick up an `icon.svg` next to the component: set `editor.icon`.
 
 The argument of `defineBlokkliFragment()` must be a static object literal, as
 for `defineBlokkli()`.
+
+## Texts that editors change
+
+A fragment declares its texts with a default each. Editors change a text on the
+page, like a block's field, and the backend stores only the changed texts.
+
+```vue
+<template>
+  <section :aria-label="texts.label.value">
+    <h2 v-blokkli-editable="texts.title">{{ texts.title.value }}</h2>
+  </section>
+</template>
+
+<script lang="ts" setup>
+const { texts } = defineBlokkliFragment({
+  name: 'today',
+  label: 'Today',
+  texts: {
+    title: {
+      label: { en: 'Title', de: 'Titel' },
+      default: { en: 'Next collection', de: 'Nächste Abfuhr' },
+    },
+    label: { default: { en: 'Today', de: 'Heute' } },
+  },
+})
+</script>
+```
+
+- **A key** starts with a lowercase letter, followed by at most 63 letters,
+  digits or underscores.
+- **`default`** is a string, or one per language. A language without one shows
+  the first. Clearing a text shows its default again, so a text is never empty
+  unless its default is. `''` is a text that editors may leave out: hide its
+  element while the text is empty.
+- **`label`** is the label in the editor, a string or one per language. Without
+  it, the key.
+- **`markup: true`**: the text is HTML, see [Markup texts](#markup-texts).
+
+`texts.<key>` is a handle with three properties: `name`, the text's field name
+in the editor, `value`, the text in the page's language, and `markup`. Mark the
+element that shows the text with the handle
+(`v-blokkli-editable="texts.title"`), and use `.value` everywhere else. The
+value of a plain text is plain text: never pass it to `v-html`.
+
+- **The page's language first:** the text an editor stored in it, else the
+  default in it. A translation that lacks a text shows the default in its
+  language, never the source's text.
+- **Editing replaces the element's content.** Put only the text in it: the
+  editor warns in development when the element shows anything else (a date, an
+  icon).
+- **Edit opens all of a fragment's texts** in an overlay, by label and in the
+  order of the definition: also those without an element, such as an attribute's
+  or a text hidden while it's empty. A text that isn't stored is empty there,
+  with its default as the placeholder. Closing the overlay saves the changed
+  texts. A fragment without texts can't be edited.
+- **Every text takes part in translation,** also one that shows its default. A
+  default translates a default: a translation that shows the default in its
+  language is up to date while the source shows its default too. A language that
+  the default lacks, or a source text that editors stored, makes it
+  untranslated, and auto-translation fills it. A text whose default is the same
+  in every language (one string) is translated everywhere. "Edit translation…"
+  opens the overlay with the source's texts beside the translation's.
+- **The agent reads and changes the texts** like other text fields
+  (`get_content_fields`, `update_text_fields`): each with its label, and a text
+  that shows its default marked as such.
+- **The backend stores the texts in a field of the fragment block,** by default
+  `field_blokkli_fragment_texts` (`fragmentTextsField`). The block gets them in
+  its `texts` prop, a list of `{ key, value, processed, langcode }`: a text in
+  another language than the page's is left out.
+- **A key that the code no longer has** keeps its stored texts, so a key that
+  comes back gets them again. The page, the editor's scores and checks, and the
+  backend's search leave it out; Drupal's own form marks it, and clearing it
+  there deletes it.
+- **The build checks the texts** and fails on a key the backend can't store, a
+  missing default, or more than 200 texts. `texts` must be a literal like the
+  rest of the definition.
+- **The backend learns the texts from the schema file**
+  ([`schemaOptionsPath`](/configuration#schemaoptionspath)): which are markup,
+  their labels and defaults. After changing a fragment's texts, deploy the
+  regenerated file and clear the backend's caches.
+
+### Markup texts
+
+A text with `markup: true` is HTML in the format of the field of texts. Editors
+edit it in the backend's rich text form, and its value is what the backend
+filtered from it: render it with `v-html`.
+
+```vue
+<template>
+  <div v-blokkli-editable="texts.intro" v-html="texts.intro.value" />
+</template>
+
+<script lang="ts" setup>
+const { texts } = defineBlokkliFragment({
+  name: 'banner',
+  label: 'Banner',
+  texts: {
+    intro: {
+      markup: true,
+      default: { en: '<p>Welcome</p>', de: '<p>Willkommen</p>' },
+    },
+  },
+})
+</script>
+```
+
+- **The value is never the stored HTML,** only what the backend filtered
+  (`processed`): query it in the fragment block's GraphQL fragment. A stored
+  text without it shows nothing, and the editor warns in development.
+- **The default is the developer's** and is rendered as it is.
+- **The field of texts needs a text format** in the backend; without one, the
+  editor shows markup texts but can't edit them.
 
 ## Using Fragments in a Field
 
@@ -195,6 +314,8 @@ const { data } = await useAsyncData('latest-news', () => fetchLatestNews())
 - `siblings` — All blocks in the same field
 - `rootBlocks` — Root-level blocks
 - `provider` — Provider entity context
+- `texts` — The handles of the fragment's texts, by key (see
+  [Texts](#texts-that-editors-change))
 
 See [Block Context](/define-blokkli/block-context) for details.
 
@@ -212,3 +333,10 @@ export default defineNuxtConfig({
   },
 })
 ```
+
+Its field of texts is set by the `fragmentTextsField` option, by default
+`field_blokkli_fragment_texts`.
+
+The editor changes only the texts of a fragment block, none of its fields: its
+name says which fragment it is, and stays the one it was added as. The Drupal
+module refuses a mutation that changes the name.

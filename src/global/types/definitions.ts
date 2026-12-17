@@ -248,6 +248,25 @@ export type BlockDefinitionInputBase<
       >[]
 
   /**
+   * The element the component renders as its root, when its template's root
+   * is a component (`<NuxtLink>`, the site's link component) that renders it.
+   * Otherwise it's read from the template.
+   *
+   * For a component that a composition places: the compiler keeps a placed
+   * `<a>` or `<button>` out of a trigger, and the agent's guide names it.
+   *
+   * @example
+   * ```ts
+   * defineBlokkli({
+   *   bundle: 'link',
+   *   renderFor: [{ parentBundle: 'blokkli_composition' }],
+   *   rootTag: 'a',
+   * })
+   * ```
+   */
+  rootTag?: keyof HTMLElementTagNameMap
+
+  /**
    * The name of the chunk group.
    *
    * If this value is set, the component will be assigned to this
@@ -335,12 +354,46 @@ export type BlockDefinitionInputBase<
     : Record<string, PropsFieldMapping | null>
 }
 
+/**
+ * A text of a fragment that editors change, by the key its code refers to it
+ * with.
+ */
+export type FragmentTextDefinition = {
+  /**
+   * What the page shows until an editor changes the text, and again once they
+   * clear it: one text for every language, or one per language. A language
+   * without one shows the first. `''` for a text that editors may leave out:
+   * the component hides it when it's empty.
+   */
+  default: DefinitionString
+
+  /**
+   * The label in the editor, as a string or one per language. Defaults to the
+   * key.
+   */
+  label?: DefinitionString
+
+  /**
+   * Whether the text is HTML in the format of the field of texts. Editors edit
+   * it in the backend's rich text form, and the page gets what the backend
+   * filtered from it. The default is the developer's and is rendered as it is.
+   */
+  markup?: boolean
+}
+
+/**
+ * The texts of a fragment, by key: a lowercase letter, then at most 63
+ * letters, digits or underscores.
+ */
+export type FragmentTextsDefinition = Record<string, FragmentTextDefinition>
+
 export type FragmentDefinitionInputBase<
   Options extends BlockDefinitionOptionsInputBase =
     BlockDefinitionOptionsInputBase,
   GlobalOptions extends string[] | undefined = string[],
   ChunkNames extends string = string,
   Icon extends string = string,
+  Texts extends FragmentTextsDefinition = FragmentTextsDefinition,
 > = {
   /**
    * The unique name of this fragment.
@@ -399,6 +452,16 @@ export type FragmentDefinitionInputBase<
    * These options will be merged with the component-specific options.
    */
   globalOptions?: GlobalOptions
+
+  /**
+   * The texts that editors change, each with its default.
+   *
+   * `defineBlokkliFragment()` returns a handle for each, `texts.<key>`: mark
+   * the element that shows it with `v-blokkli-editable="texts.title"` and show
+   * `texts.title.value`, the stored text in the page's language, else the
+   * default.
+   */
+  texts?: Texts
 
   /**
    * Settings for the behaviour in the editor.

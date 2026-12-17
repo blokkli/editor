@@ -333,6 +333,15 @@ library item).
 The block bundle name used to wrap fragment components. See
 [Fragments](/define-blokkli/fragments) for details.
 
+## fragmentTextsField
+
+**Type:** `string`\
+**Default:** `'field_blokkli_fragment_texts'`
+
+The field of the fragment block bundle that stores the fragments' texts that
+editors changed. See
+[Texts that editors change](/define-blokkli/fragments#texts-that-editors-change).
+
 ## schemaOptionsPath
 
 **Type:** `string`\
@@ -346,6 +355,33 @@ blokkli: {
   schemaOptionsPath: '~/options-schema.json',
 }
 ```
+
+The file is for the backend: the options of each bundle, and the texts of each
+fragment, with their roles (`plain` or `markup`), labels and defaults.
+
+```json
+{
+  "version": 2,
+  "bundles": { "text": { "align": { "type": "radios", … } } },
+  "fragments": {
+    "banner": {
+      "texts": {
+        "intro": {
+          "role": "markup",
+          "label": { "en": "Intro" },
+          "required": false,
+          "default": { "en": "<p>Welcome</p>" }
+        }
+      }
+    }
+  }
+}
+```
+
+Labels are one per language; a default given as a string is the same in every
+language and stays a string. Update blökkli in the frontend and the backend
+together: the Drupal module reads a file without `version` as the options of
+bundles only, and an older module can't read this layout.
 
 ## getBundlePropsType
 

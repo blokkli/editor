@@ -48,7 +48,20 @@ async function openOverlay(page: Page, uuid: string): Promise<void> {
   await chartEditorOverlay(page).waitFor({ state: 'visible' })
 }
 
-/** Close the chart editor, which saves the chart (see `closeComplexOption`). */
+/**
+ * Ask for the chart editor as Edit does, without waiting for it: it doesn't
+ * open everywhere (in translating mode, the chart is the same in every
+ * language).
+ */
+export function requestChartEditor(page: Page, uuid: string): Promise<void> {
+  return openComplexOption(page, {
+    uuid,
+    key: CHART_OPTION_KEY,
+    dataType: CHART_DATA_TYPE,
+  })
+}
+
+/** Close the chart editor, which saves a changed chart (see `closeComplexOption`). */
 export function closeChartEditor(page: Page): Promise<void> {
   return closeComplexOption(page, CHART_DATA_TYPE)
 }

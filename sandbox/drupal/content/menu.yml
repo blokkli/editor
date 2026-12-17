@@ -425,3 +425,8 @@ main:
           de: Baugesuche, Verkehrsmassnahmen und Reglemente.
           fr: Demandes de permis, mesures de circulation et règlements.
         link: { node: publications }
+  # German and English, like its page: the French menu leaves it out.
+  - key: jubilee
+    source: de
+    title: { de: 800 Jahre, en: 800 years }
+    link: { node: jubilee }

@@ -135,8 +135,11 @@ export function defineServerSideTool<T extends z.ZodType>(
 // ============================================================================
 
 /**
- * Recursively strip $schema and additionalProperties from a JSON Schema object.
- * These are unnecessary for the LLM and waste context window tokens.
+ * Recursively strip what tells the model nothing from a JSON Schema object,
+ * to save tokens: `$schema`, `additionalProperties` without a schema (`false`
+ * on every object, `{}` on a loose one) and `propertyNames` (Zod's for a
+ * record's string keys). A record's value schema stays: it's all the model
+ * knows of a record's values.
  */
 export function stripSchemaOverhead(obj: unknown): unknown {
   if (Array.isArray(obj)) {
@@ -145,13 +148,19 @@ export function stripSchemaOverhead(obj: unknown): unknown {
   if (typeof obj === 'object' && obj !== null) {
     const result: Record<string, unknown> = {}
     for (const [key, value] of Object.entries(obj)) {
-      if (key === '$schema' || key === 'additionalProperties') continue
-      if (key === 'propertyNames') continue
+      if (key === '$schema' || key === 'propertyNames') continue
+      if (key === 'additionalProperties' && !hasSchema(value)) continue
       result[key] = stripSchemaOverhead(value)
     }
     return result
   }
   return obj
+}
+
+function hasSchema(value: unknown): boolean {
+  return (
+    typeof value === 'object' && value !== null && Object.keys(value).length > 0
+  )
 }
 
 /**

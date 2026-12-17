@@ -56,6 +56,8 @@ export type ToolsProvider = {
     tool: string,
     params: Record<string, unknown>,
   ) => Promise<void>
+  /** A client tool's label while it runs; null for the server's tools. */
+  getToolLabel: (tool: string) => string | null
   runForPrompt: <T extends AgentToolName>(
     toolName: T,
     params: AgentToolMap[T]['params'],
@@ -278,6 +280,10 @@ export default function toolsProvider({
     return executeMutationTool(result, toolDef, setLabel)
   }
 
+  function getToolLabel(tool: string): string | null {
+    return toolMap[tool]?.label($t) ?? null
+  }
+
   async function dispatch(
     callId: string,
     tool: string,
@@ -451,6 +457,7 @@ export default function toolsProvider({
     setPageContext,
     createToolContext,
     dispatch,
+    getToolLabel,
     runForPrompt,
     approve,
     reject,
