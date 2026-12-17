@@ -109,6 +109,7 @@ paragraph components live):
       :value="options.document"
       :children="paragraphs"
       :texts
+      :at-top="index === 0 && !parentType"
       field-name="field_blokkli_composition_parts"
       texts-field="field_blokkli_composition_texts"
     />
@@ -124,7 +125,7 @@ import { CompositionRenderer } from '#blokkli/composition/components'
 
 defineProps<ParagraphBlokkliCompositionFragment>()
 
-const { options } = defineBlokkli({
+const { options, index, parentType } = defineBlokkli({
   bundle: 'blokkli_composition',
   chunkName: 'composition',
   options: {
@@ -184,6 +185,9 @@ fragment paragraphBlokkliComposition on ParagraphBlokkliComposition {
   `tokens.ts` describes (styling.md). When an option picks it (a global
   `width`), add it to `globalOptions`, render the container for its value and
   pass the value: `:frame="options.width"`.
+- **`:at-top`:** the composition is the first paragraph of the page's field. The
+  images in its first screen load with the page, the largest with
+  `fetchpriority="high"`; without it, all load lazily.
 - **`chunkName: 'composition'`** (optional) with
   `blokkli: { chunkNames: ['global', 'composition'] }` in `nuxt.config.ts`: only
   pages with a composition load the renderer.

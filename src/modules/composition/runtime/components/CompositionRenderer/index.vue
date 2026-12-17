@@ -11,7 +11,7 @@
       :children="childList"
       :texts="textMap"
       :texts-field
-      :frame="frameWidth"
+      :placement-of
       :stand-ins
     />
   </div>
@@ -57,6 +57,9 @@ import { checkCss, checkTree, writeCss } from '../../shared/check'
 import type { CheckContext } from '../../shared/check'
 import { moduleCss } from '../../shared/styles'
 import { resolveFrame } from '../../shared/frame'
+import { nodesInOrder } from '../../shared/format'
+import { readMeasured } from '../../shared/measured'
+import { placeImages } from '../../shared/placement'
 import { controlCss } from '../../shared/controls'
 import { useCompositionAdapter } from '../../composables/useCompositionAdapter'
 import { INJECT_COMPOSITION_SELECTION } from '../../mechanics/reveal'
@@ -97,6 +100,12 @@ const props = defineProps<{
    */
   frame?: string
   /**
+   * The composition comes first on the page (the first paragraph of the
+   * page's field): the images in its first screen load with the page, the
+   * largest first. Without it, all lazily.
+   */
+  atTop?: boolean
+  /**
    * In the editor's measuring: each placed paragraph renders as a stand-in,
    * an empty root with only its label (a link's), by key.
    */
@@ -110,9 +119,6 @@ const props = defineProps<{
 
 /** The module's own rules, the same on every page. */
 const MODULE_CSS = moduleCss(getTokenProperties(tokens))
-
-/** The frame around the composition, for the sizes of its images. */
-const frameWidth = computed(() => resolveFrame(tokens.frame, props.frame))
 
 /** What the renderer checks against: the current definitions. */
 const CHECK_CONTEXT: CheckContext = {
@@ -208,6 +214,27 @@ const rendered = computed(() => {
           })
         : '',
   }
+})
+
+/**
+ * Where each placed paragraph is shown: its image's sizes, crops and loading,
+ * from the boxes the editor measured when it wrote the composition (if they
+ * are of this output), in the frame around it.
+ */
+const placementOf = computed(() => {
+  const tree = rendered.value?.tree ?? []
+  const keys = nodesInOrder(tree).flatMap((node) =>
+    node.kind === 'child' ? [node.key] : [],
+  )
+  return placeImages({
+    tree,
+    measured: stored.value
+      ? readMeasured(stored.value.measured, stored.value.signature, keys)
+      : null,
+    frame: resolveFrame(tokens.frame, props.frame),
+    breakpoints: tokens.breakpoints,
+    atTop: props.atTop,
+  })
 })
 
 /** Why it isn't shown (or shown without its CSS), for the editor's notice. */

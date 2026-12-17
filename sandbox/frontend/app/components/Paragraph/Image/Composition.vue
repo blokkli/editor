@@ -4,11 +4,11 @@
       v-if="src"
       :src
       :srcset
-      :sizes="placement?.sizes"
-      :width="dimensions?.width"
-      :height="dimensions?.height"
+      :sizes
+      :width="file?.width"
+      :height="file?.height"
       :alt="media?.image?.alt ?? ''"
-      :loading="placement?.priority ? 'eager' : 'lazy'"
+      :loading="placement?.eager ? 'eager' : 'lazy'"
       :fetchpriority="placement?.priority ? 'high' : undefined"
       class="block h-full w-full object-cover"
       :style="objectPosition"
@@ -22,11 +22,12 @@ import { useCompositionChild } from '#blokkli/composition/child'
 
 // An image in a composition. The root is its box: the composition's CSS sizes
 // it (a grid cell, a height, an aspect ratio), and the image covers it, at the
-// media's focal point. The image carries the ratio of the crop the composition
-// asked for (`:image-style`), so a box without a height shows that ratio, its
-// space reserved before the image loads. The composition says how wide it's
-// shown (`sizes`); the srcset offers the site's image styles, and the browser
-// picks the smallest that's enough.
+// media's focal point; a box without a height takes the image's. The
+// composition says how wide the box is shown, measured when it was written.
+// The site's image styles only scale: where the box is narrower than the
+// file, the image covers it wider than the box, so `sizesFor` widens the
+// sizes there. The srcset offers the image styles, and the browser picks the
+// smallest that's enough.
 const props = defineProps<ParagraphImageFragment>()
 
 defineBlokkli({
@@ -63,17 +64,19 @@ const srcset = computed(() => {
     .join(', ')
 })
 
-// The crop's ratio if the composition chose one, else the image's own.
-const dimensions = computed(() => {
+// The largest file: its shape, uncropped.
+const file = computed(() => {
   const largest = props.sources?.image?.content
-  const ratio = placement.value?.ratio
-  if (ratio) {
-    const width = largest?.width ?? placement.value?.maxWidth ?? 1200
-    return { width, height: Math.round(width / ratio) }
-  }
   return largest?.width && largest.height
     ? { width: largest.width, height: largest.height }
     : undefined
+})
+
+const sizes = computed(() => {
+  if (!placement.value) return undefined
+  return file.value
+    ? placement.value.sizesFor(file.value.width / file.value.height)
+    : placement.value.sizes
 })
 
 const objectPosition = computed(() => {

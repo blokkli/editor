@@ -8,7 +8,6 @@ import { readCompiled } from './convert'
 import { encodeComposition, splitDeclarations } from './compact'
 import { checkCss, checkTree, writeCss } from './check'
 import type { CheckContext } from './check'
-import { computePlacement } from './placement'
 import { moduleCss } from './styles'
 import postcss from 'postcss'
 import type { Rule } from 'postcss'
@@ -714,101 +713,6 @@ describe('the round trip', () => {
       expect(checkCss(read.css)).toEqual(compiled.css)
     },
   )
-})
-
-describe('computePlacement', () => {
-  // The sandbox's wide container: 75rem at most, gutters of 16, 32 and 48 px.
-  const frame = {
-    ranges: {
-      0: { vw: 100, px: -32 },
-      768: { vw: 100, px: -64 },
-      1024: { vw: 100, px: -96 },
-      1296: { px: 1200 },
-    },
-  }
-  const breakpoints = {
-    sm: { label: 'S', minWidth: '30rem' },
-    md: { label: 'M', minWidth: '48rem' },
-    lg: { label: 'L', minWidth: '64rem' },
-  }
-
-  it('gives a share per breakpoint in window widths', () => {
-    const placement = computePlacement(
-      { width: { base: '100%', md: '50%' }, ratio: '4/3' },
-      frame,
-      breakpoints,
-    )
-    expect(placement.sizes).toBe(
-      '(min-width: 1296px) 600px, (min-width: 1024px) calc(50vw - 48px), (min-width: 832px) calc(50vw - 32px), (min-width: 768px) calc(100vw - 64px), calc(100vw - 32px)',
-    )
-    expect(placement.maxWidth).toBe(768)
-    expect(placement.ratio).toBe(1.3333)
-    expect(placement.priority).toBe(false)
-  })
-
-  it('takes a fixed length', () => {
-    const placement = computePlacement({ width: '20rem' }, frame, breakpoints)
-    expect(placement.sizes).toBe('320px')
-    expect(placement.maxWidth).toBe(320)
-    expect(placement.ratio).toBeUndefined()
-  })
-
-  it('takes the whole window up to 1920 px without a frame', () => {
-    const placement = computePlacement({}, undefined, breakpoints)
-    expect(placement.sizes).toBe('(min-width: 1920px) 1920px, 100vw')
-    expect(placement.maxWidth).toBe(1920)
-  })
-
-  it('follows the frame from range to range', () => {
-    const placement = computePlacement(
-      {},
-      {
-        ranges: {
-          0: { vw: 100 },
-          600: { vw: 100, px: -40 },
-          1040: { px: 1000 },
-        },
-      },
-      {},
-    )
-    expect(placement.sizes).toBe(
-      '(min-width: 1040px) 1000px, (min-width: 600px) calc(100vw - 40px), 100vw',
-    )
-  })
-
-  it('takes a share of the window, and a frame that narrows', () => {
-    const placement = computePlacement(
-      { width: { base: '100%', md: '50%' } },
-      {
-        ranges: {
-          0: { vw: 100, px: -32 },
-          768: { vw: 83.33, px: -29 },
-          1280: { vw: 66.67, px: -56 },
-          1380: { px: 864 },
-        },
-      },
-      breakpoints,
-    )
-    expect(placement.sizes).toBe(
-      '(min-width: 1380px) 432px, (min-width: 1280px) calc(33.34vw - 28px), (min-width: 957px) calc(41.67vw - 14px), (min-width: 768px) calc(83.33vw - 29px), calc(100vw - 32px)',
-    )
-  })
-
-  it('leaves out frame entries that are no width', () => {
-    const placement = computePlacement(
-      {},
-      {
-        ranges: {
-          0: { vw: 100 },
-          1000: { px: 1000 },
-          500: { vw: -10 },
-          ['x' as unknown as number]: { px: 10 },
-        },
-      },
-      {},
-    )
-    expect(placement.sizes).toBe('(min-width: 1000px) 1000px, 100vw')
-  })
 })
 
 describe('moduleCss', () => {

@@ -71,6 +71,20 @@ describe('composition: seeded', async () => {
     await expect
       .poll(() => page.locator('[data-bkc-child="picture"] img').count())
       .toBe(1)
+    // The bake measured nothing: its image is as wide as the frame (`wide`),
+    // cropped at the agent's 3:2, which the 4:3 file covers at the box's
+    // width. Without a measurement, it loads lazily.
+    expect(
+      await page
+        .locator('[data-bkc-child="picture"] img')
+        .evaluate((img) => [
+          img.getAttribute('sizes'),
+          img.getAttribute('loading'),
+        ]),
+    ).toEqual([
+      '(min-width: 1296px) 1200px, (min-width: 1024px) calc(100vw - 96px), (min-width: 768px) calc(100vw - 64px), calc(100vw - 32px)',
+      'lazy',
+    ])
     // Its tabs link their triggers and panels with ids from useId(), which
     // must be the same on the server and in the browser. Vue reports ids that
     // differ at hydration, and so does the E2E build (Nuxt's `debug.hydration`,

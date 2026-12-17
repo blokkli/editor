@@ -6,11 +6,12 @@ export type CompositionChildContext = {
   /** The child's key in the composition's markup. */
   key: string
   /**
-   * How its image is shown: its sizes from the composition's markup
-   * (`:image-style`) and the frame around the composition (`frame` in
-   * tokens.ts). Null without one.
+   * How its image is shown: its sizes, crops and loading, from its box as the
+   * editor measured it when the composition was written, in the frame around
+   * the composition (`frame` in tokens.ts). Without a measurement, the
+   * agent's widths of an older composition, else the frame's width.
    */
-  placement: CompositionImagePlacement | null
+  placement: CompositionImagePlacement
 }
 
 export const INJECT_COMPOSITION_CHILD = Symbol(

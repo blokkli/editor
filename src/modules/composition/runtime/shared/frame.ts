@@ -22,6 +22,9 @@ const DEFAULT_LINES: FrameLine[] = [
 /** The widest window the frame's widths are read at, when it grows with it. */
 export const WIDEST_WINDOW = 1920
 
+/** The narrowest window the frame's widths are read at: a small phone's. */
+export const NARROWEST_WINDOW = 320
+
 /** The windows the agent is told about. */
 const AGENT_WINDOWS = [
   { device: 'phone', window: 320 },

@@ -9,7 +9,7 @@ import {
 import { clickItemAction } from '../../support/itemActions'
 import { openSidebar } from '../../support/sidebar'
 import { runAgentTool } from '../../support/agent'
-import { nextMutation } from '../../support/mutations'
+import { countMutations, nextMutation } from '../../support/mutations'
 import { resetSandbox, sandboxHost, workerSandbox } from '../../support/sandbox'
 import { editorPath, openEditor, withApp } from '../../support/session'
 import {
@@ -18,6 +18,13 @@ import {
   readMeasured,
 } from '../../../../src/modules/composition/runtime/shared/measured'
 import type { MeasuredRange } from '../../../../src/modules/composition/runtime/shared/measured'
+
+// The sandbox's frames (blokkli/composition/tokens.ts), as `sizes`: the
+// container `content`, the default of the option `width`, and `wide`.
+const CONTENT_SIZES =
+  '(min-width: 1296px) 752px, (min-width: 1280px) calc(100vw - 544px), (min-width: 1024px) calc(100vw - 448px), (min-width: 768px) calc(100vw - 64px), calc(100vw - 32px)'
+const WIDE_SIZES =
+  '(min-width: 1296px) 1200px, (min-width: 1024px) calc(100vw - 96px), (min-width: 768px) calc(100vw - 64px), calc(100vw - 32px)'
 
 /** The width a range gives at `x`. */
 function widthAt(ranges: MeasuredRange[], x: number): number {
@@ -64,6 +71,17 @@ describe('composition: measured images', async () => {
   afterAll(async () => {
     await page.close()
   })
+
+  /** How the canvas loads a placed image of a composition. */
+  function placedImage(uuid: string, key: string) {
+    return page
+      .locator(`[data-bk-uuid="${uuid}"] [data-bkc-child="${key}"] img`)
+      .evaluate((img) => ({
+        sizes: img.getAttribute('sizes'),
+        loading: img.getAttribute('loading'),
+        fetchpriority: img.getAttribute('fetchpriority'),
+      }))
+  }
 
   async function create(source: string) {
     const added = nextMutation(page, 'pbAddComposition')
@@ -151,6 +169,47 @@ describe('composition: measured images', async () => {
       expect(widthAt(dialog.ranges, window)).toBeLessThanOrEqual(width * 1.03)
     }
     expect(dialog.ranges.every((range) => range.ratio === 1.5)).toBe(true)
+
+    // On the page, the first paragraph: the hero is as wide as the frame, in
+    // the first screen, loaded with the page and first.
+    await expect
+      .poll(() => placedImage(uuid, 'hero'))
+      .toEqual({
+        sizes: CONTENT_SIZES,
+        loading: 'eager',
+        fetchpriority: 'high',
+      })
+    // Half of it in a square box, which the 4:3 file covers 4/3 as wide; in
+    // a tab hidden as the page loads: lazily.
+    await expect
+      .poll(() => placedImage(uuid, 'in-tab'))
+      .toEqual({
+        sizes:
+          '(min-width: 1296px) 502px, (min-width: 1280px) calc(66.67vw - 362px), (min-width: 1024px) calc(66.67vw - 298px), (min-width: 768px) calc(66.67vw - 42px), calc(66.67vw - 21px)',
+        loading: 'lazy',
+        fetchpriority: null,
+      })
+  })
+
+  test("sizes the images for the frame the block's width picks, without writing again", async () => {
+    const compositionWrites = countMutations(page, 'pbUpdateComposition')
+    const stored = nextMutation(
+      page,
+      'pbUpdateParagraphOption',
+      (variables) => variables.uuid === measuredUuid,
+    )
+    await page.evaluate((uuid) => {
+      const app = window.__BLOKKLI__!.app!
+      return app.state.mutateWithLoadingState(() =>
+        app.adapter.updateOptions!([{ uuid, key: 'width', value: 'wide' }]),
+      )
+    }, measuredUuid)
+    expect((await stored).key).toBe('width')
+
+    await expect
+      .poll(async () => (await placedImage(measuredUuid, 'hero')).sizes)
+      .toBe(WIDE_SIZES)
+    expect(compositionWrites()).toBe(0)
   })
 
   test('warns of a box that takes its width from its content, and of one the window sizes', async () => {

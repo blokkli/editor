@@ -208,6 +208,7 @@ of the data type `composition` and `CompositionRenderer`:
       :value="options.document"
       :children="paragraphs"
       :texts
+      :at-top="index === 0 && !parentType"
       field-name="field_blokkli_composition_parts"
       texts-field="field_blokkli_composition_texts"
     />
@@ -223,7 +224,7 @@ import { CompositionRenderer } from '#blokkli/composition/components'
 
 defineProps<ParagraphBlokkliCompositionFragment>()
 
-const { options } = defineBlokkli({
+const { options, index, parentType } = defineBlokkli({
   bundle: 'blokkli_composition',
   chunkName: 'composition',
   options: {
@@ -285,6 +286,9 @@ fragment paragraphBlokkliComposition on ParagraphBlokkliComposition {
   ([The Site's Files](/modules/composition/site#tokens-ts)). When an option
   picks it (a global `width`), render the container for its value and pass the
   value: `:frame="options.width"`.
+- **At the top of the page:** `:at-top` when the composition is the first block
+  of the page's field. The images in its first screen then load with the page,
+  the largest with `fetchpriority="high"`; without it, all load lazily.
 - **`chunkName: 'composition'`** is optional: with `'composition'` in
   [`chunkNames`](/configuration#chunknames), the renderer and the signature
   check load only on pages that have a composition.
@@ -334,15 +338,29 @@ defineBlokkli({
   translators translate it. A component that edits more than one field takes no
   text, and the build warns.
 - **Where it's placed:** `useCompositionChild()` from
-  `#blokkli/composition/child` returns its `key`, and for an image its
-  `placement`: the `sizes` attribute from the agent's image widths and the frame
-  around the composition in `tokens.ts`, the largest width per window width, the
-  crop's `ratio`, and `priority` for an image above the fold. It's `null` when
-  the agent wrote no `:image-style`: the image is then as wide as the
-  composition, so load your site's full-width image style.
-- **Its files:** a `srcset` of your image style's derivatives, from which the
-  browser picks with `sizes`; or, with an image service that scales to any
-  width, a URL per width in `placement.widths` and per density (1×, 2×).
+  `#blokkli/composition/child` returns its `key` and, for an image, its
+  `placement`: how wide it's shown, from its box as the editor measured it when
+  the agent wrote the composition, in the frame around the composition in
+  `tokens.ts`. A composition without a measurement (one the CLI compiled) gets
+  the frame's width.
+  - `sources`: a crop each, the widest windows first. Each has `media` (none on
+    the last), `sizes`, `ratio` (width over height of the crop; none where the
+    box takes the image's height) and `minWidth` and `maxWidth`, the narrowest
+    and widest it's shown at.
+  - `sizes`: for every window width, for an `<img>` without crops.
+    `sizesFor(fileRatio)` is the same for an uncropped file of that shape: where
+    the box is narrower than the file, `object-fit: cover` shows the file wider
+    than the box, so it loads wider.
+  - `eager` and `priority`: the image is in the first screen of a composition at
+    the top of the page (`:at-top`). Load it with the page; the largest gets
+    `fetchpriority="high"`.
+- **Its files,** in one of two ways:
+  - Image styles that only scale (Drupal's derivatives): an `<img>` with every
+    derivative in `srcset`, and `sizesFor()` with the file's shape as `sizes`.
+  - An image service that crops (Rokka, imgix): a `<picture>` with a `<source>`
+    per `placement.sources`, each with its `media`, its `sizes` and URLs from
+    `minWidth` to `maxWidth` (and per density) cropped at its `ratio`, the
+    `<img>` inside it for browsers without `<picture>`.
 - **An image fills its root:** the agent's CSS sizes the root, and its guide
   promises that the image covers it, cropped around the media's focal point.
   - The `<img>` gets
@@ -350,8 +368,8 @@ defineBlokkli({
     classes or in a cascade layer, so the composition's CSS can change it
     (`contain` for a logo).
   - `object-position` at the focal point, where the media have one.
-  - `width` and `height` from `placement.ratio`: a box without a height then
-    shows the crop's ratio, with its space reserved before the image loads.
+  - `width` and `height` of the file (on a `<source>`, of its crop): its space
+    is reserved before it loads.
 - **A root `<a>` or `<button>`** keeps the type out of a tab's or a dialog's
   trigger: a link can't go inside a button.
 

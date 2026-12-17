@@ -65,24 +65,39 @@ defineBlokkli({
   dialog's), which render inside a `<button>`: intended, since a link inside a
   button is invalid HTML.
 - **Images:** `useCompositionChild()` from `#blokkli/composition/child` returns
-  a computed `{ key, placement }`. `placement` has `sizes` for the `<img>`,
-  `widths` per window width, `maxWidth`, the crop's `ratio`, and `priority` for
-  an image above the fold. It's null when the agent wrote no `:image-style`: the
-  image is then as wide as the composition, so the component loads the site's
-  full-width image style (what a full-width image paragraph loads).
+  a computed `{ key, placement }`. `placement` says how wide the image is shown:
+  from its box as the editor measured it when the agent wrote the composition,
+  in the frame around it (`frame` in `tokens.ts`, [styling.md](styling.md)). A
+  composition without a measurement (compiled by the CLI) gets the frame's
+  width.
+  - `sources`: a crop each, the widest windows first: `media` (none on the
+    last), `sizes`, `ratio` (width over height of the crop; none where the box
+    takes the image's height), and `minWidth` and `maxWidth`, the narrowest and
+    widest it's shown at.
+  - `sizes`: every window width, for an `<img>` without crops.
+    `sizesFor(fileRatio)`: the same for an uncropped file of that shape. Where
+    the box is narrower than the file, `object-fit: cover` shows the file wider
+    than the box, so it loads wider.
+  - `eager`, `priority`: the image is in the first screen of a composition at
+    the top of the page (`:at-top`, [setup.md](setup.md)). It loads with the
+    page; the largest gets `fetchpriority="high"`.
 
   The agent's guide promises the agent: its CSS sizes the root (a grid cell, a
   height, an `aspect-ratio`), the image covers it, cropped around the media's
-  focal point, and in a box without a height the image shows the crop's ratio.
-  The component keeps that promise:
+  focal point, and a box without a height takes the image's. The component keeps
+  that promise:
   - the `<img>` fills its root:
     `display: block; width: 100%; height: 100%; object-fit: cover`. As utility
     classes, or in a cascade layer (`@layer components`), so the composition's
     CSS outweighs them: the agent sets `contain` for a logo;
   - `object-position` at the focal point, where the site's media have one (or
     the image service crops around it);
-  - `width` and `height` from `placement.ratio`, so a box without a height shows
-    the crop's ratio and its space is reserved before the image loads.
+  - `width` and `height` of the file (on a `<source>`, of its crop), so its
+    space is reserved before it loads.
+
+  **The site's image styles** (fixed widths, Drupal's derivatives, which only
+  scale): an `<img>` with every derivative in `srcset`, and `sizesFor()` with
+  the file's shape, since the file isn't cropped.
 
   ```vue
   <template>
@@ -91,10 +106,10 @@ defineBlokkli({
         :src
         :srcset
         :sizes
-        :width="dimensions?.width"
-        :height="dimensions?.height"
+        :width="file?.width"
+        :height="file?.height"
         :alt="media?.image?.alt ?? ''"
-        :loading="placement?.priority ? 'eager' : 'lazy'"
+        :loading="placement?.eager ? 'eager' : 'lazy'"
         :fetchpriority="placement?.priority ? 'high' : undefined"
         class="block h-full w-full object-cover"
         :style="objectPosition"
@@ -111,66 +126,81 @@ defineBlokkli({
   const child = useCompositionChild()
   const placement = computed(() => child.value?.placement ?? null)
 
-  // The crop's ratio if the agent chose one, else the image's own.
-  const dimensions = computed(() => {
+  // The file's own shape: it isn't cropped.
+  const file = computed(() => {
     const image = props.media?.image
-    if (!image?.width || !image.height) return undefined
-    const ratio = placement.value?.ratio
-    return ratio
-      ? { width: image.width, height: Math.round(image.width / ratio) }
-      : { width: image.width, height: image.height }
+    return image?.width && image.height
+      ? { width: image.width, height: image.height }
+      : undefined
   })
 
-  const objectPosition = computed(() => {
-    const point = props.media?.image?.focalPoint
-    return point ? { objectPosition: `${point.x}% ${point.y}%` } : undefined
-  })
-
-  // src, srcset and sizes: below.
-  </script>
-  ```
-
-  The sizes come from the agent's widths and the `frame` in `tokens.ts`
-  ([styling.md](styling.md)).
-
-  `src`, `srcset` and `sizes`, in one of two ways. **The site's image styles**
-  (fixed widths, Drupal's derivatives): every derivative with its width, and the
-  browser picks with `sizes`.
-
-  ```ts
   // The derivatives the image's fragment has: { url, width }[].
   const srcset = computed(() =>
     derivatives.value.map((d) => `${d.url} ${d.width}w`).join(', '),
   )
   const src = computed(() => derivatives.value.at(-1)?.url)
-  // Without a placement: the full-width image style's sizes.
-  const sizes = computed(() => placement.value?.sizes ?? FULL_WIDTH_SIZES)
+  const sizes = computed(() =>
+    file.value
+      ? placement.value?.sizesFor(file.value.width / file.value.height)
+      : placement.value?.sizes,
+  )
+
+  const objectPosition = computed(() => {
+    const point = props.media?.image?.focalPoint
+    return point ? { objectPosition: `${point.x}% ${point.y}%` } : undefined
+  })
+  </script>
   ```
 
-  **An image service** that scales to any width: a URL per width the image is
-  shown at and per density, cropped to `ratio` when there is one. With Rokka,
-  `imageUrl` is `buildRokkaUrl()` of `@rokka-io/nuxt`, with a stack that crops
-  when there's a height.
+  **An image service** that crops and scales to any width: a `<picture>` with a
+  `<source>` per `placement.sources`, each with URLs from its `minWidth` to its
+  `maxWidth` at 1× and 2×, cropped at its `ratio`; the `<img>` inside takes the
+  last. `imageUrl(width, height?)` builds one URL; with Rokka, `buildRokkaUrl()`
+  of `@rokka-io/nuxt`, with a stack that crops when there's a height.
 
-  ```ts
-  // Without a placement: the full-width image style's widths and sizes.
-  const widths = computed(() => placement.value?.widths ?? FULL_WIDTH_WIDTHS)
-  const sizes = computed(() => placement.value?.sizes ?? FULL_WIDTH_SIZES)
+  ```vue
+  <template>
+    <picture v-if="placement">
+      <source
+        v-for="source in placement.sources.slice(0, -1)"
+        :key="source.media"
+        :media="source.media"
+        :sizes="source.sizes"
+        :srcset="srcsetOf(source)"
+      />
+      <img
+        :src="imageUrl(last.maxWidth)"
+        :srcset="srcsetOf(last)"
+        :sizes="last.sizes"
+        :alt="media?.image?.alt ?? ''"
+        :loading="placement.eager ? 'eager' : 'lazy'"
+        :fetchpriority="placement.priority ? 'high' : undefined"
+        class="block h-full w-full object-cover"
+      />
+    </picture>
+  </template>
 
-  function url(width: number, density: number) {
-    const ratio = placement.value?.ratio
-    const height = ratio ? Math.round(width / ratio) : undefined
-    return imageUrl(width * density, height && height * density)
+  <script lang="ts" setup>
+  type Source = { minWidth: number; maxWidth: number; ratio?: number }
+
+  const last = computed(() => placement.value!.sources.at(-1)!)
+
+  // Widths every 160 px from the narrowest to the widest, at 1× and 2×.
+  function srcsetOf(source: Source): string {
+    const widths: number[] = []
+    for (let w = source.minWidth; w < source.maxWidth; w += 160) widths.push(w)
+    widths.push(source.maxWidth)
+    return widths
+      .flatMap((width) =>
+        [1, 2].map((density) => {
+          const w = Math.round(width * density)
+          const h = source.ratio ? Math.round(w / source.ratio) : undefined
+          return `${imageUrl(w, h)} ${w}w`
+        }),
+      )
+      .join(', ')
   }
-
-  const srcset = computed(() =>
-    [...new Set(widths.value.map((w) => w.width))]
-      .flatMap((width) => [1, 2].map((d) => `${url(width, d)} ${width * d}w`))
-      .join(', '),
-  )
-  const src = computed(() =>
-    url(Math.max(...widths.value.map((w) => w.width)), 1),
-  )
+  </script>
   ```
 
 ## Removing a type later

@@ -6,6 +6,7 @@
       :children="paragraphs"
       :texts
       :frame="width ?? undefined"
+      :at-top
       field-name="field_blokkli_composition_parts"
       texts-field="field_blokkli_composition_texts"
     />
@@ -72,4 +73,8 @@ const spacing = useBlockSpacing(block)
 const width = useBlockWidth(block)
 
 const hasValue = computed(() => !!options.value.document?.compiled)
+
+// The first paragraph of the page: its images in the first screen load with
+// the page.
+const atTop = computed(() => block.index.value === 0 && !block.parentType.value)
 </script>

@@ -15,13 +15,12 @@ import type {
   CompositionStyle,
 } from '../../shared/format'
 import type { FieldListItem } from '#blokkli/types'
-import { components, tokens } from '#blokkli-build/composition-definitions'
+import { components } from '#blokkli-build/composition-definitions'
 import { componentRenderers } from '#blokkli-build/composition-components'
 import { compositionChildren } from '#blokkli-build/composition-children'
 import type {
   CompositionComponentDefinition,
   CompositionComponentItem,
-  CompositionFrameWidth,
   CompositionPropValue,
   CompositionText,
 } from '../../types'
@@ -29,7 +28,6 @@ import { markedName, renderedTexts, textProp } from './texts'
 import type { CompositionTextValue } from './texts'
 import { CHILD_KEY_OPTION, containers } from '../../shared/markup'
 import { countInside } from '../../shared/inside'
-import { computePlacement } from '../../shared/placement'
 import type { CompositionImagePlacement } from '../../shared/placement'
 import {
   INJECT_FIELD_PARENT_TYPE,
@@ -56,8 +54,8 @@ const CompositionChild = defineComponent({
   props: {
     childKey: { type: String, required: true },
     placement: {
-      type: Object as PropType<CompositionImagePlacement | null>,
-      default: null,
+      type: Object as PropType<CompositionImagePlacement>,
+      required: true,
     },
   },
   setup(props, { slots }) {
@@ -107,12 +105,14 @@ export default defineComponent({
       default: '',
     },
     /**
-     * The frame around the composition: how wide it is, for the sizes of its
-     * images. Without it, the whole window up to 1920 px.
+     * Where each placed paragraph is shown: an image's sizes, crops and
+     * loading (`placeImages`).
      */
-    frame: {
-      type: Object as PropType<CompositionFrameWidth | undefined>,
-      default: undefined,
+    placementOf: {
+      type: Function as PropType<
+        (node: CompositionChildNode) => CompositionImagePlacement
+      >,
+      required: true,
     },
     /**
      * In the editor's measuring: each placed paragraph renders as a stand-in,
@@ -193,9 +193,7 @@ export default defineComponent({
       )
       const item = props.children[index]
       if (!item || item.bundle !== node.bundle) return null
-      const placement = node.imageStyle
-        ? computePlacement(node.imageStyle, props.frame, tokens.breakpoints)
-        : null
+      const placement = props.placementOf(node)
       const attrs = { id: node.id, 'data-bkc-child': node.key }
       return h(CompositionChild, { childKey: node.key, placement }, () =>
         isEditing
