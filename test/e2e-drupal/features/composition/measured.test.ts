@@ -386,35 +386,20 @@ describe('composition: measured images', async () => {
     }
   })
 
-  test('measures again when the source is compiled again', async () => {
-    // Its output with a signature no key verifies, without its measurement:
-    // "Compile again" signs it anew.
-    const { measured, signature, ...rest } = measuredOption.value
-    const broken = {
-      ...rest,
-      signature: `${String(signature).startsWith('A') ? 'B' : 'A'}${String(signature).slice(1)}`,
-    }
-    expect(measured).toBeDefined()
-    await page.evaluate(
-      ({ uuid, key, value }) => {
-        const app = window.__BLOKKLI__!.app!
-        return app.state.mutateWithLoadingState(() =>
-          app.adapter.updateOptions!([{ uuid, key, value }]),
-        )
-      },
-      {
-        uuid: measuredUuid,
-        key: measuredOption.key,
-        value: JSON.stringify(broken),
-      },
-    )
-
+  test('compiles a verified, measured composition again, and measures it anew', async () => {
     await selectBlock(page, measuredUuid)
     await clickItemAction(page, 'edit')
     const overlay = complexOptionOverlay(page, 'composition')
-    await overlay.locator('[data-test="composition-source"] summary').click()
+    const state = (row: string) =>
+      overlay
+        .locator(`[data-test="composition-${row}"]`)
+        .getAttribute('data-test-state')
+    await expect.poll(() => state('signature')).toBe('verified')
+    await expect.poll(() => state('images')).toBe('measured')
+    // Nothing to fix, but always offered: a changed list of site classes,
+    // for one, needs it.
     const button = overlay.locator('[data-test="composition-compile"]')
-    await button.waitFor({ state: 'visible' })
+    await expect.poll(() => button.isDisabled()).toBe(false)
 
     const stored = nextMutation(
       page,
@@ -425,7 +410,7 @@ describe('composition: measured images', async () => {
     const value = JSON.parse((await stored).value)
     await closeComplexOption(page, 'composition')
 
-    expect(value.signature).not.toBe(broken.signature)
+    expect(value.signature).not.toBe(measuredOption.value.signature)
     expect(value.measured.for).toBe(measuredFor(value.signature))
     expect(Object.keys(value.measured.images).sort()).toEqual([
       'hero',

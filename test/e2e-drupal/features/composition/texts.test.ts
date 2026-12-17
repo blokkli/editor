@@ -295,10 +295,10 @@ describe('composition: texts', async () => {
       'intro',
       'firstTab',
     ])
-    // The source follows, collapsed.
-    const source = overlay.locator('[data-test="composition-source"]')
-    expect(await source.isVisible()).toBe(true)
-    expect(await source.getAttribute('open')).toBeNull()
+    // Beside them, its state and source.
+    expect(
+      await overlay.locator('[data-test="composition-state"]').isVisible(),
+    ).toBe(true)
 
     expect(await blockTextInput(overlay, 'title').inputValue()).toBe(
       'Edited words',
@@ -455,7 +455,7 @@ describe('composition: texts', async () => {
       .waitFor({ state: 'visible' })
     // The texts only: the source is the same in every language.
     expect(
-      await overlay.locator('[data-test="composition-source"]').count(),
+      await overlay.locator('[data-test="composition-state"]').count(),
     ).toBe(0)
     expect(await blockTextInput(overlay, 'hint').inputValue()).toBe(
       'Ein Hinweis',

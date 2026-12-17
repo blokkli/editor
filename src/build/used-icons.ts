@@ -125,6 +125,7 @@ export const USED_MATERIAL_ICONS = [
   'bk_mdi_radar',
   'bk_mdi_radio_button_checked',
   'bk_mdi_redo',
+  'bk_mdi_refresh',
   'bk_mdi_remove',
   'bk_mdi_replay',
   'bk_mdi_reply',

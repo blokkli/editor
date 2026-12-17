@@ -55,7 +55,7 @@ Paths that don't start with `src/`, `sandbox/`, `test/` or `.ddev/` are below
 | `runtime/blokkli/composition/components/`                             | blökkli's components: `<Tag>/{definition.ts, render.vue, guide.md}`.                                                                                                                                                                                                                                                                                                 |
 | `runtime/mechanics/`                                                  | What components use while editing (`#blokkli/composition/mechanics`), and the engines (`oneAtATime`, `steps`, `range`, texts).                                                                                                                                                                                                                                       |
 | `runtime/agent/`, `runtime/blokkli/tools/`, `runtime/blokkli/skills/` | The agent's helpers, its six tools, and its skill `composition`.                                                                                                                                                                                                                                                                                                     |
-| `runtime/editor/`                                                     | `CompositionEditor` (texts, then the source), `CompositionMeasure` (the box the editor measures in, on the page in core's measuring mode `?blokkliMeasure=`), `texts.ts` (the texts resolver), `features/composition` (start checks).                                                                                                                                |
+| `runtime/editor/`                                                     | `CompositionEditor` (the texts; beside them the state and the source), `CompositionMeasure` (the box the editor measures in, on the page in core's measuring mode `?blokkliMeasure=`), `texts.ts` (the texts resolver), `features/composition` (start checks).                                                                                                       |
 | `runtime/helpers/compile.ts`                                          | The editor's call of the compile route (the tools and "Compile again").                                                                                                                                                                                                                                                                                              |
 | `runtime/runtimeAdapter.ts`, `runtime/types.ts`                       | `defineCompositionAdapter`, and the project's API: `defineCompositionComponent`, `defineCompositionTokens`, `defineCompositionIcons`.                                                                                                                                                                                                                                |
 | `cli/`                                                                | The CLI's `composition keys` and `composition compile` (entry `src/cli/index.ts`).                                                                                                                                                                                                                                                                                   |
@@ -117,12 +117,12 @@ What a page once rendered keeps rendering.
 | a newer format (`'newer'`, a tab from before a deploy) | nothing until the page is reloaded |
 
 `CompositionNotice` says why, while editing only. Who may write compositions
-fixes `invalid` and `revoked` with "Compile again" in the source editor
-(`runtime/editor/CompositionEditor/Source`): it compiles the stored source anew,
-signs it with the environment's current private key and measures its images. It
-also shows for a verified composition in a field of the entity being edited
-whose images have no measurement of this output (the bakes', or a write that
-couldn't measure).
+fixes `invalid` and `revoked` with "Compile again" in the composition's overlay
+(`runtime/editor/CompositionEditor/State`): it compiles the stored source anew,
+signs it with the environment's current private key and measures its images.
+It's always offered, so it also measures a composition without a measurement
+(the bakes', or a write that couldn't measure); without a token for compositions
+it's disabled.
 
 ## Components and mechanics
 

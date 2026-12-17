@@ -21,6 +21,16 @@ async function getToken(
   return value
 }
 
+/**
+ * Whether the user gets a token for compositions. None where they may not
+ * write compositions, or where the site has no secret for tokens.
+ */
+export async function hasCompileToken(
+  adapter: BlokkliAdapter<any>,
+): Promise<boolean> {
+  return !!(await getToken(adapter, false))
+}
+
 function isUnauthorized(error: unknown): boolean {
   const e = error as { statusCode?: number; response?: { status?: number } }
   return e?.statusCode === 401 || e?.response?.status === 401

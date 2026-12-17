@@ -93,8 +93,8 @@ export default defineNuxtConfig({
 ```
 
 A composition signed with a revoked key renders without its CSS, and the editor
-says why. Someone who may write compositions opens its source and clicks
-"Compile again": it's compiled anew and signed with the current key.
+says why. Someone who may write compositions edits it and clicks "Compile
+again": it's compiled anew and signed with the current key.
 
 ## 3. Set the auth secret
 

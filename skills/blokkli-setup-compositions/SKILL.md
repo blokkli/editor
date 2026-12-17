@@ -102,10 +102,9 @@ renders, and drops what no longer fits, without a notice:
 
 **"Compile again"** compiles a stored source anew with the current definitions,
 site classes and key, and measures its images: a user with "Write blökkli
-compositions" opens the composition's source in the editor and clicks it. It
-shows for a composition that doesn't verify, whose key is revoked, or whose
-images aren't measured (one the CLI compiled). One composition at a time;
-there's no bulk way.
+compositions" edits the composition in the editor and clicks it. The overlay
+also says whether its signature verifies and its images are measured. One
+composition at a time; there's no bulk way.
 
 Definitions only grow. How to change one anyway: [components.md](components.md),
 "Changing a component".

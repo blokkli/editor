@@ -46,8 +46,7 @@ with its own private key, so the values verify in that app's environment.
 - **Images aren't measured:** the editor measures the boxes of a composition's
   images when the agent writes it. A value from the CLI has none, so its images
   load at the full width of the composition's frame. To measure them, someone
-  who may write compositions opens its source in the editor and clicks "Compile
-  again".
+  who may write compositions edits it in the editor and clicks "Compile again".
 - **The output** is a JSON object with an entry per file, named after it
   (`hero.composition` → `hero`): the signed `value` (the block option's value),
   the `source`, the placed blocks, the texts and the warnings.

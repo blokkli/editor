@@ -211,8 +211,8 @@ fragment paragraphBlokkliComposition on ParagraphBlokkliComposition {
   to the list and keep the old one: what it signed still verifies.
 - **Revoke:** put the key's `kid` in
   `runtimeConfig.public.blokkli.composition.revokedKeys`. Its compositions
-  render without their CSS until someone with "Write blökkli compositions" opens
-  each one's source and clicks "Compile again".
+  render without their CSS until someone with "Write blökkli compositions" edits
+  each one and clicks "Compile again".
 - **Content copied between environments** (production's database to staging)
   doesn't verify there. Add production's public key to staging's list (every key
   in it verifies), or compile each composition again, one at a time.

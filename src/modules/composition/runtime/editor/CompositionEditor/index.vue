@@ -1,30 +1,27 @@
 <template>
   <div
-    class="h-full overflow-auto"
+    class="h-full overflow-auto bk-scrollbar-light bg-mono-100 border-t border-t-mono-400"
     data-test="composition-editor"
     @wheel.passive.stop
   >
-    <div class="flex flex-col gap-20 p-20">
-      <BlockTexts ref="texts" :uuid>
-        <template #empty>
-          <p class="text-sm text-mono-700">
-            {{ $t('compositionNoTexts', 'This composition has no texts.') }}
-          </p>
-        </template>
-      </BlockTexts>
-
-      <details
-        v-if="showSource"
-        class="border-t border-mono-300 pt-20"
-        data-test="composition-source"
-      >
-        <summary class="cursor-pointer font-semibold text-sm">
-          {{ $t('compositionSource', 'Source') }}
-        </summary>
-        <div class="pt-10">
-          <Source :data :uuid :option-key />
-        </div>
-      </details>
+    <div
+      class="grid gap-20 p-20 items-start"
+      :class="showState ? 'grid-cols-2' : 'grid-cols-1'"
+    >
+      <div>
+        <PanelSection :title="$t('compositionTexts', 'Texts')">
+          <BlockTexts ref="texts" :uuid>
+            <template #empty>
+              <p class="p-panel-gap text-sm text-mono-700">
+                {{ $t('compositionNoTexts', 'This composition has no texts.') }}
+              </p>
+            </template>
+          </BlockTexts>
+        </PanelSection>
+      </div>
+      <div v-if="showState" data-test="composition-state">
+        <State :data :uuid :option-key />
+      </div>
     </div>
   </div>
 </template>
@@ -32,11 +29,13 @@
 <script lang="ts" setup>
 import { computed, useBlokkli, useTemplateRef } from '#imports'
 import BlockTexts from '#blokkli/editor/components/BlockTexts/index.vue'
+import PanelSection from '#blokkli/editor/components/Panel/Section/index.vue'
 import type { StoredComposition } from '../../shared/format'
-import Source from './Source/index.vue'
+import State from './State/index.vue'
 
-// A composition's texts, as a table that saves the changed ones on close. In
-// editing mode, the source follows, for who may write compositions.
+// A composition's texts, as a table that saves the changed ones on close.
+// Beside them, in editing mode, its state and source, for who may write
+// compositions.
 const props = defineProps<{
   data: StoredComposition | null
   uuid: string
@@ -47,7 +46,7 @@ const { $t, state, permissions } = useBlokkli()
 
 const texts = useTemplateRef('texts')
 
-const showSource = computed(
+const showState = computed(
   () =>
     state.editMode.value === 'editing' &&
     permissions.hasPermission('write_compositions'),

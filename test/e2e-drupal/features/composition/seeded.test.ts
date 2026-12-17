@@ -162,12 +162,12 @@ describe('composition: seeded', async () => {
     await selectBlock(page, uuid)
     await clickItemAction(page, 'edit')
     const overlay = complexOptionOverlay(page, 'composition')
-    await overlay.locator('[data-test="composition-source"] summary').click()
+    const images = overlay.locator('[data-test="composition-images"]')
+    await expect
+      .poll(() => images.getAttribute('data-test-state'))
+      .toBe('unmeasured')
     const button = overlay.locator('[data-test="composition-compile"]')
-    await button.waitFor({ state: 'visible', timeout: 5000 })
-    expect(
-      await overlay.locator('[data-test="composition-unmeasured"]').isVisible(),
-    ).toBe(true)
+    await expect.poll(() => button.isDisabled()).toBe(false)
 
     const stored = nextMutation(
       page,
@@ -178,8 +178,9 @@ describe('composition: seeded', async () => {
     const value = JSON.parse((await stored).value)
     expect(value.measured.for).toBe(measuredFor(value.signature))
     expect(Object.keys(value.measured.images)).toEqual(['picture'])
-    // Measured: nothing more to compile.
-    await button.waitFor({ state: 'detached' })
+    await expect
+      .poll(() => images.getAttribute('data-test-state'))
+      .toBe('measured')
     await closeComplexOption(page, 'composition')
 
     // The first block, its image in the first screen: loaded with the page,

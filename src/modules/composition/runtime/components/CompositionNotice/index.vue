@@ -22,12 +22,12 @@ const text = computed(() => {
     case 'invalid':
       return $t(
         'compositionNoticeInvalid',
-        "This composition isn't shown: its signature doesn't verify. Someone who may write compositions can compile it again in its source.",
+        "This composition isn't shown: its signature doesn't verify. Someone who may write compositions can compile it again when editing it.",
       )
     case 'revoked':
       return $t(
         'compositionNoticeRevoked',
-        'This composition was signed with a revoked key and is shown without its styles. Someone who may write compositions can compile it again in its source.',
+        'This composition was signed with a revoked key and is shown without its styles. Someone who may write compositions can compile it again when editing it.',
       )
     case 'newer':
       return $t(
