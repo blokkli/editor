@@ -152,8 +152,8 @@ Traefik sends every hostname to the web container's nginx on port 80.
   `ddev exec curl http://127.0.0.1/en/graphql -H 'X-Forwarded-Host: <id>.blokkli.ddev.site' …`.
 - **SSR only for anonymous visitors, and only locally**
   (`sandbox/frontend/server/middleware/spa.ts`): a session cookie,
-  `blokkliEditing`/`blokkliPreview` in the URL, or `IS_DDEV_HOSTED=true` gets
-  the SPA.
+  `blokkliEditing`/`blokkliPreview`/`blokkliMeasure` in the URL, or
+  `IS_DDEV_HOSTED=true` gets the SPA.
 
 ## Drupal
 

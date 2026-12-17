@@ -89,6 +89,10 @@ export default defineBlokkliModule({
       nestsBlocks: true,
       // Its texts are translated in it.
       translatable: true,
+      // What the editor measures its images in.
+      measureComponentPath: resolve(
+        './runtime/editor/CompositionMeasure/index.vue',
+      ),
     })
 
     // The key that signs compiled compositions (PKCS#8, DER, base64), from

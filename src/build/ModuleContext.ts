@@ -36,6 +36,13 @@ export interface ComplexOptionTypeDefinition {
    * its `save()`.
    */
   translatable?: boolean
+  /**
+   * A component the editor measures the option's content with, on the page
+   * in its measuring mode (`?blokkliMeasure=<entity uuid>`): a field renders
+   * it in place of its blocks, with the props the editor hands over. It emits
+   * `ready` with its element once that is ready to measure.
+   */
+  measureComponentPath?: string
 }
 
 export class ModuleContext {

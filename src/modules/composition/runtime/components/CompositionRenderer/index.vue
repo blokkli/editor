@@ -95,6 +95,11 @@ const props = defineProps<{
    * for that frame; without it, for the widest.
    */
   frame?: string
+  /**
+   * Called once the composition shows, with its CSS in the page's head: the
+   * editor's measurement waits for it.
+   */
+  onReady?: (root: HTMLElement) => void
 }>()
 
 /** The module's own rules, the same on every page. */
@@ -321,6 +326,43 @@ if (isEditing) {
     hold: (id, height) => held.set(id, height),
     release: (id) => held.delete(id),
   })
+}
+
+// Once the composition shows with its CSS in the page's head, for the
+// editor's measurement. A revoked key's composition and one with only
+// `@editing` rules have no CSS to wait for.
+if (import.meta.client && props.onReady) {
+  const onReady = props.onReady
+  let observer: MutationObserver | null = null
+  const hasStyle = (css: string) =>
+    [...document.head.querySelectorAll('style')].some(
+      (el) => el.textContent === css,
+    )
+  watch(
+    () => [root.value, rendered.value?.css] as const,
+    ([el, css]) => {
+      observer?.disconnect()
+      observer = null
+      if (!(el instanceof HTMLElement)) return
+      if (!css || hasStyle(css)) {
+        onReady(el)
+        return
+      }
+      observer = new MutationObserver(() => {
+        if (!hasStyle(css)) return
+        observer?.disconnect()
+        observer = null
+        onReady(el)
+      })
+      observer.observe(document.head, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      })
+    },
+    { immediate: true },
+  )
+  onBeforeUnmount(() => observer?.disconnect())
 }
 
 // The page's nonce, for the <style> elements made in the browser: under a
