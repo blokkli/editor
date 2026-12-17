@@ -76,6 +76,14 @@ Compressed means:
   for it again. It searched the media library fourteen times in the same turn,
   its earlier results compressed to their summaries in the same way.
 
+- **Seen on 2026-12-15** (a trial in a real project, 9 conversations that each
+  turned a page's content into a composition): after `create_composition`, the
+  reads of the content were `{"stale":true,"summary":"fields for 6 paragraphs"}`
+  in the same turn. In 6 conversations the agent then said it had never read the
+  content and read it all again. In one it said it had invented the opening
+  hours (they were right), deleted 7 blocks and didn't undo it; in two others it
+  deleted blocks and undid it. Nothing tells the model what `stale` means.
+
 ### Caching
 
 - **The provider marks only the tools and the system prompt** (`convertTools`
