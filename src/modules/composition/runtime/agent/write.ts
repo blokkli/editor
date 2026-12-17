@@ -26,6 +26,8 @@ import {
 } from './composition'
 import { checkDeclarations } from './declarations'
 import { checkNesting, type ParagraphMarkup } from './nesting'
+import { frameValueOf, labelsOf, measureComposition } from '../editor/measure'
+import type { MeasurePlace } from '../editor/measure'
 
 /** What a write stores, and what the agent should look at. */
 export type PreparedWrite = {
@@ -39,6 +41,31 @@ export type PreparedWrite = {
   /** The texts to write in the editor's language, by key. */
   texts: Record<string, string>
   warnings: string[]
+  /** Why its images weren't measured. */
+  note?: string
+}
+
+/** Where a write measures its images, and in which frame. */
+export type MeasureAt = {
+  place: MeasurePlace
+  /** The value of the option that picks the frame, after the write. */
+  frame: string | undefined
+}
+
+/**
+ * Where a write measures: the field the composition sits in or is added to,
+ * if it's the edited entity's, with its frame as the write leaves it.
+ */
+export function measureAt(
+  app: BlokkliApp,
+  place: MeasurePlace | null,
+  bundle: string,
+  uuid: string | null,
+  options?: Record<string, string>,
+): MeasureAt | null {
+  return place
+    ? { place, frame: frameValueOf(app, bundle, uuid, options) }
+    : null
 }
 
 function formatMessage(m: CompositionMessage): string {
@@ -112,14 +139,17 @@ function readStoredTexts(
  * the paragraphs it places, its texts, and the warnings. Refused, with every
  * message, when the source doesn't compile, a placed paragraph's values don't
  * fit, the texts don't match the references, or the browser's HTML parser
- * would change the structure.
+ * would change the structure. Then the boxes of its images are measured
+ * (`measureAt`; not for a composition nested in another paragraph) and stored
+ * with the value.
  */
 export async function prepareWrite(
   ctx: McpToolContext,
   target: CompositionTarget,
   uuid: string | null,
   source: string,
-  texts: Record<string, string> = {},
+  texts: Record<string, string>,
+  measureAt: MeasureAt | null,
 ): Promise<PreparedWrite | { error: string }> {
   if (!source.trim()) return { error: 'The source is empty.' }
 
@@ -150,10 +180,11 @@ export async function prepareWrite(
     return { error: 'The server compiled a format this editor cannot read.' }
   }
 
+  const stored = readStoredTexts(ctx.app, target, uuid)
   const checked = checkTexts(
     response.texts,
     texts,
-    readStoredTexts(ctx.app, target, uuid),
+    stored,
     target.textsField,
     getOtherTranslations(ctx.app),
   )
@@ -194,16 +225,35 @@ export async function prepareWrite(
     )
   }
 
+  const warnings = [
+    ...response.warnings,
+    ...checkDeclarations(compiled, response.lines),
+    ...checked.warnings,
+  ].map(formatMessage)
+
+  const measured = measureAt
+    ? await measureComposition(ctx.app, {
+        value: response.value,
+        tree: compiled.tree,
+        roles: checked.textKeys,
+        texts: { ...stored.texts, ...checked.texts },
+        labels: labelsOf(ctx.app, response.children, current),
+        place: measureAt.place,
+        frame: measureAt.frame,
+      })
+    : null
+
   return {
-    value: JSON.stringify(response.value),
+    value: JSON.stringify(
+      measured?.measured
+        ? { ...response.value, measured: measured.measured }
+        : response.value,
+    ),
     source: response.source,
     children: built.children,
     textKeys: checked.textKeys,
     texts: checked.texts,
-    warnings: [
-      ...response.warnings,
-      ...checkDeclarations(compiled, response.lines),
-      ...checked.warnings,
-    ].map(formatMessage),
+    warnings: [...warnings, ...(measured?.warnings ?? [])],
+    ...(measured?.note ? { note: measured.note } : {}),
   }
 }

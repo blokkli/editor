@@ -12,6 +12,7 @@
       :texts="textMap"
       :texts-field
       :frame="frameWidth"
+      :stand-ins
     />
   </div>
 </template>
@@ -95,6 +96,11 @@ const props = defineProps<{
    * for that frame; without it, for the widest.
    */
   frame?: string
+  /**
+   * In the editor's measuring: each placed paragraph renders as a stand-in,
+   * an empty root with only its label (a link's), by key.
+   */
+  standIns?: Record<string, string> | null
   /**
    * Called once the composition shows, with its CSS in the page's head: the
    * editor's measurement waits for it.

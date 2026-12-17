@@ -111,10 +111,19 @@ export function verifyComposition(
 /** The stored value, if it has the stored shape: an option holds anything. */
 export function asStoredComposition(value: unknown): StoredComposition | null {
   if (!value || typeof value !== 'object') return null
-  const { compiled, signature, kid } = value as Record<string, unknown>
-  return typeof compiled === 'string' &&
-    typeof signature === 'string' &&
-    typeof kid === 'string'
+  const { compiled, signature, kid, measured } = value as Record<
+    string,
+    unknown
+  >
+  if (
+    typeof compiled !== 'string' ||
+    typeof signature !== 'string' ||
+    typeof kid !== 'string'
+  ) {
+    return null
+  }
+  // Read by the renderer (readMeasured), once it knows the placed keys.
+  return measured === undefined
     ? { compiled, signature, kid }
-    : null
+    : { compiled, signature, kid, measured }
 }

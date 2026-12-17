@@ -9,6 +9,7 @@
         type="button"
         class="bk-button bk-scheme-accent bk-is-small"
         :disabled="isCompiling"
+        data-test="composition-compile"
         @click="compile"
       >
         {{ $t('compositionCompileAgain', 'Compile again') }}
@@ -34,6 +35,7 @@ import {
 } from '#imports'
 import type { StoredComposition } from '../../../shared/format'
 import { compileSource } from '../../../helpers/compile'
+import { measureCompiledAgain } from '../../measure'
 import { readCompiled } from '../../../shared/convert'
 import { scopeOf } from '../../../shared/scope'
 import {
@@ -55,7 +57,8 @@ const props = defineProps<{
   optionKey: string
 }>()
 
-const { $t, adapter, permissions, state } = useBlokkli()
+const app = useBlokkli()
+const { $t, adapter, permissions, state } = app
 
 const config = useRuntimeConfig().public.blokkli?.composition as
   | { publicKeys?: CompositionPublicKey[]; revokedKeys?: string[] }
@@ -182,19 +185,23 @@ async function compile() {
         ),
       ]
     } else if (result.success) {
+      // A write: its images are measured anew. Without a measurement, they
+      // load at the frame's width.
+      const measured = await measureCompiledAgain(app, props.uuid, result)
+      const compiled = measured ? { ...result.value, measured } : result.value
       const stored = await state.mutateWithLoadingState(
         () =>
           adapter.updateOptions!([
             {
               uuid: props.uuid,
               key: props.optionKey,
-              value: JSON.stringify(result.value),
+              value: JSON.stringify(compiled),
             },
           ]),
         $t('complexOptionsSaveError', 'The data could not be saved.'),
       )
       if (stored) {
-        value.value = result.value
+        value.value = compiled
         await verify()
       }
     } else {

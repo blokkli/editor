@@ -177,6 +177,11 @@ export type StoredComposition = {
   signature: string
   /** The signing key: the first 8 bytes of the SHA-256 of its SPKI, hex. */
   kid: string
+  /**
+   * The boxes of its images, measured by the editor when it wrote the
+   * composition (`CompositionMeasured`). Not signed: read with `readMeasured`.
+   */
+  measured?: unknown
 }
 
 /**

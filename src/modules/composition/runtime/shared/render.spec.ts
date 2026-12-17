@@ -145,6 +145,18 @@ describe('verifyComposition', () => {
     expect(asStoredComposition({ version: 2, source: '<p />' })).toBeNull()
     expect(asStoredComposition(null)).toBeNull()
   })
+
+  it('keeps the measured images beside it, unread', () => {
+    const measured = { for: 'y', images: { hero: 'not read here' } }
+    expect(
+      asStoredComposition({
+        compiled: 'x',
+        signature: 'y',
+        kid: 'z',
+        measured,
+      }),
+    ).toEqual({ compiled: 'x', signature: 'y', kid: 'z', measured })
+  })
 })
 
 describe('readCompiled', () => {

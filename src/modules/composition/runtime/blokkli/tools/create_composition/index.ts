@@ -11,7 +11,8 @@ import {
   canWriteCompositions,
   findCompositionType,
 } from '../../../agent/composition'
-import { prepareWrite } from '../../../agent/write'
+import { measureAt, prepareWrite } from '../../../agent/write'
+import { placeIn } from '../../../editor/measure'
 import { resolveOwnOptions } from '../../../agent/options'
 
 export default defineBlokkliAgentTool({
@@ -74,14 +75,24 @@ export default defineBlokkliAgentTool({
       target,
       null,
       params.source,
-      params.texts,
+      params.texts ?? {},
+      measureAt(
+        ctx.app,
+        placeIn(ctx.app, params.parent),
+        target.bundle,
+        null,
+        own.options,
+      ),
     )
     if ('error' in write) return write
 
     return {
       type: 'add' as const,
       label: ctx.app.$t('aiAgentCreateCompositionDone', 'Added composition'),
-      result: { warnings: write.warnings },
+      result: {
+        warnings: write.warnings,
+        ...(write.note ? { note: write.note } : {}),
+      },
       // One step: the composition with its options, its output, its source,
       // its texts and the paragraphs it places.
       apply: (adapter) =>

@@ -76,16 +76,29 @@ export const iconNames: CompositionIconName[]
           .filter((it) => it.renderPath)
           .map(
             (it) =>
-              `  '${it.tag}': defineAsyncComponent(() => import('${ctx.helper.toModuleBuildRelative(it.renderPath!)}')),`,
+              `  '${it.tag}': () => import('${ctx.helper.toModuleBuildRelative(it.renderPath!)}'),`,
           )
         return `import { defineAsyncComponent } from 'vue'
 
-export const componentRenderers = {
+export const componentLoaders = {
 ${entries.join('\n')}
 }
+
+export const componentRenderers = Object.fromEntries(
+  Object.entries(componentLoaders).map(([tag, load]) => [
+    tag,
+    defineAsyncComponent(load),
+  ]),
+)
 `
       },
       () => `import type { Component } from 'vue'
+
+/**
+ * What loads each render component, by tag: the editor's measuring loads
+ * those a composition uses before it measures.
+ */
+export const componentLoaders: Record<string, () => Promise<unknown>>
 
 /** The render components, by tag. */
 export const componentRenderers: Record<string, Component>

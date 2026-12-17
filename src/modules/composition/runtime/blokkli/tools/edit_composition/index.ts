@@ -6,7 +6,8 @@ import {
   findComposition,
 } from '../../../agent/composition'
 import { readSource } from '../../../agent/source'
-import { prepareWrite } from '../../../agent/write'
+import { measureAt, prepareWrite } from '../../../agent/write'
+import { placeOf } from '../../../editor/measure'
 
 function countOccurrences(haystack: string, needle: string): number {
   let count = 0
@@ -83,14 +84,23 @@ export default defineBlokkliAgentTool({
       target,
       params.uuid,
       source,
-      params.texts,
+      params.texts ?? {},
+      measureAt(
+        ctx.app,
+        placeOf(ctx.app, params.uuid),
+        target.bundle,
+        params.uuid,
+      ),
     )
     if ('error' in write) return write
 
     return {
       type: 'options' as const,
       label: ctx.app.$t('aiAgentEditCompositionDone', 'Edited composition'),
-      result: { warnings: write.warnings },
+      result: {
+        warnings: write.warnings,
+        ...(write.note ? { note: write.note } : {}),
+      },
       affectedUuids: [params.uuid],
       apply: (adapter) =>
         adapter.updateComposition({

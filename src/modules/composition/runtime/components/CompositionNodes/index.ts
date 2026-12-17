@@ -17,6 +17,7 @@ import type {
 import type { FieldListItem } from '#blokkli/types'
 import { components, tokens } from '#blokkli-build/composition-definitions'
 import { componentRenderers } from '#blokkli-build/composition-components'
+import { compositionChildren } from '#blokkli-build/composition-children'
 import type {
   CompositionComponentDefinition,
   CompositionComponentItem,
@@ -113,6 +114,16 @@ export default defineComponent({
       type: Object as PropType<CompositionFrameWidth | undefined>,
       default: undefined,
     },
+    /**
+     * In the editor's measuring: each placed paragraph renders as a stand-in,
+     * its component's root (its root tag, else a `div`) with the class, the id
+     * and the key, and only its label (a link's), by key. Its paragraphs may
+     * not exist yet.
+     */
+    standIns: {
+      type: Object as PropType<Record<string, string> | null>,
+      default: null,
+    },
   },
   setup(props) {
     const isEditing = inject(INJECT_IS_EDITING, false)
@@ -164,9 +175,19 @@ export default defineComponent({
      * A placed paragraph, found by its key: no box around it. Its class, its
      * id and its key pass through `BlokkliItem` to the root of the paragraph's
      * component, the element the markup placed. Without its paragraph,
-     * nothing.
+     * nothing; in the editor's measuring, its stand-in.
      */
     function renderChild(node: CompositionChildNode): VNodeChild {
+      if (props.standIns) {
+        const label = Object.hasOwn(props.standIns, node.key)
+          ? props.standIns[node.key]
+          : undefined
+        return h(
+          compositionChildren[node.bundle]?.rootTag ?? 'div',
+          { id: node.id, class: node.class, 'data-bkc-child': node.key },
+          label || undefined,
+        )
+      }
       const index = props.children.findIndex(
         (child) => child.options?.[CHILD_KEY_OPTION] === node.key,
       )

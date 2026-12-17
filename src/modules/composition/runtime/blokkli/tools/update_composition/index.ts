@@ -8,7 +8,8 @@ import {
   canWriteCompositions,
   findComposition,
 } from '../../../agent/composition'
-import { prepareWrite } from '../../../agent/write'
+import { measureAt, prepareWrite } from '../../../agent/write'
+import { placeOf } from '../../../editor/measure'
 import { resolveOwnOptions } from '../../../agent/options'
 
 export default defineBlokkliAgentTool({
@@ -54,14 +55,24 @@ export default defineBlokkliAgentTool({
       target,
       params.uuid,
       params.source,
-      params.texts,
+      params.texts ?? {},
+      measureAt(
+        ctx.app,
+        placeOf(ctx.app, params.uuid),
+        target.bundle,
+        params.uuid,
+        own.options,
+      ),
     )
     if ('error' in write) return write
 
     return {
       type: 'options' as const,
       label: ctx.app.$t('aiAgentUpdateCompositionDone', 'Updated composition'),
-      result: { warnings: write.warnings },
+      result: {
+        warnings: write.warnings,
+        ...(write.note ? { note: write.note } : {}),
+      },
       affectedUuids: [params.uuid],
       apply: (adapter) =>
         adapter.updateComposition({

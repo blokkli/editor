@@ -25,6 +25,7 @@ import { compositionBundles } from '#blokkli-build/composition-children'
 import { compositionTextsResolver } from '../../texts'
 import { canWriteCompositions } from '../../../agent/composition'
 import { frameProblems } from '../../../shared/frame'
+import { closeMeasurePage } from '../../measure/page'
 
 defineBlokkliFeature({
   id: 'composition',
@@ -41,6 +42,9 @@ const { $t, types } = app
 const resolver = compositionTextsResolver(app)
 types.addBlockTextsResolver(resolver)
 onBeforeUnmount(() => types.removeBlockTextsResolver(resolver))
+
+// The page the writes measure on, opened by the first: gone with the editor.
+onBeforeUnmount(closeMeasurePage)
 
 /** What keeps compositions from being shown as they should, escaped. */
 const problem = ref<string | null>(null)
