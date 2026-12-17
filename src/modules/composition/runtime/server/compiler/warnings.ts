@@ -147,9 +147,12 @@ function lengthWarning(
     return `${raw}: above every ${what}; calc(var(${largest.property}) * ${signed < 0 ? -factor : factor}) ${follows}.`
   }
 
-  let nearest = tokens[0]!
+  // The raw value isn't 0: a step of 0 says something else.
+  const steps = tokens.filter((t) => t.max > 0)
+  if (!steps.length) return null
+  let nearest = steps[0]!
   let distance = Infinity
-  for (const token of tokens) {
+  for (const token of steps) {
     const d =
       px < token.min ? token.min - px : px > token.max ? px - token.max : 0
     if (d < distance) {

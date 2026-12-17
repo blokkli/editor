@@ -1140,6 +1140,30 @@ describe('warnings', () => {
     )
   })
 
+  it('never names a step of 0 for a length that has one', () => {
+    const result = compileComposition(
+      '<div class="a" />\n<style>\n.a { gap: 0.25rem }\n</style>',
+      {
+        ...context,
+        tokens: {
+          space: {
+            label: 'Spacing',
+            kind: 'space',
+            property: '--space-{name}',
+            tokens: {
+              none: { value: 'none', cssValue: '0' },
+              xs: { value: 'xs', cssValue: '0.5rem' },
+            },
+          },
+        },
+      },
+    )
+    // 4px is as far from 0 as from 8px.
+    expect(result.warnings.map((w) => w.message)).toEqual([
+      'CSS: gap: 0.25rem: the nearest step is var(--space-xs) (8px).',
+    ])
+  })
+
   it("doesn't compare a size relative to the parent's", () => {
     expect(warningsOf('font-size: 1.25em; gap: 0.5em')).toBe('')
   })
