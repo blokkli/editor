@@ -231,6 +231,29 @@ describe('agent: compositions', async () => {
     expect([await childUuid('hero'), await childUuid('cta')]).toEqual(before)
   })
 
+  test("gives the model the shape of the placed paragraphs' values", async () => {
+    // A record's value schema is all the model knows of its values.
+    const definition = await page.evaluate(() =>
+      window.__BLOKKLI__!.test!.getAgentToolDefinition('create_composition'),
+    )
+    const paragraphs = (
+      definition.input_schema as {
+        properties: Record<string, { additionalProperties?: unknown }>
+      }
+    ).properties.paragraphs!
+    expect(paragraphs.additionalProperties).toMatchObject({
+      properties: {
+        contentFields: {
+          additionalProperties: {
+            anyOf: expect.arrayContaining([
+              expect.objectContaining({ required: ['entityType', 'entityId'] }),
+            ]),
+          },
+        },
+      },
+    })
+  })
+
   test("refuses a placed paragraph's value in the source, pointing to paragraphs", async () => {
     const result = await runAgentTool(page, 'create_composition', {
       parent,

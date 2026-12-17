@@ -428,17 +428,16 @@ describe('writeGuide', () => {
     expect(guide).toContain('The site part.')
     expect(guide).toContain('`<ParagraphImage key />`')
     expect(guide).toContain(
-      '`field_media`: a media item from **search_media**, `{ "entityType": "media", "entityId": "405" }`.',
+      '`field_media`: a media item from **search_media**.',
     )
     // The editor measures each image's box: the agent gives it a shape.
     expect(guide).toContain('the editor measures its box')
     expect(guide).toContain('`<ParagraphLink key />`')
     expect(guide).toContain('`field_link`: a link URI')
     expect(guide).toContain('`field_title`: its label')
-    // Where the values go, with an example.
-    expect(guide).toContain(
-      'paragraphs: { "hero": { "contentFields": { "field_media":',
-    )
+    // Where the values go; their shape is the tools' schema.
+    expect(guide).toContain('in **paragraphs**, by its key')
+    expect(guide).not.toContain('"entityType"')
     expect(guide).toContain('A card that is one link')
     // A link's label is its own field, even where compositions have texts.
     expect(guide).toContain('in plain words, not a `{{ texts.… }}`')

@@ -80,6 +80,15 @@ export interface BlokkliTestApi {
   ) => Promise<AgentToolMap[T]['result']>
 
   /**
+   * A tool's description and parameters (JSON Schema) as the server sends them
+   * to the model.
+   */
+  getAgentToolDefinition: (name: AgentToolName) => {
+    description: string
+    input_schema: Record<string, unknown>
+  }
+
+  /**
    * Invoke a component tool (one that renders its own approval UI, e.g.
    * `update_text_fields`): validates and prepares params via the tool's
    * `execute`, mounts the tool's component, and resolves with the raw

@@ -11,14 +11,17 @@ days in columns that become tabs on phones (`brief-programme.md`), three cards
 that are links as a whole (`brief-mitmachen.md`), and a timeline whose moments
 appear one after another (`brief-chronik.md`).
 
-1. **The guide as the agent gets it:** in the sandbox's editor (the dev server),
-   open the sidebar "Test cases", then in the browser's console:
-   `(await window.__BLOKKLI__.test.runAgentTool('get_composition_guide', {})).guide`.
-   Save it to a file.
-2. **One agent per brief,** in parallel, Sonnet, with only the guide and the
-   brief: no tools, no repository. It writes the source, its texts (a JSON
+1. **What the agent reads:** in the sandbox's editor (the dev server), open the
+   sidebar "Test cases", then in the browser's console save to two files the
+   guide,
+   `(await window.__BLOKKLI__.test.runAgentTool('get_composition_guide', {})).guide`,
+   and the tool as the model gets it,
+   `window.__BLOKKLI__.test.getAgentToolDefinition('create_composition')`.
+2. **One agent per brief,** in parallel, Sonnet, with only these two files and
+   the brief: no tools, no repository. It writes the source, its texts (a JSON
    object, by key) and the placed paragraphs' values (`paragraphs`).
-3. **Compile** the four sources against the sandbox:
+3. **Compile** the four sources against the sandbox, in the container (the
+   secret is there), from files below the repository:
    `bun run blokkli composition compile --url https://blokkli.ddev.site --strict <files>`.
    Errors and warnings show what the guide left unclear.
 4. **Read the sources** against their briefs: tokens rather than raw values, the

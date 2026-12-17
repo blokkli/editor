@@ -314,26 +314,6 @@ ${describeTexts(textsField, hasSiteClasses)}
   \`<a>\` inside an \`<a>\`. The tool refuses what the parser would move.`
 }
 
-/** A reference's value, as the tools take it. */
-function referenceExample(type: string): string {
-  return `{ "entityType": "${type}", "entityId": "${type === 'media' ? '405' : '12'}" }`
-}
-
-/** The values of one paragraph of this type, as `paragraphs` takes them. */
-function exampleValues(child: ChildType): string {
-  const media = child.fields.some(
-    (f) => f.kind === 'reference' && f.targetType === 'media',
-  )
-  const values = [
-    ...child.fields.map(
-      (f) =>
-        `"${f.name}": ${f.kind === 'link' ? '"entity:node/12"' : referenceExample(f.targetType ?? 'node')}`,
-    ),
-    ...(child.textField ? [`"${child.textField.name}": "Read more"`] : []),
-  ]
-  return `{ "${media ? 'hero' : 'cta'}": { "contentFields": { ${values.join(', ')} } } }`
-}
-
 function describeParagraphs(
   types: Record<string, ChildType>,
   hasSiteClasses: boolean,
@@ -346,7 +326,7 @@ function describeParagraphs(
     '',
     "A tag places one, self-closing. `key` is the paragraph's identity, unique within the composition, never rendered: keep it when you edit, or the paragraph is replaced. The class you give the tag (and an `id`, if something jumps to it) goes on the paragraph's root element. The tag takes nothing else.",
     '',
-    `Its values go beside the source, in **paragraphs**, by its key, as add_paragraphs takes them: ${code(`paragraphs: ${exampleValues(entries[0]!)}`)}. A new paragraph needs each of its fields below; when you edit, a field you leave out keeps its value.`,
+    'Its values go beside the source, in **paragraphs**, by its key, as add_paragraphs takes them. A new paragraph needs each of its fields below; when you edit, a field you leave out keeps its value.',
     '',
   ]
   for (const child of entries) {
@@ -363,9 +343,7 @@ function describeParagraphs(
     )
     for (const field of fields) {
       if (field === media) {
-        lines.push(
-          `  - \`${field.name}\`: a media item from **search_media**, ${code(referenceExample('media'))}.`,
-        )
+        lines.push(`  - \`${field.name}\`: a media item from **search_media**.`)
         lines.push(MEDIA_TEXT)
       } else if (field.kind === 'link') {
         lines.push(
@@ -377,9 +355,8 @@ function describeParagraphs(
           ),
         )
       } else {
-        const type = field.targetType ?? 'node'
         lines.push(
-          `  - \`${field.name}\`: a ${type} entity (${field.label}), ${code(referenceExample(type))}.`,
+          `  - \`${field.name}\`: a ${field.targetType ?? 'referenced'} entity (${field.label}).`,
         )
       }
     }
