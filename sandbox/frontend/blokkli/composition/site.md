@@ -5,6 +5,9 @@
 The texts beside it:
 `{ "eyebrow": "Summer 2026", "title": "Swim in the Aare this summer", "lead": "Four new bathing spots, supervised every weekend." }`
 
+The paragraphs' values beside it:
+`{ "spots": { "contentFields": { "field_link": "entity:node/12", "field_title": "Find a bathing spot" } }, "hero-image": { "contentFields": { "field_media": { "entityType": "media", "entityId": "42" } } } }`
+
 ```vue
 <template>
   <div class="hero on-dark">
@@ -12,11 +15,9 @@ The texts beside it:
       <p class="eyebrow">{{ texts.eyebrow }}</p>
       <h2 class="title">{{ texts.title }}</h2>
       <p class="lead">{{ texts.lead }}</p>
-      <ParagraphLink key="spots" class="button is-on-dark" link="entity:node/12"
-        >Find a bathing spot</ParagraphLink
-      >
+      <ParagraphLink key="spots" class="button is-on-dark" />
     </div>
-    <ParagraphImage key="hero-image" class="media" media="42" />
+    <ParagraphImage key="hero-image" class="media" />
   </div>
 </template>
 

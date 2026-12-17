@@ -6,7 +6,8 @@ import {
   findComposition,
   readStored,
 } from '../../../agent/composition'
-import { readSource } from '../../../agent/source'
+import { readParagraphValues, readSource } from '../../../agent/source'
+import { contentFieldValueSchema } from '#blokkli/agent/app/tools/schemas'
 import { readOwnOption } from '../../../agent/options'
 import { tokens } from '#blokkli-build/composition-definitions'
 import { readTexts } from '../../../agent/texts'
@@ -28,7 +29,7 @@ const NOTICES = {
 export default defineBlokkliAgentTool({
   name: 'get_composition',
   description:
-    "Get the source of a composition paragraph: its markup and <style> block, with the current values of the paragraphs it places in their tags (an image's media, a link's link and label), and its texts in the page language. Call this before edit_composition or update_composition.",
+    "Get the source of a composition paragraph: its markup and <style> block, its texts in the page language, and the current values of the paragraphs it places (an image's media, a link's link and label). Call this before edit_composition or update_composition.",
   category: 'query',
   volatile: true,
   lazy: true,
@@ -46,6 +47,16 @@ export default defineBlokkliAgentTool({
   }),
   resultSchema: z.object({
     source: z.string(),
+    paragraphs: z
+      .record(
+        z.string(),
+        z.object({
+          contentFields: z.record(z.string(), contentFieldValueSchema),
+        }),
+      )
+      .describe(
+        'The current values of the paragraphs the source places, by key, as create_composition, update_composition and edit_composition take them in paragraphs',
+      ),
     texts: z
       .record(z.string(), z.string())
       .describe(
@@ -91,6 +102,12 @@ export default defineBlokkliAgentTool({
       label: ctx.app.$t('aiAgentGetCompositionDone', 'Read the composition'),
       result: {
         source: read.source,
+        paragraphs: readParagraphValues(
+          ctx.app,
+          params.uuid,
+          target,
+          read.tree,
+        ),
         texts: readTexts(ctx.app, params.uuid, target.textsField),
         ...(frameOption && frameValue
           ? { frame: { [frameOption]: frameValue } }

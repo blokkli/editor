@@ -11,6 +11,7 @@ import {
 import { measureAt, prepareWrite } from '../../../agent/write'
 import { placeOf } from '../../../editor/measure'
 import { resolveOwnOptions } from '../../../agent/options'
+import { paragraphsSchema } from '../../../agent/schemas'
 
 export default defineBlokkliAgentTool({
   name: 'update_composition',
@@ -35,6 +36,7 @@ export default defineBlokkliAgentTool({
       .describe(
         'Texts to write, by key, in the page language: every new key the source refers to, those to change, and those that change between plain and markup. HTML for a markup text (v-html). The others keep their text',
       ),
+    paragraphs: paragraphsSchema,
     options: z
       .record(z.string(), optionValueSchema)
       .optional()
@@ -56,6 +58,7 @@ export default defineBlokkliAgentTool({
       params.uuid,
       params.source,
       params.texts ?? {},
+      params.paragraphs ?? {},
       measureAt(
         ctx.app,
         placeOf(ctx.app, params.uuid),

@@ -10,6 +10,7 @@ import {
   selectBlock,
 } from '../../../support/blocks'
 import { runAgentTool } from '../../../support/agent'
+import { placedImages, placedLink } from '../../../support/composition'
 import { nextMutation } from '../../../support/mutations'
 import {
   answerDropLanguages,
@@ -90,13 +91,17 @@ describe('agent: compositions', async () => {
       parent,
       position: 'end',
       source: `<section class="intro">
-  <ParagraphImage key="hero" class="photo" media="${mediaId}" />
-  <p class="lead">Swim in the lake: <ParagraphLink key="cta" class="cta" link="internal:/en">Find a spot</ParagraphLink></p>
+  <ParagraphImage key="hero" class="photo" />
+  <p class="lead">Swim in the lake: <ParagraphLink key="cta" class="cta" /></p>
 </section>
 <style>
 .intro { display: grid; gap: var(--space-md); }
 .cta { font-weight: 700; }
 </style>`,
+      paragraphs: {
+        ...placedImages(mediaId, 'hero'),
+        ...placedLink('cta', 'internal:/en', 'Find a spot'),
+      },
     })
     expect(result).toMatchObject({ success: true })
 
@@ -180,7 +185,7 @@ describe('agent: compositions', async () => {
     expect(shown).toBe(true)
   })
 
-  test('reads the source with the values, and edits it keeping the paragraphs', async () => {
+  test("reads the paragraphs' values beside the source, and edits either keeping the paragraphs", async () => {
     const composition = page.locator('[data-bkc]').first()
     const uuid = await composition.evaluate(
       (el) => el.closest('[data-bk-uuid]')!.getAttribute('data-bk-uuid')!,
@@ -191,12 +196,13 @@ describe('agent: compositions', async () => {
         .getAttribute('data-bk-uuid')
     const before = [await childUuid('hero'), await childUuid('cta')]
 
-    // The values come with the edit state: the stored source has none.
+    // The values come with the edit state, beside the source.
     const read = await runAgentTool(page, 'get_composition', { uuid })
-    expect(read.source).toContain(`media="${mediaId}"`)
-    expect(read.source).toContain(
-      'link="internal:/en">Find a spot</ParagraphLink>',
-    )
+    expect(read.source).toContain('<ParagraphLink key="cta" class="cta" />')
+    expect(read.paragraphs).toEqual({
+      ...placedImages(mediaId, 'hero'),
+      ...placedLink('cta', 'internal:/en', 'Find a spot'),
+    })
 
     const result = await runAgentTool(page, 'edit_composition', {
       uuid,
@@ -210,6 +216,30 @@ describe('agent: compositions', async () => {
       )
       .toContain('big')
     expect([await childUuid('hero'), await childUuid('cta')]).toEqual(before)
+
+    // Only a value: no snippet of the source to replace.
+    const updated = nextMutation(page, 'pbUpdateComposition')
+    const relabelled = await runAgentTool(page, 'edit_composition', {
+      uuid,
+      paragraphs: placedLink('cta', 'internal:/en', 'Find a bathing spot'),
+    })
+    expect(relabelled).toMatchObject({ success: true })
+    expect((await updated).children).toContain('Find a bathing spot')
+    await expect
+      .poll(() => composition.locator('[data-bkc-child="cta"]').textContent())
+      .toContain('Find a bathing spot')
+    expect([await childUuid('hero'), await childUuid('cta')]).toEqual(before)
+  })
+
+  test("refuses a placed paragraph's value in the source, pointing to paragraphs", async () => {
+    const result = await runAgentTool(page, 'create_composition', {
+      parent,
+      position: 'end',
+      source: `<ParagraphImage key="hero" media="${mediaId}" />`,
+    })
+    expect((result as unknown as { error: string }).error).toContain(
+      'its values go in paragraphs, by its key',
+    )
   })
 
   test("lists the page's options in get_page_structure, the header's too", async () => {
@@ -234,14 +264,26 @@ describe('agent: compositions', async () => {
 
   test('writes the model tests\' "Mitmachen" and Chronik as they are', async () => {
     const before = await page.locator('[data-bkc]').count()
-    const mitmachen = fixture('mitmachen')
-      .replace(/media="32\d"/g, `media="${mediaId}"`)
-      .replace(/link="entity:node\/5\d"/g, 'link="internal:/en"')
-    for (const source of [mitmachen, fixture('chronik')]) {
+    // Seeded media and pages have no fixed ids.
+    const mitmachen = {
+      ...placedImages(mediaId, 'card-1-image', 'card-2-image', 'card-3-image'),
+      ...placedLink('card-1-link', 'internal:/en', 'Helfen am Festwochenende'),
+      ...placedLink(
+        'card-2-link',
+        'internal:/en',
+        'Einen Stand am Jubiläumsmarkt',
+      ),
+      ...placedLink('card-3-link', 'internal:/en', 'Fotos für die Dorfchronik'),
+    }
+    for (const [source, paragraphs] of [
+      [fixture('mitmachen'), mitmachen],
+      [fixture('chronik'), {}],
+    ] as const) {
       const result = await runAgentTool(page, 'create_composition', {
         parent,
         position: 'end',
         source,
+        paragraphs,
       })
       expect(result).toMatchObject({ success: true })
     }
@@ -255,17 +297,23 @@ describe('agent: compositions', async () => {
   })
 
   test('writes the hero and the programme, whose mechanics work while editing', async () => {
-    const hero = fixture('hero').replace(/media="31\d"/g, `media="${mediaId}"`)
     // Seeded media have no fixed ids.
-    const programme = fixture('programme').replace(
-      'link="entity:media/405"',
-      'link="internal:/en"',
-    )
-    for (const source of [hero, programme]) {
+    for (const [source, paragraphs] of [
+      [fixture('hero'), placedImages(mediaId, 'photo-village', 'photo-square')],
+      [
+        fixture('programme'),
+        placedLink(
+          'programme-pdf',
+          'internal:/en',
+          'Programm als PDF · 1.2 MB',
+        ),
+      ],
+    ] as const) {
       const result = await runAgentTool(page, 'create_composition', {
         parent,
         position: 'end',
         source,
+        paragraphs,
       })
       expect(result).toMatchObject({ success: true })
     }
@@ -390,7 +438,7 @@ describe('agent: compositions', async () => {
       position: 'start',
       source: `<section class="overlays">
   <Dialog class="lightbox" label="Bild zeigen">
-    <ParagraphImage key="big" media="${mediaId}" />
+    <ParagraphImage key="big" />
     <p>Der See im Sommer.</p>
   </Dialog>
   <p class="note">Das <Popover class="tip" label="Sechseläuten">Frühlingsfest im April.</Popover> beginnt.</p>
@@ -399,6 +447,7 @@ describe('agent: compositions', async () => {
 .lightbox [data-part='dialog'] { display: grid; gap: 1rem; }
 .tip [data-part='popover'] { display: block; }
 </style>`,
+      paragraphs: placedImages(mediaId, 'big'),
     })
     expect(result).toMatchObject({ success: true })
 
@@ -836,8 +885,8 @@ describe('agent: compositions', async () => {
   </Slides>
   <Dialog class="box" label="Öffnen"><p>Inhalt</p></Dialog>
   <Compare class="seefeld" label="Seefeld damals und heute" value="30">
-    <template #before><ParagraphImage key="then" media="${mediaId}" /></template>
-    <template #after><ParagraphImage key="now" media="${mediaId}" /></template>
+    <template #before><ParagraphImage key="then" /></template>
+    <template #after><ParagraphImage key="now" /></template>
     <p class="tag">Damals</p>
   </Compare>
 </section>
@@ -845,6 +894,7 @@ describe('agent: compositions', async () => {
 .seefeld { aspect-ratio: 3 / 2; max-width: 40rem; overflow: hidden; }
 .seefeld img { display: block; width: 100%; object-fit: cover; }
 </style>`,
+      paragraphs: placedImages(mediaId, 'then', 'now'),
     })
     expect(result).toMatchObject({ success: true })
 
@@ -1097,8 +1147,7 @@ describe('agent: compositions', async () => {
   })
 
   test('shows a hidden placed paragraph selected elsewhere: its tab, slide, dialog, step, covered side or value', async () => {
-    const image = (key: string) =>
-      `<ParagraphImage key="${key}" media="${mediaId}" />`
+    const image = (key: string) => `<ParagraphImage key="${key}" />`
     const result = await runAgentTool(page, 'create_composition', {
       parent,
       position: 'start',
@@ -1130,6 +1179,18 @@ describe('agent: compositions', async () => {
 <style>
 .era { opacity: calc(1 - min(1, max(var(--value) - var(--v), var(--v) - var(--value)) * 4)); }
 </style>`,
+      paragraphs: placedImages(
+        mediaId,
+        'in-tab',
+        'in-slide',
+        'in-dialog',
+        'visual-0',
+        'visual-1',
+        'then',
+        'now',
+        'era-1850',
+        'era-1950',
+      ),
     })
     expect(result).toMatchObject({ success: true })
 
@@ -1250,8 +1311,7 @@ describe('agent: compositions', async () => {
   })
 
   test('picks the block that is seen: either side of Compare, for a click and a drop, not the one under an open dialog', async () => {
-    const image = (key: string) =>
-      `<ParagraphImage key="${key}" media="${mediaId}" />`
+    const image = (key: string) => `<ParagraphImage key="${key}" />`
     const result = await runAgentTool(page, 'create_composition', {
       parent,
       position: 'start',
@@ -1261,12 +1321,13 @@ describe('agent: compositions', async () => {
     <template #after>${image('now')}</template>
   </Compare>
   <Dialog class="box" label="Öffnen"><p class="note">Nur Text</p></Dialog>
-  <ParagraphImage key="under" media="${mediaId}" class="under" />
+  <ParagraphImage key="under" class="under" />
 </section>
 <style>
 .under { display: block; height: 600px; }
 .shore { width: 300px; }
 </style>`,
+      paragraphs: placedImages(mediaId, 'then', 'now', 'under'),
     })
     expect(result).toMatchObject({ success: true })
 
@@ -1383,11 +1444,12 @@ describe('agent: compositions', async () => {
       parent,
       position: 'end',
       source: `<div class="actions">
-  <ParagraphLink key="site-button" class="button" link="internal:/en">Find a spot</ParagraphLink>
+  <ParagraphLink key="site-button" class="button" />
 </div>
 <style>
 .actions .button { margin-top: var(--space-sm); }
 </style>`,
+      paragraphs: placedLink('site-button', 'internal:/en', 'Find a spot'),
     })
     expect(result).toMatchObject({ success: true })
 

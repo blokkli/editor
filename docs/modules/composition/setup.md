@@ -301,9 +301,9 @@ fragment paragraphBlokkliComposition on ParagraphBlokkliComposition {
 ## 7. Blocks a composition places
 
 A composition places real paragraphs: an image with its media, a link with its
-target. The agent writes them as tags: `<ParagraphImage key="hero" media="42">`,
-where the attribute is the field's name without `field_` (`field_image` →
-`image`). The tag is `Paragraph` and the type's name in PascalCase
+target. The agent places each as a tag, `<ParagraphImage key="hero" />`, and
+sets its fields beside the source, by key and field name, the way it adds any
+paragraph. The tag is `Paragraph` and the type's name in PascalCase
 (`call_to_action` → `<ParagraphCallToAction>`). A type is placeable when it's
 set up in three places:
 
@@ -338,10 +338,10 @@ defineBlokkli({
   that an image fills it (below). A root that is a component (`<NuxtLink>`, your
   site's link component) renders an element the template doesn't show: name it
   with `rootTag: 'a'` in `defineBlokkli()`. Without it, the build warns.
-- **Its text** is the one field it marks with `v-blokkli-editable`: what the
-  agent writes between the tags (a link's label). Editors edit it in place, and
-  translators translate it. A component that edits more than one field takes no
-  text, and the build warns.
+- **The fields the agent sets:** the reference and link fields, and the one text
+  field the component marks with `v-blokkli-editable` (a link's label). Editors
+  edit that text in place, and translators translate it. A component that edits
+  more than one field gets no text from the agent, and the build warns.
 - **Where it's placed:** `useCompositionChild()` from
   `#blokkli/composition/child` returns its `key` and, for an image, its
   `placement`: how wide it's shown, from its box as the editor measured it when

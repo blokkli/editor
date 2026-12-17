@@ -14,7 +14,7 @@ import {
 } from '#blokkli/editor/helpers/options'
 import { nodesInOrder } from '../../shared/format'
 import type {
-  CompositionChildValues,
+  CompositionPlacedParagraph,
   CompositionCompileResponse,
   CompositionNode,
   CompositionTextRole,
@@ -31,6 +31,7 @@ import {
   getCurrentChildren,
 } from '../../agent/composition'
 import { readTexts } from '../../agent/texts'
+import type { PlacedParagraphValues } from '../../agent/children'
 import { fitRanges } from './fit'
 import { planSamples } from './plan'
 import { openMeasurePage } from './page'
@@ -144,20 +145,22 @@ export function imageKeysOf(
 
 /**
  * The label of each placed paragraph with a text field (a link's): from the
- * source's values, else from its paragraph.
+ * values the write gives, else from its paragraph.
  */
 export function labelsOf(
   app: BlokkliApp,
-  values: CompositionChildValues[],
+  placed: CompositionPlacedParagraph[],
+  paragraphs: PlacedParagraphValues,
   current: FieldListItem[],
 ): Record<string, string> {
   const rows = app.fieldValue.getTextFieldValues()
   const labels: Record<string, string> = {}
-  for (const child of values) {
+  for (const child of placed) {
     const field = getChildTextField(child.bundle)
     if (!field) continue
-    if (child.text !== undefined) {
-      labels[child.key] = child.text
+    const given = paragraphs[child.key]?.contentFields[field]
+    if (typeof given === 'string') {
+      labels[child.key] = given
       continue
     }
     const item = current.find(
@@ -358,6 +361,7 @@ export async function measureCompiledAgain(
     labels: labelsOf(
       app,
       response.children,
+      {},
       getCurrentChildren(app, uuid, target.fieldName),
     ),
     place,

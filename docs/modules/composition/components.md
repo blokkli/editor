@@ -120,7 +120,7 @@ the root: `<template #front>` and `<template #back>` (each `data-part="panel"`,
 
 ```vue
 <Flip class="card" label="Turn over">
-  <template #front><ParagraphImage key="then" media="22" /></template>
+  <template #front><ParagraphImage key="then" /></template>
   <template #back><p>The harbour around 1900.</p></template>
 </Flip>
 ```

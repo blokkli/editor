@@ -169,17 +169,10 @@ export type StoredComposition = {
   measured?: unknown
 }
 
-/**
- * A placed paragraph's values, which the tools set on it: they're not in the
- * stored source.
- */
-export type CompositionChildValues = {
+/** A paragraph the source places: its key and its type. */
+export type CompositionPlacedParagraph = {
   key: string
   bundle: string
-  /** Its field values, by attribute name (`media`, `link`). */
-  fields: Record<string, string>
-  /** The text between its tags, for a type with a text field (a link's label). */
-  text?: string
 }
 
 /** An error or a warning, where it is in the source. */
@@ -244,7 +237,7 @@ export type CompositionCompileResponse =
        * paragraphs' field values.
        */
       source: string
-      children: CompositionChildValues[]
+      children: CompositionPlacedParagraph[]
       /** The texts the source refers to, by key: its keys of the field of texts. */
       texts: Record<string, CompositionTextRole>
       /**

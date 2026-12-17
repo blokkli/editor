@@ -13,17 +13,11 @@
         <ParagraphImage
           key="card-1-image"
           class="card-image"
-          media="321"
         />
         <div class="card-body">
           <p class="eyebrow">Freiwillige</p>
           <h3 class="card-title">
-            <ParagraphLink
-              key="card-1-link"
-              class="card-link"
-              link="entity:node/52"
-              >Helfen am Festwochenende</ParagraphLink
-            >
+            <ParagraphLink key="card-1-link" class="card-link" />
           </h3>
           <p class="card-text">
             Aufbau, Festwirtschaft, Umzug: Schon ein Einsatz von drei Stunden
@@ -36,17 +30,11 @@
         <ParagraphImage
           key="card-2-image"
           class="card-image"
-          media="322"
         />
         <div class="card-body">
           <p class="eyebrow">Vereine und Gewerbe</p>
           <h3 class="card-title">
-            <ParagraphLink
-              key="card-2-link"
-              class="card-link"
-              link="entity:node/53"
-              >Einen Stand am Jubiläumsmarkt</ParagraphLink
-            >
+            <ParagraphLink key="card-2-link" class="card-link" />
           </h3>
           <p class="card-text">
             Anmeldung für Marktstände bis Ende Februar 2027.
@@ -58,17 +46,11 @@
         <ParagraphImage
           key="card-3-image"
           class="card-image"
-          media="323"
         />
         <div class="card-body">
           <p class="eyebrow">Aufruf</p>
           <h3 class="card-title">
-            <ParagraphLink
-              key="card-3-link"
-              class="card-link"
-              link="entity:node/54"
-              >Fotos für die Dorfchronik</ParagraphLink
-            >
+            <ParagraphLink key="card-3-link" class="card-link" />
           </h3>
           <p class="card-text">
             Haben Sie alte Aufnahmen aus Blockingen? Wir digitalisieren sie für

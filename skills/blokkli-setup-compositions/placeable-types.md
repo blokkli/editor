@@ -1,19 +1,19 @@
 # Making a paragraph type placeable
 
 A composition places real paragraphs of the project's types: an image, a link, a
-video. The agent writes one as a tag (`<ParagraphImage key="hero" media="42">`);
-Drupal stores it in `field_blokkli_composition_parts`; editors edit it in place
-like any paragraph.
+video. The agent places one as a tag (`<ParagraphImage key="hero" />`) and sets
+its fields beside the source, by key and field name, as add_paragraphs takes
+them; Drupal stores it in `field_blokkli_composition_parts`; editors edit it in
+place like any paragraph.
 
 ## Which types fit
 
-The agent sets a placed paragraph's **reference and link fields** as attributes
-and **one text field**, the one its component edits, as what's between the tags.
-The attribute is the field's name without `field_`, with `-` for `_`
-(`field_media` → `media`, `field_link_items` → `link-items`). A reference takes
-the entity's ID (`media="42"`), a link a link URI (`entity:node/12`,
-`https://…`). Types whose content is that fit: an image, a link, a video, a
-teaser of a page. The agent never fills a type's other fields.
+The agent sets a placed paragraph's **reference and link fields** and **one text
+field**, the one its component edits: a reference as
+`{ "entityType": "media", "entityId": "42" }`, a link as a link URI
+(`entity:node/12`, `https://…`), the text as plain words. Types whose content is
+that fit: an image, a link, a video, a teaser of a page. The agent never fills a
+type's other fields.
 
 ## Three places, in step
 
@@ -58,9 +58,9 @@ defineBlokkli({
   can't keep the paragraph out of triggers, and the guide doesn't name the root.
 - **The tag** is `Paragraph` plus the type in PascalCase: `call_to_action` →
   `<ParagraphCallToAction>`.
-- **Its text** is the one field it marks with `v-blokkli-editable`: what the
-  agent writes between the tags. Without one, the tag is self-closing; with more
-  than one, the build warns and it takes no text.
+- **Its text** is the one field it marks with `v-blokkli-editable`, which the
+  agent sets beside the source. With more than one, the build warns and the
+  agent sets none of them.
 - **A root `<a>` or `<button>`** keeps the type out of triggers (a tab's, a
   dialog's), which render inside a `<button>`: intended, since a link inside a
   button is invalid HTML.

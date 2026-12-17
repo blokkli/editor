@@ -8,8 +8,6 @@ import type { CompositionMessage } from '../../shared/format'
 /** A paragraph type a composition can place, by its tag (`ParagraphImage`). */
 export type CompilerParagraph = {
   bundle: string
-  /** The field of its text, if it holds one: what's between its tags. */
-  textField?: string
   /** The root element of its component, if it's fixed (`div`, `a`). */
   rootTag?: string
 }

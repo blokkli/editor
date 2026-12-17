@@ -48,7 +48,7 @@ const components = {
 const compilerContext: CompilerContext = {
   paragraphs: {
     ParagraphImage: { bundle: 'image', rootTag: 'div' },
-    ParagraphLink: { bundle: 'link', textField: 'field_title', rootTag: 'a' },
+    ParagraphLink: { bundle: 'link', rootTag: 'a' },
   },
   components,
   tokens: {},

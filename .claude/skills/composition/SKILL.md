@@ -27,7 +27,7 @@ are `docs/modules/composition/` and `docs/cli.md`; the consumer skill is
 
 | Term                 | What it is                                                                                                                                                                                                                                                                                                       |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| source               | What the agent writes: HTML elements, components (`<Tabs>`), placed paragraphs (`<ParagraphImage key media>`), `{{ texts.key }}`, a `<script setup>` of literals, a `<style>`.                                                                                                                                   |
+| source               | What the agent writes: HTML elements, components (`<Tabs>`), placed paragraphs (`<ParagraphImage key />`, their fields beside it), `{{ texts.key }}`, a `<script setup>` of literals, a `<style>`.                                                                                                               |
 | output               | The option's value, `StoredComposition` (`runtime/shared/format.ts`): `{ compiled, signature, kid, measured? }`. `compiled` is the JSON of an `EncodedComposition` (version, scope, tree, CSS).                                                                                                                  |
 | signature, kid       | ECDSA P-256 over `compiled`; `kid` names the key (first 8 bytes of the SHA-256 of its SPKI). The signature proves where an output comes from, not that it's safe: the compiler signs what it compiled.                                                                                                           |
 | scope                | `scopeOf(source)` (`runtime/shared/scope.ts`). The wrapper gets `data-bkc="<scope>"`; every selector is prefixed with it, and class, keyframe, counter, anchor and timeline names renamed.                                                                                                                       |
@@ -210,9 +210,11 @@ into the docs and `skills/blokkli-setup-compositions/` too.
   paragraphs, at every width any frame gives it. Only in a field of the entity
   (`placeOf`). It never refuses a write: a failure is a note, a box that takes
   its width from its content or from the window a warning.
-- `runtime/agent/tags.ts` writes the placed paragraphs' current values into the
-  source the agent reads; `runtime/agent/children.ts` computes the children for
-  the one mutation.
+- A placed paragraph's tag holds only `key`, `class` and `id`; its fields go
+  beside the source in `paragraphs` (`runtime/agent/schemas.ts`), in
+  add_paragraphs' shape. `runtime/agent/children.ts` checks them and computes
+  the children for the one mutation; `get_composition` returns the current ones
+  (`runtime/agent/source.ts`).
 - `create_composition` and `update_composition` take the paragraph's own
   `options` (the frame, when `tokens.ts` has one per option value), checked
   against its type (`runtime/agent/options.ts`) and sent in the same mutation;

@@ -1,19 +1,15 @@
 import type { BlokkliApp } from '#blokkli/editor/types/app'
 import { readCompiled } from '../shared/convert'
+import { nodesInOrder, type CompositionNode } from '../shared/format'
 import { CHILD_KEY_OPTION } from '../shared/markup'
 import { scopeOf } from '../shared/scope'
+import type { PlacedParagraphValues } from './children'
 import {
-  bundleOf,
   getCurrentChildren,
   readChildValues,
   readStored,
   type CompositionTarget,
 } from './composition'
-import {
-  findParagraphTags,
-  writeParagraphValues,
-  type ParagraphTagValues,
-} from './tags'
 
 /**
  * Why a stored source can't be used: it doesn't belong to the output the page
@@ -24,16 +20,16 @@ export const UNPAIRED_SOURCE =
 
 /**
  * A composition's stored source, as the backend keeps it beside the signed
- * output: only if it belongs to that output (`scopeOf`), and without the
- * placed paragraphs' values. An empty composition has an empty one.
+ * output, with the output's tree: only if the source belongs to that output
+ * (`scopeOf`), or there's none. An empty composition has an empty one.
  */
-export async function readStoredSource(
+export async function readSource(
   app: BlokkliApp,
   uuid: string,
   target: CompositionTarget,
-): Promise<{ source: string; scope: string | null } | { error: string }> {
+): Promise<{ source: string; tree: CompositionNode[] } | { error: string }> {
   const stored = readStored(app, uuid, target.optionKey)
-  if (!stored) return { source: '', scope: null }
+  if (!stored) return { source: '', tree: [] }
   const compiled = readCompiled(stored.compiled)
   if (compiled === 'newer') {
     return {
@@ -56,32 +52,30 @@ export async function readStoredSource(
   if (source === null || scopeOf(source) !== compiled.scope) {
     return { error: UNPAIRED_SOURCE }
   }
-  return { source, scope: compiled.scope }
+  return { source, tree: compiled.tree }
 }
 
 /**
- * A composition's source as the agent reads it: the stored one, with each
- * placed paragraph's current values in its tag (its media, its link, its
- * label). They come with the edit state, so a media dropped on the canvas or
- * a label edited inline is there too.
+ * The current values of the paragraphs a composition's tree places, by key, as
+ * the composition tools take them. They come with the edit state, so a media
+ * dropped on the canvas or a label edited inline is there too.
  */
-export async function readSource(
+export function readParagraphValues(
   app: BlokkliApp,
   uuid: string,
   target: CompositionTarget,
-): Promise<{ source: string } | { error: string }> {
-  const read = await readStoredSource(app, uuid, target)
-  if ('error' in read) return read
-
+  tree: CompositionNode[],
+): PlacedParagraphValues {
   const children = getCurrentChildren(app, uuid, target.fieldName)
-  const values: Record<string, ParagraphTagValues> = {}
-  for (const tag of findParagraphTags(read.source)) {
-    const bundle = bundleOf(tag.tag)
+  const values: PlacedParagraphValues = {}
+  for (const node of nodesInOrder(tree)) {
+    if (node.kind !== 'child') continue
     const child = children.find(
       (item) =>
-        item.bundle === bundle && item.options?.[CHILD_KEY_OPTION] === tag.key,
+        item.bundle === node.bundle &&
+        item.options?.[CHILD_KEY_OPTION] === node.key,
     )
-    if (child) values[tag.key] = readChildValues(app, child)
+    if (child) values[node.key] = readChildValues(app, child)
   }
-  return { source: writeParagraphValues(read.source, values) }
+  return values
 }

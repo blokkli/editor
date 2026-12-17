@@ -1,7 +1,7 @@
 import { COMPOSITION_FORMAT_VERSION, nodesInOrder } from '../../shared/format'
 import type {
   CompiledComposition,
-  CompositionChildValues,
+  CompositionPlacedParagraph,
   CompositionMessage,
   CompositionNode,
   CompositionTextRole,
@@ -26,12 +26,12 @@ export type CompileResult =
       success: true
       compiled: CompiledComposition
       /**
-       * The source as stored, beside the signed output: without the placed
-       * paragraphs' field values. Its `scopeOf` is the output's scope.
+       * The source as stored, beside the signed output. Its `scopeOf` is the
+       * output's scope.
        */
       source: string
-      /** The placed paragraphs' values, which the tools set on them. */
-      children: CompositionChildValues[]
+      /** The paragraphs it places, by key. */
+      children: CompositionPlacedParagraph[]
       /** The texts the source refers to (`texts.title`), by key. */
       texts: Record<string, CompositionTextRole>
       /** Each node's line, in the order of `nodesInOrder`. */
@@ -47,20 +47,6 @@ export type CompileResult =
 /** Half of a UTF-16 pair without its other half. */
 const LONE_SURROGATE =
   /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
-
-/** The source as stored: without what the removals take out. */
-function applyRemovals(
-  source: string,
-  removals: { start: number; end: number }[],
-): string {
-  let result = source
-  for (const { start, end } of [...removals].sort(
-    (a, b) => b.start - a.start,
-  )) {
-    result = result.slice(0, start) + result.slice(end)
-  }
-  return result
-}
 
 /** The `style` attributes' names, renamed with the scope as the CSS's are. */
 function renameStyles(
@@ -222,15 +208,14 @@ export function compileComposition(
   }
 
   const constants = readConstants(parsed.scripts, messages)
-  const { tree, children, texts, removals, lines } = buildTree(
+  const { tree, children, texts, lines } = buildTree(
     parsed.markup,
-    parsed.source,
     constants,
     context,
     messages,
   )
 
-  const source = applyRemovals(parsed.source, removals)
+  const source = parsed.source
   const scope = scopeOf(source)
   const keyframes = collectKeyframes(parsed.styles)
   renameStyles(tree, keyframes, scope)

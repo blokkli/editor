@@ -6,6 +6,7 @@ import type { FieldListItem } from '#blokkli/types'
 import { itemEntityType } from '#blokkli-build/config'
 import { compositionChildren } from '#blokkli-build/composition-children'
 import type { StoredComposition } from '../shared/format'
+import type { ContentFieldInput } from '#blokkli/agent/app/tools/schemas'
 import { asStoredComposition } from '../shared/verify'
 
 /**
@@ -156,10 +157,8 @@ export function getCurrentChildren(
   }))
 }
 
-/** A field of a placed paragraph's type that its tag sets as an attribute. */
+/** A reference or link field of a placed paragraph's type. */
 export type ChildField = {
-  /** `media` for `field_media`. */
-  attribute: string
   name: string
   label: string
   kind: 'reference' | 'link'
@@ -168,16 +167,14 @@ export type ChildField = {
 }
 
 /**
- * The fields a placed paragraph's tag sets as attributes: its references and
- * links (the type's droppable fields). Its other fields aren't offered: its
- * component for compositions may not show them. Its text is the field its
- * component edits, between the tags.
+ * The reference and link fields a placed paragraph takes (the type's droppable
+ * fields). Its other fields aren't offered: its component for compositions may
+ * not show them. Its text is the one field its component edits.
  */
 export function getChildFields(app: BlokkliApp, bundle: string): ChildField[] {
   return app.types.droppableFieldConfig
     .forEntityTypeAndBundle(itemEntityType, bundle)
     .map((config) => ({
-      attribute: config.name.replace(/^field_/, '').replace(/_/g, '-'),
       name: config.name,
       label: config.label,
       kind: config.type,
@@ -253,23 +250,24 @@ export function tagOf(bundle: string): string {
   return compositionChildren[bundle]?.tag ?? bundle
 }
 
-/** The type of a placed paragraph's tag. */
-export function bundleOf(tag: string): string | undefined {
-  return Object.entries(compositionChildren).find(
-    ([, child]) => child.tag === tag,
-  )?.[0]
-}
-
-/** The current values of a placed paragraph's fields, by attribute. */
+/**
+ * The current values of a placed paragraph's fields, as the composition tools
+ * take them: a reference as `{ entityType, entityId }`, a link as its URI, its
+ * text as a string.
+ */
 export function readChildValues(
   app: BlokkliApp,
   child: FieldListItem,
-): { attributes: [string, string][]; text?: string } {
+): { contentFields: Record<string, ContentFieldInput> } {
   const host = { type: itemEntityType, uuid: child.uuid, bundle: child.bundle }
-  const attributes: [string, string][] = []
+  const contentFields: Record<string, ContentFieldInput> = {}
   for (const field of getChildFields(app, child.bundle)) {
     const value = app.fieldValue.getDroppableFieldIds(field.name, host)[0]
-    if (value) attributes.push([field.attribute, value])
+    if (!value) continue
+    contentFields[field.name] =
+      field.kind === 'link' || !field.targetType
+        ? value
+        : { entityType: field.targetType, entityId: value }
   }
   const textField = getChildTextField(child.bundle)
   const type = textField
@@ -287,5 +285,6 @@ export function readChildValues(
           )
           .trim()
       : undefined
-  return { attributes, ...(text ? { text } : {}) }
+  if (textField && text) contentFields[textField] = text
+  return { contentFields }
 }

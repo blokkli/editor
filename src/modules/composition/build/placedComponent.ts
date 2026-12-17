@@ -12,7 +12,7 @@ import { parseAndWalk } from 'oxc-walker'
  * (`renderFor: [{ parentBundle: 'blokkli_composition' }]`).
  */
 export type PlacedComponent = {
-  /** The field it edits: the text between its tags (a link's label). */
+  /** The one field it edits (a link's label): the agent sets it as text. */
   textField?: string
   /** Its root element, if it's fixed: the compiler keeps links out of triggers. */
   rootTag?: string
@@ -141,7 +141,7 @@ export function describePlacedComponent(
 
   if (fields.size > 1) {
     warnings.push(
-      `It edits several fields (${[...fields].join(', ')}): the text between its tags goes into one, so it takes none.`,
+      `It edits several fields (${[...fields].join(', ')}): the agent sets a text only where it edits one field, so it sets none of them.`,
     )
   }
   const textField = fields.size === 1 ? [...fields][0] : undefined

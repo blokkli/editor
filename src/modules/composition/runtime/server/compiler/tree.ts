@@ -1,6 +1,5 @@
 import { NodeTypes } from '@vue/compiler-dom'
 import type {
-  AttributeNode,
   DirectiveNode,
   ElementNode,
   InterpolationNode,
@@ -23,7 +22,7 @@ import {
 } from '../../shared/markup'
 import type {
   CompositionChildNode,
-  CompositionChildValues,
+  CompositionPlacedParagraph,
   CompositionComponentNode,
   CompositionElementNode,
   CompositionNode,
@@ -71,16 +70,13 @@ type Attr = {
   /** Written without a value (`<Slides loop>`). */
   bare: boolean
   at: SourcePosition
-  node: AttributeNode | DirectiveNode
 }
 
 export type TreeResult = {
   tree: CompositionNode[]
-  children: CompositionChildValues[]
+  children: CompositionPlacedParagraph[]
   /** The texts the tree refers to, by key. */
   texts: Record<string, CompositionTextRole>
-  /** What leaves the stored source: the paragraphs' field values and texts. */
-  removals: { start: number; end: number }[]
   /** The line each element, paragraph and component starts on. */
   lines: WeakMap<CompositionNode, number>
 }
@@ -164,13 +160,11 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 export function buildTree(
   markup: TemplateChildNode[],
-  source: string,
   constants: Constants,
   context: CompilerContext,
   messages: Messages,
 ): TreeResult {
-  const children: CompositionChildValues[] = []
-  const removals: TreeResult['removals'] = []
+  const children: CompositionPlacedParagraph[] = []
   const lines: TreeResult['lines'] = new WeakMap()
   const usedIds = new Set<string>()
   const usedKeys = new Set<string>()
@@ -287,13 +281,6 @@ export function buildTree(
     })
   }
 
-  /** An attribute's range, with the whitespace before it: it leaves the source. */
-  function removeAttribute(node: AttributeNode | DirectiveNode) {
-    let start = node.loc.start.offset
-    while (start > 0 && /\s/.test(source[start - 1]!)) start--
-    removals.push({ start, end: node.loc.end.offset })
-  }
-
   /**
    * The attributes of an element, bindings resolved. Directives are refused,
    * but `v-html` with a markup text on an HTML element (`element`), which
@@ -309,7 +296,6 @@ export function buildTree(
           bound: false,
           bare: !prop.value,
           at: prop.loc.start,
-          node: prop,
         })
         continue
       }
@@ -369,7 +355,6 @@ export function buildTree(
           bound: true,
           bare: false,
           at: prop.loc.start,
-          node: prop,
         })
         continue
       }
@@ -387,7 +372,6 @@ export function buildTree(
         bound: true,
         bare: false,
         at: prop.loc.start,
-        node: prop,
       })
     }
     return attrs
@@ -436,7 +420,6 @@ export function buildTree(
       bound: true,
       bare: false,
       at: prop.loc.start,
-      node: prop,
     }
   }
 
@@ -809,17 +792,9 @@ export function buildTree(
       kind: 'child',
       bundle,
     }
-    const fields: Record<string, string> = {}
     for (const attr of readAttributes(el)) {
       if (readCommon(attr, node, label, false)) continue
-      if (attr.reference !== undefined) {
-        messages.error(
-          `${label} ${attr.name}: a paragraph's values are its own fields, not texts of the composition.`,
-          attr.at,
-        )
-        continue
-      }
-      if (attr.name === 'key') {
+      if (attr.name === 'key' && attr.reference === undefined) {
         const value = stringValue(attr, label) ?? ''
         if (!ID_PATTERN.test(value)) {
           messages.error(
@@ -837,11 +812,10 @@ export function buildTree(
         }
         continue
       }
-      // A field value: the tool sets it on the paragraph, and it leaves the
-      // stored source.
-      const value = stringValue(attr, label)
-      if (value !== null) fields[attr.name] = value
-      removeAttribute(attr.node)
+      messages.error(
+        `${label} ${attr.name}: a placed paragraph takes key, class and id; its values go in paragraphs, by its key.`,
+        attr.at,
+      )
     }
     if (!node.key) {
       if (!el.props.some((p) => !isDirective(p) && p.name === 'key')) {
@@ -853,61 +827,17 @@ export function buildTree(
       return null
     }
 
-    // The text between the tags: a link's label.
-    let text: string | undefined
-    const content = el.children.filter(
+    const content = el.children.find(
       (c) => !(c.type === NodeTypes.TEXT && !c.content.trim()),
     )
-    if (content.length) {
-      if (!definition.textField) {
-        messages.error(
-          `${label} takes no content: its fields are attributes.`,
-          content[0]!.loc.start,
-        )
-      } else if (
-        content.some(
-          (c) =>
-            c.type !== NodeTypes.TEXT && c.type !== NodeTypes.INTERPOLATION,
-        )
-      ) {
-        messages.error(
-          `${label}: the text between the tags is plain text, no elements.`,
-          content[0]!.loc.start,
-        )
-      } else if (
-        content.some(
-          (c) =>
-            c.type === NodeTypes.INTERPOLATION &&
-            interpolationReference(c) !== null,
-        )
-      ) {
-        messages.error(
-          `${label}: the text between its tags is the paragraph's own field, written there, not a text of the composition.`,
-          content[0]!.loc.start,
-        )
-      } else {
-        const parts = el.children.map((c) =>
-          c.type === NodeTypes.TEXT
-            ? c.content
-            : c.type === NodeTypes.INTERPOLATION
-              ? (interpolation(c) ?? '')
-              : '',
-        )
-        text = parts.join('').replace(/\s+/g, ' ').trim()
-        // Everything between the tags leaves the stored source.
-        removals.push({
-          start: el.children[0]!.loc.start.offset,
-          end: el.children[el.children.length - 1]!.loc.end.offset,
-        })
-      }
+    if (content) {
+      messages.error(
+        `${label} takes no content: its values go in paragraphs, by its key.`,
+        content.loc.start,
+      )
     }
 
-    children.push({
-      key: node.key,
-      bundle,
-      fields,
-      ...(text !== undefined ? { text } : {}),
-    })
+    children.push({ key: node.key, bundle })
     return node as CompositionChildNode
   }
 
@@ -1285,7 +1215,6 @@ export function buildTree(
     tree,
     children,
     texts: Object.fromEntries(texts),
-    removals,
     lines,
   }
 }

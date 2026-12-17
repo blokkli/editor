@@ -9,13 +9,12 @@ import { CHILD_KEY_OPTION } from '../shared/markup'
 import { collectTexts } from '../shared/texts'
 import type {
   CompositionChildNode,
-  CompositionChildValues,
   CompositionMessage,
   CompositionTextRole,
 } from '../shared/format'
 import { checkTexts, getOtherTranslations, readTexts } from './texts'
 import type { StoredTexts } from './texts'
-import { buildChildren } from './children'
+import { buildChildren, type PlacedParagraphValues } from './children'
 import {
   getAllowedBundles,
   getChildTypes,
@@ -94,7 +93,7 @@ function paragraphMarkup(
   node: CompositionChildNode,
   type: ChildType | undefined,
   children: AddNewBlocksEventBlock[],
-  values: CompositionChildValues[],
+  paragraphs: PlacedParagraphValues,
   current: FieldListItem[],
 ): ParagraphMarkup {
   const tag = type?.tag ?? node.bundle
@@ -107,7 +106,10 @@ function paragraphMarkup(
   const element = existing && app.dom.registeredBlocks.value[existing.uuid]
   if (element) return { html: element.outerHTML, tag }
   const root = type?.rootTag ?? 'div'
-  const text = values.find((v) => v.key === node.key)?.text ?? ''
+  const label = type?.textField
+    ? paragraphs[node.key]?.contentFields[type.textField.name]
+    : undefined
+  const text = typeof label === 'string' ? label : ''
   return { html: `<${root}>${escapeText(text)}</${root}>`, tag }
 }
 
@@ -136,10 +138,10 @@ function readStoredTexts(
 
 /**
  * Compiles a composition's source and prepares its write: the signed value,
- * the paragraphs it places, its texts, and the warnings. Refused, with every
- * message, when the source doesn't compile, a placed paragraph's values don't
- * fit, the texts don't match the references, or the browser's HTML parser
- * would change the structure. Then the boxes of its images are measured
+ * the paragraphs it places with their values, its texts, and the warnings.
+ * Refused, with every message, when the source doesn't compile, a placed
+ * paragraph's values don't fit, the texts don't match the references, or the
+ * browser's HTML parser would change the structure. Then the boxes of its images are measured
  * (`measureAt`; not for a composition nested in another paragraph) and stored
  * with the value.
  */
@@ -149,6 +151,7 @@ export async function prepareWrite(
   uuid: string | null,
   source: string,
   texts: Record<string, string>,
+  paragraphs: PlacedParagraphValues,
   measureAt: MeasureAt | null,
 ): Promise<PreparedWrite | { error: string }> {
   if (!source.trim()) return { error: 'The source is empty.' }
@@ -200,6 +203,7 @@ export async function prepareWrite(
     types,
     getAllowedBundles(ctx.app, target),
     response.children,
+    paragraphs,
     current,
   )
   if ('error' in built) return built
@@ -213,7 +217,7 @@ export async function prepareWrite(
         node,
         types[node.bundle],
         built.children,
-        response.children,
+        paragraphs,
         current,
       ),
     components,
@@ -237,7 +241,7 @@ export async function prepareWrite(
         tree: compiled.tree,
         roles: checked.textKeys,
         texts: { ...stored.texts, ...checked.texts },
-        labels: labelsOf(ctx.app, response.children, current),
+        labels: labelsOf(ctx.app, response.children, paragraphs, current),
         place: measureAt.place,
         frame: measureAt.frame,
       })

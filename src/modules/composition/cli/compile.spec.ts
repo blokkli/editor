@@ -73,7 +73,7 @@ afterAll(() => {
 })
 
 const value = { compiled: '{}', signature: 'sig', kid: 'k1' }
-const children = [{ key: 'hero', bundle: 'image', fields: { media: '1' } }]
+const children = [{ key: 'hero', bundle: 'image' }]
 const texts = { title: 'plain' }
 
 const compiling: Handler = (body, res) => {

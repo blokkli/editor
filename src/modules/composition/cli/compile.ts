@@ -13,7 +13,7 @@ import {
   COMPOSITION_NO_KEY_MESSAGE,
 } from '../runtime/shared/format'
 import type {
-  CompositionChildValues,
+  CompositionPlacedParagraph,
   CompositionCompileResponse,
   CompositionMessage,
   CompositionTextRole,
@@ -32,7 +32,7 @@ export type CompiledFile = {
    * output's scope.
    */
   source: string
-  children: CompositionChildValues[]
+  children: CompositionPlacedParagraph[]
   /** The texts the source refers to, by key: the paragraph's field holds them. */
   texts: Record<string, CompositionTextRole>
   warnings: CompositionMessage[]

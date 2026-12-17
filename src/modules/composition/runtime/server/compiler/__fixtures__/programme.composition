@@ -2,9 +2,7 @@
   <section id="programm" class="programme">
     <header class="head">
       <h2 class="title">Programm</h2>
-      <ParagraphLink key="programme-pdf" class="pdf" link="entity:media/405"
-        >Programm als PDF · 1.2 MB</ParagraphLink
-      >
+      <ParagraphLink key="programme-pdf" class="pdf" />
     </header>
 
     <Tabs default="fri" class="days">

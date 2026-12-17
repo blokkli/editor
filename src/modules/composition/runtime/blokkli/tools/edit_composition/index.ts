@@ -8,6 +8,7 @@ import {
 import { readSource } from '../../../agent/source'
 import { measureAt, prepareWrite } from '../../../agent/write'
 import { placeOf } from '../../../editor/measure'
+import { paragraphsSchema } from '../../../agent/schemas'
 
 function countOccurrences(haystack: string, needle: string): number {
   let count = 0
@@ -22,7 +23,7 @@ function countOccurrences(haystack: string, needle: string): number {
 export default defineBlokkliAgentTool({
   name: 'edit_composition',
   description:
-    'Change part of a composition: replaces old_string in its source (as get_composition returns it) with new_string. old_string must match the source exactly (whitespace included) and occur exactly once, unless replace_all is set. A text new_string refers to for the first time goes in texts. Call get_composition first. The result lists warnings worth fixing.',
+    "Change part of a composition: replaces old_string in its source (as get_composition returns it) with new_string. old_string must match the source exactly (whitespace included) and occur exactly once, unless replace_all is set. A text new_string refers to for the first time goes in texts, a paragraph it places for the first time in paragraphs. To change only texts or the placed paragraphs' values, leave out old_string and new_string. Call get_composition first. The result lists warnings worth fixing.",
   category: 'mutation',
   prunedSummary: (r) => (r.success ? 'edited composition' : 'rejected'),
   modes: ['editing'],
@@ -37,8 +38,9 @@ export default defineBlokkliAgentTool({
     uuid: z.string().describe('UUID of the composition paragraph'),
     old_string: z
       .string()
+      .optional()
       .describe('The text to replace, exactly as in the source'),
-    new_string: z.string().describe('The text to put in its place'),
+    new_string: z.string().optional().describe('The text to put in its place'),
     replace_all: z
       .boolean()
       .optional()
@@ -49,6 +51,7 @@ export default defineBlokkliAgentTool({
       .describe(
         'Texts to write, by key, in the page language: every key new_string adds, those to change, and those that change between plain and markup. HTML for a markup text (v-html). The others keep their text',
       ),
+    paragraphs: paragraphsSchema,
   }),
   resultSchema: mutationResultSchema,
   requiredAdapterMethods: [
@@ -59,25 +62,38 @@ export default defineBlokkliAgentTool({
   async execute(ctx, params) {
     const target = findComposition(ctx.app, params.uuid)
     if ('error' in target) return target
-    if (!params.old_string) return { error: 'old_string is empty.' }
+    const { old_string: oldString, new_string: newString } = params
+    if ((oldString === undefined) !== (newString === undefined)) {
+      return { error: 'old_string and new_string go together.' }
+    }
+    if (oldString === undefined && !params.texts && !params.paragraphs) {
+      return {
+        error:
+          'Nothing to change: give old_string and new_string, texts or paragraphs.',
+      }
+    }
+    if (oldString === '') return { error: 'old_string is empty.' }
 
     const read = await readSource(ctx.app, params.uuid, target)
     if ('error' in read) return read
-    const count = countOccurrences(read.source, params.old_string)
-    if (count === 0) {
-      return {
-        error:
-          'old_string was not found in the source. Call get_composition and copy the text exactly, whitespace included.',
+    let source = read.source
+    if (oldString !== undefined && newString !== undefined) {
+      const count = countOccurrences(source, oldString)
+      if (count === 0) {
+        return {
+          error:
+            "old_string was not found in the source. Call get_composition and copy the text exactly, whitespace included. A placed paragraph's values aren't in the source: they go in paragraphs.",
+        }
       }
-    }
-    if (count > 1 && !params.replace_all) {
-      return {
-        error: `old_string occurs ${count} times. Add more of the surrounding text so that it occurs once, or set replace_all.`,
+      if (count > 1 && !params.replace_all) {
+        return {
+          error: `old_string occurs ${count} times. Add more of the surrounding text so that it occurs once, or set replace_all.`,
+        }
       }
+      source = params.replace_all
+        ? source.split(oldString).join(newString)
+        : source.replace(oldString, () => newString)
     }
-    const source = params.replace_all
-      ? read.source.split(params.old_string).join(params.new_string)
-      : read.source.replace(params.old_string, () => params.new_string)
 
     const write = await prepareWrite(
       ctx,
@@ -85,6 +101,7 @@ export default defineBlokkliAgentTool({
       params.uuid,
       source,
       params.texts ?? {},
+      params.paragraphs ?? {},
       measureAt(
         ctx.app,
         placeOf(ctx.app, params.uuid),

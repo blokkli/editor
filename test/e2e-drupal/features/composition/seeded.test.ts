@@ -133,7 +133,7 @@ describe('composition: seeded', async () => {
     }
   })
 
-  test('its stored source belongs to it, with the values written in', async () => {
+  test("its stored source belongs to it, its paragraphs' values come beside it", async () => {
     await openSidebar(page, 'test-cases')
     // Stored beside the signed output by the bake, loaded on its own.
     const read = await runAgentTool(page, 'get_composition', {
@@ -141,12 +141,21 @@ describe('composition: seeded', async () => {
     })
     expect(read.notice).toBeUndefined()
     expect(read.source).toContain('A seeded composition')
-    expect(read.source).toMatch(
-      /<ParagraphImage key="picture"[^>]* media="\d+"/,
-    )
-    expect(read.source).toMatch(
-      /<ParagraphLink key="more"[^>]* link="entity:node\/\d+"\s*>More<\/ParagraphLink>/,
-    )
+    expect(read.source).toMatch(/<ParagraphImage key="picture"[^>]*\/>/)
+    expect(read.source).toMatch(/<ParagraphLink key="more"[^>]*\/>/)
+    expect(read.paragraphs).toEqual({
+      picture: {
+        contentFields: {
+          field_media: { entityType: 'media', entityId: expect.any(String) },
+        },
+      },
+      more: {
+        contentFields: {
+          field_link: expect.stringMatching(/^entity:node\/\d+$/),
+          field_title: 'More',
+        },
+      },
+    })
   })
 
   test('compiled again, its image is measured', async () => {

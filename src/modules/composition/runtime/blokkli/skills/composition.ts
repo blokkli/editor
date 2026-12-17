@@ -26,8 +26,8 @@ If the composition tools aren't available, the user may not write compositions: 
 
 1. Call **get_composition_guide** once. It has everything: what the markup may hold, the site's paragraphs (images, links) and how to place them, the CSS rules, the design tokens, the breakpoints and the site's conventions. Follow it.
 2. Find images with **search_media** and pages with **search_content**.
-3. To add one: **create_composition** with the source, its texts and the parent field. Running text with paragraphs, lists or links is a markup text (\`v-html\`), given as HTML, where the guide offers them.
-4. To change one: **get_composition** (its source and texts), then **edit_composition** to replace a snippet (the usual way), or **update_composition** to replace it all. **get_composition_html** shows how its images and links render, to style them. To change only a wording, use **update_text_fields**.
+3. To add one: **create_composition** with the source, its texts, the values of the paragraphs it places (\`paragraphs\`) and the parent field. Running text with paragraphs, lists or links is a markup text (\`v-html\`), given as HTML, where the guide offers them.
+4. To change one: **get_composition** (its source, texts and paragraphs' values), then **edit_composition** to replace a snippet (the usual way), or **update_composition** to replace it all. To change only an image or a link, give edit_composition just \`paragraphs\`. **get_composition_html** shows how its images and links render, to style them. To change only a wording, use **update_text_fields**.
 5. A refused source lists every problem with its line: fix them all and send it again. A written one may come back with warnings (raw values, CSS the browser doesn't understand): fix those worth fixing.
 6. A long composition (a timeline, many cards) is written in parts: create it with its first parts and their CSS, then add the rest with edit_composition. One tool call has to fit in one response.
 

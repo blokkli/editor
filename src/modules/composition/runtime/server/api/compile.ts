@@ -17,7 +17,7 @@ const context: CompilerContext = {
   paragraphs: Object.fromEntries(
     Object.entries(compositionChildren).map(([bundle, child]) => [
       child.tag,
-      { bundle, textField: child.textField, rootTag: child.rootTag },
+      { bundle, rootTag: child.rootTag },
     ]),
   ),
   components,

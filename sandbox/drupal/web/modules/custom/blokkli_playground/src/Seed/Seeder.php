@@ -981,9 +981,6 @@ final class Seeder {
     foreach ($entry['children'] as $child) {
       $key = is_array($child) ? (string) ($child['key'] ?? '') : '';
       $type = is_array($child) ? (string) ($child['bundle'] ?? '') : '';
-      if (is_array($child) && (!empty($child['fields']) || isset($child['text']))) {
-        $this->error("compositions/$name.composition: '$key' has fields in the source: write them in the files, on its paragraph");
-      }
       $item = $placed[$key] ?? NULL;
       if (!$item) {
         $this->error("$path: the source places '$key', a paragraph of type '$type' with " . self::COMPOSITION_KEY_OPTION . ": $key");

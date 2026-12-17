@@ -27,13 +27,13 @@ metadata:
 A composition is one paragraph of the type `blokkli_composition` that holds a
 section no paragraph type fits. The agent writes its source (markup, a
 `<style>`, `{{ texts.key }}` where words go, placed paragraphs as
-`<ParagraphImage key="hero" media="42">`, components such as `<Tabs>`). Nuxt's
-server compiles it, refuses what isn't allowed, and signs the output with a
-private key. Drupal stores the output as a block option, the words in a
-translatable field and the placed paragraphs in a paragraphs field. The page
-verifies the signature and checks the tree again before it renders. Editors edit
-the words and the placed paragraphs in place; the structure changes only through
-the agent.
+`<ParagraphImage key="hero" />` with their fields beside it, components such as
+`<Tabs>`). Nuxt's server compiles it, refuses what isn't allowed, and signs the
+output with a private key. Drupal stores the output as a block option, the words
+in a translatable field and the placed paragraphs in a paragraphs field. The
+page verifies the signature and checks the tree again before it renders. Editors
+edit the words and the placed paragraphs in place; the structure changes only
+through the agent.
 
 ## Tasks
 

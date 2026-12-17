@@ -129,17 +129,17 @@ const MEDIA_TEXT = `  - **Your CSS shapes its root**, like any other element: an
     screen at once.
   - The alt text comes from the media item: you don't write one.`
 
-const LINK_TEXT = `  - \`ATTRIBUTE\` is a link URI: a page or another entity from **search_content**
+const LINK_TEXT = `  - \`FIELD\`: a link URI, a page or another entity from **search_content**
     (\`entity:node/12\`, \`entity:taxonomy_term/7\`), a document or other media
     from **search_media** (\`entity:media/405\`), \`internal:/path\` for a path
     without an entity, or another site (\`https://…\`, \`mailto:\`, \`tel:\`).
   - It has no style of its own: STYLE.`
 
 /** Where compositions have texts, the label is still words in the markup. */
-const LABEL_NOT_A_TEXT = `  - The label goes between the tags in plain words, not a \`{{ texts.… }}\`:
-    it's the paragraph's own field, which editors edit and translators translate.`
+const LABEL_NOT_A_TEXT = `  - \`FIELD\`: its label, in plain words, not a \`{{ texts.… }}\`: it's the
+    paragraph's own field, which editors edit and translators translate.`
 
-const LABEL_TEXT = `  - The label goes between the tags, and editors can edit and translate it.`
+const LABEL_TEXT = `  - \`FIELD\`: its label, which editors can edit and translate.`
 
 const LABEL_MORE = `    Write a document's type and size into it if the editor wants them shown
     (\`Programm als PDF · 1.2 MB\`).
@@ -314,6 +314,26 @@ ${describeTexts(textsField, hasSiteClasses)}
   \`<a>\` inside an \`<a>\`. The tool refuses what the parser would move.`
 }
 
+/** A reference's value, as the tools take it. */
+function referenceExample(type: string): string {
+  return `{ "entityType": "${type}", "entityId": "${type === 'media' ? '405' : '12'}" }`
+}
+
+/** The values of one paragraph of this type, as `paragraphs` takes them. */
+function exampleValues(child: ChildType): string {
+  const media = child.fields.some(
+    (f) => f.kind === 'reference' && f.targetType === 'media',
+  )
+  const values = [
+    ...child.fields.map(
+      (f) =>
+        `"${f.name}": ${f.kind === 'link' ? '"entity:node/12"' : referenceExample(f.targetType ?? 'node')}`,
+    ),
+    ...(child.textField ? [`"${child.textField.name}": "Read more"`] : []),
+  ]
+  return `{ "${media ? 'hero' : 'cta'}": { "contentFields": { ${values.join(', ')} } } }`
+}
+
 function describeParagraphs(
   types: Record<string, ChildType>,
   hasSiteClasses: boolean,
@@ -324,19 +344,17 @@ function describeParagraphs(
   const lines = [
     '## Paragraphs',
     '',
-    "The class you give the tag (and an `id`, if something jumps to it) goes on the paragraph's root element. `key` is the paragraph's identity, unique within the composition, never rendered: keep it when you edit, or the paragraph is replaced. The other attributes are its fields: leave one out when you edit, and the paragraph keeps what it has.",
+    "A tag places one, self-closing. `key` is the paragraph's identity, unique within the composition, never rendered: keep it when you edit, or the paragraph is replaced. The class you give the tag (and an `id`, if something jumps to it) goes on the paragraph's root element. The tag takes nothing else.",
+    '',
+    `Its values go beside the source, in **paragraphs**, by its key, as add_paragraphs takes them: ${code(`paragraphs: ${exampleValues(entries[0]!)}`)}. A new paragraph needs each of its fields below; when you edit, a field you leave out keeps its value.`,
     '',
   ]
   for (const child of entries) {
     const fields = child.fields
-    const attributes = ['key', ...fields.map((f) => f.attribute)]
     const media = fields.find(
       (f) => f.kind === 'reference' && f.targetType === 'media',
     )
-    const signature = child.textField
-      ? `<${child.tag} ${attributes.join(' ')}>label</${child.tag}>`
-      : `<${child.tag} ${attributes.join(' ')} />`
-    lines.push(`- **${code(signature)}**: ${child.label}.`)
+    lines.push(`- **${code(`<${child.tag} key />`)}**: ${child.label}.`)
     const root = child.rootTag
     const classes = child.template.classes.filter((c) => CLASS_PATTERN.test(c))
     const markup = `Its markup: ${child.template.tags.map((t) => code(`<${t}>`)).join(', ')}${classes.length ? `, with the classes ${classes.map(code).join(', ')}` : ''}${child.template.dynamic ? ', depending on its content (**get_composition_html** shows what renders)' : ''}.`
@@ -346,12 +364,12 @@ function describeParagraphs(
     for (const field of fields) {
       if (field === media) {
         lines.push(
-          `  - \`${field.attribute}\` is the ID of a media item, from **search_media**.`,
+          `  - \`${field.name}\`: a media item from **search_media**, ${code(referenceExample('media'))}.`,
         )
         lines.push(MEDIA_TEXT)
       } else if (field.kind === 'link') {
         lines.push(
-          LINK_TEXT.replace('ATTRIBUTE', field.attribute).replace(
+          LINK_TEXT.replace('FIELD', field.name).replace(
             'STYLE',
             hasSiteClasses
               ? "give it one of the site's classes (below), or style it yourself"
@@ -359,13 +377,20 @@ function describeParagraphs(
           ),
         )
       } else {
+        const type = field.targetType ?? 'node'
         lines.push(
-          `  - \`${field.attribute}\` is the ID of a ${field.targetType ?? 'referenced'} entity (${field.label}).`,
+          `  - \`${field.name}\`: a ${type} entity (${field.label}), ${code(referenceExample(type))}.`,
         )
       }
     }
     if (child.textField) {
-      lines.push(hasTexts ? LABEL_NOT_A_TEXT : LABEL_TEXT, LABEL_MORE)
+      lines.push(
+        (hasTexts ? LABEL_NOT_A_TEXT : LABEL_TEXT).replace(
+          'FIELD',
+          child.textField.name,
+        ),
+        LABEL_MORE,
+      )
     }
   }
   return lines.join('\n')

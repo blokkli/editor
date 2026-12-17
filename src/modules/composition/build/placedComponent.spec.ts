@@ -107,7 +107,7 @@ describe('describePlacedComponent', () => {
     )
     expect(result.textField).toBeUndefined()
     expect(result.warnings).toEqual([
-      'It edits several fields (field_title, field_lead): the text between its tags goes into one, so it takes none.',
+      'It edits several fields (field_title, field_lead): the agent sets a text only where it edits one field, so it sets none of them.',
     ])
   })
 

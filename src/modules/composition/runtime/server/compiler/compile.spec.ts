@@ -24,7 +24,7 @@ import Countdown from '../../blokkli/composition/components/Countdown/definition
 const context: CompilerContext = {
   paragraphs: {
     ParagraphImage: { bundle: 'image', rootTag: 'div' },
-    ParagraphLink: { bundle: 'link', textField: 'field_title', rootTag: 'a' },
+    ParagraphLink: { bundle: 'link', rootTag: 'a' },
   },
   components: {
     // A project's primitive, as the sandbox's <Icon>.
@@ -160,16 +160,16 @@ describe('refusals', () => {
     ['<div onclick="x()" />', 'doesn\'t take "onclick"', 1],
     ['<div id="a" /><p id="a" />', 'used twice', 1],
     ['<div class="md:w-1/2" />', 'class name', 1],
-    ['<ParagraphImage media="1" />', 'needs a key', 1],
+    ['<ParagraphImage class="a" />', 'needs a key', 1],
+    ['<ParagraphImage key="a" /><ParagraphImage key="a" />', 'used twice', 1],
     [
-      '<ParagraphImage key="a" media="1" /><ParagraphImage key="a" media="2" />',
-      'used twice',
+      '<ParagraphImage key="a" media="1" />',
+      'its values go in paragraphs, by its key',
       1,
     ],
-    ['<ParagraphImage key="a">Text</ParagraphImage>', 'takes no content', 1],
     [
-      '<ParagraphLink key="a" link="x"><b>x</b></ParagraphLink>',
-      'plain text',
+      '<ParagraphLink key="a">\nFind a spot</ParagraphLink>',
+      'takes no content: its values go in paragraphs',
       1,
     ],
     ['<ParagraphVideo key="a" />', "isn't a paragraph type", 1],
@@ -190,7 +190,7 @@ describe('refusals', () => {
       1,
     ],
     [
-      '<Tabs><Tab value="a"><template #trigger><ParagraphLink key="l" link="x">y</ParagraphLink></template></Tab></Tabs>',
+      '<Tabs><Tab value="a"><template #trigger><ParagraphLink key="l" /></template></Tab></Tabs>',
       'in a trigger',
       1,
     ],
@@ -390,25 +390,19 @@ describe('steps, pointer and range', () => {
 })
 
 describe('the stored source', () => {
-  const source = `<ParagraphImage key="hero" class="media" media="42" />
-<ParagraphLink key="cta" class="cta" link="entity:node/12">Find a bathing spot</ParagraphLink>`
+  const source = `<ParagraphImage key="hero" class="media" />
+<ParagraphLink key="cta" class="cta" />`
 
-  it('leaves out the field values and the label, which the children carry', () => {
+  it('is the source as written, and lists the paragraphs it places', () => {
     const result = compile(source)
     if (!result.success) throw new Error(JSON.stringify(result.errors))
     // Beside the output, not in it: the output is what pages load.
-    expect(result.source).toBe(`<ParagraphImage key="hero" class="media" />
-<ParagraphLink key="cta" class="cta"></ParagraphLink>`)
+    expect(result.source).toBe(source)
     expect(result.compiled).not.toHaveProperty('source')
     expect(result.compiled.scope).toBe(scopeOf(result.source))
     expect(result.children).toEqual([
-      { key: 'hero', bundle: 'image', fields: { media: '42' } },
-      {
-        key: 'cta',
-        bundle: 'link',
-        fields: { link: 'entity:node/12' },
-        text: 'Find a bathing spot',
-      },
+      { key: 'hero', bundle: 'image' },
+      { key: 'cta', bundle: 'link' },
     ])
     const scope = result.compiled.scope
     expect(result.compiled.tree.filter((n) => n.kind === 'child')).toEqual([
@@ -444,13 +438,6 @@ describe('the stored source', () => {
       )
       expect(result.success, value).toBe(false)
     }
-  })
-
-  it('keeps the scope when only field values change', () => {
-    const other = source
-      .replace('media="42"', 'media="43"')
-      .replace('spot<', 'place<')
-    expect(compiled(other).scope).toBe(compiled(source).scope)
   })
 
   it('resolves constants and their members', () => {
@@ -563,13 +550,13 @@ describe('texts of the paragraph', () => {
       1,
     ],
     [
-      '<ParagraphLink key="l" link="x">{{ texts.label }}</ParagraphLink>',
-      "the paragraph's own field",
+      '<ParagraphLink key="l">{{ texts.label }}</ParagraphLink>',
+      'takes no content',
       1,
     ],
     [
       '<ParagraphImage key="a" :alt="texts.alt" />',
-      "a paragraph's values are its own fields",
+      'its values go in paragraphs',
       1,
     ],
     ['<div :id="texts.c" />', 'words, not structure', 1],
@@ -843,7 +830,7 @@ describe("the site's classes", () => {
       .map((node) => node.class)
       .filter(Boolean)
 
-  const SOURCE = `<div class="actions"><a class="button cta" href="#a">A</a><ParagraphLink key="l" class="button is-secondary" link="x">B</ParagraphLink></div>
+  const SOURCE = `<div class="actions"><a class="button cta" href="#a">A</a><ParagraphLink key="l" class="button is-secondary" /></div>
 <Pointer class="rich-text area">x</Pointer>
 <style>
 .actions .button { margin-top: 0 }
@@ -936,14 +923,14 @@ describe("the site's controls", () => {
 
   it('refuses a paragraph in a slot that would never show', () => {
     const { errors } = messages(
-      '<Dialog label="Open">\n<template #close><ParagraphImage key="x" media="1" /></template>\nText\n</Dialog>',
+      '<Dialog label="Open">\n<template #close><ParagraphImage key="x" /></template>\nText\n</Dialog>',
     )
     expect(errors.join('\n')).toContain('a paragraph in it would never show')
   })
 
   it('compiles a before and after', () => {
     const { errors } = messages(
-      '<Compare class="seefeld" label="Then and now" value="30">\n<template #before><ParagraphImage key="a" media="1" /></template>\n<template #after><ParagraphImage key="b" media="2" /></template>\n<p>Then</p>\n</Compare>',
+      '<Compare class="seefeld" label="Then and now" value="30">\n<template #before><ParagraphImage key="a" /></template>\n<template #after><ParagraphImage key="b" /></template>\n<p>Then</p>\n</Compare>',
     )
     expect(errors).toEqual([])
   })
@@ -1016,7 +1003,7 @@ describe('countdown', () => {
 
   it('refuses a paragraph in #ended, which never shows while editing', () => {
     const { errors } = messages(
-      '<Countdown to="2999-01-01"><template #ended><ParagraphImage key="x" media="1" /></template></Countdown>',
+      '<Countdown to="2999-01-01"><template #ended><ParagraphImage key="x" /></template></Countdown>',
     )
     expect(errors.join('\n')).toContain(
       "<template #ended> isn't shown while editing",

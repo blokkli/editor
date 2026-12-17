@@ -17,7 +17,6 @@
       <ParagraphImage
         key="photo-village"
         class="tile photo"
-        media="311"
       />
       <div class="tile tile-years">
         <p class="years-number"><CountTo to="850" /></p>
@@ -30,7 +29,6 @@
       <ParagraphImage
         key="photo-square"
         class="tile photo"
-        media="312"
       />
     </div>
   </div>

@@ -8,13 +8,13 @@ import type { CompositionTokens } from '../types'
 import { ALLOWED_ELEMENTS } from '../shared/markup'
 import type { CompositionChildNode } from '../shared/format'
 import { scopeOf } from '../shared/scope'
-import { findParagraphTags, writeParagraphValues } from './tags'
 import { buildChildren } from './children'
 import { checkNesting } from './nesting'
 import { writeGuide } from './guide'
 import { checkTexts } from './texts'
 import { checkOwnOptions } from './options'
 import type { ChildType } from './composition'
+import type { ContentFieldInput } from '#blokkli/agent/app/tools/schemas'
 import Tabs from '../blokkli/composition/components/Tabs/definition'
 import Tab from '../blokkli/composition/components/Tab/definition'
 import CountTo from '../blokkli/composition/components/CountTo/definition'
@@ -44,7 +44,7 @@ const components = {
 const context: CompilerContext = {
   paragraphs: {
     ParagraphImage: { bundle: 'image', rootTag: 'div' },
-    ParagraphLink: { bundle: 'link', textField: 'field_title', rootTag: 'a' },
+    ParagraphLink: { bundle: 'link', rootTag: 'a' },
   },
   components,
   tokens: {},
@@ -57,7 +57,6 @@ const types: Record<string, ChildType> = {
     label: 'Image',
     fields: [
       {
-        attribute: 'media',
         name: 'field_media',
         label: 'Media',
         kind: 'reference',
@@ -70,9 +69,7 @@ const types: Record<string, ChildType> = {
   link: {
     tag: 'ParagraphLink',
     label: 'Link',
-    fields: [
-      { attribute: 'link', name: 'field_link', label: 'Link', kind: 'link' },
-    ],
+    fields: [{ name: 'field_link', label: 'Link', kind: 'link' }],
     textField: { name: 'field_title', maxLength: 20 },
     rootTag: 'a',
     template: { tags: ['a', 'span'], classes: [], dynamic: false },
@@ -92,71 +89,81 @@ function compile(source: string) {
   return result
 }
 
-describe('the source with the values', () => {
-  it('compiles to the same tree and paragraphs as the source written', () => {
+describe('the stored source', () => {
+  it('belongs to its output by the scope', () => {
     const written = compile(fixture('mitmachen'))
-    const values = Object.fromEntries(
-      written.children.map((child) => [
-        child.key,
-        { attributes: Object.entries(child.fields), text: child.text },
-      ]),
-    )
-    const read = compile(writeParagraphValues(written.source, values))
-    expect(read.source).toBe(written.source)
-    expect(read.compiled.tree).toEqual(written.compiled.tree)
-    expect(read.children).toEqual(written.children)
-  })
-
-  it('belongs to its output by the scope, whatever the values', () => {
-    const written = compile(fixture('mitmachen'))
-    // What the editor checks of a stored source (readStoredSource).
+    // What the editor checks of a stored source (readSource).
     expect(scopeOf(written.source)).toBe(written.compiled.scope)
     expect(scopeOf(written.source + ' ')).not.toBe(written.compiled.scope)
-  })
-
-  it('gives a self-closing tag its label, and escapes it', () => {
-    const source = writeParagraphValues(
-      '<!-- <ParagraphLink key="no" /> -->\n<p><ParagraphLink key="cta" class="cta" /></p>',
-      {
-        cta: {
-          attributes: [['link', 'entity:node/1']],
-          text: 'Fish & <chips>',
-        },
-      },
-    )
-    expect(source).toBe(
-      '<!-- <ParagraphLink key="no" /> -->\n<p><ParagraphLink key="cta" class="cta" link="entity:node/1" >Fish &amp; &lt;chips></ParagraphLink></p>',
-    )
-    expect(compile(source).children).toEqual([
-      {
-        key: 'cta',
-        bundle: 'link',
-        fields: { link: 'entity:node/1' },
-        text: 'Fish & <chips>',
-      },
-    ])
-    expect(findParagraphTags(source).map((tag) => tag.key)).toEqual(['cta'])
   })
 })
 
 describe('buildChildren', () => {
-  const image = (fields: Record<string, string>) => ({
-    key: 'hero',
-    bundle: 'image',
-    fields,
-  })
-  const link = (value: string) => ({
-    key: 'cta',
-    bundle: 'link',
-    fields: { link: value },
-    text: 'Read more',
+  const hero = { key: 'hero', bundle: 'image' }
+  const cta = { key: 'cta', bundle: 'link' }
+  const link = (value: ContentFieldInput) => ({
+    cta: { contentFields: { field_link: value, field_title: 'Read more' } },
   })
   const errorOf = (result: ReturnType<typeof buildChildren>) =>
     'error' in result ? result.error : ''
 
+  it("sets the fields by their names, in add_paragraphs' shapes", () => {
+    expect(
+      buildChildren(
+        types,
+        ['image', 'link'],
+        [hero, cta],
+        {
+          hero: { contentFields: { field_media: { target_id: '405' } } },
+          cta: {
+            contentFields: {
+              field_link: { uri: 'entity:node/12' },
+              field_title: 'Read more',
+            },
+          },
+        },
+        [],
+      ),
+    ).toMatchObject({
+      children: [
+        {
+          bundle: 'image',
+          values: [
+            {
+              fieldName: 'field_media',
+              fieldValue: { entityType: 'media', entityId: '405' },
+            },
+          ],
+          options: { bkCompositionKey: 'hero' },
+        },
+        {
+          bundle: 'link',
+          values: [
+            { fieldName: 'field_link', fieldValue: 'entity:node/12' },
+            { fieldName: 'field_title', fieldValue: 'Read more' },
+          ],
+          options: { bkCompositionKey: 'cta' },
+        },
+      ],
+    })
+  })
+
   it('needs every field of a new paragraph', () => {
-    expect(errorOf(buildChildren(types, ['image'], [image({})], []))).toContain(
-      '<ParagraphImage key="hero"> is new: it needs media',
+    expect(errorOf(buildChildren(types, ['image'], [hero], {}, []))).toContain(
+      '<ParagraphImage key="hero"> is new: paragraphs.hero.contentFields needs field_media, a media item from search_media',
+    )
+    expect(
+      errorOf(
+        buildChildren(
+          types,
+          ['link'],
+          [cta],
+          { cta: { contentFields: { field_link: 'entity:node/1' } } },
+          [],
+        ),
+      ),
+    ).toContain(
+      '<ParagraphLink key="cta"> is new: paragraphs.cta.contentFields needs field_title',
     )
   })
 
@@ -170,31 +177,81 @@ describe('buildChildren', () => {
       'tel:+41000000000',
     ]) {
       expect(
-        buildChildren(types, ['link'], [link(value)], []),
+        buildChildren(types, ['link'], [cta], link(value), []),
         value,
       ).toHaveProperty('children')
     }
     for (const value of ['/de/baden', 'javascript:alert(1)', 'entity:node/x']) {
       expect(
-        errorOf(buildChildren(types, ['link'], [link(value)], [])),
-      ).toContain(`link="${value}": a link URI`)
+        errorOf(buildChildren(types, ['link'], [cta], link(value), [])),
+      ).toContain(`field_link "${value}": a link URI`)
     }
   })
 
+  it("refuses a link's title: the label is its own field", () => {
+    expect(
+      errorOf(
+        buildChildren(
+          types,
+          ['link'],
+          [cta],
+          link({ uri: 'entity:node/1', title: 'Read' }),
+          [],
+        ),
+      ),
+    ).toContain('field_link takes the URI alone: its label is field_title.')
+  })
+
+  it("takes a reference of the field's type, by its ID", () => {
+    for (const value of [
+      { entityType: 'node', entityId: '4' },
+      { entityType: 'media', entityId: 'x' },
+      '405',
+    ]) {
+      expect(
+        errorOf(
+          buildChildren(
+            types,
+            ['image'],
+            [hero],
+            { hero: { contentFields: { field_media: value } } },
+            [],
+          ),
+        ),
+      ).toContain('<ParagraphImage key="hero"> field_media')
+    }
+  })
+
+  it('keeps the label within its length', () => {
+    expect(
+      errorOf(
+        buildChildren(
+          types,
+          ['link'],
+          [cta],
+          {
+            cta: {
+              contentFields: {
+                field_link: 'entity:node/1',
+                field_title: 'A label far too long for it',
+              },
+            },
+          },
+          [],
+        ),
+      ),
+    ).toContain('field_title has at most 20 characters (it has 27)')
+  })
+
   it("keeps a paragraph by its key, and leaves out what isn't written", () => {
-    const result = buildChildren(
-      types,
-      ['image'],
-      [image({})],
-      [
-        {
-          uuid: 'u1',
-          bundle: 'image',
-          isVisible: true,
-          options: { bkCompositionKey: 'hero' },
-        },
-      ],
-    )
+    const result = buildChildren(types, ['image'], [hero], {}, [
+      {
+        uuid: 'u1',
+        bundle: 'image',
+        isVisible: true,
+        options: { bkCompositionKey: 'hero' },
+      },
+    ])
     expect(result).toEqual({
       children: [
         {
@@ -207,20 +264,33 @@ describe('buildChildren', () => {
     })
   })
 
-  it("refuses an unknown attribute and a type the field doesn't take", () => {
+  it("refuses an unknown field, values without a tag, and a type the field doesn't take", () => {
     const error = errorOf(
       buildChildren(
         types,
         ['image'],
-        [image({ media: '4', src: 'x.jpg' }), link('entity:node/1')],
+        [hero, cta],
+        {
+          hero: {
+            contentFields: {
+              field_media: { entityType: 'media', entityId: '4' },
+              field_src: 'x.jpg',
+            },
+          },
+          ...link('entity:node/1'),
+          teaser: { contentFields: {} },
+        },
         [],
       ),
     )
     expect(error).toContain(
-      '<ParagraphImage key="hero"> has no attribute "src". It takes: key, class, id, media.',
+      '<ParagraphImage key="hero"> has no field field_src. It takes: field_media.',
     )
     expect(error).toContain(
       '<ParagraphLink key="cta">: this composition doesn\'t take ParagraphLink paragraphs.',
+    )
+    expect(error).toContain(
+      'paragraphs.teaser: the source places no paragraph with this key.',
     )
   })
 })
@@ -241,7 +311,7 @@ describe('checkNesting', () => {
   it('refuses what the parser moves, splits or adds, with the line', () => {
     expect(
       messagesOf(
-        '<div>\n  <p class="lead">Text <ParagraphImage key="hero" media="1" /></p>\n</div>',
+        '<div>\n  <p class="lead">Text <ParagraphImage key="hero" /></p>\n</div>',
       ),
     ).toEqual([
       {
@@ -251,9 +321,7 @@ describe('checkNesting', () => {
       },
     ])
     expect(
-      messagesOf(
-        '<a href="#x">\n  <ParagraphLink key="cta" link="entity:node/1">Read</ParagraphLink>\n</a>',
-      )[0],
+      messagesOf('<a href="#x">\n  <ParagraphLink key="cta" />\n</a>')[0],
     ).toMatchObject({ line: 2 })
     expect(messagesOf('<table>\n  <tr><td>Cell</td></tr>\n</table>')).toEqual([
       {
@@ -358,10 +426,19 @@ describe('writeGuide', () => {
       expect(guide).toContain('`' + tag + '`')
     }
     expect(guide).toContain('The site part.')
-    expect(guide).toContain('`<ParagraphImage key media />`')
+    expect(guide).toContain('`<ParagraphImage key />`')
+    expect(guide).toContain(
+      '`field_media`: a media item from **search_media**, `{ "entityType": "media", "entityId": "405" }`.',
+    )
     // The editor measures each image's box: the agent gives it a shape.
     expect(guide).toContain('the editor measures its box')
-    expect(guide).toContain('`<ParagraphLink key link>label</ParagraphLink>`')
+    expect(guide).toContain('`<ParagraphLink key />`')
+    expect(guide).toContain('`field_link`: a link URI')
+    expect(guide).toContain('`field_title`: its label')
+    // Where the values go, with an example.
+    expect(guide).toContain(
+      'paragraphs: { "hero": { "contentFields": { "field_media":',
+    )
     expect(guide).toContain('A card that is one link')
     // A link's label is its own field, even where compositions have texts.
     expect(guide).toContain('in plain words, not a `{{ texts.… }}`')

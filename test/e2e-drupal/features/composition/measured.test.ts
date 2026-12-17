@@ -9,6 +9,7 @@ import {
 import { clickItemAction } from '../../support/itemActions'
 import { openSidebar } from '../../support/sidebar'
 import { runAgentTool } from '../../support/agent'
+import { placedImages, placedLink } from '../../support/composition'
 import { countMutations, nextMutation } from '../../support/mutations'
 import { resetSandbox, sandboxHost, workerSandbox } from '../../support/sandbox'
 import {
@@ -115,13 +116,21 @@ describe('composition: measured images', async () => {
       }))
   }
 
-  async function create(source: string) {
+  /** Writes a composition whose images all show the same media item. */
+  async function create(
+    source: string,
+    links: ReturnType<typeof placedLink> = {},
+  ) {
     const added = nextMutation(page, 'pbAddComposition')
     const started = Date.now()
+    const images = [...source.matchAll(/<ParagraphImage key="([^"]+)"/g)].map(
+      (match) => match[1]!,
+    )
     const result = await runAgentTool(page, 'create_composition', {
       parent,
       position: 'end',
       source,
+      paragraphs: { ...placedImages(mediaId, ...images), ...links },
     })
     expect(result).toMatchObject({ success: true })
     const variables = await added
@@ -136,14 +145,15 @@ describe('composition: measured images', async () => {
   }
 
   test('stores the boxes of the images in the flow, in a tab and in a dialog', async () => {
-    const { result, value, uuid, optionKey } = await create(`<section class="m">
-  <ParagraphImage key="hero" class="hero" media="${mediaId}" />
+    const { result, value, uuid, optionKey } = await create(
+      `<section class="m">
+  <ParagraphImage key="hero" class="hero" />
   <Tabs default="a" class="tabs">
     <Tab value="a" label="A"><p>First</p></Tab>
-    <Tab value="b" label="B"><ParagraphImage key="in-tab" class="half" media="${mediaId}" /></Tab>
+    <Tab value="b" label="B"><ParagraphImage key="in-tab" class="half" /></Tab>
   </Tabs>
-  <Dialog class="box" label="Open"><ParagraphImage key="in-dialog" class="pop" media="${mediaId}" /></Dialog>
-  <ParagraphLink key="cta" link="internal:/en">Read more</ParagraphLink>
+  <Dialog class="box" label="Open"><ParagraphImage key="in-dialog" class="pop" /></Dialog>
+  <ParagraphLink key="cta" />
 </section>
 <style>
 .hero { display: block; aspect-ratio: 4 / 3; }
@@ -152,7 +162,9 @@ describe('composition: measured images', async () => {
 }
 .half { display: block; width: 50%; aspect-ratio: 1; }
 .pop { display: block; width: min(80vw, 400px); aspect-ratio: 3 / 2; }
-</style>`)
+</style>`,
+      placedLink('cta', 'internal:/en', 'Read more'),
+    )
     expect(result.note).toBeUndefined()
     measuredUuid = uuid
     measuredOption = { key: optionKey, value }
@@ -246,11 +258,11 @@ describe('composition: measured images', async () => {
 
   test('warns of a box that takes its width from its content, and of one the window sizes', async () => {
     const { result, value, seconds } = await create(`<section class="w">
-  <div class="row"><ParagraphImage key="squeezed" media="${mediaId}" /><p>Next to it</p></div>
-  <Dialog class="box" label="Open"><ParagraphImage key="in-dialog" media="${mediaId}" /></Dialog>
-  <ParagraphImage key="by-window" class="by-window" media="${mediaId}" />
-  <div class="cells"><ParagraphImage key="in-cell" media="${mediaId}" /><p>Beside it</p></div>
-  <div class="row"><ParagraphImage key="grows" class="grows" media="${mediaId}" /><p>Next to it</p></div>
+  <div class="row"><ParagraphImage key="squeezed" /><p>Next to it</p></div>
+  <Dialog class="box" label="Open"><ParagraphImage key="in-dialog" /></Dialog>
+  <ParagraphImage key="by-window" class="by-window" />
+  <div class="cells"><ParagraphImage key="in-cell" /><p>Beside it</p></div>
+  <div class="row"><ParagraphImage key="grows" class="grows" /><p>Next to it</p></div>
 </section>
 <style>
 .row { display: flex; }
@@ -287,9 +299,9 @@ describe('composition: measured images', async () => {
   test('crops to a box with a shape of its own, not to one its neighbours size', async () => {
     const { result, value } = await create(`<section class="s">
   <div class="mosaic">
-    <ParagraphImage key="big" class="big" media="${mediaId}" />
+    <ParagraphImage key="big" class="big" />
     <p class="tile">A tile</p>
-    <ParagraphImage key="square" class="square" media="${mediaId}" />
+    <ParagraphImage key="square" class="square" />
   </div>
 </section>
 <style>
@@ -312,14 +324,14 @@ describe('composition: measured images', async () => {
 
   test("a visitor's image is never loaded smaller than it's shown, nor much larger", async () => {
     const { result } = await create(`<section class="fit">
-  <ParagraphImage key="fit-wide" class="wide" media="${mediaId}" />
+  <ParagraphImage key="fit-wide" class="wide" />
   <div class="cols">
-    <ParagraphImage key="fit-a" class="cell" media="${mediaId}" />
-    <ParagraphImage key="fit-b" class="cell" media="${mediaId}" />
-    <ParagraphImage key="fit-c" class="cell" media="${mediaId}" />
+    <ParagraphImage key="fit-a" class="cell" />
+    <ParagraphImage key="fit-b" class="cell" />
+    <ParagraphImage key="fit-c" class="cell" />
   </div>
   <div class="split">
-    <ParagraphImage key="fit-side" class="side" media="${mediaId}" />
+    <ParagraphImage key="fit-side" class="side" />
     <p>Beside it</p>
   </div>
 </section>
