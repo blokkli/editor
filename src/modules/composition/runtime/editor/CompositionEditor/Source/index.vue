@@ -4,6 +4,18 @@
     <p v-if="sourceNotice" class="text-sm text-red-normal">
       {{ sourceNotice }}
     </p>
+    <p
+      v-if="isUnmeasured && canCompile"
+      class="text-sm text-mono-700"
+      data-test="composition-unmeasured"
+    >
+      {{
+        $t(
+          'compositionSourceUnmeasured',
+          "Its images aren't measured yet, so they load at the composition's full width. Compiling it again measures them.",
+        )
+      }}
+    </p>
     <div v-if="canCompile" class="flex items-center gap-10">
       <button
         type="button"
@@ -33,10 +45,12 @@ import {
   useBlokkli,
   useRuntimeConfig,
 } from '#imports'
+import { nodesInOrder } from '../../../shared/format'
 import type { StoredComposition } from '../../../shared/format'
 import { compileSource } from '../../../helpers/compile'
-import { measureCompiledAgain } from '../../measure'
+import { imageKeysOf, measureCompiledAgain, placeOf } from '../../measure'
 import { readCompiled } from '../../../shared/convert'
+import { readMeasured } from '../../../shared/measured'
 import { scopeOf } from '../../../shared/scope'
 import {
   asStoredComposition,
@@ -49,8 +63,8 @@ import {
 // The backend stores it beside the signed output, which pages load without it:
 // it's loaded here, and shown only if it belongs to the output (its scopeOf is
 // the output's scope). For one whose signature doesn't verify (or whose key was
-// revoked), who may write compositions compiles it again from its source, and
-// the new value is stored at once.
+// revoked), or whose images aren't measured, who may write compositions
+// compiles it again from its source, and the new value is stored at once.
 const props = defineProps<{
   data: StoredComposition | null
   uuid: string
@@ -151,13 +165,35 @@ const status = computed(() => {
     : $t('compositionSourceEmpty', 'This composition is empty.')
 })
 
+/**
+ * A verified composition with images but no measurement of this output: one
+ * the CLI compiled (the bakes), or a write that couldn't measure. Only one in
+ * a field of the entity being edited is measured.
+ */
+const isUnmeasured = computed(() => {
+  if (outcome.value !== 'verified' || !value.value) return false
+  const compiled = readCompiled(value.value.compiled)
+  if (!compiled || compiled === 'newer' || !placeOf(app, props.uuid)) {
+    return false
+  }
+  const keys = nodesInOrder(compiled.tree).flatMap((node) =>
+    node.kind === 'child' ? [node.key] : [],
+  )
+  return (
+    imageKeysOf(app, compiled.tree).length > 0 &&
+    !readMeasured(value.value.measured, value.value.signature, keys)
+  )
+})
+
 const canCompile = computed(
   () =>
     sourceState.value === 'paired' &&
     !!source.value &&
     !!adapter.getAuthToken &&
     permissions.hasPermission('write_compositions') &&
-    (outcome.value === 'invalid' || outcome.value === 'revoked'),
+    (outcome.value === 'invalid' ||
+      outcome.value === 'revoked' ||
+      isUnmeasured.value),
 )
 
 /** Compiles the stored source again: the paragraphs it places stay as they are. */

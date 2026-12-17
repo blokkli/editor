@@ -576,6 +576,7 @@
   "compositionSourceInvalid": "D Signatur isch ungültig: Bis zum Nomol-Kompiliere wird d Komposition nid aazeigt.",
   "compositionSourceRevoked": "Mit eme widerruefene Schlüssel signiert: bis zum Nomol-Kompiliere ohni Styles aazeigt.",
   "compositionSourceUnavailable": "Der Quelltext der Komposition konnte nicht geladen werden.",
+  "compositionSourceUnmeasured": "D Bilder vo dere Komposition sind no nöd vermässe und werded drum i de volle Breiti vo de Komposition glade. S Nomol-Kompiliere vermisst sie.",
   "compositionSourceUnpaired": "Der gespeicherte Quelltext gehört nicht zu dem, was die Seite zeigt. Bitten Sie den KI-Assistenten, die Komposition neu zu schreiben.",
   "compositionSourceUnsupported": "Dä Browser cha Signature nume under ere https-Adrässe prüefe.",
   "compositionSourceVerified": "Dr Quelltext vo dere Komposition. Er wird über dr KI-Assischtänt gänderet.",

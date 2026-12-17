@@ -125,6 +125,7 @@
   "compositionSourceEmpty": "Cette composition est vide.",
   "compositionSourceInvalid": "Sa signature n'est pas valide : elle ne s'affiche pas tant qu'elle n'est pas compilée à nouveau.",
   "compositionSourceRevoked": "Signée avec une clé révoquée : affichée sans ses styles jusqu'à ce qu'elle soit compilée à nouveau.",
+  "compositionSourceUnmeasured": "Les images de cette composition ne sont pas encore mesurées : elles se chargent donc sur toute la largeur de la composition. La compiler à nouveau les mesure.",
   "compositionSourceUnsupported": "Ce navigateur ne peut vérifier les signatures qu'à une adresse https.",
   "compositionSourceVerified": "La source de cette composition. Elle se modifie avec l'assistant IA.",
   "deleteError": "L'élément n'a pas pu être supprimé.",

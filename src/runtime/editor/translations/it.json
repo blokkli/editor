@@ -121,6 +121,7 @@
   "compositionSourceEmpty": "Questa composizione è vuota.",
   "compositionSourceInvalid": "La firma non è valida: non viene mostrata finché non viene compilata di nuovo.",
   "compositionSourceRevoked": "Firmata con una chiave revocata: mostrata senza i suoi stili finché non viene compilata di nuovo.",
+  "compositionSourceUnmeasured": "Le immagini di questa composizione non sono ancora misurate, quindi vengono caricate a tutta la larghezza della composizione. Compilarla di nuovo le misura.",
   "compositionSourceUnsupported": "Questo browser può verificare le firme solo a un indirizzo https.",
   "compositionSourceVerified": "La sorgente di questa composizione. Si modifica tramite l'assistente IA.",
   "deleteError": "L'elemento non può essere rimosso.",

@@ -116,8 +116,11 @@ What a page once rendered keeps rendering.
 
 `CompositionNotice` says why, while editing only. Who may write compositions
 fixes `invalid` and `revoked` with "Compile again" in the source editor
-(`runtime/editor/CompositionEditor/Source`): it compiles the stored source anew
-and signs it with the environment's current private key.
+(`runtime/editor/CompositionEditor/Source`): it compiles the stored source anew,
+signs it with the environment's current private key and measures its images. It
+also shows for a verified composition in a field of the entity being edited
+whose images have no measurement of this output (the bakes', or a write that
+couldn't measure).
 
 ## Components and mechanics
 

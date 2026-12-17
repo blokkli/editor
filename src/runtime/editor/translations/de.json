@@ -576,6 +576,7 @@
   "compositionSourceInvalid": "Die Signatur ist ungültig: Bis zum erneuten Kompilieren wird die Komposition nicht angezeigt.",
   "compositionSourceRevoked": "Mit einem widerrufenen Schlüssel signiert: bis zum erneuten Kompilieren ohne Styles angezeigt.",
   "compositionSourceUnavailable": "Der Quelltext der Komposition konnte nicht geladen werden.",
+  "compositionSourceUnmeasured": "Die Bilder dieser Komposition sind noch nicht vermessen und werden deshalb in der vollen Breite der Komposition geladen. Erneutes Kompilieren vermisst sie.",
   "compositionSourceUnpaired": "Der gespeicherte Quelltext gehört nicht zu dem, was die Seite zeigt. Bitten Sie den KI-Assistenten, die Komposition neu zu schreiben.",
   "compositionSourceUnsupported": "Dieser Browser kann Signaturen nur unter einer https-Adresse prüfen.",
   "compositionSourceVerified": "Der Quelltext dieser Komposition. Er wird über den KI-Assistenten geändert.",

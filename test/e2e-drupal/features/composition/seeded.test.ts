@@ -4,7 +4,13 @@ import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 import { runAgentTool } from '../../support/agent'
 import { selectBlock } from '../../support/blocks'
+import {
+  closeComplexOption,
+  complexOptionOverlay,
+} from '../../support/complexOptions'
 import { recordHydrationMessages } from '../../support/hydration'
+import { clickItemAction } from '../../support/itemActions'
+import { nextMutation } from '../../support/mutations'
 import {
   resetSandbox,
   sandboxHost,
@@ -18,6 +24,7 @@ import {
   openAnonymousPage,
   openEditor,
 } from '../../support/session'
+import { measuredFor } from '../../../../src/modules/composition/runtime/shared/measured'
 
 const PATH = '/en/seeded-composition'
 
@@ -38,7 +45,7 @@ const CHILDREN = {
  * content files.
  *
  * Page lifecycle: an anonymous page for the server's HTML, then one editor
- * page for the other tests, which the last one changes.
+ * page for the other tests, which the last two change.
  */
 describe('composition: seeded', async () => {
   const sandbox = workerSandbox()
@@ -72,8 +79,7 @@ describe('composition: seeded', async () => {
       .poll(() => page.locator('[data-bkc-child="picture"] img').count())
       .toBe(1)
     // The bake measured nothing: its image is as wide as the frame (`wide`),
-    // cropped at the agent's 3:2, which the 4:3 file covers at the box's
-    // width. Without a measurement, it loads lazily.
+    // uncropped, and loads lazily.
     expect(
       await page
         .locator('[data-bkc-child="picture"] img')
@@ -141,6 +147,44 @@ describe('composition: seeded', async () => {
     expect(read.source).toMatch(
       /<ParagraphLink key="more"[^>]* link="entity:node\/\d+"\s*>More<\/ParagraphLink>/,
     )
+  })
+
+  test('compiled again, its image is measured', async () => {
+    const uuid = seedUuid('paragraph', 'seeded-composition')
+    const image = page.locator('[data-bkc-child="picture"] img')
+    const loading = () =>
+      image.evaluate((img) => [
+        img.getAttribute('loading'),
+        img.getAttribute('fetchpriority'),
+      ])
+    expect(await loading()).toEqual(['lazy', null])
+
+    await selectBlock(page, uuid)
+    await clickItemAction(page, 'edit')
+    const overlay = complexOptionOverlay(page, 'composition')
+    await overlay.locator('[data-test="composition-source"] summary').click()
+    const button = overlay.locator('[data-test="composition-compile"]')
+    await button.waitFor({ state: 'visible', timeout: 5000 })
+    expect(
+      await overlay.locator('[data-test="composition-unmeasured"]').isVisible(),
+    ).toBe(true)
+
+    const stored = nextMutation(
+      page,
+      'pbUpdateParagraphOption',
+      (variables) => variables.uuid === uuid,
+    )
+    await button.click()
+    const value = JSON.parse((await stored).value)
+    expect(value.measured.for).toBe(measuredFor(value.signature))
+    expect(Object.keys(value.measured.images)).toEqual(['picture'])
+    // Measured: nothing more to compile.
+    await button.waitFor({ state: 'detached' })
+    await closeComplexOption(page, 'composition')
+
+    // The first block, its image in the first screen: loaded with the page,
+    // and first.
+    await expect.poll(loading).toEqual(['eager', 'high'])
   })
 
   test('a changed source keeps them', async () => {
