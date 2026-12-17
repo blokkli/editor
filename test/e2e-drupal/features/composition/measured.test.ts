@@ -11,7 +11,12 @@ import { openSidebar } from '../../support/sidebar'
 import { runAgentTool } from '../../support/agent'
 import { countMutations, nextMutation } from '../../support/mutations'
 import { resetSandbox, sandboxHost, workerSandbox } from '../../support/sandbox'
-import { editorPath, openEditor, withApp } from '../../support/session'
+import {
+  editorPath,
+  openEditor,
+  openPage,
+  withApp,
+} from '../../support/session'
 import {
   MEASURED_TOP_HIDDEN,
   measuredFor,
@@ -25,6 +30,33 @@ const CONTENT_SIZES =
   '(min-width: 1296px) 752px, (min-width: 1280px) calc(100vw - 544px), (min-width: 1024px) calc(100vw - 448px), (min-width: 768px) calc(100vw - 64px), calc(100vw - 32px)'
 const WIDE_SIZES =
   '(min-width: 1296px) 1200px, (min-width: 1024px) calc(100vw - 96px), (min-width: 768px) calc(100vw - 64px), calc(100vw - 32px)'
+
+/** The window widths a visitor's page is checked at. */
+const WINDOWS = [375, 412, 600, 768, 900, 1024, 1100, 1280, 1440, 1920]
+
+/**
+ * The width `sizes` gives at a window width: its first entry that applies.
+ * The renderer writes `Npx`, `Xvw` or `calc(Xvw ± Ypx)`.
+ */
+function sizesAt(sizes: string, window: number): number {
+  for (const entry of sizes.split(', ')) {
+    const [, minWidth, value] = /^(?:\(min-width: (\d+)px\) )?(.+)$/.exec(
+      entry,
+    )!
+    if (minWidth && window < Number(minWidth)) continue
+    const calc = /^calc\(([\d.]+)vw ([+-]) ([\d.]+)px\)$/.exec(value!)
+    if (calc) {
+      const px = Number(calc[3]) * (calc[2] === '-' ? -1 : 1)
+      return (Number(calc[1]) / 100) * window + px
+    }
+    const vw = /^([\d.]+)vw$/.exec(value!)
+    if (vw) return (Number(vw[1]) / 100) * window
+    const px = /^([\d.]+)px$/.exec(value!)
+    if (px) return Number(px[1])
+    throw new Error(`Not a size: ${value}`)
+  }
+  throw new Error(`No size applies at ${window}: ${sizes}`)
+}
 
 /** The width a range gives at `x`. */
 function widthAt(ranges: MeasuredRange[], x: number): number {
@@ -276,6 +308,82 @@ describe('composition: measured images', async () => {
     expect(
       images.square.ranges.every((range: MeasuredRange) => range.ratio === 1),
     ).toBe(true)
+  })
+
+  test("a visitor's image is never loaded smaller than it's shown, nor much larger", async () => {
+    const { result } = await create(`<section class="fit">
+  <ParagraphImage key="fit-wide" class="wide" media="${mediaId}" />
+  <div class="cols">
+    <ParagraphImage key="fit-a" class="cell" media="${mediaId}" />
+    <ParagraphImage key="fit-b" class="cell" media="${mediaId}" />
+    <ParagraphImage key="fit-c" class="cell" media="${mediaId}" />
+  </div>
+  <div class="split">
+    <ParagraphImage key="fit-side" class="side" media="${mediaId}" />
+    <p>Beside it</p>
+  </div>
+</section>
+<style>
+.fit { display: grid; gap: 24px; padding-inline: 16px; }
+.wide { aspect-ratio: 16 / 9; }
+.cols { display: grid; gap: 12px; }
+@container (min-width: 40rem) {
+  .cols { grid-template-columns: repeat(3, 1fr); }
+}
+.cell { aspect-ratio: 1; }
+.split { display: grid; grid-template-columns: 2fr 1fr; gap: 24px; }
+.side { aspect-ratio: 3 / 4; }
+</style>`)
+    expect(result.note).toBeUndefined()
+
+    // The edit state, as a visitor's page shows it.
+    const preview = await openPage(
+      sandbox,
+      'Anna Keller',
+      `/en/blank?blokkliPreview=${parent.uuid}`,
+    )
+    try {
+      const keys = ['fit-wide', 'fit-a', 'fit-b', 'fit-c', 'fit-side']
+      await preview.locator('[data-bkc-child="fit-side"] img').waitFor()
+      const misses: string[] = []
+      for (const window of WINDOWS) {
+        await preview.setViewportSize({ width: window, height: 900 })
+        const shown = await preview.evaluate(
+          (keys) =>
+            keys.map((key) => {
+              const img = document.querySelector<HTMLImageElement>(
+                `[data-bkc-child="${key}"] img`,
+              )!
+              const box = img.getBoundingClientRect()
+              return {
+                key,
+                sizes: img.getAttribute('sizes')!,
+                width: box.width,
+                height: box.height,
+                file:
+                  Number(img.getAttribute('width')) /
+                  Number(img.getAttribute('height')),
+              }
+            }),
+          keys,
+        )
+        for (const image of shown) {
+          // The file covers its box: where the box is narrower than the
+          // file's shape, it's drawn wider than the box.
+          const needed =
+            image.width * Math.max(1, image.file / (image.width / image.height))
+          const loaded = sizesAt(image.sizes, window)
+          if (loaded < needed - 0.5 || loaded > needed * 1.03 + 0.5) {
+            misses.push(
+              `${image.key} at ${window}: sizes ${loaded.toFixed(1)}, shown ${needed.toFixed(1)}`,
+            )
+          }
+        }
+      }
+      expect(misses).toEqual([])
+    } finally {
+      await preview.close()
+    }
   })
 
   test('measures again when the source is compiled again', async () => {
