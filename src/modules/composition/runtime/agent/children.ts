@@ -73,7 +73,7 @@ export function buildChildren(
       const field = fields.find((f) => f.attribute === attribute)
       if (!field) {
         errors.push(
-          `${tag} has no attribute "${attribute}". It takes: ${['key', 'class', 'id', ...fields.map((f) => f.attribute)].join(', ')}${fields.some((f) => f.targetType === 'media') ? ', :image-style' : ''}.`,
+          `${tag} has no attribute "${attribute}". It takes: ${['key', 'class', 'id', ...fields.map((f) => f.attribute)].join(', ')}.`,
         )
         continue
       }

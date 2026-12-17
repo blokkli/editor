@@ -6,14 +6,6 @@ The texts beside it:
 `{ "eyebrow": "Summer 2026", "title": "Swim in the Aare this summer", "lead": "Four new bathing spots, supervised every weekend." }`
 
 ```vue
-<script setup>
-const heroImage = {
-  width: { base: '100%', lg: '50%' },
-  ratio: '4/3',
-  priority: true,
-}
-</script>
-
 <template>
   <div class="hero on-dark">
     <div class="copy">
@@ -24,12 +16,7 @@ const heroImage = {
         >Find a bathing spot</ParagraphLink
       >
     </div>
-    <ParagraphImage
-      key="hero-image"
-      class="media"
-      media="42"
-      :image-style="heroImage"
-    />
+    <ParagraphImage key="hero-image" class="media" media="42" />
   </div>
 </template>
 
@@ -40,6 +27,9 @@ const heroImage = {
   padding: var(--space-lg) var(--space-sm);
   background: var(--color-primary);
   color: var(--color-white);
+}
+.media {
+  aspect-ratio: 4 / 3;
 }
 @container (min-width: 64rem) {
   .hero {

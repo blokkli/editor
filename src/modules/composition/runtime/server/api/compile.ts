@@ -21,7 +21,6 @@ const context: CompilerContext = {
     ]),
   ),
   components,
-  breakpoints: Object.keys(tokens.breakpoints),
   tokens: tokens.groups,
   siteClasses: getSiteClasses(tokens),
   reservedIds,

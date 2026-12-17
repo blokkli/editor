@@ -26,7 +26,6 @@ const context: CompilerContext = {
     ParagraphLink: { bundle: 'link', textField: 'field_title', rootTag: 'a' },
   },
   components,
-  breakpoints: ['sm', 'md', 'lg'],
   tokens: {},
   reservedIds: [],
 }

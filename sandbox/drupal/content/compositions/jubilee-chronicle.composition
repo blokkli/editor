@@ -1,7 +1,3 @@
-<script setup>
-const picture = { width: { base: '100%', md: '50%' }, ratio: '4/3' }
-</script>
-
 <template>
   <section class="chronicle">
     <h2 class="title">{{ texts.title }}</h2>
@@ -10,22 +6,22 @@ const picture = { width: { base: '100%', md: '50%' }, ratio: '4/3' }
       <div class="visual">
         <div class="pics">
           <div class="pic" style="--i: 0">
-            <ParagraphImage key="year-1227" class="pic-image" :image-style="picture" />
+            <ParagraphImage key="year-1227" class="pic-image" />
           </div>
           <div class="pic" style="--i: 1">
-            <ParagraphImage key="year-1476" class="pic-image" :image-style="picture" />
+            <ParagraphImage key="year-1476" class="pic-image" />
           </div>
           <div class="pic" style="--i: 2">
-            <ParagraphImage key="year-1652" class="pic-image" :image-style="picture" />
+            <ParagraphImage key="year-1652" class="pic-image" />
           </div>
           <div class="pic" style="--i: 3">
-            <ParagraphImage key="year-1864" class="pic-image" :image-style="picture" />
+            <ParagraphImage key="year-1864" class="pic-image" />
           </div>
           <div class="pic" style="--i: 4">
-            <ParagraphImage key="year-1911" class="pic-image" :image-style="picture" />
+            <ParagraphImage key="year-1911" class="pic-image" />
           </div>
           <div class="pic" style="--i: 5">
-            <ParagraphImage key="year-2027" class="pic-image" :image-style="picture" />
+            <ParagraphImage key="year-2027" class="pic-image" />
           </div>
         </div>
         <div class="progress"></div>

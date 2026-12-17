@@ -1,12 +1,3 @@
-<script setup>
-const large = {
-  width: { base: '100%', md: '66%' },
-  ratio: '4/3',
-  priority: true,
-}
-const small = { width: { base: '50%', md: '33%' }, ratio: '1/1' }
-</script>
-
 <template>
   <div class="hero">
     <div class="copy">
@@ -20,11 +11,7 @@ const small = { width: { base: '50%', md: '33%' }, ratio: '1/1' }
     </div>
 
     <div class="mosaic">
-      <ParagraphImage
-        key="old-town"
-        class="photo photo-large"
-        :image-style="large"
-      />
+      <ParagraphImage key="old-town" class="photo photo-large" />
       <div class="tile tile-countdown">
         <p class="tile-label">{{ texts.countdown_label }}</p>
         <Countdown class="countdown" to="2027-08-27T18:00" smallest="minutes">
@@ -32,8 +19,8 @@ const small = { width: { base: '50%', md: '33%' }, ratio: '1/1' }
         </Countdown>
         <p class="tile-note">{{ texts.countdown_note }}</p>
       </div>
-      <ParagraphImage key="regatta" class="photo" :image-style="small" />
-      <ParagraphImage key="band" class="photo photo-band" :image-style="small" />
+      <ParagraphImage key="regatta" class="photo" />
+      <ParagraphImage key="band" class="photo photo-band" />
       <div class="tile tile-years">
         <p class="years-number">800</p>
         <p class="years-label">{{ texts.years_label }}</p>

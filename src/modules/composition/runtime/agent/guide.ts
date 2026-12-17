@@ -101,9 +101,9 @@ never executed. These are refused, with the alternative:
 | \`ref()\`, \`computed()\`, functions, imports | \`<script setup>\` holds constants only: \`const name = { … }\` with literal values. |
 | \`<button>\`, \`<img>\`, \`<input>\`, forms, \`<script>\` | ${rows.elements} |
 
-A binding names a value, nothing more: \`:image-style="hero"\` (a constant),
-\`:image-style="cards.first"\` (a member of one), or a literal
-(\`:image-style="{ ratio: '1/1' }"\`). \`{{ name }}\` the same.
+A binding names a value, nothing more: \`:value="start"\` (a constant),
+\`:value="steps.first"\` (a member of one), or a literal (\`:value="40"\`).
+\`{{ name }}\` the same.
 
 \`<template>\` around the markup is optional.
 
@@ -120,17 +120,13 @@ There are ${tags ? 'three' : 'two'} kinds of tags:
   }`
 }
 
-const MEDIA_TEXT = `  - **Your CSS sizes its root**, like any other element: a grid cell, a
-    height, an \`aspect-ratio\`. The image covers it, cropped around the media's
-    focal point. In a box without a height, the image shows at its ratio.
-  - **\`:image-style\`** says how the image is shown, so the site loads the right
-    file:
-    - \`width\`: its share of the composition's width, per breakpoint
-      (BREAKPOINTS: \`{ base: '100%', md: '50%' }\`), matching your CSS, or a
-      length (\`'20rem'\`). Roughly is enough: leave the gaps out;
-    - \`ratio\`: one value (\`'4/3'\`, \`'1/1'\`), the crop the site loads. Match it
-      to the shape of the box at its largest; without it, the media's own ratio;
-    - \`priority: true\` for the first image of the page (loads at once).
+const MEDIA_TEXT = `  - **Your CSS shapes its root**, like any other element: an \`aspect-ratio\`,
+    a height or a grid cell, per container query where it changes. The image
+    covers it, cropped around the media's focal point. In a box without a
+    height, the image shows at its own ratio.
+  - **You don't write its size:** the editor measures its box when it saves
+    the composition, and the site loads the image for it, those in the first
+    screen at once.
   - The alt text comes from the media item: you don't write one.`
 
 const LINK_TEXT = `  - \`ATTRIBUTE\` is a link URI: a page or another entity from **search_content**
@@ -320,15 +316,11 @@ ${describeTexts(textsField, hasSiteClasses)}
 
 function describeParagraphs(
   types: Record<string, ChildType>,
-  tokens: CompositionTokens,
   hasSiteClasses: boolean,
   hasTexts: boolean,
 ): string {
   const entries = Object.values(types)
   if (!entries.length) return ''
-  const breakpoints = ['base', ...Object.keys(tokens.breakpoints)]
-    .map(code)
-    .join(', ')
   const lines = [
     '## Paragraphs',
     '',
@@ -341,7 +333,6 @@ function describeParagraphs(
     const media = fields.find(
       (f) => f.kind === 'reference' && f.targetType === 'media',
     )
-    if (media) attributes.push(':image-style')
     const signature = child.textField
       ? `<${child.tag} ${attributes.join(' ')}>label</${child.tag}>`
       : `<${child.tag} ${attributes.join(' ')} />`
@@ -357,7 +348,7 @@ function describeParagraphs(
         lines.push(
           `  - \`${field.attribute}\` is the ID of a media item, from **search_media**.`,
         )
-        lines.push(MEDIA_TEXT.replace('BREAKPOINTS', breakpoints))
+        lines.push(MEDIA_TEXT)
       } else if (field.kind === 'link') {
         lines.push(
           LINK_TEXT.replace('ATTRIBUTE', field.attribute).replace(
@@ -698,12 +689,7 @@ export function writeGuide(input: GuideInput): string {
     intro(input.components),
     input.site.trim(),
     describeElements(input.reservedIds, input.textsField, hasSiteClasses),
-    describeParagraphs(
-      input.types,
-      input.tokens,
-      hasSiteClasses,
-      !!input.textsField,
-    ),
+    describeParagraphs(input.types, hasSiteClasses, !!input.textsField),
     describeComponents(input.components, input.componentGuides),
     [
       CSS_RULES.replace(

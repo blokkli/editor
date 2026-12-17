@@ -8,7 +8,6 @@
 import type {
   CompiledComposition,
   CompositionCssNode,
-  CompositionImageStyle,
   CompositionNode,
   CompositionStyle,
   EncodedComposition,
@@ -145,7 +144,6 @@ export function encodeTree(nodes: CompositionNode[]): EncodedNode[] {
       }
       case 'child': {
         const attrs = encodeCommon(node)
-        if (node.imageStyle) attrs.imageStyle = node.imageStyle
         return Object.keys(attrs).length
           ? ['#' + node.key, node.bundle, attrs]
           : ['#' + node.key, node.bundle]
@@ -182,9 +180,6 @@ function decodeNode(node: unknown): CompositionNode | null {
       bundle: rest[0] as string,
       ...(className !== undefined ? { class: className } : {}),
       ...(id !== undefined ? { id } : {}),
-      ...(attrs.imageStyle !== undefined
-        ? { imageStyle: attrs.imageStyle as CompositionImageStyle }
-        : {}),
     }
   }
   if (head.startsWith('@')) {

@@ -113,8 +113,9 @@ export default defineCompositionTokens({
 - **`frame`** is the frame around a composition: the container your composition
   block renders it in
   ([The composition block](/modules/composition/setup#_6-the-composition-block)).
-  Placed images get their `sizes` from its width and the agent's image widths;
-  the agent gets its width on a phone, a tablet and a desktop.
+  Placed images get their `sizes` from its width and the boxes the editor
+  measures when the agent writes a composition; the agent gets its width on a
+  phone, a tablet and a desktop.
   - **One frame** for every composition is `{ description, ranges }`. When
     editors pick the container with an option of the composition block (its own,
     or a global one, as radios), give one per value:

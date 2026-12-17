@@ -90,7 +90,7 @@ describe('agent: compositions', async () => {
       parent,
       position: 'end',
       source: `<section class="intro">
-  <ParagraphImage key="hero" class="photo" media="${mediaId}" :image-style="{ ratio: '4/3' }" />
+  <ParagraphImage key="hero" class="photo" media="${mediaId}" />
   <p class="lead">Swim in the lake: <ParagraphLink key="cta" class="cta" link="internal:/en">Find a spot</ParagraphLink></p>
 </section>
 <style>

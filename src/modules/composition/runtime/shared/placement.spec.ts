@@ -1,10 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import type { CompositionBreakpoint, CompositionFrameWidth } from '../types'
-import type {
-  CompositionChildNode,
-  CompositionImageStyle,
-  CompositionNode,
-} from './format'
+import type { CompositionFrameWidth } from '../types'
+import type { CompositionChildNode, CompositionNode } from './format'
 import { MEASURED_TOP_HIDDEN } from './measured'
 import type { MeasuredImage } from './measured'
 import { FIRST_SCREEN, placeImages } from './placement'
@@ -33,19 +29,8 @@ const SMALL: CompositionFrameWidth = {
 // The whole window: the composition's width is the window's.
 const FULL: CompositionFrameWidth = { ranges: { 0: { vw: 100 } } }
 
-const BREAKPOINTS = {
-  sm: { label: 'S', minWidth: '30rem' },
-  md: { label: 'M', minWidth: '48rem' },
-  lg: { label: 'L', minWidth: '64rem' },
-}
-
-function child(key: string, imageStyle?: CompositionImageStyle) {
-  return {
-    kind: 'child',
-    key,
-    bundle: 'image',
-    ...(imageStyle ? { imageStyle } : {}),
-  } satisfies CompositionChildNode
+function child(key: string) {
+  return { kind: 'child', key, bundle: 'image' } satisfies CompositionChildNode
 }
 
 function image(
@@ -66,18 +51,13 @@ function measuredPlacement(
     tree: [node],
     measured: new Map([['a', measured]]),
     frame,
-    breakpoints: BREAKPOINTS,
   })(node)
 }
 
-/** The placement of one image without a measurement: its style, or none. */
-function unmeasuredPlacement(
-  style: CompositionImageStyle | undefined,
-  frame: CompositionFrameWidth | undefined,
-  breakpoints: Record<string, CompositionBreakpoint> = BREAKPOINTS,
-) {
-  const node = child('a', style)
-  return placeImages({ tree: [node], measured: null, frame, breakpoints })(node)
+/** The placement of one image without a measurement. */
+function unmeasuredPlacement(frame: CompositionFrameWidth | undefined) {
+  const node = child('a')
+  return placeImages({ tree: [node], measured: null, frame })(node)
 }
 
 describe('placeImages: the measured box in its frame', () => {
@@ -239,7 +219,7 @@ describe('placeImages: the measured box in its frame', () => {
 
 describe('placeImages: without a measurement', () => {
   it("gives a placed paragraph without one the frame's width, uncropped", () => {
-    const placement = unmeasuredPlacement(undefined, WIDE)
+    const placement = unmeasuredPlacement(WIDE)
     const sizes =
       '(min-width: 1296px) 1200px, (min-width: 1024px) calc(100vw - 96px), (min-width: 768px) calc(100vw - 64px), calc(100vw - 32px)'
     expect(placement.sizes).toBe(sizes)
@@ -250,107 +230,55 @@ describe('placeImages: without a measurement', () => {
     expect(placement).toMatchObject({ eager: false, priority: false })
   })
 
-  it('sizes an image the measurement left out without it, and loads it lazily', () => {
+  it("gives an image the measurement left out the frame's width, loaded lazily", () => {
     const measured = child('measured')
-    const styled = child('styled', { width: '50%', priority: true })
     const plain = child('plain')
     const placementOf = placeImages({
-      tree: [measured, styled, plain],
+      tree: [measured, plain],
       measured: new Map([['measured', image([{ from: 0, width: [0.5, 0] }])]]),
       frame: WIDE,
-      breakpoints: BREAKPOINTS,
       atTop: true,
     })
-    // Its old style still sizes it; its priority doesn't: the measurement
-    // decides the loading.
-    expect(placementOf(styled).sizes).toBe(placementOf(measured).sizes)
-    expect(placementOf(styled)).toMatchObject({
+    expect(placementOf(measured)).toMatchObject({
+      eager: true,
+      priority: true,
+    })
+    expect(placementOf(plain)).toMatchObject({
+      sizes:
+        '(min-width: 1296px) 1200px, (min-width: 1024px) calc(100vw - 96px), (min-width: 768px) calc(100vw - 64px), calc(100vw - 32px)',
       eager: false,
       priority: false,
     })
-    expect(placementOf(plain).sizes).toBe(
-      '(min-width: 1296px) 1200px, (min-width: 1024px) calc(100vw - 96px), (min-width: 768px) calc(100vw - 64px), calc(100vw - 32px)',
-    )
-  })
-
-  it("sizes an old tree's image by the agent's widths at each breakpoint", () => {
-    const placement = unmeasuredPlacement(
-      { width: { base: '100%', md: '50%' }, ratio: '4/3' },
-      WIDE,
-    )
-    expect(placement.sizes).toBe(
-      '(min-width: 1296px) 600px, (min-width: 1024px) calc(50vw - 48px), (min-width: 832px) calc(50vw - 32px), (min-width: 768px) calc(100vw - 64px), calc(100vw - 32px)',
-    )
-    expect(placement.maxWidth).toBe(768)
-    expect(placement.sources.map((s) => s.ratio)).toEqual([1.3333])
-    expect(placement).toMatchObject({ eager: false, priority: false })
-  })
-
-  it("takes an old tree's fixed length", () => {
-    const placement = unmeasuredPlacement({ width: '20rem' }, WIDE)
-    expect(placement.sizes).toBe('320px')
-    expect(placement.maxWidth).toBe(320)
-    expect(placement.sources[0]!.ratio).toBeUndefined()
-  })
-
-  it("loads an old tree's image with priority first", () => {
-    const placement = unmeasuredPlacement({ priority: true }, WIDE)
-    expect(placement).toMatchObject({ eager: true, priority: true })
   })
 
   it('takes the whole window up to 1920 px without a frame', () => {
-    const placement = unmeasuredPlacement({}, undefined)
+    const placement = unmeasuredPlacement(undefined)
     expect(placement.sizes).toBe('(min-width: 1920px) 1920px, 100vw')
     expect(placement.maxWidth).toBe(1920)
   })
 
   it('follows the frame from range to range', () => {
-    const placement = unmeasuredPlacement(
-      {},
-      {
-        ranges: {
-          0: { vw: 100 },
-          600: { vw: 100, px: -40 },
-          1040: { px: 1000 },
-        },
+    const placement = unmeasuredPlacement({
+      ranges: {
+        0: { vw: 100 },
+        600: { vw: 100, px: -40 },
+        1040: { px: 1000 },
       },
-      {},
-    )
+    })
     expect(placement.sizes).toBe(
       '(min-width: 1040px) 1000px, (min-width: 600px) calc(100vw - 40px), 100vw',
     )
   })
 
-  it('takes a share of a frame that narrows', () => {
-    const placement = unmeasuredPlacement(
-      { width: { base: '100%', md: '50%' } },
-      {
-        ranges: {
-          0: { vw: 100, px: -32 },
-          768: { vw: 83.33, px: -29 },
-          1280: { vw: 66.67, px: -56 },
-          1380: { px: 864 },
-        },
-      },
-    )
-    expect(placement.sizes).toBe(
-      '(min-width: 1380px) 432px, (min-width: 1280px) calc(33.34vw - 28px), (min-width: 957px) calc(41.67vw - 14px), (min-width: 768px) calc(83.33vw - 29px), calc(100vw - 32px)',
-    )
-  })
-
   it('leaves out frame entries that are no width', () => {
-    const placement = unmeasuredPlacement(
-      {},
-      {
-        ranges: {
-          0: { vw: 100 },
-          1000: { px: 1000 },
-          500: { vw: -10 },
-          ['x' as unknown as number]: { px: 10 },
-        },
+    const placement = unmeasuredPlacement({
+      ranges: {
+        0: { vw: 100 },
+        1000: { px: 1000 },
+        500: { vw: -10 },
+        ['x' as unknown as number]: { px: 10 },
       },
-      {},
-    )
+    })
     expect(placement.sizes).toBe('(min-width: 1000px) 1000px, 100vw')
   })
 })
@@ -379,7 +307,6 @@ describe('placeImages: loading', () => {
       tree,
       measured,
       frame: WIDE,
-      breakpoints: BREAKPOINTS,
       atTop,
     })
     return Object.fromEntries(
@@ -422,7 +349,6 @@ describe('placeImages: loading', () => {
         ['second', image([{ from: 0, width: [1, 0] }])],
       ]),
       frame: WIDE,
-      breakpoints: BREAKPOINTS,
       atTop: true,
     })
     expect(

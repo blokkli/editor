@@ -1,7 +1,7 @@
 <template>
   <section class="intro">
     <h2 class="title">A seeded composition</h2>
-    <ParagraphImage key="picture" class="picture" :image-style="{ ratio: '3/2' }" />
+    <ParagraphImage key="picture" class="picture" />
     <ParagraphLink key="more" />
     <Tabs default="first">
       <Tab value="first" label="First"><p>The first panel.</p></Tab>

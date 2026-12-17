@@ -51,7 +51,6 @@ const compilerContext: CompilerContext = {
     ParagraphLink: { bundle: 'link', textField: 'field_title', rootTag: 'a' },
   },
   components,
-  breakpoints: ['sm', 'md', 'lg'],
   tokens: {},
   reservedIds: ['nuxt-root', 'teleports'],
 }
@@ -59,7 +58,6 @@ const compilerContext: CompilerContext = {
 const checkContext: CheckContext = {
   bundles: ['image', 'link'],
   components,
-  breakpoints: ['sm', 'md', 'lg'],
   reservedIds: ['nuxt-root', 'teleports'],
 }
 
@@ -78,7 +76,7 @@ function compile(source: string): CompiledComposition {
   return result.compiled
 }
 
-/** A compiled composition as readCompiled gives it: at the newest version. */
+/** A compiled composition as readCompiled gives it. */
 function latest(compiled: CompiledComposition): CompiledComposition {
   return { ...compiled, version: COMPOSITION_FORMAT_VERSION }
 }
@@ -170,27 +168,6 @@ describe('readCompiled', () => {
     expect(readCompiled(JSON.stringify({ version: 1 }))).toBeNull()
   })
 
-  it('reads version 1, which has no texts of the paragraph', () => {
-    const compiled = compile('<p class="a">x</p>')
-    const encoded = encodeComposition(compiled)
-    expect(readCompiled(JSON.stringify({ ...encoded, version: 1 }))).toEqual(
-      latest(compiled),
-    )
-  })
-
-  it('is written as version 2 without markup texts, as version 3 with them', () => {
-    // A renderer from before markup texts reads version 2, and calls a tree
-    // with one newer.
-    expect(compile('<div>{{ texts.title }}</div>').version).toBe(2)
-    const compiled = compile(
-      '<section><div class="intro" v-html="texts.intro" /></section>',
-    )
-    expect(compiled.version).toBe(3)
-    expect(readCompiled(JSON.stringify(encodeComposition(compiled)))).toEqual(
-      compiled,
-    )
-  })
-
   it("refuses a scope the compiler doesn't write, and the old shape", () => {
     const compiled = compile('<p>x</p>')
     const encoded = encodeComposition(compiled)
@@ -236,12 +213,7 @@ describe('checkTree', () => {
           attrs: { 'aria-current': 'step', 'aria-expanded': 'true' },
           children: [],
         },
-        {
-          kind: 'child',
-          key: 'hero',
-          bundle: 'image',
-          imageStyle: { ratio: '4/3', width: { md: '50%', xl: '10%' } },
-        },
+        { kind: 'child', key: 'hero', bundle: 'image' },
         { kind: 'child', key: 'x', bundle: 'script' },
         { kind: 'component', name: 'Slides', props: {}, slots: {} },
         { kind: 'whatever' },
@@ -264,12 +236,7 @@ describe('checkTree', () => {
         attrs: { 'aria-current': 'step' },
         children: [],
       },
-      {
-        kind: 'child',
-        key: 'hero',
-        bundle: 'image',
-        imageStyle: { ratio: '4/3', width: { md: '50%' } },
-      },
+      { kind: 'child', key: 'hero', bundle: 'image' },
     ])
   })
 

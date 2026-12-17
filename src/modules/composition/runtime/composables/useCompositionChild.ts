@@ -9,7 +9,7 @@ export type CompositionChildContext = {
    * How its image is shown: its sizes, crops and loading, from its box as the
    * editor measured it when the composition was written, in the frame around
    * the composition (`frame` in tokens.ts). Without a measurement, the
-   * agent's widths of an older composition, else the frame's width.
+   * frame's width.
    */
   placement: CompositionImagePlacement
 }

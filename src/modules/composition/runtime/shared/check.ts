@@ -27,7 +27,6 @@ import { parseDateTime } from './datetime'
 import { TEXT_ATTRIBUTES, TEXT_KEY_PATTERN } from './format'
 import type {
   CompositionCssNode,
-  CompositionImageStyle,
   CompositionNode,
   CompositionStyle,
 } from './format'
@@ -38,7 +37,6 @@ export type CheckContext = {
   bundles: string[]
   /** The components, by tag. */
   components: Record<string, CompositionComponentDefinition>
-  breakpoints: string[]
   reservedIds: string[]
 }
 
@@ -56,8 +54,6 @@ export const CSS_DENYLIST: { properties: string[]; values: RegExp[] } = {
 const TIMELINE_PROPERTY =
   /^(?:animation-timeline|animation-range(?:-start|-end)?|view-timeline(?:-.+)?|scroll-timeline(?:-.+)?|timeline-scope)$/
 
-const SHARE = /^(?:\d+(?:\.\d+)?%|\d+(?:\.\d+)?(?:px|rem))$/
-const RATIO = /^\d+(?:\.\d+)?\/\d+(?:\.\d+)?$/
 const KEYFRAME_SELECTOR = /^(?:from|to|\d+(?:\.\d+)?%)$/i
 
 function isString(value: unknown): value is string {
@@ -115,34 +111,6 @@ function checkStyle(value: unknown): CompositionStyle | undefined {
     .map((pair) => (Array.isArray(pair) ? checkPair(pair[0], pair[1]) : null))
     .filter((pair): pair is [string, string] => !!pair)
   return pairs.length ? pairs : undefined
-}
-
-function checkImageStyle(
-  value: unknown,
-  ctx: CheckContext,
-): CompositionImageStyle | undefined {
-  if (!isRecord(value)) return undefined
-  const result: CompositionImageStyle = {}
-  if (isString(value.width) && SHARE.test(value.width)) {
-    result.width = value.width
-  } else if (isRecord(value.width)) {
-    const widths: Record<string, string> = {}
-    for (const [breakpoint, width] of Object.entries(value.width)) {
-      if (
-        (breakpoint === 'base' || ctx.breakpoints.includes(breakpoint)) &&
-        isString(width) &&
-        SHARE.test(width)
-      ) {
-        widths[breakpoint] = width
-      }
-    }
-    result.width = widths
-  }
-  if (isString(value.ratio) && RATIO.test(value.ratio)) {
-    result.ratio = value.ratio
-  }
-  if (typeof value.priority === 'boolean') result.priority = value.priority
-  return result
 }
 
 function checkProps(
@@ -245,8 +213,6 @@ function checkNode(
       if (className) result.class = className
       const id = checkId(node.id, ctx)
       if (id) result.id = id
-      const imageStyle = checkImageStyle(node.imageStyle, ctx)
-      if (imageStyle) result.imageStyle = imageStyle
       return result
     }
     case 'component': {

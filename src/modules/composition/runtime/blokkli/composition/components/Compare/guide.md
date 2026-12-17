@@ -19,7 +19,7 @@ is where the handle starts.
 
 - **The pictures are stacked and clipped for you,** and the handle sits at the
   value: give the root its size (`aspect-ratio`, a `max-width`), and the
-  pictures the same ratio (their `:image-style`'s `ratio`), so they fill it.
+  pictures `height: 100%`, so they fill it whatever their files' shape.
 - **The handle is the site's,** the same in every composition: don't restyle it.
   With `unstyled` it's yours: give the line and the knob their look; their place
   stays the module's.

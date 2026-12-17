@@ -47,7 +47,6 @@ const context: CompilerContext = {
     ParagraphLink: { bundle: 'link', textField: 'field_title', rootTag: 'a' },
   },
   components,
-  breakpoints: ['sm', 'md', 'lg'],
   tokens: {},
   reservedIds: ['__nuxt'],
 }
@@ -218,7 +217,7 @@ describe('buildChildren', () => {
       ),
     )
     expect(error).toContain(
-      '<ParagraphImage key="hero"> has no attribute "src". It takes: key, class, id, media, :image-style.',
+      '<ParagraphImage key="hero"> has no attribute "src". It takes: key, class, id, media.',
     )
     expect(error).toContain(
       '<ParagraphLink key="cta">: this composition doesn\'t take ParagraphLink paragraphs.',
@@ -359,7 +358,9 @@ describe('writeGuide', () => {
       expect(guide).toContain('`' + tag + '`')
     }
     expect(guide).toContain('The site part.')
-    expect(guide).toContain('`<ParagraphImage key media :image-style />`')
+    expect(guide).toContain('`<ParagraphImage key media />`')
+    // The editor measures each image's box: the agent gives it a shape.
+    expect(guide).toContain('the editor measures its box')
     expect(guide).toContain('`<ParagraphLink key link>label</ParagraphLink>`')
     expect(guide).toContain('A card that is one link')
     // A link's label is its own field, even where compositions have texts.

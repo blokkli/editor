@@ -1,7 +1,3 @@
-<script setup>
-const cardImage = { width: { base: '100%', md: '33%' }, ratio: '8/5' }
-</script>
-
 <template>
   <section id="mitmachen" class="mitmachen">
     <header class="head">
@@ -18,7 +14,6 @@ const cardImage = { width: { base: '100%', md: '33%' }, ratio: '8/5' }
           key="card-1-image"
           class="card-image"
           media="321"
-          :image-style="cardImage"
         />
         <div class="card-body">
           <p class="eyebrow">Freiwillige</p>
@@ -42,7 +37,6 @@ const cardImage = { width: { base: '100%', md: '33%' }, ratio: '8/5' }
           key="card-2-image"
           class="card-image"
           media="322"
-          :image-style="cardImage"
         />
         <div class="card-body">
           <p class="eyebrow">Vereine und Gewerbe</p>
@@ -65,7 +59,6 @@ const cardImage = { width: { base: '100%', md: '33%' }, ratio: '8/5' }
           key="card-3-image"
           class="card-image"
           media="323"
-          :image-style="cardImage"
         />
         <div class="card-body">
           <p class="eyebrow">Aufruf</p>

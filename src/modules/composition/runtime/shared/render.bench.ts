@@ -73,7 +73,6 @@ const compilerContext: CompilerContext = {
     ParagraphLink: { bundle: 'link', textField: 'field_title', rootTag: 'a' },
   },
   components,
-  breakpoints: ['sm', 'md', 'lg'],
   // Unknown tokens only warn.
   tokens: {},
   reservedIds: ['nuxt-root', 'teleports'],
@@ -82,7 +81,6 @@ const compilerContext: CompilerContext = {
 const checkContext: CheckContext = {
   bundles: ['image', 'link'],
   components,
-  breakpoints: ['sm', 'md', 'lg'],
   reservedIds: ['nuxt-root', 'teleports'],
 }
 

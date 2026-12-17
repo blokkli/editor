@@ -2,18 +2,14 @@
 // its box as the editor measured it when the composition was written
 // (`measured`), in the frame around the composition (`frame` in tokens.ts).
 // The renderer computes it when it renders, so a changed frame applies
-// without writing again. Without a measurement: an old tree's `:image-style`,
-// else the frame's width. No imports outside this folder (types aside).
+// without writing again. Without a measurement: the frame's width. No imports
+// outside this folder (types aside).
 
-import type { CompositionBreakpoint, CompositionFrameWidth } from '../types'
-import type {
-  CompositionChildNode,
-  CompositionImageStyle,
-  CompositionNode,
-} from './format'
+import type { CompositionFrameWidth } from '../types'
+import type { CompositionChildNode, CompositionNode } from './format'
 import { nodesInOrder } from './format'
 import type { MeasuredImage, MeasuredRange } from './measured'
-import { frameLines, NARROWEST_WINDOW, toPx, WIDEST_WINDOW } from './frame'
+import { frameLines, NARROWEST_WINDOW, WIDEST_WINDOW } from './frame'
 import type { FrameLine } from './frame'
 
 /** One crop of the image, for the window widths in its `media`. */
@@ -311,72 +307,6 @@ function placeImage(
   }
 }
 
-/** The value at a breakpoint: the last one set at or below it. */
-function resolveAt(
-  value: CompositionImageStyle['width'],
-  breakpoints: string[],
-): string | undefined {
-  if (value === undefined) return undefined
-  if (typeof value === 'string') return value
-  let result = value.base
-  for (const id of breakpoints) {
-    if (value[id] !== undefined) result = value[id]
-  }
-  return result
-}
-
-function parseRatio(value: string | undefined): number | undefined {
-  const match = /^\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*$/.exec(
-    value ?? '',
-  )
-  if (!match) return undefined
-  const ratio = Number(match[1]) / Number(match[2])
-  return Number.isFinite(ratio) && ratio > 0
-    ? Math.round(ratio * 10000) / 10000
-    : undefined
-}
-
-/**
- * An old tree's `:image-style` as the box's ranges over the composition's
- * width: the agent's share (a percentage) or length at each of the
- * composition's breakpoints, cropped at its ratio.
- */
-function rangesFromStyle(
-  style: CompositionImageStyle,
-  breakpointDefinitions: Record<string, CompositionBreakpoint>,
-): MeasuredRange[] {
-  const breakpoints = Object.entries(breakpointDefinitions)
-    .map(([id, b]) => ({ id, min: toPx(b.minWidth) }))
-    .filter((b) => b.min > 0)
-    .sort((a, b) => a.min - b.min)
-  const ratio = parseRatio(style.ratio)
-  const ranges: MeasuredRange[] = []
-  for (const from of [0, ...breakpoints.map((b) => b.min)]) {
-    const active = breakpoints.filter((b) => b.min <= from).map((b) => b.id)
-    const value = resolveAt(style.width, active) ?? '100%'
-    let width: [number, number]
-    if (value.endsWith('%')) {
-      const share = Number.parseFloat(value)
-      width = [
-        Number.isFinite(share) ? Math.min(Math.max(share, 0), 100) / 100 : 1,
-        0,
-      ]
-    } else {
-      width = [0, Math.ceil(toPx(value))]
-    }
-    const previous = ranges.at(-1)
-    if (
-      previous &&
-      previous.width[0] === width[0] &&
-      previous.width[1] === width[1]
-    ) {
-      continue
-    }
-    ranges.push({ from, width, ...(ratio ? { ratio } : {}) })
-  }
-  return ranges
-}
-
 /** As wide as the composition, uncropped: its frame's width. */
 const FRAME_WIDTH: MeasuredImage = {
   by: 'composition',
@@ -391,8 +321,6 @@ const FRAME_WIDTH: MeasuredImage = {
  * - Measured (`readMeasured`): its box in the frame. At the top of the page
  *   (`atTop`), an image within the first screen loads with it, and the
  *   largest of them on a phone first; elsewhere, all lazily.
- * - Else an old tree's `:image-style`: the agent's widths and crop, and its
- *   `priority` if the output has no measurement.
  * - Else the frame's width, uncropped and lazily: too large, never blurry.
  */
 export function placeImages(input: {
@@ -400,7 +328,6 @@ export function placeImages(input: {
   tree: CompositionNode[]
   measured: ReadonlyMap<string, MeasuredImage> | null
   frame: CompositionFrameWidth | undefined
-  breakpoints: Record<string, CompositionBreakpoint>
   atTop?: boolean
 }): (node: CompositionChildNode) => CompositionImagePlacement {
   const lines = frameLines(input.frame)
@@ -418,14 +345,6 @@ export function placeImages(input: {
       if (eager && area > 0 && (!largest || area > largest.area)) {
         largest = { key: node.key, area }
       }
-    } else if (node.imageStyle) {
-      const ranges = rangesFromStyle(node.imageStyle, input.breakpoints)
-      const first = !input.measured && node.imageStyle.priority === true
-      byKey.set(node.key, {
-        ...placeImage({ ...FRAME_WIDTH, ranges }, lines).placement,
-        eager: first,
-        priority: first,
-      })
     }
   }
   if (largest) byKey.get(largest.key)!.priority = true

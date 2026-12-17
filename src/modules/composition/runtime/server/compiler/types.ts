@@ -20,8 +20,6 @@ export type CompilerContext = {
   paragraphs: Record<string, CompilerParagraph>
   /** The primitives and mechanics, by tag (`Icon`, `Tabs`). */
   components: Record<string, CompositionComponentDefinition>
-  /** The breakpoints' names, from the smallest. */
-  breakpoints: string[]
   /** The token groups, for the warnings about raw values. */
   tokens: Record<string, CompositionTokenGroup>
   /**

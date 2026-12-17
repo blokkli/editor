@@ -2,11 +2,10 @@
 // signed composition. No imports outside this folder.
 
 /**
- * The newest version: the renderer reads every version up to it, converting
- * older ones. The compiler writes the oldest that holds its tree
- * (`formatVersionOf`).
+ * The format's version: the compiler writes it, and the renderer reads it. A
+ * higher one comes from a newer deploy (`readCompiled`).
  */
-export const COMPOSITION_FORMAT_VERSION = 3
+export const COMPOSITION_FORMAT_VERSION = 1
 
 /**
  * A text's key (`texts.title`): the key of the paragraph's field of texts
@@ -28,19 +27,6 @@ export type CompositionTextRole = 'plain' | 'markup'
 
 /** Declarations of a `style` attribute, as property and value pairs. */
 export type CompositionStyle = [property: string, value: string][]
-
-/**
- * How an image is shown, as the agent writes it (`:image-style`): its share of
- * the composition's width per breakpoint, the crop the site loads, and whether
- * it loads first.
- */
-export type CompositionImageStyle = {
-  /** A percentage or a length, for all widths or per breakpoint (`base`, `md`, …). */
-  width?: string | Record<string, string>
-  /** Width over height, e.g. `4/3`. */
-  ratio?: string
-  priority?: boolean
-}
 
 export type CompositionTextNode = { kind: 'text'; text: string }
 
@@ -78,7 +64,6 @@ export type CompositionChildNode = {
   bundle: string
   class?: string
   id?: string
-  imageStyle?: CompositionImageStyle
 }
 
 /** A primitive or a mechanic. */
@@ -145,7 +130,7 @@ export type CompiledComposition = {
  * - a markup text of the paragraph: `['$h', key]`;
  * - element: `[tag, attrs?, ...children]`, the attributes with `class`, `id`
  *   and `style` (`prop:value;…`) among them;
- * - placed paragraph: `['#key', bundle, { class?, id?, imageStyle? }?]`;
+ * - placed paragraph: `['#key', bundle, { class?, id? }?]`;
  * - component: `['@Name', props, { slot: nodes }, { class?, id?, style? }?]`.
  */
 export type EncodedNode = string | unknown[]
@@ -234,26 +219,6 @@ export function nodesInOrder(
     }
   }
   return result
-}
-
-/** Whether a tree has a markup text, at any depth. */
-function hasMarkup(nodes: CompositionNode[]): boolean {
-  return nodes.some(
-    (node) =>
-      node.kind === 'markup' ||
-      (node.kind === 'element' && hasMarkup(node.children)) ||
-      (node.kind === 'component' &&
-        Object.values(node.slots).some((slot) => hasMarkup(slot))),
-  )
-}
-
-/**
- * The version the compiler writes for a tree: the oldest that holds it. A
- * tree without markup texts is version 2, so that a renderer from before them
- * (a tab opened before a deploy) still renders it.
- */
-export function formatVersionOf(tree: CompositionNode[]): number {
-  return hasMarkup(tree) ? 3 : 2
 }
 
 /** Where Nuxt's server compiles, checks and signs a source. */

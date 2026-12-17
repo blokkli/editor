@@ -52,7 +52,6 @@ const context: CompilerContext = {
     Compare,
     Countdown,
   },
-  breakpoints: ['sm', 'md', 'lg'],
   tokens: {
     color: {
       label: 'Colours',
@@ -173,7 +172,6 @@ describe('refusals', () => {
       'plain text',
       1,
     ],
-    ['<ParagraphImage key="a" :image-style="{ ratio: 3 }" />', 'ratio', 1],
     ['<ParagraphVideo key="a" />', "isn't a paragraph type", 1],
     ['<Marquee />', "isn't a component", 1],
     ['<Icon />', 'needs name', 1],
@@ -392,15 +390,14 @@ describe('steps, pointer and range', () => {
 })
 
 describe('the stored source', () => {
-  const source = `<ParagraphImage key="hero" class="media" media="42" :image-style="{ ratio: '4/3' }" />
+  const source = `<ParagraphImage key="hero" class="media" media="42" />
 <ParagraphLink key="cta" class="cta" link="entity:node/12">Find a bathing spot</ParagraphLink>`
 
   it('leaves out the field values and the label, which the children carry', () => {
     const result = compile(source)
     if (!result.success) throw new Error(JSON.stringify(result.errors))
     // Beside the output, not in it: the output is what pages load.
-    expect(result.source)
-      .toBe(`<ParagraphImage key="hero" class="media" :image-style="{ ratio: '4/3' }" />
+    expect(result.source).toBe(`<ParagraphImage key="hero" class="media" />
 <ParagraphLink key="cta" class="cta"></ParagraphLink>`)
     expect(result.compiled).not.toHaveProperty('source')
     expect(result.compiled.scope).toBe(scopeOf(result.source))
@@ -420,7 +417,6 @@ describe('the stored source', () => {
         key: 'hero',
         bundle: 'image',
         class: `media-${scope}`,
-        imageStyle: { ratio: '4/3' },
       },
       { kind: 'child', key: 'cta', bundle: 'link', class: `cta-${scope}` },
     ])
@@ -652,7 +648,6 @@ describe('markup texts of the paragraph', () => {
     const result = compile((wrap[tag] ?? ((inner) => inner))(element))
     if (!result.success) throw new Error(JSON.stringify(result.errors))
     expect(result.texts).toEqual({ intro: 'markup' })
-    expect(result.compiled.version).toBe(3)
     const node = JSON.stringify(result.compiled.tree)
     expect(node).toContain(
       `"tag":"${tag}","children":[{"kind":"markup","key":"intro"}]`,
@@ -1055,25 +1050,6 @@ describe('drift: stored as written, left out by the renderer', () => {
     expect(
       result.success && (result.compiled.tree[0] as { id?: string }).id,
     ).toBeTruthy()
-  })
-
-  it('keeps a width at a breakpoint the site has no more', () => {
-    const { warnings } = drift(
-      '<ParagraphImage key="a" media="1" :image-style="{ width: { base: \'100%\', xl: \'50%\' } }" />',
-    )
-    expect(warnings.join('\n')).toContain(
-      'the site has no breakpoint "xl" (any more), so the page leaves it out. Breakpoints: base, sm, md, lg.',
-    )
-  })
-
-  it('says so when the site has no breakpoints', () => {
-    const result = compileComposition(
-      '<ParagraphImage key="a" media="1" :image-style="{ width: { base: \'100%\', md: \'50%\' } }" />',
-      { ...context, breakpoints: [] },
-    )
-    expect(result.warnings.map((w) => w.message).join('\n')).toContain(
-      'the site has no breakpoints, so the page leaves it out: only base applies.',
-    )
   })
 
   it('keeps an icon the site has no more, which shows nothing', () => {

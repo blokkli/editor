@@ -124,7 +124,6 @@ const MODULE_CSS = moduleCss(getTokenProperties(tokens))
 const CHECK_CONTEXT: CheckContext = {
   bundles: Object.keys(compositionChildren),
   components,
-  breakpoints: Object.keys(tokens.breakpoints),
   reservedIds,
 }
 
@@ -232,7 +231,6 @@ const placementOf = computed(() => {
       ? readMeasured(stored.value.measured, stored.value.signature, keys)
       : null,
     frame: resolveFrame(tokens.frame, props.frame),
-    breakpoints: tokens.breakpoints,
     atTop: props.atTop,
   })
 })

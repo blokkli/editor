@@ -26,7 +26,6 @@ import type {
   CompositionChildValues,
   CompositionComponentNode,
   CompositionElementNode,
-  CompositionImageStyle,
   CompositionNode,
   CompositionReferenceNode,
   CompositionStyle,
@@ -147,7 +146,7 @@ function otherWays(context: CompilerContext) {
 const TRIGGER =
   'a trigger renders inside a <button>: only phrasing content (span, strong, em, …) and images, no links, no block elements, no other mechanics.'
 
-/** `image-style` → `imageStyle`. */
+/** A prop written kebab-case: `start-at` → `startAt`. */
 function camelize(name: string): string {
   return name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())
 }
@@ -838,11 +837,6 @@ export function buildTree(
         }
         continue
       }
-      if (attr.name === 'image-style') {
-        const imageStyle = readImageStyle(attr, label)
-        if (imageStyle) node.imageStyle = imageStyle
-        continue
-      }
       // A field value: the tool sets it on the paragraph, and it leaves the
       // stored source.
       const value = stringValue(attr, label)
@@ -915,91 +909,6 @@ export function buildTree(
       ...(text !== undefined ? { text } : {}),
     })
     return node as CompositionChildNode
-  }
-
-  /**
-   * `:image-style`: the image's share of the composition's width per
-   * breakpoint, the crop the site loads, and whether it loads first.
-   */
-  function readImageStyle(
-    attr: Attr,
-    label: string,
-  ): CompositionImageStyle | null {
-    const where = `${label} :image-style`
-    if (!attr.bound || !isPlainObject(attr.value)) {
-      messages.error(
-        `${where}: an object, inline or a constant (:image-style="{ ratio: '4/3' }").`,
-        attr.at,
-      )
-      return null
-    }
-    const result: CompositionImageStyle = {}
-    const share = /^(?:\d+(?:\.\d+)?%|\d+(?:\.\d+)?(?:px|rem))$/
-    for (const [key, value] of Object.entries(attr.value)) {
-      if (key === 'width') {
-        if (typeof value === 'string') {
-          if (share.test(value)) result.width = value
-          else
-            messages.error(
-              `${where} width "${value}": a percentage (50%) or a length.`,
-              attr.at,
-            )
-        } else if (isPlainObject(value)) {
-          const widths: Record<string, string> = {}
-          for (const [breakpoint, width] of Object.entries(value)) {
-            if (typeof width !== 'string' || !share.test(width)) {
-              messages.error(
-                `${where} width.${breakpoint}: a percentage (50%) or a length.`,
-                attr.at,
-              )
-              continue
-            }
-            if (
-              breakpoint !== 'base' &&
-              !context.breakpoints.includes(breakpoint)
-            ) {
-              // Stored as written: the renderer leaves the width out, and
-              // uses it again once the site has the breakpoint.
-              messages.warn(
-                context.breakpoints.length
-                  ? `${where} width.${breakpoint}: the site has no breakpoint "${breakpoint}" (any more), so the page leaves it out. Breakpoints: base, ${context.breakpoints.join(', ')}.`
-                  : `${where} width.${breakpoint}: the site has no breakpoints, so the page leaves it out: only base applies.`,
-                attr.at,
-              )
-            }
-            widths[breakpoint] = width
-          }
-          result.width = widths
-        } else {
-          messages.error(
-            `${where} width: one value, or one per breakpoint ({ base: '100%', md: '50%' }).`,
-            attr.at,
-          )
-        }
-      } else if (key === 'ratio') {
-        const match =
-          typeof value === 'string'
-            ? /^\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*$/.exec(value)
-            : null
-        if (match && Number(match[1]) > 0 && Number(match[2]) > 0) {
-          result.ratio = `${match[1]}/${match[2]}`
-        } else {
-          messages.error(
-            `${where} ratio: one value, width over height ('4/3').`,
-            attr.at,
-          )
-        }
-      } else if (key === 'priority') {
-        if (typeof value === 'boolean') result.priority = value
-        else messages.error(`${where} priority: true or false.`, attr.at)
-      } else {
-        messages.error(
-          `${where} has no "${key}": width, ratio and priority.`,
-          attr.at,
-        )
-      }
-    }
-    return result
   }
 
   /**

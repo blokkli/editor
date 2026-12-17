@@ -92,12 +92,15 @@ Every change keeps these:
 
 What a page once rendered keeps rendering.
 
-- `COMPOSITION_FORMAT_VERSION` is the newest format. The compiler writes the
-  oldest that holds its tree (`formatVersionOf`); the renderer converts older
-  ones (`CONVERTERS` in `runtime/shared/convert.ts`).
-- A format change: bump the version, add its converter, make `formatVersionOf`
-  pick it only for trees that need it, and test an old value in
-  `runtime/shared/render.spec.ts`.
+- `COMPOSITION_FORMAT_VERSION` is the format the compiler writes and the
+  renderer reads (`readCompiled` in `runtime/shared/convert.ts`); a higher one
+  is `'newer'`, a tab from before a deploy. Until the first release, the format
+  changes freely, without converters or old fields: the bakes compile the
+  fixtures again.
+- After it, a format change keeps what's stored rendering: bump the version,
+  convert the older ones in `readCompiled`, keep writing the old version for
+  trees that don't need the new one (a tab from before the deploy still renders
+  them), and test an old value in `runtime/shared/render.spec.ts`.
 - Values the page decides render at render time: token values, image sizes
   (`runtime/shared/placement.ts`), the site's controls. A changed theme or frame
   needs no compile. A changed list of site classes does: stored outputs keep
@@ -261,8 +264,8 @@ ddev (its `CLAUDE.md`). The schema loop: the `drupal` and `sandbox` skills.
 ## Tests and fixtures
 
 - Unit: `runtime/server/compiler/compile.spec.ts` (fixtures in `__fixtures__/`),
-  `runtime/shared/render.spec.ts` (verifying, reading old versions, the
-  renderer's checks), `runtime/shared/datetime.spec.ts`, the mechanics' specs,
+  `runtime/shared/render.spec.ts` (verifying, reading the format, the renderer's
+  checks), `runtime/shared/datetime.spec.ts`, the mechanics' specs,
   `runtime/components/CompositionNodes/texts.spec.ts`,
   `runtime/helpers/index.spec.ts`, `cli/*.spec.ts`;
   `runtime/shared/render.bench.ts` measures rendering (2026-12-05, the jubilee

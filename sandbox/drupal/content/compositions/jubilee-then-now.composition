@@ -1,7 +1,3 @@
-<script setup>
-const picture = { width: { base: '100%', lg: '60%' }, ratio: '3/2' }
-</script>
-
 <template>
   <section class="then-now">
     <div class="copy">
@@ -15,10 +11,10 @@ const picture = { width: { base: '100%', lg: '60%' }, ratio: '3/2' }
 
     <Compare class="compare" :label="texts.compare_label" value="40">
       <template #before>
-        <ParagraphImage key="then" :image-style="picture" />
+        <ParagraphImage key="then" class="picture" />
       </template>
       <template #after>
-        <ParagraphImage key="now" :image-style="picture" />
+        <ParagraphImage key="now" class="picture" />
       </template>
       <p class="tag tag-then">{{ texts.then }}</p>
       <p class="tag tag-now">{{ texts.now }}</p>
@@ -64,6 +60,9 @@ const picture = { width: { base: '100%', lg: '60%' }, ratio: '3/2' }
 
 .compare {
   aspect-ratio: 3 / 2;
+}
+.picture {
+  height: 100%;
 }
 
 .tag {

@@ -1,4 +1,4 @@
-import { formatVersionOf, nodesInOrder } from '../../shared/format'
+import { COMPOSITION_FORMAT_VERSION, nodesInOrder } from '../../shared/format'
 import type {
   CompiledComposition,
   CompositionChildValues,
@@ -272,7 +272,7 @@ export function compileComposition(
   return {
     success: true,
     compiled: {
-      version: formatVersionOf(tree),
+      version: COMPOSITION_FORMAT_VERSION,
       scope,
       tree,
       css,

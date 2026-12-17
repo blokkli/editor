@@ -1,7 +1,3 @@
-<script setup>
-const card = { width: { base: '85%', md: '35%' }, ratio: '3/2' }
-</script>
-
 <template>
   <section id="mitmachen" class="join">
     <header class="head">
@@ -11,7 +7,7 @@ const card = { width: { base: '85%', md: '35%' }, ratio: '3/2' }
 
     <Slides class="cards">
       <Slide class="card" :label="texts.help_label">
-        <ParagraphImage key="help-image" class="card-image" :image-style="card" />
+        <ParagraphImage key="help-image" class="card-image" />
         <div class="card-body">
           <h3 class="card-title">{{ texts.help_title }}</h3>
           <p>{{ texts.help_text }}</p>
@@ -31,7 +27,7 @@ const card = { width: { base: '85%', md: '35%' }, ratio: '3/2' }
       </Slide>
 
       <Slide class="card" :label="texts.parade_label">
-        <ParagraphImage key="parade-image" class="card-image" :image-style="card" />
+        <ParagraphImage key="parade-image" class="card-image" />
         <div class="card-body">
           <h3 class="card-title">{{ texts.parade_title }}</h3>
           <p>{{ texts.parade_text }}</p>
@@ -40,7 +36,7 @@ const card = { width: { base: '85%', md: '35%' }, ratio: '3/2' }
       </Slide>
 
       <Slide class="card" :label="texts.memories_label">
-        <ParagraphImage key="memories-image" class="card-image" :image-style="card" />
+        <ParagraphImage key="memories-image" class="card-image" />
         <div class="card-body">
           <h3 class="card-title">{{ texts.memories_title }}</h3>
           <p>{{ texts.memories_text }}</p>
