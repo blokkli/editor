@@ -68,8 +68,8 @@ defineBlokkli({
   a computed `{ key, placement }`. `placement` says how wide the image is shown:
   from its box as the editor measured it when the agent wrote the composition,
   in the frame around it (`frame` in `tokens.ts`, [styling.md](styling.md)). A
-  composition without a measurement (compiled by the CLI) gets the frame's
-  width.
+  composition without a measurement (compiled by the CLI, or inside another
+  paragraph) gets the frame's width, and its images load lazily.
   - `sources`: a crop each, the widest windows first: `media` (none on the
     last), `sizes`, `ratio` (width over height of the crop; none where the box
     takes the image's height), and `minWidth` and `maxWidth`, the narrowest and
@@ -215,3 +215,4 @@ first: their sources are in Drupal's database
 in the editor a composition the agent builds with it shows the paragraph, whose
 text edits inline. An image, placed in a box with a height, covers it, cropped
 around its focal point; in a box without a height, it shows the crop's ratio.
+The agent's write reports no images that "weren't measured".

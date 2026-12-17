@@ -188,6 +188,11 @@ fragment paragraphBlokkliComposition on ParagraphBlokkliComposition {
 - **`:at-top`:** the composition is the first paragraph of the page's field. The
   images in its first screen load with the page, the largest with
   `fetchpriority="high"`; without it, all load lazily.
+- **Measuring:** when the agent writes a composition, the editor measures its
+  images' boxes on the entity's own page (`?blokkliMeasure=<uuid>`, rendered in
+  the browser), in the field the composition sits in. That `<BlokkliField>`
+  renders even when the field is empty: no `v-if` around it. A composition
+  inside another paragraph isn't measured.
 - **`chunkName: 'composition'`** (optional) with
   `blokkli: { chunkNames: ['global', 'composition'] }` in `nuxt.config.ts`: only
   pages with a composition load the renderer.

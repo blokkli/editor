@@ -25,19 +25,20 @@ are `docs/modules/composition/` and `docs/cli.md`; the consumer skill is
 
 ## Terms
 
-| Term                 | What it is                                                                                                                                                                                                                                                                               |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| source               | What the agent writes: HTML elements, components (`<Tabs>`), placed paragraphs (`<ParagraphImage key media>`), `{{ texts.key }}`, a `<script setup>` of literals, a `<style>`.                                                                                                           |
-| output               | The option's value, `StoredComposition` (`runtime/shared/format.ts`): `{ compiled, signature, kid }`. `compiled` is the JSON of an `EncodedComposition` (version, scope, tree, CSS).                                                                                                     |
-| signature, kid       | ECDSA P-256 over `compiled`; `kid` names the key (first 8 bytes of the SHA-256 of its SPKI). The signature proves where an output comes from, not that it's safe: the compiler signs what it compiled.                                                                                   |
-| scope                | `scopeOf(source)` (`runtime/shared/scope.ts`). The wrapper gets `data-bkc="<scope>"`; every selector is prefixed with it, and class, keyframe, counter, anchor and timeline names renamed.                                                                                               |
-| placed paragraph     | A real paragraph of the project's types in `field_blokkli_composition_parts`, placed by its key (the option `bkCompositionKey`). Despite the field's name: no structure is there.                                                                                                        |
-| promoted type        | A paragraph type with a component for compositions (`renderFor: [{ parentBundle: 'blokkli_composition' }]`); its tag is `Paragraph` + the PascalCase bundle.                                                                                                                             |
-| component            | A tag the compiler knows: blökkli's mechanics (`Tabs`, `Slides`, `Choice`, `Dialog`, …), `<Icon>`, and the project's own.                                                                                                                                                                |
-| mechanic             | A headless component: state, roles and keys; the look is the agent's CSS on `data-part`/`data-state` and custom properties, plus the site's controls (`data-bkc-control`).                                                                                                               |
-| tokens, site classes | `blokkli/composition/tokens.ts` (`defineCompositionTokens`): breakpoints, token groups (CSS variables), the `frame` around a composition (one, or one per value of an option that picks the container: image sizes, the agent's widths), and the site's classes, which keep their names. |
-| text key             | `texts.<key>` in the source; its words are in `field_blokkli_composition_texts`, by key and language. Role `plain` or `markup` (`v-html`). Literal text in the source is structure.                                                                                                      |
-| guide                | What `get_composition_guide` returns: generated from the definitions, tokens, children, `site.md` and each component's `guide.md`.                                                                                                                                                       |
+| Term                 | What it is                                                                                                                                                                                                                                                                                                       |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| source               | What the agent writes: HTML elements, components (`<Tabs>`), placed paragraphs (`<ParagraphImage key media>`), `{{ texts.key }}`, a `<script setup>` of literals, a `<style>`.                                                                                                                                   |
+| output               | The option's value, `StoredComposition` (`runtime/shared/format.ts`): `{ compiled, signature, kid, measured? }`. `compiled` is the JSON of an `EncodedComposition` (version, scope, tree, CSS).                                                                                                                  |
+| signature, kid       | ECDSA P-256 over `compiled`; `kid` names the key (first 8 bytes of the SHA-256 of its SPKI). The signature proves where an output comes from, not that it's safe: the compiler signs what it compiled.                                                                                                           |
+| scope                | `scopeOf(source)` (`runtime/shared/scope.ts`). The wrapper gets `data-bkc="<scope>"`; every selector is prefixed with it, and class, keyframe, counter, anchor and timeline names renamed.                                                                                                                       |
+| placed paragraph     | A real paragraph of the project's types in `field_blokkli_composition_parts`, placed by its key (the option `bkCompositionKey`). Despite the field's name: no structure is there.                                                                                                                                |
+| promoted type        | A paragraph type with a component for compositions (`renderFor: [{ parentBundle: 'blokkli_composition' }]`); its tag is `Paragraph` + the PascalCase bundle.                                                                                                                                                     |
+| component            | A tag the compiler knows: blökkli's mechanics (`Tabs`, `Slides`, `Choice`, `Dialog`, …), `<Icon>`, and the project's own.                                                                                                                                                                                        |
+| mechanic             | A headless component: state, roles and keys; the look is the agent's CSS on `data-part`/`data-state` and custom properties, plus the site's controls (`data-bkc-control`).                                                                                                                                       |
+| tokens, site classes | `blokkli/composition/tokens.ts` (`defineCompositionTokens`): breakpoints, token groups (CSS variables), the `frame` around a composition (one, or one per value of an option that picks the container: image sizes, the agent's widths), and the site's classes, which keep their names.                         |
+| text key             | `texts.<key>` in the source; its words are in `field_blokkli_composition_texts`, by key and language. Role `plain` or `markup` (`v-html`). Literal text in the source is structure.                                                                                                                              |
+| measured             | The boxes of the placed images, measured by the editor at each write (`runtime/editor/measure/`): straight-line ranges against the composition's width (a dialog's: the window's), a ratio, a top. Not signed: `for` holds the start of the signature, and `readMeasured` drops a measurement of another output. |
+| guide                | What `get_composition_guide` returns: generated from the definitions, tokens, children, `site.md` and each component's `guide.md`.                                                                                                                                                                               |
 
 ## Where things are
 
@@ -102,9 +103,10 @@ What a page once rendered keeps rendering.
   trees that don't need the new one (a tab from before the deploy still renders
   them), and test an old value in `runtime/shared/render.spec.ts`.
 - Values the page decides render at render time: token values, image sizes
-  (`runtime/shared/placement.ts`), the site's controls. A changed theme or frame
-  needs no compile. A changed list of site classes does: stored outputs keep
-  their renamed classes until compiled again.
+  (`runtime/shared/placement.ts`, from `measured` and the frame; without a
+  measurement, the frame's width, lazily), the site's controls. A changed theme
+  or frame needs no compile. A changed list of site classes does: stored outputs
+  keep their renamed classes until compiled again.
 
 | Outcome (`verifyComposition`)                          | Renders                            |
 | ------------------------------------------------------ | ---------------------------------- |
@@ -203,6 +205,11 @@ into the docs and `skills/blokkli-setup-compositions/` too.
   in `runtime/server/compiler/warnings.ts`, declarations the browser rejects in
   `runtime/agent/declarations.ts`). A structure the HTML parser would rewrite is
   refused (`runtime/agent/nesting.ts`), since hydration would rebuild it.
+- Then it measures (`runtime/editor/measure/`): the composition renders on the
+  entity's page in core's measuring mode, with stand-ins for the placed
+  paragraphs, at every width any frame gives it. Only in a field of the entity
+  (`placeOf`). It never refuses a write: a failure is a note, a box that takes
+  its width from its content or from the window a warning.
 - `runtime/agent/tags.ts` writes the placed paragraphs' current values into the
   source the agent reads; `runtime/agent/children.ts` computes the children for
   the one mutation.
@@ -268,15 +275,17 @@ ddev (its `CLAUDE.md`). The schema loop: the `drupal` and `sandbox` skills.
 
 - Unit: `runtime/server/compiler/compile.spec.ts` (fixtures in `__fixtures__/`),
   `runtime/shared/render.spec.ts` (verifying, reading the format, the renderer's
-  checks), `runtime/shared/datetime.spec.ts`, the mechanics' specs,
-  `runtime/components/CompositionNodes/texts.spec.ts`,
+  checks), `runtime/shared/{placement,measured,frame}.spec.ts`,
+  `runtime/editor/measure/*.spec.ts`, `runtime/shared/datetime.spec.ts`, the
+  mechanics' specs, `runtime/components/CompositionNodes/texts.spec.ts`,
   `runtime/helpers/index.spec.ts`, `cli/*.spec.ts`;
   `runtime/shared/render.bench.ts` measures rendering (2026-12-05, the jubilee
   page's seven compositions: 0.94 ms in Node from the stored strings to the
   checked tree and CSS; in a production build, server rendering and the browser
   cost no more than the larger DOM).
 - E2E: `test/e2e-drupal/features/composition/` (`seeded`, `texts`, `outdated`,
-  `own-component`), helpers in `support/composition.ts`.
+  `own-component`, `measure`, `measured`: the measurement, and a visitor's
+  `sizes` against the drawn widths), helpers in `support/composition.ts`.
 - Fixtures are sources, never signed values:
   `sandbox/drupal/content/compositions/` (the jubilee page) and
   `test/e2e-drupal/content/compositions/`; a node names one

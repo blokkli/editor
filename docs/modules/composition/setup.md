@@ -289,6 +289,11 @@ fragment paragraphBlokkliComposition on ParagraphBlokkliComposition {
 - **At the top of the page:** `:at-top` when the composition is the first block
   of the page's field. The images in its first screen then load with the page,
   the largest with `fetchpriority="high"`; without it, all load lazily.
+- **Where its images are measured:** when the agent writes a composition, the
+  editor renders it on the entity's own page in the
+  [measuring mode](/components/BlokkliProvider#edit-state), in the field it sits
+  in. Render that `<BlokkliField>` even when the field is empty: no `v-if`
+  around it. A composition inside another block isn't measured.
 - **`chunkName: 'composition'`** is optional: with `'composition'` in
   [`chunkNames`](/configuration#chunknames), the renderer and the signature
   check load only on pages that have a composition.
@@ -341,8 +346,8 @@ defineBlokkli({
   `#blokkli/composition/child` returns its `key` and, for an image, its
   `placement`: how wide it's shown, from its box as the editor measured it when
   the agent wrote the composition, in the frame around the composition in
-  `tokens.ts`. A composition without a measurement (one the CLI compiled) gets
-  the frame's width.
+  `tokens.ts`. A composition without a measurement (one the CLI compiled, or one
+  inside another block) gets the frame's width, and its images load lazily.
   - `sources`: a crop each, the widest windows first. Each has `media` (none on
     the last), `sizes`, `ratio` (width over height of the crop; none where the
     box takes the image's height) and `minWidth` and `maxWidth`, the narrowest
@@ -410,4 +415,5 @@ One Nuxt app for several Drupal sites, each with a database of its own:
 | The compile route answers 401                                 | The token's secret isn't the app's                                                                   | `NUXT_BLOKKLI_AUTH_SECRET` equals Drupal's `auth_secret`                                |
 | It answers 400 for every source                               | nuxt-security's XSS validator                                                                        | The route rule ([step 4](#_4-the-content-security-policy))                              |
 | It answers 503                                                | No private key                                                                                       | `NUXT_BLOKKLI_COMPOSITION_PRIVATE_KEY` ([step 2](#_2-make-keys))                        |
+| The agent says the images "weren't measured"                  | The page's field isn't rendered when it's empty, or the page doesn't load in the measuring mode      | Render the field always ([step 6](#_6-the-composition-block)); then "Compile again"     |
 | It answers 500                                                | The app failed: the message names the cause in dev, the server log in production                     | Fix the cause, often a missing package                                                  |
