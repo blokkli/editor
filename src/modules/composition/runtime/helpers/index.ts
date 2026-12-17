@@ -1,4 +1,8 @@
-import type { CompositionClass, CompositionTokens } from '../types'
+import type {
+  CompositionClass,
+  CompositionTokenGroup,
+  CompositionTokens,
+} from '../types'
 import { CLASS_PATTERN } from '../shared/markup'
 
 /**
@@ -40,4 +44,46 @@ export function getSiteClasses(
       : { description: definition.description }
   }
   return result
+}
+
+/**
+ * A length in CSS pixels (16 to the rem), or null. Not `em` or `%`: they're
+ * relative to the parent (an icon's `font-size: 1.25em`), no raw token value.
+ */
+export function lengthToPx(value: string): number | null {
+  const match = /^(-?(?:\d+(?:\.\d+)?|\.\d+))(px|rem)?$/i.exec(value.trim())
+  if (!match) return null
+  const amount = Number(match[1])
+  if (!match[2]) return amount === 0 ? 0 : null
+  return match[2].toLowerCase() === 'px' ? amount : amount * 16
+}
+
+/**
+ * The end of a scale: the token of a kind with the largest length, its custom
+ * property and its value in CSS pixels (a range where it grows with the
+ * window). Null without one.
+ */
+export function getLargestToken(
+  groups: Record<string, CompositionTokenGroup>,
+  kind: 'space' | 'text',
+): { property: string; min: number; max: number } | null {
+  let largest: { property: string; min: number; max: number } | null = null
+  for (const group of Object.values(groups)) {
+    if (group.kind !== kind || !group.property) continue
+    for (const [name, token] of Object.entries(group.tokens)) {
+      const value = token.cssValue
+      if (value === undefined) continue
+      const min = lengthToPx(typeof value === 'string' ? value : value.min)
+      const max = lengthToPx(typeof value === 'string' ? value : value.max)
+      if (min === null || max === null) continue
+      if (!largest || max > largest.max) {
+        largest = {
+          property: group.property.split('{name}').join(name),
+          min,
+          max,
+        }
+      }
+    }
+  }
+  return largest
 }

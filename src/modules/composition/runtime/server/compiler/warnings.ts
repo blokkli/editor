@@ -1,4 +1,5 @@
 import type { CompositionTokenGroup, CompositionTokenKind } from '../../types'
+import { getLargestToken, lengthToPx } from '../../helpers'
 
 // Raw values are allowed but warned about: the compiler knows the tokens and
 // their values, so it can say which token a raw value equals or comes close
@@ -34,18 +35,6 @@ function parseColor(value: string): Rgb | null {
       value,
     )
   return rgb ? [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])] : null
-}
-
-/**
- * A length in CSS pixels (16 to the rem), or null. Not `em` or `%`: they're
- * relative to the parent (an icon's `font-size: 1.25em`), no raw token value.
- */
-function toPx(value: string): number | null {
-  const match = /^(-?(?:\d+(?:\.\d+)?|\.\d+))(px|rem)?$/i.exec(value.trim())
-  if (!match) return null
-  const amount = Number(match[1])
-  if (!match[2]) return amount === 0 ? 0 : null
-  return match[2].toLowerCase() === 'px' ? amount : amount * 16
 }
 
 function formatPx(px: number): string {
@@ -123,11 +112,11 @@ function lengthWarning(
   const tokens = tokensOfKind(groups, kind)
     .map((t) => {
       if (typeof t.value === 'string') {
-        const px = toPx(t.value)
+        const px = lengthToPx(t.value)
         return px === null ? null : { ...t, min: px, max: px }
       }
-      const min = toPx(t.value.min)
-      const max = toPx(t.value.max)
+      const min = lengthToPx(t.value.min)
+      const max = lengthToPx(t.value.max)
       return min === null || max === null ? null : { ...t, min, max }
     })
     .filter((t): t is NonNullable<typeof t> => !!t)
@@ -136,9 +125,10 @@ function lengthWarning(
   // The first raw length that isn't 0.
   const raw = value
     .match(/(?<![\w.-])-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|rem|em)\b/gi)
-    ?.find((v) => toPx(v) !== 0)
+    ?.find((v) => lengthToPx(v) !== 0)
   if (!raw) return null
-  const px = Math.abs(toPx(raw)!)
+  const signed = lengthToPx(raw) ?? 0
+  const px = Math.abs(signed)
 
   // Below half the smallest step: a hairline (a 1px offset onto a rule), not
   // a spacing that a token would say better.
@@ -146,6 +136,16 @@ function lengthWarning(
     ...tokens.map((t) => t.min).filter((min) => min > 0),
   )
   if (Number.isFinite(smallest) && px < smallest / 2) return null
+
+  // Above the scale: a multiple of its largest token follows the site's sizes.
+  const largest = getLargestToken(groups, kind)
+  const factor = largest ? Math.round((px / largest.max) * 10) / 10 : 0
+  if (largest && factor > 1) {
+    const what = kind === 'space' ? 'step' : 'size'
+    const follows =
+      largest.min === largest.max ? 'would build on it' : 'would grow with it'
+    return `${raw}: above every ${what}; calc(var(${largest.property}) * ${signed < 0 ? -factor : factor}) ${follows}.`
+  }
 
   let nearest = tokens[0]!
   let distance = Infinity

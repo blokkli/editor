@@ -10,7 +10,7 @@ import type {
   CompositionFrameWidth,
   CompositionTokens,
 } from '../types'
-import { getSiteClasses } from '../helpers'
+import { getLargestToken, getSiteClasses } from '../helpers'
 import { describeFrameWidth, frameValues } from '../shared/frame'
 import {
   ALLOWED_AT_RULES,
@@ -175,7 +175,7 @@ const CSS_MORE = `- **\`content\`** only takes \`""\`, \`counter(name)\` and \`c
 - **Your own custom properties** are fine, for a value several rules share.
 - **Raw values** are allowed but warned about: use the tokens for colours,
   spacing, type sizes and fonts. The tool tells you when a value equals a token
-  or comes close, and when the browser doesn't understand a declaration.
+  or comes close, and when the browser doesn't understand a declaration.BEYOND_SCALE
 - **Motion:** animations and transitions are turned off for visitors who prefer
   reduced motion. Never hide content in the base style (\`opacity: 0\` on the
   element): put the start state in the keyframes (\`from { opacity: 0 }\`) with
@@ -685,6 +685,7 @@ function describeSiteClasses(
 export function writeGuide(input: GuideInput): string {
   const siteClasses = getSiteClasses(input.tokens)
   const hasSiteClasses = Object.keys(siteClasses).length > 0
+  const largestText = getLargestToken(input.tokens.groups, 'text')
   return [
     intro(input.components),
     input.site.trim(),
@@ -700,7 +701,12 @@ export function writeGuide(input: GuideInput): string {
       ),
       describeWidthAndBreakpoints(input.tokens),
       describeCssLists(),
-      CSS_MORE,
+      CSS_MORE.replace(
+        'BEYOND_SCALE',
+        largestText
+          ? `\n  A size beyond the scale can build on a token: ${code(`calc(var(${largestText.property}) * 2)`)}.`
+          : '',
+      ),
     ]
       .filter(Boolean)
       .join('\n'),

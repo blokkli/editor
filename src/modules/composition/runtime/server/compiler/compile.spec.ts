@@ -1127,6 +1127,19 @@ describe('warnings', () => {
     expect(warningsOf('font-size: 28px')).toContain('within var(--text-h2)')
   })
 
+  it('builds a size above the scale on its largest token', () => {
+    expect(warningsOf('font-size: 4rem')).toContain(
+      '4rem: above every size; calc(var(--text-h2) * 2) would grow with it.',
+    )
+    expect(warningsOf('margin-top: -7.5rem')).toContain(
+      '-7.5rem: above every step; calc(var(--space-lg) * -2.5) would build on it.',
+    )
+    // Just above: the largest is the nearest.
+    expect(warningsOf('font-size: 33px')).toContain(
+      'the nearest size is var(--text-h2)',
+    )
+  })
+
   it("doesn't compare a size relative to the parent's", () => {
     expect(warningsOf('font-size: 1.25em; gap: 0.5em')).toBe('')
   })

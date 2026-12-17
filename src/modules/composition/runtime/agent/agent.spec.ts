@@ -369,6 +369,8 @@ describe('writeGuide', () => {
     expect(guide).toContain(
       '| `h1` | 34px–56px | 1.08 | The page title size. |',
     )
+    // Beyond the scale: built on its largest size.
+    expect(guide).toContain('`calc(var(--text-h1) * 2)`')
     expect(guide).toContain('`@container (min-width: 48rem)` (md)')
     expect(guide).toContain(
       '**Its width:** 288px on a 320px phone, 704px on a 768px tablet, 1200px on a 1440px desktop; 1200px at most.',
@@ -399,6 +401,19 @@ describe('writeGuide', () => {
       .find((l) => l.includes("A mechanic's trigger ("))
     expect(events).toContain('`<Tabs>`')
     expect(events).not.toContain('`<Steps>`')
+  })
+
+  it('says nothing about sizes beyond the scale without text sizes', () => {
+    const guide = writeGuide({
+      tokens: { ...tokens, groups: {} },
+      types,
+      reservedIds: [],
+      site: '',
+      components,
+      componentGuides: {},
+      textsField: null,
+    })
+    expect(guide).not.toContain('beyond the scale')
   })
 
   it("describes each frame the paragraph's option picks", () => {
