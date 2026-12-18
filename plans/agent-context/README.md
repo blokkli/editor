@@ -2,13 +2,47 @@
 
 What the model sees of a conversation, and what it costs. Written on 2026-11-27,
 after phase 4 of compositions, from what a session with the composition tools
-showed. Not decided yet: these are findings and ideas, to be planned once the
-composition feature is done.
+showed. The order was decided on 2026-12-18 (below); each idea is still planned
+when its phase comes.
 
 The pruning dates from when the models had a context of 200K tokens. The current
 ones have 1M (Haiku 5.5, Sonnet 5.5, Opus 5.5), and a cached prefix costs a
 tenth of the input price. Rewriting the history to keep it short now costs more
 than it saves, and the model loses what it needs.
+
+## The order
+
+One cause, two symptoms: the model can't rely on what it sees of its own past. A
+read that went stale makes it read again; a pruned input, or a refused call that
+left nothing behind, makes it write again. The unchanged history (idea 1) is the
+centre. What doesn't depend on it comes first, and stays part of the end state.
+
+**How we work through it:** one row at a time. I propose, the user decides, then
+I build it. Update this table after every decision and every commit.
+
+Status: `open` · `proposed` (waiting) · `decided` (with the decision) ·
+`done <commit>` · `dropped` (with the reason).
+
+| #   | What                                                                                                                                                                                                                | Status                                                                                                                                                                                                                                                                                                                                   |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0   | The two small fixes in the sandbox's config. No baseline: decided 2026-12-18, see "How we check".                                                                                                                   | open                                                                                                                                                                                                                                                                                                                                     |
+| 1a  | An edit's result shows the change (idea 2, its first point).                                                                                                                                                        | open                                                                                                                                                                                                                                                                                                                                     |
+| 1b  | `edit_composition` takes several edits (idea 3).                                                                                                                                                                    | decided 2026-12-18: the design in idea 3 as proposed (`edits` instead of the three parameters, every edit that fails named, all or nothing). Built 2026-12-18: unit spec (10, 9 seen red against a stub), the two composition agent E2E specs (27; the two new tests and the two that moved seen red against the old tool), verify green |
+| 1c  | `update_composition` checks the version it was written from (idea 2, its third point).                                                                                                                              | open                                                                                                                                                                                                                                                                                                                                     |
+| 1d  | No invalid inputs: strict tool use (idea 6).                                                                                                                                                                        | open                                                                                                                                                                                                                                                                                                                                     |
+| 2   | The history switch (idea 1), with the notes about the user's changes and without `volatile` (the rest of idea 2). Fixes F36 of the compositions trial, for every tool. Its first step: the replay ("How we check"). | open                                                                                                                                                                                                                                                                                                                                     |
+| 3   | The ceiling (idea 4). Before phase 2 reaches a project whose model has a smaller context.                                                                                                                           | open                                                                                                                                                                                                                                                                                                                                     |
+| 4   | A refused write is kept (idea 7). After phase 2: until then, the refused call's input can be pruned before the model fixes it.                                                                                      | open                                                                                                                                                                                                                                                                                                                                     |
+| 5   | Thinking blocks sent back (idea 5).                                                                                                                                                                                 | open                                                                                                                                                                                                                                                                                                                                     |
+
+Phase 1 doesn't fix F36: the blocks were deleted after stale reads of ordinary
+content, which only phase 2 ends.
+
+To check before planning its phase:
+
+- 1d: whether every tool's schema fits the JSON Schema subset strict mode takes.
+- 2: how the client's edit history reaches the server, for the notes about the
+  user's changes.
 
 ## Today
 
@@ -196,6 +230,74 @@ changed, and a change by someone else comes with a note.
 
 Independent of the rest; could go with the composition work.
 
+#### The design (decided 2026-12-18)
+
+**The parameters:** `uuid`, `edits`, `texts`, `paragraphs`. `edits` replaces
+`old_string`, `new_string` and `replace_all`: one change is a list of one. Two
+ways to say the same thing would need a rule for a call with both, and the
+feature isn't released. Without `edits` (or with an empty list), a call changes
+only texts or the placed paragraphs' values, as today.
+
+**Applying them** is a pure function of its own (`runtime/agent/edits.ts`: the
+source and the edits in, the new source or the errors out), which the tool calls
+before `prepareWrite`:
+
+- in order, each to the source as the edits before it left it;
+- an `old_string` occurs once in that source, or the edit has `replace_all`;
+- `new_string` is taken literally (`$&` is no pattern, as today);
+- refused: an empty `old_string`, and an `old_string` equal to its `new_string`
+  (today that compiles and writes the same source again).
+
+**When edits don't apply,** nothing is written, and the error lists every one of
+them by its number, not only the first, with each kind's way out once:
+
+```
+Nothing was changed: 2 of 4 edits don't apply. Fix them and send all the edits again.
+- Edit 2: old_string was not found.
+- Edit 4: old_string occurs 3 times.
+Not found: call get_composition and copy the text exactly, whitespace included. The edits apply in order, so the text may be in a part that an edit before it changed. A placed paragraph's values aren't in the source: they go in paragraphs.
+Several times: add more of the surrounding text so that it occurs once, or set replace_all.
+```
+
+The edits after a failed one are still tried, on the source without it. One that
+only fails because it builds on the failed one is then listed too; the sentence
+about the order is for it. A call with one edit gets one line, as before.
+
+**Why not what applies:** saving the edits that match and reporting the rest
+would spare the model sending them again. But a call's `texts` and `paragraphs`
+belong to its edits: the text for a reference that a failed edit would have
+added is then a text without a reference, and the whole write is refused anyway,
+with an error about the text. And a half-applied change is a step in the user's
+history. Sending them again goes with idea 7: the source with the edits that
+applied is the draft, and the next call brings only the one that failed.
+
+**Then one write:** `prepareWrite` as today, so one compile, one measurement,
+one mutation, one approval and one undo step. The result stays
+`{ warnings, note? }`; what it shows of the change is 1a. A refused compile
+names lines of a source the model never saw as a whole (today too, after one
+edit): the lines' text in the error is 1a as well.
+
+**What the model reads:** the tool's description (every change to a composition
+in one call, in `edits`), the skill's points 4 and 6, and `update_composition`'s
+pointer to it. Not the guide, so the model test has nothing to check.
+
+**The rest:** `docs/modules/agent/architecture.md` (the tools' table) and the
+composition skill for this repository.
+
+**Tests,** each seen red first, none with a model:
+
+- unit, `edits.spec.ts`: the order; an edit that builds on the one before; once,
+  several times, `replace_all`; `$&` in a `new_string`; the same string; the
+  empty one; every edit that doesn't apply is named, one that builds on it too;
+- E2E, `composition.test.ts`: two edits and a text in one call are one
+  `pbUpdateComposition` and one undo step; a call whose second edit doesn't
+  apply leaves the source and the history as they were. Today's four calls with
+  an `old_string` take the new shape.
+
+**Decided on 2026-12-18,** each as proposed: `edits` instead of the three
+parameters, not beside them; every edit that doesn't apply is named, not only
+the first; all or nothing.
+
 ### 4. A ceiling, in rare big steps
 
 A conversation can still outgrow a model, and a project may configure one with a
@@ -222,12 +324,86 @@ To test against the check from an older account: the beta
 `thinking-binding-controls-2026-08-01` and
 `thinking.block_binding.prefix_mismatch_behavior: "error"`.
 
-## Measure first
+### 6. No invalid inputs: strict tool use
 
-The server sends the usage of each turn with its cache reads and writes
-(`createUsageTurn`, `server/helpers/models.ts`). Before and after idea 1: the
-same scripted conversation (a composition, then four edits over three turns),
-comparing input tokens, cache reads, cache writes and the cost per turn.
+Added on 2026-12-18. A call whose input doesn't fit its schema is refused whole
+(`Session.validateClientToolInput` parses it with the tool's Zod schema and
+answers `Invalid input: …`), and the model sends all of it again. A wrong type
+in one property of `create_composition` costs the whole source a second time.
+
+- **`strict: true` on the tools:** the API then holds the model's input to the
+  schema, so the mistake can't be made (Anthropic's docs, "Strict tool use"; on
+  every current model). Today the Anthropic provider sets nothing and the OpenAI
+  provider `strict: false`.
+- **Zod stays** as the check behind it, and for the providers without it.
+- **To check:** strict mode takes a subset of JSON Schema. Which tools' schemas
+  need a change, and what a project's own tool with an unsupported schema gets
+  (not strict, with a warning at the build).
+
+Only for the shape. What a tool finds wrong when it runs (an unknown text key, a
+field the paragraph type doesn't have, a source that doesn't compile) is idea 7.
+
+### 7. A refused write is kept
+
+Added on 2026-12-18. A write the tool refuses stores nothing: the skill says
+"fix them all and send it again", and the model writes the whole source, its
+texts and its paragraphs' values again for one wrong value. Any tool has this;
+compositions are where it hurts, and a large `new_string` of `edit_composition`
+has it too. Several edits in one call (idea 3) don't help: there is nothing to
+edit yet.
+
+What file tools do: the artifact is written first and checked after, so a failed
+check never throws it away. Here:
+
+- **A tool can keep its refused input as a draft** (an option of
+  `defineBlokkliAgentTool`, with one store for all tools). The error says so,
+  and a small call fixes the draft and writes it. For compositions that call is
+  `edit_composition`. Nothing invalid reaches the backend.
+- **Not chosen for now:** a generic tool that patches the last refused call's
+  input, for every tool. No code per tool, but no known pattern either, and the
+  other tools' calls are small. Again when a second tool needs it.
+- **Not chosen:** saving the valid part. A source that doesn't compile can't be
+  signed, and the one mutation is all or nothing on purpose.
+
+To decide:
+
+- **How long a draft lives:** until its write succeeds, the conversation ends,
+  or the user changes that composition.
+- **How the model reads it:** `get_composition` returns the draft, marked, so an
+  `old_string` can be copied exactly. The errors already name the lines.
+- **A new composition has no uuid:** `create_composition` returns a draft id
+  that `edit_composition` takes in its place.
+
+## How we check
+
+Decided on 2026-12-18: no scripted conversations against the model as a
+baseline. They cost real requests, the model's answers differ from run to run,
+and the script itself takes trial and error. That the problem exists is known
+("Today", and the compositions trial); what needs checking is that a fix works.
+From the cheapest:
+
+1. **Counted from the code:** unit tests and the E2E tests with the mock
+   provider. Most of phase 1.
+2. **The replay,** for what phase 2 costs: the history only grows and the
+   model's view is a pure function of it (`projectForLlm`), so a recorded
+   conversation gives, request by request, what today's pruning sent and what an
+   unchanged history would send. Anthropic's token counting endpoint is free;
+   the cache's reads and writes follow from how much of a request's beginning is
+   unchanged. It says what the same conversation costs, not how the model then
+   behaves, and its cache numbers are worked out, not measured. Built as phase
+   2's first step.
+3. **One request, not a conversation,** for a question about behaviour: a
+   recorded history up to one decision, sent once in each form, and only the
+   next tool call is read (after an edit: does it read the composition again?).
+   A few cents; only when a decision depends on it.
+4. **Whole conversations only when they happen anyway:** the user's own work
+   with the agent, the client's second trial run. With their transcript saved.
+
+**Recording** needs a small addition before phase 2: the transcript the editor
+can ask for (`get_transcript`) has every message's full content, but not the
+usage of each request (`createUsageTurn`, `server/helpers/models.ts`; the client
+keeps them with the conversation). `tmp/transcript-compositions.json`
+(2026-11-26) is one request as the model saw it, pruned: no use for the replay.
 
 ## Small fixes on the way
 

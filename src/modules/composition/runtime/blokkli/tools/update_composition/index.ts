@@ -16,7 +16,7 @@ import { paragraphsSchema } from '../../../agent/schemas'
 export default defineBlokkliAgentTool({
   name: 'update_composition',
   description:
-    'Replace the whole source of a composition paragraph. For a change to one part, use edit_composition instead. Keep the key of each paragraph you keep: a paragraph whose key changes is replaced by a new one. A text the source no longer refers to is deleted, in every language. The result lists warnings worth fixing.',
+    'Replace the whole source of a composition paragraph. For changes to parts of it, use edit_composition instead. Keep the key of each paragraph you keep: a paragraph whose key changes is replaced by a new one. A text the source no longer refers to is deleted, in every language. The result lists warnings worth fixing.',
   category: 'mutation',
   prunedSummary: (r) => (r.success ? 'updated composition' : 'rejected'),
   modes: ['editing'],

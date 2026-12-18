@@ -198,8 +198,13 @@ into the docs and `skills/blokkli-setup-compositions/` too.
 
 - All need the permission `write_compositions` (`canWriteCompositions`);
   `create_composition`, `update_composition` (the whole source) and
-  `edit_composition` (one string of it replaced) work in editing mode only. The
+  `edit_composition` (strings of it replaced) work in editing mode only. The
   skill `runtime/blokkli/skills/composition.ts` loads them.
+- `edit_composition` takes its changes as a list (`edits`), applied in order,
+  each to the source as the ones before it left it (`runtime/agent/edits.ts`).
+  All or nothing: when one doesn't apply, nothing is written, and the error
+  names every edit that doesn't. Then one write: one compile, one mutation, one
+  step to undo.
 - A write compiles first (`runtime/agent/write.ts`): errors refuse it with the
   line and what to use instead; warnings pass along (raw values next to tokens
   in `runtime/server/compiler/warnings.ts`, declarations the browser rejects in
@@ -220,7 +225,7 @@ into the docs and `skills/blokkli-setup-compositions/` too.
   against its type (`runtime/agent/options.ts`) and sent in the same mutation;
   `edit_composition` doesn't (a frame change alone is `set_paragraph_options`).
   `get_composition` reports the frame's value.
-- Tests: `runtime/agent/agent.spec.ts`,
+- Tests: `runtime/agent/agent.spec.ts`, `runtime/agent/edits.spec.ts`,
   `test/e2e-drupal/features/agent/tools/composition.test.ts` and
   `composition-texts.test.ts` (the `agent-e2e-testing` skill).
 

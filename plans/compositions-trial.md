@@ -93,6 +93,9 @@ Not findings of the trial; proposed or deferred in chat.
 - **The frame in the model test** (proposed 2026-12-17, not decided): the briefs
   ask for a frame too, the agents write the composition paragraph's `options`
   beside the source, texts and `paragraphs`, and the check reads them.
+- **The composition tools in the agent's context** (2026-12-18): several edits
+  in one call, an edit's result that shows the change, and a refused write that
+  is kept. Tracked in `agent-context/README.md` ("The order": 1a, 1b, 1c, 4).
 
 ## For the release notes
 

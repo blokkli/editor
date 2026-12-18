@@ -5,6 +5,7 @@ import { openSidebar } from '../../../support/sidebar'
 import { runAgentTool } from '../../../support/agent'
 import { storedFieldValue } from '../../../support/editable'
 import { compositionText } from '../../../support/composition'
+import { currentMutationIndex } from '../../../support/history'
 import { countMutations, nextMutation } from '../../../support/mutations'
 import {
   resetSandbox,
@@ -13,6 +14,7 @@ import {
   workerSandbox,
 } from '../../../support/sandbox'
 import { editorPath, openEditor, withApp } from '../../../support/session'
+import { undo } from '../../../support/toolbar'
 
 const COMPOSITION = seedUuid('paragraph', 'texts-composition')
 
@@ -175,9 +177,13 @@ describe('agent: the texts of compositions', async () => {
     const variables = nextMutation(page, 'pbUpdateComposition')
     const result = await runAgentTool(page, 'edit_composition', {
       uuid: COMPOSITION,
-      old_string: '<h2 :title="texts.hint">{{ texts.title }}</h2>',
-      new_string:
-        '<h2>{{ texts.title }}</h2>\n    <p class="lead">{{ texts.lead }}</p>',
+      edits: [
+        {
+          old_string: '<h2 :title="texts.hint">{{ texts.title }}</h2>',
+          new_string:
+            '<h2>{{ texts.title }}</h2>\n    <p class="lead">{{ texts.lead }}</p>',
+        },
+      ],
       texts: { lead: 'A lead' },
     })
     expect(result).toMatchObject({ success: true })
@@ -215,8 +221,12 @@ describe('agent: the texts of compositions', async () => {
     const edit = (texts?: Record<string, string>) =>
       runAgentTool(page, 'edit_composition', {
         uuid: COMPOSITION,
-        old_string: '<div class="intro" v-html="texts.intro" />',
-        new_string: '<p class="intro">{{ texts.intro }}</p>',
+        edits: [
+          {
+            old_string: '<div class="intro" v-html="texts.intro" />',
+            new_string: '<p class="intro">{{ texts.intro }}</p>',
+          },
+        ],
         ...(texts ? { texts } : {}),
       })
 
@@ -242,5 +252,76 @@ describe('agent: the texts of compositions', async () => {
       .toBe('A plain intro')
     // German has no text of its own any more: it shows the source's.
     expect((await textsIn(page, 'de')).intro).toBe('A plain intro')
+  })
+
+  const readSource = async () =>
+    (await runAgentTool(page, 'get_composition', { uuid: COMPOSITION })).source
+
+  test('writes several edits and a text in one call: one mutation, one step to undo', async () => {
+    const before = await readSource()
+    const index = await currentMutationIndex(page)
+    const sent = countMutations(page, 'pbUpdateComposition')
+
+    const variables = nextMutation(page, 'pbUpdateComposition')
+    const result = await runAgentTool(page, 'edit_composition', {
+      uuid: COMPOSITION,
+      edits: [
+        {
+          old_string: '<p>{{ texts.note }}</p>',
+          new_string: '<p class="note">{{ texts.note }}</p>',
+        },
+        // Only there after the first edit.
+        {
+          old_string: 'class="note"',
+          new_string: 'class="note" :title="texts.aside"',
+        },
+        {
+          old_string: 'gap: var(--space-sm);',
+          new_string: 'gap: var(--space-md);',
+        },
+      ],
+      texts: { aside: 'An aside' },
+    })
+    expect(result).toMatchObject({ success: true })
+    expect(JSON.parse((await variables).texts!)).toEqual({ aside: 'An aside' })
+    expect(sent()).toBe(1)
+    expect(await currentMutationIndex(page)).toBe(index + 1)
+    expect(await readSource()).toBe(
+      before
+        .replace(
+          '<p>{{ texts.note }}</p>',
+          '<p class="note" :title="texts.aside">{{ texts.note }}</p>',
+        )
+        .replace('gap: var(--space-sm);', 'gap: var(--space-md);'),
+    )
+
+    // All three leave together.
+    await undo(page)
+    await expect.poll(() => currentMutationIndex(page)).toBe(index)
+    await expect.poll(readSource).toBe(before)
+  })
+
+  test("writes none of a call's edits when one doesn't apply, and names it", async () => {
+    const before = await readSource()
+    const index = await currentMutationIndex(page)
+    const sent = countMutations(page, 'pbUpdateComposition')
+
+    const result = await runAgentTool(page, 'edit_composition', {
+      uuid: COMPOSITION,
+      edits: [
+        {
+          old_string: 'gap: var(--space-sm);',
+          new_string: 'gap: var(--space-md);',
+        },
+        { old_string: '<h4>', new_string: '<h5>' },
+        { old_string: 'The second panel.', new_string: 'The last panel.' },
+      ],
+    })
+    expect(errorOf(result)).toContain(
+      "Nothing was changed: 1 of 3 edits doesn't apply. Fix it and send all the edits again.\n- Edit 2: old_string was not found.",
+    )
+    expect(sent()).toBe(0)
+    expect(await currentMutationIndex(page)).toBe(index)
+    expect(await readSource()).toBe(before)
   })
 })

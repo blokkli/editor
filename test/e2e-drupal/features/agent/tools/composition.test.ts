@@ -206,8 +206,7 @@ describe('agent: compositions', async () => {
 
     const result = await runAgentTool(page, 'edit_composition', {
       uuid,
-      old_string: 'class="cta"',
-      new_string: 'class="cta big"',
+      edits: [{ old_string: 'class="cta"', new_string: 'class="cta big"' }],
     })
     expect(result).toMatchObject({ success: true })
     await expect
@@ -1499,8 +1498,12 @@ describe('agent: compositions', async () => {
     const solid = await style('backgroundColor')
     const edited = await runAgentTool(page, 'edit_composition', {
       uuid,
-      old_string: 'class="button"',
-      new_string: 'class="button is-secondary"',
+      edits: [
+        {
+          old_string: 'class="button"',
+          new_string: 'class="button is-secondary"',
+        },
+      ],
     })
     expect(edited).toMatchObject({ success: true })
     await expect

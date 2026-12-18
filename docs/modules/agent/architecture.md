@@ -226,7 +226,7 @@ for users who may write compositions (the adapter's `write_compositions`):
 | `get_composition`       | A composition's source and its texts                                                                                       |
 | `get_composition_html`  | The rendered HTML of the paragraphs a composition places                                                                   |
 | `create_composition`    | Add a composition (editing mode only)                                                                                      |
-| `edit_composition`      | Replace one part of a composition's source (editing mode only)                                                             |
+| `edit_composition`      | Replace parts of a composition's source, in one call (editing mode only)                                                   |
 | `update_composition`    | Replace a composition's whole source (editing mode only)                                                                   |
 
 ## Error Types
