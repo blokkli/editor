@@ -53,6 +53,17 @@ export type GenericSkillBlock = {
 }
 
 /**
+ * A fact the server observed and tells the model: that the user stopped a
+ * response, that a response was cut off. It's stored with the conversation
+ * where it was observed and never changed. Not the user's words: a provider
+ * sends it apart from them.
+ */
+export type GenericNoteBlock = {
+  type: 'note'
+  text: string
+}
+
+/**
  * Tool use content block - assistant requesting tool execution.
  */
 export type GenericToolUseBlock = {
@@ -90,6 +101,7 @@ export type GenericReasoningBlock = {
 export type GenericContentBlock =
   | GenericTextBlock
   | GenericSkillBlock
+  | GenericNoteBlock
   | GenericToolUseBlock
   | GenericToolResultBlock
   | GenericReasoningBlock
@@ -575,6 +587,7 @@ export const selectedBlockSchema = z.object({
 export const genericContentBlockSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), text: z.string() }),
   z.object({ type: z.literal('skill'), name: z.string(), text: z.string() }),
+  z.object({ type: z.literal('note'), text: z.string() }),
   z.object({
     type: z.literal('tool_use'),
     id: z.string(),
@@ -750,12 +763,11 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
       )
       .optional(),
     /**
-     * When present, the server truncates Session.messages so that the Nth
-     * real user turn and everything after it are removed before processing
-     * this prompt. Used by retry/edit to rewind the conversation.
-     * 0-based index, counts only true user turns (not tool-result relays).
+     * The message this one replaces (a retry or an edit): the id under which
+     * the server recorded it (`prompt_recorded`). The server removes it and
+     * everything after it, then records this one.
      */
-    rollbackToUserMessageIndex: z.number().int().nonnegative().optional(),
+    replaces: z.string().optional(),
   }),
   z.object({
     type: z.literal('tool_result'),
@@ -801,6 +813,11 @@ export type ServerMessage =
    */
   | { type: 'tool_start'; tool: string }
   | { type: 'text_delta'; content: string }
+  /**
+   * The user's message of the `start` is in the conversation, under this id.
+   * A later `start` names it to replace the message (`replaces`).
+   */
+  | { type: 'prompt_recorded'; entryId: string }
   | { type: 'done'; message?: string }
   | {
       type: 'error'

@@ -144,6 +144,15 @@ restore.
   stream event). Text for the editor's user goes through `transformText`; the
   log keeps what the model wrote.
 - `helpers/prefixGuard.ts` compares every request with the one before it.
+- A `note` block is a fact the server tells the model (`helpers/notes.ts`): that
+  the user stopped a response, that it was cut off, that it failed. It's
+  appended where it was observed, as an entry of its own, and sent with the
+  message that follows it.
+- A stop (`cancel`) doesn't end the tool calls: the client returns a result for
+  every `tool_call` it got, and the loop records the response before it sends
+  `done`. The client stays busy until then.
+- Retry and edit name the user's message by the id the server recorded it under
+  (`prompt_recorded`, then `start`'s `replaces`).
 
 ## Adapter Extensions
 

@@ -41,10 +41,10 @@ export type SendPromptOptions = {
   preSeededResults?: PreSeededToolResult[]
   autoExecuteTools?: AutoExecuteTool[]
   /**
-   * When set, the server truncates Session.messages at the Nth real user
-   * turn (0-based) before processing this prompt. Used by retry/edit.
+   * The message this one replaces (a retry or an edit), by the id the
+   * server recorded it under: the server removes it and what followed it.
    */
-  rollbackToUserMessageIndex?: number
+  replaces?: string
   /**
    * Id of the prompt definition that triggered this send, if any. Stored on
    * the user message so retry can re-run `preExecute` against current
@@ -202,6 +202,14 @@ export default function agentProvider({
   let pendingPrompt: SendPromptOptions | null = null
   let pendingInit: PendingInit | null = null
   let sentToolNames: string[] = []
+  /** The item of the user's message that the agent is working on. */
+  let inFlight: string | null = null
+  /**
+   * The user stopped the response, and the server hasn't confirmed it yet
+   * (`done`): it records first what the response did, which can wait for a
+   * tool that still runs.
+   */
+  let isStopping = false
 
   // Mirror processing state into the editor's transform-blocking flag so
   // editing is disabled while the agent is busy.
@@ -213,6 +221,8 @@ export default function agentProvider({
     isProcessing.value = false
     isThinking.value = false
     thinkingLabel.value = null
+    inFlight = null
+    isStopping = false
   }
 
   // Cleanup applied on both intentional disconnect and unexpected close.
@@ -328,7 +338,12 @@ export default function agentProvider({
         }
         break
 
+      case 'prompt_recorded':
+        if (inFlight) conversation.setUserEntryId(inFlight, data.entryId)
+        break
+
       case 'thinking':
+        if (isStopping) break
         // Discard any partial streaming text from a failed stream attempt —
         // do not finalize, the partial text is incomplete.
         conversation.setActive(null)
@@ -337,12 +352,14 @@ export default function agentProvider({
         break
 
       case 'text_delta':
+        // Also after a stop: the server records the text it sent.
         isThinking.value = false
         thinkingLabel.value = null
         conversation.appendToActive(data.content)
         break
 
       case 'tool_start':
+        if (isStopping) break
         // The model writes the call's input, which can take a while: show
         // the tool meanwhile. The text before it is complete.
         conversation.finalizeActive()
@@ -351,6 +368,12 @@ export default function agentProvider({
         break
 
       case 'tool_call':
+        // A call that crossed the user's stop doesn't run. It still gets
+        // its result: the server has it in the response it records.
+        if (isStopping) {
+          tools.refuse(data.callId)
+          break
+        }
         conversation.finalizeActive()
         thinkingLabel.value = null
         tools.dispatch(data.callId, data.tool, data.params)
@@ -367,13 +390,18 @@ export default function agentProvider({
         conversation.pushUsage(data.usage)
         break
 
-      case 'done':
+      case 'done': {
+        // What was shown of a stopped response stays: the server has it.
         conversation.finalizeActive()
+        const stopped = isStopping
         resetActivityFlags()
-        if (data.message) {
+        if (stopped) {
+          conversation.pushAssistant(app.$t('aiAgentCancelled', 'Cancelled'))
+        } else if (data.message) {
           conversation.pushAssistantUnlessDuplicate(data.message)
         }
         break
+      }
 
       case 'error':
         conversation.finalizeActive()
@@ -448,7 +476,7 @@ export default function agentProvider({
       autoLoadSkills,
       preSeededResults,
       autoExecuteTools,
-      rollbackToUserMessageIndex,
+      replaces,
     } = options
 
     if (!prompt.trim() || isProcessing.value) return
@@ -475,12 +503,13 @@ export default function agentProvider({
 
     // Push user message + show thinking before any async work so the UI
     // stays responsive while routing fetches.
-    conversation.pushUser(
+    const itemId = conversation.pushUser(
       displayPrompt ?? prompt,
       attachments,
       { index: historyIndex, signature: historySignature },
       sendContext,
     )
+    inFlight = itemId
     isThinking.value = true
 
     const isFirstMessage =
@@ -512,6 +541,9 @@ export default function agentProvider({
       if (routingResult.usage) {
         conversation.pushUsage(routingResult.usage)
       }
+      // The user stopped while the tools were picked: the message isn't
+      // sent. (A retry of it then replaces nothing.)
+      if (inFlight !== itemId) return
       if (routingResult.tools.length) {
         resolvedAutoLoadTools = [
           ...(resolvedAutoLoadTools || []),
@@ -549,7 +581,7 @@ export default function agentProvider({
         : undefined,
       preSeededResults: serverPreSeeded,
       autoExecuteTools: autoExecuteTools?.length ? autoExecuteTools : undefined,
-      rollbackToUserMessageIndex,
+      replaces,
     })
   }
 
@@ -570,11 +602,13 @@ export default function agentProvider({
     const target = items[targetIdx]
     if (!target || target.type !== 'user') return
 
-    // 0-based index of this user message among user-typed items, matching
-    // the count the server uses to identify real user turns.
-    const userMessageIndex = items
-      .slice(0, targetIdx)
-      .filter((it) => it.type === 'user').length
+    // What the server removes: this message and everything after it. A
+    // message that never reached the server has no id there; the first one
+    // after it that has is where the server's part to remove begins.
+    const replaces = items
+      .slice(targetIdx)
+      .find((it) => it.type === 'user' && it.entryId)
+    const replacesId = replaces?.type === 'user' ? replaces.entryId : undefined
 
     // Restore editor history if the snapshot is still reachable. Use
     // mutateWithLoadingState so the rest of the editor state syncs.
@@ -619,7 +653,7 @@ export default function agentProvider({
       prompt: serverPrompt,
       displayPrompt: isEdit ? undefined : displayedText,
       attachments: target.attachments,
-      rollbackToUserMessageIndex: userMessageIndex,
+      replaces: replacesId,
       // Retry replays the message as originally sent, so the original
       // selection is the honest answer. An edit is a new message being sent
       // now — the marker claims "when this message was sent", so it must
@@ -637,46 +671,32 @@ export default function agentProvider({
   }
 
   /**
-   * Retry button on error states: re-run the last user message in place.
-   * Strips retryable error items first so they don't pile up.
+   * The retry of a message, or of an error: the user's last message then.
+   * The message is sent again in the place of the one it replaces, with
+   * what came after it (the error too) removed, so it's never there twice.
    */
   function retry(targetItemId?: string): void {
     if (isProcessing.value || !isReady.value) return
 
-    if (targetItemId) {
-      rollbackAndSend(targetItemId)
-      return
-    }
-
-    const lastUserItem = [...conversation.items.value]
-      .reverse()
-      .find((item) => item.type === 'user')
-    if (!lastUserItem || lastUserItem.type !== 'user') return
-
-    conversation.items.value = conversation.items.value.filter(
-      (item) =>
-        !(item.type === 'error' && 'retryable' in item && item.retryable),
-    )
-
-    isProcessing.value = true
-    // Replay the original selection: omitting it would tell the agent nothing
-    // was selected when the user wrote this, rather than leaving it unstated.
-    // Page state is the opposite — always a live snapshot, since it describes
-    // the editor at (re)send time, not the message being replayed.
-    socket.send({
-      type: 'start',
-      prompt: lastUserItem.content,
-      selectedBlocks: lastUserItem.sendContext?.selectedBlocks,
-      pageState: snapshotPageState(app),
-    })
+    const target =
+      targetItemId ??
+      conversation.items.value.findLast((item) => item.type === 'user')?.id
+    if (target) rollbackAndSend(target)
   }
 
+  /**
+   * Stops the response. The agent stays busy until the server has recorded
+   * what the response did, and says so (`done`): a tool that runs still
+   * ends, and returns its result.
+   */
   function cancel(): void {
+    if (isStopping || !isProcessing.value) return
+    isStopping = true
+    isThinking.value = false
+    thinkingLabel.value = null
+    // What waits for the user ends: its call returns that the user stopped.
     tools.cancelPending()
-    conversation.setActive(null)
     socket.send({ type: 'cancel' })
-    resetActivityFlags()
-    conversation.pushAssistant(app.$t('aiAgentCancelled', 'Cancelled'))
   }
 
   function newConversation(): void {

@@ -15,6 +15,7 @@ import type { ClientToolDefinition } from '../../shared/types'
 import type { SystemPromptBlock } from '../system-prompts/types'
 import type { MessageStreamParams } from '@anthropic-ai/sdk/resources'
 import { toolUseEvent } from './toolUse'
+import { noteAsText } from '../helpers/notes'
 
 /**
  * Convert generic messages to Anthropic's MessageParam format.
@@ -36,6 +37,8 @@ function convertMessages(messages: GenericMessage[]): MessageParam[] {
           case 'text':
           case 'skill':
             return { type: 'text' as const, text: block.text }
+          case 'note':
+            return { type: 'text' as const, text: noteAsText(block) }
           case 'tool_use':
             return {
               type: 'tool_use' as const,

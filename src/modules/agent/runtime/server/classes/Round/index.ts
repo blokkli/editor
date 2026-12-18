@@ -16,15 +16,51 @@ import type { ConversationLog } from '../ConversationLog'
  * or a call without its result.
  */
 export class Round {
-  private readonly blocks: GenericContentBlock[] = []
+  private blocks: GenericContentBlock[] = []
   private readonly results = new Map<string, ToolResult>()
   private readonly after: (GenericTextBlock | GenericSkillBlock)[] = []
+  /** The text written so far of a block that isn't complete. */
+  private open = ''
+
+  /** Text of the block the model is writing, as it's shown to the user. */
+  streamed(text: string): void {
+    this.open += text
+  }
 
   /** A block of the response: complete, and as it was received. */
   received(block: GenericContentBlock): void {
+    // The block has what was written of it.
+    if (block.type === 'text') this.open = ''
     // The API refuses an empty text block in a request.
     if (block.type === 'text' && !block.text) return
     this.blocks.push(block)
+  }
+
+  /**
+   * The response ends here, before the model has finished it: the text
+   * written of its last block is all of that block. A tool call that isn't
+   * complete was never received, so it isn't part of the response.
+   */
+  stop(): void {
+    // The API refuses a text block without anything but space.
+    if (this.open.trim()) this.blocks.push({ type: 'text', text: this.open })
+    this.open = ''
+  }
+
+  /**
+   * Leaves out a call whose input the model never finished (the response
+   * reached its output limit): it can't be sent back as it was written.
+   */
+  drop(toolUseId: string): void {
+    this.blocks = this.blocks.filter(
+      (block) => block.type !== 'tool_use' || block.id !== toolUseId,
+    )
+    this.results.delete(toolUseId)
+  }
+
+  /** Whether the response has nothing to record, not even unfinished text. */
+  get isEmpty(): boolean {
+    return !this.blocks.length && !this.open.trim()
   }
 
   /**
@@ -38,6 +74,11 @@ export class Round {
   /** Text for the model after the results: a loaded skill's. */
   attach(...blocks: (GenericTextBlock | GenericSkillBlock)[]): void {
     this.after.push(...blocks)
+  }
+
+  /** The block the response ends with, so far. */
+  get last(): GenericContentBlock | undefined {
+    return this.blocks.at(-1)
   }
 
   get calls(): GenericToolUseBlock[] {

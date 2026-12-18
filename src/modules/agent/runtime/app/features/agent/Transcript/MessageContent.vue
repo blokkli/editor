@@ -14,6 +14,10 @@
           </div>
           <pre class="bk-agent-transcript-block">{{ block.text }}</pre>
         </template>
+        <template v-else-if="block.type === 'note'">
+          <div class="text-teal-dark text-xs font-sans">Note</div>
+          <pre class="bk-agent-transcript-block">{{ block.text }}</pre>
+        </template>
         <template v-else-if="block.type === 'tool_use'">
           <div class="text-teal-dark text-xs font-sans">
             Tool Use: {{ block.name }} ({{ block.id }})

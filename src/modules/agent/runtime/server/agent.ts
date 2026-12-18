@@ -122,7 +122,7 @@ export default defineWebSocketHandler({
             autoLoadSkills: data.autoLoadSkills,
             preSeededResults: data.preSeededResults,
             autoExecuteTools: data.autoExecuteTools,
-            rollbackToUserMessageIndex: data.rollbackToUserMessageIndex,
+            replaces: data.replaces,
           })
           break
 

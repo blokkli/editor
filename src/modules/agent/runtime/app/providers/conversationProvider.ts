@@ -46,12 +46,15 @@ export type ConversationProvider = {
   showTranscript: Ref<boolean>
 
   // History mutation
+  /** Adds the user's message and returns its item's id. */
   pushUser: (
     content: string,
     attachments?: Attachment[],
     history?: { index: number; signature: string },
     sendContext?: UserConversationItem['sendContext'],
-  ) => void
+  ) => string
+  /** The id under which the server recorded a message of the user. */
+  setUserEntryId: (itemId: string, entryId: string) => void
   appendToActive: (text: string) => void
   setActive: (item: ActiveItem | null) => void
   finalizeActive: () => void
@@ -112,10 +115,11 @@ export default function conversationProvider({
     attachments?: Attachment[],
     history?: { index: number; signature: string },
     sendContext?: UserConversationItem['sendContext'],
-  ): void {
+  ): string {
+    const id = generateId()
     items.value.push({
       type: 'user',
-      id: generateId(),
+      id,
       content,
       timestamp: Date.now(),
       attachments: attachments?.length ? attachments : undefined,
@@ -123,6 +127,13 @@ export default function conversationProvider({
       historySignatureAtSend: history?.signature,
       sendContext,
     })
+    return id
+  }
+
+  function setUserEntryId(itemId: string, entryId: string): void {
+    items.value = items.value.map((item) =>
+      item.id === itemId && item.type === 'user' ? { ...item, entryId } : item,
+    )
   }
 
   function appendToActive(text: string): void {
@@ -344,6 +355,7 @@ export default function conversationProvider({
     showTranscript,
 
     pushUser,
+    setUserEntryId,
     appendToActive,
     setActive,
     finalizeActive,

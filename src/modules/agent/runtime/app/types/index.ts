@@ -449,6 +449,12 @@ const conversationItemBase = z.object({
 const userConversationItemSchema = conversationItemBase.extend({
   type: z.literal('user'),
   content: z.string(),
+  /**
+   * The id under which the server recorded this message. A retry or an edit
+   * names it, so that the server replaces the message. Not set for a message
+   * that never reached the server (stopped while its tools were picked).
+   */
+  entryId: z.string().optional(),
   attachments: z
     .array(
       z.object({

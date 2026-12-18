@@ -11,6 +11,8 @@ import type {
 } from '../../../shared/types'
 import { MAX_RESULT_CHARS } from '../../../shared/resultCap'
 import { unpackState } from '../../helpers/storedState'
+import { toolUseEvent } from '../../providers/toolUse'
+import type { AIProvider, StreamEvent } from '../../providers/types'
 import { Session } from '.'
 import type { SessionStartOptions } from '.'
 
@@ -106,7 +108,19 @@ const pageContext: PageContext = {
 
 type Results = Record<string, (params: Record<string, unknown>) => unknown>
 
-function setup(script: MockScript, results: Results = {}) {
+type SetupOptions = {
+  /**
+   * Sees every message the session sends. `true` means that the message is
+   * dealt with: the peer then doesn't answer it as the editor would.
+   */
+  onMessage?: (message: ServerMessage) => boolean | void
+}
+
+function setup(
+  script: MockScript,
+  results: Results = {},
+  { onMessage }: SetupOptions = {},
+) {
   const session = new Session(tools)
   const sent: ServerMessage[] = []
   let turnEnded: (() => void) | null = null
@@ -115,6 +129,7 @@ function setup(script: MockScript, results: Results = {}) {
     send(data: string) {
       const message = JSON.parse(data) as ServerMessage
       sent.push(message)
+      if (onMessage?.(message)) return
       if (message.type === 'tool_call') {
         const result = results[message.tool]?.(message.params) ?? {}
         queueMicrotask(() =>
@@ -158,6 +173,27 @@ function setup(script: MockScript, results: Results = {}) {
       const message = sent.at(-1)!
       if (message.type !== 'transcript') throw new Error('No transcript.')
       return message.transcript
+    },
+    /** The ids under which the session recorded the user's messages. */
+    recorded(): string[] {
+      return sent.flatMap((m) =>
+        m.type === 'prompt_recorded' ? [m.entryId] : [],
+      )
+    },
+    /** Plays these events instead of a script: one list per request. */
+    play(requests: (StreamEvent[] | Error)[]) {
+      let request = 0
+      const provider: AIProvider = {
+        name: 'events',
+        async *createStream() {
+          const events = requests[request++] ?? [
+            { type: 'message_end', stop_reason: 'end_turn' },
+          ]
+          if (events instanceof Error) throw events
+          yield* events
+        },
+      }
+      Object.assign(session, { provider })
     },
     /** The state the client stores, as the last turn sent it. */
     state() {
@@ -663,7 +699,7 @@ describe('the agent loop', () => {
   })
 
   it('compares only what a retry kept', async () => {
-    const { prompt, transcript } = setup(
+    const { prompt, transcript, recorded } = setup(
       [
         agent(call('t1', 'read_page')),
         agent('Read.'),
@@ -675,7 +711,7 @@ describe('the agent loop', () => {
     await prompt('Read the page.')
     await prompt('And now?')
     // The second prompt again, edited: the first turn stays.
-    await prompt('And then?', { rollbackToUserMessageIndex: 1 })
+    await prompt('And then?', { replaces: recorded()[1] })
 
     const requests = transcript().requests
     expect(requests.map((r) => r.verdict.baseline)).toEqual([
@@ -725,5 +761,529 @@ describe('the agent loop', () => {
       type: 'done',
       message: 'Two.',
     })
+  })
+})
+
+const STOPPED = {
+  type: 'note',
+  text: 'The user stopped your response at this point.',
+}
+
+/** The stored entries, without their ids. */
+function rows(entries: { kind: string; harness?: true; blocks: unknown }[]) {
+  return entries.map(({ kind, harness, blocks }) => ({
+    kind,
+    ...(harness ? { harness } : {}),
+    blocks,
+  }))
+}
+
+describe('a response that the user stops', () => {
+  it('records what the response did', async () => {
+    let stop = () => {}
+    const env = setup(
+      [
+        agent('Writing.', call('t1', 'write_page', { text: 'New' })),
+        agent('Then this.'),
+      ],
+      {
+        // The stop arrives while the editor writes: the write still ends.
+        write_page: () => {
+          stop()
+          return { success: true }
+        },
+      },
+    )
+    stop = () => env.session.cancel(env.peer)
+    await env.prompt('Change the page.')
+
+    expect(env.sent.filter((m) => m.type === 'error')).toEqual([])
+    expect(env.sent.filter((m) => m.type === 'done')).toEqual([
+      { type: 'done' },
+    ])
+    expect(rows(env.stored())).toEqual([
+      {
+        kind: 'prompt',
+        blocks: [{ type: 'text', text: 'Change the page.' }],
+      },
+      {
+        kind: 'response',
+        blocks: [
+          { type: 'text', text: 'Writing.' },
+          call('t1', 'write_page', { text: 'New' }),
+        ],
+      },
+      {
+        kind: 'results',
+        blocks: [
+          {
+            type: 'tool_result',
+            tool_use_id: 't1',
+            content: '{"success":true}',
+          },
+        ],
+      },
+      { kind: 'prompt', harness: true, blocks: [STOPPED] },
+    ])
+    expect(env.transcript().requests).toHaveLength(1)
+
+    // The next message is sent with the results and the note before it,
+    // and the model goes on with its next response.
+    await env.prompt('And now?')
+    const { requests } = env.transcript()
+    expect(requests.map((r) => r.messages)).toEqual([1, 3])
+    expect(requests[1]!.verdict).toEqual({ unchanged: true, changes: [] })
+    expect(env.sent.findLast((m) => m.type === 'done')).toEqual({
+      type: 'done',
+      message: 'Then this.',
+    })
+  })
+
+  it('keeps the text that was shown', async () => {
+    const env = setup(
+      [agent('Die Straße ist lang.')],
+      {},
+      {
+        onMessage: (message) => {
+          // Between the text and the end of its block.
+          if (message.type === 'text_delta') env.session.cancel(env.peer)
+        },
+      },
+    )
+    await env.prompt('Describe the street.')
+
+    expect(env.sent.filter((m) => m.type === 'done')).toEqual([
+      { type: 'done' },
+    ])
+    expect(rows(env.stored())).toEqual([
+      {
+        kind: 'prompt',
+        blocks: [{ type: 'text', text: 'Describe the street.' }],
+      },
+      {
+        kind: 'response',
+        blocks: [{ type: 'text', text: 'Die Straße ist lang.' }],
+      },
+      { kind: 'prompt', harness: true, blocks: [STOPPED] },
+    ])
+  })
+
+  it('runs no further tool of a prompt', async () => {
+    let stop = () => {}
+    const env = setup([agent('Not asked.')], {
+      read_page: () => {
+        stop()
+        return { text: 'Old' }
+      },
+    })
+    stop = () => env.session.cancel(env.peer)
+    await env.prompt('Fix it.', {
+      autoExecuteTools: [
+        { toolName: 'read_page', params: {} },
+        { toolName: 'search_text', params: { query: 'tram' } },
+      ],
+    })
+
+    expect(
+      env.sent.filter((m) => m.type === 'tool_call').map((m) => m.tool),
+    ).toEqual(['read_page'])
+    expect(env.sent.filter((m) => m.type === 'done')).toEqual([
+      { type: 'done' },
+    ])
+    expect(env.transcript().requests).toEqual([])
+    const stored = env.stored()
+    expect(stored.map((e) => e.kind)).toEqual([
+      'prompt',
+      'response',
+      'results',
+      'prompt',
+    ])
+    expect(toolResults(stored.map((e) => e.blocks))).toEqual({
+      harness_2: '{"text":"Old"}',
+    })
+    expect(stored.at(-1)!.blocks).toEqual([STOPPED])
+  })
+
+  it('ends a plan that waits for its answer', async () => {
+    const env = setup(
+      [
+        agent(
+          call('t1', 'create_plan', {
+            title: 'Two changes',
+            steps: [
+              { label: 'First', description: 'Write the first.' },
+              { label: 'Second', description: 'Write the second.' },
+            ],
+          }),
+        ),
+      ],
+      {},
+      {
+        onMessage: (message) => {
+          if (message.type !== 'server_tool_result') return
+          queueMicrotask(() => env.session.cancel(env.peer))
+          return true
+        },
+      },
+    )
+    await env.prompt('Change the page.')
+
+    const stored = env.stored()
+    expect(stored.map((e) => e.kind)).toEqual([
+      'prompt',
+      'response',
+      'results',
+      'prompt',
+    ])
+    expect(toolResults(stored.map((e) => e.blocks))).toEqual({
+      t1: JSON.stringify({
+        approved: false,
+        message: 'The user stopped your response before they answered.',
+      }),
+    })
+    expect(env.sent.findLast((m) => m.type === 'plan_update')).toEqual({
+      type: 'plan_update',
+      plan: null,
+    })
+    expect(env.sent.filter((m) => m.type === 'done')).toEqual([
+      { type: 'done' },
+    ])
+  })
+
+  it('says so when nothing runs', () => {
+    const { session, peer, sent } = setup([])
+    session.cancel(peer)
+    expect(sent).toEqual([{ type: 'done' }])
+    expect(session.isProcessing).toBe(false)
+  })
+
+  it('gives up on a call that the editor never answers', async () => {
+    vi.useFakeTimers()
+    try {
+      const env = setup(
+        [agent(call('t1', 'write_page', { text: 'New' }))],
+        {},
+        {
+          onMessage: (message) => {
+            if (message.type !== 'tool_call') return
+            queueMicrotask(() => env.session.cancel(env.peer))
+            return true
+          },
+        },
+      )
+      const ended = env.prompt('Change the page.')
+      await vi.advanceTimersByTimeAsync(60_000)
+      await ended
+
+      expect(toolResults(env.stored().map((e) => e.blocks))).toEqual({
+        t1: '{"error":"The editor sent no result for this call."}',
+      })
+      expect(env.session.isProcessing).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('a response that ends early', () => {
+  const cutOff = (name: string) => ({
+    type: 'note',
+    text: `Your response reached its limit of 16384 output tokens while you wrote the input of a "${name}" call, so that call wasn't made. The same call would end the same way: a shorter input fits, or several smaller calls (a small part first, then additions to it).`,
+  })
+
+  it('leaves out a tool call that the output limit cut off', async () => {
+    const env = setup([])
+    env.play([
+      [
+        { type: 'text_delta', text: 'Writing.' },
+        { type: 'block', block: { type: 'text', text: 'Writing.' } },
+        { type: 'tool_use_start', id: 't1', name: 'write_page' },
+        toolUseEvent('t1', 'write_page', '{"text":"A long te'),
+        { type: 'message_end', stop_reason: 'max_tokens' },
+      ],
+      [
+        { type: 'block', block: { type: 'text', text: 'Shorter then.' } },
+        { type: 'message_end', stop_reason: 'end_turn' },
+      ],
+    ])
+    await env.prompt('Change the page.')
+
+    expect(env.sent.filter((m) => m.type === 'tool_call')).toEqual([])
+    expect(rows(env.stored())).toEqual([
+      {
+        kind: 'prompt',
+        blocks: [{ type: 'text', text: 'Change the page.' }],
+      },
+      { kind: 'response', blocks: [{ type: 'text', text: 'Writing.' }] },
+      { kind: 'prompt', harness: true, blocks: [cutOff('write_page')] },
+      {
+        kind: 'response',
+        blocks: [{ type: 'text', text: 'Shorter then.' }],
+      },
+    ])
+    expect(env.sent.findLast((m) => m.type === 'done')).toEqual({
+      type: 'done',
+      message: 'Shorter then.',
+    })
+  })
+
+  it('keeps the calls before one that was cut off', async () => {
+    const env = setup([], { read_page: () => ({ text: 'Old' }) })
+    env.play([
+      [
+        { type: 'tool_use_start', id: 't1', name: 'read_page' },
+        toolUseEvent('t1', 'read_page', '{}'),
+        // The block of the second call never ends.
+        { type: 'tool_use_start', id: 't2', name: 'write_page' },
+        { type: 'message_end', stop_reason: 'max_tokens' },
+      ],
+    ])
+    await env.prompt('Change the page.')
+
+    expect(rows(env.stored())).toEqual([
+      {
+        kind: 'prompt',
+        blocks: [{ type: 'text', text: 'Change the page.' }],
+      },
+      { kind: 'response', blocks: [call('t1', 'read_page')] },
+      {
+        kind: 'results',
+        blocks: [
+          { type: 'tool_result', tool_use_id: 't1', content: '{"text":"Old"}' },
+        ],
+      },
+      { kind: 'prompt', harness: true, blocks: [cutOff('write_page')] },
+    ])
+    // The model answers the note.
+    expect(env.transcript().requests).toHaveLength(2)
+  })
+
+  it('says that a reply was cut off', async () => {
+    const env = setup([])
+    env.play([
+      [
+        { type: 'text_delta', text: 'A long re' },
+        { type: 'block', block: { type: 'text', text: 'A long re' } },
+        { type: 'message_end', stop_reason: 'max_tokens' },
+      ],
+    ])
+    await env.prompt('Describe the page.')
+
+    expect(rows(env.stored()).slice(1)).toEqual([
+      { kind: 'response', blocks: [{ type: 'text', text: 'A long re' }] },
+      {
+        kind: 'prompt',
+        harness: true,
+        blocks: [
+          {
+            type: 'note',
+            text: 'Your response reached its limit of 16384 output tokens and ends where the limit cut it off.',
+          },
+        ],
+      },
+    ])
+    expect(env.transcript().requests).toHaveLength(1)
+    expect(env.sent.findLast((m) => m.type === 'done')).toEqual({
+      type: 'done',
+      message: 'A long re',
+    })
+  })
+
+  const FAILED = {
+    type: 'note',
+    text: 'Your response ended at this point with an error, before it was complete.',
+  }
+
+  it('keeps the message of a request that failed', async () => {
+    const env = setup([])
+    env.play([
+      Object.assign(new Error('Overloaded'), { status: 529 }),
+      [
+        { type: 'block', block: { type: 'text', text: 'Done.' } },
+        { type: 'message_end', stop_reason: 'end_turn' },
+      ],
+    ])
+    await env.prompt('Change the page.')
+
+    expect(env.sent.filter((m) => m.type === 'error')).toEqual([
+      expect.objectContaining({ type: 'error', errorType: 'overloaded' }),
+    ])
+    expect(rows(env.stored())).toEqual([
+      {
+        kind: 'prompt',
+        blocks: [{ type: 'text', text: 'Change the page.' }],
+      },
+    ])
+
+    // The retry names the message, so it is there once.
+    await env.prompt('Change the page.', { replaces: env.recorded()[0] })
+    expect(rows(env.stored())).toEqual([
+      {
+        kind: 'prompt',
+        blocks: [{ type: 'text', text: 'Change the page.' }],
+      },
+      { kind: 'response', blocks: [{ type: 'text', text: 'Done.' }] },
+    ])
+  })
+
+  it('keeps the message when the connection fails twice', async () => {
+    const env = setup([])
+    const failing: StreamEvent[] = [
+      { type: 'text_delta', text: 'Wri' },
+      { type: 'error', error: new Error('terminated') },
+    ]
+    env.play([failing, failing])
+    await env.prompt('Change the page.')
+
+    expect(env.transcript().requests).toHaveLength(2)
+    expect(env.sent.filter((m) => m.type === 'error')).toEqual([
+      expect.objectContaining({ type: 'error', retryable: true }),
+    ])
+    // What the user saw of the response that failed for good.
+    expect(rows(env.stored())).toEqual([
+      {
+        kind: 'prompt',
+        blocks: [{ type: 'text', text: 'Change the page.' }],
+      },
+      { kind: 'response', blocks: [{ type: 'text', text: 'Wri' }] },
+      { kind: 'prompt', harness: true, blocks: [FAILED] },
+    ])
+  })
+
+  it('records the tools that ran before a response failed', async () => {
+    const env = setup([], { write_page: () => ({ success: true }) })
+    env.play([
+      [
+        { type: 'tool_use_start', id: 't1', name: 'write_page' },
+        toolUseEvent('t1', 'write_page', '{"text":"New"}'),
+        { type: 'error', error: new Error('terminated') },
+      ],
+    ])
+    await env.prompt('Change the page.')
+
+    // The page changed: the request isn't sent again by itself.
+    expect(env.transcript().requests).toHaveLength(1)
+    expect(env.sent.filter((m) => m.type === 'error')).toHaveLength(1)
+    expect(rows(env.stored())).toEqual([
+      {
+        kind: 'prompt',
+        blocks: [{ type: 'text', text: 'Change the page.' }],
+      },
+      {
+        kind: 'response',
+        blocks: [call('t1', 'write_page', { text: 'New' })],
+      },
+      {
+        kind: 'results',
+        blocks: [
+          {
+            type: 'tool_result',
+            tool_use_id: 't1',
+            content: '{"success":true}',
+          },
+        ],
+      },
+      { kind: 'prompt', harness: true, blocks: [FAILED] },
+    ])
+  })
+})
+
+describe('a message that replaces another', () => {
+  it('removes the one it names and what followed it', async () => {
+    const env = setup([agent('First.'), agent('Second.'), agent('Third.')])
+    await env.prompt('One.')
+    await env.prompt('Two.')
+    expect(env.recorded()).toEqual(['e1', 'e3'])
+
+    await env.prompt('Two, again.', { replaces: 'e3' })
+    expect(env.stored().map((e) => [e.id, e.blocks[0]])).toEqual([
+      ['e1', { type: 'text', text: 'One.' }],
+      ['e2', { type: 'text', text: 'First.' }],
+      ['e5', { type: 'text', text: 'Two, again.' }],
+      // The model's second response again: the first one stayed.
+      ['e6', { type: 'text', text: 'Second.' }],
+    ])
+    expect(env.recorded()).toEqual(['e1', 'e3', 'e5'])
+  })
+
+  it('counts no message that the server wrote', async () => {
+    // A plan's "continue" stands where a message of the user would: twice
+    // per message here, as the model never works on the plan.
+    const env = setup([
+      agent(
+        call('t1', 'create_plan', {
+          title: 'Two changes',
+          steps: [
+            { label: 'First', description: 'Write the first.' },
+            { label: 'Second', description: 'Write the second.' },
+          ],
+        }),
+      ),
+      agent('I will start.'),
+      agent('Soon.'),
+      agent('Later.'),
+      agent('Now?'),
+      agent('Not yet.'),
+      agent('No.'),
+    ])
+    const prompts = () =>
+      env
+        .stored()
+        .map((entry, index) => ({ entry, index }))
+        .filter(({ entry }) => entry.kind === 'prompt')
+        .map(({ entry, index }) => [
+          index,
+          entry.harness ? 'server' : 'user',
+          entry.blocks[0],
+        ])
+
+    await env.prompt('Change the page.')
+    await env.prompt('And now?')
+    const continues = { type: 'text', text: '[Continue with the plan.]' }
+    expect(prompts()).toEqual([
+      [0, 'user', { type: 'text', text: 'Change the page.' }],
+      [4, 'server', continues],
+      [6, 'server', continues],
+      [8, 'user', { type: 'text', text: 'And now?' }],
+      [10, 'server', continues],
+      [12, 'server', continues],
+    ])
+
+    // The user's second message, whatever stands between the two.
+    await env.prompt('And then?', { replaces: env.recorded()[1] })
+    expect(prompts()).toEqual([
+      [0, 'user', { type: 'text', text: 'Change the page.' }],
+      [4, 'server', continues],
+      [6, 'server', continues],
+      [8, 'user', { type: 'text', text: 'And then?' }],
+      [10, 'server', continues],
+      [12, 'server', continues],
+    ])
+  })
+
+  it("refuses to replace a message that isn't the user's", async () => {
+    const env = setup([agent('First.')])
+    await env.prompt('One.')
+    const before = env.stored()
+
+    for (const id of ['e2', 'e9', '']) {
+      env.sent.length = 0
+      env.session.start(env.peer, {
+        prompt: 'Two.',
+        apiKey: '',
+        authSecret: SECRET,
+        replaces: id,
+      })
+      expect(env.sent).toEqual([
+        {
+          type: 'error',
+          errorType: 'bad_request',
+          message: `The conversation has no message of the user "${id}".`,
+        },
+      ])
+      expect(env.session.isProcessing).toBe(false)
+    }
+    env.session.sendConversationState(env.peer, SECRET)
+    expect(env.stored()).toEqual(before)
   })
 })

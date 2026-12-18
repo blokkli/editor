@@ -39,7 +39,7 @@ Client                          Server
 | `init`                         | Send tool definitions and page context     |
 | `start`                        | Send a user message to start a turn        |
 | `tool_result`                  | Return the result of a tool call           |
-| `cancel`                       | Cancel the current turn                    |
+| `cancel`                       | Stop the current turn                      |
 | `accept` / `reject`            | Approve or reject a pending mutation       |
 | `plan_approve` / `plan_reject` | Approve or reject a proposed plan          |
 | `new_conversation`             | Reset the conversation                     |
@@ -56,6 +56,7 @@ Client                          Server
 | `text_delta`                  | Streaming text chunk                         |
 | `tool_start`                  | The LLM started a tool call (input streams)  |
 | `tool_call`                   | Request tool execution from the client       |
+| `prompt_recorded`             | The id the user's message is recorded under  |
 | `server_tool_result`          | Result of a server-side tool (skills, plans) |
 | `done`                        | Turn complete                                |
 | `error`                       | Error with classified type                   |
@@ -116,6 +117,33 @@ their results.
   well below that.
 - A guard compares every request with the one before it and reports what
   changed. The transcript shows its verdict per request.
+
+### A Response That Ends Early
+
+What a response did is recorded even when it doesn't end by itself, with a note
+for the model where it ended:
+
+- **The user stops it** (`cancel`). The request to the model ends. The client
+  still returns a result for every `tool_call` it got: a tool that runs changes
+  the page whether or not anyone waits for it, and a tool that waits for the
+  user (an approval, a question) returns that the user stopped. The server
+  records the text that was shown, the calls and their results, then sends
+  `done`. Until then the editor shows the agent as busy.
+- **The output limit cuts it off.** A tool call whose input wasn't complete is
+  left out (it can't be sent back as it was written), and the note names it, so
+  that the model writes a shorter one.
+- **The request fails.** A failure in transit is sent once more, unless a tool
+  has run. If it fails for good, the user's message stays in the conversation.
+
+### Retry and Edit
+
+The server answers a `start` with `prompt_recorded`: the id of the user's
+message in the conversation, which the client stores with its copy of the
+message. A retry or an edit sends a `start` with `replaces: <id>`. The server
+removes that message and everything after it, then records the new one, so a
+message is never in the conversation twice. The editor restores the page's
+history to where it was when the message was sent, if it can still be reached.
+The retry of an error retries the user's last message in the same way.
 
 ## Prompt Caching
 

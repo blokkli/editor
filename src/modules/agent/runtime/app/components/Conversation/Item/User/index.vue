@@ -11,12 +11,14 @@
         v-if="canRollback"
         icon="bk_mdi_replay"
         :label="$t('aiAgentRetry', 'Retry')"
+        data-test="agent-message-retry"
         @click="onRetry"
       />
       <InlineActionsButton
         v-if="canRollback"
         icon="bk_mdi_edit"
         :label="$t('edit', 'Edit')"
+        data-test="agent-message-edit"
         @click="startEdit"
       />
       <InlineActionsButton
@@ -34,6 +36,7 @@
         :min-height="60"
         submit-on-enter
         autofocus
+        data-test="agent-message-edit-input"
         class="w-full resize-none text-base p-10 border-none bg-transparent appearance-none text-mono-900 placeholder:text-mono-300 focus:outline-none"
         @submit="submitEdit"
         @keydown="onEditKeydown"
@@ -52,6 +55,7 @@
           type="button"
           class="bk-button bk-scheme-accent bk-is-small"
           :disabled="!editValue.trim() || editValue.trim() === content.trim()"
+          data-test="agent-message-edit-save"
           @click="submitEdit"
         >
           {{ $t('save', 'Save') }}

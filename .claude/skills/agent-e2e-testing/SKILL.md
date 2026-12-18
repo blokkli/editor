@@ -289,18 +289,20 @@ whole structure the agent built.
 
 Add new ones following `data-test="agent-<thing>"`:
 
-| Selector                                   | Element                                                                        |
-| ------------------------------------------ | ------------------------------------------------------------------------------ |
-| `[data-test="agent-input"]`                | Input wrapper (use `... textarea` to reach the textarea).                      |
-| `[data-test="agent-submit"]`               | The send button.                                                               |
-| `[data-test="agent-new-conversation"]`     | "Start new conversation" button — only visible when `hasConversation` is true. |
-| `[data-test="agent-assistant-message"]`    | Each assistant message bubble. Use `.last()` to grab the most recent.          |
-| `[data-test="agent-user-message"]`         | Each user message bubble.                                                      |
-| `[data-test="agent-ask-question"]`         | The `ask_question` tool card wrapper. Wait for it to know the UI rendered.     |
-| `[data-test="agent-ask-question-confirm"]` | The Confirm button inside the `ask_question` card.                             |
-| `[data-test="agent-cancel"]`               | The stop button, shown while the agent works.                                  |
-| `[data-test="agent-more"]`                 | The toggle of the menu "Show more".                                            |
-| `[data-test="agent-token-usage"]`          | The token counts in that menu: `data-test-input-tokens`, `-output-tokens`.     |
+| Selector                                   | Element                                                                                                      |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `[data-test="agent-input"]`                | Input wrapper (use `... textarea` to reach the textarea).                                                    |
+| `[data-test="agent-submit"]`               | The send button.                                                                                             |
+| `[data-test="agent-new-conversation"]`     | "Start new conversation" button — only visible when `hasConversation` is true.                               |
+| `[data-test="agent-assistant-message"]`    | Each assistant message bubble. Use `.last()` to grab the most recent.                                        |
+| `[data-test="agent-user-message"]`         | Each user message bubble.                                                                                    |
+| `[data-test="agent-ask-question"]`         | The `ask_question` tool card wrapper. Wait for it to know the UI rendered.                                   |
+| `[data-test="agent-ask-question-confirm"]` | The Confirm button inside the `ask_question` card.                                                           |
+| `[data-test="agent-cancel"]`               | The stop button, shown while the agent works: also after a stop, until the server has recorded the response. |
+| `[data-test="agent-message-retry"]`        | The retry action of a user message (hover the message first).                                                |
+| `[data-test="agent-message-edit"]`         | Its edit action; then `agent-message-edit-input` and `agent-message-edit-save`.                              |
+| `[data-test="agent-more"]`                 | The toggle of the menu "Show more".                                                                          |
+| `[data-test="agent-token-usage"]`          | The token counts in that menu: `data-test-input-tokens`, `-output-tokens`.                                   |
 
 ## Common patterns
 
@@ -335,8 +337,12 @@ still real, so auth code stays exercised in tests.
   different agent responses for different inputs, write two tests.
 - **Project-authored scripts via module config**. Scripts live inline in test
   files; there's no `defineBlokkliAgentMockScript()` (yet).
-- **Error injection / partial-stream pacing / reasoning blocks**. Add when
-  needed; the StreamEvent union has the slots.
+- **Error injection / partial-stream pacing / reasoning blocks**. The mock has
+  no state, so a script can't make one request fail and the next succeed. The
+  loop's unit spec covers a failed, a cut-off and a stopped response
+  (`server/classes/Session/index.spec.ts`, with `play()`: stream events per
+  request); `features/agent/stop.test.ts` and `retry.test.ts` cover the editor's
+  side.
 - **Auth bypass**. Tests still run the real HMAC handshake — deliberately, so
   auth regressions surface here.
 

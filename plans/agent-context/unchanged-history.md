@@ -314,24 +314,40 @@ restore and after a cut. Today it only writes differences, and never the title.
 
 ### Cancel, failures, and the bugs on the way
 
-- **Cancel:** today the server rejects every pending call and the client sends
-  no results. New: the client's `cancel` carries the outcome of each call it had
-  received: its result, or that it was stopped, and the mutation index before
-  and after. The round records them with the text shown so far. An unfinished
-  tool call and an unsigned thinking block are dropped, both from the end. The
-  next user message carries the note.
-- **A response cut off at the output limit:** the same: the complete blocks are
-  recorded, the unfinished call isn't, and the note says so.
-- **A request that fails for good:** the entry stays. The error's retry button
-  names its id, and the server replaces it (truncate, then append), so it is
-  never there twice. The restore no longer refuses two user messages in a row
-  (bug 1).
-- **`create_plan` beside other calls:** today the calls before it are recorded
-  without results and those after it run unrecorded. New: its result is one of
-  the round's (bug 2).
-- **Retry and edit** name the entry's id; client and server no longer count (bug
-  3).
+- **Cancel:** every `tool_call` the client got still gets its `tool_result`: a
+  tool that runs ends and returns its result, a tool that waits for the user
+  returns that the user stopped, a call that crossed the stop isn't run and says
+  so. (First planned: the `cancel` carries the outcomes. A tool that still runs
+  has none yet, so the calls report as they always do.) The server ends the
+  request to the model, records the round with the text shown so far, and sends
+  `done` then; the client is busy until it comes. A call the editor never
+  answers is given up after 30 seconds. An unfinished tool call and an unsigned
+  thinking block were never received, so they aren't recorded.
+- **Notes** (`server/helpers/notes.ts`): a `note` block in an entry of its own
+  (a harness prompt), appended where the fact was observed: the user stopped the
+  response, the response was cut off, the response failed. It's sent with the
+  message that follows it. Until phase 3 it's sent as text in brackets.
+- **A response cut off at the output limit:** the complete blocks are recorded,
+  the unfinished call isn't, and the note names it. The model goes on after a
+  cut-off call, and not after cut-off text.
+- **A request that fails for good:** the user's message stays. What the response
+  did before it failed is recorded with a note. The error's retry retries the
+  user's last message.
+- **Retry and edit** name the message by the id the server recorded it under:
+  the server sends `prompt_recorded` after a `start`, the client stores the id
+  on its item, and a `start` with `replaces` removes that message and what
+  followed it. Client and server no longer count (bug 3), and a message is never
+  there twice (bug 1). A message that never reached the server (stopped while
+  the routing picked its tools) has no id: its retry replaces nothing.
+- **`create_plan` beside other calls:** its result is one of the round's (bug
+  2). A plan that waits for its answer when the user stops gets "stopped" as its
+  result.
 - **Unique ids** for the harness's own calls (bug 4). **The docs** (bug 5).
+- **For phase 3:** a user message that has only notes (after a cut-off call)
+  can't have them in a system message after it; they stay its text.
+- **For phase 2d:** a retry restores the page's history only when its point can
+  still be reached. Otherwise the removed turn's changes are on the page without
+  a record: they count as changes to report.
 
 ### Storing and restoring
 

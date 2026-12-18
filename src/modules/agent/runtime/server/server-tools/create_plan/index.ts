@@ -60,9 +60,9 @@ export default defineServerSideTool({
 
     // The call's result is the user's answer: it's recorded once, when
     // they have given it.
-    const approved = await ctx.waitForPlanApproval()
+    const answer = await ctx.waitForPlanApproval()
 
-    if (!approved) {
+    if (answer !== 'approved') {
       ctx.setPlan(null)
       ctx.send({
         type: 'plan_update',
@@ -72,7 +72,9 @@ export default defineServerSideTool({
         result: ToolResult.of({
           approved: false,
           message:
-            'The user rejected the plan. Ask what they would like to change.',
+            answer === 'stopped'
+              ? 'The user stopped your response before they answered.'
+              : 'The user rejected the plan. Ask what they would like to change.',
         }),
       }
     }

@@ -41,12 +41,14 @@ import { formatPageStateNote } from '../../helpers/pageStateNote'
 import { PrefixGuard } from '../../helpers/prefixGuard'
 import { getDefaultModel, createUsageTurn } from '../../helpers/models'
 import type {
+  PlanAnswer,
   ServerPlan,
   ServerSideTool,
   ServerToolContext,
   ServerToolResult,
   ToolDefinitionContext,
 } from '../../server-tools'
+import { cutOffNote, FAILED_NOTE, STOPPED_NOTE } from '../../helpers/notes'
 import type { ResolvedSkill } from '../../skills/types'
 import { buildDefinition, stripSchemaOverhead } from '../../server-tools'
 
@@ -81,8 +83,18 @@ export type SessionStartOptions = {
     toolName: string
     params: Record<string, unknown>
   }[]
-  rollbackToUserMessageIndex?: number
+  /**
+   * The message this one replaces (a retry or an edit), by the id it was
+   * recorded under: it and everything after it are removed first.
+   */
+  replaces?: string
 }
+
+/**
+ * How long the editor has to return the results of its running tool calls
+ * after the user stopped the response.
+ */
+const STOP_TIMEOUT_MS = 30_000
 
 /** The volatile subset of a page context, in the per-message wire shape. */
 function pageStateOfContext(ctx: PageContext): PageState {
@@ -148,7 +160,11 @@ export class Session {
   /** Whether any real work (non-server tool calls) happened since the last plan step started */
   planStepHasWork = false
   /** Pending plan approval promise resolver */
-  pendingPlanApproval: { resolve: (approved: boolean) => void } | null = null
+  pendingPlanApproval: { resolve: (answer: PlanAnswer) => void } | null = null
+  /** The user stopped the response: the loop records what it did and ends. */
+  private stopRequested = false
+  /** Ends the wait for the editor's results after a stop. */
+  private stopTimer: ReturnType<typeof setTimeout> | null = null
   /** Last generic tool definitions for transcript */
   private lastTools: ClientToolDefinition[] = []
   /** Last raw request payload for transcript (dev only) */
@@ -296,15 +312,14 @@ export class Session {
       return
     }
 
-    if (options.rollbackToUserMessageIndex !== undefined) {
+    if (options.replaces !== undefined) {
       try {
-        this.truncateAtUserMessage(options.rollbackToUserMessageIndex)
+        this.removeFrom(options.replaces)
       } catch (e) {
         send(peer, {
           type: 'error',
           errorType: 'bad_request',
-          message:
-            e instanceof Error ? e.message : 'Rollback target out of range',
+          message: (e as Error).message,
         })
         return
       }
@@ -316,38 +331,27 @@ export class Session {
     // a window in which a second `start` could pass the guard above and run a
     // concurrent loop over the same `this.messages`.
     this.isProcessing = true
+    this.stopRequested = false
 
     this.runAgentLoop(peer, options)
   }
 
   /**
-   * Remove the Nth message of the user (0-based) and everything after it.
-   * Throws if the index is out of range.
+   * Removes a message of the user and everything after it: a retry or an
+   * edit replaces it. Throws, and changes nothing, if the conversation has
+   * no such message of the user.
    */
-  private truncateAtUserMessage(targetIndex: number): void {
-    const prompts = this.log.userPrompts
-    const prompt = prompts[targetIndex]
-    // Leaves the state untouched in that case.
-    if (!prompt) {
+  private removeFrom(entryId: string): void {
+    if (!this.log.userPrompts.some((entry) => entry.id === entryId)) {
       throw new Error(
-        `rollbackToUserMessageIndex ${targetIndex} out of range (only ${prompts.length} real user turns)`,
+        `The conversation has no message of the user "${entryId}".`,
       )
     }
-    this.guard.truncated(this.log.truncateFrom(prompt.id))
+    this.guard.truncated(this.log.truncateFrom(entryId))
 
-    // Caches tied to the truncated turns are no longer valid.
+    // What was kept of the removed requests is no longer valid.
     this.lastTools = []
     this.lastDebugPayload = null
-    // Cancel any pending tool calls or plan approval — the conversation
-    // those belonged to no longer exists.
-    for (const pending of this.pendingToolCalls.values()) {
-      pending.reject(new Error('Rollback cancelled pending tool call'))
-    }
-    this.pendingToolCalls.clear()
-    if (this.pendingPlanApproval) {
-      this.pendingPlanApproval.resolve(false)
-      this.pendingPlanApproval = null
-    }
   }
 
   resolveToolResult(
@@ -360,20 +364,34 @@ export class Session {
     }
   }
 
+  /**
+   * The user stops the response. The request to the model ends, and the
+   * loop records what the response did so far: its `done` follows then.
+   *
+   * The editor still returns a result for every tool call it got: a tool
+   * that runs changes the page whether or not anyone waits for it. So the
+   * calls stay pending, for a while.
+   */
   cancel(peer: Peer): void {
-    this.abortController?.abort()
-    // Reject all pending tool call promises so the agent loop doesn't hang
-    // waiting for a client response that will never come.
-    for (const pending of this.pendingToolCalls.values()) {
-      pending.reject(new Error('Cancelled'))
+    if (!this.isProcessing) {
+      // Nothing runs: the client, which thought so, is told.
+      send(peer, { type: 'done' })
+      return
     }
-    this.pendingToolCalls.clear()
-    // Reject pending plan approval so the agent loop doesn't hang
+    if (this.stopRequested) return
+    this.stopRequested = true
+    this.abortController?.abort()
+    // A plan that waits for its answer gets none.
     if (this.pendingPlanApproval) {
-      this.pendingPlanApproval.resolve(false)
+      this.pendingPlanApproval.resolve('stopped')
       this.pendingPlanApproval = null
     }
-    send(peer, { type: 'done' })
+    this.stopTimer = setTimeout(() => {
+      for (const pending of this.pendingToolCalls.values()) {
+        pending.reject(new Error('The editor sent no result for this call.'))
+      }
+      this.pendingToolCalls.clear()
+    }, STOP_TIMEOUT_MS)
   }
 
   acceptChanges(peer: Peer, authSecret: string): void {
@@ -392,14 +410,14 @@ export class Session {
 
   approvePlan(): void {
     if (this.pendingPlanApproval) {
-      this.pendingPlanApproval.resolve(true)
+      this.pendingPlanApproval.resolve('approved')
       this.pendingPlanApproval = null
     }
   }
 
   rejectPlan(): void {
     if (this.pendingPlanApproval) {
-      this.pendingPlanApproval.resolve(false)
+      this.pendingPlanApproval.resolve('rejected')
       this.pendingPlanApproval = null
     }
   }
@@ -428,7 +446,7 @@ export class Session {
     this.loadedSkills.clear()
     this.plan = null
     if (this.pendingPlanApproval) {
-      this.pendingPlanApproval.resolve(false)
+      this.pendingPlanApproval.resolve('stopped')
       this.pendingPlanApproval = null
     }
     // A fresh conversation has nothing to contrast a "changed" note against —
@@ -449,7 +467,7 @@ export class Session {
     }
     this.pendingToolCalls.clear()
     if (this.pendingPlanApproval) {
-      this.pendingPlanApproval.resolve(false)
+      this.pendingPlanApproval.resolve('stopped')
       this.pendingPlanApproval = null
     }
     this.plan = null
@@ -574,7 +592,7 @@ export class Session {
   /**
    * Wait for the user to approve or reject the plan.
    */
-  private waitForPlanApproval(): Promise<boolean> {
+  private waitForPlanApproval(): Promise<PlanAnswer> {
     return new Promise((resolve) => {
       this.pendingPlanApproval = { resolve }
     })
@@ -707,6 +725,8 @@ export class Session {
         { type: 'text', text: userParts.join('\n\n') },
       ],
     })
+    // The client names it to replace the message later (a retry, an edit).
+    send(peer, { type: 'prompt_recorded', entryId: userPrompt.id })
 
     // Pre-seeded results: calls the server writes itself, with the results
     // the client sent along. The LLM sees the analysis without needing to
@@ -719,81 +739,8 @@ export class Session {
       )
     }
 
-    // Auto-execute tools: dispatch to client via normal tool_call flow and
-    // wait for results before the LLM loop starts.
-    let allAutoToolsSkipLlm = false
-    if (autoExecuteTools?.length) {
-      let hasErrors = false
-      let allSkip = true
-      for (let i = 0; i < autoExecuteTools.length; i++) {
-        const autoTool = autoExecuteTools[i]!
-        const callId = `auto_${i}`
-
-        // Same mode gate as LLM-initiated tool calls: prompt templates are
-        // client-trusted, but the template may predate a mode change. The
-        // state merge above precedes this, so the check sees the fresh mode.
-        if (!this.toolAllowedInMode(autoTool.toolName)) {
-          hasErrors = true
-          allSkip = false
-          this.log.appendHarnessCall(
-            autoTool.toolName,
-            autoTool.params,
-            ToolResult.error(
-              `The tool "${autoTool.toolName}" is not available in the current edit mode ("${this.pageContext?.editMode}").`,
-            ),
-          )
-          continue
-        }
-
-        send(peer, {
-          type: 'tool_call',
-          callId,
-          tool: autoTool.toolName,
-          params: autoTool.params,
-        })
-
-        try {
-          const clientResult = await this.waitForToolResult(callId)
-
-          let result: ToolResult
-          if (clientResult.error) {
-            hasErrors = true
-            allSkip = false
-            result = ToolResult.error(clientResult.error)
-          } else {
-            if (!clientResult.skipLlmResponse) {
-              allSkip = false
-            }
-            result = ToolResult.fromClientResult(clientResult.result)
-          }
-          this.log.appendHarnessCall(autoTool.toolName, autoTool.params, result)
-        } catch {
-          hasErrors = true
-          allSkip = false
-          // Client disconnected or cancelled — inject error result so the
-          // LLM can see the failure and decide what to do.
-          this.log.appendHarnessCall(
-            autoTool.toolName,
-            autoTool.params,
-            ToolResult.error('Auto-executed tool call was cancelled.'),
-          )
-        }
-      }
-      allAutoToolsSkipLlm = allSkip && !hasErrors
-    }
-
-    // If all auto-execute tools succeeded and requested skipping the LLM
-    // response, send done immediately without entering the LLM loop.
-    if (allAutoToolsSkipLlm) {
-      send(peer, { type: 'done' })
-      this.sendConversationState(peer, authSecret)
-      this.isProcessing = false
-      return
-    }
-
-    this.abortController = new AbortController()
-    // isProcessing was already set in start(); the early-skip path above and the
-    // finally block both reset it to false.
+    // A stop ends the request to the model, and whatever waits for it.
+    const { signal } = (this.abortController = new AbortController())
     let toolCallCounter = 0
     let planRetryCount = 0
     let streamRetryCount = 0
@@ -813,21 +760,39 @@ export class Session {
     let consecutiveValidationFailures = 0
     const MAX_HIDDEN_VALIDATION_FAILURES = 2
 
+    // Whether the request failed in transit: the same request may succeed.
+    let failedInTransit = false
+
     try {
+      // The tools a prompt asks for run before the model is asked.
+      const skipResponse = await this.runAutoTools(
+        peer,
+        autoExecuteTools ?? [],
+        signal,
+      )
+      if (signal.aborted) return
+      // All of them said that the model has nothing to add.
+      if (skipResponse) {
+        send(peer, { type: 'done' })
+        return
+      }
+
       while (true) {
-        // Check for abort
-        if (this.abortController.signal.aborted) {
-          break
-        }
+        if (signal.aborted) break
 
         // Send thinking indicator
         send(peer, { type: 'thinking' })
 
         // This response of the model, with its calls and their results.
         const round = new Round()
-        // The calls of this round whose input didn't parse: cut off, if the
-        // response ended at its token limit.
-        const malformedCalls: string[] = []
+        // The calls of this round whose input didn't parse.
+        const malformedCalls: { id: string; name: string }[] = []
+        // The call whose input the model is writing.
+        let openCall: string | null = null
+        // Where the response reached its output limit, if it did: in the
+        // input of a call to this tool, or in its text.
+        let cutOff: { tool: string | null } | null = null
+        let failure: unknown = null
 
         // Everything the LLM gets to see this turn is filtered by the CURRENT
         // edit mode — init sends the client's full capability set, and the
@@ -914,7 +879,7 @@ export class Session {
             messages,
             tools: allTools,
             maxTokens: MAX_OUTPUT_TOKENS,
-            signal: this.abortController.signal,
+            signal,
             turn: this.log.turnCount,
           },
         )
@@ -922,10 +887,7 @@ export class Session {
         // Process stream events — wrapped in try/catch for transient retry
         try {
           for await (const event of stream) {
-            // Check for abort during streaming
-            if (this.abortController?.signal.aborted) {
-              break
-            }
+            if (signal.aborted) break
 
             switch (event.type) {
               case 'debug_request':
@@ -935,6 +897,7 @@ export class Session {
               case 'text_delta':
                 // The user reads the Swiss spelling; the conversation keeps
                 // the text as the model wrote it.
+                round.streamed(event.text)
                 send(peer, {
                   type: 'text_delta',
                   content: transformText(event.text),
@@ -944,12 +907,14 @@ export class Session {
               case 'tool_use_start':
                 // The editor shows the tool while the model writes its input,
                 // which can take a while (a composition's source).
+                openCall = event.name
                 send(peer, { type: 'tool_start', tool: event.name })
                 break
 
               case 'block': {
                 round.received(event.block)
                 if (event.block.type !== 'tool_use') break
+                openCall = null
                 const { id: toolUseId, name: toolName, input } = event.block
 
                 if (event.malformed) {
@@ -963,7 +928,7 @@ export class Session {
                       'Your tool call produced malformed JSON input. Please try again.',
                     ),
                   )
-                  malformedCalls.push(toolUseId)
+                  malformedCalls.push({ id: toolUseId, name: toolName })
                   console.warn(
                     `[blokkli agent] The input of a "${toolName}" call wasn't a JSON object: the call is recorded with an empty input.`,
                   )
@@ -1057,17 +1022,17 @@ export class Session {
               }
 
               case 'message_end': {
-                // The response ended at its token limit in the middle of a
-                // tool call: the same call again would end the same way.
+                // The response ended at its output limit. A call it was
+                // writing has half an input: it can't be sent back as it
+                // was written, so it's left out, and a note says so.
                 if (event.stop_reason === 'max_tokens') {
-                  for (const toolUseId of malformedCalls) {
-                    round.result(
-                      toolUseId,
-                      ToolResult.error(
-                        `Your tool call was cut off: the response reached its limit of ${MAX_OUTPUT_TOKENS} tokens before the input was complete, so the tool didn't run. Don't repeat it as it was: make the input shorter, or split the work into several calls (create a smaller part first, then add to it).`,
-                      ),
-                    )
-                  }
+                  const last = round.last
+                  const unfinished =
+                    last?.type === 'tool_use'
+                      ? malformedCalls.find((c) => c.id === last.id)
+                      : undefined
+                  if (unfinished) round.drop(unfinished.id)
+                  cutOff = { tool: unfinished?.name ?? openCall }
                 }
                 const usage = createUsageTurn(event, getDefaultModel(models))
                 request.stopReason = event.stop_reason
@@ -1084,49 +1049,62 @@ export class Session {
             }
           }
         } catch (streamError) {
-          // Retry transient streaming errors (e.g. JSON parse errors
-          // mid-stream) when no tools have been executed this turn.
-          // API errors have an HTTP `status` property and should NOT
-          // be retried.
-          const isApiError =
-            typeof (streamError as { status?: unknown }).status === 'number'
-          const isRetryable = !isApiError && !round.hasResults
-
-          if (isRetryable && streamRetryCount < MAX_STREAM_RETRIES) {
-            streamRetryCount++
-            console.warn(
-              `[blokkli agent] Transient stream error, retrying (attempt ${streamRetryCount}/${MAX_STREAM_RETRIES}):`,
-              streamError,
-            )
-            continue
+          // A stop ends the request with an error of its own.
+          if (!signal.aborted) {
+            // An error of the API has an HTTP `status`: the same request
+            // would fail again. Without one, the request failed in transit
+            // (the connection, a broken event): it's sent once more, unless
+            // a tool has run, which would then run twice.
+            const inTransit =
+              typeof (streamError as { status?: unknown }).status !== 'number'
+            if (
+              inTransit &&
+              !round.hasResults &&
+              streamRetryCount < MAX_STREAM_RETRIES
+            ) {
+              streamRetryCount++
+              console.warn(
+                `[blokkli agent] Transient stream error, retrying (attempt ${streamRetryCount}/${MAX_STREAM_RETRIES}):`,
+                streamError,
+              )
+              continue
+            }
+            failedInTransit = inTransit
+            failure = streamError
           }
-
-          // For transient errors that exhausted retries: roll back the
-          // user message (if no turns committed anything to messages)
-          // so the user can simply re-send their prompt.
-          if (isRetryable && this.log.last === userPrompt) {
-            this.guard.truncated(this.log.truncateFrom(userPrompt.id))
-            console.error(
-              '[blokkli agent] Transient stream error, retries exhausted:',
-              streamError,
-            )
-            const classified = classifyError(streamError)
-            send(peer, { type: 'error', ...classified, retryable: true })
-            break
-          }
-
-          throw streamError
         }
 
-        // Check for abort after stream completes
-        if (this.abortController?.signal.aborted) {
+        if (signal.aborted) {
+          // The user stopped the response: what it did is recorded, with
+          // the text that was shown. A new conversation or a closed socket
+          // has no log to record it in.
+          if (this.stopRequested) {
+            round.stop()
+            round.appendTo(this.log)
+          }
           break
+        }
+
+        if (failure) {
+          // What the response did before it failed is recorded too: its
+          // tools ran, and the user saw its text.
+          if (!round.isEmpty) {
+            round.stop()
+            round.appendTo(this.log)
+            this.appendNote(FAILED_NOTE)
+          }
+          throw failure
         }
 
         // The response, its calls and their results: recorded in one step.
         round.appendTo(this.log)
+        if (cutOff) {
+          this.appendNote(cutOffNote(MAX_OUTPUT_TOKENS, cutOff.tool))
+        }
 
-        if (round.hasResults) {
+        // The model goes on after its tools' results, and after a call that
+        // was cut off: the note tells it what happened.
+        if (round.hasResults || cutOff?.tool) {
           // Reset retry counters — the LLM is making progress
           planRetryCount = 0
           streamRetryCount = 0
@@ -1162,9 +1140,24 @@ export class Session {
       ) {
         console.error('Agent loop error:', error)
         const classified = classifyError(error)
-        send(peer, { type: 'error', ...classified })
+        send(peer, {
+          type: 'error',
+          ...classified,
+          ...(failedInTransit ? { retryable: true } : {}),
+        })
       }
     } finally {
+      if (this.stopRequested) {
+        this.stopRequested = false
+        // The model reads it with the user's next message.
+        this.appendNote(STOPPED_NOTE)
+        // The answer to the stop: the response's record is complete.
+        send(peer, { type: 'done' })
+      }
+      if (this.stopTimer) {
+        clearTimeout(this.stopTimer)
+        this.stopTimer = null
+      }
       this.isProcessing = false
       this.abortController = null
 
@@ -1331,6 +1324,83 @@ export class Session {
       harness: true,
       blocks: [{ type: 'text', text }],
     })
+  }
+
+  /**
+   * Records a fact for the model where it was observed. It's sent with the
+   * message that follows it.
+   */
+  private appendNote(text: string): void {
+    this.log.append({
+      kind: 'prompt',
+      harness: true,
+      blocks: [{ type: 'note', text }],
+    })
+  }
+
+  /**
+   * Runs the tools a prompt asks for, before the model is asked: each is a
+   * call the server writes itself, sent to the editor like one of the
+   * model's. Returns whether all of them ran and said that the model has
+   * nothing to add (`skipLlmResponse`).
+   */
+  private async runAutoTools(
+    peer: Peer,
+    autoTools: NonNullable<SessionStartOptions['autoExecuteTools']>,
+    signal: AbortSignal,
+  ): Promise<boolean> {
+    if (!autoTools.length) return false
+    let allSkip = true
+
+    for (const [i, autoTool] of autoTools.entries()) {
+      // The user stopped: the tools that are left don't run.
+      if (signal.aborted) return false
+
+      // Same mode gate as LLM-initiated tool calls: prompt templates are
+      // client-trusted, but the template may predate a mode change. The
+      // state merge of the message precedes this, so the check sees the
+      // fresh mode.
+      if (!this.toolAllowedInMode(autoTool.toolName)) {
+        allSkip = false
+        this.log.appendHarnessCall(
+          autoTool.toolName,
+          autoTool.params,
+          ToolResult.error(
+            `The tool "${autoTool.toolName}" is not available in the current edit mode ("${this.pageContext?.editMode}").`,
+          ),
+        )
+        continue
+      }
+
+      const callId = `auto_${i}`
+      send(peer, {
+        type: 'tool_call',
+        callId,
+        tool: autoTool.toolName,
+        params: autoTool.params,
+      })
+
+      let result: ToolResult
+      try {
+        const clientResult = await this.waitForToolResult(callId)
+        if (clientResult.error) {
+          allSkip = false
+          result = ToolResult.error(clientResult.error)
+        } else {
+          if (!clientResult.skipLlmResponse) allSkip = false
+          result = ToolResult.fromClientResult(clientResult.result)
+        }
+      } catch (error) {
+        // A new conversation or a closed socket: there's no log to record
+        // the call in.
+        if (signal.aborted && !this.stopRequested) return false
+        allSkip = false
+        result = ToolResult.error((error as Error).message)
+      }
+      this.log.appendHarnessCall(autoTool.toolName, autoTool.params, result)
+    }
+
+    return allSkip
   }
 
   /**

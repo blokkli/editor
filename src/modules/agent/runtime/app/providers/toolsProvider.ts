@@ -33,8 +33,18 @@ import type { ConversationProvider } from './conversationProvider'
 
 export type PendingMutationState = {
   action: MutationAction
-  resolve: (approved: boolean) => void
+  /** The user's answer, or that they stopped the response before giving one. */
+  resolve: (answer: 'approved' | 'rejected' | 'stopped') => void
 }
+
+/**
+ * What the agent gets as the result of a call that the user's stop ended
+ * before it ran or before the user answered it.
+ */
+const STOPPED_BEFORE_RUN =
+  "The user stopped your response before this call ran. It wasn't made."
+const STOPPED_BEFORE_ANSWER =
+  'The user stopped your response before they answered.'
 
 export type PendingToolCall = {
   toolName: string
@@ -71,7 +81,17 @@ export type ToolsProvider = {
   reject: () => void
   setAutoApprove: (value: boolean) => void
   onComponentDone: (result: unknown) => void
+  /**
+   * Ends what waits for the user (an approval, a tool's component). The
+   * call it belongs to then returns its result, like every call: that the
+   * user stopped the response.
+   */
   cancelPending: () => void
+  /**
+   * Answers a call that arrives after the user stopped the response: it
+   * doesn't run, and the agent is told so.
+   */
+  refuse: (callId: string) => void
 }
 
 export default function toolsProvider({
@@ -125,7 +145,9 @@ export default function toolsProvider({
     })
   }
 
-  function waitForApproval(action: MutationAction): Promise<boolean> {
+  function waitForApproval(
+    action: MutationAction,
+  ): Promise<'approved' | 'rejected' | 'stopped'> {
     return new Promise((resolve) => {
       pendingMutation.value = { action, resolve }
     })
@@ -247,12 +269,18 @@ export default function toolsProvider({
       return applyMutation()
     }
 
-    const approved = await waitForApproval(action)
-    if (approved) {
+    const answer = await waitForApproval(action)
+    if (answer === 'approved') {
       return applyMutation()
     }
 
     if (action.revert) action.revert()
+    if (answer === 'stopped') {
+      return {
+        ok: false,
+        error: `${STOPPED_BEFORE_ANSWER} The change wasn't made.`,
+      }
+    }
     return { ok: true, result: { success: false, rejected: true }, meta: {} }
   }
 
@@ -393,14 +421,14 @@ export default function toolsProvider({
 
   function approve(): void {
     if (pendingMutation.value) {
-      pendingMutation.value.resolve(true)
+      pendingMutation.value.resolve('approved')
       pendingMutation.value = null
     }
   }
 
   function reject(): void {
     if (pendingMutation.value) {
-      pendingMutation.value.resolve(false)
+      pendingMutation.value.resolve('rejected')
       pendingMutation.value = null
     }
   }
@@ -420,17 +448,24 @@ export default function toolsProvider({
 
   function cancelPending(): void {
     if (pendingMutation.value) {
-      if (pendingMutation.value.action.revert) {
-        pendingMutation.value.action.revert()
-      }
-      pendingMutation.value.resolve(false)
+      // The call reverts its preview and returns that the user stopped.
+      pendingMutation.value.resolve('stopped')
       pendingMutation.value = null
     }
     if (pendingToolCallResolve) {
-      pendingToolCallResolve({ cancelled: true })
+      pendingToolCallResolve({ error: STOPPED_BEFORE_ANSWER })
       pendingToolCallResolve = null
     }
     pendingToolCall.value = null
+  }
+
+  function refuse(callId: string): void {
+    socket.send({
+      type: 'tool_result',
+      callId,
+      result: null,
+      error: STOPPED_BEFORE_RUN,
+    })
   }
 
   return {
@@ -450,5 +485,6 @@ export default function toolsProvider({
     setAutoApprove,
     onComponentDone,
     cancelPending,
+    refuse,
   }
 }

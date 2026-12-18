@@ -94,6 +94,28 @@ describe('ConversationLog', () => {
     expect(log.length).toBe(5)
   })
 
+  it('sends a note with the message that follows it', () => {
+    const log = withOneRound()
+    const note = {
+      type: 'note' as const,
+      text: 'The user stopped your response at this point.',
+    }
+    log.append({ kind: 'prompt', harness: true, blocks: [note] })
+    log.append({ kind: 'prompt', blocks: [text('And now?')] })
+
+    const messages = log.messages()
+    expect(messages).toHaveLength(3)
+    expect(messages[2]!.content).toEqual([
+      { type: 'tool_result', tool_use_id: 't1', content: '{"text":"Old"}' },
+      note,
+      text('And now?'),
+    ])
+    expect(validateMessages(messages)).toEqual([])
+    expect(logEntrySchema.parse(log.entries[3])).toEqual(log.entries[3])
+    // It is no message of the user.
+    expect(log.userPrompts.map((e) => e.id)).toEqual(['e1', 'e5'])
+  })
+
   it('writes a call of its own with an id that is used once', () => {
     const log = new ConversationLog()
     log.append({ kind: 'prompt', blocks: [text('Fix it.')] })

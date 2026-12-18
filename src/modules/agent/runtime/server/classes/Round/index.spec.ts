@@ -162,6 +162,73 @@ describe('Round', () => {
     expect(new Round().text).toBe('')
   })
 
+  describe('a response that ends early', () => {
+    it('keeps the text that was written of its last block', () => {
+      const log = logWithPrompt()
+      const round = new Round()
+      round.streamed('One.')
+      round.received(text('One.'))
+      round.streamed('Die Stra')
+      round.streamed('ße')
+      round.stop()
+      round.appendTo(log)
+      expect(log.last?.blocks).toEqual([text('One.'), text('Die Straße')])
+    })
+
+    it('has no block for text that is only space', () => {
+      const log = logWithPrompt()
+      const round = new Round()
+      round.received(call('t1', 'read_page'))
+      round.result('t1', ToolResult.of({}))
+      round.streamed('\n\n')
+      round.stop()
+      round.appendTo(log)
+      expect(log.entries[1]!.blocks).toEqual([call('t1', 'read_page')])
+    })
+
+    it("doesn't repeat the text of a complete block", () => {
+      const log = logWithPrompt()
+      const round = new Round()
+      round.streamed('Done.')
+      round.received(text('Done.'))
+      round.stop()
+      round.appendTo(log)
+      expect(log.last?.blocks).toEqual([text('Done.')])
+    })
+
+    it('can leave out a call that was never complete', () => {
+      const log = logWithPrompt()
+      const round = new Round()
+      round.received(call('t1', 'read_page'))
+      round.result('t1', ToolResult.of({ text: 'Old' }))
+      round.received(call('t2', 'write_page'))
+      round.result('t2', ToolResult.error('Malformed.'))
+      round.drop('t2')
+      round.appendTo(log)
+      expect(log.entries.slice(1).map((e) => e.blocks)).toEqual([
+        [call('t1', 'read_page')],
+        [{ type: 'tool_result', tool_use_id: 't1', content: '{"text":"Old"}' }],
+      ])
+      expect(validateMessages(log.messages())).toEqual([])
+    })
+
+    it('knows whether it has anything to record', () => {
+      const round = new Round()
+      expect(round.isEmpty).toBe(true)
+      round.streamed('  ')
+      expect(round.isEmpty).toBe(true)
+      round.streamed('Wri')
+      expect(round.isEmpty).toBe(false)
+
+      const other = new Round()
+      other.received(call('t1', 'read_page'))
+      expect(other.isEmpty).toBe(false)
+      other.drop('t1')
+      expect(other.isEmpty).toBe(true)
+      expect(other.hasResults).toBe(false)
+    })
+  })
+
   it('knows whether a tool has returned', () => {
     const round = new Round()
     round.received(call('t1', 'read_page'))

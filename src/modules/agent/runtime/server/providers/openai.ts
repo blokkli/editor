@@ -14,6 +14,7 @@ import type {
 import type { ClientToolDefinition } from '../../shared/types'
 import type { ResponseCreateAndStreamParams } from 'openai/lib/responses/ResponseStream.mjs'
 import { toolUseEvent } from './toolUse'
+import { noteAsText } from '../helpers/notes'
 
 /**
  * Convert generic messages to OpenAI Responses API input items.
@@ -90,6 +91,8 @@ function convertMessages(messages: GenericMessage[]): ResponseInputItem[] {
       for (const block of msg.content) {
         if (block.type === 'text' || block.type === 'skill') {
           textParts.push(block.text)
+        } else if (block.type === 'note') {
+          textParts.push(noteAsText(block))
         } else if (block.type === 'tool_result') {
           // Flush text before the tool result
           if (textParts.length > 0) {

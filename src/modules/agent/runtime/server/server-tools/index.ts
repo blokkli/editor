@@ -41,6 +41,12 @@ export type ToolDefinitionContext = {
 }
 
 /**
+ * How a plan's wait for the user ended: with their answer, or because they
+ * stopped the response before giving one.
+ */
+export type PlanAnswer = 'approved' | 'rejected' | 'stopped'
+
+/**
  * Context passed to `handle()` — provides access to session state
  * and communication helpers each handler needs.
  */
@@ -53,7 +59,7 @@ export type ServerToolContext = {
   plan: ServerPlan | null
   setPlan: (plan: ServerPlan | null) => void
   toClientPlan: () => ClientPlanState | null
-  waitForPlanApproval: () => Promise<boolean>
+  waitForPlanApproval: () => Promise<PlanAnswer>
   /** Whether any non-server tools were called since the current plan step started. */
   planStepHasWork: boolean
   /** Mark that real work was performed for the current plan step. */
