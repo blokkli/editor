@@ -47,6 +47,9 @@ Client                          Server
 | `get_transcript`               | Request the raw conversation transcript    |
 | `ping`                         | Keep-alive ping                            |
 
+`start` and `tool_result` carry `pageChanges` when the page changed without the
+agent (see "Changes of the Page").
+
 ### Server Messages
 
 | Type                          | Description                                  |
@@ -134,6 +137,34 @@ for the model where it ended:
   that the model writes a shorter one.
 - **The request fails.** A failure in transit is sent once more, unless a tool
   has run. If it fails for good, the user's message stays in the conversation.
+
+### Changes of the Page
+
+The editor isn't locked while the agent works, and the user edits the page
+between two messages. The model's earlier reads stay in the conversation as they
+were, so the editor tells the server what changed without the agent, and the
+model gets it as a note:
+
+- With every `start` and every `tool_result`, the client sends `pageChanges`:
+  what was done and what was undone since its last report, read from the
+  editor's history. Per change the history's label and the paragraph, where the
+  history knows one. The entries that the agent's own tool calls make aren't
+  reported.
+- The server records a note: "The user changed the page since your last
+  response: "Edit" on paragraph …. What you read of this paragraph before is
+  outdated." With a message, the note stands before it; with tool results, after
+  them.
+- The place of the last report is stored with the conversation. When a
+  conversation is restored, what changed since is reported as changes "that this
+  conversation doesn't show": they may be the user's, another session's, or a
+  turn's that was interrupted.
+- When the history no longer has the entry of the last report (changes were
+  undone and others made, or all of them published or discarded), the note says
+  only that.
+
+A tool that writes on top of an earlier read should still check that read itself
+(`update_composition` checks the version it was written from): the note tells
+the model, it doesn't stop a write.
 
 ### Retry and Edit
 

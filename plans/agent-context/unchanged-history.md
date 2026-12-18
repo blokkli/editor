@@ -169,25 +169,43 @@ restore and after a cut. Today it only writes differences, and never the title.
 
 - **The client reports them** with `start` and with every `tool_result`:
   `pageChanges`, what changed on the page since its last report other than
-  through the agent's own calls. Per change the entry's label and its paragraph
-  where it has one (`MutationItem.plugin.label`, `.affectedItemUuid`), and moves
-  of `currentMutationIndex` as "undone" or "redone". New helper
-  `app/helpers/pageChanges.ts`, with the index and signature of
-  `app/helpers/historySignature.ts` as its cursor.
-- **The agent's own entries:** the client records the mutation index before and
-  after each tool call. That covers the tools that apply their mutation in a
-  component of their own, and a call that makes several entries.
-- **The server writes the note** (`server/helpers/pageChangesNote.ts`): which
-  paragraphs the user changed (or that a paragraph isn't known), and that what
-  was read of them before is outdated. Nothing in an earlier result changes.
-- The editor isn't locked while the agent works, so a change can come in the
-  middle of a turn: then the note follows the tool results.
-- **The cursor is stored** with the conversation (in `clientState`). After a
-  restore, entries beyond it are reported as "changed since this conversation
-  was saved". That also covers a reload in the middle of a turn, whose own
-  writes are on the page but not in the log.
+  through the agent's own calls: what was done (`made`) and what was undone
+  (`undone`), per change the history's label, its plugin and its paragraph where
+  the history knows one (`MutationItem.plugin.label`, `.pluginId`,
+  `.affectedItemUuid`). 20 of each at most, the rest counted. A change of one
+  paragraph is named once.
+- **The tracker** (`app/helpers/pageChanges.ts`) keeps the place of the last
+  report: an index and a signature of the editor's history
+  (`app/helpers/historySignature.ts`). Entries after it are changes; a history
+  that is behind it has undone some. If the entry of the last report is gone
+  (undone and replaced, or everything published or discarded), the report says
+  only that (`rewritten`).
+- **The agent's own entries:** the report is read before a tool call and goes
+  with its result. After a call that isn't a query, the tracker moves to where
+  the history is then, so the call's own entries are never reported. That covers
+  the tools that apply their mutation in a component of their own, and a call
+  that makes several entries. A query changes nothing: what changes while one
+  runs (a question waits for its answer) is the user's.
+- **The server writes the note** (`server/helpers/pageChangesNote.ts`, the
+  wording that check 3 tested): which paragraphs changed, or that a paragraph
+  isn't known, and that what was read of them before is outdated. Nothing in an
+  earlier result changes. With a `start`, the note is an entry of its own before
+  the user's message, so it stays when that message is replaced. The reports of
+  a response's tool results become one note after the results.
+- **The place is stored** with the conversation (`pageCursor` in `clientState`).
+  After a restore, and after a message was replaced without the page going back
+  to it, what changed since isn't known to be the user's (`by: 'unknown'`): "The
+  page has changes that this conversation doesn't show". That also covers a
+  reload in the middle of a turn, whose own writes are on the page but not in
+  the log.
+- **A user message's place** in the history is the place of the report that came
+  with it, so a retry that takes the page back reports nothing.
 - **A guard at the write** stays the tool's own business: `update_composition`
   has one (row 1c). Guards for other tools aren't in this plan.
+- **Known limits:** a change the user makes while a tool call of the agent
+  writes counts as the call's own. The signature has the history's label, which
+  is translated: after a change of the interface language, a stored place isn't
+  found, and the report says `rewritten`.
 
 ### The tools
 

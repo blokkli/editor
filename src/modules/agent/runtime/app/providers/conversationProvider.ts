@@ -20,6 +20,7 @@ import type {
 } from '#blokkli/agent/app/features/agent/types'
 import type { FullBlokkliAdapter } from '#blokkli/editor/adapter'
 import { generateUUID } from '#blokkli/editor/helpers/uuid'
+import type { PageChangesTracker } from '#blokkli/agent/app/helpers/pageChanges'
 import { generateId } from '#blokkli/agent/app/helpers/id'
 import {
   parseConversationData,
@@ -94,8 +95,10 @@ export type ConversationProvider = {
 
 export default function conversationProvider({
   adapter,
+  pageChanges,
 }: {
   adapter: FullBlokkliAdapter<any>
+  pageChanges: PageChangesTracker
 }): ConversationProvider {
   const items = ref<ConversationItem[]>([])
   const activeItem = ref<ActiveItem | null>(null)
@@ -229,6 +232,7 @@ export default function conversationProvider({
     usageTurns.value = []
     feedbackItemIds.value = new Set()
     toolDetails.clear()
+    pageChanges.reset()
   }
 
   function ensureConversationId(): string {
@@ -250,6 +254,8 @@ export default function conversationProvider({
     usageTurns.value = parsed.usageTurns
     feedbackItemIds.value = new Set(parsed.feedbackItemIds)
     activeItem.value = null
+    // The model knows the page as it was when the conversation was saved.
+    pageChanges.resume(parsed.pageCursor)
   }
 
   async function saveToAdapter(
@@ -273,6 +279,8 @@ export default function conversationProvider({
         clientState: JSON.stringify({
           conversation: items.value.filter((item) => item.type !== 'error'),
           usageTurns: usageTurns.value,
+          // Up to where the server has the page's changes.
+          pageCursor: pageChanges.cursor(),
         }),
         // The server's own string and its signature, stored as they are:
         // only the server reads them.

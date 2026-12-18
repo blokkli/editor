@@ -153,6 +153,14 @@ restore.
   `done`. The client stays busy until then.
 - Retry and edit name the user's message by the id the server recorded it under
   (`prompt_recorded`, then `start`'s `replaces`).
+- What changes on the page without the agent reaches the model as a note: the
+  client's tracker (`app/helpers/pageChanges.ts`, created in `Container.vue`)
+  reads the editor's history and sends `pageChanges` with `start` and
+  `tool_result`; the server words the note
+  (`server/helpers/pageChangesNote.ts`). `toolsProvider.dispatch` skips the
+  entries a call makes itself. The tracker's place is `pageCursor` in the stored
+  `clientState`. A new path that runs a mutation for the agent outside
+  `dispatch` has to skip its entries too, or they're reported as the user's.
 
 ## Adapter Extensions
 

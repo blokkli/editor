@@ -1,0 +1,176 @@
+import { setup } from '@nuxt/test-utils/e2e'
+import type { Page } from 'playwright-core'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import type { MockScript, Transcript } from '#blokkli/agent/shared/types'
+import {
+  getAgentTranscript,
+  submitAgentPrompt,
+  waitForAgentReply,
+} from '../../support/agent'
+import { addBlock, blockCount } from '../../support/blocks'
+import { nextMutation } from '../../support/mutations'
+import {
+  resetSandbox,
+  sandboxHost,
+  seedUuid,
+  workerSandbox,
+} from '../../support/sandbox'
+import { openSidebar } from '../../support/sidebar'
+import { editorPath, openEditor } from '../../support/session'
+import { undo } from '../../support/toolbar'
+
+const PATH = editorPath('/en/empty', 'empty')
+
+const reply = (text: string): MockScript[number] => ({
+  type: 'agent',
+  content: [{ type: 'text', text }],
+})
+
+/** The notes of the conversation, as the model gets them. */
+function notes(transcript: Transcript): string[] {
+  return transcript.messages.flatMap((row) =>
+    row.seen.flatMap((block) => (block.type === 'note' ? [block.text] : [])),
+  )
+}
+
+/**
+ * The editor tells the server what changed on the page without the agent:
+ * with the user's next message, and with the results of the agent's tool
+ * calls. The model gets it as a note. Its earlier reads stay as they were.
+ */
+describe('agent: changes of the page', async () => {
+  const sandbox = workerSandbox()
+  await setup({ host: sandboxHost(sandbox) })
+
+  const pages: Page[] = []
+
+  beforeAll(() => {
+    resetSandbox(sandbox)
+  })
+
+  afterEach(async () => {
+    await Promise.all(pages.splice(0).map((page) => page.close()))
+  })
+
+  /**
+   * A page of its own per test. Its panel is opened with `openSidebar`: a
+   * fresh page has no conversation that `openAgentPanel` would have to clear.
+   */
+  async function open(mockScript: MockScript): Promise<Page> {
+    const page = await openEditor(sandbox, 'Anna Keller', PATH, { mockScript })
+    pages.push(page)
+    return page
+  }
+
+  it("come with the user's next message", async () => {
+    const page = await open([reply('One.'), reply('Two.'), reply('Three.')])
+    await openSidebar(page, 'agent')
+    await submitAgentPrompt(page, 'first')
+    await waitForAgentReply(page, 'One.')
+
+    const uuid = await addBlock(page, { bundle: 'text' })
+    await submitAgentPrompt(page, 'second')
+    await waitForAgentReply(page, 'Two.')
+
+    let transcript = await getAgentTranscript(page)
+    expect(notes(transcript)).toEqual([
+      expect.stringMatching(
+        new RegExp(
+          `^The user changed the page since your last response: ".+" on paragraph ${uuid}\\. What you read of this paragraph before is outdated\\.$`,
+        ),
+      ),
+    ])
+    // Before the message it came with, and after the model's response.
+    expect(
+      transcript.messages.map((row) => row.seen.map((block) => block.type)),
+    ).toEqual([['text'], ['text'], ['note'], ['text'], ['text']])
+    expect(transcript.requests.map((r) => r.verdict.unchanged)).toEqual([
+      true,
+      true,
+    ])
+
+    // Reported once.
+    await submitAgentPrompt(page, 'third')
+    await waitForAgentReply(page, 'Three.')
+    transcript = await getAgentTranscript(page)
+    expect(notes(transcript)).toHaveLength(1)
+  })
+
+  it("leave out the agent's own, until the user undoes them", async () => {
+    const page = await open([
+      {
+        type: 'agent',
+        content: [
+          {
+            type: 'tool_use',
+            id: 'tu_add',
+            name: 'add_paragraphs',
+            input: {
+              parent: {
+                type: 'node',
+                uuid: seedUuid('node', 'empty'),
+                field: 'field_paragraphs',
+              },
+              position: 'end',
+              paragraphs: [
+                { bundle: 'title', contentFields: { field_title: 'Trams' } },
+              ],
+            },
+          },
+        ],
+      },
+      reply('Added.'),
+      reply('Nothing new.'),
+      reply('I see.'),
+    ])
+    await openSidebar(page, 'agent')
+    const before = await blockCount(page)
+    await submitAgentPrompt(page, 'Add a title.')
+    await waitForAgentReply(page, 'Added.')
+    await expect.poll(() => blockCount(page)).toBe(before + 1)
+
+    await submitAgentPrompt(page, 'Anything else?')
+    await waitForAgentReply(page, 'Nothing new.')
+    expect(notes(await getAgentTranscript(page))).toEqual([])
+
+    await undo(page)
+    await expect.poll(() => blockCount(page)).toBe(before)
+    await submitAgentPrompt(page, 'I undid it.')
+    await waitForAgentReply(page, 'I see.')
+    // The history names no paragraph for a mutation that adds several.
+    expect(notes(await getAgentTranscript(page))).toEqual([
+      expect.stringMatching(
+        /^The user changed the page since your last response: undone: ".+" \(which paragraph isn't known\)\. What you read of the page before may be outdated\.$/,
+      ),
+    ])
+  })
+
+  it('made since a conversation was saved come when it goes on', async () => {
+    const script = [reply('One.'), reply('Two.')]
+    const writer = await open(script)
+    await openSidebar(writer, 'agent')
+    const saved = nextMutation(
+      writer,
+      'pbAgentConversationUpsert',
+      (variables) => variables.dataUser.includes('One.'),
+    )
+    await submitAgentPrompt(writer, 'first')
+    await saved
+    // After the save: the conversation has no record of it.
+    const uuid = await addBlock(writer, { bundle: 'text' })
+
+    const reader = await open([{ type: 'restore' }, ...script])
+    await openSidebar(reader, 'agent')
+    await waitForAgentReply(reader, 'One.')
+    await submitAgentPrompt(reader, 'second')
+    await waitForAgentReply(reader, 'Two.')
+
+    expect(notes(await getAgentTranscript(reader))).toEqual([
+      expect.stringMatching(
+        new RegExp(
+          `^The page has a change that this conversation doesn't show: ".+" on paragraph ${uuid}\\. What you read of this paragraph before is outdated\\.$`,
+        ),
+      ),
+    ])
+  })
+})

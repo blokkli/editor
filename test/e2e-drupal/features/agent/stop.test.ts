@@ -4,11 +4,11 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { MockScript } from '#blokkli/agent/shared/types'
 import {
   getAgentTranscript,
-  openAgentPanel,
   submitAgentPrompt,
   waitForAgentReply,
 } from '../../support/agent'
 import { resetSandbox, sandboxHost, workerSandbox } from '../../support/sandbox'
+import { openSidebar } from '../../support/sidebar'
 import { editorPath, openEditor } from '../../support/session'
 
 const PATH = editorPath('/en/empty', 'empty')
@@ -61,7 +61,7 @@ describe('agent: a stopped response', async () => {
     page = await openEditor(sandbox, 'Anna Keller', PATH, {
       mockScript: script,
     })
-    await openAgentPanel(page)
+    await openSidebar(page, 'agent')
     await submitAgentPrompt(page, 'Add a title.')
     await page
       .locator('[data-test="agent-ask-question"]')
@@ -116,7 +116,7 @@ describe('agent: a stopped response', async () => {
     page = await openEditor(sandbox, 'Anna Keller', PATH, {
       mockScript: script,
     })
-    await openAgentPanel(page)
+    await openSidebar(page, 'agent')
     await submitAgentPrompt(page, 'Add a title.')
     await page
       .locator('[data-test="agent-ask-question"]')

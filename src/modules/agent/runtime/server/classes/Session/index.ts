@@ -11,6 +11,7 @@ import type {
   MockScript,
   PageState,
   SelectedBlock,
+  PageChanges,
   Transcript,
   TranscriptMessage,
   TranscriptRequest,
@@ -49,6 +50,10 @@ import type {
   ToolDefinitionContext,
 } from '../../server-tools'
 import { cutOffNote, FAILED_NOTE, STOPPED_NOTE } from '../../helpers/notes'
+import {
+  mergePageChanges,
+  pageChangesNote,
+} from '../../helpers/pageChangesNote'
 import type { ResolvedSkill } from '../../skills/types'
 import { buildDefinition, stripSchemaOverhead } from '../../server-tools'
 
@@ -88,6 +93,17 @@ export type SessionStartOptions = {
    * recorded under: it and everything after it are removed first.
    */
   replaces?: string
+  /** What changed on the page since the editor's last report. */
+  pageChanges?: PageChanges
+}
+
+/** What the editor returns for a tool call. */
+type ClientToolResult = {
+  result: unknown
+  error?: string
+  skipLlmResponse?: boolean
+  /** What the user changed on the page up to this call. */
+  pageChanges?: PageChanges
 }
 
 /**
@@ -116,11 +132,7 @@ export class Session {
   pendingToolCalls = new Map<
     string,
     {
-      resolve: (result: {
-        result: unknown
-        error?: string
-        skipLlmResponse?: boolean
-      }) => void
+      resolve: (result: ClientToolResult) => void
       reject: (error: Error) => void
     }
   >()
@@ -163,6 +175,11 @@ export class Session {
   pendingPlanApproval: { resolve: (answer: PlanAnswer) => void } | null = null
   /** The user stopped the response: the loop records what it did and ends. */
   private stopRequested = false
+  /**
+   * What the editor reported with the results of the running response's
+   * calls, until it's recorded after them.
+   */
+  private reportedChanges: PageChanges[] = []
   /** Ends the wait for the editor's results after a stop. */
   private stopTimer: ReturnType<typeof setTimeout> | null = null
   /** Last generic tool definitions for transcript */
@@ -332,6 +349,7 @@ export class Session {
     // concurrent loop over the same `this.messages`.
     this.isProcessing = true
     this.stopRequested = false
+    this.reportedChanges = []
 
     this.runAgentLoop(peer, options)
   }
@@ -354,12 +372,10 @@ export class Session {
     this.lastDebugPayload = null
   }
 
-  resolveToolResult(
-    callId: string,
-    result: { result: unknown; error?: string; skipLlmResponse?: boolean },
-  ): void {
+  resolveToolResult(callId: string, result: ClientToolResult): void {
     const pending = this.pendingToolCalls.get(callId)
     if (pending) {
+      if (result.pageChanges) this.reportedChanges.push(result.pageChanges)
       pending.resolve(result)
     }
   }
@@ -717,6 +733,12 @@ export class Session {
     }
 
     userParts.push(prompt)
+
+    // What changed on the page since the model's last response. An entry of
+    // its own before the user's message: it stays when that is replaced.
+    if (options.pageChanges) {
+      this.appendNote(pageChangesNote(options.pageChanges, 'between'))
+    }
 
     const userPrompt = this.log.append({
       kind: 'prompt',
@@ -1081,6 +1103,7 @@ export class Session {
           if (this.stopRequested) {
             round.stop()
             round.appendTo(this.log)
+            this.recordPageChanges()
           }
           break
         }
@@ -1091,6 +1114,7 @@ export class Session {
           if (!round.isEmpty) {
             round.stop()
             round.appendTo(this.log)
+            this.recordPageChanges()
             this.appendNote(FAILED_NOTE)
           }
           throw failure
@@ -1098,6 +1122,7 @@ export class Session {
 
         // The response, its calls and their results: recorded in one step.
         round.appendTo(this.log)
+        this.recordPageChanges()
         if (cutOff) {
           this.appendNote(cutOffNote(MAX_OUTPUT_TOKENS, cutOff.tool))
         }
@@ -1166,9 +1191,7 @@ export class Session {
     }
   }
 
-  private waitForToolResult(
-    callId: string,
-  ): Promise<{ result: unknown; error?: string; skipLlmResponse?: boolean }> {
+  private waitForToolResult(callId: string): Promise<ClientToolResult> {
     return new Promise((resolve, reject) => {
       // No timeout - user may take time to approve/reject mutations.
       // Cleanup is handled by the WebSocket close handler if client disconnects.
@@ -1339,6 +1362,16 @@ export class Session {
   }
 
   /**
+   * Records what the editor reported with the results of the calls that
+   * were just recorded: what the user changed while the model worked.
+   */
+  private recordPageChanges(): void {
+    const changes = mergePageChanges(this.reportedChanges)
+    this.reportedChanges = []
+    if (changes) this.appendNote(pageChangesNote(changes, 'during'))
+  }
+
+  /**
    * Runs the tools a prompt asks for, before the model is asked: each is a
    * call the server writes itself, sent to the editor like one of the
    * model's. Returns whether all of them ran and said that the model has
@@ -1398,6 +1431,7 @@ export class Session {
         result = ToolResult.error((error as Error).message)
       }
       this.log.appendHarnessCall(autoTool.toolName, autoTool.params, result)
+      this.recordPageChanges()
     }
 
     return allSkip

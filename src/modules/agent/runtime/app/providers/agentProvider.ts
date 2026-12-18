@@ -22,10 +22,8 @@ import {
   readMockScript,
   restoresConversation,
 } from '#blokkli/agent/app/helpers/mockScript'
-import {
-  computeHistorySignature,
-  isHistorySnapshotReachable,
-} from '#blokkli/agent/app/helpers/historySignature'
+import { isHistorySnapshotReachable } from '#blokkli/agent/app/helpers/historySignature'
+import type { PageChangesTracker } from '#blokkli/agent/app/helpers/pageChanges'
 import type { SocketProvider } from './socketProvider'
 import type { ConversationProvider } from './conversationProvider'
 import type { PlanProvider } from './planProvider'
@@ -182,6 +180,7 @@ export default function agentProvider({
   conversation,
   plan,
   tools,
+  pageChanges,
 }: {
   app: BlokkliApp
   adapter: FullBlokkliAdapter<any>
@@ -190,6 +189,7 @@ export default function agentProvider({
   conversation: ConversationProvider
   plan: PlanProvider
   tools: ToolsProvider
+  pageChanges: PageChangesTracker
 }): AgentOrchestrator {
   const { ui } = app
 
@@ -489,14 +489,10 @@ export default function agentProvider({
     isProcessing.value = true
     conversation.ensureConversationId()
 
-    // Snapshot editor history at send time so retry/edit can later restore
-    // the state to this point.
-    const historyMutations = app.state.mutations.value
-    const historyIndex = app.state.currentMutationIndex.value
-    const historySignature = computeHistorySignature(
-      historyMutations,
-      historyIndex,
-    )
+    // Where the editor's history is now, and what changed on the page since
+    // the last report. The message keeps the place, so that a retry or an
+    // edit can take the page back to it.
+    const page = pageChanges.read()
 
     // Capture the original send context so retry can replay it byte-for-byte.
     const sendContext = buildSendContext(options)
@@ -506,7 +502,7 @@ export default function agentProvider({
     const itemId = conversation.pushUser(
       displayPrompt ?? prompt,
       attachments,
-      { index: historyIndex, signature: historySignature },
+      page.cursor,
       sendContext,
     )
     inFlight = itemId
@@ -582,7 +578,11 @@ export default function agentProvider({
       preSeededResults: serverPreSeeded,
       autoExecuteTools: autoExecuteTools?.length ? autoExecuteTools : undefined,
       replaces,
+      pageChanges: page.changes,
     })
+    // Reported up to the message's place: what changed since (while the
+    // tools were picked) comes with the next report.
+    pageChanges.reported(page.cursor)
   }
 
   /**
@@ -630,6 +630,21 @@ export default function agentProvider({
       } catch (e) {
         console.warn('[blokkli agent] Failed to restore editor history:', e)
       }
+    }
+
+    // The server's conversation ends before the message it removes: the
+    // model knows the page as it was when that one was sent. If the page
+    // couldn't go back there, what changed since is reported.
+    if (
+      replaces?.type === 'user' &&
+      replaces.entryId &&
+      replaces.historyIndexAtSend !== undefined &&
+      replaces.historySignatureAtSend !== undefined
+    ) {
+      pageChanges.resume({
+        index: replaces.historyIndexAtSend,
+        signature: replaces.historySignatureAtSend,
+      })
     }
 
     // Drop everything from the target onwards. sendPrompt() will push the

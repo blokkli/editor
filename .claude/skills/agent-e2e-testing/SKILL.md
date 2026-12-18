@@ -268,16 +268,16 @@ After the real tool relay lands, the mock plays the second `agent` turn.
 
 ## Support helpers (`test/e2e-drupal/support/agent.ts`)
 
-| Helper                                     | What it does                                                                                                   |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `runAgentTool(page, name, params)`         | Invoke one tool client-side (no LLM). Returns the tool's `result`. Requires `openSidebar(page, 'test-cases')`. |
-| `openAgentPanel(page)`                     | Open the agent sidebar and clear any auto-restored conversation. Idempotent.                                   |
-| `submitAgentPrompt(page, prompt)`          | Fill the input and click submit.                                                                               |
-| `answerAgentQuestion(page, value)`         | Pick a radio option in the `ask_question` tool UI by `value`, then click Confirm.                              |
-| `waitForAgentReply(page, contains, opts?)` | Poll the most recent assistant bubble until its text contains `contains`. Default 10s timeout.                 |
-| `getAgentTranscript(page)`                 | Round-trip `get_transcript` and return the response. It opens the transcript's panel, which covers the input.  |
-| `expectAgentTokenUsage(page, expected)`    | The conversation's input and output tokens in the menu "Show more".                                            |
-| `transcriptText(message)`                  | The text of a transcript's row (`seen` is always a list of blocks): a prompt with its notes, or a reply.       |
+| Helper                                     | What it does                                                                                                                                                                                                          |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `runAgentTool(page, name, params)`         | Invoke one tool client-side (no LLM). Returns the tool's `result`. Requires `openSidebar(page, 'test-cases')`.                                                                                                        |
+| `openAgentPanel(page)`                     | Open the agent sidebar and clear any auto-restored conversation. Idempotent.                                                                                                                                          |
+| `submitAgentPrompt(page, prompt)`          | Fill the input and click submit.                                                                                                                                                                                      |
+| `answerAgentQuestion(page, value)`         | Pick a radio option in the `ask_question` tool UI by `value`, then click Confirm.                                                                                                                                     |
+| `waitForAgentReply(page, contains, opts?)` | Poll the most recent assistant bubble until its text contains `contains`. Default 10s timeout.                                                                                                                        |
+| `getAgentTranscript(page)`                 | Round-trip `get_transcript` and return the response; the transcript's dialog stays closed. Its rows are the log's entries: a `note` block is what the server told the model (`page-changes.test.ts`, `stop.test.ts`). |
+| `expectAgentTokenUsage(page, expected)`    | The conversation's input and output tokens in the menu "Show more".                                                                                                                                                   |
+| `transcriptText(message)`                  | The text of a transcript's row (`seen` is always a list of blocks): a prompt with its notes, or a reply.                                                                                                              |
 
 To assert the post-mutation page state, prefer `pageStructure(page)` (from
 `support/blocks`) + `toMatchInlineSnapshot` over multiple manual `expect`s. It

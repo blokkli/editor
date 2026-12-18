@@ -123,6 +123,7 @@ export default defineWebSocketHandler({
             preSeededResults: data.preSeededResults,
             autoExecuteTools: data.autoExecuteTools,
             replaces: data.replaces,
+            pageChanges: data.pageChanges,
           })
           break
 
@@ -131,6 +132,7 @@ export default defineWebSocketHandler({
             result: data.result,
             error: data.error,
             skipLlmResponse: data.skipLlmResponse,
+            pageChanges: data.pageChanges,
           })
           break
 

@@ -4,7 +4,6 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { MockScript, Transcript } from '#blokkli/agent/shared/types'
 import {
   getAgentTranscript,
-  openAgentPanel,
   submitAgentPrompt,
   transcriptText,
   waitForAgentReply,
@@ -66,7 +65,7 @@ describe('agent: a message that is sent again', async () => {
 
   it('replaces the message with a retry', async () => {
     const page = await open(script)
-    await openAgentPanel(page)
+    await openSidebar(page, 'agent')
     await converse(page)
 
     await userMessage(page, 1).hover()
@@ -95,7 +94,7 @@ describe('agent: a message that is sent again', async () => {
 
   it('replaces the message with its edit', async () => {
     const page = await open(script)
-    await openAgentPanel(page)
+    await openSidebar(page, 'agent')
     await converse(page)
 
     // The first message: the whole conversation goes.
@@ -121,7 +120,7 @@ describe('agent: a message that is sent again', async () => {
   it('replaces a message of a restored conversation', async () => {
     const writer = await open(script)
     // Saved after the second turn.
-    await openAgentPanel(writer)
+    await openSidebar(writer, 'agent')
     await submitAgentPrompt(writer, 'first message')
     await waitForAgentReply(writer, 'Reply one.')
     const saved = nextMutation(

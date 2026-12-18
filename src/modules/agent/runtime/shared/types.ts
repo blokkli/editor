@@ -720,6 +720,47 @@ export const routingRequestSchema = z.object({
 
 export type RoutingRequest = z.infer<typeof routingRequestSchema>
 
+/** One entry of the editor's history, as the page's changes name it. */
+const pageChangeSchema = z.object({
+  /** What was done, as the editor's history labels it. */
+  label: z.string().max(300),
+  /** The id of the mutation's plugin. */
+  kind: z.string().max(100).optional(),
+  /** The paragraph it changed, where the history knows one. */
+  uuid: z.string().max(100).optional(),
+})
+
+export type PageChange = z.infer<typeof pageChangeSchema>
+
+/** How many changes a report lists of each kind. The rest is counted. */
+export const MAX_PAGE_CHANGES = 20
+
+/**
+ * What changed on the page since the editor's last report, other than
+ * through the agent's own tool calls. The editor reads it from its history.
+ */
+export const pageChangesSchema = z.object({
+  /**
+   * Whose changes: the user's, while the conversation runs. Not known for
+   * what changed since a stored place: a restored conversation, or a message
+   * that is replaced without the page going back to it.
+   */
+  by: z.enum(['user', 'unknown']),
+  /** What was done, in its order. */
+  made: z.array(pageChangeSchema).max(MAX_PAGE_CHANGES),
+  /** What was undone, the last change first. */
+  undone: z.array(pageChangeSchema).max(MAX_PAGE_CHANGES),
+  /** How many more changes there are than listed. */
+  omitted: z.number().int().positive().optional(),
+  /**
+   * The history no longer has the entry of the last report: changes were
+   * undone and others made, or all of them were published or discarded.
+   */
+  rewritten: z.literal(true).optional(),
+})
+
+export type PageChanges = z.infer<typeof pageChangesSchema>
+
 export const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('authenticate'), authToken: z.string() }),
   z.object({
@@ -768,6 +809,8 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
      * everything after it, then records this one.
      */
     replaces: z.string().optional(),
+    /** What changed on the page since the editor's last report. */
+    pageChanges: pageChangesSchema.optional(),
   }),
   z.object({
     type: z.literal('tool_result'),
@@ -775,6 +818,8 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
     result: z.unknown(),
     error: z.string().optional(),
     skipLlmResponse: z.boolean().optional(),
+    /** What the user changed on the page up to this call. */
+    pageChanges: pageChangesSchema.optional(),
   }),
   z.object({ type: z.literal('cancel') }),
   z.object({ type: z.literal('accept') }),

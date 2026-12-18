@@ -33,6 +33,9 @@ export function installAgentTestSeam(
       const stop = watch(conversation.transcriptContent, (value) => {
         if (value) {
           stop()
+          // The test asked for the data, not for the dialog that shows it:
+          // open, it would take the clicks of what the test does next.
+          conversation.showTranscript.value = false
           resolve(value)
         }
       })

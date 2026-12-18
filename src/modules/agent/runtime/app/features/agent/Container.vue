@@ -42,6 +42,7 @@ import planProvider from '#blokkli/agent/app/providers/planProvider'
 import toolsProvider from '#blokkli/agent/app/providers/toolsProvider'
 import agentProvider from '#blokkli/agent/app/providers/agentProvider'
 import { INJECT_AGENT_APP } from '#blokkli/agent/app/helpers/injections'
+import { createPageChangesTracker } from '#blokkli/agent/app/helpers/pageChanges'
 import type { AgentApp } from '#blokkli/agent/app/types'
 import AgentPanel from './Panel/index.vue'
 import type { PendingPromptRequest } from './types'
@@ -67,13 +68,23 @@ const blokkli = useBlokkli()
 const { ui } = blokkli
 
 const socket = socketProvider()
-const conversation = conversationProvider({ adapter: props.adapter })
+// What changed on the page between two reports to the server, read from
+// the editor's history.
+const pageChanges = createPageChangesTracker(() => ({
+  mutations: blokkli.state.mutations.value,
+  index: blokkli.state.currentMutationIndex.value,
+}))
+const conversation = conversationProvider({
+  adapter: props.adapter,
+  pageChanges,
+})
 const plan = planProvider({ socket, conversation })
 const tools = toolsProvider({
   app: blokkli,
   adapter: props.adapter,
   socket,
   conversation,
+  pageChanges,
 })
 const agent = agentProvider({
   app: blokkli,
@@ -83,6 +94,7 @@ const agent = agentProvider({
   conversation,
   plan,
   tools,
+  pageChanges,
 })
 
 const agentApp: AgentApp = {

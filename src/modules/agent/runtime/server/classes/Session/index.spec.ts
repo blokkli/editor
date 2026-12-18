@@ -4,6 +4,7 @@ import type { Peer } from 'crossws'
 import type {
   GenericContentBlock,
   MockScript,
+  PageChanges,
   PageContext,
   ServerMessage,
   ServerToolMetadata,
@@ -770,7 +771,9 @@ const STOPPED = {
 }
 
 /** The stored entries, without their ids. */
-function rows(entries: { kind: string; harness?: true; blocks: unknown }[]) {
+function rows(
+  entries: { kind: string; harness?: true; blocks: GenericContentBlock[] }[],
+) {
   return entries.map(({ kind, harness, blocks }) => ({
     kind,
     ...(harness ? { harness } : {}),
@@ -1285,5 +1288,178 @@ describe('a message that replaces another', () => {
     }
     env.session.sendConversationState(env.peer, SECRET)
     expect(env.stored()).toEqual(before)
+  })
+})
+
+describe('the changes of the page that the editor reports', () => {
+  const edit = (uuid: string): PageChanges => ({
+    by: 'user',
+    made: [{ label: 'Edit', kind: 'edit', uuid }],
+    undone: [],
+  })
+  const note = (text: string) => ({ type: 'note', text })
+
+  it('records them before the message they came with', async () => {
+    const env = setup([agent('First.'), agent('Second.')])
+    await env.prompt('One.')
+    await env.prompt('Two.', { pageChanges: edit('p1') })
+
+    expect(rows(env.stored())).toEqual([
+      { kind: 'prompt', blocks: [{ type: 'text', text: 'One.' }] },
+      { kind: 'response', blocks: [{ type: 'text', text: 'First.' }] },
+      {
+        kind: 'prompt',
+        harness: true,
+        blocks: [
+          note(
+            'The user changed the page since your last response: "Edit" on paragraph p1. What you read of this paragraph before is outdated.',
+          ),
+        ],
+      },
+      { kind: 'prompt', blocks: [{ type: 'text', text: 'Two.' }] },
+      { kind: 'response', blocks: [{ type: 'text', text: 'Second.' }] },
+    ])
+    // The note is the user's message's own: the requests stay unchanged.
+    expect(changes(env.transcript())).toEqual([[], []])
+  })
+
+  it('keeps them when the message is replaced', async () => {
+    const env = setup([agent('First.'), agent('Second.')])
+    await env.prompt('One.', { pageChanges: edit('p1') })
+    await env.prompt('One, again.', { replaces: env.recorded()[0] })
+
+    expect(rows(env.stored()).map((row) => row.blocks)).toEqual([
+      [expect.objectContaining({ type: 'note' })],
+      [{ type: 'text', text: 'One, again.' }],
+      [{ type: 'text', text: 'First.' }],
+    ])
+  })
+
+  it('records after the results what came with them', async () => {
+    const env = setup(
+      [
+        agent(call('t1', 'read_page'), call('t2', 'write_page', { text: 'A' })),
+        agent('Done.'),
+      ],
+      {},
+      {
+        // The editor reports with each result what the user did meanwhile.
+        onMessage(message) {
+          if (message.type !== 'tool_call') return
+          queueMicrotask(() =>
+            env.session.resolveToolResult(message.callId, {
+              result: { success: true },
+              pageChanges: edit(message.tool === 'read_page' ? 'p1' : 'p2'),
+            }),
+          )
+          return true
+        },
+      },
+    )
+    await env.prompt('Change the page.')
+
+    expect(rows(env.stored()).slice(2)).toEqual([
+      {
+        kind: 'results',
+        blocks: [
+          expect.objectContaining({ type: 'tool_result', tool_use_id: 't1' }),
+          expect.objectContaining({ type: 'tool_result', tool_use_id: 't2' }),
+        ],
+      },
+      {
+        kind: 'prompt',
+        harness: true,
+        blocks: [
+          note(
+            [
+              'While you were working, the user changed the page:',
+              '- "Edit" on paragraph p1',
+              '- "Edit" on paragraph p2',
+              'What you read of these paragraphs before is outdated.',
+            ].join('\n'),
+          ),
+        ],
+      },
+      { kind: 'response', blocks: [{ type: 'text', text: 'Done.' }] },
+    ])
+  })
+
+  it('records them when the response is stopped', async () => {
+    const env = setup(
+      [agent(call('t1', 'write_page', { text: 'A' })), agent('Never.')],
+      {},
+      {
+        onMessage(message) {
+          if (message.type !== 'tool_call') return
+          env.session.cancel(env.peer)
+          queueMicrotask(() =>
+            env.session.resolveToolResult(message.callId, {
+              result: { success: true },
+              pageChanges: edit('p1'),
+            }),
+          )
+          return true
+        },
+      },
+    )
+    await env.prompt('Change the page.')
+
+    expect(
+      rows(env.stored())
+        .slice(2)
+        .map((row) => row.blocks[0]),
+    ).toEqual([
+      expect.objectContaining({ type: 'tool_result' }),
+      expect.objectContaining({
+        type: 'note',
+        text: expect.stringContaining('While you were working'),
+      }),
+      STOPPED,
+    ])
+  })
+
+  it('records them with a tool that a prompt runs', async () => {
+    const env = setup(
+      [agent('Found it.')],
+      {},
+      {
+        onMessage(message) {
+          if (message.type !== 'tool_call') return
+          queueMicrotask(() =>
+            env.session.resolveToolResult(message.callId, {
+              result: { matches: [] },
+              pageChanges: edit('p1'),
+            }),
+          )
+          return true
+        },
+      },
+    )
+    await env.prompt('Search.', {
+      autoExecuteTools: [{ toolName: 'search_text', params: { query: 'a' } }],
+    })
+
+    expect(rows(env.stored()).map((row) => row.blocks[0]?.type)).toEqual([
+      'text',
+      'tool_use',
+      'tool_result',
+      'note',
+      'text',
+    ])
+  })
+
+  it('drops a report that came with no call', async () => {
+    const env = setup([agent('First.'), agent('Second.')])
+    await env.prompt('One.')
+    env.session.resolveToolResult('nothing', {
+      result: {},
+      pageChanges: edit('p1'),
+    })
+    await env.prompt('Two.')
+    expect(
+      rows(env.stored()).some((row) =>
+        row.blocks.some((block) => block.type === 'note'),
+      ),
+    ).toBe(false)
   })
 })

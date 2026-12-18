@@ -3,6 +3,7 @@ import {
   type ConversationItem,
 } from '#blokkli/agent/app/types'
 import { generateId } from '#blokkli/agent/app/helpers/id'
+import type { HistoryCursor } from '#blokkli/agent/app/helpers/pageChanges'
 import type {
   ConversationStateSnapshot,
   UsageTurn,
@@ -23,9 +24,22 @@ export type ParsedConversation = {
   author: BlokkliUser | null
   conversation: ConversationItem[]
   usageTurns: UsageTurn[]
+  /**
+   * The place in the editor's history up to which the server has the page's
+   * changes. Null if the conversation was stored without one.
+   */
+  pageCursor: HistoryCursor | null
   serverState: ConversationStateSnapshot
   feedbackItemIds: string[]
   feedback: AgentConversationFeedbackItem[]
+}
+
+function readCursor(value: unknown): HistoryCursor | null {
+  if (!value || typeof value !== 'object') return null
+  const { index, signature } = value as Record<string, unknown>
+  return typeof index === 'number' && typeof signature === 'string'
+    ? { index, signature }
+    : null
 }
 
 /**
@@ -44,6 +58,7 @@ export function parseConversationData(
     const parsed: {
       conversation?: unknown[]
       usageTurns?: UsageTurn[]
+      pageCursor?: unknown
     } = JSON.parse(data.clientState)
 
     if (!parsed.conversation?.length) return null
@@ -72,6 +87,7 @@ export function parseConversationData(
       author: data.author,
       conversation: clientConversation,
       usageTurns: parsed.usageTurns ?? [],
+      pageCursor: readCursor(parsed.pageCursor),
       feedbackItemIds: data.feedbackItemIds ?? [],
       feedback: data.feedback ?? [],
       serverState: { state: data.serverState, hash: data.hash },

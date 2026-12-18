@@ -28,6 +28,7 @@ import { mcpTools } from '#blokkli-build/agent-client'
 import type { AgentToolName, AgentToolMap } from '#blokkli-build/agent-client'
 import { itemEntityType } from '#blokkli-build/config'
 import { generateId } from '#blokkli/agent/app/helpers/id'
+import type { PageChangesTracker } from '#blokkli/agent/app/helpers/pageChanges'
 import type { SocketProvider } from './socketProvider'
 import type { ConversationProvider } from './conversationProvider'
 
@@ -99,11 +100,13 @@ export default function toolsProvider({
   adapter,
   socket,
   conversation,
+  pageChanges,
 }: {
   app: BlokkliApp
   adapter: FullBlokkliAdapter<any>
   socket: SocketProvider
   conversation: ConversationProvider
+  pageChanges: PageChangesTracker
 }): ToolsProvider {
   const { $t, state } = app
 
@@ -347,6 +350,13 @@ export default function toolsProvider({
       conversation.setActive(null)
     }
 
+    // What the user changed on the page up to this call goes with its
+    // result. What the call itself changes isn't the user's: the report
+    // continues after it. A query changes nothing, so what changes while it
+    // runs (a question waits for its answer) is the user's.
+    const changes = pageChanges.take()
+    const isQuery = toolDef.category === 'query'
+
     try {
       const outcome = await executeLocally(tool, params, (label) => {
         currentLabel = label
@@ -355,6 +365,7 @@ export default function toolsProvider({
           conversation.setActive({ ...active, label })
         }
       })
+      if (!isQuery) pageChanges.skip()
 
       if (!outcome.ok) {
         finishItem('error')
@@ -363,6 +374,7 @@ export default function toolsProvider({
           callId,
           result: null,
           error: outcome.error,
+          pageChanges: changes,
         })
         return
       }
@@ -386,14 +398,17 @@ export default function toolsProvider({
         callId,
         result: outcome.result,
         skipLlmResponse: outcome.meta.skipLlmResponse,
+        pageChanges: changes,
       })
     } catch (error) {
+      if (!isQuery) pageChanges.skip()
       finishItem('error')
       socket.send({
         type: 'tool_result',
         callId,
         result: null,
         error: (error as Error).message,
+        pageChanges: changes,
       })
     }
   }
