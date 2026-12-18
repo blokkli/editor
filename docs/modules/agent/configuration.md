@@ -35,24 +35,25 @@ agentModule({
 ```ts
 models: [
   {
-    name: 'claude-haiku-4-5',
-    label: 'Claude Haiku 4.5',
-    isDefault: true,
+    name: 'claude-haiku-5-5',
+    label: 'Claude Haiku 5.5',
+    routing: true,
     pricing: {
-      input: 1,
-      cacheWrite: 1.25,
-      cacheRead: 0.1,
-      output: 5,
+      input: 0.1,
+      cacheWrite: 0.125,
+      cacheRead: 0.01,
+      output: 0.5,
     },
   },
   {
-    name: 'claude-sonnet-4-5',
-    label: 'Claude Sonnet 4.5',
+    name: 'claude-sonnet-5-5',
+    label: 'Claude Sonnet 5.5',
+    isDefault: true,
     pricing: {
-      input: 3,
-      cacheWrite: 3.75,
-      cacheRead: 0.3,
-      output: 15,
+      input: 2,
+      cacheWrite: 2.5,
+      cacheRead: 0.1,
+      output: 10,
     },
   },
 ]
@@ -62,7 +63,7 @@ Each model has:
 
 | Property    | Type       | Description                                                               |
 | ----------- | ---------- | ------------------------------------------------------------------------- |
-| `name`      | `string`   | Model identifier passed to the provider API (e.g. `'claude-haiku-4-5'`)   |
+| `name`      | `string`   | Model identifier passed to the provider API (e.g. `'claude-haiku-5-5'`)   |
 | `label`     | `string`   | Human-readable name shown in the UI                                       |
 | `isDefault` | `boolean?` | Whether this is the default model. First model is used if none is marked. |
 | `routing`   | `boolean?` | The model for routing (see below). Defaults to the default model.         |
@@ -71,7 +72,13 @@ Each model has:
 **Routing:** before the first message of a conversation, the routing model reads
 the prompt and picks the skills and lazy tools to load, so the main model starts
 with them. A small, fast model is enough, e.g. Claude Haiku next to a larger
-default model.
+default model. The request forces a tool call, which Claude Sonnet 5.5 and
+Claude Opus 5.5 refuse: with one of them as the routing model, nothing is loaded
+ahead.
+
+**Rewrites and translations** are requests of their own (the `stream` route).
+They run on the first model in the list, whichever is the default: list the
+small model first.
 
 The `pricing` object:
 
@@ -81,6 +88,11 @@ The `pricing` object:
 | `cacheWrite` | Cost per 1M tokens written to cache |
 | `cacheRead`  | Cost per 1M tokens read from cache  |
 | `output`     | Cost per 1M output tokens           |
+
+Take the prices from the provider's pricing page, and update them when they
+change: they only feed the cost the UI shows. Claude Haiku 5.5 costs more for
+prompts over 100,000 tokens; the prices above are those below that, which
+neither routing nor a rewrite comes near.
 
 ### `allowedFetchOrigins`
 

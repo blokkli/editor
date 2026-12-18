@@ -8,7 +8,7 @@ import { z } from 'zod'
  * Defines an AI model with optional pricing for cost calculation.
  */
 export type AgentModelDefinition = {
-  /** Model identifier passed to the AI provider (e.g. 'claude-haiku-4-5'). */
+  /** Model identifier passed to the AI provider (e.g. 'claude-haiku-5-5'). */
   name: string
   /** Human-readable label shown in the UI. */
   label: string

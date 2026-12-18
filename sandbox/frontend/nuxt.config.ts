@@ -345,16 +345,25 @@ export default defineNuxtConfig({
         // Prices in USD per million tokens, from Anthropic's pricing page.
         models: [
           {
-            name: 'claude-haiku-4-5',
-            label: 'Claude Haiku 4.5',
+            // The small model: routing, and as the first one also rewrites
+            // and translations. Its prices are those of prompts up to 100,000
+            // tokens (longer ones cost five times as much): neither use comes
+            // near that.
+            name: 'claude-haiku-5-5',
+            label: 'Claude Haiku 5.5',
             routing: true,
-            pricing: { input: 1, cacheWrite: 1.25, cacheRead: 0.1, output: 5 },
+            pricing: {
+              input: 0.1,
+              cacheWrite: 0.125,
+              cacheRead: 0.01,
+              output: 0.5,
+            },
           },
           {
             name: 'claude-sonnet-5-5',
             label: 'Claude Sonnet 5.5',
             isDefault: true,
-            pricing: { input: 2, cacheWrite: 2.5, cacheRead: 0.2, output: 10 },
+            pricing: { input: 2, cacheWrite: 2.5, cacheRead: 0.1, output: 10 },
           },
         ],
       }),

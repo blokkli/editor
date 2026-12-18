@@ -13,7 +13,7 @@ import {
 } from './classes/FieldStreamParser'
 import { resolveTemplate, type TemplateCall } from './templates'
 import { validateAuthToken } from '#blokkli/server/helpers/authToken'
-import { getDefaultModel, createUsageTurn } from './helpers/models'
+import { getStreamModel, createUsageTurn } from './helpers/models'
 import type { MockStreamEntry, UsageTurn } from '../shared/types'
 
 const config = useRuntimeConfig()
@@ -37,7 +37,6 @@ export default defineEventHandler(async (event) => {
     authToken,
     template,
     templateParams,
-    model,
     fields,
     pageContext,
     mockStream,
@@ -45,7 +44,6 @@ export default defineEventHandler(async (event) => {
     authToken?: string
     template?: string
     templateParams?: Record<string, unknown>
-    model?: string
     fields?: Array<{
       uuid: string
       fieldName: string
@@ -90,9 +88,10 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  // Resolve the model to use.
-  const resolvedModel = model || models[0]?.name
-  if (!resolvedModel) {
+  // The stream's model, which also prices its usage. The client can't name
+  // one: the request runs on the server's key.
+  const streamModel = getStreamModel(models)
+  if (!streamModel) {
     throw createError({
       statusCode: 500,
       message: 'No model configured',
@@ -146,7 +145,7 @@ export default defineEventHandler(async (event) => {
 
   try {
     const stream = (mockProvider ?? provider).createStream(
-      { apiKey, model: resolvedModel },
+      { apiKey, model: streamModel.name },
       {
         systemPrompt: [{ text: systemPrompt }],
         messages: [{ role: 'user', content: userMessage }],
@@ -212,7 +211,7 @@ export default defineEventHandler(async (event) => {
       }
 
       if (streamEvent.type === 'message_end') {
-        usage = createUsageTurn(streamEvent, getDefaultModel(models)) ?? usage
+        usage = createUsageTurn(streamEvent, streamModel) ?? usage
       }
 
       if (streamEvent.type === 'error') {

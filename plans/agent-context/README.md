@@ -25,10 +25,10 @@ Status: `open` · `proposed` (waiting) · `decided` (with the decision) ·
 
 | #   | What                                                                                                                                                                                                                | Status                                                                                                                                                                                                                                                                                                                                                     |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0   | The two small fixes in the sandbox's config. No baseline: decided 2026-12-18, see "How we check".                                                                                                                   | open                                                                                                                                                                                                                                                                                                                                                       |
-| 1a  | An edit's result shows the change (idea 2, its first point).                                                                                                                                                        | decided 2026-12-18 after reading what others do (the design under idea 2). Built 2026-12-18: unit specs for the ranges, the parts and the messages, E2E for the tools and for what the model still sees of a read (each seen red first), verify green; checked with the model (13 requests). Done                                                          |
+| 0   | The two small fixes in the sandbox's config. No baseline: decided 2026-12-18, see "How we check".                                                                                                                   | Built 2026-12-18, with a third fix found on the way (a rewrite's usage was priced as the default model's): "Small fixes on the way".                                                                                                                                                                                                                       |
+| 1a  | An edit's result shows the change (idea 2, its first point).                                                                                                                                                        | decided 2026-12-18 after reading what others do (the design under idea 2). Built 2026-12-18: unit specs for the ranges, the parts and the messages, E2E for the tools and for what the model still sees of a read (each seen red first), verify green; checked with the model (13 requests). Done `9aca87325`                                              |
 | 1b  | `edit_composition` takes several edits (idea 3).                                                                                                                                                                    | decided 2026-12-18: the design in idea 3 as proposed (`edits` instead of the three parameters, every edit that fails named, all or nothing). Built 2026-12-18: unit spec (10, 9 seen red against a stub), the two composition agent E2E specs (27; the two new tests and the two that moved seen red against the old tool), verify green. Done `4da2d4704` |
-| 1c  | `update_composition` checks the version it was written from (idea 2, its third point).                                                                                                                              | decided 2026-12-18 with 1a (the design under idea 2). Built 2026-12-18, before 1a: E2E for a missing, an outdated and an undone version and for an unpaired source (seen red first). Done                                                                                                                                                                  |
+| 1c  | `update_composition` checks the version it was written from (idea 2, its third point).                                                                                                                              | decided 2026-12-18 with 1a (the design under idea 2). Built 2026-12-18, before 1a: E2E for a missing, an outdated and an undone version and for an unpaired source (seen red first). Done `9aca87325`                                                                                                                                                      |
 | 1d  | No invalid inputs: strict tool use (idea 6).                                                                                                                                                                        | open                                                                                                                                                                                                                                                                                                                                                       |
 | 2   | The history switch (idea 1), with the notes about the user's changes and without `volatile` (the rest of idea 2). Fixes F36 of the compositions trial, for every tool. Its first step: the replay ("How we check"). | open                                                                                                                                                                                                                                                                                                                                                       |
 | 3   | The ceiling (idea 4). Before phase 2 reaches a project whose model has a smaller context.                                                                                                                           | open                                                                                                                                                                                                                                                                                                                                                       |
@@ -591,13 +591,44 @@ keeps them with the conversation). `tmp/transcript-compositions.json`
 
 ## Small fixes on the way
 
-In `sandbox/frontend/nuxt.config.ts`:
+Done 2026-12-18, in `sandbox/frontend/nuxt.config.ts`, the consumer skill
+(`skills/blokkli-setup-agent`) and the docs' examples. The prices are those of
+Anthropic's pricing page on that day.
 
-- **The routing model** is `claude-haiku-4-5` ($1/$5 per million tokens, 200K).
-  Haiku 5.5 costs $0.10/$0.50, with 1M. It only preprocesses prompts
-  (`server/helpers/routing.ts`), not the conversation.
-- **Sonnet 5.5's cache reads** cost $0.10 per million tokens; the config says
-  0.2, so the usage display shows them at double.
+- **The small model** is `claude-haiku-5-5` instead of `claude-haiku-4-5` ($1/$5
+  per million tokens, 200K). It costs $0.10/$0.50 for a prompt up to 100,000
+  tokens and five times that above, with 1M, and counts the same text as about
+  30% more tokens. It isn't only the routing model
+  (`server/helpers/routing.ts`): field edit streams (rewrites and translations,
+  `server/stream.ts`) run on the first model of the list, which it is.
+- **Sonnet 5.5's cache reads** cost $0.10 per million tokens; the config said
+  0.2, so the usage display showed them at double.
+- **A stream's usage was priced as the default model's:** Sonnet's prices for
+  Haiku's tokens. The stream's model now prices it (`getStreamModel`,
+  `server/helpers/models.ts`), and a request can no longer name its model (no
+  client did).
+
+**Checked with the model** (one request each, through the routes of the running
+frontend, 0.15 cents together; `tmp/agent-probe/small-model.mjs`):
+
+| Request                                  | Result                                                                             | Time                         | Tokens                              |
+| ---------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------- | ----------------------------------- |
+| Routing ("add a chart, then translate")  | the forced tool call is accepted; 4 skills and 9 tools that fit                    | 1.1 s                        | 6,404 written to the cache, 185 out |
+| A rewrite of a title and a text (markup) | both fields in the stream's format, the text a quarter shorter, with its link kept | first text 3.2 s, done 3.6 s | 1,864 written to the cache, 788 out |
+
+By its length, the rewrite's text is about a sixth of its 788 output tokens. The
+rest is most likely thinking, which Haiku 5.5 does by default (the provider
+drops those blocks, so it wasn't seen): the wait before the first text.
+
+Left as they are:
+
+- **Routing without a routing model** falls to the default model. Sonnet 5.5 and
+  Opus 5.5 refuse a forced tool call, so routing then loads nothing, with only a
+  warning in the server's log. The docs and the consumer skill say so.
+- **Routing writes a cache that only the same prompt would read:** the
+  breakpoint is on its one message, which ends with the user's prompt. That is
+  25% on about 6,400 tokens, $0.16 per 1,000 conversations at Haiku 5.5's
+  prices.
 
 Check the beta names and the models' support in the API's docs before using
 them: they change.

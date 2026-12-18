@@ -15,6 +15,17 @@ export function getDefaultModel(
 }
 
 /**
+ * The model of a field edit stream (rewrites and translations): the first
+ * configured model, whichever is the default. Next to a larger default model,
+ * a project lists a small one first.
+ */
+export function getStreamModel(
+  models: AgentModelDefinition[],
+): AgentModelDefinition | undefined {
+  return models[0]
+}
+
+/**
  * Build a `UsageTurn` from a provider `message_end` event and the model that
  * produced it (for pricing). Returns undefined when token counts are absent,
  * so callers can skip emitting a usage message.

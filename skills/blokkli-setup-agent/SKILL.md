@@ -90,16 +90,21 @@ export default defineNuxtConfig({
         provider: 'anthropic',
         models: [
           {
-            name: 'claude-haiku-4-5',
-            label: 'Claude Haiku 4.5',
+            name: 'claude-haiku-5-5',
+            label: 'Claude Haiku 5.5',
             routing: true,
-            pricing: { input: 1, cacheWrite: 1.25, cacheRead: 0.1, output: 5 },
+            pricing: {
+              input: 0.1,
+              cacheWrite: 0.125,
+              cacheRead: 0.01,
+              output: 0.5,
+            },
           },
           {
             name: 'claude-sonnet-5-5',
             label: 'Claude Sonnet 5.5',
             isDefault: true,
-            pricing: { input: 2, cacheWrite: 2.5, cacheRead: 0.2, output: 10 },
+            pricing: { input: 2, cacheWrite: 2.5, cacheRead: 0.1, output: 10 },
           },
         ],
       }),
@@ -117,9 +122,15 @@ export default defineNuxtConfig({
 - **Models:**
   - The default model (`isDefault`) runs the conversation.
   - The routing model (`routing: true`) picks the skills and tools before the
-    first message, so a small one is enough.
+    first message, so a small one is enough. Its request forces a tool call,
+    which Claude Sonnet 5.5 and Claude Opus 5.5 refuse: keep a model that takes
+    one, or nothing is loaded ahead.
+  - The first model in the list runs rewrites and translations, whichever is the
+    default: list the small one first.
   - The prices (USD per million tokens, from the provider's pricing page) show
-    the cost of each turn.
+    the cost of each turn. Claude Haiku 5.5's are those of prompts up to 100,000
+    tokens; longer ones cost more, and neither routing nor a rewrite comes near
+    that.
 - **The environment:**
 
   ```bash

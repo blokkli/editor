@@ -44,14 +44,25 @@ export default defineNuxtConfig({
         provider: 'anthropic',
         models: [
           {
-            name: 'claude-haiku-4-5',
-            label: 'Claude Haiku 4.5',
+            name: 'claude-haiku-5-5',
+            label: 'Claude Haiku 5.5',
+            routing: true,
+            pricing: {
+              input: 0.1,
+              cacheWrite: 0.125,
+              cacheRead: 0.01,
+              output: 0.5,
+            },
+          },
+          {
+            name: 'claude-sonnet-5-5',
+            label: 'Claude Sonnet 5.5',
             isDefault: true,
             pricing: {
-              input: 1,
-              cacheWrite: 1.25,
+              input: 2,
+              cacheWrite: 2.5,
               cacheRead: 0.1,
-              output: 5,
+              output: 10,
             },
           },
         ],
@@ -64,6 +75,10 @@ export default defineNuxtConfig({
   },
 })
 ```
+
+The default model runs the conversation. The small one picks the skills and
+tools before the first message and, as the first in the list, runs rewrites and
+translations (see [Configuration](/modules/agent/configuration#models)).
 
 ## Step 3: Set Environment Variables
 
