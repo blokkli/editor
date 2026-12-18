@@ -3,9 +3,10 @@ import { createMockProvider } from './mock'
 import type { GenericMessage, MockScript } from '../../shared/types'
 import type { StreamEvent, StreamOptions } from './types'
 
-const EMPTY_OPTIONS: Omit<StreamOptions, 'messages'> = {
+const EMPTY_OPTIONS: StreamOptions = {
   systemPrompt: [],
   tools: [],
+  messages: [],
 }
 
 async function collect(
@@ -18,24 +19,20 @@ async function collect(
 
 const dummyConfig = { apiKey: '', model: '' }
 
-function runWithHistory(
+/** What the script's provider streams for a request at `turn`. */
+function run(
   script: MockScript,
-  messages: GenericMessage[],
-  signal?: AbortSignal,
-) {
+  options: Partial<StreamOptions> = {},
+): Promise<StreamEvent[]> {
   const provider = createMockProvider(script)
   return collect(
-    provider.createStream(dummyConfig, {
-      ...EMPTY_OPTIONS,
-      messages,
-      signal,
-    }),
+    provider.createStream(dummyConfig, { ...EMPTY_OPTIONS, ...options }),
   )
 }
 
 describe('createMockProvider', () => {
   it('yields end_turn for an empty script', async () => {
-    expect(await runWithHistory([], [])).toEqual([
+    expect(await run([])).toEqual([
       { type: 'message_end', stop_reason: 'end_turn' },
     ])
   })
@@ -45,19 +42,24 @@ describe('createMockProvider', () => {
       { type: 'user', content: 'hi' },
       { type: 'agent', content: [{ type: 'text', text: 'Hello!' }] },
     ]
-    // First call: no assistant in history yet.
-    expect(await runWithHistory(script, [])).toEqual([
+    expect(await run(script, { turn: 0 })).toEqual([
       { type: 'text_start' },
       { type: 'text_delta', text: 'Hello!' },
       { type: 'text_end' },
       { type: 'message_end', stop_reason: 'end_turn' },
     ])
-    // Second call: one assistant in history, script has only one agent turn.
-    const exhausted = await runWithHistory(script, [
-      { role: 'user', content: 'hi' },
-      { role: 'assistant', content: [{ type: 'text', text: 'Hello!' }] },
+    // The script has only one agent turn.
+    expect(await run(script, { turn: 1 })).toEqual([
+      { type: 'message_end', stop_reason: 'end_turn' },
     ])
-    expect(exhausted).toEqual([
+  })
+
+  it('plays the first entry for a request without a turn', async () => {
+    const script: MockScript = [{ type: 'agent', content: 'Hello!' }]
+    expect(await run(script)).toEqual([
+      { type: 'text_start' },
+      { type: 'text_delta', text: 'Hello!' },
+      { type: 'text_end' },
       { type: 'message_end', stop_reason: 'end_turn' },
     ])
   })
@@ -77,7 +79,7 @@ describe('createMockProvider', () => {
         ],
       },
     ]
-    expect(await runWithHistory(script, [])).toEqual([
+    expect(await run(script)).toEqual([
       { type: 'tool_use_start', id: 't1', name: 'get_page_text' },
       { type: 'tool_use_delta', partial_json: '{"foo":"bar"}' },
       { type: 'tool_use_end' },
@@ -85,29 +87,27 @@ describe('createMockProvider', () => {
     ])
   })
 
-  it('advances to the next turn after a synthetic tool relay', async () => {
+  it('plays by the turn, whatever the messages hold', async () => {
     const script: MockScript = [
-      { type: 'user', content: 'do it' },
-      {
-        type: 'agent',
-        content: [{ type: 'tool_use', id: 't1', name: 'run', input: {} }],
-      },
-      { type: 'agent', content: [{ type: 'text', text: 'Done.' }] },
+      { type: 'agent', content: [{ type: 'text', text: 'First.' }] },
+      { type: 'agent', content: [{ type: 'text', text: 'Second.' }] },
     ]
-    const afterRelay: GenericMessage[] = [
+    // An exchange that the model didn't write, as one loaded for it: the
+    // conversation has had no response yet.
+    const messages: GenericMessage[] = [
       { role: 'user', content: 'do it' },
       {
         role: 'assistant',
-        content: [{ type: 'tool_use', id: 't1', name: 'run', input: {} }],
+        content: [{ type: 'tool_use', id: 'h1', name: 'load', input: {} }],
       },
       {
         role: 'user',
-        content: [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }],
+        content: [{ type: 'tool_result', tool_use_id: 'h1', content: 'ok' }],
       },
     ]
-    expect(await runWithHistory(script, afterRelay)).toEqual([
+    expect(await run(script, { messages, turn: 0 })).toEqual([
       { type: 'text_start' },
-      { type: 'text_delta', text: 'Done.' },
+      { type: 'text_delta', text: 'First.' },
       { type: 'text_end' },
       { type: 'message_end', stop_reason: 'end_turn' },
     ])
@@ -147,8 +147,8 @@ describe('createMockProvider', () => {
       },
     ]
 
-    // Turn 1: text + tool_use.
-    expect(await runWithHistory(script, [])).toEqual([
+    // The first response: text + tool_use.
+    expect(await run(script, { turn: 0 })).toEqual([
       { type: 'text_start' },
       {
         type: 'text_delta',
@@ -164,36 +164,8 @@ describe('createMockProvider', () => {
       { type: 'message_end', stop_reason: 'tool_use' },
     ])
 
-    // Turn 2: after one assistant turn already in history.
-    const afterTool: GenericMessage[] = [
-      { role: 'user', content: 'where is Drupal mentioned?' },
-      {
-        role: 'assistant',
-        content: [
-          {
-            type: 'text',
-            text: 'I\'ll search for mentions of "Drupal" on the page.',
-          },
-          {
-            type: 'tool_use',
-            id: 'toolu_1',
-            name: 'search_text',
-            input: { query: 'Drupal', limit: 20 },
-          },
-        ],
-      },
-      {
-        role: 'user',
-        content: [
-          {
-            type: 'tool_result',
-            tool_use_id: 'toolu_1',
-            content: '{"matches":[]}',
-          },
-        ],
-      },
-    ]
-    expect(await runWithHistory(script, afterTool)).toEqual([
+    // The second: the user entries between them aren't played.
+    expect(await run(script, { turn: 1 })).toEqual([
       { type: 'text_start' },
       { type: 'text_delta', text: 'No mentions found.' },
       { type: 'text_end' },
@@ -201,19 +173,20 @@ describe('createMockProvider', () => {
     ])
   })
 
-  it('reports the given usage when the message ends', async () => {
+  it("reports an entry's usage when its message ends", async () => {
     const usage = { inputTokens: 1200, outputTokens: 340 }
-    const provider = createMockProvider(
-      [{ type: 'agent', content: '[[[FIELD:0]]]\n[[[FULL]]]\nNew text.' }],
-      usage,
-    )
-    const events = await collect(
-      provider.createStream(dummyConfig, { ...EMPTY_OPTIONS, messages: [] }),
-    )
-    expect(events.at(-1)).toEqual({
+    const script: MockScript = [
+      { type: 'agent', content: 'One.', usage },
+      { type: 'agent', content: 'Two.' },
+    ]
+    expect((await run(script, { turn: 0 })).at(-1)).toEqual({
       type: 'message_end',
       stop_reason: 'end_turn',
       ...usage,
+    })
+    expect((await run(script, { turn: 1 })).at(-1)).toEqual({
+      type: 'message_end',
+      stop_reason: 'end_turn',
     })
   })
 
@@ -224,6 +197,6 @@ describe('createMockProvider', () => {
     ]
     const ctrl = new AbortController()
     ctrl.abort()
-    expect(await runWithHistory(script, [], ctrl.signal)).toEqual([])
+    expect(await run(script, { signal: ctrl.signal })).toEqual([])
   })
 })

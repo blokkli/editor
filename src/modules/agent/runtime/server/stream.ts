@@ -75,10 +75,13 @@ export default defineEventHandler(async (event) => {
   // populated `.env`.
   const mockProvider =
     enableMock && createMockProvider && typeof mockStream?.content === 'string'
-      ? createMockProvider(
-          [{ type: 'agent', content: mockStream.content }],
-          mockStream.usage,
-        )
+      ? createMockProvider([
+          {
+            type: 'agent',
+            content: mockStream.content,
+            usage: mockStream.usage,
+          },
+        ])
       : null
 
   if (!mockProvider && !apiKey) {

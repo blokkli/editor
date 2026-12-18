@@ -73,6 +73,11 @@ export type StreamOptions = {
   signal?: AbortSignal
   /** Force tool use. 'any' = model must call a tool. */
   toolChoice?: 'auto' | 'any'
+  /**
+   * How many responses the model has given in this conversation before this
+   * request. Only the mock provider reads it: it plays its script by it.
+   */
+  turn?: number
 }
 
 // ============================================================================

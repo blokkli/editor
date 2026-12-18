@@ -142,6 +142,11 @@ export class ConversationHistory {
     return this.userTurnStartIndices().length
   }
 
+  /** How many responses the conversation has: the mock provider's turn. */
+  countAssistantMessages(): number {
+    return this.messages.filter((m) => m instanceof AssistantMessage).length
+  }
+
   /** Canonical messages as wire form — the "full" (uncompressed) view. */
   toWireAll(): GenericMessage[] {
     return this.messages.map((m) => m.toWire())

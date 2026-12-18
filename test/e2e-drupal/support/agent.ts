@@ -96,6 +96,25 @@ export async function getAgentTranscript(page: Page): Promise<Transcript> {
 }
 
 /**
+ * The conversation's token counts, in the agent's menu "Show more" (which it
+ * leaves open).
+ */
+export async function expectAgentTokenUsage(
+  page: Page,
+  expected: { inputTokens: number; outputTokens: number },
+): Promise<void> {
+  await page.locator('[data-test="agent-more"]').click()
+  const usage = page.locator('[data-test="agent-token-usage"]')
+  await usage.waitFor({ state: 'visible' })
+  await expect
+    .poll(async () => ({
+      inputTokens: Number(await usage.getAttribute('data-test-input-tokens')),
+      outputTokens: Number(await usage.getAttribute('data-test-output-tokens')),
+    }))
+    .toEqual(expected)
+}
+
+/**
  * Poll the most recent assistant bubble until its text contains `contains`,
  * then assert. Use this in mock-script tests to wait for the next scripted
  * turn to land in the DOM.

@@ -72,6 +72,25 @@
       </div>
     </PanelSection>
 
+    <PanelSection title="Requests">
+      <template #post-title>
+        <Pill :text="transcript.requests.length" />
+      </template>
+      <div v-if="transcript.refusedForShape" class="p-panel-gap">
+        Tool calls refused for the shape of their input:
+        {{ transcript.refusedForShape }}
+      </div>
+      <TranscriptRequest
+        v-for="(request, i) in transcript.requests"
+        :key="i"
+        v-bind="request"
+        :index="i"
+      />
+      <div v-if="!transcript.requests.length" class="p-panel-gap">
+        No requests since this conversation was opened.
+      </div>
+    </PanelSection>
+
     <PanelSection v-if="transcript.lastRequest" title="Last Request" padded>
       <pre class="bk-agent-transcript-block">{{
         JSON.stringify(transcript.lastRequest, null, 2)
@@ -94,6 +113,7 @@ import PanelSection from '#blokkli/editor/components/Panel/Section/index.vue'
 import PanelDetails from '#blokkli/editor/components/Panel/Details/index.vue'
 import PanelAction from '#blokkli/editor/components/Panel/Action/index.vue'
 import MessageContent from './MessageContent.vue'
+import TranscriptRequest from './Request/index.vue'
 import { Pill } from '#blokkli/editor/components'
 
 const props = defineProps<{ transcript: Transcript }>()

@@ -3,6 +3,7 @@ import type { Page } from 'playwright-core'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { MockScript } from '#blokkli/agent/shared/types'
 import {
+  expectAgentTokenUsage,
   openAgentPanel,
   submitAgentPrompt,
   waitForAgentReply,
@@ -62,22 +63,6 @@ async function startRewrite(page: Page): Promise<void> {
     .waitFor({ state: 'visible' })
 }
 
-/** The conversation's token counts, in the agent's menu "Show more". */
-async function expectTokenUsage(
-  page: Page,
-  expected: typeof USAGE,
-): Promise<void> {
-  await page.locator('[data-test="agent-more"]').click()
-  const usage = page.locator('[data-test="agent-token-usage"]')
-  await usage.waitFor({ state: 'visible' })
-  await expect
-    .poll(async () => ({
-      inputTokens: Number(await usage.getAttribute('data-test-input-tokens')),
-      outputTokens: Number(await usage.getAttribute('data-test-output-tokens')),
-    }))
-    .toEqual(expected)
-}
-
 /**
  * The tokens of a field edit stream (`delegate_text_rewrite`) count in the
  * conversation's usage however the tool ends: the stream spent them.
@@ -110,7 +95,7 @@ describe('agent: the usage of a field edit stream', async () => {
     await stored
     await waitForAgentReply(page, 'Rewritten.')
 
-    await expectTokenUsage(page, USAGE)
+    await expectAgentTokenUsage(page, USAGE)
   })
 
   it('counts the tokens of a rewrite that Drupal rejects', async () => {
@@ -128,7 +113,7 @@ describe('agent: the usage of a field edit stream', async () => {
     await waitForAgentReply(page, 'Not written.')
     await expect.poll(() => block.textContent()).toBe(before)
 
-    await expectTokenUsage(page, USAGE)
+    await expectAgentTokenUsage(page, USAGE)
   })
 
   it('counts the tokens of a rewrite that is stopped during its approval', async () => {
@@ -142,6 +127,6 @@ describe('agent: the usage of a field edit stream', async () => {
       .locator('[data-test="diff-approval-apply"]')
       .waitFor({ state: 'detached' })
 
-    await expectTokenUsage(page, USAGE)
+    await expectAgentTokenUsage(page, USAGE)
   })
 })

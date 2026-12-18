@@ -341,12 +341,64 @@ export type TranscriptToolDefinition = {
 }
 
 /**
+ * Why a request has nothing before it to begin with: the conversation is new
+ * or was restored. `truncated`: it was cut back to an earlier message (a
+ * retry, an edited prompt), so only what was kept is compared.
+ */
+export type RequestBaseline = 'new' | 'restored' | 'truncated'
+
+/**
+ * One thing a request changed of what the request before it had sent.
+ */
+export type RequestChange = {
+  part: 'model' | 'system' | 'tools' | 'messages'
+  /** For a person to read: which block, message or tools. */
+  detail: string
+}
+
+/**
+ * What the prefix guard found for one request. A request has to begin with
+ * the one before it: the same model, system prompt and tools, and the same
+ * messages with new ones after them. The provider's cache reads only an
+ * unchanged beginning, and a thinking block is only valid after one.
+ */
+export type RequestVerdict = {
+  /** Nothing of what was compared has changed. */
+  unchanged: boolean
+  /** Set when not everything was compared, with the reason. */
+  baseline?: RequestBaseline
+  changes: RequestChange[]
+}
+
+/**
+ * One request to the model, in the transcript's request log.
+ */
+export type TranscriptRequest = {
+  /** When it was sent, in milliseconds since the epoch. */
+  at: number
+  /** How many messages it sent. */
+  messages: number
+  verdict: RequestVerdict
+  /** Missing while the response is being written, and when it failed. */
+  stopReason?: 'end_turn' | 'tool_use' | 'max_tokens' | 'stop'
+  /** Missing when the provider reported none. */
+  usage?: Omit<UsageTurn, 'pricing'>
+}
+
+/**
  * Structured transcript of the current conversation state.
  */
 export type Transcript = {
   system: TranscriptSystemPrompt[]
   messages: TranscriptMessage[]
   tools: TranscriptToolDefinition[]
+  /** Every request to the model since this connection's conversation began. */
+  requests: TranscriptRequest[]
+  /**
+   * How many tool calls were refused for the shape of their input
+   * (`Invalid input:`) since then.
+   */
+  refusedForShape: number
   /** Raw request payload from the last provider call (dev only). */
   lastRequest?: unknown
 }
@@ -569,6 +621,19 @@ const mockRoutingEntrySchema = z.object({
 export type MockRoutingEntry = z.infer<typeof mockRoutingEntrySchema>
 
 /**
+ * The tokens a scripted response reports when it ends. Without it, it reports
+ * none.
+ */
+const mockUsageSchema = z.object({
+  inputTokens: z.number(),
+  outputTokens: z.number(),
+  cacheCreationInputTokens: z.number().optional(),
+  cacheReadInputTokens: z.number().optional(),
+})
+
+export type MockUsage = z.infer<typeof mockUsageSchema>
+
+/**
  * Optional `stream` entry — additive to the transcript shape, like `routing`.
  * When the client streams field edits (`delegate_text_rewrite`) and
  * `enableMock` is on, the server replays `content` instead of calling the
@@ -580,9 +645,7 @@ export type MockRoutingEntry = z.infer<typeof mockRoutingEntrySchema>
 const mockStreamEntrySchema = z.object({
   type: z.literal('stream'),
   content: z.string(),
-  usage: z
-    .object({ inputTokens: z.number(), outputTokens: z.number() })
-    .optional(),
+  usage: mockUsageSchema.optional(),
 })
 
 export type MockStreamEntry = z.infer<typeof mockStreamEntrySchema>
@@ -604,16 +667,18 @@ export type MockRestoreEntry = z.infer<typeof mockRestoreEntrySchema>
  * Wire schema for a mock-provider script — the same shape as the transcript
  * export produced by the "Copy conversation JSON" action. Pasting an exported
  * transcript verbatim is a valid script; the mock replays only the `agent`
- * entries for the conversation loop. The `routing`, `stream` and `restore`
- * entries are optional (additive to the transcript shape) and drive the
- * first-message routing preprocess, the field edit streams and the restore
- * of the latest conversation.
+ * entries for the conversation loop, one per response, and an entry's
+ * optional `usage` is what that response reports. The `routing`, `stream` and
+ * `restore` entries are optional (additive to the transcript shape) and drive
+ * the first-message routing preprocess, the field edit streams and the
+ * restore of the latest conversation.
  */
 const mockScriptSchema = z.array(
   z.union([
     z.object({
       type: z.enum(['user', 'agent']),
       content: z.union([z.string(), z.array(genericContentBlockSchema)]),
+      usage: mockUsageSchema.optional(),
     }),
     mockRoutingEntrySchema,
     mockStreamEntrySchema,

@@ -91,14 +91,25 @@ transcript and paste it verbatim — no translation needed.
 type MockScript = Array<{
   type: 'user' | 'agent'
   content: string | GenericContentBlock[]
+  // The tokens an agent entry's response reports.
+  usage?: {
+    inputTokens: number
+    outputTokens: number
+    cacheCreationInputTokens?: number
+    cacheReadInputTokens?: number
+  }
 }>
 ```
 
 The mock provider **ignores user entries** at replay time. They serve only as
 readable scaffolding so a pasted transcript stays self-documenting. The mock
-plays the `agent` entries in order — one per LLM turn. Turn index is derived
-from the assistant-message count in the live history, so the implementation is
-stateless across reconnects.
+plays the `agent` entries in order — one per response. The session tells it
+which one (`StreamOptions.turn`: how many responses the conversation has had),
+so the mock keeps no state and goes on after a reconnect and a restore.
+
+A scripted response reports no tokens unless its entry has a `usage`. The
+session logs every request (`transcript.requests`: the prefix guard's verdict,
+the stop reason, the tokens); `features/agent/request-log.test.ts` checks it.
 
 ### How a script maps to behaviour
 
@@ -174,10 +185,10 @@ instead of the configured LLM. `content` is the stream's raw output, in
 Every stream of the conversation replays the same entry. Without one, a mocked
 stream returns no edits.
 
-Mocked turns report no tokens. Give the entry
-`usage: { inputTokens, outputTokens }` and each stream reports them when it
-ends, so a test can check the conversation's usage (the menu "Show more",
-`agent-token-usage`); `features/agent/stream-usage.test.ts` does.
+Give the entry `usage: { inputTokens, outputTokens }` and each stream reports
+them when it ends, so a test can check the conversation's usage (the menu "Show
+more", `agent-token-usage`, read with `expectAgentTokenUsage`);
+`features/agent/stream-usage.test.ts` does.
 
 ### Optional `restore` entry — restore the latest conversation
 
@@ -258,7 +269,8 @@ After the real tool relay lands, the mock plays the second `agent` turn.
 | `submitAgentPrompt(page, prompt)`          | Fill the input and click submit.                                                                               |
 | `answerAgentQuestion(page, value)`         | Pick a radio option in the `ask_question` tool UI by `value`, then click Confirm.                              |
 | `waitForAgentReply(page, contains, opts?)` | Poll the most recent assistant bubble until its text contains `contains`. Default 10s timeout.                 |
-| `getAgentTranscript(page)`                 | Round-trip `get_transcript` and return the response. Used to assert `transcript.tools` after a routing test.   |
+| `getAgentTranscript(page)`                 | Round-trip `get_transcript` and return the response. It opens the transcript's panel, which covers the input.  |
+| `expectAgentTokenUsage(page, expected)`    | The conversation's input and output tokens in the menu "Show more".                                            |
 
 To assert the post-mutation page state, prefer `pageStructure(page)` (from
 `support/blocks`) + `toMatchInlineSnapshot` over multiple manual `expect`s. It

@@ -7,7 +7,7 @@ import type {
 import type {
   GenericContentBlock,
   MockScript,
-  MockStreamEntry,
+  MockUsage,
 } from '../../shared/types'
 
 /**
@@ -22,6 +22,7 @@ type MockTurn = {
     name: string
     input: Record<string, unknown>
   }>
+  usage?: MockUsage
 }
 
 function toolUseFromBlock(
@@ -39,7 +40,7 @@ function normaliseScript(script: MockScript): MockTurn[] {
   for (const entry of script) {
     if (entry.type !== 'agent') continue
     if (typeof entry.content === 'string') {
-      turns.push({ text: entry.content })
+      turns.push({ text: entry.content, usage: entry.usage })
       continue
     }
     const textParts: string[] = []
@@ -54,6 +55,7 @@ function normaliseScript(script: MockScript): MockTurn[] {
     turns.push({
       text: textParts.length ? textParts.join('') : undefined,
       toolUses: toolUses.length ? toolUses : undefined,
+      usage: entry.usage,
     })
   }
   return turns
@@ -61,21 +63,17 @@ function normaliseScript(script: MockScript): MockTurn[] {
 
 /**
  * Build a mock provider that replays a scripted conversation. The mock is
- * stateless across `createStream` calls — the next turn to play is derived
- * from the assistant-message count in `options.messages`, so the standard
- * Session loop drives it naturally.
+ * stateless across `createStream` calls: the entry to play is the request's
+ * `turn`, the number of responses the conversation has had so far (the first
+ * entry without one, as for a field edit stream).
  *
  * When the script is exhausted (turn index >= number of agent turns in the
  * script), the provider yields a single `message_end { end_turn }` and exits,
  * which terminates the Session loop.
  *
- * Every `message_end` reports `usage`, if given: the tokens of a mocked field
- * edit stream (the script's `stream` entry).
+ * A `message_end` reports its entry's `usage`, if it has one.
  */
-export function createMockProvider(
-  script: MockScript,
-  usage?: MockStreamEntry['usage'],
-): AIProvider {
+export function createMockProvider(script: MockScript): AIProvider {
   const agentTurns = normaliseScript(script)
 
   return {
@@ -84,15 +82,12 @@ export function createMockProvider(
       _config: ProviderConfig,
       options: StreamOptions,
     ): AsyncIterable<StreamEvent> {
-      const turnIndex = options.messages.filter(
-        (m) => m.role === 'assistant',
-      ).length
-      const turn = agentTurns[turnIndex]
+      const turn = agentTurns[options.turn ?? 0]
 
       if (options.signal?.aborted) return
 
       if (!turn) {
-        yield { type: 'message_end', stop_reason: 'end_turn', ...usage }
+        yield { type: 'message_end', stop_reason: 'end_turn' }
         return
       }
 
@@ -117,7 +112,7 @@ export function createMockProvider(
       yield {
         type: 'message_end',
         stop_reason: turn.toolUses?.length ? 'tool_use' : 'end_turn',
-        ...usage,
+        ...turn.usage,
       }
     },
   }

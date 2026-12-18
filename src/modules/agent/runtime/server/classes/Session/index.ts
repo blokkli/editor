@@ -14,6 +14,7 @@ import type {
   PageState,
   SelectedBlock,
   Transcript,
+  TranscriptRequest,
 } from '../../../shared/types'
 import { coerceStringifiedParams } from '../../../shared/toolParams'
 import { ToolResult } from '../../../shared/toolResult'
@@ -44,6 +45,7 @@ import { computeStateHash, verifyStateHash } from '../../helpers/security'
 import { validateMessages } from '../../helpers/messages'
 import { formatSelectionMarker } from '../../helpers/selectionMarker'
 import { formatPageStateNote } from '../../helpers/pageStateNote'
+import { PrefixGuard } from '../../helpers/prefixGuard'
 import { getDefaultModel, createUsageTurn } from '../../helpers/models'
 import type {
   ServerPlan,
@@ -159,6 +161,13 @@ export class Session {
   private lastTools: ClientToolDefinition[] = []
   /** Last raw request payload for transcript (dev only) */
   private lastDebugPayload: unknown = null
+
+  /** Compares every request to the model with the one before it. */
+  private guard = new PrefixGuard()
+  /** Every request of this connection's conversation, for the transcript. */
+  private requestLog: TranscriptRequest[] = []
+  /** The tool calls refused for the shape of their input, for the transcript. */
+  private refusedForShape = 0
 
   /**
    * Active LLM provider for this session. Defaults to the build-configured
@@ -328,6 +337,7 @@ export class Session {
   private truncateAtUserMessage(targetIndex: number): void {
     // Throws if out of range — leaves state untouched in that case.
     this.history.truncateAtUserTurn(targetIndex)
+    this.guard.truncated(this.history.length)
 
     // Caches tied to the truncated turns are no longer valid.
     this.lastTools = []
@@ -417,6 +427,7 @@ export class Session {
     this.history.clear()
     this.lastTools = []
     this.lastDebugPayload = null
+    this.startRequestLog('new')
     this.activatedLazyTools.clear()
     this.loadedSkills.clear()
     this.plan = null
@@ -505,6 +516,7 @@ export class Session {
 
     this.history.replaceAll(state.messages)
     this.lastTools = []
+    this.startRequestLog('restored')
 
     // Only restore lazy tools that still exist in the current tool set
     const validLazyToolNames = new Set(this.lazyToolNames)
@@ -910,21 +922,35 @@ export class Session {
           this.loadedSkills,
         )
 
+        const model = getDefaultModel(models)?.name ?? ''
+        // Pure projection of the immutable history — recomputed each round
+        // from pristine canonical (applies the age + token-budget ceilings
+        // and eager volatile-staleness without ever mutating the source).
+        const messages = this.history.projectForLlm(this.volatileLookup())
+
+        // What this request changes of the one before it is only reported.
+        const request: TranscriptRequest = {
+          at: Date.now(),
+          messages: messages.length,
+          verdict: this.guard.check({
+            model,
+            systemPrompt,
+            tools: allTools,
+            messages,
+          }),
+        }
+        this.requestLog.push(request)
+
         // Create stream using the provider
         const stream = this.provider.createStream(
-          {
-            apiKey,
-            model: getDefaultModel(models)?.name ?? '',
-          },
+          { apiKey, model },
           {
             systemPrompt,
-            // Pure projection of the immutable history — recomputed each round
-            // from pristine canonical (applies the age + token-budget ceilings
-            // and eager volatile-staleness without ever mutating the source).
-            messages: this.history.projectForLlm(this.volatileLookup()),
+            messages,
             tools: allTools,
             maxTokens: MAX_OUTPUT_TOKENS,
             signal: this.abortController.signal,
+            turn: this.history.countAssistantMessages(),
           },
         )
 
@@ -1069,6 +1095,9 @@ export class Session {
                     toolName,
                     input,
                   )
+                  if (!validation.ok) {
+                    this.refusedForShape++
+                  }
                   if (
                     !validation.ok &&
                     consecutiveValidationFailures <
@@ -1122,7 +1151,10 @@ export class Session {
                   }
                 }
                 const usage = createUsageTurn(event, getDefaultModel(models))
+                request.stopReason = event.stop_reason
                 if (usage) {
+                  const { pricing: _pricing, ...tokens } = usage
+                  request.usage = tokens
                   send(peer, { type: 'usage', usage })
                 }
                 break
@@ -1384,6 +1416,7 @@ export class Session {
         messagesCommitted: result.messagesCommitted,
       }
     } catch (e) {
+      this.refusedForShape++
       return {
         toolResults: [
           {
@@ -1519,6 +1552,16 @@ export class Session {
   }
 
   /**
+   * A new or a restored conversation: its first request has nothing before
+   * it, and the log of the requests starts again.
+   */
+  private startRequestLog(reason: 'new' | 'restored'): void {
+    this.guard.reset(reason)
+    this.requestLog = []
+    this.refusedForShape = 0
+  }
+
+  /**
    * Whether a tool's results go stale after a mutation — used by the live
    * projection's eager volatile eviction. Volatility is a property of the tool
    * definition, so it holds regardless of the current tool set.
@@ -1562,6 +1605,8 @@ export class Session {
       system,
       messages,
       tools,
+      requests: this.requestLog,
+      refusedForShape: this.refusedForShape,
       ...(this.lastDebugPayload ? { lastRequest: this.lastDebugPayload } : {}),
     }
   }
