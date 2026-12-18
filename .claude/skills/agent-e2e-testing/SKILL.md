@@ -229,6 +229,11 @@ entity's latest conversation when it connects, as a session without a script
 does. The page keeps a script, so nothing on it can reach the configured LLM
 (the Drupal suite's pages always have one).
 
+A restored conversation goes on at the turn where it stopped: give the page that
+restores it the script of the page that wrote it, after the `restore` entry
+(`[{ type: 'restore' }, ...script]`). `conversation-restore.test.ts` does, for a
+plan that runs across a reload.
+
 ### Optional `ceiling` and `summary` entries — the context ceiling
 
 A conversation whose last request took more of the model's context than the
@@ -367,6 +372,9 @@ Add new ones following `data-test="agent-<thing>"`:
 | `[data-test="agent-more"]`                 | The toggle of the menu "Show more".                                                                           |
 | `[data-test="agent-token-usage"]`          | The token counts in that menu: `data-test-input-tokens`, `-output-tokens`.                                    |
 | `[data-test-server-tool="<name>"]`         | A line of a server tool (`load_skills`, `create_plan`, …), and `conversation_summarised`: where a summary is. |
+| `[data-test="agent-plan"]`                 | The plan above the input, while one runs or waits for its approval.                                           |
+| `[data-test="agent-plan-step"]`            | A step of it: `data-test-status` is `pending`, `in_progress` or `completed`.                                  |
+| `[data-test="agent-plan-approve"]`         | "Accept plan", while the plan waits for its approval.                                                         |
 
 ## Common patterns
 

@@ -7,6 +7,8 @@ import type {
   GenericTextBlock,
 } from '../../../shared/types'
 import type { ToolResult } from '../../../shared/toolResult'
+import { planSchema } from '../../helpers/plan'
+import type { ServerPlan } from '../../helpers/plan'
 
 /**
  * One entry of a conversation.
@@ -20,6 +22,7 @@ import type { ToolResult } from '../../../shared/toolResult'
  * text that stands where the user's would ("continue with the plan").
  *
  * The blocks are exactly what was sent to the model or received from it.
+ * What else an entry has is the server's own, and never sent.
  */
 export type LogEntry = {
   id: string
@@ -30,6 +33,12 @@ export type LogEntry = {
    * that it answers (its whole input), as the provider reported it.
    */
   contextTokens?: number
+  /**
+   * The plan as it was after this entry, where the entry changed it: the
+   * results of a response that began a plan, worked on its step or
+   * completed one. `null`: no plan runs anymore.
+   */
+  plan?: ServerPlan | null
   blocks: GenericContentBlock[]
 }
 
@@ -38,6 +47,7 @@ export const logEntrySchema = z.object({
   kind: z.enum(['prompt', 'response', 'results']),
   harness: z.literal(true).optional(),
   contextTokens: z.number().int().nonnegative().optional(),
+  plan: planSchema.nullable().optional(),
   blocks: z.array(genericContentBlockSchema),
 })
 
@@ -141,6 +151,34 @@ export class ConversationLog {
     return names
   }
 
+  /**
+   * Every tool the conversation names: in a call, or in a result that made
+   * it available. A request has to declare each of them.
+   */
+  get namedTools(): Set<string> {
+    const names = new Set<string>()
+    for (const entry of this.list) {
+      for (const block of entry.blocks) {
+        if (block.type === 'tool_use') names.add(block.name)
+        if (block.type !== 'tool_result') continue
+        for (const name of block.references ?? []) names.add(name)
+      }
+    }
+    return names
+  }
+
+  /**
+   * The plan that runs, as the last entry that changed it recorded it, or
+   * null when none does. A copy: a recorded plan stays what it was.
+   *
+   * Read from the entries and not kept beside them, so it's the plan of the
+   * conversation that is left when a retry removes its end.
+   */
+  get plan(): ServerPlan | null {
+    const recorded = this.list.findLast((e) => e.plan !== undefined)?.plan
+    return recorded ? structuredClone(recorded) : null
+  }
+
   append(entry: Omit<LogEntry, 'id'>): LogEntry {
     const added: LogEntry = { id: `e${++this.lastId}`, ...entry }
     this.list.push(added)
@@ -204,12 +242,19 @@ export class ConversationLog {
    * Starts the conversation again from a summary of it: every entry goes,
    * and `blocks` is the message the log begins with from now on, in the
    * user's place. What the entries held is gone with them: the skills and
-   * tools they loaded, the messages a retry could name.
+   * tools they loaded, the messages a retry could name. A plan that runs
+   * goes on: the new entry has it.
    */
   cut(blocks: GenericContentBlock[]): LogEntry {
+    const plan = this.plan
     this.turnsBefore = this.turnCount
     this.list = []
-    return this.append({ kind: 'prompt', harness: true, blocks })
+    return this.append({
+      kind: 'prompt',
+      harness: true,
+      ...(plan ? { plan } : {}),
+      blocks,
+    })
   }
 
   clear(): void {

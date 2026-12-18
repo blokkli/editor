@@ -40,6 +40,12 @@ export type RequestHead = {
   skills: ResolvedSkill[]
   /** What the server tools were defined with. */
   toolContext: ToolDefinitionContext
+  /**
+   * The tools that the conversation names and that are gone: declared so
+   * that the results that refer to them stay valid, and refused when
+   * called.
+   */
+  gone: string[]
   /** Of the model's name, the system prompt and the tools. */
   hash: string
 }
@@ -67,6 +73,21 @@ function describe(tool: ServerToolMetadata): string {
   return [tool.description, formatModes(tool.modes)].filter(Boolean).join(' ')
 }
 
+/**
+ * A tool that an earlier result of the conversation refers to, but that the
+ * page no longer has (a deploy, other permissions): the API refuses a
+ * reference to a tool that isn't declared. Deferred, so the model gets this
+ * definition only where such a result stands.
+ */
+function goneTool(name: string): ClientToolDefinition {
+  return {
+    name,
+    description: 'This tool is no longer available. Do not call it.',
+    input_schema: { type: 'object', properties: {} },
+    deferred: true,
+  }
+}
+
 /** By name, and not by the locale's rules: the same order on every server. */
 function byName(a: { name: string }, b: { name: string }): number {
   return a.name < b.name ? -1 : a.name > b.name ? 1 : 0
@@ -79,6 +100,11 @@ export function buildHead(input: {
   /** The editor's tools that the client reported. */
   clientTools: ServerToolMetadata[]
   serverTools: ServerSideTool[]
+  /**
+   * The tools that the conversation names so far (a restored one's calls
+   * and loaded tools): empty for a new one.
+   */
+  named?: Iterable<string>
 }): RequestHead {
   const { model, capabilities, serverTools } = input
   // The client's order isn't ours to rely on: what is written from the
@@ -106,7 +132,7 @@ export function buildHead(input: {
       .map((tool) => ({ name: tool.name, description: describe(tool) })),
   }
 
-  const tools: ClientToolDefinition[] = [
+  const declared: ClientToolDefinition[] = [
     ...serverTools.flatMap((tool) => buildDefinition(tool, toolContext) ?? []),
     ...clientTools.map(
       (tool): ClientToolDefinition => ({
@@ -118,7 +144,16 @@ export function buildHead(input: {
         ...(deferred(tool) ? { deferred: true } : {}),
       }),
     ),
-  ].sort(byName)
+  ]
+
+  // Only a provider that defers tools has results that refer to one, and
+  // only a deferred tool stays out of the model's sight until then.
+  const names = new Set(declared.map((tool) => tool.name))
+  const gone = capabilities.deferredTools
+    ? [...new Set(input.named)].filter((name) => !names.has(name)).sort()
+    : []
+
+  const tools = [...declared, ...gone.map(goneTool)].sort(byName)
 
   const { blocks, sections } = buildSystemPrompt({
     pageContext,
@@ -143,6 +178,7 @@ export function buildHead(input: {
     tools,
     skills,
     toolContext,
+    gone,
     hash,
   }
 }

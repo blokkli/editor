@@ -32,6 +32,7 @@ const state: Omit<StoredState, 'version'> = {
   ],
   lastId: 4,
   turnsBefore: 0,
+  headHash: 'a'.repeat(64),
 }
 
 describe('the stored state', () => {
@@ -39,6 +40,40 @@ describe('the stored state', () => {
     const packed = packState(state, 's3cr3t')
     expect(Object.keys(packed).sort()).toEqual(['hash', 'state'])
     expect(unpackState(packed, 's3cr3t')).toEqual({ version: 1, ...state })
+  })
+
+  it('keeps the plan that an entry recorded', () => {
+    const plan = {
+      title: 'Two changes',
+      steps: [
+        {
+          label: 'First',
+          description: 'Write the first.',
+          status: 'in_progress' as const,
+        },
+      ],
+      stepHasWork: true,
+    }
+    const withPlan = {
+      ...state,
+      entries: [
+        ...state.entries,
+        { id: 'e5', kind: 'results' as const, blocks: [], plan },
+        { id: 'e6', kind: 'results' as const, blocks: [], plan: null },
+      ],
+    }
+    expect(unpackState(packState(withPlan, 's3cr3t'), 's3cr3t')).toEqual({
+      version: 1,
+      ...withPlan,
+    })
+  })
+
+  it('has no hash of a head before the first request', () => {
+    const fresh = { entries: [], lastId: 0, turnsBefore: 0, headHash: null }
+    expect(unpackState(packState(fresh, 's3cr3t'), 's3cr3t')).toEqual({
+      version: 1,
+      ...fresh,
+    })
   })
 
   it('is one string without anything to escape', () => {
@@ -107,6 +142,9 @@ describe('the stored state', () => {
       unpackState(packed({ messages: [], activatedLazyTools: [] }), secret),
     ).toBeNull()
     expect(unpackState(packed({ version: 2, ...state }), secret)).toBeNull()
+    // What was stored before the head's hash was.
+    const { headHash: _, ...before } = state
+    expect(unpackState(packed({ version: 1, ...before }), secret)).toBeNull()
     expect(
       unpackState(
         packed({

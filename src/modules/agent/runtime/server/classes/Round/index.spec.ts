@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { ToolResult } from '../../../shared/toolResult'
 import { validateMessages } from '../../helpers/messages'
 import { ConversationLog } from '../ConversationLog'
+import type { ServerPlan } from '../../helpers/plan'
 import { Round } from '.'
 
 const text = (value: string) => ({ type: 'text' as const, text: value })
@@ -151,6 +152,75 @@ describe('Round', () => {
     const log = logWithPrompt()
     new Round().appendTo(log)
     expect(log.length).toBe(1)
+  })
+
+  describe('the plan', () => {
+    const plan: ServerPlan = {
+      title: 'Two changes',
+      steps: [
+        {
+          label: 'First',
+          description: 'Write the first.',
+          status: 'in_progress',
+        },
+        {
+          label: 'Second',
+          description: 'Write the second.',
+          status: 'pending',
+        },
+      ],
+      stepHasWork: false,
+    }
+
+    function roundWithCall(id: string): Round {
+      const round = new Round()
+      round.received(call(id, 'write_page', { text: 'New' }))
+      round.result(id, ToolResult.of({ success: true }))
+      return round
+    }
+
+    it('is recorded with the results when the round changed it', () => {
+      const log = logWithPrompt()
+      roundWithCall('t1').appendTo(log, plan)
+      expect(log.entries.map((e) => e.plan)).toEqual([
+        undefined,
+        undefined,
+        plan,
+      ])
+      expect(log.plan).toEqual(plan)
+    })
+
+    it('is recorded as it was then', () => {
+      const log = logWithPrompt()
+      const working = structuredClone(plan)
+      roundWithCall('t1').appendTo(log, working)
+      working.stepHasWork = true
+      expect(log.plan).toEqual(plan)
+    })
+
+    it('is not recorded again while it stays what it was', () => {
+      const log = logWithPrompt()
+      roundWithCall('t1').appendTo(log, plan)
+      roundWithCall('t2').appendTo(log, structuredClone(plan))
+      roundWithCall('t3').appendTo(log, { ...plan, stepHasWork: true })
+      roundWithCall('t4').appendTo(log, null)
+      roundWithCall('t5').appendTo(log, null)
+      expect(
+        log.entries.filter((e) => e.kind === 'results').map((e) => e.plan),
+      ).toEqual([
+        plan,
+        undefined,
+        { ...plan, stepHasWork: true },
+        null,
+        undefined,
+      ])
+    })
+
+    it('is not recorded for a conversation that never had one', () => {
+      const log = logWithPrompt()
+      roundWithCall('t1').appendTo(log, null)
+      expect(log.entries.every((e) => !('plan' in e))).toBe(true)
+    })
   })
 
   it('has the text of the response', () => {

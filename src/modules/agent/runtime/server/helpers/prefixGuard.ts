@@ -155,6 +155,16 @@ export class PrefixGuard {
   }
 
   /**
+   * The restored conversation goes on with another model, system prompt or
+   * other tools than those it was stored with. Its next request has nothing
+   * before it either way: this says why the provider's cache has nothing of
+   * it. A conversation that wasn't restored is compared as ever.
+   */
+  rebuilt(): void {
+    if (this.baseline === 'restored') this.baseline = 'rebuilt'
+  }
+
+  /**
    * The conversation was cut back to its first `kept` messages (a retry, an
    * edited prompt). The next request still has to begin with those, and with
    * the same model, system prompt and tools.

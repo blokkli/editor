@@ -303,6 +303,39 @@ describe('PrefixGuard', () => {
     })
   })
 
+  it('says when a restored conversation goes on with another head', () => {
+    const guard = new PrefixGuard()
+    guard.check(request({ messages: read }))
+    guard.reset('restored')
+    guard.rebuilt()
+    expect(guard.check(request({ messages: read }))).toEqual({
+      unchanged: true,
+      baseline: 'rebuilt',
+      changes: [],
+    })
+    // The request after it is compared again.
+    expect(guard.check(request({ messages: read }))).toEqual({
+      unchanged: true,
+      changes: [],
+    })
+  })
+
+  it('reports another head of a conversation that was not restored', () => {
+    const fresh = new PrefixGuard()
+    fresh.rebuilt()
+    expect(fresh.check(request({ messages: read })).baseline).toBe('new')
+
+    const running = new PrefixGuard()
+    running.check(request({ messages: read }))
+    running.rebuilt()
+    expect(
+      running.check(request({ model: 'model-b', messages: read })),
+    ).toEqual({
+      unchanged: false,
+      changes: [{ part: 'model', detail: 'model-a became model-b' }],
+    })
+  })
+
   it('compares a request without making it the one before the next', () => {
     const guard = new PrefixGuard()
     guard.check(request({ messages: read }))

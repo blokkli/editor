@@ -28,6 +28,7 @@ import { send } from '../../helpers/socket'
 import { ConversationLog } from '../ConversationLog'
 import { Round } from '../Round'
 import { classifyError } from '../../helpers/errors'
+import type { ServerPlan } from '../../helpers/plan'
 import { packState, unpackState } from '../../helpers/storedState'
 import { validateMessages } from '../../helpers/messages'
 import { transformText } from '../../helpers/text'
@@ -39,7 +40,6 @@ import type { RequestHead } from '../../helpers/requestHead'
 import { getDefaultModel, createUsageTurn } from '../../helpers/models'
 import type {
   PlanAnswer,
-  ServerPlan,
   ServerSideTool,
   ServerToolContext,
   ServerToolResult,
@@ -155,6 +155,13 @@ export class Session {
    * first message and after a restore, then sent as they are.
    */
   private head: RequestHead | null = null
+  /**
+   * The hash of the head that the conversation's last request went out
+   * with, null before its first. Stored with the conversation: a restored
+   * one knows by it whether it goes on with the same system prompt and
+   * tools.
+   */
+  private headHash: string | null = null
 
   /**
    * The editor's state as the model was last told. The next message of the
@@ -169,10 +176,13 @@ export class Session {
    */
   private stateBaselineUnknown = false
 
-  /** Current plan (null when no plan is active) */
+  /**
+   * The plan that runs, null when none does. What the plan's tools work on;
+   * the log records it with the results of each response that changed it
+   * ({@link record}), and it's read from there when entries are removed or
+   * restored.
+   */
   plan: ServerPlan | null = null
-  /** Whether any real work (non-server tool calls) happened since the last plan step started */
-  planStepHasWork = false
   /** Pending plan approval promise resolver */
   pendingPlanApproval: { resolve: (answer: PlanAnswer) => void } | null = null
   /** The user stopped the response: the loop records what it did and ends. */
@@ -286,6 +296,8 @@ export class Session {
         })
         return
       }
+      // The plan is what it was before the message.
+      this.sendPlan(peer)
     }
 
     // Claim the session synchronously, before the un-awaited runAgentLoop call.
@@ -312,6 +324,9 @@ export class Session {
       )
     }
     this.guard.truncated(this.log.truncateFrom(entryId))
+    // The plan as the entries that are left recorded it: the removed ones
+    // may have begun it, or completed steps of it.
+    this.plan = this.log.plan
 
     // What was kept of the removed requests is no longer valid.
     this.lastDebugPayload = null
@@ -401,6 +416,7 @@ export class Session {
     this.pendingToolCalls.clear()
     this.log.clear()
     this.head = null
+    this.headHash = null
     this.lastDebugPayload = null
     this.startRequestLog('new')
     this.plan = null
@@ -429,6 +445,7 @@ export class Session {
     this.plan = null
     this.log.clear()
     this.head = null
+    this.headHash = null
     this.toolNames = []
     this.pageContext = undefined
   }
@@ -442,14 +459,27 @@ export class Session {
   }
 
   /**
+   * Tells the client the plan that runs, or that none does: after a restore
+   * and when a message is replaced, the plan is the conversation's and not
+   * what the client last showed.
+   */
+  sendPlan(peer: Peer): void {
+    send(peer, { type: 'plan_update', plan: this.toClientPlan() })
+  }
+
+  /**
    * The conversation as the client stores it: every entry as it was sent to
    * the model or received from it, so that a restored conversation goes on
-   * where it stopped. One signed string, which only this server reads.
+   * where it stopped. The entries have the plan too. One signed string,
+   * which only this server reads.
    */
   getConversationStateForPersistence(
     authSecret: string,
   ): ConversationStateSnapshot {
-    return packState(this.log.snapshot(), authSecret)
+    return packState(
+      { ...this.log.snapshot(), headHash: this.headHash },
+      authSecret,
+    )
   }
 
   /**
@@ -475,12 +505,15 @@ export class Session {
     }
 
     this.log = log
-    // The system prompt and the tools are built anew: what is loaded is in
-    // the log, as the results that loaded it.
+    // The system prompt and the tools are built anew, with the next
+    // message: what is loaded is in the log, as the results that loaded
+    // it. The hash says then whether they are still the same.
     this.head = null
+    this.headHash = state.headHash
     this.startRequestLog('restored')
 
-    this.plan = null
+    // The plan that ran when the conversation was stored.
+    this.plan = log.plan
 
     // The restored conversation may have been written under a different edit
     // mode or language: the state stores no page context. The next user
@@ -539,7 +572,40 @@ export class Session {
         (name) => this.bundledToolMap.get(name) ?? [],
       ),
       serverTools,
+      // A restored conversation may name tools that the page no longer has.
+      named: this.log.namedTools,
     })
+  }
+
+  /**
+   * The conversation's system prompt and tools: built with its first
+   * message, or its first after a restore, and the same for every request
+   * after it.
+   */
+  private conversationHead(pageContext: PageContext): RequestHead {
+    if (this.head) return this.head
+    const head = this.buildHead(pageContext)
+    // Not what the conversation was stored with (a deploy, another model,
+    // other permissions): nothing of it is in the provider's cache.
+    if (this.headHash !== null && this.headHash !== head.hash) {
+      this.guard.rebuilt()
+    }
+    this.headHash = head.hash
+    return (this.head = head)
+  }
+
+  /**
+   * Records a response of the model with its calls' results, and what they
+   * changed: the plan, and the page as the editor reported it.
+   */
+  private record(round: Round): void {
+    round.appendTo(this.log, this.plan)
+    this.recordPageChanges()
+  }
+
+  /** A tool has done work for the plan's open step, if a plan runs. */
+  private markPlanStepWork(): void {
+    if (this.plan) this.plan.stepHasWork = true
   }
 
   /**
@@ -596,7 +662,7 @@ export class Session {
 
     // The system prompt and the tools: built with the conversation's first
     // message, and the same for every request after it.
-    const head = (this.head ??= this.buildHead(this.pageContext))
+    const head = this.conversationHead(this.pageContext)
 
     // A stop ends the request to the model, and whatever waits for it.
     const { signal } = (this.abortController = new AbortController())
@@ -851,6 +917,18 @@ export class Session {
                   break
                 }
 
+                // A tool that the page no longer has: it's only declared
+                // for the earlier results that refer to it.
+                if (head.gone.includes(toolName)) {
+                  round.result(
+                    toolUseId,
+                    ToolResult.error(
+                      `The tool "${toolName}" is no longer available.`,
+                    ),
+                  )
+                  break
+                }
+
                 // Server-side tool: dispatch in-process.
                 const matchedServerTool = serverTools.find(
                   (t) => t.name === toolName,
@@ -974,8 +1052,7 @@ export class Session {
           // has no log to record it in.
           if (this.stopRequested) {
             round.stop()
-            round.appendTo(this.log)
-            this.recordPageChanges()
+            this.record(round)
           }
           break
         }
@@ -985,16 +1062,14 @@ export class Session {
           // tools ran, and the user saw its text.
           if (!round.isEmpty) {
             round.stop()
-            round.appendTo(this.log)
-            this.recordPageChanges()
+            this.record(round)
             this.appendNote(FAILED_NOTE)
           }
           throw failure
         }
 
         // The response, its calls and their results: recorded in one step.
-        round.appendTo(this.log)
-        this.recordPageChanges()
+        this.record(round)
         if (cutOff) {
           this.appendNote(cutOffNote(MAX_OUTPUT_TOKENS, cutOff.tool))
         }
@@ -1236,7 +1311,10 @@ export class Session {
       send: (msg) => {
         if (sendTo) send(sendTo, msg)
       },
-      toolNames: head.tools.map((tool) => tool.name),
+      // A tool that is gone is declared, but isn't one of them.
+      toolNames: head.tools
+        .map((tool) => tool.name)
+        .filter((name) => !head.gone.includes(name)),
       // What is loaded is read from the conversation, not kept beside it:
       // the log, and the response that isn't recorded yet.
       loadedSkills: new Set([
@@ -1249,13 +1327,7 @@ export class Session {
       },
       toClientPlan: () => this.toClientPlan(),
       waitForPlanApproval: () => this.waitForPlanApproval(),
-      planStepHasWork: this.planStepHasWork,
-      markPlanStepWork: () => {
-        this.planStepHasWork = true
-      },
-      resetPlanStepWork: () => {
-        this.planStepHasWork = false
-      },
+      markPlanStepWork: () => this.markPlanStepWork(),
     }
   }
 
@@ -1421,7 +1493,7 @@ export class Session {
       }
 
       // Client-side tool completed successfully — counts as real work.
-      this.planStepHasWork = true
+      this.markPlanStepWork()
 
       return ToolResult.fromClientResult(clientResult.result)
     } catch (error) {

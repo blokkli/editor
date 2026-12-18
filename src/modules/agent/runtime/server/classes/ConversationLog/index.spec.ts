@@ -3,8 +3,25 @@ import { ToolResult } from '../../../shared/toolResult'
 import { validateMessages } from '../../helpers/messages'
 import { ConversationLog, logEntrySchema } from '.'
 import type { LogEntry } from '.'
+import type { ServerPlan } from '../../helpers/plan'
 
 const text = (value: string) => ({ type: 'text' as const, text: value })
+
+/** A plan of two steps, the first being worked on. */
+function plan(first: 'in_progress' | 'completed' = 'in_progress'): ServerPlan {
+  return {
+    title: 'Two changes',
+    steps: [
+      { label: 'First', description: 'Write the first.', status: first },
+      {
+        label: 'Second',
+        description: 'Write the second.',
+        status: first === 'completed' ? 'in_progress' : 'pending',
+      },
+    ],
+    stepHasWork: false,
+  }
+}
 
 /** A log with a prompt, a response with a call, and the call's result. */
 function withOneRound(): ConversationLog {
@@ -395,6 +412,103 @@ describe('ConversationLog', () => {
     })
   })
 
+  it('names every tool of a call or of a result that refers to one', () => {
+    const log = withOneRound()
+    expect([...log.namedTools]).toEqual(['read_page'])
+
+    log.appendHarnessCall(
+      'load_tools',
+      { tools: ['search_text'] },
+      ToolResult.references(['search_text', 'delete_page'], {}),
+    )
+    expect([...log.namedTools].sort()).toEqual([
+      'delete_page',
+      'load_tools',
+      'read_page',
+      'search_text',
+    ])
+  })
+
+  describe('the plan', () => {
+    it('is none until an entry records one', () => {
+      expect(new ConversationLog().plan).toBeNull()
+      expect(withOneRound().plan).toBeNull()
+    })
+
+    it('is what the last entry with one recorded', () => {
+      const log = withOneRound()
+      log.append({ kind: 'results', blocks: [], plan: plan() })
+      log.append({ kind: 'prompt', blocks: [text('Go on.')] })
+      expect(log.plan).toEqual(plan())
+
+      log.append({ kind: 'results', blocks: [], plan: plan('completed') })
+      expect(log.plan).toEqual(plan('completed'))
+
+      // The plan's last step was completed: none runs anymore.
+      log.append({ kind: 'results', blocks: [], plan: null })
+      expect(log.plan).toBeNull()
+    })
+
+    it('is a copy: what is recorded stays what it was', () => {
+      const log = withOneRound()
+      log.append({ kind: 'results', blocks: [], plan: plan() })
+      const working = log.plan!
+      working.steps[0]!.status = 'completed'
+      working.stepHasWork = true
+      expect(log.plan).toEqual(plan())
+    })
+
+    it('is what it was before the entries that a truncation removes', () => {
+      const log = withOneRound()
+      log.append({ kind: 'results', blocks: [], plan: plan() })
+      const second = log.append({ kind: 'prompt', blocks: [text('Go on.')] })
+      log.append({ kind: 'results', blocks: [], plan: plan('completed') })
+      const third = log.append({ kind: 'prompt', blocks: [text('And on.')] })
+      log.append({ kind: 'results', blocks: [], plan: null })
+
+      log.truncateFrom(third.id)
+      expect(log.plan).toEqual(plan('completed'))
+      log.truncateFrom(second.id)
+      expect(log.plan).toEqual(plan())
+      log.truncateFrom('e1')
+      expect(log.plan).toBeNull()
+    })
+
+    it('stays when the conversation starts again from a summary', () => {
+      const log = withOneRound()
+      log.append({ kind: 'results', blocks: [], plan: plan() })
+      const entry = log.cut([text('The summary.')])
+      expect(entry.plan).toEqual(plan())
+      expect(log.plan).toEqual(plan())
+      // And is gone with a later truncation only if the cut had none.
+      const prompt = log.append({ kind: 'prompt', blocks: [text('Go on.')] })
+      log.append({ kind: 'results', blocks: [], plan: null })
+      log.truncateFrom(prompt.id)
+      expect(log.plan).toEqual(plan())
+    })
+
+    it('is not written by a cut when none runs', () => {
+      const log = withOneRound()
+      log.append({ kind: 'results', blocks: [], plan: plan() })
+      log.append({ kind: 'results', blocks: [], plan: null })
+      expect(log.cut([text('The summary.')])).toEqual({
+        id: 'e6',
+        kind: 'prompt',
+        harness: true,
+        blocks: [text('The summary.')],
+      })
+      expect(log.plan).toBeNull()
+    })
+
+    it('is restored with the entries', () => {
+      const log = withOneRound()
+      log.append({ kind: 'results', blocks: [], plan: plan() })
+      const restored = new ConversationLog()
+      restored.restore(JSON.parse(JSON.stringify(log.snapshot())))
+      expect(restored.plan).toEqual(plan())
+    })
+  })
+
   it('is restored as it was stored', () => {
     const log = withOneRound()
     log.truncateFrom('e3')
@@ -441,6 +555,8 @@ describe('ConversationLog', () => {
         contextTokens: 1200,
         blocks: [text('On.')],
       },
+      { id: 'e6', kind: 'results', blocks: [], plan: plan() },
+      { id: 'e7', kind: 'results', blocks: [], plan: null },
     ]
     for (const entry of entries) {
       expect(logEntrySchema.parse(entry)).toEqual(entry)
@@ -461,6 +577,24 @@ describe('ConversationLog', () => {
         kind: 'prompt',
         harness: false,
         blocks: [],
+      }).success,
+    ).toBe(false)
+    // A plan without what the plan's tools read of it.
+    const { stepHasWork: _, ...incomplete } = plan()
+    expect(
+      logEntrySchema.safeParse({
+        id: 'e1',
+        kind: 'results',
+        blocks: [],
+        plan: incomplete,
+      }).success,
+    ).toBe(false)
+    expect(
+      logEntrySchema.safeParse({
+        id: 'e1',
+        kind: 'results',
+        blocks: [],
+        plan: { ...plan(), steps: [{ label: 'First', status: 'open' }] },
       }).success,
     ).toBe(false)
   })

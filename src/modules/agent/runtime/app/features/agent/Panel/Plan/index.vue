@@ -4,6 +4,7 @@
     icon="bk_mdi_inventory"
     :title="plan.title"
     :hide-cancel="!pendingApproval"
+    data-test="agent-plan"
     @cancel="$emit('reject')"
   >
     <div class="flex flex-col gap-10 px-10 text-sm py-8">
@@ -11,6 +12,8 @@
         v-for="(step, index) in plan.steps"
         :key="index"
         class="flex items-center gap-8"
+        data-test="agent-plan-step"
+        :data-test-status="step.status"
       >
         <StatusIcon
           :status="planStepToStatus(step.status)"
@@ -31,6 +34,7 @@
     <template v-if="pendingApproval" #actions>
       <button
         class="bk-button bk-scheme-lime bk-is-fullwidth"
+        data-test="agent-plan-approve"
         @click="$emit('approve')"
       >
         <Icon name="bk_mdi_check" />

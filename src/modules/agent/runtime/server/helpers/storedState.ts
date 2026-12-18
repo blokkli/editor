@@ -25,6 +25,13 @@ export type StoredState = {
   lastId: number
   /** How many responses the model gave before the log was last cut. */
   turnsBefore: number
+  /**
+   * The hash of the system prompt and the tools that the conversation's
+   * last request went out with (`RequestHead.hash`). Null before its first
+   * request. A restored conversation knows by it whether it goes on with
+   * the same ones.
+   */
+  headHash: string | null
 }
 
 /** A state of another version isn't restored. */
@@ -38,6 +45,7 @@ const storedStateSchema = z.object({
   entries: z.array(logEntrySchema),
   lastId: z.number().int().nonnegative(),
   turnsBefore: z.number().int().nonnegative(),
+  headHash: z.string().nullable(),
 })
 
 function sign(state: string, secret: string): string {

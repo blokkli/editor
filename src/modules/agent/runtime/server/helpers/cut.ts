@@ -4,7 +4,7 @@ import type {
   GenericNoteBlock,
   UsageTurn,
 } from '../../shared/types'
-import type { ServerPlan } from '../server-tools'
+import type { ServerPlan } from './plan'
 
 /**
  * The cut: a conversation that is over its context ceiling starts again from

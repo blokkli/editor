@@ -26,7 +26,7 @@ export default defineServerSideTool({
     }
 
     // Prevent advancing without doing any real work
-    if (!ctx.planStepHasWork) {
+    if (!ctx.plan.stepHasWork) {
       return {
         result: ToolResult.error(
           'You have not performed any work for this step yet. Use the appropriate tools to complete the step before marking it as done.',
@@ -43,8 +43,8 @@ export default defineServerSideTool({
       nextStep.status = 'in_progress'
     }
 
-    // Reset work tracking for the next step
-    ctx.resetPlanStepWork()
+    // The next step's work hasn't begun.
+    ctx.plan.stepHasWork = false
 
     // Send server_tool_result for UI
     ctx.send({

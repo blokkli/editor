@@ -7,7 +7,7 @@ import {
   withSummaryRequest,
 } from './cut'
 import type { GenericMessage } from '../../shared/types'
-import type { ServerPlan } from '../server-tools'
+import type { ServerPlan } from './plan'
 
 const plan: ServerPlan = {
   title: 'Two changes',
@@ -20,6 +20,7 @@ const plan: ServerPlan = {
     },
     { label: 'Third', description: 'Write the third.', status: 'pending' },
   ],
+  stepHasWork: false,
 }
 
 describe('contextTokensOf', () => {
@@ -93,6 +94,7 @@ describe('planProgress', () => {
       planProgress({
         title: 'Done',
         steps: [{ label: 'Only', description: 'x', status: 'completed' }],
+        stepHasWork: true,
       }),
     ).toBeNull()
   })

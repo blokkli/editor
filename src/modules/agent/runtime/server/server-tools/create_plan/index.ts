@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { defineServerSideTool } from '..'
-import type { ServerPlanStep } from '..'
+import type { ServerPlanStep } from '../../helpers/plan'
 import { ToolResult } from '../../../shared/toolResult'
 
 const schema = z.object({
@@ -49,7 +49,9 @@ export default defineServerSideTool({
       status: 'pending',
     }))
 
-    ctx.setPlan({ title, steps })
+    // The first step starts with the user's approval: what the response did
+    // before isn't its work.
+    ctx.setPlan({ title, steps, stepHasWork: false })
 
     // Send plan to client (labels only)
     ctx.send({
@@ -89,8 +91,6 @@ export default defineServerSideTool({
     // The schema asks for at least two steps.
     const firstStep = steps[0]!
     firstStep.status = 'in_progress'
-    // The step starts now: what the response did before it isn't its work.
-    ctx.resetPlanStepWork()
     ctx.send({
       type: 'plan_update',
       plan: ctx.toClientPlan()!,

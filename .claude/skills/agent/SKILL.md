@@ -180,6 +180,22 @@ string with an HMAC of all of it (`server/helpers/storedState.ts`); the client
 stores both unparsed. The panel's items are validated with Zod schemas on
 restore.
 
+- The state is the log and the head's hash (`headHash`). The head itself is
+  built anew with the restored conversation's next message
+  (`Session.conversationHead`); another hash than the stored one makes the
+  guard's baseline `rebuilt`.
+- **The plan is recorded in the log**, not beside it: `LogEntry.plan` on the
+  results of a response that changed it (`Round.appendTo(log, plan)`), and on a
+  summary's entry. `Session.plan` is the working copy; it's read from `log.plan`
+  after a restore and after a truncation (a retry, an edit), and the client gets
+  a `plan_update` then. A new place that removes entries has to do the same.
+- A tool that the log names (`log.namedTools`) and that the page no longer has
+  is declared as a stub (`RequestHead.gone`, deferred): a `tool_reference` to an
+  undeclared tool is an API error. A call to it is refused.
+- Adding a field to the stored state makes every stored conversation invalid
+  (the client then deletes it): fine while this is unreleased, a migration
+  after.
+
 ## The Conversation on the Server
 
 - `classes/ConversationLog`: the conversation's entries (`prompt`, `response`,

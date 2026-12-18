@@ -370,10 +370,17 @@ export type TranscriptToolDefinition = {
 
 /**
  * Why a request has nothing before it to begin with: the conversation is new
- * or was restored. `truncated`: it was cut back to an earlier message (a
- * retry, an edited prompt), so only what was kept is compared.
+ * or was restored. `rebuilt`: restored, with another model, system prompt or
+ * other tools than those it was stored with. `truncated`: it was cut back to
+ * an earlier message (a retry, an edited prompt), so only what was kept is
+ * compared. `cut`: it starts again from a summary, so no message is.
  */
-export type RequestBaseline = 'new' | 'restored' | 'truncated' | 'cut'
+export type RequestBaseline =
+  | 'new'
+  | 'restored'
+  | 'rebuilt'
+  | 'truncated'
+  | 'cut'
 
 /**
  * One thing a request changed of what the request before it had sent.

@@ -244,6 +244,65 @@ describe('buildHead', () => {
       'bundles',
     ])
   })
+  describe('a tool that the conversation names and that is gone', () => {
+    const named = ['search_text', 'old_tool', 'load_tools', 'older_tool']
+
+    it('is still declared, deferred, so that a result can refer to it', () => {
+      const { tools, gone } = head({ named })
+      expect(gone).toEqual(['old_tool', 'older_tool'])
+      expect(tools.map((tool) => [tool.name, tool.deferred ?? false])).toEqual([
+        ['Zoom', false],
+        ['load_skills', false],
+        ['load_tools', false],
+        ['old_tool', true],
+        ['older_tool', true],
+        ['search_text', true],
+        ['write_page', false],
+      ])
+      expect(tools.find((tool) => tool.name === 'old_tool')).toEqual({
+        name: 'old_tool',
+        description: 'This tool is no longer available. Do not call it.',
+        input_schema: { type: 'object', properties: {} },
+        deferred: true,
+      })
+    })
+
+    it('is neither listed nor loadable', () => {
+      const { sections, tools, toolContext } = head({ named })
+      expect(JSON.stringify(sections)).not.toContain('old_tool')
+      expect(
+        JSON.stringify(tools.find((t) => t.name === 'load_tools')),
+      ).not.toContain('old_tool')
+      expect(toolContext.deferredTools.map((tool) => tool.name)).toEqual([
+        'search_text',
+      ])
+    })
+
+    it('makes another head, and the same one from the same names', () => {
+      const without = head()
+      expect(without.gone).toEqual([])
+      expect(head({ named: ['search_text', 'load_tools'] }).hash).toBe(
+        without.hash,
+      )
+      const withGone = head({ named })
+      expect(withGone.hash).not.toBe(without.hash)
+      expect(head({ named: named.toReversed() }).hash).toBe(withGone.hash)
+      expect(JSON.stringify(withGone.systemPrompt)).toBe(
+        JSON.stringify(without.systemPrompt),
+      )
+    })
+
+    it("isn't declared for a provider that defers no tools", () => {
+      const { tools, gone } = head({ named, capabilities: none })
+      expect(gone).toEqual([])
+      expect(tools.map((tool) => tool.name)).toEqual([
+        'Zoom',
+        'load_skills',
+        'search_text',
+        'write_page',
+      ])
+    })
+  })
 })
 
 describe('what a section or a skill is written from', () => {

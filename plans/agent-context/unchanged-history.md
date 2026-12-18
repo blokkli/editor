@@ -406,21 +406,39 @@ message, after a restore and after a cut, and a form with what changed.
 ### Storing and restoring
 
 - **One signed string.** The server serialises the state
-  (`{ version, entries, lastId, plan, headHash, thinkingFrom }`), compresses it
-  (deflate, base64: a state is JSON inside the JSON of a WebSocket message and
-  of the save's request, and every quote of a tool result would be escaped at
-  each level), signs the whole string (`server/helpers/storedState.ts`; the HMAC
-  covered two fields before) and sends the string with its signature. The client
-  stores both unparsed, in the adapter's `serverState` and `hash`, and returns
-  them on restore. `activatedLazyTools` goes (phase 3: until then it's in the
-  state). The plan is stored (today it's lost).
+  (`{ version, entries, lastId, turnsBefore, headHash }`; `thinkingFrom` comes
+  with phase 6), compresses it (deflate, base64: a state is JSON inside the JSON
+  of a WebSocket message and of the save's request, and every quote of a tool
+  result would be escaped at each level), signs the whole string
+  (`server/helpers/storedState.ts`; the HMAC covered two fields before) and
+  sends the string with its signature. The client stores both unparsed, in the
+  adapter's `serverState` and `hash`, and returns them on restore.
+  `activatedLazyTools` goes (phase 3: until then it's in the state). The plan is
+  stored (today it's lost).
+- **The plan is in the log, not beside it** (as built, phase 5): an entry has
+  the plan as it was after it (`LogEntry.plan`), where a response's calls
+  changed it, and the entry of a summary has the plan that ran. `log.plan` reads
+  the last one. A field beside the entries would restore the plan, but not give
+  it back when a retry or an edit removes the messages that began it or
+  completed its steps: until now the plan stayed what the removed messages had
+  made it, and a model that began the plan again was refused. The session keeps
+  a working copy for the plan's tools and reads it from the log after a restore
+  and a truncation; the client gets a `plan_update` then.
 - **Saved** when it is today (`sendConversationState`, at a turn's end), through
   `agentConversations.upsert`.
-- **Restored:** the log as stored, checked with Zod; the head built anew. The
-  same hash: nothing else happens. Another hash: `thinkingFrom` moves, and a
-  tool the log names that no longer exists is declared as a stub (deferred, "no
-  longer available"), so that its references still resolve. A call to it is
-  refused.
+- **Restored:** the log as stored, checked with Zod; the head built anew, with
+  the conversation's next message. The same hash: nothing else happens. Another
+  hash: the request log says so (the baseline `rebuilt`), and `thinkingFrom`
+  moves (phase 6).
+- **A tool that is gone:** a tool the log names (in a call or in a reference)
+  that the page no longer has is declared as a stub (deferred, "no longer
+  available"), so that its references still resolve: the API answers a reference
+  to an undeclared tool with a 400 ("Tool reference … not found in available
+  tools"). A call to it is refused. As built: the stubs are computed from the
+  log whenever the head is built, whatever the hash, and are part of it, so a
+  conversation that is restored twice on the same page has the same head the
+  second time. Only where the provider defers tools: elsewhere no result refers
+  to a tool, and a stub would be declared in full.
 - **Conversations stored before this:** refused like an invalid state today, and
   the client starts a new one. No migration (a POC).
   `app/helpers/parseConversationData.ts` (the admin's view) reads the new state.

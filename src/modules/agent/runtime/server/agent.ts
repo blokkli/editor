@@ -160,6 +160,9 @@ export default defineWebSocketHandler({
           const result = session.restoreConversation(data.state, authSecret)
           if (result.success) {
             send(peer, { type: 'conversation_restored' })
+            // The plan that ran when the conversation was stored, or none:
+            // the client may still show another conversation's.
+            session.sendPlan(peer)
           } else {
             send(peer, {
               type: 'conversation_restore_failed',

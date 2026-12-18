@@ -5,6 +5,8 @@ import type {
   GenericToolUseBlock,
 } from '../../../shared/types'
 import { ToolResult } from '../../../shared/toolResult'
+import { samePlan } from '../../helpers/plan'
+import type { ServerPlan } from '../../helpers/plan'
 import type { ConversationLog } from '../ConversationLog'
 
 /**
@@ -116,8 +118,11 @@ export class Round {
   /**
    * Appends the response and the results of its calls, in the calls' order.
    * A response without blocks appends nothing.
+   *
+   * `plan` is the plan as the response's calls left it. It's recorded with
+   * their results if they changed it: only a call does.
    */
-  appendTo(log: ConversationLog): void {
+  appendTo(log: ConversationLog, plan: ServerPlan | null = log.plan): void {
     if (!this.blocks.length) return
     log.append({
       kind: 'response',
@@ -131,6 +136,8 @@ export class Round {
     if (!calls.length) return
     log.append({
       kind: 'results',
+      // A copy: the plan goes on changing.
+      ...(samePlan(plan, log.plan) ? {} : { plan: structuredClone(plan) }),
       blocks: [
         ...calls.map((call) =>
           // The API refuses a call without a result.

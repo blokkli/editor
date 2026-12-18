@@ -7,22 +7,8 @@ import type {
   ServerMessage,
 } from '../../shared/types'
 import type { ToolResult } from '../../shared/toolResult'
+import type { ServerPlan } from '../helpers/plan'
 import type { ResolvedSkill } from '../skills/types'
-
-// ============================================================================
-// Plan Types (server-side, includes descriptions)
-// ============================================================================
-
-export type ServerPlanStep = {
-  label: string
-  description: string
-  status: 'pending' | 'in_progress' | 'completed'
-}
-
-export type ServerPlan = {
-  title: string
-  steps: ServerPlanStep[]
-}
 
 // ============================================================================
 // Context Types
@@ -63,12 +49,8 @@ export type ServerToolContext = ToolDefinitionContext & {
   setPlan: (plan: ServerPlan | null) => void
   toClientPlan: () => ClientPlanState | null
   waitForPlanApproval: () => Promise<PlanAnswer>
-  /** Whether any non-server tools were called since the current plan step started. */
-  planStepHasWork: boolean
-  /** Mark that real work was performed for the current plan step. */
+  /** A tool has done work for the plan's open step, if a plan runs. */
   markPlanStepWork: () => void
-  /** Reset the work flag (called after advancing to the next plan step). */
-  resetPlanStepWork: () => void
 }
 
 // ============================================================================

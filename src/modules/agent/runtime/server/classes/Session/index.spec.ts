@@ -145,12 +145,14 @@ type SetupOptions = {
   onMessage?: (message: ServerMessage) => boolean | void
   /** What the provider can do with the model. The mock's: everything. */
   capabilities?: ProviderCapabilities
+  /** The tools the editor reports. All of them, unless given. */
+  toolNames?: string[]
 }
 
 function setup(
   script: MockScript,
   results: Results = {},
-  { onMessage, capabilities }: SetupOptions = {},
+  { onMessage, capabilities, toolNames }: SetupOptions = {},
 ) {
   const session = new Session(tools)
   const sent: ServerMessage[] = []
@@ -185,10 +187,7 @@ function setup(
       provider: { ...provider, capabilities: () => capabilities },
     })
   }
-  session.init(
-    tools.map((t) => t.name),
-    { ...pageContext },
-  )
+  session.init(toolNames ?? tools.map((t) => t.name), { ...pageContext })
 
   const fullTranscript = (): Transcript => {
     session.getTranscript(peer)
@@ -1299,6 +1298,64 @@ describe('a message that replaces another', () => {
     ])
   })
 
+  it('gives the plan back as it was before the message', async () => {
+    const env = setup(
+      [
+        agent('Hello.'),
+        agent(
+          call('p1', 'create_plan', {
+            title: 'Two changes',
+            steps: [
+              { label: 'First', description: 'Write the first.' },
+              { label: 'Second', description: 'Write the second.' },
+            ],
+          }),
+        ),
+        agent(call('t1', 'write_page', { text: 'First' })),
+        // The model stops, and is sent back to the step twice.
+        agent('Later.'),
+        agent('Later.'),
+        agent('Later.'),
+        agent(call('t2', 'complete_plan_step')),
+      ],
+      { write_page: () => ({ success: true }) },
+    )
+    const results = () => toolResults(env.stored().map((e) => e.blocks))
+    await env.prompt('Hello')
+    await env.prompt('Change the page.')
+    await env.prompt('Go on.')
+    expect(JSON.parse(results().t2!)).toMatchObject({ completed: 'First' })
+
+    // The third message again: the first step is open again, with the work
+    // that was done for it.
+    let before = env.sent.length
+    await env.prompt('Go on, please.', { replaces: env.recorded()[2] })
+    expect(
+      env.sent.slice(before).find((m) => m.type === 'plan_update'),
+    ).toEqual({
+      type: 'plan_update',
+      plan: {
+        title: 'Two changes',
+        steps: [
+          { label: 'First', status: 'in_progress' },
+          { label: 'Second', status: 'pending' },
+        ],
+      },
+    })
+    expect(JSON.parse(results().t2!)).toMatchObject({ completed: 'First' })
+
+    // The message that the plan began with: no plan runs, so the model's
+    // plan isn't refused as a second one.
+    before = env.sent.length
+    await env.prompt('Change the page, please.', {
+      replaces: env.recorded()[1],
+    })
+    expect(
+      env.sent.slice(before).find((m) => m.type === 'plan_update'),
+    ).toEqual({ type: 'plan_update', plan: null })
+    expect(JSON.parse(results().p1!)).toMatchObject({ approved: true })
+  })
+
   it("refuses to replace a message that isn't the user's", async () => {
     const env = setup([agent('First.')])
     await env.prompt('One.')
@@ -1730,6 +1787,7 @@ describe('the system prompt and the tools', () => {
       const stored = unpackState(first.state(), SECRET)!
       expect(Object.keys(stored).sort()).toEqual([
         'entries',
+        'headHash',
         'lastId',
         'turnsBefore',
         'version',
@@ -2437,7 +2495,12 @@ describe('a conversation over its context ceiling', () => {
           status: 'pending' as const,
         },
       ],
+      // A page was written for the open step before the summary.
+      stepHasWork: true,
     }
+    // The entry of the summary has the plan: the entries that recorded it
+    // are gone.
+    expect(env.stored().map((e) => e.plan)[0]).toEqual(plan)
     expect(stored.slice(0, 2)).toEqual([
       cutEntry('A plan of two changes runs.', {
         plan,
@@ -2709,5 +2772,215 @@ describe('a conversation over its context ceiling', () => {
       { kind: 'prompt', blocks: [text('Three.')] },
       { kind: 'response', blocks: [text('Third reply.')] },
     ])
+  })
+})
+
+describe('a restored conversation', () => {
+  const twoSteps = call('p1', 'create_plan', {
+    title: 'Two changes',
+    steps: [
+      { label: 'First', description: 'Write the first.' },
+      { label: 'Second', description: 'Write the second.' },
+    ],
+  })
+  // The model stops in the middle of a plan, and is sent back to the step
+  // twice before the turn ends.
+  const later = [agent('Later.'), agent('Later.'), agent('Later.')]
+  const results = { write_page: () => ({ success: true }) }
+
+  /** The head's hash of the state that a session sent last. */
+  const headHash = (env: ReturnType<typeof setup>) =>
+    unpackState(env.state(), SECRET)!.headHash
+
+  it('goes on with the plan that ran', async () => {
+    const script = [
+      agent(twoSteps),
+      agent(call('t1', 'write_page', { text: 'First' })),
+      ...later,
+      agent(call('t2', 'complete_plan_step')),
+    ]
+    const first = setup(script, results)
+    await first.prompt('Change the page.')
+
+    const second = setup(script, results)
+    second.session.restoreConversation(first.state(), SECRET)
+    // The editor shows the plan again.
+    second.session.sendPlan(second.peer)
+    expect(second.sent.at(-1)).toEqual({
+      type: 'plan_update',
+      plan: {
+        title: 'Two changes',
+        steps: [
+          { label: 'First', status: 'in_progress' },
+          { label: 'Second', status: 'pending' },
+        ],
+      },
+    })
+
+    // The step's work was done before the restore.
+    await second.prompt('Go on.')
+    expect(
+      JSON.parse(toolResults(second.stored().map((e) => e.blocks)).t2!),
+    ).toEqual({
+      completed: 'First',
+      next_step: { label: 'Second', description: 'Write the second.' },
+    })
+  })
+
+  it("knows that the open step's work hasn't begun", async () => {
+    const script = [
+      agent(twoSteps),
+      ...later,
+      agent(call('t2', 'complete_plan_step')),
+    ]
+    const first = setup(script, results)
+    await first.prompt('Change the page.')
+
+    const second = setup(script, results)
+    second.session.restoreConversation(first.state(), SECRET)
+    await second.prompt('Go on.')
+    expect(
+      JSON.parse(toolResults(second.stored().map((e) => e.blocks)).t2!),
+    ).toEqual({
+      error:
+        'You have not performed any work for this step yet. Use the appropriate tools to complete the step before marking it as done.',
+    })
+  })
+
+  it('has no plan when none ran', async () => {
+    const script = [
+      agent(twoSteps),
+      agent(call('t1', 'write_page', { text: 'First' })),
+      agent(call('t2', 'complete_plan_step')),
+      agent(call('t3', 'write_page', { text: 'Second' })),
+      agent(call('t4', 'complete_plan_step')),
+      agent('Done.'),
+      agent(call('t5', 'complete_plan_step')),
+    ]
+    const first = setup(script, results)
+    await first.prompt('Change the page.')
+
+    const second = setup(script, results)
+    second.session.restoreConversation(first.state(), SECRET)
+    second.session.sendPlan(second.peer)
+    expect(second.sent.at(-1)).toEqual({ type: 'plan_update', plan: null })
+
+    await second.prompt('Go on.')
+    expect(
+      JSON.parse(toolResults(second.stored().map((e) => e.blocks)).t5!),
+    ).toEqual({
+      error:
+        'No plan is running, so there is no step to complete. A plan starts with create_plan and the approval of the user.',
+    })
+  })
+
+  it('is stored with the hash of its system prompt and tools', async () => {
+    const first = setup([agent('One.')])
+    await first.prompt('First')
+    expect(headHash(first)).toMatch(/^[0-9a-f]{64}$/)
+
+    // The same page and tools: the same head.
+    const same = setup([agent('One.')])
+    await same.prompt('First')
+    expect(headHash(same)).toBe(headHash(first))
+
+    const other = setup([agent('One.')], {}, { toolNames: ['read_page'] })
+    await other.prompt('First')
+    expect(headHash(other)).not.toBe(headHash(first))
+  })
+
+  it('has no such hash before its first request', () => {
+    const env = setup([])
+    env.session.newConversation(env.peer, SECRET)
+    expect(headHash(env)).toBeNull()
+  })
+
+  it('keeps the hash it was stored with until its next request', async () => {
+    const first = setup([agent('One.')])
+    await first.prompt('First')
+
+    const second = setup([agent('One.')], {}, { toolNames: ['read_page'] })
+    second.session.restoreConversation(first.state(), SECRET)
+    second.session.sendConversationState(second.peer, SECRET)
+    expect(headHash(second)).toBe(headHash(first))
+
+    // And loses it with a new conversation.
+    second.session.newConversation(second.peer, SECRET)
+    expect(headHash(second)).toBeNull()
+  })
+
+  it('says when it goes on with another system prompt or other tools', async () => {
+    const script = [agent('One.'), agent('Two.'), agent('Three.')]
+    const first = setup(script)
+    await first.prompt('First')
+
+    const other = setup(script, {}, { toolNames: ['read_page', 'write_page'] })
+    other.session.restoreConversation(first.state(), SECRET)
+    await other.prompt('Second')
+    await other.prompt('Third')
+    expect(other.transcript().requests.map((r) => r.verdict)).toEqual([
+      // Nothing of it is in the provider's cache.
+      { unchanged: true, baseline: 'rebuilt', changes: [] },
+      { unchanged: true, changes: [] },
+    ])
+    // It's stored with the head it has now.
+    expect(headHash(other)).not.toBe(headHash(first))
+
+    const again = setup(script, {}, { toolNames: ['read_page', 'write_page'] })
+    again.session.restoreConversation(other.state(), SECRET)
+    await again.prompt('Fourth')
+    expect(again.transcript().requests[0]!.verdict.baseline).toBe('restored')
+  })
+
+  it('still declares a tool that is gone, and refuses a call to it', async () => {
+    const script = [
+      agent(call('t1', 'load_tools', { tools: ['search_text'] })),
+      agent(call('t2', 'search_text', { query: 'tram' })),
+      agent('Found.'),
+      // After the restore, on a page without the tool.
+      agent(call('t3', 'search_text', { query: 'bus' })),
+      agent(call('t4', 'load_tools', { tools: ['search_text'] })),
+      agent('Gone.'),
+    ]
+    const first = setup(script)
+    await first.prompt('Search.')
+
+    const remaining = ['read_page', 'write_page', 'delete_page']
+    const second = setup(script, {}, { toolNames: remaining })
+    second.session.restoreConversation(first.state(), SECRET)
+    await second.prompt('Search again.')
+
+    // The result that loaded it still refers to it, so it's declared.
+    const stored = second.stored()
+    expect(
+      stored
+        .flatMap((e) => e.blocks)
+        .flatMap((b) => (b.type === 'tool_result' ? (b.references ?? []) : [])),
+    ).toEqual(['search_text'])
+    const transcript = second.transcript()
+    expect(transcript.tools.find((t) => t.name === 'search_text')).toEqual({
+      name: 'search_text',
+      description: 'This tool is no longer available. Do not call it.',
+      input_schema: { type: 'object', properties: {} },
+      deferred: true,
+    })
+    expect(JSON.stringify(transcript.system)).not.toContain('search_text')
+
+    const after = toolResults(stored.map((e) => e.blocks))
+    expect(JSON.parse(after.t3!)).toEqual({
+      error: 'The tool "search_text" is no longer available.',
+    })
+    expect(JSON.parse(after.t4!)).toEqual({
+      error: 'No tools were loaded. There are no tools named: search_text.',
+    })
+    // The editor was never asked to run it.
+    expect(second.sent.filter((m) => m.type === 'tool_call')).toEqual([])
+    expect(changes(transcript)).toEqual([[], [], []])
+
+    // Restored again, it has the same system prompt and tools.
+    const third = setup(script, {}, { toolNames: remaining })
+    third.session.restoreConversation(second.state(), SECRET)
+    await third.prompt('And again.')
+    expect(third.transcript().requests[0]!.verdict.baseline).toBe('restored')
   })
 })

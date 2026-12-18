@@ -65,7 +65,7 @@ agent (see "Changes of the Page").
 | `server_tool_result`          | Result of a server-side tool (skills, plans) |
 | `done`                        | Turn complete                                |
 | `error`                       | Error with classified type                   |
-| `plan_update`                 | Plan state changed                           |
+| `plan_update`                 | The plan that runs, or `null` for none       |
 | `usage`                       | Token usage for the completed turn           |
 | `conversation_state`          | State snapshot for persistence               |
 | `conversation_restored`       | Conversation successfully restored           |
@@ -104,6 +104,12 @@ tools are always declared. `create_plan` refuses a second plan while one runs,
 `complete_plan_step` refuses when none does. When the model answers with text
 while a step is open, the server sends it back with a message that names the
 step.
+
+The plan belongs to the conversation: the server records it with the results of
+each response that changed it. So a restored conversation goes on with its plan,
+a retry or an edit of a message gives the plan back as it was before that
+message, and a summary keeps it. The server sends a `plan_update` in the first
+two cases, since the editor may show another plan.
 
 Plans give users visibility into what the agent intends to do and let them
 approve or reject the overall approach before any changes are made.
@@ -156,6 +162,9 @@ they are from then on:
 - **A provider that can't defer tools** (OpenAI, older Claude models) gets every
   tool in full; `load_tools` isn't declared, and `load_skills` returns the text
   only. Each provider says what it can do with a model (`capabilities(model)`).
+- **A tool that is gone** (see
+  [Conversation Persistence](#conversation-persistence)) stays declared for a
+  restored conversation that names it.
 
 ### Notes
 
@@ -231,7 +240,8 @@ message. A retry or an edit sends a `start` with `replaces: <id>`. The server
 removes that message and everything after it, then records the new one, so a
 message is never in the conversation twice. The editor restores the page's
 history to where it was when the message was sent, if it can still be reached.
-The retry of an error retries the user's last message in the same way.
+The retry of an error retries the user's last message in the same way. A plan
+that the removed messages began or worked on is what it was before them.
 
 A message from before a summary (see
 [The Context Ceiling](#the-context-ceiling)) offers neither: the server has no
@@ -307,7 +317,20 @@ restored:
   shows it shows the user's version. The editor renders it as text and sanitised
   markdown; don't derive anything from it
 - The whole conversation is stored, as it was sent to the model: a restored
-  conversation goes on where it stopped
+  conversation goes on where it stopped, with the plan that ran. The server
+  sends `conversation_restored` and a `plan_update`
+- The system prompt and the tools aren't stored: they're built anew with the
+  restored conversation's next message. The state has their hash, so the server
+  knows whether they're still the same. If they aren't (a deploy, another model,
+  other permissions), the provider's cache has nothing of the conversation, and
+  the transcript marks the request as `rebuilt`
+- A tool that the conversation names (a call, or a result that loaded it) and
+  that the page no longer has is still declared, deferred and as "no longer
+  available": the API refuses a result that refers to an undeclared tool. The
+  system prompt doesn't list it, `load_tools` doesn't know it, and a call to it
+  is refused
+- A state that an earlier version of the module stored isn't read: the restore
+  fails, and the client starts a new conversation
 
 ## Built-in Tools
 
