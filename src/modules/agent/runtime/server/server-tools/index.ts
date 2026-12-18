@@ -2,11 +2,11 @@ import { z } from 'zod'
 import type {
   ClientToolDefinition,
   ClientPlanState,
-  GenericContentBlock,
   GenericTextBlock,
   GenericSkillBlock,
   ServerMessage,
 } from '../../shared/types'
+import type { ToolResult } from '../../shared/toolResult'
 import type { ResolvedSkill } from '../skills/types'
 
 // ============================================================================
@@ -22,17 +22,6 @@ export type ServerPlanStep = {
 export type ServerPlan = {
   title: string
   steps: ServerPlanStep[]
-}
-
-// ============================================================================
-// Tool Result Entry
-// ============================================================================
-
-export type ToolResultEntry = {
-  type: 'tool_result'
-  tool_use_id: string
-  content: string
-  is_error?: boolean
 }
 
 // ============================================================================
@@ -56,7 +45,6 @@ export type ToolDefinitionContext = {
  * and communication helpers each handler needs.
  */
 export type ServerToolContext = {
-  toolUseId: string
   send: (message: ServerMessage) => void
   resolvedSkills: ResolvedSkill[]
   lazyToolNames: string[]
@@ -66,9 +54,6 @@ export type ServerToolContext = {
   setPlan: (plan: ServerPlan | null) => void
   toClientPlan: () => ClientPlanState | null
   waitForPlanApproval: () => Promise<boolean>
-  assistantContent: GenericContentBlock[]
-  commitMessagesEarly: (toolResult: ToolResultEntry) => void
-  updateLastToolResult: (toolUseId: string, content: string) => void
   /** Whether any non-server tools were called since the current plan step started. */
   planStepHasWork: boolean
   /** Mark that real work was performed for the current plan step. */
@@ -82,13 +67,14 @@ export type ServerToolContext = {
 // ============================================================================
 
 /**
- * Return type of a server-side tool handler.
+ * What a server-side tool's handler returns: the call's result. A handler
+ * doesn't write to the conversation itself; its result is recorded with the
+ * other results of the model's response.
  */
 export type ServerToolResult = {
-  toolResults: ToolResultEntry[]
+  result: ToolResult
+  /** Text for the model after the results: a loaded skill's content. */
   extraBlocks?: (GenericTextBlock | GenericSkillBlock)[]
-  /** When true, messages were already committed (e.g. create_plan). */
-  messagesCommitted?: boolean
 }
 
 // ============================================================================

@@ -6,6 +6,7 @@ import {
   getAgentTranscript,
   openAgentPanel,
   submitAgentPrompt,
+  transcriptText,
   waitForAgentReply,
 } from '../../support/agent'
 import {
@@ -75,11 +76,10 @@ describe('agent: selection context per message', async () => {
     await waitForAgentReply(page, 'Reply three.')
 
     const transcript = await getAgentTranscript(page)
-    // Role-`user` entries also include tool relays, whose content is an
-    // array — narrow to the plain-text prompts.
+    // The user's rows also include the tools' results, which have no text.
     const userTexts = transcript.messages
       .filter((m) => m.type === 'user')
-      .map((m) => (typeof m.seen === 'string' ? m.seen : ''))
+      .map(transcriptText)
 
     const find = (prompt: string): string => {
       const text = userTexts.find((t) => t.includes(prompt))

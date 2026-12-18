@@ -60,12 +60,8 @@ export function parseConversationData(
       },
     )
 
-    const serverParsed: {
-      messages: ConversationStateSnapshot['messages']
-      activatedLazyTools: ConversationStateSnapshot['activatedLazyTools']
-    } = JSON.parse(data.serverState)
-
-    if (!serverParsed?.messages?.length) return null
+    // The server's state is its own string: it isn't read here.
+    if (!data.serverState) return null
 
     return {
       uuid: data.uuid,
@@ -78,11 +74,7 @@ export function parseConversationData(
       usageTurns: parsed.usageTurns ?? [],
       feedbackItemIds: data.feedbackItemIds ?? [],
       feedback: data.feedback ?? [],
-      serverState: {
-        messages: serverParsed.messages,
-        activatedLazyTools: serverParsed.activatedLazyTools,
-        hash: data.hash,
-      },
+      serverState: { state: data.serverState, hash: data.hash },
     }
   } catch {
     return null

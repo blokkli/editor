@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { defineServerSideTool } from '..'
+import { ToolResult } from '../../../shared/toolResult'
 
 export default defineServerSideTool({
   name: 'load_skills',
@@ -67,32 +68,17 @@ export default defineServerSideTool({
     if (loaded.length > 0) {
       ctx.markPlanStepWork()
       return {
-        toolResults: [
-          {
-            type: 'tool_result',
-            tool_use_id: ctx.toolUseId,
-            content: JSON.stringify({
-              loaded,
-              ...(autoLoaded.length ? { tools_loaded: autoLoaded } : {}),
-              ...(errors.length ? { not_found: errors } : {}),
-            }),
-          },
-        ],
+        result: ToolResult.of({
+          loaded,
+          ...(autoLoaded.length ? { tools_loaded: autoLoaded } : {}),
+          ...(errors.length ? { not_found: errors } : {}),
+        }),
         extraBlocks,
       }
     }
 
     return {
-      toolResults: [
-        {
-          type: 'tool_result',
-          tool_use_id: ctx.toolUseId,
-          content: JSON.stringify({
-            error: `Skills not found: ${errors.join(', ')}`,
-          }),
-          is_error: true,
-        },
-      ],
+      result: ToolResult.error(`Skills not found: ${errors.join(', ')}`),
     }
   },
 })

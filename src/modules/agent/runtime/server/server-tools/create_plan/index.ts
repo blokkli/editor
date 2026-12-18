@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { defineServerSideTool } from '..'
 import type { ServerPlanStep } from '..'
+import { ToolResult } from '../../../shared/toolResult'
 
 const schema = z.object({
   title: z.string().describe('Short title for the plan'),
@@ -57,62 +58,45 @@ export default defineServerSideTool({
       label: title,
     })
 
-    // Commit messages before awaiting approval
-    ctx.commitMessagesEarly({
-      type: 'tool_result',
-      tool_use_id: ctx.toolUseId,
-      content: JSON.stringify({
-        status: 'awaiting_approval',
-        title,
-        steps: steps.map((s) => s.label),
-      }),
-    })
-
-    // Wait for user approval
+    // The call's result is the user's answer: it's recorded once, when
+    // they have given it.
     const approved = await ctx.waitForPlanApproval()
 
-    if (approved) {
-      // Use the local steps array (ctx.plan is a snapshot from construction time)
-      // The schema asks for at least two steps.
-      const firstStep = steps[0]!
-      firstStep.status = 'in_progress'
-      ctx.send({
-        type: 'plan_update',
-        plan: ctx.toClientPlan()!,
-      })
-
-      // Replace the placeholder tool result with approval + first step
-      ctx.updateLastToolResult(
-        ctx.toolUseId,
-        JSON.stringify({
-          approved: true,
-          message: 'Plan approved. Start executing now.',
-          current_step: {
-            label: firstStep.label,
-            description: firstStep.description,
-          },
-        }),
-      )
-    } else {
-      // Plan rejected
-      ctx.updateLastToolResult(
-        ctx.toolUseId,
-        JSON.stringify({
-          approved: false,
-          message:
-            'The user rejected the plan. Ask what they would like to change.',
-        }),
-      )
+    if (!approved) {
       ctx.setPlan(null)
       ctx.send({
         type: 'plan_update',
         plan: null,
       })
+      return {
+        result: ToolResult.of({
+          approved: false,
+          message:
+            'The user rejected the plan. Ask what they would like to change.',
+        }),
+      }
     }
 
+    // Use the local steps array (ctx.plan is a snapshot from construction time)
+    // The schema asks for at least two steps.
+    const firstStep = steps[0]!
+    firstStep.status = 'in_progress'
+    // The step starts now: what the response did before it isn't its work.
+    ctx.resetPlanStepWork()
+    ctx.send({
+      type: 'plan_update',
+      plan: ctx.toClientPlan()!,
+    })
+
     return {
-      toolResults: [],
-      messagesCommitted: true,
+      result: ToolResult.of({
+        approved: true,
+        message: 'Plan approved. Start executing now.',
+        current_step: {
+          label: firstStep.label,
+          description: firstStep.description,
+        },
+      }),
     }
   },
 })

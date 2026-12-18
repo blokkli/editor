@@ -1,0 +1,82 @@
+import { createHmac, timingSafeEqual } from 'node:crypto'
+import { deflateRawSync, inflateRawSync } from 'node:zlib'
+import { z } from 'zod'
+import type { ConversationStateSnapshot } from '../../shared/types'
+import { logEntrySchema } from '../classes/ConversationLog'
+import type { LogEntry } from '../classes/ConversationLog'
+
+/**
+ * The conversation as it is stored between two connections.
+ *
+ * The server serialises it to one string and signs the whole string with the
+ * secret of the backend's tokens (`runtimeConfig.blokkli.authSecret`). The
+ * client stores the string and its signature as they are and sends them back;
+ * what it sends is only read if the signature fits, so the model's past is
+ * what this server recorded.
+ *
+ * The string is compressed. A state is JSON inside the JSON of a WebSocket
+ * message and of the request that saves it: uncompressed, every quote of a
+ * tool result would be escaped at each level.
+ */
+export type StoredState = {
+  version: typeof STATE_VERSION
+  entries: LogEntry[]
+  /** The last number the log made an id from. */
+  lastId: number
+  activatedLazyTools: string[]
+}
+
+/** A state of another version isn't restored. */
+const STATE_VERSION = 1
+
+/** No conversation comes near it: a limit for what is inflated. */
+const MAX_STATE_BYTES = 64_000_000
+
+const storedStateSchema = z.object({
+  version: z.literal(STATE_VERSION),
+  entries: z.array(logEntrySchema),
+  lastId: z.number().int().nonnegative(),
+  activatedLazyTools: z.array(z.string()),
+})
+
+function sign(state: string, secret: string): string {
+  return createHmac('sha256', secret).update(state).digest('hex')
+}
+
+function signatureFits(state: string, hash: string, secret: string): boolean {
+  // Without a secret, anyone could compute the signature.
+  if (!secret) return false
+  const expected = Buffer.from(sign(state, secret), 'hex')
+  const given = Buffer.from(hash, 'hex')
+  return expected.length === given.length && timingSafeEqual(expected, given)
+}
+
+/** The state as the client stores it: one string and its signature. */
+export function packState(
+  state: Omit<StoredState, 'version'>,
+  secret: string,
+): ConversationStateSnapshot {
+  const json = JSON.stringify({ version: STATE_VERSION, ...state })
+  const packed = deflateRawSync(json).toString('base64')
+  return { state: packed, hash: sign(packed, secret) }
+}
+
+/**
+ * The state of a stored string. `null` when the signature doesn't fit, or
+ * when the string isn't a state of this version.
+ */
+export function unpackState(
+  snapshot: ConversationStateSnapshot,
+  secret: string,
+): StoredState | null {
+  if (!signatureFits(snapshot.state, snapshot.hash, secret)) return null
+  try {
+    const json = inflateRawSync(Buffer.from(snapshot.state, 'base64'), {
+      maxOutputLength: MAX_STATE_BYTES,
+    }).toString('utf8')
+    const parsed = storedStateSchema.safeParse(JSON.parse(json))
+    return parsed.success ? parsed.data : null
+  } catch {
+    return null
+  }
+}

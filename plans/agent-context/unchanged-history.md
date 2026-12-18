@@ -90,24 +90,25 @@ Paths under `src/modules/agent/runtime/`.
 
 1. **`ConversationLog`** (`server/classes/ConversationLog/`) replaces
    `ConversationHistory` and the classes of `ConversationMessage`.
-   - An entry is a user message or an assistant message. It has an id, says
+   - An entry is a user message (`prompt`), a response of the model (`response`)
+     or the results of a response's calls (`results`). It has an id, says
      whether the harness wrote it, and holds its blocks exactly as sent or
      received: the assistant's with their thinking blocks, a tool call's input
      as the model wrote it.
-   - It can `append`, `truncateAfter(entryId)` (retry or edit of a user message:
-     the end goes, which the docs allow) and `cut(summary)` (the ceiling: the
-     log starts again from the summary). Nothing else replaces, removes or
-     merges an entry.
+   - It can `append`, `truncateFrom(entryId)` (retry or edit of a user message:
+     the entry and the end go, which the docs allow) and `cut(summary)` (the
+     ceiling: the log starts again from the summary). Nothing else replaces,
+     removes or merges an entry. An id is never used twice.
    - `messages(capabilities)` is a pure function of the entries: two user
      entries in a row as one message, the notes placed by the rules below,
      thinking blocks before `thinkingFrom` left out.
    - Read from the log, not kept beside it: the loaded skills and tools, the
      refused calls, the last request's size.
 2. **Blocks as received.** The provider hands each block over when it's complete
-   (`content_block_stop`); `StreamAccumulator` no longer rebuilds them from
-   deltas. `transformText` ("ß" to "ss") applies to the copy streamed to the
-   client only. A tool call whose input isn't valid JSON is still recorded with
-   `{}` and an error result, as today, and logged: it can't be sent back as
+   (`content_block_stop`, the `block` stream event); `StreamAccumulator` is
+   gone. `transformText` ("ß" to "ss") applies to the copy streamed to the
+   client only. A tool call whose input isn't a JSON object is still recorded
+   with `{}` and an error result, as today, and logged: it can't be sent back as
    written.
 3. **The head** (`server/helpers/requestHead.ts`, `buildHead()`): the system
    prompt's blocks, the tool definitions sorted by name, and a hash of both with
@@ -335,10 +336,14 @@ restore and after a cut. Today it only writes differences, and never the title.
 ### Storing and restoring
 
 - **One signed string.** The server serialises the state
-  (`{ version, entries, turnCount, plan, headHash, thinkingFrom }`), signs all
-  of it (`server/helpers/security.ts`; today's HMAC covers two fields) and sends
-  the string. The client stores it unparsed and returns it on restore.
-  `activatedLazyTools` goes. The plan is stored (today it's lost).
+  (`{ version, entries, lastId, plan, headHash, thinkingFrom }`), compresses it
+  (deflate, base64: a state is JSON inside the JSON of a WebSocket message and
+  of the save's request, and every quote of a tool result would be escaped at
+  each level), signs the whole string (`server/helpers/storedState.ts`; the HMAC
+  covered two fields before) and sends the string with its signature. The client
+  stores both unparsed, in the adapter's `serverState` and `hash`, and returns
+  them on restore. `activatedLazyTools` goes (phase 3: until then it's in the
+  state). The plan is stored (today it's lost).
 - **Saved** when it is today (`sendConversationState`, at a turn's end), through
   `agentConversations.upsert`.
 - **Restored:** the log as stored, checked with Zod; the head built anew. The
@@ -353,9 +358,10 @@ restore and after a cut. Today it only writes differences, and never the title.
 ### The mock provider and the transcript
 
 - **The mock's turn** is the number of responses the model has given in the
-  conversation: `turnCount`, kept by the log and stored. Today the mock counts
-  the assistant messages of the request, which a harness-written exchange or a
-  cut would shift.
+  conversation: the log's `turnCount`, its response entries that the harness
+  didn't write (a cut adds those it removed, and stores that number). Before,
+  the mock counted the assistant messages of the request, which a
+  harness-written exchange or a cut would shift.
 - **New in a script:** `usage` on an agent entry (so that the ceiling can be
   reached), a `summary` entry (the cut's reply), a `ceiling` entry (the ceiling
   for this conversation, only with `enableMock`). The mock claims the 5.5

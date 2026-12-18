@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { defineServerSideTool } from '..'
+import { ToolResult } from '../../../shared/toolResult'
 
 const schema = z.object({})
 
@@ -25,32 +26,15 @@ export default defineServerSideTool({
     // Find current in_progress step
     const currentStep = ctx.plan?.steps.find((s) => s.status === 'in_progress')
     if (!ctx.plan || !currentStep) {
-      return {
-        toolResults: [
-          {
-            type: 'tool_result',
-            tool_use_id: ctx.toolUseId,
-            content: JSON.stringify({ error: 'No active plan step' }),
-            is_error: true,
-          },
-        ],
-      }
+      return { result: ToolResult.error('No active plan step') }
     }
 
     // Prevent advancing without doing any real work
     if (!ctx.planStepHasWork) {
       return {
-        toolResults: [
-          {
-            type: 'tool_result',
-            tool_use_id: ctx.toolUseId,
-            content: JSON.stringify({
-              error:
-                'You have not performed any work for this step yet. Use the appropriate tools to complete the step before marking it as done.',
-            }),
-            is_error: true,
-          },
-        ],
+        result: ToolResult.error(
+          'You have not performed any work for this step yet. Use the appropriate tools to complete the step before marking it as done.',
+        ),
       }
     }
 
@@ -81,19 +65,13 @@ export default defineServerSideTool({
 
     if (nextStep) {
       return {
-        toolResults: [
-          {
-            type: 'tool_result',
-            tool_use_id: ctx.toolUseId,
-            content: JSON.stringify({
-              completed: currentStep.label,
-              next_step: {
-                label: nextStep.label,
-                description: nextStep.description,
-              },
-            }),
+        result: ToolResult.of({
+          completed: currentStep.label,
+          next_step: {
+            label: nextStep.label,
+            description: nextStep.description,
           },
-        ],
+        }),
       }
     }
 
@@ -105,17 +83,11 @@ export default defineServerSideTool({
     })
 
     return {
-      toolResults: [
-        {
-          type: 'tool_result',
-          tool_use_id: ctx.toolUseId,
-          content: JSON.stringify({
-            completed: currentStep.label,
-            all_steps_completed: true,
-            message: 'All plan steps are completed. Summarize what was done.',
-          }),
-        },
-      ],
+      result: ToolResult.of({
+        completed: currentStep.label,
+        all_steps_completed: true,
+        message: 'All plan steps are completed. Summarize what was done.',
+      }),
     }
   },
 })

@@ -108,13 +108,13 @@ export type GenericMessage = {
 // ============================================================================
 
 /**
- * Snapshot of conversation state for persistence.
- * Sent from server to client after each completed turn.
- * The hash prevents client-side tampering.
+ * The conversation as the server stores it, sent to the client after each
+ * turn. The client keeps both strings as they are and sends them back to
+ * restore the conversation: only the server reads `state`, and it only takes
+ * one that its own `hash` (an HMAC of the whole string) fits.
  */
 export type ConversationStateSnapshot = {
-  messages: GenericMessage[]
-  activatedLazyTools: string[]
+  state: string
   hash: string
 }
 
@@ -325,7 +325,12 @@ export type TranscriptSystemPrompt = {
 export type TranscriptMessage = {
   type: 'agent' | 'user'
   /** The message as it is sent to the model. */
-  seen: string | GenericContentBlock[]
+  seen: GenericContentBlock[]
+  /**
+   * Written by the server itself: not the user's message, the model's
+   * response or the results of its calls.
+   */
+  harness?: true
 }
 
 /**
@@ -567,7 +572,7 @@ export const selectedBlockSchema = z.object({
   label: z.string(),
 })
 
-const genericContentBlockSchema = z.discriminatedUnion('type', [
+export const genericContentBlockSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), text: z.string() }),
   z.object({ type: z.literal('skill'), name: z.string(), text: z.string() }),
   z.object({
@@ -590,14 +595,8 @@ const genericContentBlockSchema = z.discriminatedUnion('type', [
   }),
 ])
 
-const genericMessageSchema = z.object({
-  role: z.enum(['user', 'assistant']),
-  content: z.union([z.string(), z.array(genericContentBlockSchema)]),
-})
-
 const conversationStateSnapshotSchema = z.object({
-  messages: z.array(genericMessageSchema),
-  activatedLazyTools: z.array(z.string()),
+  state: z.string(),
   hash: z.string(),
 })
 
@@ -664,7 +663,9 @@ export type MockRestoreEntry = z.infer<typeof mockRestoreEntrySchema>
  * export produced by the "Copy conversation JSON" action. Pasting an exported
  * transcript verbatim is a valid script; the mock replays only the `agent`
  * entries for the conversation loop, one per response, and an entry's
- * optional `usage` is what that response reports. The `routing`, `stream` and
+ * optional `usage` is what that response reports. It skips the entries marked
+ * `harness`: the server wrote those itself (a pre-seeded result, a tool it
+ * ran for a prompt), and writes them again. The `routing`, `stream` and
  * `restore` entries are optional (additive to the transcript shape) and drive
  * the first-message routing preprocess, the field edit streams and the
  * restore of the latest conversation.
@@ -675,6 +676,7 @@ const mockScriptSchema = z.array(
       type: z.enum(['user', 'agent']),
       content: z.union([z.string(), z.array(genericContentBlockSchema)]),
       usage: mockUsageSchema.optional(),
+      harness: z.literal(true).optional(),
     }),
     mockRoutingEntrySchema,
     mockStreamEntrySchema,

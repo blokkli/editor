@@ -58,6 +58,9 @@
             class="text-accent-700 font-bold text-xs uppercase tracking-wider mb-10"
           >
             {{ message.type === 'agent' ? 'AGENT' : 'USER' }}
+            <span v-if="message.harness" class="text-mono-600 font-normal">
+              written by the server
+            </span>
           </div>
           <MessageContent :content="message.seen" />
         </div>
@@ -138,9 +141,12 @@ function copyLastRequest() {
 }
 
 function copyConversation() {
+  // The mock provider plays this as a script. It skips the entries marked
+  // `harness`, which the server writes again.
   const snapshot = props.transcript.messages.map((m) => ({
     type: m.type,
     content: m.seen,
+    ...(m.harness ? { harness: true } : {}),
   }))
   const json = JSON.stringify(snapshot, null, 2)
   navigator.clipboard.writeText(json).then(() => flashCopied('conversation'))

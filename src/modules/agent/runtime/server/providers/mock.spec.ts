@@ -43,9 +43,8 @@ describe('createMockProvider', () => {
       { type: 'agent', content: [{ type: 'text', text: 'Hello!' }] },
     ]
     expect(await run(script, { turn: 0 })).toEqual([
-      { type: 'text_start' },
       { type: 'text_delta', text: 'Hello!' },
-      { type: 'text_end' },
+      { type: 'block', block: { type: 'text', text: 'Hello!' } },
       { type: 'message_end', stop_reason: 'end_turn' },
     ])
     // The script has only one agent turn.
@@ -57,9 +56,8 @@ describe('createMockProvider', () => {
   it('plays the first entry for a request without a turn', async () => {
     const script: MockScript = [{ type: 'agent', content: 'Hello!' }]
     expect(await run(script)).toEqual([
-      { type: 'text_start' },
       { type: 'text_delta', text: 'Hello!' },
-      { type: 'text_end' },
+      { type: 'block', block: { type: 'text', text: 'Hello!' } },
       { type: 'message_end', stop_reason: 'end_turn' },
     ])
   })
@@ -81,8 +79,15 @@ describe('createMockProvider', () => {
     ]
     expect(await run(script)).toEqual([
       { type: 'tool_use_start', id: 't1', name: 'get_page_text' },
-      { type: 'tool_use_delta', partial_json: '{"foo":"bar"}' },
-      { type: 'tool_use_end' },
+      {
+        type: 'block',
+        block: {
+          type: 'tool_use',
+          id: 't1',
+          name: 'get_page_text',
+          input: { foo: 'bar' },
+        },
+      },
       { type: 'message_end', stop_reason: 'tool_use' },
     ])
   })
@@ -106,9 +111,8 @@ describe('createMockProvider', () => {
       },
     ]
     expect(await run(script, { messages, turn: 0 })).toEqual([
-      { type: 'text_start' },
       { type: 'text_delta', text: 'First.' },
-      { type: 'text_end' },
+      { type: 'block', block: { type: 'text', text: 'First.' } },
       { type: 'message_end', stop_reason: 'end_turn' },
     ])
   })
@@ -149,26 +153,62 @@ describe('createMockProvider', () => {
 
     // The first response: text + tool_use.
     expect(await run(script, { turn: 0 })).toEqual([
-      { type: 'text_start' },
       {
         type: 'text_delta',
         text: 'I\'ll search for mentions of "Drupal" on the page.',
       },
-      { type: 'text_end' },
+      {
+        type: 'block',
+        block: {
+          type: 'text',
+          text: 'I\'ll search for mentions of "Drupal" on the page.',
+        },
+      },
       { type: 'tool_use_start', id: 'toolu_1', name: 'search_text' },
       {
-        type: 'tool_use_delta',
-        partial_json: '{"query":"Drupal","limit":20}',
+        type: 'block',
+        block: {
+          type: 'tool_use',
+          id: 'toolu_1',
+          name: 'search_text',
+          input: { query: 'Drupal', limit: 20 },
+        },
       },
-      { type: 'tool_use_end' },
       { type: 'message_end', stop_reason: 'tool_use' },
     ])
 
     // The second: the user entries between them aren't played.
     expect(await run(script, { turn: 1 })).toEqual([
-      { type: 'text_start' },
       { type: 'text_delta', text: 'No mentions found.' },
-      { type: 'text_end' },
+      { type: 'block', block: { type: 'text', text: 'No mentions found.' } },
+      { type: 'message_end', stop_reason: 'end_turn' },
+    ])
+  })
+
+  it('skips the entries of a transcript that the server wrote itself', async () => {
+    // A transcript of a prompt with a pre-seeded result: the server writes
+    // that call again when the script is played.
+    const script: MockScript = [
+      { type: 'user', content: 'Fix the page.' },
+      {
+        type: 'agent',
+        harness: true,
+        content: [
+          { type: 'tool_use', id: 'harness_2', name: 'read_page', input: {} },
+        ],
+      },
+      {
+        type: 'user',
+        harness: true,
+        content: [
+          { type: 'tool_result', tool_use_id: 'harness_2', content: '{}' },
+        ],
+      },
+      { type: 'agent', content: 'Fixed.' },
+    ]
+    expect(await run(script, { turn: 0 })).toEqual([
+      { type: 'text_delta', text: 'Fixed.' },
+      { type: 'block', block: { type: 'text', text: 'Fixed.' } },
       { type: 'message_end', stop_reason: 'end_turn' },
     ])
   })

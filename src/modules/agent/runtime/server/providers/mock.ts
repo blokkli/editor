@@ -38,7 +38,8 @@ function toolUseFromBlock(
 function normaliseScript(script: MockScript): MockTurn[] {
   const turns: MockTurn[] = []
   for (const entry of script) {
-    if (entry.type !== 'agent') continue
+    // An entry the server wrote itself is no response of the model.
+    if (entry.type !== 'agent' || entry.harness) continue
     if (typeof entry.content === 'string') {
       turns.push({ text: entry.content, usage: entry.usage })
       continue
@@ -64,8 +65,10 @@ function normaliseScript(script: MockScript): MockTurn[] {
 /**
  * Build a mock provider that replays a scripted conversation. The mock is
  * stateless across `createStream` calls: the entry to play is the request's
- * `turn`, the number of responses the conversation has had so far (the first
- * entry without one, as for a field edit stream).
+ * `turn`, the number of responses the model has given in the conversation so
+ * far (the first entry without one, as for a field edit stream). Entries
+ * marked `harness` aren't played: a transcript has them for the calls the
+ * server made itself.
  *
  * When the script is exhausted (turn index >= number of agent turns in the
  * script), the provider yields a single `message_end { end_turn }` and exits,
@@ -93,19 +96,14 @@ export function createMockProvider(script: MockScript): AIProvider {
 
       if (turn.text) {
         if (options.signal?.aborted) return
-        yield { type: 'text_start' }
         yield { type: 'text_delta', text: turn.text }
-        yield { type: 'text_end' }
+        yield { type: 'block', block: { type: 'text', text: turn.text } }
       }
 
       for (const tu of turn.toolUses ?? []) {
         if (options.signal?.aborted) return
         yield { type: 'tool_use_start', id: tu.id, name: tu.name }
-        yield {
-          type: 'tool_use_delta',
-          partial_json: JSON.stringify(tu.input),
-        }
-        yield { type: 'tool_use_end' }
+        yield { type: 'block', block: { type: 'tool_use', ...tu } }
       }
 
       if (options.signal?.aborted) return

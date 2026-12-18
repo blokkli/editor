@@ -7,13 +7,12 @@ import type {
   ClientPlanState,
   ClientPlanStep,
   ConversationStateSnapshot,
-  GenericContentBlock,
-  GenericTextBlock,
   GenericSkillBlock,
   MockScript,
   PageState,
   SelectedBlock,
   Transcript,
+  TranscriptMessage,
   TranscriptRequest,
 } from '../../../shared/types'
 import { coerceStringifiedParams } from '../../../shared/toolParams'
@@ -30,16 +29,13 @@ import {
 } from '#blokkli-build/agent-server'
 import type { AIProvider } from '../../providers/types'
 import { send } from '../../helpers/socket'
-import { ConversationHistory } from '../ConversationHistory'
-import {
-  UserPromptMessage,
-  AssistantMessage,
-  ToolRelayMessage,
-} from '../ConversationMessage'
+import { ConversationLog } from '../ConversationLog'
+import { Round } from '../Round'
 import { resolveSkills } from '../../helpers/skills'
 import { classifyError } from '../../helpers/errors'
-import { computeStateHash, verifyStateHash } from '../../helpers/security'
+import { packState, unpackState } from '../../helpers/storedState'
 import { validateMessages } from '../../helpers/messages'
+import { transformText } from '../../helpers/text'
 import { formatSelectionMarker } from '../../helpers/selectionMarker'
 import { formatPageStateNote } from '../../helpers/pageStateNote'
 import { PrefixGuard } from '../../helpers/prefixGuard'
@@ -48,12 +44,11 @@ import type {
   ServerPlan,
   ServerSideTool,
   ServerToolContext,
+  ServerToolResult,
   ToolDefinitionContext,
-  ToolResultEntry,
 } from '../../server-tools'
 import type { ResolvedSkill } from '../../skills/types'
 import { buildDefinition, stripSchemaOverhead } from '../../server-tools'
-import { StreamAccumulator } from '../StreamAccumulator'
 
 import loadSkillTool from '../../server-tools/load_skills'
 import loadToolsTool from '../../server-tools/load_tools'
@@ -104,8 +99,8 @@ function pageStateOfContext(ctx: PageContext): PageState {
 // ============================================================================
 
 export class Session {
-  /** The single, immutable source of truth for the conversation. */
-  private history = new ConversationHistory()
+  /** The conversation: every message, as it was sent or received. */
+  private log = new ConversationLog()
   pendingToolCalls = new Map<
     string,
     {
@@ -136,12 +131,12 @@ export class Session {
    * The volatile page state as last announced to the LLM (via init's system
    * prompt or a previous `[Editor context …]` note). Diffing against it
    * decides whether the next user message needs a note. NOT rolled back with
-   * history truncation on retry — a flip-and-back could emit a note about a
+   * the conversation on a retry — a flip-and-back could emit a note about a
    * change the truncated transcript never saw, which is harmless.
    */
   private lastAnnouncedPageState?: PageState
   /**
-   * Set after a conversation restore: the restored history may have been
+   * Set after a conversation restore: the restored conversation may have been
    * written under a different mode/language (the persistence snapshot stores
    * no page context), so the next user message carries a full context note
    * instead of a diff.
@@ -326,14 +321,19 @@ export class Session {
   }
 
   /**
-   * Remove the Nth real user turn (0-based) and every message after it.
-   * "Real user turn" excludes tool-result relays. Throws if the index is
-   * out of range.
+   * Remove the Nth message of the user (0-based) and everything after it.
+   * Throws if the index is out of range.
    */
   private truncateAtUserMessage(targetIndex: number): void {
-    // Throws if out of range — leaves state untouched in that case.
-    this.history.truncateAtUserTurn(targetIndex)
-    this.guard.truncated(this.history.length)
+    const prompts = this.log.userPrompts
+    const prompt = prompts[targetIndex]
+    // Leaves the state untouched in that case.
+    if (!prompt) {
+      throw new Error(
+        `rollbackToUserMessageIndex ${targetIndex} out of range (only ${prompts.length} real user turns)`,
+      )
+    }
+    this.guard.truncated(this.log.truncateFrom(prompt.id))
 
     // Caches tied to the truncated turns are no longer valid.
     this.lastTools = []
@@ -377,13 +377,13 @@ export class Session {
   }
 
   acceptChanges(peer: Peer, authSecret: string): void {
-    this.safePushUserMessage(`[System: Changes accepted and applied.]`)
+    this.appendHarnessPrompt(`[System: Changes accepted and applied.]`)
     send(peer, { type: 'done', message: 'Changes accepted' })
     this.sendConversationState(peer, authSecret)
   }
 
   rejectChanges(peer: Peer, authSecret: string): void {
-    this.safePushUserMessage(
+    this.appendHarnessPrompt(
       `[System: Changes rejected. All pending changes have been reverted. The page is back to its previous state.]`,
     )
     send(peer, { type: 'done', message: 'Changes rejected' })
@@ -420,7 +420,7 @@ export class Session {
       pending.reject(new Error('Cancelled'))
     }
     this.pendingToolCalls.clear()
-    this.history.clear()
+    this.log.clear()
     this.lastTools = []
     this.lastDebugPayload = null
     this.startRequestLog('new')
@@ -453,7 +453,7 @@ export class Session {
       this.pendingPlanApproval = null
     }
     this.plan = null
-    this.history.clear()
+    this.log.clear()
     this.toolNames = []
     this.lazyToolNames = []
     this.activatedLazyTools.clear()
@@ -470,43 +470,45 @@ export class Session {
   }
 
   /**
-   * The conversation as the client stores it: every message as it was sent
-   * to the model, so that a restored conversation goes on where it stopped.
+   * The conversation as the client stores it: every entry as it was sent to
+   * the model or received from it, so that a restored conversation goes on
+   * where it stopped. One signed string, which only this server reads.
    */
   getConversationStateForPersistence(
     authSecret: string,
   ): ConversationStateSnapshot {
-    const messages = this.history.toWireAll()
-    const activatedLazyTools = Array.from(this.activatedLazyTools)
-    const hash = computeStateHash(messages, activatedLazyTools, authSecret)
-    return {
-      messages,
-      activatedLazyTools,
-      hash,
-    }
+    return packState(
+      {
+        ...this.log.snapshot(),
+        activatedLazyTools: Array.from(this.activatedLazyTools),
+      },
+      authSecret,
+    )
   }
 
   /**
-   * Restore conversation state from a client-provided snapshot.
-   * Verifies HMAC integrity before loading.
+   * Restore a conversation from the string a client stored. It's only read
+   * when its signature fits.
    */
   restoreConversation(
-    state: ConversationStateSnapshot,
+    snapshot: ConversationStateSnapshot,
     authSecret: string,
   ): {
     success: boolean
     reason?: string
   } {
-    if (!verifyStateHash(state, authSecret)) {
-      return { success: false, reason: 'Invalid state hash' }
+    const state = unpackState(snapshot, authSecret)
+    if (!state) {
+      return { success: false, reason: 'Invalid state' }
     }
 
-    const issues = validateMessages(state.messages)
-    if (issues.length > 0) {
+    const log = new ConversationLog()
+    log.restore(state)
+    if (validateMessages(log.messages()).length > 0) {
       return { success: false, reason: 'Invalid message structure' }
     }
 
-    this.history.replaceAll(state.messages)
+    this.log = log
     this.lastTools = []
     this.startRequestLog('restored')
 
@@ -518,10 +520,10 @@ export class Session {
 
     this.plan = null
 
-    // The restored history may have been written under a different edit mode
-    // or language — the snapshot deliberately stores no page context. The next
-    // user message must carry a full `[Editor context …]` note instead of a
-    // diff so the LLM knows where the conversation resumed.
+    // The restored conversation may have been written under a different edit
+    // mode or language: the state stores no page context. The next user
+    // message must carry a full `[Editor context …]` note instead of a diff
+    // so the LLM knows where the conversation resumed.
     this.stateBaselineUnknown = true
 
     return { success: true }
@@ -627,7 +629,7 @@ export class Session {
       // On the first message of a fresh conversation there is nothing to
       // contrast a "changed" note against — the system prompt (built from the
       // merged context below) is simply correct from the start.
-      if (this.history.length > 0) {
+      if (this.log.length > 0) {
         pageStateNote = formatPageStateNote(
           this.lastAnnouncedPageState,
           pageState,
@@ -698,29 +700,23 @@ export class Session {
 
     userParts.push(prompt)
 
-    const userMessage =
-      autoLoadedSkillBlocks.length > 0
-        ? new UserPromptMessage([
-            ...autoLoadedSkillBlocks,
-            { type: 'text', text: userParts.join('\n\n') },
-          ])
-        : new UserPromptMessage(userParts.join('\n\n'))
-    this.history.append(userMessage)
+    const userPrompt = this.log.append({
+      kind: 'prompt',
+      blocks: [
+        ...autoLoadedSkillBlocks,
+        { type: 'text', text: userParts.join('\n\n') },
+      ],
+    })
 
-    // Inject pre-seeded tool results as synthetic assistant/user message pairs.
-    // These appear in the conversation history so the LLM sees the analysis
-    // without needing to call the tools itself.
-    if (preSeededResults?.length) {
-      for (let i = 0; i < preSeededResults.length; i++) {
-        const preSeeded = preSeededResults[i]!
-        const toolUseId = `preseed_${i}`
-        this.pushToolExchange(
-          toolUseId,
-          preSeeded.toolName,
-          preSeeded.params,
-          ToolResult.fromWire(JSON.stringify(preSeeded.result)),
-        )
-      }
+    // Pre-seeded results: calls the server writes itself, with the results
+    // the client sent along. The LLM sees the analysis without needing to
+    // call the tools.
+    for (const preSeeded of preSeededResults ?? []) {
+      this.log.appendHarnessCall(
+        preSeeded.toolName,
+        preSeeded.params,
+        ToolResult.of(preSeeded.result),
+      )
     }
 
     // Auto-execute tools: dispatch to client via normal tool_call flow and
@@ -732,7 +728,6 @@ export class Session {
       for (let i = 0; i < autoExecuteTools.length; i++) {
         const autoTool = autoExecuteTools[i]!
         const callId = `auto_${i}`
-        const toolUseId = `auto_tu_${i}`
 
         // Same mode gate as LLM-initiated tool calls: prompt templates are
         // client-trusted, but the template may predate a mode change. The
@@ -740,8 +735,7 @@ export class Session {
         if (!this.toolAllowedInMode(autoTool.toolName)) {
           hasErrors = true
           allSkip = false
-          this.pushToolExchange(
-            toolUseId,
+          this.log.appendHarnessCall(
             autoTool.toolName,
             autoTool.params,
             ToolResult.error(
@@ -772,19 +766,13 @@ export class Session {
             }
             result = ToolResult.fromClientResult(clientResult.result)
           }
-          this.pushToolExchange(
-            toolUseId,
-            autoTool.toolName,
-            autoTool.params,
-            result,
-          )
+          this.log.appendHarnessCall(autoTool.toolName, autoTool.params, result)
         } catch {
           hasErrors = true
           allSkip = false
           // Client disconnected or cancelled — inject error result so the
           // LLM can see the failure and decide what to do.
-          this.pushToolExchange(
-            toolUseId,
+          this.log.appendHarnessCall(
             autoTool.toolName,
             autoTool.params,
             ToolResult.error('Auto-executed tool call was cancelled.'),
@@ -835,25 +823,11 @@ export class Session {
         // Send thinking indicator
         send(peer, { type: 'thinking' })
 
-        // Accumulate streamed text + tool_use deltas into completed content
-        // blocks for this assistant turn. `assistantContent` aliases the
-        // accumulator's live block array so the dispatch/commit code below can
-        // keep appending to (and resetting) it directly.
-        const accumulator = new StreamAccumulator()
-        const assistantContent = accumulator.blocks
-        const toolResults: Array<{
-          type: 'tool_result'
-          tool_use_id: string
-          content: string
-          is_error?: boolean
-        }> = []
-        const extraBlocks: (GenericTextBlock | GenericSkillBlock)[] = []
-        // The tool calls of this round whose input didn't parse: cut off, if
-        // the response ended at its token limit.
-        const malformedResults: (typeof toolResults)[number][] = []
-
-        // Flag set by create_plan: messages already committed, skip normal commit
-        let messagesCommittedByPlanTool = false
+        // This response of the model, with its calls and their results.
+        const round = new Round()
+        // The calls of this round whose input didn't parse: cut off, if the
+        // response ended at its token limit.
+        const malformedCalls: string[] = []
 
         // Everything the LLM gets to see this turn is filtered by the CURRENT
         // edit mode — init sends the client's full capability set, and the
@@ -917,7 +891,7 @@ export class Session {
         const model = getDefaultModel(models)?.name ?? ''
         // Every message as it was recorded: nothing of an earlier request
         // is shortened or replaced.
-        const messages = this.history.toWireAll()
+        const messages = this.log.messages()
 
         // What this request changes of the one before it is only reported.
         const request: TranscriptRequest = {
@@ -941,7 +915,7 @@ export class Session {
             tools: allTools,
             maxTokens: MAX_OUTPUT_TOKENS,
             signal: this.abortController.signal,
-            turn: this.history.countAssistantMessages(),
+            turn: this.log.turnCount,
           },
         )
 
@@ -958,187 +932,141 @@ export class Session {
                 this.lastDebugPayload = event.payload
                 break
 
-              case 'text_start':
-                accumulator.startText()
-                break
-
-              case 'text_delta': {
-                const transformed = accumulator.pushTextDelta(event.text)
-                if (transformed !== null) {
-                  send(peer, { type: 'text_delta', content: transformed })
-                }
-                break
-              }
-
-              case 'text_end':
-                accumulator.endText()
+              case 'text_delta':
+                // The user reads the Swiss spelling; the conversation keeps
+                // the text as the model wrote it.
+                send(peer, {
+                  type: 'text_delta',
+                  content: transformText(event.text),
+                })
                 break
 
               case 'tool_use_start':
-                accumulator.startToolUse(event.id, event.name)
                 // The editor shows the tool while the model writes its input,
                 // which can take a while (a composition's source).
                 send(peer, { type: 'tool_start', tool: event.name })
                 break
 
-              case 'tool_use_delta':
-                accumulator.pushToolUseDelta(event.partial_json)
-                break
+              case 'block': {
+                round.received(event.block)
+                if (event.block.type !== 'tool_use') break
+                const { id: toolUseId, name: toolName, input } = event.block
 
-              case 'tool_use_end': {
-                const finished = accumulator.finishToolUse()
-                if (finished) {
-                  if (!finished.ok) {
-                    // Malformed JSON from the model — the tool_use block was
-                    // recorded so the message structure stays valid; return an
-                    // error result so the LLM can retry. message_end says
-                    // whether it was cut off instead.
-                    const result = {
-                      type: 'tool_result' as const,
-                      tool_use_id: finished.id,
-                      content: JSON.stringify({
-                        error:
-                          'Your tool call produced malformed JSON input. Please try again.',
-                      }),
-                      is_error: true,
-                    }
-                    toolResults.push(result)
-                    malformedResults.push(result)
-                    break
-                  }
-                  const { id: toolUseId, name: toolName, input } = finished
-                  const inputJson = finished.inputJson
-                  const callId = `tc_${toolCallCounter++}`
-
-                  // Detect repeated identical tool calls (same name + input).
-                  const toolCallKey = toolName + ':' + inputJson
-                  if (toolCallKey === lastToolCallKey) {
-                    consecutiveIdenticalCalls++
-                  } else {
-                    lastToolCallKey = toolCallKey
-                    consecutiveIdenticalCalls = 1
-                  }
-
-                  if (consecutiveIdenticalCalls > MAX_IDENTICAL_CALLS) {
-                    toolResults.push({
-                      type: 'tool_result',
-                      tool_use_id: toolUseId,
-                      content: JSON.stringify({
-                        error: `You have called "${toolName}" ${consecutiveIdenticalCalls} times in a row with identical parameters and received the same result each time. Stop repeating this call. Use the information you already have or try a different approach.`,
-                      }),
-                      is_error: true,
-                    })
-                    break
-                  }
-
-                  // Server-side tool: dispatch in-process.
-                  const matchedServerTool = serverTools.find(
-                    (t) => t.name === toolName,
+                if (event.malformed) {
+                  // Malformed JSON from the model: the call is recorded, so
+                  // that the response stays what the model wrote, and its
+                  // error lets the LLM retry. message_end says whether it
+                  // was cut off instead.
+                  round.result(
+                    toolUseId,
+                    ToolResult.error(
+                      'Your tool call produced malformed JSON input. Please try again.',
+                    ),
                   )
-                  if (matchedServerTool) {
-                    const dispatch = await this.dispatchServerTool(
-                      matchedServerTool,
-                      {
-                        toolUseId,
-                        input,
-                        defCtx,
-                        resolvedSkills,
-                        peer,
-                        assistantContent,
-                      },
-                    )
-                    toolResults.push(...dispatch.toolResults)
-                    if (dispatch.extraBlocks) {
-                      extraBlocks.push(...dispatch.extraBlocks)
-                    }
-                    if (dispatch.messagesCommitted) {
-                      messagesCommittedByPlanTool = true
-                    }
-                    break
-                  }
-
-                  // Client-side tool: refuse calls not allowed in the current
-                  // edit mode. Per-turn listing keeps out-of-mode tools away
-                  // from the LLM, but a stale tool_use replayed from history
-                  // (or a hallucinated name) can still arrive. Unconditional —
-                  // no hidden-failure escape hatch. This gates LLM behavior
-                  // only, NOT authorization: the backend enforces permissions
-                  // on every mutation regardless of what the agent believes.
-                  if (!this.toolAllowedInMode(toolName)) {
-                    toolResults.push({
-                      type: 'tool_result',
-                      tool_use_id: toolUseId,
-                      content: JSON.stringify({
-                        error: `The tool "${toolName}" is not available in the current edit mode ("${this.pageContext?.editMode}"). The Edit Mode section of the system prompt describes what is currently allowed.`,
-                      }),
-                      is_error: true,
-                    })
-                    break
-                  }
-
-                  // Validate the arguments server-side first.
-                  // A malformed call is rejected silently — the error goes to
-                  // the LLM (and the transcript) for a retry, but no `tool_call`
-                  // is sent to the peer, so the UI shows nothing. If the model
-                  // keeps failing, fall through after a couple tries so the
-                  // error surfaces instead of spinning invisibly.
-                  const validation = this.validateClientToolInput(
-                    toolName,
-                    input,
+                  malformedCalls.push(toolUseId)
+                  console.warn(
+                    `[blokkli agent] The input of a "${toolName}" call wasn't a JSON object: the call is recorded with an empty input.`,
                   )
-                  if (!validation.ok) {
-                    this.refusedForShape++
-                  }
-                  if (
-                    !validation.ok &&
-                    consecutiveValidationFailures <
-                      MAX_HIDDEN_VALIDATION_FAILURES
-                  ) {
-                    consecutiveValidationFailures++
-                    toolResults.push({
-                      type: 'tool_result',
-                      tool_use_id: toolUseId,
-                      content: JSON.stringify({ error: validation.error }),
-                      is_error: true,
-                    })
-                    break
-                  }
-                  consecutiveValidationFailures = 0
-
-                  toolResults.push(
-                    ...(await this.dispatchClientTool({
-                      toolUseId,
-                      toolName,
-                      callId,
-                      input,
-                      peer,
-                    })),
-                  )
+                  break
                 }
+
+                const callId = `tc_${toolCallCounter++}`
+
+                // Detect repeated identical tool calls (same name + input).
+                const toolCallKey = toolName + ':' + JSON.stringify(input)
+                if (toolCallKey === lastToolCallKey) {
+                  consecutiveIdenticalCalls++
+                } else {
+                  lastToolCallKey = toolCallKey
+                  consecutiveIdenticalCalls = 1
+                }
+
+                if (consecutiveIdenticalCalls > MAX_IDENTICAL_CALLS) {
+                  round.result(
+                    toolUseId,
+                    ToolResult.error(
+                      `You have called "${toolName}" ${consecutiveIdenticalCalls} times in a row with identical parameters and received the same result each time. Stop repeating this call. Use the information you already have or try a different approach.`,
+                    ),
+                  )
+                  break
+                }
+
+                // Server-side tool: dispatch in-process.
+                const matchedServerTool = serverTools.find(
+                  (t) => t.name === toolName,
+                )
+                if (matchedServerTool) {
+                  const dispatch = await this.dispatchServerTool(
+                    matchedServerTool,
+                    { input, defCtx, resolvedSkills, peer },
+                  )
+                  round.result(toolUseId, dispatch.result)
+                  if (dispatch.extraBlocks) {
+                    round.attach(...dispatch.extraBlocks)
+                  }
+                  break
+                }
+
+                // Client-side tool: refuse calls not allowed in the current
+                // edit mode. Per-turn listing keeps out-of-mode tools away
+                // from the LLM, but a stale tool_use replayed from history
+                // (or a hallucinated name) can still arrive. Unconditional —
+                // no hidden-failure escape hatch. This gates LLM behavior
+                // only, NOT authorization: the backend enforces permissions
+                // on every mutation regardless of what the agent believes.
+                if (!this.toolAllowedInMode(toolName)) {
+                  round.result(
+                    toolUseId,
+                    ToolResult.error(
+                      `The tool "${toolName}" is not available in the current edit mode ("${this.pageContext?.editMode}"). The Edit Mode section of the system prompt describes what is currently allowed.`,
+                    ),
+                  )
+                  break
+                }
+
+                // Validate the arguments server-side first.
+                // A malformed call is rejected silently — the error goes to
+                // the LLM (and the transcript) for a retry, but no `tool_call`
+                // is sent to the peer, so the UI shows nothing. If the model
+                // keeps failing, fall through after a couple tries so the
+                // error surfaces instead of spinning invisibly.
+                const validation = this.validateClientToolInput(toolName, input)
+                if (!validation.ok) {
+                  this.refusedForShape++
+                }
+                if (
+                  !validation.ok &&
+                  consecutiveValidationFailures < MAX_HIDDEN_VALIDATION_FAILURES
+                ) {
+                  consecutiveValidationFailures++
+                  round.result(toolUseId, ToolResult.error(validation.error))
+                  break
+                }
+                consecutiveValidationFailures = 0
+
+                round.result(
+                  toolUseId,
+                  await this.dispatchClientTool({
+                    toolName,
+                    callId,
+                    input,
+                    peer,
+                  }),
+                )
                 break
               }
-
-              case 'reasoning_summary':
-                // Store reasoning in assistant content so it's fed back on
-                // subsequent turns. The encryptedContent is the opaque blob
-                // that OpenAI requires for stateless multi-turn reasoning
-                // (when store: false).
-                assistantContent.push({
-                  type: 'reasoning',
-                  id: event.id,
-                  text: event.text,
-                  encryptedContent: event.encryptedContent,
-                })
-                break
 
               case 'message_end': {
                 // The response ended at its token limit in the middle of a
                 // tool call: the same call again would end the same way.
                 if (event.stop_reason === 'max_tokens') {
-                  for (const result of malformedResults) {
-                    result.content = JSON.stringify({
-                      error: `Your tool call was cut off: the response reached its limit of ${MAX_OUTPUT_TOKENS} tokens before the input was complete, so the tool didn't run. Don't repeat it as it was: make the input shorter, or split the work into several calls (create a smaller part first, then add to it).`,
-                    })
+                  for (const toolUseId of malformedCalls) {
+                    round.result(
+                      toolUseId,
+                      ToolResult.error(
+                        `Your tool call was cut off: the response reached its limit of ${MAX_OUTPUT_TOKENS} tokens before the input was complete, so the tool didn't run. Don't repeat it as it was: make the input shorter, or split the work into several calls (create a smaller part first, then add to it).`,
+                      ),
+                    )
                   }
                 }
                 const usage = createUsageTurn(event, getDefaultModel(models))
@@ -1162,7 +1090,7 @@ export class Session {
           // be retried.
           const isApiError =
             typeof (streamError as { status?: unknown }).status === 'number'
-          const isRetryable = !isApiError && toolResults.length === 0
+          const isRetryable = !isApiError && !round.hasResults
 
           if (isRetryable && streamRetryCount < MAX_STREAM_RETRIES) {
             streamRetryCount++
@@ -1176,8 +1104,8 @@ export class Session {
           // For transient errors that exhausted retries: roll back the
           // user message (if no turns committed anything to messages)
           // so the user can simply re-send their prompt.
-          if (isRetryable && this.history.peekLast() === userMessage) {
-            this.history.popLast()
+          if (isRetryable && this.log.last === userPrompt) {
+            this.guard.truncated(this.log.truncateFrom(userPrompt.id))
             console.error(
               '[blokkli agent] Transient stream error, retries exhausted:',
               streamError,
@@ -1195,58 +1123,36 @@ export class Session {
           break
         }
 
-        // If create_plan handled messages directly, skip normal commit
-        // and continue to the next agent loop iteration.
-        if (messagesCommittedByPlanTool) {
-          // A new plan was just created/approved — reset work tracking
-          this.planStepHasWork = false
-          continue
-        }
+        // The response, its calls and their results: recorded in one step.
+        round.appendTo(this.log)
 
-        // Commit the assistant turn (a copy — the accumulator buffer for this
-        // round is reused by `commitMessagesEarly`).
-        if (assistantContent.length) {
-          this.history.append(new AssistantMessage([...assistantContent]))
-        }
-
-        // Commit the tool-result relay.
-        if (toolResults.length) {
-          const relay = ToolRelayMessage.fromWire({
-            role: 'user',
-            content: [...toolResults, ...extraBlocks],
-          })
-          this.history.append(relay)
+        if (round.hasResults) {
           // Reset retry counters — the LLM is making progress
           planRetryCount = 0
           streamRetryCount = 0
+          continue
         }
 
-        // If no tool calls were made, check if there's an active plan.
-        // If so, retry the loop — the system prompt (rebuilt each iteration)
-        // includes the active plan step instructions. Limit retries to
-        // prevent infinite loops.
-        if (toolResults.length === 0) {
-          const hasActivePlan =
-            this.plan && this.plan.steps.some((s) => s.status === 'in_progress')
-          if (hasActivePlan && planRetryCount < 2) {
-            planRetryCount++
-            // Push a minimal user message to maintain valid message
-            // alternation. The system prompt (rebuilt each iteration)
-            // carries the authoritative plan continuation instruction.
-            this.safePushUserMessage('[Continue with the plan.]')
-            continue
-          }
-
-          const finalMessage = assistantContent
-            .filter(
-              (c): c is { type: 'text'; text: string } => c.type === 'text',
-            )
-            .map((t) => t.text)
-            .join('\n')
-            .trim()
-          send(peer, { type: 'done', message: finalMessage || undefined })
-          break
+        // No tool calls were made. With an active plan, retry the loop — the
+        // system prompt (rebuilt each iteration) includes the active plan
+        // step instructions. Limit retries to prevent infinite loops.
+        const hasActivePlan =
+          this.plan && this.plan.steps.some((s) => s.status === 'in_progress')
+        if (hasActivePlan && planRetryCount < 2) {
+          planRetryCount++
+          // Text in the user's place, so that the model's turn follows. The
+          // system prompt (rebuilt each iteration) carries the authoritative
+          // plan continuation instruction.
+          this.appendHarnessPrompt('[Continue with the plan.]')
+          continue
         }
+
+        // The user reads the Swiss spelling here too.
+        send(peer, {
+          type: 'done',
+          message: transformText(round.text) || undefined,
+        })
+        break
       }
     } catch (error) {
       // Don't send errors if the session was aborted (cleanup/cancel).
@@ -1286,20 +1192,13 @@ export class Session {
     })
   }
 
-  /**
-   * Build the context object passed to a server-side tool handler. `assistantContent`
-   * is the live block array for the current turn — `commitMessagesEarly` flushes and
-   * resets it in place, so it must be the same reference the stream loop appends to.
-   */
+  /** Build the context object passed to a server-side tool handler. */
   private buildServerToolContext(args: {
-    toolUseId: string
     peer: Peer
     resolvedSkills: ResolvedSkill[]
-    assistantContent: GenericContentBlock[]
   }): ServerToolContext {
-    const { toolUseId, peer, resolvedSkills, assistantContent } = args
+    const { peer, resolvedSkills } = args
     return {
-      toolUseId,
       send: (msg) => send(peer, msg),
       resolvedSkills,
       lazyToolNames: this.lazyToolNames,
@@ -1311,24 +1210,6 @@ export class Session {
       },
       toClientPlan: () => this.toClientPlan(),
       waitForPlanApproval: () => this.waitForPlanApproval(),
-      assistantContent,
-      commitMessagesEarly: (toolResult) => {
-        if (assistantContent.length) {
-          this.history.append(new AssistantMessage([...assistantContent]))
-          assistantContent.length = 0
-        }
-        this.history.append(
-          ToolRelayMessage.fromWire({
-            role: 'user',
-            content: [toolResult],
-          }),
-        )
-      },
-      updateLastToolResult: (id, content) => {
-        // A server tool (create_plan) finalising the placeholder relay it
-        // committed earlier — an immutable swap, not an in-place edit.
-        this.history.replaceLastResult(id, ToolResult.fromWire(content))
-      },
       planStepHasWork: this.planStepHasWork,
       markPlanStepWork: () => {
         this.planStepHasWork = true
@@ -1341,84 +1222,47 @@ export class Session {
 
   /**
    * Dispatch a server-side tool: reject if unavailable, coerce + validate input,
-   * run the handler. Returns the blocks to merge into the turn's results.
+   * run the handler. Returns the call's result.
    */
   private async dispatchServerTool(
     tool: ServerSideTool,
     args: {
-      toolUseId: string
       input: Record<string, unknown>
       defCtx: ToolDefinitionContext
       resolvedSkills: ResolvedSkill[]
       peer: Peer
-      assistantContent: GenericContentBlock[]
     },
-  ): Promise<{
-    toolResults: ToolResultEntry[]
-    extraBlocks?: (GenericTextBlock | GenericSkillBlock)[]
-    messagesCommitted?: boolean
-  }> {
-    const { toolUseId, input, defCtx, resolvedSkills, peer, assistantContent } =
-      args
+  ): Promise<ServerToolResult> {
+    const { input, defCtx, resolvedSkills, peer } = args
 
     // Reject if the tool is not available in this context (e.g. the LLM
     // hallucinated a tool that was not offered).
     if (tool.isAvailable && !tool.isAvailable(defCtx)) {
       return {
-        toolResults: [
-          {
-            type: 'tool_result',
-            tool_use_id: toolUseId,
-            content: JSON.stringify({
-              error: 'This tool is not available right now.',
-            }),
-            is_error: true,
-          },
-        ],
+        result: ToolResult.error('This tool is not available right now.'),
       }
     }
 
-    const handlerCtx = this.buildServerToolContext({
-      toolUseId,
-      peer,
-      resolvedSkills,
-      assistantContent,
-    })
+    const handlerCtx = this.buildServerToolContext({ peer, resolvedSkills })
 
+    let parsed: unknown
     try {
       // Coerce stringified arrays/objects before validation. LLMs sometimes
       // double-serialize parameters.
-      const parsed = tool
-        .inputSchema(defCtx)
-        .parse(coerceStringifiedParams(input))
-      const result = await tool.handle(handlerCtx, parsed)
-      return {
-        toolResults: result.toolResults,
-        extraBlocks: result.extraBlocks,
-        messagesCommitted: result.messagesCommitted,
-      }
+      parsed = tool.inputSchema(defCtx).parse(coerceStringifiedParams(input))
     } catch (e) {
       this.refusedForShape++
       return {
-        toolResults: [
-          {
-            type: 'tool_result',
-            tool_use_id: toolUseId,
-            content: JSON.stringify({
-              error: `Invalid input: ${(e as Error).message}`,
-            }),
-            is_error: true,
-          },
-        ],
+        result: ToolResult.error(`Invalid input: ${(e as Error).message}`),
       }
+    }
+    try {
+      return await tool.handle(handlerCtx, parsed)
+    } catch (e) {
+      return { result: ToolResult.error((e as Error).message) }
     }
   }
 
-  /**
-   * Dispatch a client-side tool: send the call to the peer and await its result.
-   * An `agentMessage` on the result replaces the `label` in the payload fed back
-   * to the LLM (the label is UI-only). Returns the tool_result block(s).
-   */
   /**
    * Validate an LLM-generated client tool call against its Zod `paramsSchema`
    * (the same schema the client parses with), server-side, before dispatching
@@ -1441,14 +1285,18 @@ export class Session {
     }
   }
 
+  /**
+   * Dispatch a client-side tool: send the call to the peer and await its result.
+   * An `agentMessage` on the result replaces the `label` in the payload fed back
+   * to the LLM (the label is UI-only). Returns the call's result.
+   */
   private async dispatchClientTool(args: {
-    toolUseId: string
     toolName: string
     callId: string
     input: Record<string, unknown>
     peer: Peer
-  }): Promise<ToolResultEntry[]> {
-    const { toolUseId, toolName, callId, input, peer } = args
+  }): Promise<ToolResult> {
+    const { toolName, callId, input, peer } = args
 
     send(peer, {
       type: 'tool_call',
@@ -1461,76 +1309,28 @@ export class Session {
       const clientResult = await this.waitForToolResult(callId)
 
       if (clientResult.error) {
-        return [
-          {
-            type: 'tool_result',
-            tool_use_id: toolUseId,
-            content: JSON.stringify({ error: clientResult.error }),
-            is_error: true,
-          },
-        ]
-      }
-
-      let resultForLLM = clientResult.result
-      if (
-        typeof resultForLLM === 'object' &&
-        resultForLLM !== null &&
-        'agentMessage' in resultForLLM
-      ) {
-        const { agentMessage, ...rest } = resultForLLM as Record<
-          string,
-          unknown
-        >
-        resultForLLM = { ...rest, label: agentMessage }
+        return ToolResult.error(clientResult.error)
       }
 
       // Client-side tool completed successfully — counts as real work.
       this.planStepHasWork = true
 
-      return [
-        {
-          type: 'tool_result',
-          tool_use_id: toolUseId,
-          content: JSON.stringify(resultForLLM),
-        },
-      ]
+      return ToolResult.fromClientResult(clientResult.result)
     } catch (error) {
-      return [
-        {
-          type: 'tool_result',
-          tool_use_id: toolUseId,
-          content: JSON.stringify({ error: (error as Error).message }),
-          is_error: true,
-        },
-      ]
+      return ToolResult.error((error as Error).message)
     }
   }
 
   /**
-   * Append a synthetic assistant `tool_use` + user `tool_result` message pair —
-   * the shape used to inject pre-seeded results and to record auto-executed tool
-   * calls before the LLM loop starts.
+   * Appends text the server writes where the user's would stand, so that the
+   * model's turn follows. It doesn't count as a message of the user.
    */
-  private pushToolExchange(
-    toolUseId: string,
-    toolName: string,
-    input: Record<string, unknown>,
-    result: ToolResult,
-  ): void {
-    this.history.appendToolExchange(
-      new AssistantMessage([
-        { type: 'tool_use', id: toolUseId, name: toolName, input },
-      ]),
-      new ToolRelayMessage([{ toolUseId, result }]),
-    )
-  }
-
-  /**
-   * Safely push a user message, merging with the last message if it's also a
-   * user message — the LLM API rejects consecutive same-role messages.
-   */
-  private safePushUserMessage(text: string): void {
-    this.history.mergeOrAppendUserText(text)
+  private appendHarnessPrompt(text: string): void {
+    this.log.append({
+      kind: 'prompt',
+      harness: true,
+      blocks: [{ type: 'text', text }],
+    })
   }
 
   /**
@@ -1563,7 +1363,15 @@ export class Session {
         )
       : []
 
-    const messages = this.history.buildTranscriptMessages()
+    // Every entry as the model gets it. Two user entries in a row are sent
+    // as one message.
+    const messages = this.log.entries.map(
+      (entry): TranscriptMessage => ({
+        type: entry.kind === 'response' ? 'agent' : 'user',
+        seen: entry.blocks,
+        ...(entry.harness ? { harness: true } : {}),
+      }),
+    )
 
     // Map last tools to transcript format
     const tools = this.lastTools.map((t) => ({

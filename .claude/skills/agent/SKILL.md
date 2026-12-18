@@ -127,8 +127,23 @@ Projects can add them in `blokkli/prompts/*.ts` using
 ## Conversation Persistence
 
 Conversations are persisted via adapter methods (`agentConversations.upsert`,
-`load`, `loadLatest`, `list`, `delete`). State snapshots include a hash for
-tamper detection, and items are validated with Zod schemas on restore.
+`load`, `loadLatest`, `list`, `delete`). The server's state is one compressed
+string with an HMAC of all of it (`server/helpers/storedState.ts`); the client
+stores both unparsed. The panel's items are validated with Zod schemas on
+restore.
+
+## The Conversation on the Server
+
+- `classes/ConversationLog`: the conversation's entries (`prompt`, `response`,
+  `results`; `harness` marks what the server wrote itself). It only grows;
+  `messages()` is what a request sends, every entry as it was recorded.
+- `classes/Round`: one response of the model with its calls and their results,
+  appended to the log in one step. A server tool returns its result
+  (`ServerToolResult`) and never writes to the log.
+- A provider hands over each block of a response when it's complete (the `block`
+  stream event). Text for the editor's user goes through `transformText`; the
+  log keeps what the model wrote.
+- `helpers/prefixGuard.ts` compares every request with the one before it.
 
 ## Adapter Extensions
 

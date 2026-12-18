@@ -11,6 +11,7 @@ import {
   getAgentTranscript,
   openAgentPanel,
   submitAgentPrompt,
+  transcriptText,
   waitForAgentReply,
 } from '../../support/agent'
 import type { Transcript } from '#blokkli/agent/shared/types'
@@ -107,14 +108,11 @@ describe('agent: follows ownership change mid-conversation', async () => {
     )
     expect(after.tools.map((t) => t.name)).toContain('add_paragraphs')
 
-    const secondUserMessage = after.messages.find(
-      (m) =>
-        m.type === 'user' &&
-        typeof m.seen === 'string' &&
-        m.seen.includes('add a text paragraph'),
-    )
-    expect(secondUserMessage).toBeTruthy()
-    const text = secondUserMessage!.seen as string
+    const text = after.messages
+      .filter((m) => m.type === 'user')
+      .map(transcriptText)
+      .find((t) => t.includes('add a text paragraph'))
+    expect(text).toBeTruthy()
     expect(text).toContain('[Editor context changed:')
     expect(text).toContain('"editing"')
     expect(text).toContain('"readonly"')

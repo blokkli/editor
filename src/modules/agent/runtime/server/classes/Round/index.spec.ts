@@ -1,0 +1,172 @@
+import { describe, it, expect } from 'vitest'
+import { ToolResult } from '../../../shared/toolResult'
+import { validateMessages } from '../../helpers/messages'
+import { ConversationLog } from '../ConversationLog'
+import { Round } from '.'
+
+const text = (value: string) => ({ type: 'text' as const, text: value })
+const call = (id: string, name: string, input = {}) =>
+  ({ type: 'tool_use', id, name, input }) as const
+
+function logWithPrompt(): ConversationLog {
+  const log = new ConversationLog()
+  log.append({ kind: 'prompt', blocks: [text('Change the page.')] })
+  return log
+}
+
+describe('Round', () => {
+  it('appends a response and the results of its calls in one step', () => {
+    const log = logWithPrompt()
+    const round = new Round()
+    round.received(text('Reading and writing.'))
+    round.received(call('t1', 'read_page'))
+    round.result('t1', ToolResult.of({ text: 'Old' }))
+    round.received(call('t2', 'write_page', { text: 'New' }))
+    // Nothing is in the log before the round is complete.
+    expect(log.length).toBe(1)
+    round.result('t2', ToolResult.error('Not allowed.'))
+
+    round.appendTo(log)
+    expect(log.entries.slice(1)).toEqual([
+      {
+        id: 'e2',
+        kind: 'response',
+        blocks: [
+          text('Reading and writing.'),
+          call('t1', 'read_page'),
+          call('t2', 'write_page', { text: 'New' }),
+        ],
+      },
+      {
+        id: 'e3',
+        kind: 'results',
+        blocks: [
+          { type: 'tool_result', tool_use_id: 't1', content: '{"text":"Old"}' },
+          {
+            type: 'tool_result',
+            tool_use_id: 't2',
+            content: '{"error":"Not allowed."}',
+            is_error: true,
+          },
+        ],
+      },
+    ])
+    expect(validateMessages(log.messages())).toEqual([])
+  })
+
+  it('keeps the blocks as they were received, in their order', () => {
+    const log = logWithPrompt()
+    const round = new Round()
+    const reasoning = {
+      type: 'reasoning' as const,
+      id: 'r1',
+      text: '',
+      encryptedContent: 'abc',
+    }
+    round.received(reasoning)
+    round.received(text('Die Straße.\n'))
+    round.appendTo(log)
+    expect(log.last?.blocks).toEqual([reasoning, text('Die Straße.\n')])
+  })
+
+  it('leaves out an empty text block, which a request may not have', () => {
+    const log = logWithPrompt()
+    const round = new Round()
+    round.received(text(''))
+    round.received(call('t1', 'read_page'))
+    round.result('t1', ToolResult.of({}))
+    round.appendTo(log)
+    expect(log.entries[1]!.blocks).toEqual([call('t1', 'read_page')])
+  })
+
+  it('orders the results by their calls', () => {
+    const log = logWithPrompt()
+    const round = new Round()
+    round.received(call('t1', 'read_page'))
+    round.received(call('t2', 'read_page'))
+    round.result('t2', ToolResult.of({ n: 2 }))
+    round.result('t1', ToolResult.of({ n: 1 }))
+    round.appendTo(log)
+    expect(
+      log.last!.blocks.map((b) => b.type === 'tool_result' && b.tool_use_id),
+    ).toEqual(['t1', 't2'])
+  })
+
+  it("records a call's last result", () => {
+    const log = logWithPrompt()
+    const round = new Round()
+    round.received(call('t1', 'write_page'))
+    round.result('t1', ToolResult.error('Malformed.'))
+    round.result('t1', ToolResult.error('Cut off.'))
+    round.appendTo(log)
+    expect(log.last!.blocks).toEqual([
+      {
+        type: 'tool_result',
+        tool_use_id: 't1',
+        content: '{"error":"Cut off."}',
+        is_error: true,
+      },
+    ])
+  })
+
+  it('puts the attached text after the results', () => {
+    const log = logWithPrompt()
+    const round = new Round()
+    round.received(call('t1', 'load_skills', { names: ['searching'] }))
+    round.attach({ type: 'skill', name: 'searching', text: '# Searching' })
+    round.result('t1', ToolResult.of({ loaded: ['searching'] }))
+    round.appendTo(log)
+    expect(log.last!.blocks.map((b) => b.type)).toEqual([
+      'tool_result',
+      'skill',
+    ])
+  })
+
+  it('gives a call that never got a result an error for one', () => {
+    const log = logWithPrompt()
+    const round = new Round()
+    round.received(call('t1', 'read_page'))
+    round.appendTo(log)
+    expect(log.last!.blocks).toEqual([
+      {
+        type: 'tool_result',
+        tool_use_id: 't1',
+        content: '{"error":"The tool call wasn\'t run."}',
+        is_error: true,
+      },
+    ])
+    expect(validateMessages(log.messages())).toEqual([])
+  })
+
+  it('appends only the response when it has no calls', () => {
+    const log = logWithPrompt()
+    const round = new Round()
+    round.received(text('Done.'))
+    expect(round.hasResults).toBe(false)
+    round.appendTo(log)
+    expect(log.entries.map((e) => e.kind)).toEqual(['prompt', 'response'])
+  })
+
+  it('appends nothing for a response without blocks', () => {
+    const log = logWithPrompt()
+    new Round().appendTo(log)
+    expect(log.length).toBe(1)
+  })
+
+  it('has the text of the response', () => {
+    const round = new Round()
+    round.received(text('One.'))
+    round.received(call('t1', 'read_page'))
+    round.received(text('Two.\n'))
+    expect(round.text).toBe('One.\nTwo.')
+    expect(new Round().text).toBe('')
+  })
+
+  it('knows whether a tool has returned', () => {
+    const round = new Round()
+    round.received(call('t1', 'read_page'))
+    expect(round.hasResults).toBe(false)
+    round.result('t1', ToolResult.of({}))
+    expect(round.hasResults).toBe(true)
+  })
+})

@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { z } from 'zod'
 import type { Peer } from 'crossws'
 import type {
+  GenericContentBlock,
   MockScript,
   PageContext,
   ServerMessage,
@@ -9,7 +10,9 @@ import type {
   Transcript,
 } from '../../../shared/types'
 import { MAX_RESULT_CHARS } from '../../../shared/resultCap'
+import { unpackState } from '../../helpers/storedState'
 import { Session } from '.'
+import type { SessionStartOptions } from '.'
 
 /**
  * The agent's loop without a browser: a `Session`, the mock provider that
@@ -139,10 +142,7 @@ function setup(script: MockScript, results: Results = {}) {
     session,
     sent,
     /** Sends a prompt and waits for the turn to end. */
-    prompt(
-      prompt: string,
-      options: { rollbackToUserMessageIndex?: number } = {},
-    ) {
+    prompt(prompt: string, options: Partial<SessionStartOptions> = {}) {
       return new Promise<void>((resolve) => {
         turnEnded = resolve
         session.start(peer, {
@@ -165,6 +165,14 @@ function setup(script: MockScript, results: Results = {}) {
       if (message?.type !== 'conversation_state') throw new Error('No state.')
       return message.state
     },
+    /** The entries of that state: what only the server reads. */
+    stored() {
+      const message = sent.findLast((m) => m.type === 'conversation_state')
+      if (message?.type !== 'conversation_state') throw new Error('No state.')
+      const state = unpackState(message.state, SECRET)
+      if (!state) throw new Error('The state has no valid signature.')
+      return state.entries
+    },
     peer,
   }
 }
@@ -186,13 +194,22 @@ function changes(transcript: Transcript): string[][] {
   )
 }
 
-/** Every tool result of a list of messages, by its call's id. */
-function toolResults(messages: { content: unknown }[]): Record<string, string> {
+/** Every tool result of a list of blocks, by its call's id. */
+function toolResults(blocks: GenericContentBlock[][]): Record<string, string> {
   return Object.fromEntries(
-    messages
-      .flatMap((m) => (Array.isArray(m.content) ? m.content : []))
+    blocks
+      .flat()
       .filter((block) => block.type === 'tool_result')
       .map((block) => [block.tool_use_id, block.content]),
+  )
+}
+
+/** The blocks of the transcript's rows, with the row they are in. */
+function blocksOf(transcript: Transcript, type: 'tool_use' | 'tool_result') {
+  return transcript.messages.flatMap((row, index) =>
+    (Array.isArray(row.seen) ? row.seen : [])
+      .filter((block) => block.type === type)
+      .map((block) => ({ row: index, block })),
   )
 }
 
@@ -338,7 +355,7 @@ describe('the agent loop', () => {
 
   it('stores the conversation as it was sent', async () => {
     const more = Array.from({ length: 9 }, (_, i) => agent(`Reply ${i}.`))
-    const { prompt, transcript, state } = setup(
+    const { prompt, transcript, stored } = setup(
       [
         agent(call('t1', 'read_page')),
         agent(call('t2', 'write_page', { text: 'New' })),
@@ -350,28 +367,31 @@ describe('the agent loop', () => {
     await prompt('Change the page.')
     for (const [i] of more.entries()) await prompt(`Prompt ${i}`)
 
-    const stored = state().messages
-    expect(stored).toHaveLength(6 + 2 * more.length)
+    const entries = stored()
+    expect(entries).toHaveLength(6 + 2 * more.length)
     expect(
-      stored.map((m) => ({
-        type: m.role === 'assistant' ? 'agent' : 'user',
-        seen: m.content,
+      entries.map((e) => ({
+        type: e.kind === 'response' ? 'agent' : 'user',
+        seen: e.blocks,
       })),
     ).toEqual(transcript().messages)
-    expect(toolResults(stored)).toEqual({
+    expect(toolResults(entries.map((e) => e.blocks))).toEqual({
       t1: '{"text":"Old"}',
       t2: '{"success":true}',
     })
   })
 
   it('cuts a long result once, when it is recorded', async () => {
-    const { prompt, transcript, state } = setup(
-      [agent(call('t1', 'read_page')), agent('Read.')],
-      { read_page: () => ({ text: 'x'.repeat(MAX_RESULT_CHARS + 500) }) },
-    )
+    const {
+      prompt,
+      transcript,
+      stored: entries,
+    } = setup([agent(call('t1', 'read_page')), agent('Read.')], {
+      read_page: () => ({ text: 'x'.repeat(MAX_RESULT_CHARS + 500) }),
+    })
     await prompt('Read the page.')
 
-    const stored = toolResults(state().messages).t1!
+    const stored = toolResults(entries().map((e) => e.blocks)).t1!
     expect(stored.startsWith('{"text":"xxx')).toBe(true)
     expect(stored.length).toBeLessThanOrEqual(MAX_RESULT_CHARS)
     expect(stored).toMatch(
@@ -379,9 +399,183 @@ describe('the agent loop', () => {
     )
     // What the model saw is what is stored.
     expect(transcript().requests[1]!.verdict.unchanged).toBe(true)
+    expect(toolResults(transcript().messages.map((m) => m.seen)).t1).toBe(
+      stored,
+    )
+  })
+
+  it('records every call of a response that also creates a plan', async () => {
+    const { prompt, transcript, sent } = setup(
+      [
+        agent(
+          call('t1', 'read_page'),
+          call('t2', 'create_plan', {
+            title: 'Two changes',
+            steps: [
+              { label: 'First', description: 'Write the first.' },
+              { label: 'Second', description: 'Write the second.' },
+            ],
+          }),
+          call('t3', 'write_page', { text: 'First' }),
+        ),
+        agent(call('t4', 'complete_plan_step')),
+        agent(call('t5', 'write_page', { text: 'Second' })),
+        agent(call('t6', 'complete_plan_step')),
+        agent('Done.'),
+      ],
+      results,
+    )
+    await prompt('Change the page.')
+
+    expect(sent.filter((m) => m.type === 'error')).toEqual([])
+    expect(sent.findLast((m) => m.type === 'done')).toEqual({
+      type: 'done',
+      message: 'Done.',
+    })
+
+    // One response with its three calls, then their three results.
+    const calls = blocksOf(transcript(), 'tool_use')
+    const answers = blocksOf(transcript(), 'tool_result')
     expect(
-      toolResults(transcript().messages.map((m) => ({ content: m.seen }))).t1,
-    ).toBe(stored)
+      calls.slice(0, 3).map((c) => [c.row, 'id' in c.block && c.block.id]),
+    ).toEqual([
+      [1, 't1'],
+      [1, 't2'],
+      [1, 't3'],
+    ])
+    expect(
+      answers
+        .slice(0, 3)
+        .map((a) => [a.row, 'tool_use_id' in a.block && a.block.tool_use_id]),
+    ).toEqual([
+      [2, 't1'],
+      [2, 't2'],
+      [2, 't3'],
+    ])
+    // The plan's result is recorded once, with the user's answer.
+    const plan = answers[1]!.block
+    expect('content' in plan && JSON.parse(plan.content as string)).toEqual({
+      approved: true,
+      message: 'Plan approved. Start executing now.',
+      current_step: { label: 'First', description: 'Write the first.' },
+    })
+    // Every call has its result, and no request rewrote a message.
+    expect(calls).toHaveLength(answers.length)
+    expect(
+      changes(transcript())
+        .flat()
+        .filter((c) => c.startsWith('messages')),
+    ).toEqual([])
+  })
+
+  it('gives the calls it writes itself ids of their own', async () => {
+    const { prompt, transcript, sent } = setup(
+      [agent('One.'), agent('Two.')],
+      results,
+    )
+    const written = {
+      preSeededResults: [
+        { toolName: 'read_page', params: {}, result: { text: 'Old' } },
+      ],
+      autoExecuteTools: [{ toolName: 'search_text', params: { query: 'a' } }],
+    }
+    await prompt('First.', written)
+    await prompt('Second.', written)
+
+    const ids = blocksOf(transcript(), 'tool_use').map(
+      (c) => 'id' in c.block && c.block.id,
+    )
+    expect(ids).toHaveLength(4)
+    expect(new Set(ids).size).toBe(4)
+
+    // They aren't responses of the model: the script plays from its start.
+    expect(sent.filter((m) => m.type === 'done').map((m) => m.message)).toEqual(
+      ['One.', 'Two.'],
+    )
+    // The transcript says who wrote them.
+    expect(
+      transcript().messages.map((m) => [m.type, m.harness ?? false]),
+    ).toEqual([
+      ['user', false],
+      ['agent', true],
+      ['user', true],
+      ['agent', true],
+      ['user', true],
+      ['agent', false],
+      ['user', false],
+      ['agent', true],
+      ['user', true],
+      ['agent', true],
+      ['user', true],
+      ['agent', false],
+    ])
+  })
+
+  it('stores a reply as the model wrote it', async () => {
+    const { prompt, sent, transcript } = setup([
+      agent('Die Strasse heisst Seestraße.'),
+    ])
+    await prompt('Wie heisst die Strasse?')
+
+    // The editor's user reads the Swiss spelling.
+    expect(
+      sent
+        .filter((m) => m.type === 'text_delta')
+        .map((m) => m.content)
+        .join(''),
+    ).toBe('Die Strasse heisst Seestrasse.')
+    expect(sent.findLast((m) => m.type === 'done')).toEqual({
+      type: 'done',
+      message: 'Die Strasse heisst Seestrasse.',
+    })
+    // The model gets back what it wrote.
+    expect(transcript().messages.at(-1)).toEqual({
+      type: 'agent',
+      seen: [{ type: 'text', text: 'Die Strasse heisst Seestraße.' }],
+    })
+  })
+
+  it('stores the conversation as one signed string', async () => {
+    const script = [
+      agent(call('t1', 'read_page')),
+      agent('Read.'),
+      agent('Again.'),
+    ]
+    const first = setup(script, results)
+    await first.prompt('Read the page.')
+
+    const state = first.state()
+    expect(Object.keys(state).sort()).toEqual(['hash', 'state'])
+    expect(typeof state.state).toBe('string')
+
+    // Another session goes on where this one stopped.
+    const second = setup(script, results)
+    expect(second.session.restoreConversation(state, SECRET)).toEqual({
+      success: true,
+    })
+    const restored = second.transcript().messages
+    expect(restored).toEqual(first.transcript().messages)
+    await second.prompt('And again.')
+    expect(second.sent.findLast((m) => m.type === 'done')).toEqual({
+      type: 'done',
+      message: 'Again.',
+    })
+    expect(second.transcript().messages.slice(0, restored.length)).toEqual(
+      restored,
+    )
+
+    // A changed string, or another secret, restores nothing.
+    const third = setup(script, results)
+    expect(
+      third.session.restoreConversation(
+        { ...state, state: 'A' + state.state },
+        SECRET,
+      ).success,
+    ).toBe(false)
+    expect(third.session.restoreConversation(state, 'another').success).toBe(
+      false,
+    )
+    expect(third.transcript().messages).toEqual([])
   })
 
   it('logs the usage and the stop reason of each request', async () => {

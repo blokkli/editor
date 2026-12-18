@@ -14,10 +14,37 @@ import { editorPath, openEditor } from '../../support/session'
 const PATH = editorPath('/en/empty', 'empty')
 const PROMPT = 'Write a long text.'
 const END = 'The end of the long reply.'
-// 1.5 MB of text. The save has it twice: in what the model was sent, and in
-// what the panel shows.
-const REPLY = 'Lorem ipsum dolor sit amet. '.repeat(54_000) + END
 const SAVE = '/api/graphql_middleware/mutation/pbAgentConversationUpsert'
+
+/**
+ * 1.5 MB of words that don't repeat. The save has the text twice: in what the
+ * panel shows, and in the server's state, which is compressed. A text of one
+ * repeated sentence would shrink to nothing there.
+ */
+function longText(): string {
+  // A fixed sequence of numbers (mulberry32), so that every run has the
+  // same text.
+  let seed = 1
+  const next = () => {
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return (t ^ (t >>> 14)) >>> 0
+  }
+  const words: string[] = []
+  let length = 0
+  while (length < 1_500_000) {
+    let word = ''
+    for (let size = 3 + (next() % 8); size > 0; size--) {
+      word += String.fromCharCode(97 + (next() % 26))
+    }
+    words.push(word)
+    length += word.length + 1
+  }
+  return words.join(' ')
+}
+
+const REPLY = `${longText()} ${END}`
 
 /**
  * A conversation is stored whole, as it was sent to the model: a long one is
@@ -62,7 +89,8 @@ describe('agent: a long conversation', async () => {
     await submitAgentPrompt(writer, PROMPT)
 
     const response = await saved
-    expect(response.request().postData()!.length).toBeGreaterThan(3_000_000)
+    // More than nuxt-security allows by default.
+    expect(response.request().postData()!.length).toBeGreaterThan(2_000_000)
     expect(response.status()).toBe(200)
   })
 

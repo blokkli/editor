@@ -263,10 +263,9 @@ export default function conversationProvider({
           conversation: items.value.filter((item) => item.type !== 'error'),
           usageTurns: usageTurns.value,
         }),
-        serverState: JSON.stringify({
-          messages: serverState.messages,
-          activatedLazyTools: serverState.activatedLazyTools,
-        }),
+        // The server's own string and its signature, stored as they are:
+        // only the server reads them.
+        serverState: serverState.state,
         hash: serverState.hash,
       })
     } catch (e) {

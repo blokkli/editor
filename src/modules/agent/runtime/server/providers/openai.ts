@@ -13,6 +13,7 @@ import type {
 } from './types'
 import type { ClientToolDefinition } from '../../shared/types'
 import type { ResponseCreateAndStreamParams } from 'openai/lib/responses/ResponseStream.mjs'
+import { toolUseEvent } from './toolUse'
 
 /**
  * Convert generic messages to OpenAI Responses API input items.
@@ -168,9 +169,22 @@ export class OpenAIProvider implements AIProvider {
       )
 
       let hasFunctionCalls = false
-      let inTextBlock = false
-      let currentToolCallId: string | null = null
+      // The text block and the tool call that are being received: each is
+      // handed over as one block when it is complete.
+      let text: string | null = null
+      let call: { id: string; name: string; json: string } | null = null
       let currentReasoningContent = ''
+
+      const endText = function* (): Generator<StreamEvent> {
+        if (text === null) return
+        yield { type: 'block', block: { type: 'text', text } }
+        text = null
+      }
+      const endCall = function* (): Generator<StreamEvent> {
+        if (!call) return
+        yield toolUseEvent(call.id, call.name, call.json)
+        call = null
+      }
 
       for await (const event of stream) {
         if (options.signal?.aborted) break
@@ -179,57 +193,49 @@ export class OpenAIProvider implements AIProvider {
           // Text streaming
           case 'response.content_part.added':
             if (event.part.type === 'output_text') {
-              inTextBlock = true
-              yield { type: 'text_start' }
+              text = ''
             }
             break
 
           case 'response.output_text.delta':
+            text = (text ?? '') + event.delta
             yield { type: 'text_delta', text: event.delta }
             break
 
           case 'response.output_text.done':
-            inTextBlock = false
-            yield { type: 'text_end' }
+            yield* endText()
             break
 
           // Refusal streaming — map to text events so the user sees the
           // refusal message instead of getting an empty/silent response.
           case 'response.refusal.delta':
-            if (!inTextBlock) {
-              inTextBlock = true
-              yield { type: 'text_start' }
-            }
+            text = (text ?? '') + event.delta
             yield { type: 'text_delta', text: event.delta }
             break
 
           case 'response.refusal.done':
-            if (inTextBlock) {
-              inTextBlock = false
-              yield { type: 'text_end' }
-            }
+            yield* endText()
             break
 
           // Tool call streaming
           case 'response.output_item.added':
             if (event.item.type === 'function_call') {
               hasFunctionCalls = true
-              currentToolCallId = event.item.call_id
-              yield {
-                type: 'tool_use_start',
+              call = {
                 id: event.item.call_id,
                 name: event.item.name,
+                json: '',
               }
+              yield { type: 'tool_use_start', id: call.id, name: call.name }
             }
             break
 
           case 'response.function_call_arguments.delta':
-            yield { type: 'tool_use_delta', partial_json: event.delta }
+            if (call) call.json += event.delta
             break
 
           case 'response.function_call_arguments.done':
-            currentToolCallId = null
-            yield { type: 'tool_use_end' }
+            yield* endCall()
             break
 
           // Safety net: if a function_call item completes but we still
@@ -239,16 +245,21 @@ export class OpenAIProvider implements AIProvider {
           case 'response.output_item.done':
             if (
               event.item.type === 'function_call' &&
-              currentToolCallId === event.item.call_id
+              call?.id === event.item.call_id
             ) {
-              currentToolCallId = null
-              yield { type: 'tool_use_end' }
+              yield* endCall()
             } else if (event.item.type === 'reasoning') {
+              // The reasoning is part of the response: it's sent back with
+              // it. The encrypted content is the opaque blob that OpenAI
+              // requires for stateless multi-turn reasoning (`store: false`).
               yield {
-                type: 'reasoning_summary',
-                id: event.item.id,
-                text: currentReasoningContent,
-                encryptedContent: event.item.encrypted_content ?? undefined,
+                type: 'block',
+                block: {
+                  type: 'reasoning',
+                  id: event.item.id,
+                  text: currentReasoningContent,
+                  encryptedContent: event.item.encrypted_content ?? undefined,
+                },
               }
               currentReasoningContent = ''
             }
@@ -277,14 +288,8 @@ export class OpenAIProvider implements AIProvider {
           // could not finish normally. Close any open blocks and yield
           // message_end so Session.ts can continue the agent loop.
           case 'response.incomplete': {
-            if (inTextBlock) {
-              inTextBlock = false
-              yield { type: 'text_end' }
-            }
-            if (currentToolCallId) {
-              currentToolCallId = null
-              yield { type: 'tool_use_end' }
-            }
+            yield* endText()
+            yield* endCall()
 
             const usage = event.response.usage
             const stopReason = hasFunctionCalls ? 'tool_use' : 'max_tokens'
@@ -351,8 +356,8 @@ export class OpenAIProvider implements AIProvider {
             console.debug('[blokkli:agent] Unhandled response event: ', event)
             break
 
-          // Reasoning summary — capture and yield so Session.ts can
-          // persist it in the conversation history for multi-turn coherence.
+          // Reasoning summary — collected and handed over with its item, so
+          // that it is recorded in the conversation for multi-turn coherence.
           case 'response.reasoning_summary_part.added':
             break
 
@@ -382,12 +387,8 @@ export class OpenAIProvider implements AIProvider {
 
       // Recovery guard: if the stream ended without a terminal event
       // (e.g. abrupt network disconnect), close any open blocks.
-      if (inTextBlock) {
-        yield { type: 'text_end' }
-      }
-      if (currentToolCallId) {
-        yield { type: 'tool_use_end' }
-      }
+      yield* endText()
+      yield* endCall()
     } catch (error) {
       yield { type: 'error', error: error as Error }
     }

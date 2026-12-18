@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { defineServerSideTool } from '..'
+import { ToolResult } from '../../../shared/toolResult'
 
 export default defineServerSideTool({
   name: 'load_tools',
@@ -47,14 +48,6 @@ export default defineServerSideTool({
       })
     }
 
-    return {
-      toolResults: [
-        {
-          type: 'tool_result',
-          tool_use_id: ctx.toolUseId,
-          content: JSON.stringify({ loaded }),
-        },
-      ],
-    }
+    return { result: ToolResult.of({ loaded }) }
   },
 })

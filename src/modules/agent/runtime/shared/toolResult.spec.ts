@@ -24,6 +24,26 @@ describe('ToolResult', () => {
     expect(result.isErrorResult()).toBe(true)
   })
 
+  it('is built from a value a server tool returns', () => {
+    expect(ToolResult.of({ loaded: ['a'] }).toWire()).toBe('{"loaded":["a"]}')
+    expect(ToolResult.of(undefined).toWire()).toBe('null')
+    expect(ToolResult.of({ error: 'No.' }).isErrorResult()).toBe(true)
+  })
+
+  it('gives the block that answers a call', () => {
+    expect(ToolResult.of({ text: 'Old' }).toBlock('t1')).toEqual({
+      type: 'tool_result',
+      tool_use_id: 't1',
+      content: '{"text":"Old"}',
+    })
+    expect(ToolResult.error('Not now.').toBlock('t2')).toEqual({
+      type: 'tool_result',
+      tool_use_id: 't2',
+      content: '{"error":"Not now."}',
+      is_error: true,
+    })
+  })
+
   it("passes a client result's agentMessage on as its label", () => {
     const result = ToolResult.fromClientResult({
       success: true,

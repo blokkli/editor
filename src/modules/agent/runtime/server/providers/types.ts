@@ -1,4 +1,10 @@
-import type { ClientToolDefinition, GenericMessage } from '../../shared/types'
+import type {
+  ClientToolDefinition,
+  GenericMessage,
+  GenericReasoningBlock,
+  GenericTextBlock,
+  GenericToolUseBlock,
+} from '../../shared/types'
 import type { SystemPromptBlock } from '../system-prompts/types'
 
 // Re-export generic message types from shared (moved there for client access)
@@ -16,21 +22,34 @@ export type {
 // ============================================================================
 
 /**
+ * A block of a response, as the provider received it. A tool call's input is
+ * an object: the API takes nothing else back.
+ */
+export type ResponseBlock =
+  | GenericTextBlock
+  | (GenericToolUseBlock & { input: Record<string, unknown> })
+  | GenericReasoningBlock
+
+/**
  * Normalized stream events that all providers emit.
  * The agent handler processes these uniformly regardless of provider.
+ *
+ * A response reaches the conversation as `block` events: each block once,
+ * when it is complete, and as it was received. `text_delta` and
+ * `tool_use_start` are for the editor's user, who sees the response while it
+ * is written.
  */
 export type StreamEvent =
-  | { type: 'text_start' }
   | { type: 'text_delta'; text: string }
-  | { type: 'text_end' }
   | { type: 'tool_use_start'; id: string; name: string }
-  | { type: 'tool_use_delta'; partial_json: string }
-  | { type: 'tool_use_end' }
   | {
-      type: 'reasoning_summary'
-      id: string
-      text: string
-      encryptedContent?: string
+      type: 'block'
+      block: ResponseBlock
+      /**
+       * A tool call whose input wasn't a JSON object: it's recorded with an
+       * empty input, and can't be run.
+       */
+      malformed?: true
     }
   | {
       type: 'message_end'

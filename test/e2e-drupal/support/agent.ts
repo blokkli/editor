@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import type { Page } from 'playwright-core'
 import type { AgentToolMap, AgentToolName } from '#blokkli-build/agent-client'
-import type { Transcript } from '#blokkli/agent/shared/types'
+import type { Transcript, TranscriptMessage } from '#blokkli/agent/shared/types'
 // Side-effect import pulls in the `__BLOKKLI_AGENT_TEST_GET_TRANSCRIPT__`
 // global augmentation declared on `Window`. Type-only.
 import type {} from '../../../src/modules/agent/runtime/app/helpers/testSeam'
@@ -93,6 +93,17 @@ export async function getAgentTranscript(page: Page): Promise<Transcript> {
   return page.evaluate(() =>
     window.__BLOKKLI_AGENT_TEST_GET_TRANSCRIPT__!(),
   ) as Promise<Transcript>
+}
+
+/**
+ * The text of a transcript's row: a user message's words with the notes
+ * before them, or what the agent wrote. Empty for a row of tool results.
+ */
+export function transcriptText(message: TranscriptMessage): string {
+  return message.seen
+    .filter((block) => block.type === 'text')
+    .map((block) => block.text)
+    .join('\n')
 }
 
 /**

@@ -158,7 +158,7 @@ type AgentConversationData = {
   uuid: string
   title: string
   clientState: string // JSON-encoded client state: what the panel shows
-  serverState: string // JSON-encoded server state: messages and lazy tools
+  serverState: string // The agent server's state: its own string, store it as it is
   hash: string // The agent server's HMAC of the server state
 }
 
@@ -181,7 +181,8 @@ type AgentConversationSummary = {
 | `delete(uuid)` | Delete a conversation. Returns `true` on success.           |
 
 A conversation is saved whole: every message as it was sent to the model, with
-its tool results. A long one is several megabytes, so `upsert`'s request must be
+its tool results (compressed, in `serverState`), and what the panel shows
+(`clientState`). A long one is several megabytes, so `upsert`'s request must be
 allowed that size on its whole way: a proxy's limit for a request's body,
 nuxt-security's request size limiter (2 MB by default, see
 [Security](/security#nuxt-security)) and the backend's own (PHP's
@@ -190,5 +191,7 @@ nuxt-security's request size limiter (2 MB by default, see
 The backend is responsible for managing `createdAt` and `updatedAt` timestamps.
 The `hash` field ensures conversation integrity — the server generates it and
 validates it when restoring. It covers the server state only, which is what the
-model sees. The client state is what the user's editor saved, and nothing
-verifies it: a backend should store it as it is and derive nothing from it.
+model sees: a backend stores `serverState` and `hash` as they come and returns
+them unchanged, or the conversation isn't restored. The client state is what the
+user's editor saved, and nothing verifies it: a backend should store it as it is
+and derive nothing from it.

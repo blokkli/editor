@@ -104,8 +104,14 @@ type MockScript = Array<{
 The mock provider **ignores user entries** at replay time. They serve only as
 readable scaffolding so a pasted transcript stays self-documenting. The mock
 plays the `agent` entries in order — one per response. The session tells it
-which one (`StreamOptions.turn`: how many responses the conversation has had),
-so the mock keeps no state and goes on after a reconnect and a restore.
+which one (`StreamOptions.turn`: how many responses the model has given in the
+conversation), so the mock keeps no state and goes on after a reconnect and a
+restore.
+
+The calls the server makes itself (a prompt's pre-seeded results and
+auto-executed tools) aren't responses: they don't move the turn. A transcript
+has them, marked `harness: true`, and the mock skips those entries, so a pasted
+transcript still plays.
 
 A scripted response reports no tokens unless its entry has a `usage`. The
 session logs every request (`transcript.requests`: the prefix guard's verdict,
@@ -271,6 +277,7 @@ After the real tool relay lands, the mock plays the second `agent` turn.
 | `waitForAgentReply(page, contains, opts?)` | Poll the most recent assistant bubble until its text contains `contains`. Default 10s timeout.                 |
 | `getAgentTranscript(page)`                 | Round-trip `get_transcript` and return the response. It opens the transcript's panel, which covers the input.  |
 | `expectAgentTokenUsage(page, expected)`    | The conversation's input and output tokens in the menu "Show more".                                            |
+| `transcriptText(message)`                  | The text of a transcript's row (`seen` is always a list of blocks): a prompt with its notes, or a reply.       |
 
 To assert the post-mutation page state, prefer `pageStructure(page)` (from
 `support/blocks`) + `toMatchInlineSnapshot` over multiple manual `expect`s. It
@@ -311,8 +318,8 @@ No transformation step. The snapshot **is** the script.
 ### Why clear auto-restored conversations
 
 Both apps persist conversations server-side. On panel re-open the prior session
-is auto-restored, so the mock's turn index (derived from the assistant-message
-count) won't be `0`. `openAgentPanel` clicks `agent-new-conversation` if it's
+is auto-restored, so the mock's turn (the number of responses the conversation
+has) won't be `0`. `openAgentPanel` clicks `agent-new-conversation` if it's
 visible. Without that, the mock would play turn N+M instead of turn N, and your
 script would silently misalign.
 

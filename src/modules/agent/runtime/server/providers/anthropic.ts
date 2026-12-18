@@ -14,6 +14,7 @@ import type {
 import type { ClientToolDefinition } from '../../shared/types'
 import type { SystemPromptBlock } from '../system-prompts/types'
 import type { MessageStreamParams } from '@anthropic-ai/sdk/resources'
+import { toolUseEvent } from './toolUse'
 
 /**
  * Convert generic messages to Anthropic's MessageParam format.
@@ -164,11 +165,13 @@ export class AnthropicProvider implements AIProvider {
     // fallback after the loop so the agent loop never hangs waiting for it.
     let messageEnded = false
 
-    // Track the type of the currently-open content block so `content_block_stop`
-    // can emit the single matching end event (Anthropic's stop event carries no
-    // block type), mirroring the OpenAI provider's one-end-event-per-block
-    // contract instead of emitting both and leaning on the consumer to ignore one.
-    let openBlockType: 'text' | 'tool_use' | null = null
+    // The block that is being received. `content_block_stop` carries neither
+    // its type nor its content, so both are collected here and handed over
+    // as one block when it is complete.
+    let open:
+      | { type: 'text'; text: string }
+      | { type: 'tool_use'; id: string; name: string; json: string }
+      | null = null
 
     try {
       for await (const event of stream) {
@@ -181,38 +184,37 @@ export class AnthropicProvider implements AIProvider {
         switch (event.type) {
           case 'content_block_start':
             if (event.content_block.type === 'text') {
-              openBlockType = 'text'
-              yield { type: 'text_start' }
+              open = { type: 'text', text: event.content_block.text }
             } else if (event.content_block.type === 'tool_use') {
-              openBlockType = 'tool_use'
-              yield {
-                type: 'tool_use_start',
+              open = {
+                type: 'tool_use',
                 id: event.content_block.id,
                 name: event.content_block.name,
+                json: '',
               }
+              yield { type: 'tool_use_start', id: open.id, name: open.name }
             }
             break
 
           case 'content_block_delta':
-            if (event.delta.type === 'text_delta') {
+            if (event.delta.type === 'text_delta' && open?.type === 'text') {
+              open.text += event.delta.text
               yield { type: 'text_delta', text: event.delta.text }
-            } else if (event.delta.type === 'input_json_delta') {
-              yield {
-                type: 'tool_use_delta',
-                partial_json: event.delta.partial_json,
-              }
+            } else if (
+              event.delta.type === 'input_json_delta' &&
+              open?.type === 'tool_use'
+            ) {
+              open.json += event.delta.partial_json
             }
             break
 
           case 'content_block_stop':
-            // The stop event carries no block type, so emit the end event for the
-            // block we recorded as open at `content_block_start`.
-            if (openBlockType === 'text') {
-              yield { type: 'text_end' }
-            } else if (openBlockType === 'tool_use') {
-              yield { type: 'tool_use_end' }
+            if (open?.type === 'text') {
+              yield { type: 'block', block: open }
+            } else if (open?.type === 'tool_use') {
+              yield toolUseEvent(open.id, open.name, open.json)
             }
-            openBlockType = null
+            open = null
             break
 
           case 'message_stop': {

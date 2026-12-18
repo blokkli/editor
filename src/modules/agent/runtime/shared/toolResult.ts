@@ -1,4 +1,5 @@
 import { capResult } from './resultCap'
+import type { GenericToolResultBlock } from './types'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -39,6 +40,11 @@ export class ToolResult {
       const { agentMessage, ...rest } = value
       value = { ...rest, label: agentMessage }
     }
+    return ToolResult.of(value)
+  }
+
+  /** From a value a server tool returns. */
+  static of(value: unknown): ToolResult {
     return ToolResult.fromWire(JSON.stringify(value) ?? 'null')
   }
 
@@ -54,6 +60,16 @@ export class ToolResult {
 
   isErrorResult(): boolean {
     return this.isError
+  }
+
+  /** Its `tool_result` block, for the call it answers. */
+  toBlock(toolUseId: string): GenericToolResultBlock {
+    return {
+      type: 'tool_result',
+      tool_use_id: toolUseId,
+      content: this.content,
+      ...(this.isError ? { is_error: true } : {}),
+    }
   }
 }
 

@@ -99,7 +99,7 @@ export async function preprocessPrompt(
   lines.push(prompt)
 
   try {
-    let toolInput = ''
+    let toolInput: unknown
     let usage: UsageTurn | undefined
 
     const stream = provider.createStream(
@@ -123,8 +123,10 @@ Given the user's message, select which skills and tools should be pre-loaded. On
     for await (const event of stream) {
       if (signal?.aborted) return null
 
-      if (event.type === 'tool_use_delta') {
-        toolInput += event.partial_json
+      if (event.type === 'block') {
+        if (event.block.type === 'tool_use' && !event.malformed) {
+          toolInput = event.block.input
+        }
       } else if (event.type === 'message_end') {
         usage = createUsageTurn(event, routingModelDef) ?? usage
       } else if (event.type === 'error') {
@@ -135,7 +137,7 @@ Given the user's message, select which skills and tools should be pre-loaded. On
 
     if (!toolInput) return null
 
-    const parsed = JSON.parse(toolInput) as {
+    const parsed = toolInput as {
       skills?: string[]
       tools?: string[]
     }

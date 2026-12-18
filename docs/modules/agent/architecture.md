@@ -103,6 +103,14 @@ request begins with the one before it. The provider's cache reads that unchanged
 beginning, and the model can rely on what it sees of its own earlier calls and
 their results.
 
+- The conversation is a log that only grows. An entry is a user message, a
+  response of the model or the results of a response's tool calls, kept as it
+  was sent or received. The text of a response is stored as the model wrote it;
+  only the copy streamed to the editor gets the Swiss spelling ("ss" for "ß").
+- A response and the results of its calls are recorded in one step, when every
+  call has its result. A call the server makes itself (a pre-seeded result, a
+  tool run for a prompt) is recorded like one of the model's, with an id that's
+  used once in the conversation.
 - A tool result is capped once, when it's recorded: at 100,000 characters, with
   a note that says how much is missing. Tools should bound their own results
   well below that.
@@ -126,10 +134,11 @@ enables automatic prefix caching.
 When the adapter implements `agentConversations`, conversations can be saved and
 restored:
 
-- After each turn, the server sends a `conversation_state` snapshot
-- The snapshot includes all messages, activated lazy tools, and an HMAC hash
-- On restore, the server validates the hash to prevent tampering: the model
-  never sees a history that the client changed
+- After each turn, the server sends a `conversation_state` snapshot: its state
+  as one string (`state`, compressed) and an HMAC of the whole string (`hash`)
+- The client stores both as they are and sends them back to restore the
+  conversation. Only the server reads the string, and only when the hash fits:
+  the model never sees a history that the client changed
 - The client saves what its panel shows alongside (`clientState`). No hash
   covers it: it's what the user's editor saved, and a conversations admin that
   shows it shows the user's version. The editor renders it as text and sanitised
