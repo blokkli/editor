@@ -283,6 +283,39 @@ cache or not), not an estimate.
 - **Each summary loses what it leaves out.** The model is told so, and to read
   again what it needs from the page. A lower ceiling means more summaries.
 
+### The Model's Thinking
+
+The Claude 5.5 models (and Fable and Mythos from 5.1 on) think before and
+between what they write, and bind what they thought to the request: a thinking
+block is valid only after the system prompt, the tools and the messages it was
+produced after. The server asks such a model to think as much as it needs to
+(adaptive thinking), in the loop and in the request for a summary. Routing and
+the field edit streams don't ask.
+
+- **Kept and sent back.** A response's thinking blocks are recorded with it, as
+  the provider returned them, and sent back in their place with every later
+  request: the model keeps the reasoning behind its earlier calls. Their text is
+  empty (the block's signature holds the thinking), and none of it is shown to
+  the user. OpenAI's reasoning items are kept in the same way. A request to
+  another provider than the one a block came from leaves it out.
+- **Thinking that nothing follows** (a response that was stopped or cut off
+  right after it) isn't recorded.
+- **Left out when the beginning changed.** When a restored conversation gets
+  another system prompt or other tools than it was stored with (see
+  [Conversation Persistence](#conversation-persistence)), the thinking of its
+  responses so far is no longer valid. It's left out of every request from then
+  on, and what the model thinks from there is sent back as ever. The
+  conversation keeps the blocks; the transcript shows what is sent.
+- **When the provider refuses it** (a 400 that says a thinking block "is bound
+  to a different conversation", or that it isn't what the API returned): a
+  request changed something that an earlier one had sent, which is an error of
+  the server to fix. The thinking so far is left out and the request sent once
+  more; the error is logged, and the transcript marks the request as `stripped`.
+  Where the agent's mock is enabled, every request asks the API for this error
+  (`prefix_mismatch_behavior: "error"`; without it, some models let such a block
+  pass), and the error is shown instead: the retry of the message then goes out
+  without the thinking.
+
 ## Prompt Caching
 
 A provider's cache reads the beginning of a request that is the same as an
@@ -322,8 +355,9 @@ restored:
 - The system prompt and the tools aren't stored: they're built anew with the
   restored conversation's next message. The state has their hash, so the server
   knows whether they're still the same. If they aren't (a deploy, another model,
-  other permissions), the provider's cache has nothing of the conversation, and
-  the transcript marks the request as `rebuilt`
+  other permissions), the provider's cache has nothing of the conversation, the
+  transcript marks the request as `rebuilt`, and what the model thought so far
+  is left out from then on (see [The Model's Thinking](#the-model-s-thinking))
 - A tool that the conversation names (a call, or a result that loaded it) and
   that the page no longer has is still declared, deferred and as "no longer
   available": the API refuses a result that refers to an undeclared tool. The

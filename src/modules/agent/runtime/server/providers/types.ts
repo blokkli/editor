@@ -102,6 +102,33 @@ export type StreamOptions = {
    * the mock provider reads it: it answers with its script's summary.
    */
   purpose?: 'summary'
+  /**
+   * Asks the model to think as much as it needs to. Only for a model whose
+   * capabilities say so, and the same for every request of a conversation:
+   * another setting misses the cache of the messages.
+   *
+   * `strict`: reasoning that was produced after another beginning of the
+   * conversation than the one it's sent with is an error on every model,
+   * instead of on some. For where tests run: it shows that a request changed
+   * what an earlier one sent.
+   */
+  thinking?: { strict: boolean }
+}
+
+/**
+ * The provider refused a request because of reasoning it sends back:
+ * something before that reasoning isn't what it was when the model produced
+ * it, or the reasoning isn't what the provider returned. The same request
+ * without the earlier responses' reasoning is valid.
+ */
+export class RefusedReasoningError extends Error {
+  /** An error of the API, not one in transit. */
+  readonly status = 400
+
+  constructor(cause: Error) {
+    super(cause.message, { cause })
+    this.name = 'RefusedReasoningError'
+  }
 }
 
 // ============================================================================
@@ -124,6 +151,14 @@ export type ProviderCapabilities = {
    * one; without it, they are text of the user's message.
    */
   systemMessages: boolean
+  /**
+   * The model thinks as much as it needs to when asked (adaptive thinking),
+   * and what it thinks is bound to the request: valid only after the system
+   * prompt, the tools and the messages it was produced after. The loop asks
+   * such a model to think (`StreamOptions.thinking`). Another model's
+   * reasoning is kept and sent back all the same, whenever it returns some.
+   */
+  thinking: boolean
 }
 
 /**

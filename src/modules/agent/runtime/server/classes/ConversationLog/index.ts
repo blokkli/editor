@@ -58,10 +58,20 @@ export type LogSnapshot = {
   lastId: number
   /** How many responses the model gave before the log was last cut. */
   turnsBefore: number
+  /**
+   * The number of the first entry whose reasoning is sent: an entry with a
+   * lower one is sent without it.
+   */
+  reasoningFrom: number
 }
 
 function isUser(entry: LogEntry): boolean {
   return entry.kind !== 'response'
+}
+
+/** The number an entry's id was made from. */
+function numberOf(entry: LogEntry): number {
+  return Number(entry.id.slice(1))
 }
 
 /**
@@ -76,6 +86,9 @@ function isUser(entry: LogEntry): boolean {
  * edit of a user message, which replaces the conversation's end.
  * {@link cut}: a conversation that grew too long starts again from a summary
  * of itself.
+ *
+ * One thing of an entry can be left out of what is sent: the model's
+ * reasoning, once it's no longer valid ({@link forgetReasoning}).
  */
 export class ConversationLog {
   private list: LogEntry[] = []
@@ -86,6 +99,12 @@ export class ConversationLog {
   private lastId = 0
   /** How many responses the model gave before the last cut. */
   private turnsBefore = 0
+  /**
+   * The number of the first entry whose reasoning is sent. By the entries'
+   * numbers and not their place, so that it holds when a retry removes
+   * entries and others take their place.
+   */
+  private reasoningFrom = 0
 
   get entries(): readonly LogEntry[] {
     return this.list
@@ -257,10 +276,33 @@ export class ConversationLog {
     })
   }
 
+  /** Whether a request sends reasoning of an earlier response back. */
+  get sendsReasoning(): boolean {
+    return this.list.some((entry) =>
+      this.sentBlocks(entry).some((block) => block.type === 'reasoning'),
+    )
+  }
+
+  /**
+   * Leaves the reasoning of every response so far out of what is sent from
+   * now on. The entries keep it.
+   *
+   * A provider can bind reasoning to the request it was produced in: it's
+   * only valid after the same system prompt, tools and messages. When one of
+   * them isn't what it was (a conversation that is restored after a deploy),
+   * the reasoning from before can't be sent back. Leaving it out is always
+   * allowed, as long as it stays out; what the model reasons from here on is
+   * sent back as ever.
+   */
+  forgetReasoning(): void {
+    this.reasoningFrom = this.lastId + 1
+  }
+
   clear(): void {
     this.list = []
     this.lastId = 0
     this.turnsBefore = 0
+    this.reasoningFrom = 0
   }
 
   snapshot(): LogSnapshot {
@@ -268,6 +310,7 @@ export class ConversationLog {
       entries: [...this.list],
       lastId: this.lastId,
       turnsBefore: this.turnsBefore,
+      reasoningFrom: this.reasoningFrom,
     }
   }
 
@@ -275,12 +318,24 @@ export class ConversationLog {
     this.list = [...snapshot.entries]
     this.lastId = snapshot.lastId
     this.turnsBefore = snapshot.turnsBefore
+    this.reasoningFrom = snapshot.reasoningFrom
   }
 
   /**
-   * The messages of a request: every entry as it was recorded. Two user
-   * entries in a row are one message (the API takes a user and an assistant
-   * message in turns), the blocks of the first before those of the second.
+   * The blocks of an entry as a request sends them: all of them, but for
+   * reasoning that was forgotten.
+   */
+  sentBlocks(entry: LogEntry): GenericContentBlock[] {
+    return numberOf(entry) < this.reasoningFrom
+      ? entry.blocks.filter((block) => block.type !== 'reasoning')
+      : entry.blocks
+  }
+
+  /**
+   * The messages of a request: every entry as it was recorded (see
+   * {@link sentBlocks}). Two user entries in a row are one message (the API
+   * takes a user and an assistant message in turns), the blocks of the first
+   * before those of the second.
    */
   messages(): GenericMessage[] {
     const messages: {
@@ -289,11 +344,12 @@ export class ConversationLog {
     }[] = []
     for (const entry of this.list) {
       const role = isUser(entry) ? 'user' : 'assistant'
+      const blocks = this.sentBlocks(entry)
       const last = messages.at(-1)
       if (last && role === 'user' && last.role === 'user') {
-        last.content.push(...entry.blocks)
+        last.content.push(...blocks)
       } else {
-        messages.push({ role, content: [...entry.blocks] })
+        messages.push({ role, content: [...blocks] })
       }
     }
     return messages

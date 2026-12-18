@@ -8,6 +8,12 @@ import { Round } from '.'
 const text = (value: string) => ({ type: 'text' as const, text: value })
 const call = (id: string, name: string, input = {}) =>
   ({ type: 'tool_use', id, name, input }) as const
+/** A thinking block of Anthropic's API, as it was received. */
+const thought = (signature: string) => ({
+  type: 'reasoning' as const,
+  provider: 'anthropic',
+  block: { type: 'thinking', thinking: '', signature },
+})
 
 function logWithPrompt(): ConversationLog {
   const log = new ConversationLog()
@@ -58,16 +64,52 @@ describe('Round', () => {
   it('keeps the blocks as they were received, in their order', () => {
     const log = logWithPrompt()
     const round = new Round()
-    const reasoning = {
-      type: 'reasoning' as const,
-      id: 'r1',
-      text: '',
-      encryptedContent: 'abc',
-    }
-    round.received(reasoning)
+    round.received(thought('s1'))
     round.received(text('Die Straße.\n'))
+    round.received(thought('s2'))
+    round.received(call('t1', 'read_page'))
+    round.result('t1', ToolResult.of({}))
     round.appendTo(log)
-    expect(log.last?.blocks).toEqual([reasoning, text('Die Straße.\n')])
+    expect(log.entries[1]!.blocks).toEqual([
+      thought('s1'),
+      text('Die Straße.\n'),
+      thought('s2'),
+      call('t1', 'read_page'),
+    ])
+  })
+
+  it('leaves out reasoning that nothing follows', () => {
+    const log = logWithPrompt()
+    const round = new Round()
+    round.received(thought('s1'))
+    round.received(text('Reading.'))
+    // The user stopped the response here.
+    round.received(thought('s2'))
+    round.received(thought('s3'))
+    round.stop()
+    round.appendTo(log)
+    expect(log.last?.blocks).toEqual([thought('s1'), text('Reading.')])
+  })
+
+  it('keeps reasoning before the text that a stop ended', () => {
+    const log = logWithPrompt()
+    const round = new Round()
+    round.received(thought('s1'))
+    round.streamed('Rea')
+    round.stop()
+    round.appendTo(log)
+    expect(log.last?.blocks).toEqual([thought('s1'), text('Rea')])
+  })
+
+  it('records nothing of a response that is only reasoning', () => {
+    const log = logWithPrompt()
+    const round = new Round()
+    round.received(thought('s1'))
+    expect(round.isEmpty).toBe(true)
+    expect(round.last).toBeUndefined()
+    round.stop()
+    round.appendTo(log)
+    expect(log.length).toBe(1)
   })
 
   it('leaves out an empty text block, which a request may not have', () => {

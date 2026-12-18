@@ -17,6 +17,9 @@ import type { ResponseCreateAndStreamParams } from 'openai/lib/responses/Respons
 import { toolUseEvent } from './toolUse'
 import { noteAsText } from '../helpers/notes'
 
+/** The name reasoning blocks of this provider are recorded under. */
+const PROVIDER = 'openai'
+
 /**
  * Convert generic messages to OpenAI Responses API input items.
  *
@@ -43,6 +46,8 @@ function convertMessages(messages: GenericMessage[]): ResponseInputItem[] {
         if (block.type === 'text' || block.type === 'skill') {
           textParts.push(block.text)
         } else if (block.type === 'reasoning') {
+          // Another provider's reasoning is nothing this API can read.
+          if (block.provider !== PROVIDER) continue
           // Flush accumulated text before the reasoning item
           if (textParts.length > 0) {
             result.push({
@@ -51,17 +56,10 @@ function convertMessages(messages: GenericMessage[]): ResponseInputItem[] {
             })
             textParts.length = 0
           }
-          // Feed reasoning back with encrypted_content for stateless
-          // multi-turn reasoning (store: false + include encrypted).
-          const reasoningItem: ResponseReasoningItem = {
-            type: 'reasoning',
-            id: block.id,
-            summary: [{ type: 'summary_text', text: block.text }],
-          }
-          if (block.encryptedContent) {
-            reasoningItem.encrypted_content = block.encryptedContent
-          }
-          result.push(reasoningItem)
+          // The reasoning item as it was received: its encrypted content is
+          // what the API needs for reasoning across requests that it doesn't
+          // store (`store: false`).
+          result.push(block.block as unknown as ResponseReasoningItem)
         } else if (block.type === 'tool_use') {
           // Flush accumulated text as an assistant message before the tool call
           if (textParts.length > 0) {
@@ -135,14 +133,15 @@ function convertTools(tools: ClientToolDefinition[]): ResponseTool[] {
  * OpenAI provider using the Responses API.
  */
 export class OpenAIProvider implements AIProvider {
-  readonly name = 'openai'
+  readonly name = PROVIDER
 
   /**
-   * Neither is built for this provider: every tool is declared in full, and
-   * a note is text of the user's message.
+   * None of it is built for this provider: every tool is declared in full, a
+   * note is text of the user's message, and no request asks the model to
+   * think. The reasoning items it returns are kept and sent back all the same.
    */
   capabilities(): ProviderCapabilities {
-    return { deferredTools: false, systemMessages: false }
+    return { deferredTools: false, systemMessages: false, thinking: false }
   }
 
   async *createStream(
@@ -185,7 +184,6 @@ export class OpenAIProvider implements AIProvider {
       // handed over as one block when it is complete.
       let text: string | null = null
       let call: { id: string; name: string; json: string } | null = null
-      let currentReasoningContent = ''
 
       const endText = function* (): Generator<StreamEvent> {
         if (text === null) return
@@ -252,8 +250,8 @@ export class OpenAIProvider implements AIProvider {
 
           // Safety net: if a function_call item completes but we still
           // have an open tool call (e.g. arguments.done was missed),
-          // close it here. Also flush accumulated reasoning when the
-          // reasoning output item completes.
+          // close it here. A reasoning item is handed over when it is
+          // complete.
           case 'response.output_item.done':
             if (
               event.item.type === 'function_call' &&
@@ -261,19 +259,18 @@ export class OpenAIProvider implements AIProvider {
             ) {
               yield* endCall()
             } else if (event.item.type === 'reasoning') {
-              // The reasoning is part of the response: it's sent back with
-              // it. The encrypted content is the opaque blob that OpenAI
-              // requires for stateless multi-turn reasoning (`store: false`).
+              // The reasoning is part of the response: it's recorded as it
+              // was received and sent back with it. Its encrypted content is
+              // what the API needs for reasoning across requests that it
+              // doesn't store (`store: false`).
               yield {
                 type: 'block',
                 block: {
                   type: 'reasoning',
-                  id: event.item.id,
-                  text: currentReasoningContent,
-                  encryptedContent: event.item.encrypted_content ?? undefined,
+                  provider: PROVIDER,
+                  block: { ...event.item },
                 },
               }
-              currentReasoningContent = ''
             }
             break
 
@@ -368,19 +365,11 @@ export class OpenAIProvider implements AIProvider {
             console.debug('[blokkli:agent] Unhandled response event: ', event)
             break
 
-          // Reasoning summary — collected and handed over with its item, so
-          // that it is recorded in the conversation for multi-turn coherence.
+          // The reasoning's summary: its item has it when it is complete
+          // (`response.output_item.done`).
           case 'response.reasoning_summary_part.added':
-            break
-
           case 'response.reasoning_summary_text.delta':
-            // Accumulate across all summary parts (don't reset per part).
-            currentReasoningContent += event.delta
-            break
-
           case 'response.reasoning_summary_text.done':
-            break
-
           case 'response.reasoning_summary_part.done':
             break
 

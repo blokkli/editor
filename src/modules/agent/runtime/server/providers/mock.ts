@@ -87,7 +87,11 @@ export function createMockProvider(script: MockScript): AIProvider {
   return {
     name: 'mock',
     // As the current models: the tests run the main path.
-    capabilities: () => ({ deferredTools: true, systemMessages: true }),
+    capabilities: () => ({
+      deferredTools: true,
+      systemMessages: true,
+      thinking: true,
+    }),
     async *createStream(
       _config: ProviderConfig,
       options: StreamOptions,

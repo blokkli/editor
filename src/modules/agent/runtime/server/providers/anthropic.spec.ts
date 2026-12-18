@@ -1,44 +1,65 @@
 import { describe, it, expect } from 'vitest'
+import { MessageStream } from '@anthropic-ai/sdk/lib/MessageStream'
+import type { RawMessageStreamEvent } from '@anthropic-ai/sdk/resources/messages'
 import type { GenericMessage } from '../../shared/types'
 import {
   anthropicCapabilities,
+  buildRequest,
   convertMessages,
   convertTools,
+  streamEvents,
+  streamError,
 } from './anthropic'
+import { RefusedReasoningError } from './types'
+import type { StreamEvent } from './types'
 
-const all = { deferredTools: true, systemMessages: true }
-const none = { deferredTools: false, systemMessages: false }
+const all = { deferredTools: true, systemMessages: true, thinking: true }
+const none = { deferredTools: false, systemMessages: false, thinking: false }
 
 const text = (value: string) => ({ type: 'text' as const, text: value })
 const note = (value: string) => ({ type: 'note' as const, text: value })
+/** A thinking block, as the API returns it when no summary is asked for. */
+const thinking = (signature: string) => ({
+  type: 'thinking' as const,
+  thinking: '',
+  signature,
+})
+const thought = (signature: string) => ({
+  type: 'reasoning' as const,
+  provider: 'anthropic',
+  block: thinking(signature),
+})
 
 describe('anthropicCapabilities', () => {
   it.each([
-    ['claude-fable-5-2', true, true],
-    ['claude-mythos-5', true, true],
-    ['claude-opus-5-5', true, true],
-    ['claude-opus-5', true, true],
-    ['claude-opus-4-8', true, true],
-    ['claude-opus-4-7', true, false],
-    ['claude-sonnet-5-5', true, true],
-    ['claude-sonnet-5', true, false],
-    ['claude-sonnet-4-6', true, false],
-    ['claude-haiku-5-5', true, true],
-    ['claude-haiku-4-5', true, false],
+    ['claude-fable-5-2', true, true, true],
+    ['claude-fable-5-1', true, true, true],
+    ['claude-mythos-5-1', true, true, true],
+    ['claude-mythos-5', true, true, false],
+    ['claude-opus-5-5', true, true, true],
+    ['claude-opus-5', true, true, false],
+    ['claude-opus-4-8', true, true, false],
+    ['claude-opus-4-7', true, false, false],
+    ['claude-sonnet-5-5', true, true, true],
+    ['claude-sonnet-5', true, false, false],
+    ['claude-sonnet-4-6', true, false, false],
+    ['claude-haiku-5-5', true, true, true],
+    ['claude-haiku-4-5', true, false, false],
     // A date isn't a minor version.
-    ['claude-haiku-4-5-20251001', true, false],
-    ['claude-opus-4-20250514', false, false],
-    ['claude-opus-4-1', false, false],
+    ['claude-haiku-4-5-20251001', true, false, false],
+    ['claude-opus-4-20250514', false, false, false],
+    ['claude-opus-4-1', false, false, false],
     // A platform's prefix and suffix.
-    ['us.anthropic.claude-sonnet-5-5-v1:0', true, true],
+    ['us.anthropic.claude-sonnet-5-5-v1:0', true, true, true],
     // Not a name of this shape: every tool in full, every note as text.
-    ['claude-3-5-sonnet-20241022', false, false],
-    ['gpt-5', false, false],
-    ['', false, false],
-  ])('%s', (model, deferredTools, systemMessages) => {
+    ['claude-3-5-sonnet-20241022', false, false, false],
+    ['gpt-5', false, false, false],
+    ['', false, false, false],
+  ])('%s', (model, deferredTools, systemMessages, thinking) => {
     expect(anthropicCapabilities(model)).toEqual({
       deferredTools,
       systemMessages,
+      thinking,
     })
   })
 })
@@ -205,6 +226,7 @@ describe('convertMessages', () => {
       {
         role: 'assistant',
         content: [
+          thought('s1'),
           text('Reading.'),
           { type: 'tool_use', id: 't1', name: 'read_page', input: {} },
         ],
@@ -216,7 +238,7 @@ describe('convertMessages', () => {
           note('The user changed p1.'),
         ],
       },
-      { role: 'assistant', content: [text('Read.')] },
+      { role: 'assistant', content: [thought('s2'), text('Read.')] },
       {
         role: 'user',
         content: [note('The user stopped you.'), text('Go on.')],
@@ -233,6 +255,56 @@ describe('convertMessages', () => {
         expect(whole.slice(0, beginning.length)).toEqual(beginning)
       }
     }
+  })
+
+  it("sends a response's thinking back as it was received, in its place", () => {
+    const redacted = { type: 'redacted_thinking', data: 'ZGF0YQ==' }
+    const converted = convertMessages(
+      [
+        { role: 'user', content: [text('Read the page.')] },
+        {
+          role: 'assistant',
+          content: [
+            thought('s1'),
+            text('Reading.'),
+            { type: 'reasoning', provider: 'anthropic', block: redacted },
+            { type: 'tool_use', id: 't1', name: 'read_page', input: {} },
+          ],
+        },
+      ],
+      all,
+    )
+    expect(converted[1]).toEqual({
+      role: 'assistant',
+      content: [
+        // Without text: the signature has the thinking.
+        { type: 'thinking', thinking: '', signature: 's1' },
+        { type: 'text', text: 'Reading.' },
+        redacted,
+        { type: 'tool_use', id: 't1', name: 'read_page', input: {} },
+      ],
+    })
+  })
+
+  it("leaves out another provider's reasoning", () => {
+    const converted = convertMessages(
+      [
+        { role: 'user', content: [text('Read the page.')] },
+        {
+          role: 'assistant',
+          content: [
+            {
+              type: 'reasoning',
+              provider: 'openai',
+              block: { type: 'reasoning', id: 'rs_1', summary: [] },
+            },
+            text('Reading.'),
+          ],
+        },
+      ],
+      all,
+    )
+    expect(converted[1]!.content).toEqual([{ type: 'text', text: 'Reading.' }])
   })
 
   it('puts a system message only after a user message', () => {
@@ -278,5 +350,240 @@ describe('convertTools', () => {
         defer_loading: true,
       },
     ])
+  })
+})
+
+describe('the request', () => {
+  const config = { apiKey: '', model: 'claude-sonnet-5-5' }
+  const options = {
+    systemPrompt: [{ text: 'You edit the page.' }],
+    messages: [{ role: 'user' as const, content: [text('Read the page.')] }],
+    tools: [],
+  }
+
+  it("doesn't mention thinking unless it's asked to", () => {
+    const { params, betas } = buildRequest(config, options)
+    expect('thinking' in params).toBe(false)
+    expect(betas).toEqual([])
+    expect(params.max_tokens).toBe(4096)
+  })
+
+  it('asks the model to think as much as it needs to', () => {
+    const { params, betas } = buildRequest(config, {
+      ...options,
+      thinking: { strict: false },
+    })
+    expect(params.thinking).toEqual({ type: 'adaptive' })
+    // No beta where nothing depends on it.
+    expect(betas).toEqual([])
+  })
+
+  it('asks for an error on every thinking block that fails its check', () => {
+    const { params, betas } = buildRequest(config, {
+      ...options,
+      thinking: { strict: true },
+    })
+    expect(params.thinking).toEqual({
+      type: 'adaptive',
+      block_binding: { prefix_mismatch_behavior: 'error' },
+    })
+    expect(betas).toEqual(['thinking-binding-controls-2026-08-01'])
+  })
+})
+
+describe('a streamed response', () => {
+  const start: RawMessageStreamEvent = {
+    type: 'message_start',
+    message: {
+      id: 'msg_1',
+      type: 'message',
+      role: 'assistant',
+      model: 'claude-sonnet-5-5',
+      content: [],
+      stop_reason: null,
+      stop_sequence: null,
+      usage: { input_tokens: 10, output_tokens: 0 },
+    } as never,
+  }
+  const end = (
+    stop_reason: 'end_turn' | 'tool_use',
+  ): RawMessageStreamEvent[] => [
+    {
+      type: 'message_delta',
+      delta: { stop_reason, stop_sequence: null },
+      usage: { output_tokens: 20 },
+    } as never,
+    { type: 'message_stop' },
+  ]
+  const block = (
+    index: number,
+    content_block: Record<string, unknown>,
+    ...deltas: Record<string, unknown>[]
+  ): RawMessageStreamEvent[] =>
+    [
+      { type: 'content_block_start', index, content_block },
+      ...deltas.map((delta) => ({ type: 'content_block_delta', index, delta })),
+      { type: 'content_block_stop', index },
+    ] as never
+
+  /** The events as the SDK hands them over, from the lines of a response. */
+  async function received(
+    events: RawMessageStreamEvent[],
+  ): Promise<StreamEvent[]> {
+    const encoder = new TextEncoder()
+    const lines = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        // After the listeners are there, as a response of the API is.
+        await new Promise((resolve) => setTimeout(resolve))
+        for (const event of events) {
+          controller.enqueue(encoder.encode(JSON.stringify(event) + '\n'))
+        }
+        controller.close()
+      },
+    })
+    const collected: StreamEvent[] = []
+    for await (const event of streamEvents(
+      MessageStream.fromReadableStream(lines),
+    )) {
+      collected.push(event)
+    }
+    return collected
+  }
+
+  it('hands over each thinking block as it was received', async () => {
+    const events = await received([
+      start,
+      // No summary was asked for: the block has a signature and no text.
+      ...block(
+        0,
+        { type: 'thinking', thinking: '', signature: '' },
+        { type: 'signature_delta', signature: 's1' },
+      ),
+      ...block(
+        1,
+        { type: 'text', text: '' },
+        { type: 'text_delta', text: 'Read' },
+        { type: 'text_delta', text: 'ing.' },
+      ),
+      ...block(
+        2,
+        { type: 'thinking', thinking: '', signature: '' },
+        { type: 'thinking_delta', thinking: 'The page ' },
+        { type: 'thinking_delta', thinking: 'first.' },
+        { type: 'signature_delta', signature: 's2' },
+      ),
+      ...block(3, { type: 'redacted_thinking', data: 'ZGF0YQ==' }),
+      ...block(
+        4,
+        { type: 'tool_use', id: 't1', name: 'read_page', input: {} },
+        { type: 'input_json_delta', partial_json: '{}' },
+      ),
+      ...end('tool_use'),
+    ])
+
+    expect(events.filter((event) => event.type === 'block')).toEqual([
+      { type: 'block', block: thought('s1') },
+      { type: 'block', block: { type: 'text', text: 'Reading.' } },
+      {
+        type: 'block',
+        block: {
+          type: 'reasoning',
+          provider: 'anthropic',
+          block: {
+            type: 'thinking',
+            thinking: 'The page first.',
+            signature: 's2',
+          },
+        },
+      },
+      {
+        type: 'block',
+        block: {
+          type: 'reasoning',
+          provider: 'anthropic',
+          block: { type: 'redacted_thinking', data: 'ZGF0YQ==' },
+        },
+      },
+      {
+        type: 'block',
+        block: { type: 'tool_use', id: 't1', name: 'read_page', input: {} },
+      },
+    ])
+    // None of the thinking is text for the user.
+    expect(events.filter((event) => event.type === 'text_delta')).toEqual([
+      { type: 'text_delta', text: 'Read' },
+      { type: 'text_delta', text: 'ing.' },
+    ])
+    expect(events.at(-1)).toMatchObject({
+      type: 'message_end',
+      stop_reason: 'tool_use',
+    })
+  })
+
+  it("leaves out a thinking block that wasn't signed", async () => {
+    const events = await received([
+      start,
+      ...block(
+        0,
+        { type: 'thinking', thinking: '', signature: '' },
+        { type: 'thinking_delta', thinking: 'The page' },
+      ),
+      ...block(
+        1,
+        { type: 'text', text: '' },
+        { type: 'text_delta', text: 'A' },
+      ),
+      ...end('end_turn'),
+    ])
+    expect(events.filter((event) => event.type === 'block')).toEqual([
+      { type: 'block', block: { type: 'text', text: 'A' } },
+    ])
+  })
+})
+
+describe('an error of the API', () => {
+  const api = (message: string, status = 400) =>
+    Object.assign(
+      new Error(
+        `${status} ${JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message } })}`,
+      ),
+      { status },
+    )
+
+  it.each([
+    [
+      'failed its check',
+      'messages.1.content.0: Invalid `signature` in `thinking` block. The block is bound to a different conversation. Remove the block, or set `thinking.block_binding.prefix_mismatch_behavior` to "drop_block". Content before this block differs from when it was created.',
+    ],
+    [
+      "has a signature that doesn't verify",
+      'messages.1.content.0: Invalid `signature` in `thinking` block',
+    ],
+    [
+      "isn't as it was returned",
+      'messages.3.content.0: `thinking` or `redacted_thinking` blocks in the latest assistant message cannot be modified. These blocks must remain as they were in the original response.',
+    ],
+  ])('says so when a thinking block %s', (_name, message) => {
+    const refused = api(message)
+    const error = streamError(refused)
+    expect(error).toBeInstanceOf(RefusedReasoningError)
+    expect(error.message).toBe(refused.message)
+    expect((error as RefusedReasoningError).status).toBe(400)
+    expect(error.cause).toBe(refused)
+  })
+
+  it('is passed on as it is otherwise', () => {
+    const invalid = api(
+      'messages.3: `tool_use` ids were found without `tool_result` blocks immediately after: toolu_1.',
+    )
+    expect(streamError(invalid)).toBe(invalid)
+    // The setting isn't one the model takes: nothing about a block.
+    const setting = api(
+      '"thinking.type.enabled" is not supported for this model.',
+    )
+    expect(streamError(setting)).toBe(setting)
+    const overloaded = api('Overloaded', 529)
+    expect(streamError(overloaded)).toBe(overloaded)
+    expect(streamError('terminated')).toEqual(new Error('terminated'))
   })
 })

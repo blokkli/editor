@@ -7,6 +7,13 @@ import type { ServerPlan } from '../../helpers/plan'
 
 const text = (value: string) => ({ type: 'text' as const, text: value })
 
+/** A thinking block of Anthropic's API, as it was received. */
+const thought = (signature: string) => ({
+  type: 'reasoning' as const,
+  provider: 'anthropic',
+  block: { type: 'thinking', thinking: '', signature },
+})
+
 /** A plan of two steps, the first being worked on. */
 function plan(first: 'in_progress' | 'completed' = 'in_progress'): ServerPlan {
   return {
@@ -509,6 +516,82 @@ describe('ConversationLog', () => {
     })
   })
 
+  describe('the reasoning of a response', () => {
+    /** Two responses, each with its reasoning before its text. */
+    function twoResponses(): ConversationLog {
+      const log = new ConversationLog()
+      log.append({ kind: 'prompt', blocks: [text('One?')] })
+      log.append({ kind: 'response', blocks: [thought('s1'), text('One.')] })
+      log.append({ kind: 'prompt', blocks: [text('Two?')] })
+      log.append({ kind: 'response', blocks: [thought('s2'), text('Two.')] })
+      return log
+    }
+
+    const sent = (log: ConversationLog) =>
+      log.messages().map((message) => message.content)
+
+    it('is sent back in its place', () => {
+      expect(sent(twoResponses())).toEqual([
+        [text('One?')],
+        [thought('s1'), text('One.')],
+        [text('Two?')],
+        [thought('s2'), text('Two.')],
+      ])
+    })
+
+    it('is left out of every response so far once it is forgotten', () => {
+      const log = twoResponses()
+      log.forgetReasoning()
+      log.append({ kind: 'prompt', blocks: [text('Three?')] })
+      log.append({ kind: 'response', blocks: [thought('s3'), text('Three.')] })
+      expect(sent(log)).toEqual([
+        [text('One?')],
+        [text('One.')],
+        [text('Two?')],
+        [text('Two.')],
+        [text('Three?')],
+        // What the model reasons from then on is sent.
+        [thought('s3'), text('Three.')],
+      ])
+      // The entries keep what they recorded.
+      expect(log.entries[1]!.blocks).toEqual([thought('s1'), text('One.')])
+      expect(log.sentBlocks(log.entries[1]!)).toEqual([text('One.')])
+      expect(log.sentBlocks(log.entries[5]!)).toEqual([
+        thought('s3'),
+        text('Three.'),
+      ])
+    })
+
+    it('stays out when a retry removes the entries after it', () => {
+      const log = twoResponses()
+      log.forgetReasoning()
+      log.truncateFrom('e3')
+      log.append({ kind: 'prompt', blocks: [text('Two again?')] })
+      log.append({ kind: 'response', blocks: [thought('s4'), text('Two.')] })
+      expect(sent(log)).toEqual([
+        [text('One?')],
+        [text('One.')],
+        [text('Two again?')],
+        [thought('s4'), text('Two.')],
+      ])
+    })
+
+    it('is stored with the place it was forgotten at', () => {
+      const log = twoResponses()
+      expect(log.snapshot().reasoningFrom).toBe(0)
+      log.forgetReasoning()
+      const snapshot = log.snapshot()
+      expect(snapshot.reasoningFrom).toBe(5)
+
+      const restored = new ConversationLog()
+      restored.restore(snapshot)
+      expect(sent(restored)).toEqual(sent(log))
+
+      restored.clear()
+      expect(restored.snapshot().reasoningFrom).toBe(0)
+    })
+  })
+
   it('is restored as it was stored', () => {
     const log = withOneRound()
     log.truncateFrom('e3')
@@ -516,6 +599,7 @@ describe('ConversationLog', () => {
     expect(stored).toEqual({
       lastId: 3,
       turnsBefore: 0,
+      reasoningFrom: 0,
       entries: [
         { id: 'e1', kind: 'prompt', blocks: [text('Read the page.')] },
         {
@@ -557,10 +641,36 @@ describe('ConversationLog', () => {
       },
       { id: 'e6', kind: 'results', blocks: [], plan: plan() },
       { id: 'e7', kind: 'results', blocks: [], plan: null },
+      // A provider's own block, whatever it has.
+      { id: 'e8', kind: 'response', blocks: [thought('s1'), text('One.')] },
+      {
+        id: 'e9',
+        kind: 'response',
+        blocks: [
+          {
+            type: 'reasoning',
+            provider: 'openai',
+            block: {
+              type: 'reasoning',
+              id: 'rs_1',
+              summary: [{ type: 'summary_text', text: 'Thought.' }],
+              encrypted_content: 'abc',
+            },
+          },
+        ],
+      },
     ]
     for (const entry of entries) {
       expect(logEntrySchema.parse(entry)).toEqual(entry)
     }
+    // Reasoning without the provider whose block it is.
+    expect(
+      logEntrySchema.safeParse({
+        id: 'e1',
+        kind: 'response',
+        blocks: [{ type: 'reasoning', id: 'r1', text: '' }],
+      }).success,
+    ).toBe(false)
     expect(
       logEntrySchema.safeParse({ id: 'e1', kind: 'note', blocks: [] }).success,
     ).toBe(false)

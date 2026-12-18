@@ -187,6 +187,23 @@ export class PrefixGuard {
   }
 
   /**
+   * The reasoning of the earlier responses is left out from now on (the
+   * provider refused it). The next request still has to begin with
+   * everything else of the one before it.
+   */
+  stripped(): void {
+    if (!this.last) return
+    this.last = {
+      ...this.last,
+      messages: this.last.messages.map((message) => ({
+        ...message,
+        blocks: message.blocks.filter((block) => block.type !== 'reasoning'),
+      })),
+    }
+    this.baseline ??= 'stripped'
+  }
+
+  /**
    * Compares a request with the one before it, and makes it the one before
    * the next.
    */

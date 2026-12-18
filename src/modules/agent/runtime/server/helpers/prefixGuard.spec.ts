@@ -336,6 +336,82 @@ describe('PrefixGuard', () => {
     })
   })
 
+  describe('reasoning that is left out from now on', () => {
+    const thought = (signature: string) => ({
+      type: 'reasoning' as const,
+      provider: 'anthropic',
+      block: { type: 'thinking', thinking: '', signature },
+    })
+    const reasoned: GenericMessage[] = [
+      { role: 'user', content: 'Hello' },
+      {
+        role: 'assistant',
+        content: [thought('s1'), { type: 'text', text: 'Hello.' }],
+      },
+      { role: 'user', content: 'Go on' },
+    ]
+    const without: GenericMessage[] = [
+      { role: 'user', content: 'Hello' },
+      { role: 'assistant', content: [{ type: 'text', text: 'Hello.' }] },
+      { role: 'user', content: 'Go on' },
+    ]
+
+    it('is a change of the earlier messages', () => {
+      const guard = new PrefixGuard()
+      guard.check(request({ messages: reasoned }))
+      expect(guard.check(request({ messages: without }))).toEqual({
+        unchanged: false,
+        changes: [
+          {
+            part: 'messages',
+            detail: 'message 1 (assistant), block 0 (reasoning) differs',
+          },
+        ],
+      })
+    })
+
+    it('is none when the guard was told, and everything else has to stay', () => {
+      const guard = new PrefixGuard()
+      guard.check(request({ messages: reasoned }))
+      guard.stripped()
+      expect(guard.check(request({ messages: without }))).toEqual({
+        unchanged: true,
+        baseline: 'stripped',
+        changes: [],
+      })
+
+      guard.check(request({ messages: reasoned }))
+      guard.stripped()
+      const other: GenericMessage[] = [
+        without[0]!,
+        { role: 'assistant', content: [{ type: 'text', text: 'Hi.' }] },
+        without[2]!,
+      ]
+      expect(guard.check(request({ messages: other }))).toEqual({
+        unchanged: false,
+        baseline: 'stripped',
+        changes: [
+          {
+            part: 'messages',
+            detail: 'message 1 (assistant), block 0 (text) differs',
+          },
+        ],
+      })
+    })
+
+    it('keeps the reason a request already has nothing before it', () => {
+      const guard = new PrefixGuard()
+      guard.stripped()
+      expect(guard.check(request({ messages: without })).baseline).toBe('new')
+
+      guard.truncated(1)
+      guard.stripped()
+      expect(guard.check(request({ messages: without })).baseline).toBe(
+        'truncated',
+      )
+    })
+  })
+
   it('compares a request without making it the one before the next', () => {
     const guard = new PrefixGuard()
     guard.check(request({ messages: read }))

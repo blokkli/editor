@@ -23,7 +23,12 @@ import {
   provider as defaultProvider,
   models,
 } from '#blokkli-build/agent-server'
-import type { AIProvider, StreamEvent } from '../../providers/types'
+import { RefusedReasoningError } from '../../providers/types'
+import type {
+  AIProvider,
+  StreamEvent,
+  StreamOptions,
+} from '../../providers/types'
 import { send } from '../../helpers/socket'
 import { ConversationLog } from '../ConversationLog'
 import { Round } from '../Round'
@@ -586,12 +591,45 @@ export class Session {
     if (this.head) return this.head
     const head = this.buildHead(pageContext)
     // Not what the conversation was stored with (a deploy, another model,
-    // other permissions): nothing of it is in the provider's cache.
+    // other permissions): nothing of it is in the provider's cache, and
+    // what the model reasoned so far was reasoned after another beginning.
     if (this.headHash !== null && this.headHash !== head.hash) {
       this.guard.rebuilt()
+      this.log.forgetReasoning()
     }
     this.headHash = head.hash
     return (this.head = head)
+  }
+
+  /**
+   * How a request asks the model to think: the same for every request of
+   * the conversation. Where tests run, reasoning that is sent back after
+   * another beginning than its own is an error on every model: a request
+   * changed what an earlier one sent, which is to be fixed.
+   */
+  private thinkingFor(head: RequestHead): StreamOptions['thinking'] {
+    return head.capabilities.thinking ? { strict: enableMock } : undefined
+  }
+
+  /**
+   * The provider refused the reasoning that a request sent back: something
+   * before it isn't what it was when the model produced it, or the reasoning
+   * isn't what the provider returned. Either is an error of this server to
+   * fix. The conversation goes on without the reasoning of its responses so
+   * far.
+   *
+   * Returns whether the request is to be sent again without it. Where tests
+   * run it isn't: the error is shown.
+   */
+  private dropReasoning(error: RefusedReasoningError): boolean {
+    // None was sent: leaving it out wouldn't change the request.
+    if (!this.log.sendsReasoning) return false
+    this.log.forgetReasoning()
+    this.guard.stripped()
+    console.error(
+      `[blokkli agent] The provider refused the reasoning of earlier responses: a request doesn't send what an earlier one sent, or what the provider returned. The conversation goes on without that reasoning. (${error.message})`,
+    )
+    return !enableMock
   }
 
   /**
@@ -842,6 +880,7 @@ export class Session {
             maxTokens: MAX_OUTPUT_TOKENS,
             signal,
             turn: this.log.turnCount,
+            thinking: this.thinkingFor(head),
           },
         )
 
@@ -1023,6 +1062,14 @@ export class Session {
         } catch (streamError) {
           // A stop ends the request with an error of its own.
           if (!signal.aborted) {
+            // The request is sent again without the reasoning that the
+            // provider refused.
+            if (
+              streamError instanceof RefusedReasoningError &&
+              this.dropReasoning(streamError)
+            ) {
+              continue
+            }
             // An error of the API has an HTTP `status`: the same request
             // would fail again. Without one, the request failed in transit
             // (the connection, a broken event): it's sent once more, unless
@@ -1222,6 +1269,8 @@ export class Session {
           signal,
           turn: this.log.turnCount,
           purpose: 'summary',
+          // As every request: another setting would miss the cache.
+          thinking: this.thinkingFor(head),
         },
       )
       for await (const event of stream) {
@@ -1241,7 +1290,17 @@ export class Session {
       }
     } catch (error) {
       // A stop ends the request with an error of its own.
-      if (!signal.aborted) throw error
+      if (!signal.aborted) {
+        // The same request, without the reasoning that the provider
+        // refused.
+        if (
+          error instanceof RefusedReasoningError &&
+          this.dropReasoning(error)
+        ) {
+          return this.summarise(args)
+        }
+        throw error
+      }
     }
     if (signal.aborted) return false
 
@@ -1622,7 +1681,7 @@ export class Session {
     const messages = this.log.entries.map(
       (entry): TranscriptMessage => ({
         type: entry.kind === 'response' ? 'agent' : 'user',
-        seen: entry.blocks,
+        seen: this.log.sentBlocks(entry),
         ...(entry.harness ? { harness: true } : {}),
       }),
     )

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { z } from 'zod'
 import type { Peer } from 'crossws'
 import type {
@@ -19,10 +19,12 @@ import {
 } from '../../helpers/cut'
 import { unpackState } from '../../helpers/storedState'
 import { toolUseEvent } from '../../providers/toolUse'
+import { RefusedReasoningError } from '../../providers/types'
 import type {
   AIProvider,
   ProviderCapabilities,
   StreamEvent,
+  StreamOptions,
 } from '../../providers/types'
 import { Session } from '.'
 import type { SessionStartOptions } from '.'
@@ -31,6 +33,13 @@ import type { SessionStartOptions } from '.'
  * The agent's loop without a browser: a `Session`, the mock provider that
  * plays a script, and a peer that answers the tool calls as the editor would.
  */
+
+/** What a test changes of the build: whether it's one that tests run in. */
+const build = vi.hoisted(() => ({ enableMock: true }))
+
+afterEach(() => {
+  build.enableMock = true
+})
 
 vi.mock('#blokkli-build/agent-server', async () => {
   const { createMockProvider } = await import('../../providers/mock')
@@ -41,7 +50,9 @@ vi.mock('#blokkli-build/agent-server', async () => {
   ])
   return {
     createMockProvider,
-    enableMock: true,
+    get enableMock() {
+      return build.enableMock
+    },
     contextCeiling: 150_000,
     debugPrompt: false,
     allowedFetchOrigins: [],
@@ -232,13 +243,23 @@ function setup(
         m.type === 'prompt_recorded' ? [m.entryId] : [],
       )
     },
-    /** Plays these events instead of a script: one list per request. */
-    play(requests: (StreamEvent[] | Error)[]) {
+    /**
+     * Plays these events instead of a script: one list per request. Returns
+     * what each request was made with, as the provider gets it.
+     */
+    play(requests: (StreamEvent[] | Error)[]): StreamOptions[] {
       let request = 0
+      const made: StreamOptions[] = []
       const provider: AIProvider = {
         name: 'events',
-        capabilities: () => ({ deferredTools: true, systemMessages: true }),
-        async *createStream() {
+        capabilities: () =>
+          capabilities ?? {
+            deferredTools: true,
+            systemMessages: true,
+            thinking: true,
+          },
+        async *createStream(_config, options) {
+          made.push(options)
           const events = requests[request++] ?? [
             { type: 'message_end', stop_reason: 'end_turn' },
           ]
@@ -247,6 +268,7 @@ function setup(
         },
       }
       Object.assign(session, { provider })
+      return made
     },
     /** The state the client stores, as the last turn sent it. */
     state() {
@@ -1789,6 +1811,7 @@ describe('the system prompt and the tools', () => {
         'entries',
         'headHash',
         'lastId',
+        'reasoningFrom',
         'turnsBefore',
         'version',
       ])
@@ -1928,7 +1951,11 @@ describe('the system prompt and the tools', () => {
   })
 
   describe('a provider that defers no tools', () => {
-    const capabilities = { deferredTools: false, systemMessages: false }
+    const capabilities = {
+      deferredTools: false,
+      systemMessages: false,
+      thinking: false,
+    }
 
     it('gets every tool in full, and none to load them with', async () => {
       const env = setup(
@@ -2653,7 +2680,12 @@ describe('a conversation over its context ceiling', () => {
   })
 
   it('asks for the summary with the same system prompt and tools', async () => {
-    const seen: { purpose?: string; last: unknown; head: string }[] = []
+    const seen: {
+      purpose?: string
+      last: unknown
+      head: string
+      thinking: unknown
+    }[] = []
     const env = setup([ceiling], results)
     const replies = [
       reply('First reply.', small),
@@ -2663,7 +2695,11 @@ describe('a conversation over its context ceiling', () => {
     Object.assign(env.session, {
       provider: {
         name: 'events',
-        capabilities: () => ({ deferredTools: true, systemMessages: true }),
+        capabilities: () => ({
+          deferredTools: true,
+          systemMessages: true,
+          thinking: true,
+        }),
         async *createStream(
           _config: unknown,
           options: {
@@ -2671,12 +2707,14 @@ describe('a conversation over its context ceiling', () => {
             systemPrompt: unknown
             messages: { content: unknown[] }[]
             tools: unknown[]
+            thinking?: unknown
           },
         ) {
           seen.push({
             purpose: options.purpose,
             last: options.messages.at(-1)!.content.at(-1),
             head: JSON.stringify([options.systemPrompt, options.tools]),
+            thinking: options.thinking,
           })
           yield* replies.shift() ?? reply('Third reply.')
         },
@@ -2687,11 +2725,13 @@ describe('a conversation over its context ceiling', () => {
     await env.prompt('Three.')
 
     const head = seen[0]!.head
+    // A request that asked for thinking in another way would miss the cache.
+    const thinking = { strict: true }
     expect(seen).toEqual([
-      { purpose: undefined, last: text('One.'), head },
-      { purpose: undefined, last: text('Two.'), head },
-      { purpose: 'summary', last: text(SUMMARY_REQUEST), head },
-      { purpose: undefined, last: text('Three.'), head },
+      { purpose: undefined, last: text('One.'), head, thinking },
+      { purpose: undefined, last: text('Two.'), head, thinking },
+      { purpose: 'summary', last: text(SUMMARY_REQUEST), head, thinking },
+      { purpose: undefined, last: text('Three.'), head, thinking },
     ])
   })
 
@@ -2982,5 +3022,253 @@ describe('a restored conversation', () => {
     third.session.restoreConversation(second.state(), SECRET)
     await third.prompt('And again.')
     expect(third.transcript().requests[0]!.verdict.baseline).toBe('restored')
+  })
+})
+
+describe("the model's reasoning", () => {
+  const text = (value: string) => ({ type: 'text' as const, text: value })
+  /** A thinking block of Anthropic's API, as it was received. */
+  const thought = (signature: string) => ({
+    type: 'reasoning' as const,
+    provider: 'anthropic',
+    block: { type: 'thinking', thinking: '', signature },
+  })
+  /** A reply with its reasoning before it, as a provider's events. */
+  const reply = (
+    signature: string,
+    value: string,
+    usage: object = {},
+  ): StreamEvent[] => [
+    { type: 'block', block: thought(signature) },
+    { type: 'block', block: text(value) },
+    { type: 'message_end', stop_reason: 'end_turn', ...usage },
+  ]
+  /** The reasoning that a request sent back, by its signature. */
+  const reasoningOf = (request: StreamOptions) =>
+    request.messages.flatMap((message) =>
+      typeof message.content === 'string'
+        ? []
+        : message.content.flatMap((block) =>
+            block.type === 'reasoning' ? [block.block.signature] : [],
+          ),
+    )
+  const refused = () =>
+    new RefusedReasoningError(
+      new Error('The block is bound to a different conversation.'),
+    )
+
+  it('is recorded with its response and sent back in its place', async () => {
+    const env = setup([], { read_page: () => ({ text: 'Old' }) })
+    const requests = env.play([
+      [
+        { type: 'block', block: thought('s1') },
+        { type: 'block', block: text('Reading.') },
+        toolUseEvent('t1', 'read_page', '{}'),
+        { type: 'message_end', stop_reason: 'tool_use' },
+      ],
+      reply('s2', 'Read.'),
+      reply('s3', 'Again.'),
+    ])
+    await env.prompt('Read the page.')
+    await env.prompt('Again.')
+
+    expect(
+      requests[2]!.messages
+        .filter((message) => message.role === 'assistant')
+        .map((message) => message.content),
+    ).toEqual([
+      [thought('s1'), text('Reading.'), call('t1', 'read_page')],
+      [thought('s2'), text('Read.')],
+    ])
+    expect(env.stored().findLast((e) => e.kind === 'response')!.blocks).toEqual(
+      [thought('s3'), text('Again.')],
+    )
+    expect(changes(env.transcript())).toEqual([[], [], []])
+    // None of it is shown to the user.
+    expect(
+      JSON.stringify(env.sent.filter((m) => m.type !== 'transcript')),
+    ).not.toContain('"reasoning"')
+  })
+
+  it('is asked for where the model can', async () => {
+    const env = setup([])
+    const requests = env.play([])
+    await env.prompt('One.')
+    // Where tests run, a block that fails its check is an error.
+    expect(requests[0]!.thinking).toEqual({ strict: true })
+
+    build.enableMock = false
+    await env.prompt('Two.')
+    expect(requests[1]!.thinking).toEqual({ strict: false })
+
+    const older = setup(
+      [],
+      {},
+      {
+        capabilities: {
+          deferredTools: true,
+          systemMessages: true,
+          thinking: false,
+        },
+      },
+    )
+    const plain = older.play([])
+    await older.prompt('One.')
+    expect(plain[0]!.thinking).toBeUndefined()
+  })
+
+  it('goes on after a restore with the same system prompt and tools', async () => {
+    const first = setup([])
+    first.play([reply('s1', 'One.')])
+    await first.prompt('First')
+
+    const second = setup([])
+    const requests = second.play([reply('s2', 'Two.')])
+    second.session.restoreConversation(first.state(), SECRET)
+    await second.prompt('Second')
+    expect(requests.map(reasoningOf)).toEqual([['s1']])
+  })
+
+  it('is left out of what a conversation had before its system prompt or tools changed', async () => {
+    const first = setup([])
+    first.play([reply('s1', 'One.')])
+    await first.prompt('First')
+
+    const fewer = ['read_page', 'write_page']
+    const second = setup([], {}, { toolNames: fewer })
+    const requests = second.play([reply('s2', 'Two.'), reply('s3', 'Three.')])
+    second.session.restoreConversation(first.state(), SECRET)
+    await second.prompt('Second')
+    await second.prompt('Third')
+    // The reasoning from before is only valid after what it was written
+    // for. What the model reasons from now on is sent back.
+    expect(requests.map(reasoningOf)).toEqual([[], ['s2']])
+    expect(changes(second.transcript())).toEqual([[], []])
+
+    // The conversation keeps it, and the transcript shows what is sent.
+    expect(second.stored()[1]!.blocks).toEqual([thought('s1'), text('One.')])
+    expect(second.transcript().messages[1]!.seen).toEqual([text('One.')])
+    expect(second.transcript().messages.at(-1)!.seen).toEqual([
+      thought('s3'),
+      text('Three.'),
+    ])
+
+    // It stays out when the conversation is restored again.
+    const third = setup([], {}, { toolNames: fewer })
+    const later = third.play([reply('s4', 'Four.')])
+    third.session.restoreConversation(second.state(), SECRET)
+    await third.prompt('Fourth')
+    expect(later.map(reasoningOf)).toEqual([['s2', 's3']])
+  })
+
+  describe('that the provider refuses', () => {
+    it('is left out, and the request sent once more', async () => {
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const env = setup([])
+      const requests = env.play([
+        reply('s1', 'One.'),
+        refused(),
+        reply('s2', 'Two.'),
+        reply('s3', 'Three.'),
+      ])
+      await env.prompt('First')
+      build.enableMock = false
+      await env.prompt('Second')
+      await env.prompt('Third')
+
+      expect(requests.map(reasoningOf)).toEqual([[], ['s1'], [], ['s2']])
+      expect(env.sent.filter((m) => m.type === 'error')).toEqual([])
+      expect(env.transcript().requests.map((r) => r.verdict)).toEqual([
+        { unchanged: true, baseline: 'new', changes: [] },
+        { unchanged: true, changes: [] },
+        // Without the reasoning, everything else as it was.
+        { unchanged: true, baseline: 'stripped', changes: [] },
+        { unchanged: true, changes: [] },
+      ])
+      // Something before the reasoning changed: that's to be fixed.
+      expect(logged).toHaveBeenCalledWith(
+        expect.stringContaining('refused the reasoning'),
+      )
+      logged.mockRestore()
+    })
+
+    it('fails the request when it is refused again', async () => {
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const env = setup([])
+      const requests = env.play([reply('s1', 'One.'), refused(), refused()])
+      await env.prompt('First')
+      build.enableMock = false
+      await env.prompt('Second')
+
+      expect(requests).toHaveLength(3)
+      expect(env.sent.filter((m) => m.type === 'error')).toHaveLength(1)
+      logged.mockRestore()
+    })
+
+    it('is an error where tests run, and left out from then on', async () => {
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const env = setup([])
+      const requests = env.play([
+        reply('s1', 'One.'),
+        refused(),
+        reply('s2', 'Two.'),
+      ])
+      await env.prompt('First')
+      await env.prompt('Second')
+
+      // The request isn't sent again by itself: the error is seen.
+      expect(requests).toHaveLength(2)
+      expect(env.sent.filter((m) => m.type === 'error')).toEqual([
+        expect.objectContaining({
+          type: 'error',
+          detail: 'The block is bound to a different conversation.',
+        }),
+      ])
+
+      await env.prompt('Second', { replaces: env.recorded()[1] })
+      expect(reasoningOf(requests[2]!)).toEqual([])
+      expect(env.transcript().requests.at(-1)!.verdict.unchanged).toBe(true)
+      logged.mockRestore()
+    })
+
+    it('is left out of the request for a summary too', async () => {
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const env = setup([{ type: 'ceiling', tokens: 1000 }])
+      const requests = env.play([
+        reply('s1', 'One.', { inputTokens: 300, outputTokens: 10 }),
+        reply('s2', 'Two.', { inputTokens: 1100, outputTokens: 10 }),
+        // The request for the summary, and the same without reasoning.
+        refused(),
+        [
+          { type: 'block', block: text('The user said one and two.') },
+          { type: 'message_end', stop_reason: 'end_turn' },
+        ],
+        reply('s3', 'Three.'),
+      ])
+      await env.prompt('First')
+      await env.prompt('Second')
+      build.enableMock = false
+      await env.prompt('Third')
+
+      expect(requests.map((r) => r.purpose ?? 'turn')).toEqual([
+        'turn',
+        'turn',
+        'summary',
+        'summary',
+        'turn',
+      ])
+      expect(requests.map(reasoningOf)).toEqual([
+        [],
+        ['s1'],
+        ['s1', 's2'],
+        [],
+        [],
+      ])
+      expect(env.sent.filter((m) => m.type === 'error')).toEqual([])
+      expect(
+        env.sent.filter((m) => m.type === 'conversation_summarised'),
+      ).toHaveLength(1)
+      logged.mockRestore()
+    })
   })
 })

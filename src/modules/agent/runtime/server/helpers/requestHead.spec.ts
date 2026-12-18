@@ -110,10 +110,15 @@ const pageContext: PageContext = {
   entityContentFields: [],
 }
 
-const all: ProviderCapabilities = { deferredTools: true, systemMessages: true }
+const all: ProviderCapabilities = {
+  deferredTools: true,
+  systemMessages: true,
+  thinking: true,
+}
 const none: ProviderCapabilities = {
   deferredTools: false,
   systemMessages: false,
+  thinking: false,
 }
 
 function head(

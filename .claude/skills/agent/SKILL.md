@@ -108,8 +108,29 @@ provider's cache reads it, and the model can rely on what it saw. The design:
   rewrite throws; elsewhere it's logged. `Session/index.spec.ts` runs the loop
   without a browser and asserts that no request rewrites anything.
 - **A provider says what it can do** with a model: `capabilities(model)`
-  (`deferredTools`, `systemMessages`). Anthropic reads it from the model's name,
-  OpenAI can do neither, the mock both.
+  (`deferredTools`, `systemMessages`, `thinking`). Anthropic reads it from the
+  model's name, OpenAI can do none of it, the mock all.
+- **The model's reasoning** is a block of its response:
+  `{ type: 'reasoning', provider, block }`, where `block` is the provider's own
+  block as it was received (Anthropic's `thinking` and `redacted_thinking`,
+  OpenAI's reasoning item). Never read or change it: the provider checks that it
+  comes back as it was, after what it was produced after. A provider sends back
+  only its own, in place. `Round` leaves out reasoning that nothing follows.
+  - `StreamOptions.thinking` asks a model with the `thinking` capability to
+    think (`Session.thinkingFor(head)`: the same for the loop and the summary,
+    since another setting misses the cache). `strict` (with `enableMock`) makes
+    reasoning after a changed beginning an error on every model
+    (`prefix_mismatch_behavior: "error"`, a beta header).
+  - `log.forgetReasoning()` leaves the reasoning of every response so far out of
+    what is sent (`log.sentBlocks(entry)`, `reasoningFrom` in the stored state);
+    the entries keep it. Called when a restored conversation gets another head,
+    and when the provider refuses the reasoning (`RefusedReasoningError`, which
+    a provider makes of its API's errors about a reasoning block;
+    `Session.dropReasoning`: then also `guard.stripped()`, and one more request
+    where `enableMock` is off).
+  - `providers/anthropic.ts` exports `buildRequest`, `streamEvents` and
+    `streamError` for its spec, which feeds real stream events through the SDK's
+    `MessageStream`.
 - **Entries leave the log in two ways only:** a retry or an edit removes the
   conversation's end (`log.truncateFrom`), and the cut replaces all of it by a
   summary (`log.cut`, `helpers/cut.ts`, `Session.summarise`). The cut comes when
@@ -180,10 +201,11 @@ string with an HMAC of all of it (`server/helpers/storedState.ts`); the client
 stores both unparsed. The panel's items are validated with Zod schemas on
 restore.
 
-- The state is the log and the head's hash (`headHash`). The head itself is
-  built anew with the restored conversation's next message
+- The state is the log (with `reasoningFrom`) and the head's hash (`headHash`).
+  The head itself is built anew with the restored conversation's next message
   (`Session.conversationHead`); another hash than the stored one makes the
-  guard's baseline `rebuilt`.
+  guard's baseline `rebuilt` and forgets the reasoning so far
+  (`log.forgetReasoning()`).
 - **The plan is recorded in the log**, not beside it: `LogEntry.plan` on the
   results of a response that changed it (`Round.appendTo(log, plan)`), and on a
   summary's entry. `Session.plan` is the working copy; it's read from `log.plan`

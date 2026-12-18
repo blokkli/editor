@@ -101,7 +101,8 @@ Paths under `src/modules/agent/runtime/`.
      removes or merges an entry. An id is never used twice.
    - `messages(capabilities)` is a pure function of the entries: two user
      entries in a row as one message, the notes placed by the rules below,
-     thinking blocks before `thinkingFrom` left out.
+     thinking blocks before `thinkingFrom` left out (in the code:
+     `reasoningFrom`, see "Thinking").
    - Read from the log, not kept beside it: the loaded skills and tools, the
      refused calls, the last request's size.
 2. **Blocks as received.** The provider hands each block over when it's complete
@@ -296,6 +297,48 @@ message, after a restore and after a cut, and a form with what changed.
   once and logs an error.
 - Showing the thinking to the user isn't in this plan.
 
+As built (phase 6):
+
+- **One block type for every provider:**
+  `{ type: 'reasoning', provider, block }`, where `block` is the provider's own
+  block as received and `provider` its name. A provider sends back only its own,
+  in place. OpenAI's reasoning items are kept the same way (before, they were
+  rebuilt from an id, a summary and the encrypted content). That path wasn't
+  checked against OpenAI's API: there is no key for it here.
+- **`reasoningFrom`** is the plan's `thinkingFrom`, on the log: the number of
+  the first entry whose reasoning is sent. `log.forgetReasoning()` moves it
+  behind the last entry; the entries keep their blocks, `log.sentBlocks(entry)`
+  is what a request and the transcript show. By the entries' numbers and not
+  their place, so it holds across a retry and a cut. Stored with the state.
+- **The capability `thinking`** means: the model thinks adaptively when asked,
+  and binds what it thinks to the request (Opus, Sonnet and Haiku from 5.5,
+  Fable and Mythos from 5.1). The loop and the request for a summary send the
+  same `thinking` option, since another setting misses the cache.
+- **`strict`** (`prefix_mismatch_behavior: "error"`, the beta
+  `thinking-binding-controls-2026-08-01`) is on where `enableMock` is: the same
+  switch as the prefix guard's. The beta goes out as an `anthropic-beta` header
+  on the SDK's ordinary stream; the API takes it (check 7).
+- **Reasoning that nothing follows** (the response was stopped or cut off after
+  it) isn't recorded (`Round`): the newest thinking may be left out, and a
+  response of nothing else has nothing to send back. A thinking block without a
+  signature is never handed over.
+- **A refusal** is a `RefusedReasoningError`, which the Anthropic provider makes
+  of three errors of the API: the block "is bound to a different conversation",
+  its signature is invalid, or it "cannot be modified". For all three, the
+  request is valid without the thinking. The session forgets the reasoning so
+  far (all of it: the docs say to remove every thinking block from a history
+  that holds system messages), tells the guard (`stripped`, a baseline of its
+  own: the request is compared without the reasoning) and logs an error. Where
+  `enableMock` is off, the request goes out once more; where it's on, the error
+  is shown, and the retry of the message works. The request for a summary does
+  the same.
+- **The transcript panel** shows a reasoning block as "Reasoning (provider)",
+  with its summary where the provider returned one.
+- **Open:** a response with an empty text block before a thinking block. The API
+  refuses an empty text block in a request (`minLength: 1`), so it's left out,
+  and the docs don't say whether that fails the check of the thinking after it.
+  None of 16 responses in check 7 had one. If it happens: a refusal as above.
+
 ### The ceiling (row 3)
 
 - **One number:** `contextCeiling`, a module option, 150,000 tokens by default
@@ -406,10 +449,10 @@ message, after a restore and after a cut, and a form with what changed.
 ### Storing and restoring
 
 - **One signed string.** The server serialises the state
-  (`{ version, entries, lastId, turnsBefore, headHash }`; `thinkingFrom` comes
-  with phase 6), compresses it (deflate, base64: a state is JSON inside the JSON
-  of a WebSocket message and of the save's request, and every quote of a tool
-  result would be escaped at each level), signs the whole string
+  (`{ version, entries, lastId, turnsBefore, reasoningFrom, headHash }`),
+  compresses it (deflate, base64: a state is JSON inside the JSON of a WebSocket
+  message and of the save's request, and every quote of a tool result would be
+  escaped at each level), signs the whole string
   (`server/helpers/storedState.ts`; the HMAC covered two fields before) and
   sends the string with its signature. The client stores both unparsed, in the
   adapter's `serverState` and `hash`, and returns them on restore.
@@ -428,8 +471,8 @@ message, after a restore and after a cut, and a form with what changed.
   `agentConversations.upsert`.
 - **Restored:** the log as stored, checked with Zod; the head built anew, with
   the conversation's next message. The same hash: nothing else happens. Another
-  hash: the request log says so (the baseline `rebuilt`), and `thinkingFrom`
-  moves (phase 6).
+  hash: the request log says so (the baseline `rebuilt`), and the reasoning so
+  far is forgotten (`reasoningFrom` moves).
 - **A tool that is gone:** a tool the log names (in a call or in a reference)
   that the page no longer has is declared as a stub (deferred, "no longer
   available"), so that its references still resolve: the API answers a reference
@@ -568,7 +611,8 @@ cost.
 Scripts and results in `tmp/agent-probe/` (`phase0.mjs`), not in the repository.
 36 requests to Sonnet 5.5 (and one the API refused), 68 cents in all. Check 5
 came after phase 3: 6 more requests, 74 cents in all. Check 6 came after phase
-4: 2 more requests, 82 cents in all.
+4: 2 more requests, 82 cents in all. Check 7 came after phase 6: 16 more
+requests (one of them refused, as it should be), 92 cents in all.
 
 1. **`tool_reference` from our own tool: works** (10 requests, 9 cents).
    - After the model's own `load_tools` call and in a harness-written exchange,
@@ -628,6 +672,29 @@ came after phase 3: 6 more requests, 74 cents in all. Check 6 came after phase
    - The second request read the first one's beginning from the cache (14,764
      tokens read, 3,128 written): the request for a summary reads the cache of
      the conversation it summarises.
+7. **Thinking sent back, after phase 6** (16 requests, 10 cents;
+   `tmp/agent-probe/p6.ts`, `p6b.ts`). The recorded conversation again, sent by
+   the provider's own code and recorded with `Round` and `ConversationLog`, with
+   `thinking: { strict: true }` on every request. This is the check that the
+   plan had "at the end".
+   - The API takes the setting and its beta as a header. The second request read
+     all of the first from the cache (17,171 tokens), and every later one the
+     conversation so far.
+   - The model thinks when it needs to: not for the first search, then before a
+     `load_tools` call (one block, empty text, a signature of about 1,080
+     characters).
+   - That block sent back while its tool call was open (2 requests) and with the
+     two messages of the user after it (2 requests): accepted, the cache read as
+     before.
+   - The same conversation with one word changed in the user's first message: a
+     400, "The block is bound to a different conversation. … Content before this
+     block differs from when it was created.", which the provider hands over as
+     a `RefusedReasoningError`. So the setting is in effect, and a 200 does
+     prove that the blocks passed.
+   - After `log.forgetReasoning()`: accepted. Also in the middle of a turn, with
+     the open call's own thinking left out (the docs only advise against it).
+   - Not covered: a response with an empty text block (none came), and
+     `redacted_thinking`.
 
 **Tests, each seen red first.**
 
@@ -658,7 +725,8 @@ came after phase 3: 6 more requests, 74 cents in all. Check 6 came after phase
 **At the end, with the real model** (three requests, a few cents, with
 `prefix_mismatch_behavior: "error"`): the second request of a conversation
 reports `cache_read_input_tokens > 0`; a response's thinking blocks are accepted
-when sent back, also after a response with an empty text block.
+when sent back, also after a response with an empty text block. Done with phase
+6 (check 7), but for the empty text block.
 
 **Then by use:** the guard's verdicts and the cache's share in the usage panel,
 from the user's own conversations with the agent.

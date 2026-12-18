@@ -120,7 +120,9 @@ the stop reason, the tokens); `features/agent/request-log.test.ts` checks it.
 With the mock enabled, a request that doesn't begin with the one before it (a
 changed system prompt, tool or earlier message) is an error: the conversation
 stops with it, and the spec fails. The mock claims what the newest models can do
-(deferred tools, system messages), so the specs run that path.
+(deferred tools, system messages, thinking), so the specs run that path. A
+script has no reasoning blocks: the loop's handling of them is covered by
+`server/classes/Session/index.spec.ts`.
 
 ### What a transcript's rows are
 

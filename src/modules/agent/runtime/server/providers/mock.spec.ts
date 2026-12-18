@@ -36,6 +36,7 @@ describe('createMockProvider', () => {
     expect(createMockProvider([]).capabilities('any-model')).toEqual({
       deferredTools: true,
       systemMessages: true,
+      thinking: true,
     })
   })
 

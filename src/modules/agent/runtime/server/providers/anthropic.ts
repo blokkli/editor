@@ -1,9 +1,12 @@
 import Anthropic from '@anthropic-ai/sdk'
+import type { MessageStream } from '@anthropic-ai/sdk/lib/MessageStream'
 import type {
+  ContentBlock,
   MessageParam,
   TextBlockParam,
   Tool,
 } from '@anthropic-ai/sdk/resources/messages'
+import { RefusedReasoningError } from './types'
 import type {
   AIProvider,
   GenericContentBlock,
@@ -23,40 +26,72 @@ import { noteAsText } from '../helpers/notes'
 /**
  * What Anthropic's API does with a model, read from the model's name
  * (`claude-<family>-<major>[-<minor>][-<date>]`). A name that doesn't read
- * like one gets neither: every tool in full, every note as text.
+ * like one gets none of it: every tool in full, every note as text, no
+ * request to think.
  *
  * - Deferred tools and tool references: Opus, Sonnet and Haiku from 4.5 on,
  *   every Fable and Mythos ("Tool search tool", model compatibility).
  * - System messages among the messages: Opus from 4.8 on, Sonnet and Haiku
  *   from 5.5 on, every Fable and Mythos ("Mid-conversation system messages").
+ * - Thinking that is bound to the request: Opus, Sonnet and Haiku from 5.5
+ *   on, Fable and Mythos from 5.1 on ("Prefix checks on thinking blocks").
  */
 export function anthropicCapabilities(model: string): ProviderCapabilities {
   const match =
     /claude-(fable|mythos|opus|sonnet|haiku)-(\d+)(?:-(\d{1,2})(?!\d))?/.exec(
       model,
     )
-  if (!match) return { deferredTools: false, systemMessages: false }
+  if (!match) {
+    return { deferredTools: false, systemMessages: false, thinking: false }
+  }
   const family = match[1]
   const version = Number(match[2]) * 100 + Number(match[3] ?? 0)
   if (family === 'fable' || family === 'mythos') {
-    return { deferredTools: true, systemMessages: true }
+    return {
+      deferredTools: true,
+      systemMessages: true,
+      thinking: version > 500,
+    }
   }
   return {
     deferredTools: version >= 405,
     systemMessages: version >= (family === 'opus' ? 408 : 505),
+    thinking: version >= 505,
   }
 }
 
 type BlockParam = Exclude<MessageParam['content'], string>[number]
 
+/** The name reasoning blocks of this provider are recorded under. */
+const PROVIDER = 'anthropic'
+
+/**
+ * A thinking block of a response, to be recorded: the block as the API
+ * returned it, which is how it has to be sent back. Its text is empty unless
+ * a summary was asked for (the signature has the thinking), so a block
+ * without text is as complete as any. One without a signature was never
+ * finished, and the API takes none back.
+ */
+function reasoningBlock(block: ContentBlock): GenericReasoningBlock | null {
+  const complete =
+    (block.type === 'thinking' && !!block.signature) ||
+    block.type === 'redacted_thinking'
+  return complete
+    ? { type: 'reasoning', provider: PROVIDER, block: { ...block } }
+    : null
+}
+
 function convertBlock(
-  block: Exclude<GenericContentBlock, GenericReasoningBlock>,
+  block: GenericContentBlock,
   capabilities: ProviderCapabilities,
 ): BlockParam {
   switch (block.type) {
     case 'text':
     case 'skill':
       return { type: 'text', text: block.text }
+    case 'reasoning':
+      // As it was received.
+      return block.block as unknown as BlockParam
     case 'note':
       return { type: 'text', text: noteAsText(block) }
     case 'tool_use':
@@ -93,6 +128,9 @@ function convertBlock(
  * where it doesn't, when the note holds text from the page (`data`), and when
  * the message has nothing else (a message can't be empty).
  *
+ * A response's thinking is sent back in its place, as it was received: the
+ * API checks that it comes back after what it was produced after.
+ *
  * A message converts to the same blocks whatever follows it, so the
  * conversion of a conversation begins with the conversion of its beginning.
  */
@@ -108,8 +146,10 @@ export function convertMessages(
       continue
     }
 
-    // Reasoning blocks are OpenAI's.
-    const blocks = message.content.filter((block) => block.type !== 'reasoning')
+    // Another provider's reasoning is nothing this API can read.
+    const blocks = message.content.filter(
+      (block) => block.type !== 'reasoning' || block.provider === PROVIDER,
+    )
     const notes =
       message.role === 'user' && capabilities.systemMessages
         ? blocks.filter((block) => block.type === 'note').filter((n) => !n.data)
@@ -195,10 +235,209 @@ export function convertTools(tools: ClientToolDefinition[]): Tool[] {
 }
 
 /**
+ * The beta that lets a request say what happens with a thinking block that
+ * fails the API's check.
+ */
+const BINDING_BETA = 'thinking-binding-controls-2026-08-01'
+
+type RequestParams = MessageStreamParams & {
+  thinking?: {
+    type: 'adaptive'
+    block_binding?: { prefix_mismatch_behavior: 'error' }
+  }
+}
+
+/**
+ * The request for a stream, and the betas it needs.
+ *
+ * Without `thinking`, the request doesn't mention it, and the model does what
+ * it does by default. With it, the model is asked to think as much as it
+ * needs to. `strict` adds that a thinking block which fails the API's check
+ * (something before it changed since the model produced it) is an error:
+ * without that, some models let such a block through with no error at all.
+ */
+export function buildRequest(
+  config: ProviderConfig,
+  options: StreamOptions,
+): { params: RequestParams; betas: string[] } {
+  const strict = !!options.thinking?.strict
+  const params: RequestParams = {
+    model: config.model,
+    max_tokens: options.maxTokens ?? 4096,
+    system: convertSystemPrompt(options.systemPrompt),
+    messages: withCacheBreakpoint(
+      convertMessages(options.messages, anthropicCapabilities(config.model)),
+    ),
+    tools: convertTools(options.tools),
+    ...(options.toolChoice === 'any'
+      ? { tool_choice: { type: 'any' as const } }
+      : {}),
+    ...(options.thinking
+      ? {
+          thinking: {
+            type: 'adaptive' as const,
+            ...(strict
+              ? {
+                  block_binding: { prefix_mismatch_behavior: 'error' as const },
+                }
+              : {}),
+          },
+        }
+      : {}),
+  }
+  return { params, betas: strict ? [BINDING_BETA] : [] }
+}
+
+/**
+ * How the API says that it refuses a thinking block which a request sends
+ * back. The errors have no code: the API's documentation gives these
+ * sentences to recognise them by.
+ */
+const REFUSED_THINKING = [
+  // Something before the block changed since the model produced it. The
+  // message goes on after this sentence, and its end can change.
+  'The block is bound to a different conversation',
+  // The block itself isn't what the API returned.
+  'Invalid `signature` in `thinking` block',
+  'blocks in the latest assistant message cannot be modified',
+]
+
+/**
+ * An error of a request, as the loop gets it. The API's refusal of a thinking
+ * block gets a type of its own: the request is valid without the thinking.
+ */
+export function streamError(error: unknown): Error {
+  if (!(error instanceof Error)) return new Error(String(error))
+  const refused =
+    (error as { status?: unknown }).status === 400 &&
+    REFUSED_THINKING.some((sentence) => error.message.includes(sentence))
+  return refused ? new RefusedReasoningError(error) : error
+}
+
+/**
+ * The events of a response, as the loop takes them.
+ */
+export async function* streamEvents(
+  stream: MessageStream,
+  signal?: AbortSignal,
+): AsyncIterable<StreamEvent> {
+  // Track whether a terminal `message_end` was emitted. Only `message_stop`
+  // emits one; if the stream ends without it (abrupt disconnect) we emit a
+  // fallback after the loop so the agent loop never hangs waiting for it.
+  let messageEnded = false
+
+  // The block that is being received. `content_block_stop` carries neither
+  // its type nor its content, so both are collected here and handed over
+  // as one block when it is complete.
+  let open:
+    | { type: 'text'; text: string }
+    | { type: 'tool_use'; id: string; name: string; json: string }
+    | null = null
+
+  // The complete blocks as the SDK put them together, by their place in the
+  // response. A thinking block is handed over as that: it's sent back as it
+  // was received, and nothing of it is for the user.
+  const complete = new Map<number, ContentBlock>()
+  stream.on('streamEvent', (event, snapshot) => {
+    if (event.type !== 'content_block_stop') return
+    const block = snapshot.content[event.index]
+    if (block) complete.set(event.index, block)
+  })
+
+  try {
+    for await (const event of stream) {
+      // Check abort signal
+      if (signal?.aborted) {
+        break
+      }
+
+      // Map Anthropic events to generic StreamEvents
+      switch (event.type) {
+        case 'content_block_start':
+          if (event.content_block.type === 'text') {
+            open = { type: 'text', text: event.content_block.text }
+          } else if (event.content_block.type === 'tool_use') {
+            open = {
+              type: 'tool_use',
+              id: event.content_block.id,
+              name: event.content_block.name,
+              json: '',
+            }
+            yield { type: 'tool_use_start', id: open.id, name: open.name }
+          }
+          break
+
+        case 'content_block_delta':
+          if (event.delta.type === 'text_delta' && open?.type === 'text') {
+            open.text += event.delta.text
+            yield { type: 'text_delta', text: event.delta.text }
+          } else if (
+            event.delta.type === 'input_json_delta' &&
+            open?.type === 'tool_use'
+          ) {
+            open.json += event.delta.partial_json
+          }
+          break
+
+        case 'content_block_stop': {
+          if (open?.type === 'text') {
+            yield { type: 'block', block: open }
+          } else if (open?.type === 'tool_use') {
+            yield toolUseEvent(open.id, open.name, open.json)
+          } else {
+            const received = complete.get(event.index)
+            const reasoning = received && reasoningBlock(received)
+            if (reasoning) yield { type: 'block', block: reasoning }
+          }
+          open = null
+          break
+        }
+
+        case 'message_stop': {
+          // Get stop reason and usage from the final message
+          const finalMessage = await stream.finalMessage()
+          yield {
+            type: 'message_end',
+            stop_reason: finalMessage.stop_reason as
+              | 'end_turn'
+              | 'tool_use'
+              | 'max_tokens'
+              | 'stop',
+            // Anthropic's `input_tokens` already excludes cached tokens
+            // (cache reads/writes are reported separately below), so it is
+            // emitted raw. OpenAI's `input_tokens` includes cached tokens, so
+            // that provider subtracts them — both ultimately emit the
+            // non-cached input count for `inputTokens`.
+            inputTokens: finalMessage.usage?.input_tokens,
+            outputTokens: finalMessage.usage?.output_tokens,
+            cacheCreationInputTokens:
+              finalMessage.usage?.cache_creation_input_tokens ?? undefined,
+            cacheReadInputTokens:
+              finalMessage.usage?.cache_read_input_tokens ?? undefined,
+          }
+          messageEnded = true
+          break
+        }
+      }
+    }
+
+    // Recovery guard: if the stream ended without a `message_stop` (e.g. an
+    // abrupt disconnect) and we weren't aborted, emit a terminal event so the
+    // agent loop terminates cleanly instead of hanging. Mirrors the OpenAI
+    // provider's end-of-stream recovery.
+    if (!messageEnded && !signal?.aborted) {
+      yield { type: 'message_end', stop_reason: 'end_turn' }
+    }
+  } catch (error) {
+    yield { type: 'error', error: streamError(error) }
+  }
+}
+
+/**
  * Anthropic/Claude AI provider implementation.
  */
 export class AnthropicProvider implements AIProvider {
-  readonly name = 'anthropic'
+  readonly name = PROVIDER
 
   capabilities(model: string): ProviderCapabilities {
     return anthropicCapabilities(model)
@@ -209,129 +448,26 @@ export class AnthropicProvider implements AIProvider {
     options: StreamOptions,
   ): AsyncIterable<StreamEvent> {
     const client = new Anthropic({ apiKey: config.apiKey })
-
-    const messages = withCacheBreakpoint(
-      convertMessages(options.messages, this.capabilities(config.model)),
-    )
-    const tools = convertTools(options.tools)
-
-    const requestParams: MessageStreamParams = {
-      model: config.model,
-      max_tokens: options.maxTokens ?? 4096,
-      system: convertSystemPrompt(options.systemPrompt),
-      messages,
-      tools,
-      ...(options.toolChoice === 'any'
-        ? { tool_choice: { type: 'any' as const } }
-        : {}),
-    }
+    const { params, betas } = buildRequest(config, options)
 
     if (import.meta.dev) {
-      yield { type: 'debug_request', payload: requestParams }
+      yield { type: 'debug_request', payload: params }
     }
 
     // Pass the abort signal into the SDK so cancellation tears down the
     // underlying HTTP request immediately, rather than only being noticed when
-    // the next stream event arrives (the in-loop `signal.aborted` poll below).
-    const stream = client.messages.stream(requestParams, {
+    // the next stream event arrives (the in-loop `signal.aborted` poll).
+    //
+    // A beta goes out as the header that the SDK's beta methods send for
+    // `betas`: their stream has types of its own, and nothing else differs.
+    const stream = client.messages.stream(params, {
       signal: options.signal,
+      ...(betas.length
+        ? { headers: { 'anthropic-beta': betas.join(',') } }
+        : {}),
     })
 
-    // Track whether a terminal `message_end` was emitted. Only `message_stop`
-    // emits one; if the stream ends without it (abrupt disconnect) we emit a
-    // fallback after the loop so the agent loop never hangs waiting for it.
-    let messageEnded = false
-
-    // The block that is being received. `content_block_stop` carries neither
-    // its type nor its content, so both are collected here and handed over
-    // as one block when it is complete.
-    let open:
-      | { type: 'text'; text: string }
-      | { type: 'tool_use'; id: string; name: string; json: string }
-      | null = null
-
-    try {
-      for await (const event of stream) {
-        // Check abort signal
-        if (options.signal?.aborted) {
-          break
-        }
-
-        // Map Anthropic events to generic StreamEvents
-        switch (event.type) {
-          case 'content_block_start':
-            if (event.content_block.type === 'text') {
-              open = { type: 'text', text: event.content_block.text }
-            } else if (event.content_block.type === 'tool_use') {
-              open = {
-                type: 'tool_use',
-                id: event.content_block.id,
-                name: event.content_block.name,
-                json: '',
-              }
-              yield { type: 'tool_use_start', id: open.id, name: open.name }
-            }
-            break
-
-          case 'content_block_delta':
-            if (event.delta.type === 'text_delta' && open?.type === 'text') {
-              open.text += event.delta.text
-              yield { type: 'text_delta', text: event.delta.text }
-            } else if (
-              event.delta.type === 'input_json_delta' &&
-              open?.type === 'tool_use'
-            ) {
-              open.json += event.delta.partial_json
-            }
-            break
-
-          case 'content_block_stop':
-            if (open?.type === 'text') {
-              yield { type: 'block', block: open }
-            } else if (open?.type === 'tool_use') {
-              yield toolUseEvent(open.id, open.name, open.json)
-            }
-            open = null
-            break
-
-          case 'message_stop': {
-            // Get stop reason and usage from the final message
-            const finalMessage = await stream.finalMessage()
-            yield {
-              type: 'message_end',
-              stop_reason: finalMessage.stop_reason as
-                | 'end_turn'
-                | 'tool_use'
-                | 'max_tokens'
-                | 'stop',
-              // Anthropic's `input_tokens` already excludes cached tokens
-              // (cache reads/writes are reported separately below), so it is
-              // emitted raw. OpenAI's `input_tokens` includes cached tokens, so
-              // that provider subtracts them — both ultimately emit the
-              // non-cached input count for `inputTokens`.
-              inputTokens: finalMessage.usage?.input_tokens,
-              outputTokens: finalMessage.usage?.output_tokens,
-              cacheCreationInputTokens:
-                finalMessage.usage?.cache_creation_input_tokens ?? undefined,
-              cacheReadInputTokens:
-                finalMessage.usage?.cache_read_input_tokens ?? undefined,
-            }
-            messageEnded = true
-            break
-          }
-        }
-      }
-
-      // Recovery guard: if the stream ended without a `message_stop` (e.g. an
-      // abrupt disconnect) and we weren't aborted, emit a terminal event so the
-      // agent loop terminates cleanly instead of hanging. Mirrors the OpenAI
-      // provider's end-of-stream recovery.
-      if (!messageEnded && !options.signal?.aborted) {
-        yield { type: 'message_end', stop_reason: 'end_turn' }
-      }
-    } catch (error) {
-      yield { type: 'error', error: error as Error }
-    }
+    yield* streamEvents(stream, options.signal)
   }
 }
 

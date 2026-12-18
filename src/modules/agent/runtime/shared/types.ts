@@ -96,15 +96,19 @@ export type GenericToolResultBlock = {
 }
 
 /**
- * Reasoning summary block - captures reasoning model chain-of-thought.
- * OpenAI reasoning models emit these; they must be fed back to maintain
- * coherent multi-turn tool-calling behavior.
+ * The model's reasoning before or between what it writes: a thinking block
+ * of Anthropic's API, a reasoning item of OpenAI's.
+ *
+ * It's the provider's own block, as it was received. It's sent back in its
+ * place with the response it is part of, and never read or changed here: the
+ * provider checks that it comes back as it was. A request to another
+ * provider leaves it out.
  */
 export type GenericReasoningBlock = {
   type: 'reasoning'
-  id: string
-  text: string
-  encryptedContent?: string
+  /** The provider whose block it is (`AIProvider.name`). */
+  provider: string
+  block: Record<string, unknown>
 }
 
 /**
@@ -374,6 +378,8 @@ export type TranscriptToolDefinition = {
  * other tools than those it was stored with. `truncated`: it was cut back to
  * an earlier message (a retry, an edited prompt), so only what was kept is
  * compared. `cut`: it starts again from a summary, so no message is.
+ * `stripped`: the provider refused the reasoning of the earlier responses,
+ * which is left out from here on, so the messages are compared without it.
  */
 export type RequestBaseline =
   | 'new'
@@ -381,6 +387,7 @@ export type RequestBaseline =
   | 'rebuilt'
   | 'truncated'
   | 'cut'
+  | 'stripped'
 
 /**
  * One thing a request changed of what the request before it had sent.
@@ -653,9 +660,8 @@ export const genericContentBlockSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('reasoning'),
-    id: z.string(),
-    text: z.string(),
-    encryptedContent: z.string().optional(),
+    provider: z.string(),
+    block: z.record(z.string(), z.unknown()),
   }),
 ])
 

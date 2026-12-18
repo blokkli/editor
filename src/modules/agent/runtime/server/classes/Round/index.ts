@@ -67,9 +67,21 @@ export class Round {
     this.results.delete(toolUseId)
   }
 
+  /**
+   * The blocks that are recorded: all of them, but for reasoning that
+   * nothing follows. Such reasoning belongs to what the model would have
+   * written next (the response was stopped, or cut off), and a response
+   * that is only reasoning has nothing to send back. The newest reasoning
+   * may always be left out.
+   */
+  private get recorded(): GenericContentBlock[] {
+    const end = this.blocks.findLastIndex((block) => block.type !== 'reasoning')
+    return this.blocks.slice(0, end + 1)
+  }
+
   /** Whether the response has nothing to record, not even unfinished text. */
   get isEmpty(): boolean {
-    return !this.blocks.length && !this.open.trim()
+    return !this.recorded.length && !this.open.trim()
   }
 
   /**
@@ -94,7 +106,7 @@ export class Round {
 
   /** The block the response ends with, so far. */
   get last(): GenericContentBlock | undefined {
-    return this.blocks.at(-1)
+    return this.recorded.at(-1)
   }
 
   get calls(): GenericToolUseBlock[] {
@@ -123,13 +135,14 @@ export class Round {
    * their results if they changed it: only a call does.
    */
   appendTo(log: ConversationLog, plan: ServerPlan | null = log.plan): void {
-    if (!this.blocks.length) return
+    const blocks = this.recorded
+    if (!blocks.length) return
     log.append({
       kind: 'response',
       ...(this.contextTokens === undefined
         ? {}
         : { contextTokens: this.contextTokens }),
-      blocks: [...this.blocks],
+      blocks,
     })
 
     const calls = this.calls

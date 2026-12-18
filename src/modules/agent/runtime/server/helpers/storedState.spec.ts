@@ -32,6 +32,7 @@ const state: Omit<StoredState, 'version'> = {
   ],
   lastId: 4,
   turnsBefore: 0,
+  reasoningFrom: 0,
   headHash: 'a'.repeat(64),
 }
 
@@ -68,8 +69,40 @@ describe('the stored state', () => {
     })
   })
 
+  it('keeps the reasoning of a response, and from where it is sent', () => {
+    const withReasoning = {
+      ...state,
+      reasoningFrom: 3,
+      entries: [
+        ...state.entries,
+        {
+          id: 'e5',
+          kind: 'response' as const,
+          blocks: [
+            {
+              type: 'reasoning' as const,
+              provider: 'anthropic',
+              block: { type: 'thinking', thinking: '', signature: 'c2ln' },
+            },
+            { type: 'text' as const, text: 'Done.' },
+          ],
+        },
+      ],
+    }
+    expect(unpackState(packState(withReasoning, 's3cr3t'), 's3cr3t')).toEqual({
+      version: 1,
+      ...withReasoning,
+    })
+  })
+
   it('has no hash of a head before the first request', () => {
-    const fresh = { entries: [], lastId: 0, turnsBefore: 0, headHash: null }
+    const fresh = {
+      entries: [],
+      lastId: 0,
+      turnsBefore: 0,
+      reasoningFrom: 0,
+      headHash: null,
+    }
     expect(unpackState(packState(fresh, 's3cr3t'), 's3cr3t')).toEqual({
       version: 1,
       ...fresh,
@@ -145,6 +178,9 @@ describe('the stored state', () => {
     // What was stored before the head's hash was.
     const { headHash: _, ...before } = state
     expect(unpackState(packed({ version: 1, ...before }), secret)).toBeNull()
+    // And before the place from which reasoning is sent was.
+    const { reasoningFrom: __, ...earlier } = state
+    expect(unpackState(packed({ version: 1, ...earlier }), secret)).toBeNull()
     expect(
       unpackState(
         packed({

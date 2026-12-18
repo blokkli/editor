@@ -25,6 +25,8 @@ export type StoredState = {
   lastId: number
   /** How many responses the model gave before the log was last cut. */
   turnsBefore: number
+  /** The number of the first entry whose reasoning is sent. */
+  reasoningFrom: number
   /**
    * The hash of the system prompt and the tools that the conversation's
    * last request went out with (`RequestHead.hash`). Null before its first
@@ -45,6 +47,7 @@ const storedStateSchema = z.object({
   entries: z.array(logEntrySchema),
   lastId: z.number().int().nonnegative(),
   turnsBefore: z.number().int().nonnegative(),
+  reasoningFrom: z.number().int().nonnegative(),
   headHash: z.string().nullable(),
 })
 
