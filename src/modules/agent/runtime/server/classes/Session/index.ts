@@ -17,12 +17,13 @@ import type {
 import { coerceStringifiedParams } from '../../../shared/toolParams'
 import { ToolResult } from '../../../shared/toolResult'
 import {
+  contextCeiling,
   createMockProvider,
   enableMock,
   provider as defaultProvider,
   models,
 } from '#blokkli-build/agent-server'
-import type { AIProvider } from '../../providers/types'
+import type { AIProvider, StreamEvent } from '../../providers/types'
 import { send } from '../../helpers/socket'
 import { ConversationLog } from '../ConversationLog'
 import { Round } from '../Round'
@@ -44,6 +45,12 @@ import type {
   ServerToolResult,
 } from '../../server-tools'
 import { cutOffNote, FAILED_NOTE, STOPPED_NOTE } from '../../helpers/notes'
+import {
+  contextTokensOf,
+  CONTINUE_AFTER_CUT,
+  cutBlocks,
+  withSummaryRequest,
+} from '../../helpers/cut'
 import {
   mergePageChanges,
   pageChangesNote,
@@ -103,6 +110,12 @@ type ClientToolResult = {
  * after the user stopped the response.
  */
 const STOP_TIMEOUT_MS = 30_000
+
+/**
+ * What the model may write in one response: a tool call with a long input (a
+ * composition's source) has to fit in it.
+ */
+const MAX_OUTPUT_TOKENS = 16384
 
 /** The volatile subset of a page context, in the per-message wire shape. */
 function pageStateOfContext(ctx: PageContext): PageState {
@@ -174,6 +187,12 @@ export class Session {
   /** Last raw request payload for transcript (dev only) */
   private lastDebugPayload: unknown = null
 
+  /**
+   * How many tokens of the model's context a request may take before the
+   * conversation starts again from a summary (`helpers/cut.ts`).
+   */
+  private contextCeiling = contextCeiling
+
   /** Compares every request to the model with the one before it. */
   private guard = new PrefixGuard()
   /** Every request of this connection's conversation, for the transcript. */
@@ -224,6 +243,9 @@ export class Session {
     this.provider = createMockProvider(script)
     // Another provider can do other things with a model.
     this.head = null
+    // A script reaches the ceiling with a few scripted tokens.
+    const ceiling = script.find((entry) => entry.type === 'ceiling')
+    if (ceiling) this.contextCeiling = ceiling.tokens
   }
 
   /**
@@ -568,49 +590,13 @@ export class Session {
     }
 
     // The editor's state as this message carries it. The mode decides which
-    // calls are refused from here on, and the model is told the state: all
-    // of it with a conversation's first message and after a restore (the
-    // system prompt has none of it), what changed of it afterwards.
+    // calls are refused from here on.
     const state = pageState ?? pageStateOfContext(this.pageContext)
-    const stateNotes = pageStateNotes(
-      this.lastAnnouncedPageState,
-      state,
-      this.log.length === 0
-        ? 'full'
-        : this.stateBaselineUnknown
-          ? 'resumed'
-          : 'changes',
-    )
     Object.assign(this.pageContext, state)
-    this.lastAnnouncedPageState = state
-    this.stateBaselineUnknown = false
 
     // The system prompt and the tools: built with the conversation's first
     // message, and the same for every request after it.
     const head = (this.head ??= this.buildHead(this.pageContext))
-
-    // Entries of their own before the user's message: they stay when that
-    // is replaced, and the model was told only once.
-    if (stateNotes.length) {
-      this.log.append({ kind: 'prompt', harness: true, blocks: stateNotes })
-    }
-
-    // What changed on the page since the model's last response.
-    if (options.pageChanges) {
-      this.appendNote(pageChangesNote(options.pageChanges, 'between'))
-    }
-
-    // The selection belongs to the message: a retry sends its own.
-    const selection = selectionNote(selectedBlocks)
-    const userPrompt = this.log.append({
-      kind: 'prompt',
-      blocks: [
-        ...(selection ? [{ type: 'note' as const, text: selection }] : []),
-        { type: 'text', text: prompt },
-      ],
-    })
-    // The client names it to replace the message later (a retry, an edit).
-    send(peer, { type: 'prompt_recorded', entryId: userPrompt.id })
 
     // A stop ends the request to the model, and whatever waits for it.
     const { signal } = (this.abortController = new AbortController())
@@ -618,9 +604,6 @@ export class Session {
     let planRetryCount = 0
     let streamRetryCount = 0
     const MAX_STREAM_RETRIES = 1
-    // What the model may write in one response: a tool call with a long input
-    // (a composition's source) has to fit in it.
-    const MAX_OUTPUT_TOKENS = 16384
 
     // Track consecutive identical tool calls to detect loops
     let lastToolCallKey = ''
@@ -637,6 +620,74 @@ export class Session {
     let failedInTransit = false
 
     try {
+      // A conversation over its ceiling starts again from a summary, before
+      // this message joins it. A summary that fails leaves the conversation
+      // as it was: the message is still recorded, so that its retry can
+      // name it, and the failure is reported after that.
+      let summarised = false
+      let summaryFailure: unknown = null
+      if (this.overCeiling) {
+        try {
+          summarised = await this.summarise({
+            peer,
+            head,
+            apiKey,
+            signal,
+            state,
+            midTurn: false,
+          })
+        } catch (error) {
+          summaryFailure = error
+        }
+        // A new conversation or a closed socket: there is no log to
+        // record the message in.
+        if (signal.aborted && !this.stopRequested) return
+      }
+
+      // The model is told the editor's state: all of it with a
+      // conversation's first message and after a restore (the system prompt
+      // has none of it), what changed of it afterwards. A summary has it.
+      const stateNotes = summarised
+        ? []
+        : pageStateNotes(
+            this.lastAnnouncedPageState,
+            state,
+            this.log.length === 0
+              ? 'full'
+              : this.stateBaselineUnknown
+                ? 'resumed'
+                : 'changes',
+          )
+      this.lastAnnouncedPageState = state
+      this.stateBaselineUnknown = false
+
+      // Entries of their own before the user's message: they stay when that
+      // is replaced, and the model was told only once.
+      if (stateNotes.length) {
+        this.log.append({ kind: 'prompt', harness: true, blocks: stateNotes })
+      }
+
+      // What changed on the page since the model's last response.
+      if (options.pageChanges) {
+        this.appendNote(pageChangesNote(options.pageChanges, 'between'))
+      }
+
+      // The selection belongs to the message: a retry sends its own.
+      const selection = selectionNote(selectedBlocks)
+      const userPrompt = this.log.append({
+        kind: 'prompt',
+        blocks: [
+          ...(selection ? [{ type: 'note' as const, text: selection }] : []),
+          { type: 'text', text: prompt },
+        ],
+      })
+      // The client names it to replace the message later (a retry, an edit).
+      send(peer, { type: 'prompt_recorded', entryId: userPrompt.id })
+
+      if (summaryFailure) throw summaryFailure
+      // The user stopped the summary.
+      if (signal.aborted) return
+
       // What the prompt or the routing loads for the model.
       await this.loadForModel(head, autoLoadSkills ?? [], autoLoadTools ?? [])
 
@@ -666,6 +717,22 @@ export class Session {
 
       while (true) {
         if (signal.aborted) break
+
+        // Over the ceiling in the middle of the work: the conversation
+        // starts again from a summary, and the model goes on from it. The
+        // response before is recorded with its results, so no call is cut
+        // from its result.
+        if (this.overCeiling) {
+          const summarised = await this.summarise({
+            peer,
+            head,
+            apiKey,
+            signal,
+            state,
+            midTurn: true,
+          })
+          if (!summarised) break
+        }
 
         // Send thinking indicator
         send(peer, { type: 'thinking' })
@@ -865,13 +932,9 @@ export class Session {
                   if (unfinished) round.drop(unfinished.id)
                   cutOff = { tool: unfinished?.name ?? openCall }
                 }
-                const usage = createUsageTurn(event, getDefaultModel(models))
-                request.stopReason = event.stop_reason
-                if (usage) {
-                  const { pricing: _pricing, ...tokens } = usage
-                  request.usage = tokens
-                  send(peer, { type: 'usage', usage })
-                }
+                const tokens = this.requestEnded(peer, request, event)
+                // The size of the conversation, as the provider counted it.
+                if (tokens) round.took(contextTokensOf(tokens))
                 break
               }
 
@@ -994,6 +1057,151 @@ export class Session {
       // Send conversation state for client-side persistence.
       this.sendConversationState(peer, authSecret)
     }
+  }
+
+  /**
+   * Whether the conversation is over its ceiling: its last request took
+   * more of the model's context. What the provider counted, read from the
+   * log, so it holds after a restore and for what a retry left.
+   *
+   * And it has at least doubled since its first request, or its first after
+   * the last summary: a conversation that begins near or over the ceiling
+   * (a long system prompt, a pasted document, a ceiling set too low) would
+   * otherwise ask for a summary with every request, and gain nothing.
+   */
+  private get overCeiling(): boolean {
+    const { contextTokens, floorTokens } = this.log
+    return contextTokens > Math.max(this.contextCeiling, 2 * floorTokens)
+  }
+
+  /**
+   * Logs what a request reports at its end, and tells the client its
+   * tokens. Returns them, if the provider reported any.
+   */
+  private requestEnded(
+    peer: Peer,
+    request: TranscriptRequest,
+    event: StreamEvent & { type: 'message_end' },
+  ): TranscriptRequest['usage'] {
+    request.stopReason = event.stop_reason
+    const usage = createUsageTurn(event, getDefaultModel(models))
+    if (!usage) return undefined
+    const { pricing: _pricing, ...tokens } = usage
+    request.usage = tokens
+    send(peer, { type: 'usage', usage })
+    return tokens
+  }
+
+  /**
+   * Starts the conversation again from a summary of it: the cut
+   * (`helpers/cut.ts`).
+   *
+   * One request asks the model for the summary: the conversation as it is,
+   * with the same system prompt and tools, and the question at its end. So
+   * it reads the cache of the request before it. The log then begins again
+   * with the summary, and what the conversation had loaded is loaded again.
+   *
+   * Returns false when the request was stopped, and throws when it failed:
+   * the conversation is then as it was.
+   */
+  private async summarise(args: {
+    peer: Peer
+    head: RequestHead
+    apiKey: string
+    signal: AbortSignal
+    /** The editor's state, as the turn's message carried it. */
+    state: PageState
+    /** The model is in the middle of its work on the user's message. */
+    midTurn: boolean
+  }): Promise<boolean> {
+    const { peer, head, apiKey, signal, state, midTurn } = args
+    // It takes a while, and the user sees none of its text.
+    send(peer, { type: 'summarising' })
+
+    const messages = withSummaryRequest(this.log.messages())
+    const request: TranscriptRequest = {
+      at: Date.now(),
+      messages: messages.length,
+      purpose: 'summary',
+      // Compared, but not the one before the next request: its question
+      // is never recorded.
+      verdict: this.guard.compare({
+        model: head.model,
+        systemPrompt: head.systemPrompt,
+        tools: head.tools,
+        messages,
+      }),
+    }
+    this.requestLog.push(request)
+    this.reportRewrite(request.verdict)
+
+    const texts: string[] = []
+    try {
+      const stream = this.provider.createStream(
+        { apiKey, model: head.model },
+        {
+          systemPrompt: head.systemPrompt,
+          messages,
+          tools: head.tools,
+          maxTokens: MAX_OUTPUT_TOKENS,
+          signal,
+          turn: this.log.turnCount,
+          purpose: 'summary',
+        },
+      )
+      for await (const event of stream) {
+        if (signal.aborted) break
+        switch (event.type) {
+          case 'block':
+            // A tool call isn't run: the request asks for text. A summary
+            // that reached the output limit is used as far as it got.
+            if (event.block.type === 'text') texts.push(event.block.text)
+            break
+          case 'message_end':
+            this.requestEnded(peer, request, event)
+            break
+          case 'error':
+            throw event.error
+        }
+      }
+    } catch (error) {
+      // A stop ends the request with an error of its own.
+      if (!signal.aborted) throw error
+    }
+    if (signal.aborted) return false
+
+    const summary = texts.join('\n\n').trim()
+    if (!summary) {
+      throw new Error('The model wrote no summary of the conversation.')
+    }
+
+    // What the conversation has loaded, and the message the model works on:
+    // read before the log is cut.
+    const skills = [...this.log.loadedSkills]
+    const tools = [...this.log.referencedTools]
+    const openPrompt = midTurn
+      ? (this.log.userPrompts.at(-1)?.blocks ?? [])
+          .flatMap((block) => (block.type === 'text' ? [block.text] : []))
+          .join('\n')
+      : ''
+
+    this.log.cut(
+      cutBlocks({
+        summary,
+        plan: this.plan,
+        openPrompt: openPrompt || null,
+        stateNotes: pageStateNotes(undefined, state, 'full'),
+      }),
+    )
+    this.guard.cut()
+    await this.loadForModel(head, skills, tools)
+    if (midTurn) {
+      // Text in the user's place, so that the model's turn follows.
+      this.appendHarnessPrompt(this.planContinuation() ?? CONTINUE_AFTER_CUT)
+    }
+
+    send(peer, { type: 'conversation_summarised', keepsPrompt: !midTurn })
+    return true
   }
 
   private waitForToolResult(callId: string): Promise<ClientToolResult> {

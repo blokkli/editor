@@ -229,6 +229,41 @@ entity's latest conversation when it connects, as a session without a script
 does. The page keeps a script, so nothing on it can reach the configured LLM
 (the Drupal suite's pages always have one).
 
+### Optional `ceiling` and `summary` entries — the context ceiling
+
+A conversation whose last request took more of the model's context than the
+ceiling starts again from a summary of itself (the `agent` skill, "The Head and
+the Log"). To reach that in a test:
+
+- `{ type: 'ceiling', tokens: 1000 }` sets the ceiling of this connection's
+  conversations, in place of the module's `contextCeiling`.
+- `usage: { inputTokens, outputTokens }` on an `agent` entry is what its request
+  reports. The first entry's must stay below half of the one that goes over: the
+  server only summarises a conversation that has also doubled since its first
+  request.
+- `{ type: 'summary', content, usage? }` is what the mock answers when the
+  server asks for the summary. It's no turn: the `agent` entries are counted
+  without it, and the count goes on after the summary. Without the entry the
+  mock answers with a fixed sentence.
+
+```ts
+const script: MockScript = [
+  { type: 'ceiling', tokens: 1000 },
+  { type: 'summary', content: 'The user sent two messages.' },
+  { type: 'agent', content: [...], usage: { inputTokens: 300, outputTokens: 5 } },
+  { type: 'agent', content: [...], usage: { inputTokens: 1100, outputTokens: 5 } },
+  // Sent after the summary: the third message is recorded behind it.
+  { type: 'agent', content: [...] },
+]
+```
+
+In the transcript, the request for the summary has `purpose: 'summary'`, and the
+request after it the baseline `cut`. Its first row is then the summary
+(`harness: true`, text and the editor's state as notes), not the opening. In the
+panel, the place is marked by
+`[data-test-server-tool="conversation_summarised"]`, and the messages above it
+offer no retry. `features/agent/context-ceiling.test.ts` has all of it.
+
 ### Multi-turn example (with a real tool call)
 
 ```ts
@@ -317,20 +352,21 @@ whole structure the agent built.
 
 Add new ones following `data-test="agent-<thing>"`:
 
-| Selector                                   | Element                                                                                                      |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `[data-test="agent-input"]`                | Input wrapper (use `... textarea` to reach the textarea).                                                    |
-| `[data-test="agent-submit"]`               | The send button.                                                                                             |
-| `[data-test="agent-new-conversation"]`     | "Start new conversation" button — only visible when `hasConversation` is true.                               |
-| `[data-test="agent-assistant-message"]`    | Each assistant message bubble. Use `.last()` to grab the most recent.                                        |
-| `[data-test="agent-user-message"]`         | Each user message bubble.                                                                                    |
-| `[data-test="agent-ask-question"]`         | The `ask_question` tool card wrapper. Wait for it to know the UI rendered.                                   |
-| `[data-test="agent-ask-question-confirm"]` | The Confirm button inside the `ask_question` card.                                                           |
-| `[data-test="agent-cancel"]`               | The stop button, shown while the agent works: also after a stop, until the server has recorded the response. |
-| `[data-test="agent-message-retry"]`        | The retry action of a user message (hover the message first).                                                |
-| `[data-test="agent-message-edit"]`         | Its edit action; then `agent-message-edit-input` and `agent-message-edit-save`.                              |
-| `[data-test="agent-more"]`                 | The toggle of the menu "Show more".                                                                          |
-| `[data-test="agent-token-usage"]`          | The token counts in that menu: `data-test-input-tokens`, `-output-tokens`.                                   |
+| Selector                                   | Element                                                                                                       |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `[data-test="agent-input"]`                | Input wrapper (use `... textarea` to reach the textarea).                                                     |
+| `[data-test="agent-submit"]`               | The send button.                                                                                              |
+| `[data-test="agent-new-conversation"]`     | "Start new conversation" button — only visible when `hasConversation` is true.                                |
+| `[data-test="agent-assistant-message"]`    | Each assistant message bubble. Use `.last()` to grab the most recent.                                         |
+| `[data-test="agent-user-message"]`         | Each user message bubble.                                                                                     |
+| `[data-test="agent-ask-question"]`         | The `ask_question` tool card wrapper. Wait for it to know the UI rendered.                                    |
+| `[data-test="agent-ask-question-confirm"]` | The Confirm button inside the `ask_question` card.                                                            |
+| `[data-test="agent-cancel"]`               | The stop button, shown while the agent works: also after a stop, until the server has recorded the response.  |
+| `[data-test="agent-message-retry"]`        | The retry action of a user message (hover the message first).                                                 |
+| `[data-test="agent-message-edit"]`         | Its edit action; then `agent-message-edit-input` and `agent-message-edit-save`.                               |
+| `[data-test="agent-more"]`                 | The toggle of the menu "Show more".                                                                           |
+| `[data-test="agent-token-usage"]`          | The token counts in that menu: `data-test-input-tokens`, `-output-tokens`.                                    |
+| `[data-test-server-tool="<name>"]`         | A line of a server tool (`load_skills`, `create_plan`, …), and `conversation_summarised`: where a summary is. |
 
 ## Common patterns
 

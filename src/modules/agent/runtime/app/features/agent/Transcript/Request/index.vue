@@ -5,6 +5,9 @@
     >
       Request {{ index + 1 }}
       <span class="font-normal lowercase text-mono-600">{{ time }}</span>
+      <span v-if="purpose" class="font-normal lowercase text-mono-600"
+        >({{ purpose }})</span
+      >
       <span v-if="verdict.baseline" class="font-normal lowercase text-mono-600"
         >({{ verdict.baseline }})</span
       >

@@ -303,6 +303,66 @@ describe('PrefixGuard', () => {
     })
   })
 
+  it('compares a request without making it the one before the next', () => {
+    const guard = new PrefixGuard()
+    guard.check(request({ messages: read }))
+    // The request for a summary: the conversation, and the request at its
+    // end. It isn't recorded, so the next request doesn't have it.
+    const asked: GenericMessage[] = [
+      ...read.slice(0, 2),
+      {
+        role: 'user',
+        content: [
+          { type: 'tool_result', tool_use_id: 'a', content: '{"n":1}' },
+          { type: 'text', text: '[Write a summary.]' },
+        ],
+      },
+    ]
+    expect(guard.compare(request({ messages: asked }))).toEqual({
+      unchanged: true,
+      changes: [],
+    })
+    expect(
+      guard.check(
+        request({ messages: [...read, { role: 'assistant', content: 'Ok' }] }),
+      ),
+    ).toEqual({ unchanged: true, changes: [] })
+  })
+
+  it('reports what a compared request changed', () => {
+    const guard = new PrefixGuard()
+    guard.check(request({ messages: read }))
+    expect(guard.compare(request({ messages: read.slice(1) })).changes).toEqual(
+      [{ part: 'messages', detail: "message 0 (user) is now the assistant's" }],
+    )
+  })
+
+  it('compares no message after a cut, but everything before them', () => {
+    const guard = new PrefixGuard()
+    guard.check(request({ messages: read }))
+    guard.cut()
+    expect(
+      guard.check(
+        request({ messages: [{ role: 'user', content: 'The summary.' }] }),
+      ),
+    ).toEqual({ unchanged: true, baseline: 'cut', changes: [] })
+
+    // The system prompt and the tools are still the conversation's.
+    guard.cut()
+    expect(
+      guard.check(
+        request({
+          tools: [tool('read')],
+          messages: [{ role: 'user', content: 'Another summary.' }],
+        }),
+      ),
+    ).toEqual({
+      unchanged: false,
+      baseline: 'cut',
+      changes: [{ part: 'tools', detail: 'removed: add' }],
+    })
+  })
+
   it('compares only the kept messages after a truncation', () => {
     const guard = new PrefixGuard()
     guard.check(request({ messages: read }))

@@ -373,7 +373,7 @@ export type TranscriptToolDefinition = {
  * or was restored. `truncated`: it was cut back to an earlier message (a
  * retry, an edited prompt), so only what was kept is compared.
  */
-export type RequestBaseline = 'new' | 'restored' | 'truncated'
+export type RequestBaseline = 'new' | 'restored' | 'truncated' | 'cut'
 
 /**
  * One thing a request changed of what the request before it had sent.
@@ -406,6 +406,11 @@ export type TranscriptRequest = {
   at: number
   /** How many messages it sent. */
   messages: number
+  /**
+   * Set for a request that isn't a turn of the conversation: the one that
+   * asks for a summary to start the conversation again from.
+   */
+  purpose?: 'summary'
   verdict: RequestVerdict
   /** Missing while the response is being written, and when it failed. */
   stopReason?: 'end_turn' | 'tool_use' | 'max_tokens' | 'stop'
@@ -711,6 +716,28 @@ const mockRestoreEntrySchema = z.object({
 export type MockRestoreEntry = z.infer<typeof mockRestoreEntrySchema>
 
 /**
+ * Optional `summary` entry: what the mock answers when the server asks for a
+ * summary of the conversation, to start it again from (the conversation is
+ * over its context ceiling). `usage` is what that request reports. Without
+ * the entry, the mock answers with a fixed sentence.
+ */
+const mockSummaryEntrySchema = z.object({
+  type: z.literal('summary'),
+  content: z.string(),
+  usage: mockUsageSchema.optional(),
+})
+
+/**
+ * Optional `ceiling` entry: the context ceiling of this connection's
+ * conversations, in tokens, in place of the module's `contextCeiling`. With
+ * a `usage` on an agent entry that is over it, a test reaches the ceiling.
+ */
+const mockCeilingEntrySchema = z.object({
+  type: z.literal('ceiling'),
+  tokens: z.number().int().positive(),
+})
+
+/**
  * Wire schema for a mock-provider script — the same shape as the transcript
  * export produced by the "Copy conversation JSON" action. Pasting an exported
  * transcript verbatim is a valid script; the mock replays only the `agent`
@@ -733,6 +760,8 @@ const mockScriptSchema = z.array(
     mockRoutingEntrySchema,
     mockStreamEntrySchema,
     mockRestoreEntrySchema,
+    mockSummaryEntrySchema,
+    mockCeilingEntrySchema,
   ]),
 )
 
@@ -902,6 +931,18 @@ export type ServerMessage =
    * A later `start` names it to replace the message (`replaces`).
    */
   | { type: 'prompt_recorded'; entryId: string }
+  /**
+   * The conversation is over its context ceiling: the server asks the model
+   * for a summary of it, which takes a while.
+   */
+  | { type: 'summarising' }
+  /**
+   * The conversation starts again from a summary of it. Its earlier messages
+   * are no longer the server's: a retry or an edit can't name them.
+   * `keepsPrompt`: the message the user just sent isn't one of them (the
+   * summary was written before it was recorded).
+   */
+  | { type: 'conversation_summarised'; keepsPrompt: boolean }
   | { type: 'done'; message?: string }
   | {
       type: 'error'

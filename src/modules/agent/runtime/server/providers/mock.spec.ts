@@ -238,6 +238,39 @@ describe('createMockProvider', () => {
     })
   })
 
+  it("answers a request for a summary with the script's summary", async () => {
+    const usage = { inputTokens: 5000, outputTokens: 200 }
+    const script: MockScript = [
+      { type: 'summary', content: 'A title was added.', usage },
+      { type: 'agent', content: 'One.' },
+      { type: 'agent', content: 'Two.' },
+    ]
+    // Whatever the turn: a summary is no response of the conversation.
+    expect(await run(script, { turn: 1, purpose: 'summary' })).toEqual([
+      { type: 'block', block: { type: 'text', text: 'A title was added.' } },
+      { type: 'message_end', stop_reason: 'end_turn', ...usage },
+    ])
+    // The entry isn't one of the responses.
+    expect(await run(script, { turn: 1 })).toEqual([
+      { type: 'text_delta', text: 'Two.' },
+      { type: 'block', block: { type: 'text', text: 'Two.' } },
+      { type: 'message_end', stop_reason: 'end_turn' },
+    ])
+  })
+
+  it('answers a request for a summary without an entry for it', async () => {
+    const events = await run([{ type: 'agent', content: 'One.' }], {
+      purpose: 'summary',
+    })
+    expect(events).toEqual([
+      {
+        type: 'block',
+        block: { type: 'text', text: 'The summary of the conversation.' },
+      },
+      { type: 'message_end', stop_reason: 'end_turn' },
+    ])
+  })
+
   it('exits without yielding when the signal is already aborted', async () => {
     const script: MockScript = [
       { type: 'user', content: 'hi' },

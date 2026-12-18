@@ -455,6 +455,13 @@ const userConversationItemSchema = conversationItemBase.extend({
    * that never reached the server (stopped while its tools were picked).
    */
   entryId: z.string().optional(),
+  /**
+   * The server replaced this message, with the conversation up to it, by a
+   * summary: the conversation was over its context ceiling. The user still
+   * reads the message, but it can't be retried or edited: the server has no
+   * entry to replace, and what the model did since is in the summary.
+   */
+  summarised: z.boolean().optional(),
   attachments: z
     .array(
       z.object({
@@ -540,9 +547,10 @@ const toolConversationItemSchema = conversationItemBase.extend({
 })
 
 /**
- * Names of server-side tools, plus `plan_completed` which is synthesized
- * client-side (not a wire value). Single source for the conversation item and
- * the components that render it.
+ * Names of server-side tools, plus two that are synthesized client-side (not
+ * wire values): `plan_completed`, and `conversation_summarised`, the line
+ * that marks where the server replaced the conversation by a summary of it.
+ * Single source for the conversation item and the components that render it.
  */
 export const serverToolNameSchema = z.enum([
   'load_skills',
@@ -550,6 +558,7 @@ export const serverToolNameSchema = z.enum([
   'create_plan',
   'complete_plan_step',
   'plan_completed',
+  'conversation_summarised',
 ])
 
 export type ServerToolName = z.infer<typeof serverToolNameSchema>

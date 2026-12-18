@@ -97,6 +97,11 @@ export type StreamOptions = {
    * request. Only the mock provider reads it: it plays its script by it.
    */
   turn?: number
+  /**
+   * Set for the request that asks for a summary of the conversation. Only
+   * the mock provider reads it: it answers with its script's summary.
+   */
+  purpose?: 'summary'
 }
 
 // ============================================================================

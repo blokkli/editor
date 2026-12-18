@@ -1,4 +1,5 @@
 import { defineCodeTemplate } from '../../../../../src/build/templates/defineTemplate'
+import { DEFAULT_CONTEXT_CEILING } from '../types'
 import type { AgentModuleOptions } from '../types'
 import type { AgentCollector } from '../AgentCollector'
 
@@ -34,6 +35,7 @@ export default function (options: AgentServerTemplateOptions) {
     mcpToolsCollector,
   } = options
   const { allowedFetchOrigins, provider, models, enableMock } = moduleOptions
+  const contextCeiling = moduleOptions.contextCeiling ?? DEFAULT_CONTEXT_CEILING
 
   return defineCodeTemplate(
     'agent-server',
@@ -117,6 +119,8 @@ export const enableMock = ${!!enableMock}
 
 ${createMockExport}
 
+export const contextCeiling = ${contextCeiling}
+
 export const models = ${JSON.stringify(models)}
 export const debugPrompt = ${!!moduleOptions.debugPrompt}
 
@@ -140,6 +144,7 @@ export const allowedFetchOrigins: string[]
 export const provider: AIProvider
 export const enableMock: boolean
 export const createMockProvider: ((script: MockScript) => AIProvider) | undefined
+export const contextCeiling: number
 export const models: AgentModelDefinition[]
 export const debugPrompt: boolean
 export const skills: SkillDefinition[]

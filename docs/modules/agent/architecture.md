@@ -60,6 +60,8 @@ agent (see "Changes of the Page").
 | `tool_start`                  | The LLM started a tool call (input streams)  |
 | `tool_call`                   | Request tool execution from the client       |
 | `prompt_recorded`             | The id the user's message is recorded under  |
+| `summarising`                 | The server asks the model for a summary      |
+| `conversation_summarised`     | The conversation starts again from a summary |
 | `server_tool_result`          | Result of a server-side tool (skills, plans) |
 | `done`                        | Turn complete                                |
 | `error`                       | Error with classified type                   |
@@ -230,6 +232,46 @@ removes that message and everything after it, then records the new one, so a
 message is never in the conversation twice. The editor restores the page's
 history to where it was when the message was sent, if it can still be reached.
 The retry of an error retries the user's last message in the same way.
+
+A message from before a summary (see
+[The Context Ceiling](#the-context-ceiling)) offers neither: the server has no
+entry of it, and the page can't go back behind what the summary tells. The retry
+of an error sends such a message once more, as a new one, and takes nothing
+back.
+
+### The Context Ceiling
+
+Since nothing is shortened along the way, a conversation only grows. When a
+request took more of the model's context than the module's
+[`contextCeiling`](/modules/agent/configuration#contextceiling) (150,000 tokens
+by default), the conversation starts again from a summary of itself:
+
+1. The server sends the conversation once more, with the same system prompt and
+   tools and one more message at its end, which asks the model for a summary to
+   go on from. The request reads the cache like any other. The editor shows that
+   the conversation is being summarised (`summarising`); none of the summary's
+   text is shown.
+2. The conversation's messages are replaced by one: the summary, a running plan
+   and how far it is, and the editor's state. The skills and tools that were
+   loaded are loaded again after it.
+3. The client is told (`conversation_summarised`) and marks the place. The user
+   keeps reading the earlier messages, but can't retry or edit them: the server
+   has only the summary.
+
+What the request took is what the provider counted (its input, read from the
+cache or not), not an estimate.
+
+- **Where:** before the user's next message is recorded, or between two requests
+  of a turn, when the model is in the middle of its work. Then the user's last
+  message is kept as they wrote it, next to the summary, and the model is told
+  to go on. A response and the results of its calls are never separated.
+- **A summary that fails** (or is stopped) leaves the conversation as it was.
+  The error is shown, and the next request asks again.
+- **A conversation that begins near the ceiling** (a long system prompt, a
+  pasted document) isn't summarised with every request: only once it has also
+  doubled since its first request, or its first after the last summary.
+- **Each summary loses what it leaves out.** The model is told so, and to read
+  again what it needs from the page. A lower ceiling means more summaries.
 
 ## Prompt Caching
 

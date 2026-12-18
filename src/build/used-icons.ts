@@ -145,6 +145,7 @@ export const USED_MATERIAL_ICONS = [
   'bk_mdi_stack_group',
   'bk_mdi_stop',
   'bk_mdi_stream',
+  'bk_mdi_summarize',
   'bk_mdi_swap_horiz',
   'bk_mdi_swap_horizontal_circle',
   'bk_mdi_swap_vert',

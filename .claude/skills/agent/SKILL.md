@@ -110,6 +110,16 @@ provider's cache reads it, and the model can rely on what it saw. The design:
 - **A provider says what it can do** with a model: `capabilities(model)`
   (`deferredTools`, `systemMessages`). Anthropic reads it from the model's name,
   OpenAI can do neither, the mock both.
+- **Entries leave the log in two ways only:** a retry or an edit removes the
+  conversation's end (`log.truncateFrom`), and the cut replaces all of it by a
+  summary (`log.cut`, `helpers/cut.ts`, `Session.summarise`). The cut comes when
+  the last request took more than `contextCeiling` (the provider's count, kept
+  on the response's entry as `contextTokens`) and more than twice the
+  conversation's first request. It asks the model for the summary with the same
+  head and one more message (the guard `compare`s it, without making it the
+  request before the next), then loads again what the log had loaded. A failed
+  or stopped summary leaves the log as it was. The client marks the messages
+  before it (`summarised`): no retry or edit for them.
 
 ## Tool System
 

@@ -165,14 +165,42 @@ export class PrefixGuard {
     this.kept = this.kept === null ? kept : Math.min(kept, this.kept)
   }
 
+  /**
+   * The conversation starts again from a summary of it. The next request has
+   * none of the earlier messages, but still the same model, system prompt
+   * and tools.
+   */
+  cut(): void {
+    if (!this.last) return
+    this.baseline = 'cut'
+    this.kept = 0
+  }
+
+  /**
+   * Compares a request with the one before it, and makes it the one before
+   * the next.
+   */
   check(request: GuardedRequest): RequestVerdict {
     const current = fingerprint(request)
-    const last = this.last
-    const baseline = this.baseline
-    const kept = this.kept
+    const verdict = this.verdict(current)
     this.last = current
     this.baseline = null
     this.kept = null
+    return verdict
+  }
+
+  /**
+   * Compares a request that isn't part of the conversation with the one
+   * before it: the request for a summary, which sends the conversation and
+   * a question that is never recorded. The next request is compared with
+   * the same one.
+   */
+  compare(request: GuardedRequest): RequestVerdict {
+    return this.verdict(fingerprint(request))
+  }
+
+  private verdict(current: Fingerprint): RequestVerdict {
+    const { last, baseline, kept } = this
 
     const changes: RequestChange[] = []
     if (last) {

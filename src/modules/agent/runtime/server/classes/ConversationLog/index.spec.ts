@@ -216,6 +216,126 @@ describe('ConversationLog', () => {
     expect(log.turnCount).toBe(1)
   })
 
+  it('knows what the last request took of the context', () => {
+    const log = new ConversationLog()
+    expect(log.contextTokens).toBe(0)
+    log.append({ kind: 'prompt', blocks: [text('Fix it.')] })
+    log.append({
+      kind: 'response',
+      contextTokens: 1200,
+      blocks: [text('Fixed.')],
+    })
+    expect(log.contextTokens).toBe(1200)
+    // An entry of its own, and a response whose request reported nothing,
+    // don't say otherwise.
+    log.appendHarnessCall('read_page', {}, ToolResult.of({}))
+    log.append({ kind: 'response', blocks: [text('Read.')] })
+    expect(log.contextTokens).toBe(1200)
+    log.append({
+      kind: 'response',
+      contextTokens: 3400,
+      blocks: [text('More.')],
+    })
+    expect(log.contextTokens).toBe(3400)
+    // After a retry, the conversation is as short as it was then.
+    log.truncateFrom('e6')
+    expect(log.contextTokens).toBe(1200)
+  })
+
+  it('knows what its first request took of the context', () => {
+    const log = new ConversationLog()
+    expect(log.floorTokens).toBe(0)
+    log.append({ kind: 'prompt', blocks: [text('Fix it.')] })
+    log.appendHarnessCall('read_page', {}, ToolResult.of({}))
+    log.append({ kind: 'response', contextTokens: 1200, blocks: [text('A.')] })
+    log.append({ kind: 'response', contextTokens: 3400, blocks: [text('B.')] })
+    expect(log.floorTokens).toBe(1200)
+
+    // After a cut: what the summary and the system prompt take.
+    log.cut([text('The summary.')])
+    expect(log.floorTokens).toBe(0)
+    log.append({ kind: 'response', contextTokens: 900, blocks: [text('C.')] })
+    log.append({ kind: 'response', contextTokens: 2000, blocks: [text('D.')] })
+    expect(log.floorTokens).toBe(900)
+  })
+
+  describe('cut', () => {
+    function cutLog() {
+      const log = withOneRound()
+      log.append({
+        kind: 'response',
+        contextTokens: 9000,
+        blocks: [text('Read.')],
+      })
+      const entry = log.cut([text('The summary.')])
+      return { log, entry }
+    }
+
+    it('starts again from the summary', () => {
+      const { log, entry } = cutLog()
+      expect(log.entries).toEqual([
+        {
+          id: 'e5',
+          kind: 'prompt',
+          harness: true,
+          blocks: [text('The summary.')],
+        },
+      ])
+      expect(entry).toBe(log.entries[0])
+      expect(log.messages()).toEqual([
+        { role: 'user', content: [text('The summary.')] },
+      ])
+    })
+
+    it('has nothing of what was before it', () => {
+      const { log } = cutLog()
+      expect(log.contextTokens).toBe(0)
+      expect(log.userPrompts).toEqual([])
+      expect(() => log.truncateFrom('e1')).toThrow(
+        'The conversation has no entry "e1".',
+      )
+    })
+
+    it('forgets what was loaded, so that it is loaded again', () => {
+      const log = new ConversationLog()
+      log.append({ kind: 'prompt', blocks: [text('Search.')] })
+      log.appendHarnessCall(
+        'load_skills',
+        { names: ['searching'] },
+        ToolResult.references(['search_text'], { loaded: ['searching'] }),
+        [{ type: 'skill', name: 'searching', text: '# Skill: searching' }],
+      )
+      log.cut([text('The summary.')])
+      expect([...log.loadedSkills]).toEqual([])
+      expect([...log.referencedTools]).toEqual([])
+    })
+
+    it('goes on counting the responses of the model', () => {
+      const { log } = cutLog()
+      // Two before the cut: the mock provider plays its third entry next.
+      expect(log.turnCount).toBe(2)
+      log.append({ kind: 'response', blocks: [text('On.')] })
+      expect(log.turnCount).toBe(3)
+      // A retry after the cut removes only what came after it.
+      log.append({ kind: 'prompt', blocks: [text('And now?')] })
+      log.append({ kind: 'response', blocks: [text('This.')] })
+      log.truncateFrom('e7')
+      expect(log.turnCount).toBe(3)
+    })
+
+    it('is stored with the count of the responses before it', () => {
+      const { log } = cutLog()
+      const stored = JSON.parse(JSON.stringify(log.snapshot()))
+      expect(stored).toMatchObject({ lastId: 5, turnsBefore: 2 })
+      const restored = new ConversationLog()
+      restored.restore(stored)
+      expect(restored.turnCount).toBe(2)
+      expect(restored.messages()).toEqual(log.messages())
+      restored.clear()
+      expect(restored.turnCount).toBe(0)
+    })
+  })
+
   it("lists the user's own messages", () => {
     const log = withOneRound()
     log.append({ kind: 'response', blocks: [text('Read.')] })
@@ -281,6 +401,7 @@ describe('ConversationLog', () => {
     const stored = JSON.parse(JSON.stringify(log.snapshot()))
     expect(stored).toEqual({
       lastId: 3,
+      turnsBefore: 0,
       entries: [
         { id: 'e1', kind: 'prompt', blocks: [text('Read the page.')] },
         {
@@ -314,6 +435,12 @@ describe('ConversationLog', () => {
     const entries: LogEntry[] = [
       ...withOneRound().entries,
       { id: 'e4', kind: 'prompt', harness: true, blocks: [text('Go on.')] },
+      {
+        id: 'e5',
+        kind: 'response',
+        contextTokens: 1200,
+        blocks: [text('On.')],
+      },
     ]
     for (const entry of entries) {
       expect(logEntrySchema.parse(entry)).toEqual(entry)

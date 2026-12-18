@@ -21,6 +21,13 @@ export class Round {
   private readonly after: (GenericTextBlock | GenericSkillBlock)[] = []
   /** The text written so far of a block that isn't complete. */
   private open = ''
+  /** What the request took of the model's context, if it was reported. */
+  private contextTokens: number | undefined
+
+  /** The request's whole input in tokens, as the provider reported it. */
+  took(contextTokens: number): void {
+    this.contextTokens = contextTokens
+  }
 
   /** Text of the block the model is writing, as it's shown to the user. */
   streamed(text: string): void {
@@ -112,7 +119,13 @@ export class Round {
    */
   appendTo(log: ConversationLog): void {
     if (!this.blocks.length) return
-    log.append({ kind: 'response', blocks: [...this.blocks] })
+    log.append({
+      kind: 'response',
+      ...(this.contextTokens === undefined
+        ? {}
+        : { contextTokens: this.contextTokens }),
+      blocks: [...this.blocks],
+    })
 
     const calls = this.calls
     if (!calls.length) return

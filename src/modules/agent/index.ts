@@ -8,6 +8,7 @@ import createPromptsTemplate from './build/templates/prompts'
 import createServerTemplate from './build/templates/server'
 import { agentToolStripPlugin } from './build/AgentToolStripPlugin'
 import { missingAgentPackages } from './build/packages'
+import { MIN_CONTEXT_CEILING } from './build/types'
 import type {
   AgentModuleOptions,
   AgentModuleOptionsRoutes,
@@ -40,6 +41,17 @@ export default defineBlokkliModule<AgentModuleOptions>({
     }
     if (!options.provider) {
       throw new Error('Missing blökkli agent option "provider".')
+    }
+    if (
+      options.contextCeiling !== undefined &&
+      !(
+        Number.isInteger(options.contextCeiling) &&
+        options.contextCeiling >= MIN_CONTEXT_CEILING
+      )
+    ) {
+      throw new Error(
+        `The blökkli agent option "contextCeiling" must be a whole number of tokens of at least ${MIN_CONTEXT_CEILING}.`,
+      )
     }
     const missing = await missingAgentPackages(options.provider)
     if (missing.length) {

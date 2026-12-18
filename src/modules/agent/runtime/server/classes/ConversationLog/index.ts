@@ -25,6 +25,11 @@ export type LogEntry = {
   id: string
   kind: 'prompt' | 'response' | 'results'
   harness?: true
+  /**
+   * On a response: how many tokens of the model's context the request took
+   * that it answers (its whole input), as the provider reported it.
+   */
+  contextTokens?: number
   blocks: GenericContentBlock[]
 }
 
@@ -32,6 +37,7 @@ export const logEntrySchema = z.object({
   id: z.string(),
   kind: z.enum(['prompt', 'response', 'results']),
   harness: z.literal(true).optional(),
+  contextTokens: z.number().int().nonnegative().optional(),
   blocks: z.array(genericContentBlockSchema),
 })
 
@@ -40,6 +46,8 @@ export type LogSnapshot = {
   entries: LogEntry[]
   /** The last number an id was made from. */
   lastId: number
+  /** How many responses the model gave before the log was last cut. */
+  turnsBefore: number
 }
 
 function isUser(entry: LogEntry): boolean {
@@ -54,16 +62,20 @@ function isUser(entry: LogEntry): boolean {
  * request before it. The provider's cache reads only an unchanged beginning,
  * and the model can only rely on a past that stays what it was.
  *
- * The one way to remove entries is {@link truncateFrom}: a retry or an edit
- * of a user message, which replaces the conversation's end.
+ * Entries are removed in two ways only. {@link truncateFrom}: a retry or an
+ * edit of a user message, which replaces the conversation's end.
+ * {@link cut}: a conversation that grew too long starts again from a summary
+ * of itself.
  */
 export class ConversationLog {
   private list: LogEntry[] = []
   /**
    * Ids are numbered and never used twice, so that an id from before a
-   * truncation can't name a later entry.
+   * truncation or a cut can't name a later entry.
    */
   private lastId = 0
+  /** How many responses the model gave before the last cut. */
+  private turnsBefore = 0
 
   get entries(): readonly LogEntry[] {
     return this.list
@@ -78,11 +90,27 @@ export class ConversationLog {
   }
 
   /**
-   * How many responses the model has given. The mock provider plays its
-   * script by it, so the entries the server writes itself don't count.
+   * How many responses the model has given in the conversation, those from
+   * before a cut too. The mock provider plays its script by it, so the
+   * entries the server writes itself don't count.
    */
   get turnCount(): number {
-    return this.list.filter((e) => e.kind === 'response' && !e.harness).length
+    return (
+      this.turnsBefore +
+      this.list.filter((e) => e.kind === 'response' && !e.harness).length
+    )
+  }
+
+  /**
+   * What the conversation's last request took of the model's context, in
+   * tokens: the last size a provider reported. 0 when none is known, as
+   * right after a cut.
+   */
+  get contextTokens(): number {
+    return (
+      this.list.findLast((e) => e.contextTokens !== undefined)?.contextTokens ??
+      0
+    )
   }
 
   /** The user's own messages, in order. */
@@ -160,18 +188,48 @@ export class ConversationLog {
     return this.messages().length - (shared ? 1 : 0)
   }
 
+  /**
+   * What the conversation's first request took of the model's context, the
+   * first since a cut: the system prompt, the tools and what the
+   * conversation begins with. A summary can't make it smaller than about
+   * that. 0 when it isn't known.
+   */
+  get floorTokens(): number {
+    return (
+      this.list.find((e) => e.contextTokens !== undefined)?.contextTokens ?? 0
+    )
+  }
+
+  /**
+   * Starts the conversation again from a summary of it: every entry goes,
+   * and `blocks` is the message the log begins with from now on, in the
+   * user's place. What the entries held is gone with them: the skills and
+   * tools they loaded, the messages a retry could name.
+   */
+  cut(blocks: GenericContentBlock[]): LogEntry {
+    this.turnsBefore = this.turnCount
+    this.list = []
+    return this.append({ kind: 'prompt', harness: true, blocks })
+  }
+
   clear(): void {
     this.list = []
     this.lastId = 0
+    this.turnsBefore = 0
   }
 
   snapshot(): LogSnapshot {
-    return { entries: [...this.list], lastId: this.lastId }
+    return {
+      entries: [...this.list],
+      lastId: this.lastId,
+      turnsBefore: this.turnsBefore,
+    }
   }
 
   restore(snapshot: LogSnapshot): void {
     this.list = [...snapshot.entries]
     this.lastId = snapshot.lastId
+    this.turnsBefore = snapshot.turnsBefore
   }
 
   /**

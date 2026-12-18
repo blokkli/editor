@@ -148,6 +148,11 @@ export default defineNuxtConfig({
   - `agentName`;
   - `allowedFetchOrigins`: the origins the `web_fetch` tool may read; without
     it, the tool can't fetch;
+  - `contextCeiling`: how many tokens a conversation may take of the model's
+    context before it starts again from a summary of itself (150,000 by default,
+    at least 50,000). Leave it unless long conversations are too expensive or
+    lose too much: a lower value means more summaries, and each one loses what
+    it leaves out;
   - `routes`.
 - **`enableMock` is only for end-to-end tests.** It lets any client replay a
   script without the key. Keep it out of production builds.

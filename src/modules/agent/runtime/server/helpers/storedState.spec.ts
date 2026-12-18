@@ -31,6 +31,7 @@ const state: Omit<StoredState, 'version'> = {
     },
   ],
   lastId: 4,
+  turnsBefore: 0,
 }
 
 describe('the stored state', () => {

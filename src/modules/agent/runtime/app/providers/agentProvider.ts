@@ -342,6 +342,24 @@ export default function agentProvider({
         if (inFlight) conversation.setUserEntryId(inFlight, data.entryId)
         break
 
+      case 'summarising':
+        if (isStopping) break
+        // The conversation is over its context ceiling: the server asks the
+        // model for a summary of it, of which the user sees no text.
+        isThinking.value = true
+        thinkingLabel.value = app.$t(
+          'aiAgentSummarising',
+          'Summarising the conversation',
+        )
+        break
+
+      case 'conversation_summarised':
+        // What was shown so far is before the summary.
+        conversation.finalizeActive()
+        conversation.markSummarised(data.keepsPrompt ? inFlight : null)
+        thinkingLabel.value = null
+        break
+
       case 'thinking':
         if (isStopping) break
         // Discard any partial streaming text from a failed stream attempt —
@@ -601,6 +619,9 @@ export default function agentProvider({
     if (targetIdx < 0) return
     const target = items[targetIdx]
     if (!target || target.type !== 'user') return
+    // The server has this message only in its summary: there is nothing to
+    // replace, and the page can't go back behind what the summary tells.
+    if (target.summarised) return
 
     // What the server removes: this message and everything after it. A
     // message that never reached the server has no id there; the first one
@@ -693,10 +714,28 @@ export default function agentProvider({
   function retry(targetItemId?: string): void {
     if (isProcessing.value || !isReady.value) return
 
-    const target =
-      targetItemId ??
-      conversation.items.value.findLast((item) => item.type === 'user')?.id
-    if (target) rollbackAndSend(target)
+    const items = conversation.items.value
+    const target = targetItemId
+      ? items.find((item) => item.id === targetItemId)
+      : items.findLast((item) => item.type === 'user')
+    if (target?.type !== 'user') return
+    if (!target.summarised) {
+      rollbackAndSend(target.id)
+      return
+    }
+
+    // The message was summarised while the agent worked on it: the server
+    // has no entry to replace, and its summary tells what was done since.
+    // So nothing is taken back: the message is sent once more, as a new one
+    // after the summary. What it loaded then is loaded again already.
+    conversation.items.value = items.filter((item) => item.type !== 'error')
+    sendPrompt({
+      prompt: target.sendContext?.serverPrompt ?? target.content,
+      displayPrompt: target.content,
+      attachments: target.attachments,
+      selectedBlocks: target.sendContext?.selectedBlocks,
+      promptId: target.sendContext?.promptId,
+    })
   }
 
   /**

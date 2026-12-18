@@ -420,6 +420,12 @@ msgctxt "aiAgentConnecting"
 msgid "Connecting"
 msgstr ""
 
+msgctxt "aiAgentConversationSummarised"
+msgid ""
+"The conversation got long, so the assistant continues from a summary of it. "
+"Messages above this line can no longer be retried or edited."
+msgstr ""
+
 msgctxt "aiAgentCreateAdvancedChartDone"
 msgid "Added advanced chart"
 msgstr ""
@@ -936,6 +942,10 @@ msgstr ""
 
 msgctxt "aiAgentShowTranscript"
 msgid "Show transcript"
+msgstr ""
+
+msgctxt "aiAgentSummarising"
+msgid "Summarising the conversation"
 msgstr ""
 
 msgctxt "aiAgentSwapBlocksDone"

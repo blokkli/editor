@@ -103,6 +103,7 @@ const props = defineProps<{
   attachments?: Attachment[]
   historyIndexAtSend?: number
   historySignatureAtSend?: string
+  summarised?: boolean
 }>()
 
 const { $t, state, ui } = useBlokkli()
@@ -115,6 +116,8 @@ const canRollback = computed(
   () =>
     agent &&
     !agent.isProcessing.value &&
+    // The server has a summarised message only in its summary.
+    !props.summarised &&
     isHistorySnapshotReachable(
       state.mutations.value,
       props.historyIndexAtSend,

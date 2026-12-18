@@ -138,6 +138,25 @@ A web server in front of Nuxt must pass all of them through, the WebSocket with
 its upgrade headers and long timeouts. Under the defaults, one rule for
 `/api/blokkli/agent` covers them all.
 
+### `contextCeiling`
+
+How many tokens of the model's context a conversation may take before it starts
+again from a summary of itself. `150000` by default, at least `50000`.
+
+Nothing of a conversation is shortened along the way, so a long one grows with
+every request. When a request took more than the ceiling, the model is asked
+once for a summary and goes on from that (see
+[The Context Ceiling](/modules/agent/architecture#the-context-ceiling)). Every
+summary loses what it leaves out, so a lower ceiling loses more; a higher one
+makes long conversations cost more per request.
+
+```ts
+agentModule({
+  // ...
+  contextCeiling: 200_000,
+})
+```
+
 ### `enableMock`
 
 For end-to-end tests: when `true`, a client can send a script of the agent's

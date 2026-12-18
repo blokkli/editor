@@ -12,6 +12,11 @@ import type {
   Transcript,
 } from '../../../shared/types'
 import { MAX_RESULT_CHARS } from '../../../shared/resultCap'
+import {
+  CONTINUE_AFTER_CUT,
+  cutBlocks,
+  SUMMARY_REQUEST,
+} from '../../helpers/cut'
 import { unpackState } from '../../helpers/storedState'
 import { toolUseEvent } from '../../providers/toolUse'
 import type {
@@ -37,6 +42,7 @@ vi.mock('#blokkli-build/agent-server', async () => {
   return {
     createMockProvider,
     enableMock: true,
+    contextCeiling: 150_000,
     debugPrompt: false,
     allowedFetchOrigins: [],
     toolDefinitions: [],
@@ -1725,6 +1731,7 @@ describe('the system prompt and the tools', () => {
       expect(Object.keys(stored).sort()).toEqual([
         'entries',
         'lastId',
+        'turnsBefore',
         'version',
       ])
 
@@ -2098,6 +2105,609 @@ describe("the editor's state and the selection", () => {
         blocks: [note('p2'), { type: 'text', text: 'Shorten this.' }],
       },
       { kind: 'response', blocks: [{ type: 'text', text: 'One.' }] },
+    ])
+  })
+})
+
+describe('a conversation over its context ceiling', () => {
+  // The ceiling of these conversations, a request below it and one over it.
+  const ceiling = { type: 'ceiling' as const, tokens: 1000 }
+  const small = { inputTokens: 300, outputTokens: 10 }
+  const over = { inputTokens: 200, outputTokens: 10, cacheReadInputTokens: 900 }
+
+  const results: Results = {
+    read_page: () => ({ text: 'Old' }),
+    write_page: () => ({ success: true }),
+    search_text: () => ({ matches: 2 }),
+  }
+
+  // The editor's state, as a conversation's first message has it.
+  const STATE = [
+    {
+      type: 'note' as const,
+      text: 'Editor state: the edit mode is "editing", the content language is "en". The page is published.',
+    },
+    { type: 'note' as const, text: 'Page title: "Trams"', data: true as const },
+  ]
+
+  /** The entry a conversation begins with after a cut. */
+  const cutEntry = (
+    summary: string,
+    rest: Partial<Parameters<typeof cutBlocks>[0]> = {},
+  ) => ({
+    kind: 'prompt',
+    harness: true as const,
+    blocks: cutBlocks({
+      summary,
+      plan: null,
+      openPrompt: null,
+      stateNotes: STATE,
+      ...rest,
+    }),
+  })
+
+  const text = (value: string) => ({ type: 'text' as const, text: value })
+
+  /** A reply of text, as a provider's events. */
+  const reply = (value: string, usage: object = {}): StreamEvent[] => [
+    { type: 'block', block: text(value) },
+    { type: 'message_end', stop_reason: 'end_turn', ...usage },
+  ]
+
+  /** Which requests asked for a summary. */
+  const purposes = (env: ReturnType<typeof setup>) =>
+    env.transcript().requests.map((r) => r.purpose ?? 'turn')
+
+  it('leaves a conversation below it as it is', async () => {
+    const env = setup(
+      [
+        ceiling,
+        { ...agent('Reading.', call('t1', 'read_page')), usage: small },
+        {
+          ...agent(call('t2', 'read_page')),
+          usage: {
+            inputTokens: 100,
+            outputTokens: 10,
+            cacheReadInputTokens: 900,
+          },
+        },
+        agent('It says Old.'),
+      ],
+      results,
+    )
+    await env.prompt('Read the page.')
+    expect(purposes(env)).toEqual(['turn', 'turn', 'turn'])
+    expect(env.sent.some((m) => m.type === 'summarising')).toBe(false)
+  })
+
+  it('starts again from a summary in the middle of a turn', async () => {
+    const env = setup(
+      [
+        ceiling,
+        {
+          type: 'summary',
+          content: 'The page says "Old".',
+          usage: { inputTokens: 1200, outputTokens: 50 },
+        },
+        { ...agent('Reading.', call('t1', 'read_page')), usage: small },
+        { ...agent(call('t2', 'read_page')), usage: over },
+        agent('It says Old.'),
+      ],
+      results,
+    )
+    await env.prompt('Read the page.')
+
+    // The request for the summary is the conversation and one more message
+    // at its end: it begins with the request before it. The request after
+    // it has none of the earlier messages.
+    const { requests } = env.transcript()
+    expect(requests.map((r) => [r.purpose, r.messages, r.verdict])).toEqual([
+      [undefined, 1, { unchanged: true, baseline: 'new', changes: [] }],
+      [undefined, 3, { unchanged: true, changes: [] }],
+      ['summary', 5, { unchanged: true, changes: [] }],
+      [undefined, 1, { unchanged: true, baseline: 'cut', changes: [] }],
+    ])
+    expect([requests[2]!.stopReason, requests[2]!.usage]).toEqual([
+      'end_turn',
+      {
+        inputTokens: 1200,
+        outputTokens: 50,
+        cacheCreationInputTokens: 0,
+        cacheReadInputTokens: 0,
+      },
+    ])
+
+    // The conversation is the summary, the message the model was working
+    // on, the editor's state, and the model's work from there.
+    expect(rows(env.stored())).toEqual([
+      cutEntry('The page says "Old".', { openPrompt: 'Read the page.' }),
+      { kind: 'prompt', harness: true, blocks: [text(CONTINUE_AFTER_CUT)] },
+      { kind: 'response', blocks: [text('It says Old.')] },
+    ])
+    expect(unpackState(env.state(), SECRET)!.turnsBefore).toBe(2)
+
+    // The user is told, and doesn't read the summary. Its tokens count.
+    expect(
+      env.sent.flatMap((m) =>
+        m.type === 'summarising' || m.type === 'conversation_summarised'
+          ? [m]
+          : [],
+      ),
+    ).toEqual([
+      { type: 'summarising' },
+      { type: 'conversation_summarised', keepsPrompt: false },
+    ])
+    expect(
+      env.sent.flatMap((m) => (m.type === 'text_delta' ? [m.content] : [])),
+    ).toEqual(['Reading.', 'It says Old.'])
+    expect(env.sent.filter((m) => m.type === 'usage')).toHaveLength(3)
+    expect(env.sent.findLast((m) => m.type === 'done')).toEqual({
+      type: 'done',
+      message: 'It says Old.',
+    })
+  })
+
+  it("can't replace a message from before the summary", async () => {
+    const env = setup(
+      [
+        ceiling,
+        { ...agent(call('t1', 'read_page')), usage: small },
+        { ...agent(call('t2', 'read_page')), usage: over },
+        agent('It says Old.'),
+      ],
+      results,
+    )
+    await env.prompt('Read the page.')
+    const id = env.recorded()[0]!
+
+    env.sent.length = 0
+    env.session.start(env.peer, {
+      prompt: 'Read it again.',
+      apiKey: '',
+      authSecret: SECRET,
+      replaces: id,
+    })
+    expect(env.sent).toEqual([
+      {
+        type: 'error',
+        errorType: 'bad_request',
+        message: `The conversation has no message of the user "${id}".`,
+      },
+    ])
+  })
+
+  it("starts again before the user's next message", async () => {
+    const env = setup([
+      ceiling,
+      { type: 'summary', content: 'The user said one and two.' },
+      { ...agent('First reply.'), usage: small },
+      { ...agent('Second reply.'), usage: over },
+      agent('Third reply.'),
+    ])
+    await env.prompt('One.')
+    await env.prompt('Two.')
+    // The reply is the turn's end: nothing is summarised for no request.
+    expect(env.sent.some((m) => m.type === 'summarising')).toBe(false)
+
+    env.sent.length = 0
+    await env.prompt('Three.', {
+      selectedBlocks: [{ uuid: 'p1', bundle: 'text', label: 'Text' }],
+      pageState: {
+        editMode: 'editing',
+        entityLanguage: 'en',
+        isPublished: true,
+        title: 'Buses',
+      },
+    })
+
+    // The summary is written before the message joins the conversation,
+    // so the message is there as the user wrote it, and can be replaced.
+    const types = env.sent.map((m) => m.type)
+    expect(types.indexOf('conversation_summarised')).toBeLessThan(
+      types.indexOf('prompt_recorded'),
+    )
+    expect(
+      env.sent.filter((m) => m.type === 'conversation_summarised'),
+    ).toEqual([{ type: 'conversation_summarised', keepsPrompt: true }])
+    // The editor's state is the one this message came with, told once.
+    const summary = cutEntry('The user said one and two.', {
+      stateNotes: [STATE[0]!, { ...STATE[1]!, text: 'Page title: "Buses"' }],
+    })
+    expect(rows(env.stored())).toEqual([
+      summary,
+      {
+        kind: 'prompt',
+        blocks: [
+          {
+            type: 'note',
+            text: 'The user had these paragraphs selected in the editor when they sent their message: text (p1).',
+          },
+          text('Three.'),
+        ],
+      },
+      { kind: 'response', blocks: [text('Third reply.')] },
+    ])
+    expect(purposes(env)).toEqual(['turn', 'turn', 'summary', 'turn'])
+
+    // The message after the summary is replaced like any other: the
+    // summary stays, and nothing is summarised again.
+    await env.prompt('Four.', { replaces: env.recorded()[0] })
+    expect(rows(env.stored())).toEqual([
+      summary,
+      { kind: 'prompt', blocks: [text('Four.')] },
+      // The script plays the replaced response again.
+      { kind: 'response', blocks: [text('Third reply.')] },
+    ])
+    expect(purposes(env)).toEqual(['turn', 'turn', 'summary', 'turn', 'turn'])
+  })
+
+  it('loads again what the conversation had loaded', async () => {
+    const env = setup(
+      [
+        ceiling,
+        { type: 'summary', content: 'Searching for trams.' },
+        {
+          ...agent(call('t1', 'load_skills', { names: ['searching'] })),
+          usage: small,
+        },
+        { ...agent(call('t2', 'search_text', { query: 'tram' })), usage: over },
+        agent(call('t3', 'search_text', { query: 'trams' })),
+        agent('Two matches.'),
+      ],
+      results,
+    )
+    await env.prompt('Search.', { autoLoadTools: ['delete_page'] })
+
+    const stored = env.stored()
+    expect(
+      rows(stored).map((e) => [e.kind, e.blocks.map((b) => b.type)]),
+    ).toEqual([
+      ['prompt', ['text', 'text', 'note', 'note']],
+      // The skill with its text, then the tool that no skill loads.
+      ['response', ['tool_use']],
+      ['results', ['tool_result', 'skill']],
+      ['response', ['tool_use']],
+      ['results', ['tool_result']],
+      ['prompt', ['text']],
+      ['response', ['tool_use']],
+      ['results', ['tool_result']],
+      ['response', ['text']],
+    ])
+    expect(
+      stored.flatMap((e) =>
+        e.blocks.flatMap((b) =>
+          b.type === 'tool_use' ? [[b.name, b.input, !!e.harness]] : [],
+        ),
+      ),
+    ).toEqual([
+      ['load_skills', { names: ['searching'] }, true],
+      ['load_tools', { tools: ['delete_page'] }, true],
+      ['search_text', { query: 'trams' }, false],
+    ])
+    expect(
+      stored.flatMap((e) =>
+        e.blocks.flatMap((b) =>
+          b.type === 'tool_result' ? [b.references ?? null] : [],
+        ),
+      ),
+    ).toEqual([['search_text'], ['delete_page'], null])
+    // The loaded tool ran: its call needed no hint to load it first.
+    expect(toolResults(stored.map((e) => e.blocks)).t3).toBe('{"matches":2}')
+  })
+
+  it('goes on with a running plan', async () => {
+    const env = setup(
+      [
+        ceiling,
+        { type: 'summary', content: 'A plan of two changes runs.' },
+        {
+          ...agent(
+            call('t1', 'create_plan', {
+              title: 'Two changes',
+              steps: [
+                { label: 'First', description: 'Write the first.' },
+                { label: 'Second', description: 'Write the second.' },
+              ],
+            }),
+          ),
+          usage: small,
+        },
+        { ...agent(call('t2', 'write_page', { text: 'First' })), usage: over },
+        agent(call('t3', 'complete_plan_step')),
+        agent(call('t4', 'write_page', { text: 'Second' })),
+        agent(call('t5', 'complete_plan_step')),
+        agent('Done.'),
+      ],
+      results,
+    )
+    await env.prompt('Change the page.')
+
+    const stored = rows(env.stored())
+    const plan = {
+      title: 'Two changes',
+      steps: [
+        {
+          label: 'First',
+          description: 'Write the first.',
+          status: 'in_progress' as const,
+        },
+        {
+          label: 'Second',
+          description: 'Write the second.',
+          status: 'pending' as const,
+        },
+      ],
+    }
+    expect(stored.slice(0, 2)).toEqual([
+      cutEntry('A plan of two changes runs.', {
+        plan,
+        openPrompt: 'Change the page.',
+      }),
+      // The plan names the step to go on with.
+      {
+        kind: 'prompt',
+        harness: true,
+        blocks: [
+          text(
+            '[Continue with the plan "Two changes". The current step is 1 of 2, "First": Write the first. Do its work by calling tools, then call complete_plan_step.]',
+          ),
+        ],
+      },
+    ])
+    // The plan's tools know where it is: the step that was worked on
+    // before the summary is completed after it.
+    const after = toolResults(stored.map((e) => e.blocks))
+    expect(JSON.parse(after.t3!)).toMatchObject({ completed: 'First' })
+    expect(env.sent.findLast((m) => m.type === 'done')).toEqual({
+      type: 'done',
+      message: 'Done.',
+    })
+  })
+
+  it('ignores the tool calls of a summary', async () => {
+    const env = setup([ceiling])
+    env.play([
+      reply('First reply.', small),
+      reply('Second reply.', over),
+      [
+        { type: 'block', block: text('The user said one and two.') },
+        toolUseEvent('s1', 'write_page', '{"text":"x"}'),
+        { type: 'message_end', stop_reason: 'tool_use' },
+      ],
+      reply('Third reply.'),
+    ])
+    await env.prompt('One.')
+    await env.prompt('Two.')
+    await env.prompt('Three.')
+
+    expect(env.sent.some((m) => m.type === 'tool_call')).toBe(false)
+    expect(rows(env.stored())).toEqual([
+      cutEntry('The user said one and two.'),
+      { kind: 'prompt', blocks: [text('Three.')] },
+      { kind: 'response', blocks: [text('Third reply.')] },
+    ])
+  })
+
+  it('leaves the conversation as it was when the summary fails', async () => {
+    const env = setup([ceiling])
+    env.play([
+      reply('First reply.', small),
+      reply('Second reply.', over),
+      // The request for the summary fails.
+      Object.assign(new Error('Overloaded'), { status: 529 }),
+      // The retry asks again.
+      reply('The user said one and two.'),
+      reply('Third reply.'),
+    ])
+    await env.prompt('One.')
+    await env.prompt('Two.')
+    const before = rows(env.stored())
+    await env.prompt('Three.')
+
+    expect(env.sent.filter((m) => m.type === 'error')).toEqual([
+      expect.objectContaining({ type: 'error', errorType: 'overloaded' }),
+    ])
+    expect(env.sent.some((m) => m.type === 'conversation_summarised')).toBe(
+      false,
+    )
+    // The message is recorded, so that its retry can name it.
+    expect(rows(env.stored())).toEqual([
+      ...before,
+      { kind: 'prompt', blocks: [text('Three.')] },
+    ])
+
+    await env.prompt('Three.', { replaces: env.recorded()[2] })
+    expect(rows(env.stored())).toEqual([
+      cutEntry('The user said one and two.'),
+      { kind: 'prompt', blocks: [text('Three.')] },
+      { kind: 'response', blocks: [text('Third reply.')] },
+    ])
+    // No request was a rewrite of the one before it.
+    expect(purposes(env)).toEqual([
+      'turn',
+      'turn',
+      'summary',
+      'summary',
+      'turn',
+    ])
+    expect(changes(env.transcript())).toEqual([[], [], [], [], []])
+  })
+
+  it('fails on a summary without text', async () => {
+    const env = setup([ceiling], results)
+    env.play([
+      [
+        toolUseEvent('t1', 'read_page', '{}'),
+        { type: 'message_end', stop_reason: 'tool_use', ...small },
+      ],
+      [
+        toolUseEvent('t2', 'read_page', '{}'),
+        { type: 'message_end', stop_reason: 'tool_use', ...over },
+      ],
+      [
+        toolUseEvent('s1', 'read_page', '{}'),
+        { type: 'message_end', stop_reason: 'tool_use' },
+      ],
+    ])
+    await env.prompt('Read the page.')
+
+    expect(env.sent.filter((m) => m.type === 'error')).toHaveLength(1)
+    // What the turn did so far is still the conversation.
+    expect(rows(env.stored()).map((e) => e.kind)).toEqual([
+      'prompt',
+      'response',
+      'results',
+      'response',
+      'results',
+    ])
+  })
+
+  it('is stopped like a response, and leaves the conversation as it was', async () => {
+    const env = setup([ceiling], results, {
+      onMessage: (message) => {
+        if (message.type === 'summarising') env.session.cancel(env.peer)
+      },
+    })
+    env.play([
+      reply('First reply.', small),
+      reply('Second reply.', over),
+      reply('Never used.'),
+    ])
+    await env.prompt('One.')
+    await env.prompt('Two.')
+    const before = rows(env.stored())
+    await env.prompt('Three.')
+
+    expect(env.sent.filter((m) => m.type === 'error')).toEqual([])
+    expect(env.sent.findLast((m) => m.type === 'done')).toEqual({
+      type: 'done',
+    })
+    expect(rows(env.stored())).toEqual([
+      ...before,
+      { kind: 'prompt', blocks: [text('Three.')] },
+      { kind: 'prompt', harness: true, blocks: [STOPPED] },
+    ])
+  })
+
+  it('asks for the summary with the same system prompt and tools', async () => {
+    const seen: { purpose?: string; last: unknown; head: string }[] = []
+    const env = setup([ceiling], results)
+    const replies = [
+      reply('First reply.', small),
+      reply('Second reply.', over),
+      reply('The user said one and two.'),
+    ]
+    Object.assign(env.session, {
+      provider: {
+        name: 'events',
+        capabilities: () => ({ deferredTools: true, systemMessages: true }),
+        async *createStream(
+          _config: unknown,
+          options: {
+            purpose?: string
+            systemPrompt: unknown
+            messages: { content: unknown[] }[]
+            tools: unknown[]
+          },
+        ) {
+          seen.push({
+            purpose: options.purpose,
+            last: options.messages.at(-1)!.content.at(-1),
+            head: JSON.stringify([options.systemPrompt, options.tools]),
+          })
+          yield* replies.shift() ?? reply('Third reply.')
+        },
+      },
+    })
+    await env.prompt('One.')
+    await env.prompt('Two.')
+    await env.prompt('Three.')
+
+    const head = seen[0]!.head
+    expect(seen).toEqual([
+      { purpose: undefined, last: text('One.'), head },
+      { purpose: undefined, last: text('Two.'), head },
+      { purpose: 'summary', last: text(SUMMARY_REQUEST), head },
+      { purpose: undefined, last: text('Three.'), head },
+    ])
+  })
+
+  it("isn't summarised when its first request was over the ceiling", async () => {
+    // The system prompt, the tools and the first message alone are over
+    // it: a summary couldn't make the conversation much smaller.
+    const env = setup(
+      [
+        ceiling,
+        { ...agent(call('t1', 'read_page')), usage: over },
+        { ...agent(call('t2', 'read_page')), usage: over },
+        { ...agent('It says Old.'), usage: over },
+        agent('Again.'),
+      ],
+      results,
+    )
+    await env.prompt('Read the page.')
+    await env.prompt('And again.')
+
+    expect(purposes(env)).toEqual(['turn', 'turn', 'turn', 'turn'])
+    expect(env.sent.some((m) => m.type === 'summarising')).toBe(false)
+  })
+
+  it('is summarised again only when it has doubled since the summary', async () => {
+    const env = setup(
+      [
+        ceiling,
+        { type: 'summary', content: 'The page was read.' },
+        { ...agent(call('t1', 'read_page')), usage: small },
+        { ...agent(call('t2', 'read_page')), usage: over },
+        // The first request after the summary is over the ceiling too.
+        { ...agent(call('t3', 'read_page')), usage: over },
+        { ...agent(call('t4', 'read_page')), usage: over },
+        {
+          ...agent(call('t5', 'read_page')),
+          usage: { inputTokens: 2300, outputTokens: 10 },
+        },
+        agent('It says Old.'),
+      ],
+      results,
+    )
+    await env.prompt('Read the page.')
+
+    expect(purposes(env)).toEqual([
+      'turn',
+      'turn',
+      'summary',
+      'turn',
+      'turn',
+      'turn',
+      'summary',
+      'turn',
+    ])
+  })
+
+  it('summarises a restored conversation with its next message', async () => {
+    const first = setup([
+      ceiling,
+      { ...agent('First reply.'), usage: small },
+      { ...agent('Second reply.'), usage: over },
+    ])
+    await first.prompt('One.')
+    await first.prompt('Two.')
+
+    // The size of the last request is in the stored conversation.
+    const second = setup([
+      ceiling,
+      { type: 'summary', content: 'The user said one and two.' },
+      agent('Never played.'),
+      agent('Never played.'),
+      agent('Third reply.'),
+    ])
+    second.session.restoreConversation(first.state(), SECRET)
+    await second.prompt('Three.')
+
+    expect(rows(second.stored())).toEqual([
+      cutEntry('The user said one and two.'),
+      { kind: 'prompt', blocks: [text('Three.')] },
+      { kind: 'response', blocks: [text('Third reply.')] },
     ])
   })
 })

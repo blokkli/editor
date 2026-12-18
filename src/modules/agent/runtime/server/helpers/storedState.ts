@@ -23,6 +23,8 @@ export type StoredState = {
   entries: LogEntry[]
   /** The last number the log made an id from. */
   lastId: number
+  /** How many responses the model gave before the log was last cut. */
+  turnsBefore: number
 }
 
 /** A state of another version isn't restored. */
@@ -35,6 +37,7 @@ const storedStateSchema = z.object({
   version: z.literal(STATE_VERSION),
   entries: z.array(logEntrySchema),
   lastId: z.number().int().nonnegative(),
+  turnsBefore: z.number().int().nonnegative(),
 })
 
 function sign(state: string, secret: string): string {

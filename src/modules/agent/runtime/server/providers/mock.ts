@@ -75,9 +75,14 @@ function normaliseScript(script: MockScript): MockTurn[] {
  * which terminates the Session loop.
  *
  * A `message_end` reports its entry's `usage`, if it has one.
+ *
+ * A request for a summary (`purpose`) is answered with the script's `summary`
+ * entry, or with a fixed sentence: it's no response of the conversation, so
+ * it doesn't take an entry of the script's turns.
  */
 export function createMockProvider(script: MockScript): AIProvider {
   const agentTurns = normaliseScript(script)
+  const summary = script.find((entry) => entry.type === 'summary')
 
   return {
     name: 'mock',
@@ -87,9 +92,25 @@ export function createMockProvider(script: MockScript): AIProvider {
       _config: ProviderConfig,
       options: StreamOptions,
     ): AsyncIterable<StreamEvent> {
-      const turn = agentTurns[options.turn ?? 0]
-
       if (options.signal?.aborted) return
+
+      if (options.purpose === 'summary') {
+        yield {
+          type: 'block',
+          block: {
+            type: 'text',
+            text: summary?.content ?? 'The summary of the conversation.',
+          },
+        }
+        yield {
+          type: 'message_end',
+          stop_reason: 'end_turn',
+          ...summary?.usage,
+        }
+        return
+      }
+
+      const turn = agentTurns[options.turn ?? 0]
 
       if (!turn) {
         yield { type: 'message_end', stop_reason: 'end_turn' }

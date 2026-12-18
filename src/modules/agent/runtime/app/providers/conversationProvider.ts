@@ -56,6 +56,13 @@ export type ConversationProvider = {
   ) => string
   /** The id under which the server recorded a message of the user. */
   setUserEntryId: (itemId: string, entryId: string) => void
+  /**
+   * The server replaced the conversation by a summary of it. Everything
+   * before `keptItemId` (the message the user just sent), or everything so
+   * far without one, is marked: the user still reads it, the server has only
+   * the summary.
+   */
+  markSummarised: (keptItemId: string | null) => void
   appendToActive: (text: string) => void
   setActive: (item: ActiveItem | null) => void
   finalizeActive: () => void
@@ -137,6 +144,30 @@ export default function conversationProvider({
     items.value = items.value.map((item) =>
       item.id === itemId && item.type === 'user' ? { ...item, entryId } : item,
     )
+  }
+
+  function markSummarised(keptItemId: string | null): void {
+    const all = items.value
+    const kept = keptItemId ? all.findIndex((it) => it.id === keptItemId) : -1
+    const end = kept < 0 ? all.length : kept
+    items.value = [
+      // The server has no entry of these messages any more.
+      ...all
+        .slice(0, end)
+        .map((item) =>
+          item.type === 'user'
+            ? { ...item, entryId: undefined, summarised: true }
+            : item,
+        ),
+      {
+        type: 'server_tool',
+        id: generateId(),
+        timestamp: Date.now(),
+        tool: 'conversation_summarised',
+        label: '',
+      },
+      ...all.slice(end),
+    ]
   }
 
   function appendToActive(text: string): void {
@@ -364,6 +395,7 @@ export default function conversationProvider({
 
     pushUser,
     setUserEntryId,
+    markSummarised,
     appendToActive,
     setActive,
     finalizeActive,

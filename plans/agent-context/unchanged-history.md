@@ -303,22 +303,37 @@ message, after a restore and after a cut, and a form with what changed.
   last request really took (`input + cache read + cache write` of its usage),
   not with an estimate.
 - **The cut,** before a request whose predecessor was over it, never inside a
-  tool round:
+  tool round: before the user's next message is recorded, or between two
+  requests of a turn.
   1. One request with the same head and messages and a last user message that
      asks for a summary to continue from. It reads the cache. `tool_choice`
      stays as it is (a change would miss the messages' cache); the text says not
-     to call tools.
+     to call tools. The guard compares it, but it isn't the request before the
+     next: its question is never recorded.
   2. `log.cut(summary)`. The log now starts with a user message: the summary,
      the plan and its progress (written by the harness from the plan's state),
-     the editor context in full, and after it the load exchange for the skills
-     and tools that were loaded. Then the prompt, or "continue".
+     in the middle of a turn the user's last message as they wrote it, the
+     editor context in full, and after it the load exchange for the skills and
+     tools that were loaded. Then the prompt, or "continue" (with a running
+     plan: its continuation, which names the step).
+- **Only a conversation that has grown.** It is cut when its last request took
+  more than the ceiling and more than twice its first request (the first after a
+  cut). One that begins near or over the ceiling (a long system prompt, a pasted
+  document, a ceiling set too low) would otherwise ask for a summary with every
+  request and gain nothing. Both sizes are read from the log (`contextTokens` on
+  a response's entry), so they hold after a restore.
 - **When the summary goes wrong:** tool calls in it are ignored. One that stops
   at the output limit is used as it is. A failed or cancelled one leaves the log
-  uncut and shows the error; the next request tries again. Its usage counts into
+  uncut and shows the error; the next request tries again. The user's message is
+  recorded all the same, so that its retry can name it. Its usage counts into
   the turn's.
 - **What was before the cut isn't stored.** The user still sees it (the client
-  keeps its own list of the conversation), and retry or edit isn't offered for a
-  message from before the cut.
+  keeps its own list of the conversation, with a line where the summary is), and
+  retry or edit isn't offered for a message from before the cut: the server has
+  no entry to replace, and the page can't go back behind what the summary tells.
+  The retry of an error sends such a message once more, as a new one.
+- **The mock's turn** goes on across a cut: the log counts the responses from
+  before it (`turnsBefore`, stored).
 - The system prompt says once that long conversations are summarised.
 - **A result's cap:** `MAX_RESULT_CHARS` (100,000, about the 25,000 tokens
   Claude Code uses), applied when the result is recorded, with a marker that
@@ -534,7 +549,8 @@ cost.
 
 Scripts and results in `tmp/agent-probe/` (`phase0.mjs`), not in the repository.
 36 requests to Sonnet 5.5 (and one the API refused), 68 cents in all. Check 5
-came after phase 3: 6 more requests, 74 cents in all.
+came after phase 3: 6 more requests, 74 cents in all. Check 6 came after phase
+4: 2 more requests, 82 cents in all.
 
 1. **`tool_reference` from our own tool: works** (10 requests, 9 cents).
    - After the model's own `load_tools` call and in a harness-written exchange,
@@ -580,6 +596,20 @@ came after phase 3: 6 more requests, 74 cents in all.
      the head is the same bytes in another process.
    - After a note on the user's change behind the tool results, the model read
      again before it answered.
+6. **The request for a summary, after phase 4** (2 requests, 8 cents;
+   `tmp/agent-probe/p4.ts`). The same recorded conversation, two exchanges
+   longer, with the request for a summary at its end: once after a reply of the
+   model (the request in a message of its own), once after the results of a tool
+   call (in the same user message, behind the result). All 61 tools declared,
+   `tool_choice` unchanged.
+   - Both answers are text and call no tool (`end_turn`, 936 and 1,347 tokens).
+   - Both keep what the cut needs: the user's requests in their words and what
+     became of them, the paragraphs' UUIDs and fields, that nothing was changed
+     yet, the user's standing rule ("never use exclamation marks"), what is
+     loaded, and the next steps.
+   - The second request read the first one's beginning from the cache (14,764
+     tokens read, 3,128 written): the request for a summary reads the cache of
+     the conversation it summarises.
 
 **Tests, each seen red first.**
 
