@@ -52,10 +52,22 @@ Skills.`
 | `getLabel`      | `(app) => string`         | Label shown on the button                                          |
 | `getPrompt`     | `(app) => string`         | Full prompt text sent to the LLM                                   |
 | `getUserPrompt` | `(app) => string`         | Optional. Text shown in the conversation. Defaults to `getPrompt`. |
+| `tools`         | `string[]`                | Optional. Lazy tools to load with the prompt.                      |
+| `skills`        | `string[]`                | Optional. Skills to load with the prompt.                          |
+| `preExecute`    | `(ctx) => Promise<…>`     | Optional. Runs in the editor before the prompt is sent (below).    |
 
 The `getUserPrompt` property is useful when the actual prompt contains detailed
 tool instructions that would clutter the conversation UI. The user sees the
 short version while the LLM receives the detailed one.
+
+A prompt that names `tools` or `skills` says what it needs: the routing request,
+which otherwise picks them for a conversation's first message, isn't made.
+
+`preExecute` gets `{ app, selectedBlocks, runTool }` and saves the model round
+trips for calls that the prompt always begins with. It can return
+`preSeededResults` (tools it ran itself with `runTool`: the model gets the calls
+with their results) and `autoExecuteTools` (calls the editor makes before the
+model's first response).
 
 ### Where a Prompt Is Offered
 
@@ -90,7 +102,7 @@ import { defineBlokkliAgentPrompt } from '#blokkli/agent/app/composables'
 
 export default defineBlokkliAgentPrompt({
   resolve: (app) => {
-    const lang = app.state.language.value
+    const lang = app.context.value.language
     return {
       id: `translate_to_${lang}`,
       getLabel: () => `Translate to ${lang}`,
@@ -142,9 +154,8 @@ export default defineBlokkliAgentSystemPrompt({
   weight: 550,
   cacheGroup: 'static',
   getPrompt: () => {
-    return `## Project Rules
-
-- Always use formal language (Sie/Vous) in German and French content
+    // The title becomes the section's heading ("## Project Rules").
+    return `- Always use formal language (Sie/Vous) in German and French content
 - Image blocks must always have alt text
 - Never delete the hero section
 `
@@ -164,25 +175,28 @@ export default defineBlokkliAgentSystemPrompt({
 
 ### Weight System
 
-The `weight` determines where the section appears in the assembled system
-prompt. Lower weights come first. The built-in sections use these ranges:
+The sections of the `static` cache group come first, then those of `per-page`
+(see below). Within its group, the `weight` says where a section stands: lower
+weights come first. The built-in sections:
 
-| Weight  | Built-in Section                       |
-| ------- | -------------------------------------- |
-| 100     | Introduction                           |
-| 200     | Architecture concepts                  |
-| 300     | Workflow guidelines                    |
-| 400     | Interaction rules                      |
-| 600     | Important rules                        |
-| 650     | Edit modes                             |
-| 700     | Security                               |
-| 800–820 | Page context, block bundles, fragments |
-| 900     | Available skills                       |
-| 1000    | Tools to load                          |
-| 9000    | Plans                                  |
+| Group      | Weight  | Built-in Section                       |
+| ---------- | ------- | -------------------------------------- |
+| `static`   | 100     | Introduction                           |
+| `static`   | 200     | Architecture concepts                  |
+| `static`   | 300     | Workflow guidelines                    |
+| `static`   | 600     | Important rules                        |
+| `static`   | 650     | Edit modes                             |
+| `static`   | 9000    | Plans                                  |
+| `per-page` | 400     | Interaction rules                      |
+| `per-page` | 700     | Security                               |
+| `per-page` | 800–820 | Page context, block bundles, fragments |
+| `per-page` | 900     | Available skills                       |
+| `per-page` | 1000    | Tools to load                          |
 
-Place custom sections where they make sense. For general project rules, a weight
-around 550 (between workflow and important rules) works well.
+Place custom sections where they make sense. For general project rules, a
+`static` section with a weight around 550 (between workflow and important rules)
+works well. A `per-page` section with that weight stands between the interaction
+rules and security.
 
 ### Cache Groups
 

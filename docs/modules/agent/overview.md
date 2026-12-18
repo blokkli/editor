@@ -30,7 +30,7 @@ page.
 └─────────────┘                └────────────┘            └──────────┘
 ```
 
-1. The client sends page context and tool definitions on connect
+1. The client sends the page context and the names of its tools on connect
 2. The user types a message
 3. The server forwards it to the LLM provider with the system prompt
 4. The LLM streams text and tool calls back

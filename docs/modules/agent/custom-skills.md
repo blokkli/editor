@@ -21,7 +21,9 @@ extensive domain knowledge when needed.
 Place skill files in `blokkli/skills/` in the Nuxt app's root directory, next to
 `nuxt.config.ts` (not in `app/`). Each file default-exports a skill definition.
 They are auto-discovered at build time. The `name` must be a string literal:
-it's read at build time, and a skill without one is left out with a warning.
+it's read at build time for the generated types. A skill with a computed name is
+missing from them, so nothing can name it (a prompt's `skills`), and the build
+warns.
 
 ```
 blokkli/
@@ -62,14 +64,14 @@ export default defineBlokkliAgentSkill({
 
 ## Properties
 
-| Property          | Type                                       | Description                                     |
-| ----------------- | ------------------------------------------ | ----------------------------------------------- |
-| `name`            | `string`                                   | Unique identifier in kebab-case                 |
-| `label`           | `string \| SkillLabel`                     | Human-readable label shown in the UI            |
-| `description`     | `string`                                   | Tells the LLM when to use this skill            |
-| `getContents`     | `(context: PageContext) => string \| null` | Returns the skill content, or `null` to hide it |
-| `tools`           | `string[]?`                                | Lazy tools to load together with the skill      |
-| `streamTemplates` | `StreamTemplate[]?`                        | See below                                       |
+| Property          | Type                                             | Description                                     |
+| ----------------- | ------------------------------------------------ | ----------------------------------------------- |
+| `name`            | `string`                                         | Unique identifier in kebab-case                 |
+| `label`           | `string \| SkillLabel`                           | Human-readable label shown in the UI            |
+| `description`     | `string`                                         | Tells the LLM when to use this skill            |
+| `getContents`     | `(context: StablePageContext) => string \| null` | Returns the skill content, or `null` to hide it |
+| `tools`           | `string[]?`                                      | Lazy tools to load together with the skill      |
+| `streamTemplates` | `StreamTemplateName[]?`                          | See below                                       |
 
 ## Rules for Rewrites and Translations
 
@@ -140,10 +142,11 @@ export default defineBlokkliAgentSkill({
 })
 ```
 
-`getContents` is called once, when a conversation begins: the list of skills is
-part of the system prompt, which stays the same for the whole conversation. So
-the context (`StablePageContext`) holds what stays as it is while the editor is
-open:
+For a conversation, `getContents` is called once, when it begins: the list of
+skills is part of the system prompt, which stays the same for the whole
+conversation. (It's also called for the routing request, and for each rewrite
+request of a skill with `streamTemplates`.) So the context (`StablePageContext`)
+holds what stays as it is while the editor is open:
 
 | Property            | Description                                      |
 | ------------------- | ------------------------------------------------ |
@@ -160,7 +163,7 @@ description ("Rules for German content").
 
 ## Full Example
 
-This example from the playground provides German "Plain Language" guidelines:
+This example provides German "Plain Language" guidelines:
 
 ```ts
 // blokkli/skills/einfacheSprache.ts

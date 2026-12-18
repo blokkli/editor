@@ -22,11 +22,11 @@ import type { Component } from 'vue'
  * ```typescript
  * import { z } from 'zod'
  *
- * const paramsSchema = z.object({
+ * export const paramsSchema = z.object({
  *   uuid: z.string().describe('The block UUID'),
  * })
  *
- * const resultSchema = z.object({
+ * export const resultSchema = z.object({
  *   uuid: z.string(),
  *   bundle: z.string(),
  * })

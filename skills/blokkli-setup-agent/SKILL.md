@@ -127,10 +127,10 @@ export default defineNuxtConfig({
     one, or nothing is loaded ahead.
   - The first model in the list runs rewrites and translations, whichever is the
     default: list the small one first.
-  - The prices (USD per million tokens, from the provider's pricing page) show
-    the cost of each turn. Claude Haiku 5.5's are those of prompts up to 100,000
-    tokens; longer ones cost more, and neither routing nor a rewrite comes near
-    that.
+  - The prices (USD per million tokens, from the provider's pricing page) show a
+    conversation's estimated cost. Claude Haiku 5.5's are those of prompts up to
+    100,000 tokens; longer ones cost more, and neither routing nor a rewrite
+    comes near that.
 - **The environment:**
 
   ```bash
@@ -199,8 +199,8 @@ They go in `blokkli/` in the Nuxt app's root directory, next to
 | `blokkli/system-prompts/` | server  | `defineBlokkliAgentSystemPrompt` | rules for every message (prefer skills)                |
 
 **Names are string literals.** Tool and skill names are read at build time for
-the generated types. A file whose name is computed is left out, with a warning
-in the build log.
+the generated types. One with a computed name is missing from them, so no prompt
+can name it, and the build log has a warning.
 
 **Skills** are loaded on demand: by the agent, by routing, or by a prompt.
 
@@ -279,8 +279,9 @@ export default defineBlokkliAgentTool({
 - **`modes`** are the edit modes in which the tool can be called. The agent sees
   the tool in every mode (with its modes in the description), and a call in
   another mode is refused.
-- **`category: 'mutation'`** tools return an `apply(adapter)` and need the
-  user's approval: see the custom tools docs.
+- **`category: 'mutation'`** tools return an `apply(adapter)`, which runs at
+  once. With `requiresApproval: true`, the user approves each change first: see
+  the custom tools docs.
 
 **Prompts** appear on the welcome screen (`contexts: ['welcome']`) or in a
 paragraph's menu (`'item'`):
@@ -319,9 +320,9 @@ export default defineBlokkliAgentPrompt({
    support for them" log line. Without that line, check that the mutations are
    in the schema file the frontend uses.
 2. `.nuxt/blokkli/agent-server.js` imports the project's skills and tools.
-3. As a user with the permission, open the editor: the agent's button is in the
-   toolbar. A user without it doesn't see it, nor does anyone on an instance
-   without the secret.
+3. As a user with the permission, open the editor: the agent's button is at the
+   bottom of the sidebar on the right. A user without it doesn't see it, nor
+   does anyone on an instance without the secret.
 4. Open the chat. In the browser's developer tools, the WebSocket to
    `/api/blokkli/agent` stays open. Ask something: an answer arrives.
 5. The project's prompts are on the welcome screen, in every language.
@@ -342,7 +343,8 @@ export default defineBlokkliAgentPrompt({
 - **A typed message fails, and only scripts work:** no API key (section 2).
 - **A skill, tool or prompt is missing:**
   - It's in `app/blokkli/` instead of `blokkli/` (section 4).
-  - Its name isn't a string literal (section 4).
+  - Its name isn't a string literal (section 4): the generated types and name
+    lists don't have it.
   - The dev server hasn't picked up a new file: restart it.
 - **The agent answers in English after a prompt:** the prompt's text is English
   (section 4).

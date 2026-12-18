@@ -29,11 +29,11 @@ dependency of blökkli: your tools and blökkli's use your app's copy.
 import { z } from 'zod'
 import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
 
-const paramsSchema = z.object({
+export const paramsSchema = z.object({
   uuid: z.string().describe('The block UUID'),
 })
 
-const resultSchema = z.object({
+export const resultSchema = z.object({
   found: z.boolean(),
 })
 
@@ -79,7 +79,24 @@ export default defineBlokkliAgentTool({
 | `lazy`                   | `boolean`          | If `true`, the LLM loads the tool with `load_tools` before it uses it. Listed by name in the system prompt. |
 | `requiresApproval`       | `boolean`          | If `true`, mutation tools require explicit user approval before applying.                                   |
 | `requiredAdapterMethods` | `AdapterMethods[]` | Adapter methods that must exist for this tool to be available.                                              |
+| `isAvailable`            | `(app) => boolean` | Called once when the agent connects; the tool is left out when it returns `false` (may be async).           |
 | `component`              | `Component`        | Vue component for interactive tools (see below).                                                            |
+| `buildDetails`           | `(result) => any`  | What the tool's line in the conversation shows when expanded, from the result. Kept in memory only.         |
+| `detailsComponent`       | `Component`        | Renders the value of `buildDetails` (its `details` prop).                                                   |
+
+### Two Builds of a Tool
+
+A tool file is built twice: for the browser, where the tool runs, and for the
+server, reduced to `name`, `description`, `category`, `paramsSchema`, `modes`,
+`lazy` and `requiredAdapterMethods`. The server declares the tool to the model
+from that and checks every call's input against the schema before it reaches the
+editor. So:
+
+- **`paramsSchema` and what it imports must also run on the server** (no browser
+  globals, no Vue components).
+- **Export both schemas** (`export const paramsSchema`, `resultSchema`): the
+  generated types read them, so that a prompt can run the tool typed.
+- **`name` is a string literal:** it's read at build time for those types.
 
 ## Query Tools
 
@@ -102,11 +119,11 @@ type QueryResult<T> = {
 import { z } from 'zod'
 import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
 
-const paramsSchema = z.object({
+export const paramsSchema = z.object({
   message: z.string().optional().describe('Optional message to echo back'),
 })
 
-const resultSchema = z.object({
+export const resultSchema = z.object({
   success: z.boolean().describe('Whether the ping was successful'),
   message: z.string().describe('Response message'),
   timestamp: z.number().describe('Unix timestamp of the response'),
@@ -137,7 +154,12 @@ export default defineBlokkliAgentTool({
 ## Mutation Tools
 
 Mutation tools modify state. They return a `MutationAction` that the framework
-applies (optionally after user approval).
+applies: at once, or after the user's approval when the tool has
+`requiresApproval: true` (and the user hasn't turned approvals off).
+
+The model gets `{ success: true, historyIndex, …result }` (with the new
+paragraphs for an action of the type `add`), or
+`{ success: false, rejected: true }` when the user rejected the change.
 
 ```ts
 type MutationAction = {
@@ -156,11 +178,11 @@ type MutationAction = {
 import { z } from 'zod'
 import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
 
-const paramsSchema = z.object({
+export const paramsSchema = z.object({
   uuid: z.string().describe('UUID of the block to archive'),
 })
 
-const resultSchema = z.object({
+export const resultSchema = z.object({
   success: z.boolean(),
 })
 
@@ -170,6 +192,7 @@ export default defineBlokkliAgentTool({
   category: 'mutation',
   modes: ['editing'],
   label: () => 'Archiving block...',
+  requiredAdapterMethods: ['updateOptions'],
   paramsSchema,
   resultSchema,
 
@@ -211,10 +234,12 @@ export default defineBlokkliAgentTool({
   name: 'my_tool',
   requiredAdapterMethods: ['swapBlocks'] as const,
   // ...
-  execute: (ctx, params) => {
-    // ctx.adapter.swapBlocks is guaranteed to exist and typed as non-optional
-    return ctx.adapter.swapBlocks(params.first, params.second)
-  },
+  execute: (ctx, params) => ({
+    type: 'move',
+    label: 'Swap blocks',
+    // swapBlocks is guaranteed to exist and typed as non-optional
+    apply: (adapter) => adapter.swapBlocks(params.first, params.second),
+  }),
 })
 ```
 
@@ -235,9 +260,10 @@ export default defineBlokkliAgentTool({
 })
 ```
 
-The component receives `{ context, params }` props and must emit a `'done'`
-event with the final result matching `resultSchema`. The component is
-responsible for rendering the UI, applying changes, and emitting the result.
+The component receives `{ context, params }` props, where `params` is what
+`execute` returned (not the model's input), and must emit a `'done'` event with
+the final result matching `resultSchema`. The component is responsible for
+rendering the UI, applying changes, and emitting the result.
 
 A component that calls a model itself counts the tokens in the conversation's
 usage with `context.reportUsage(usage)`, as soon as the call reports them: the
@@ -300,33 +326,3 @@ write it again: the error then names a handle, and the built-in
 whole changed input, as with any call. So name the property that is wrong, and
 for a long text the part of it: the model fixes what the error names. See
 [A Refused Call](./architecture#a-refused-call).
-
-## Tool Factories
-
-Use a factory to create tools dynamically based on runtime state:
-
-```ts
-import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
-
-export default defineBlokkliAgentTool({
-  resolve: async (ctx) => {
-    // Check if the adapter supports content search
-    if (!ctx.adapter.getContentSearchTabs) return []
-
-    const tabs = await ctx.adapter.getContentSearchTabs()
-    return Object.entries(tabs).map(([id, label]) =>
-      defineBlokkliAgentTool({
-        name: `search_${id}`,
-        description: `Search ${label} content`,
-        category: 'query',
-        requiredAdapterMethods: ['getContentSearchResults'] as const,
-        modes: ['editing'],
-        // ... full tool definition for each tab
-      }),
-    )
-  },
-})
-```
-
-The `resolve` function is called once when the agent connects and returns an
-array of tool definitions.

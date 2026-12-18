@@ -3,7 +3,9 @@
 Rows 2 to 5 of `README.md` (the tracker) as one design, decided with the user on
 2026-12-18. Order of this file: why, what was decided, the design, the phases,
 the files, how it's checked, what the validation found, then the research the
-design rests on. The phases' status is in the tracker.
+design rests on. All phases are built: the tracker's rows say what each one
+built, and a section's "As built" list where the code differs from the plan or
+goes further. "Context" and "Today's code" describe the code before it.
 
 ## Context
 
@@ -572,9 +574,9 @@ tracker gets a row per phase.
 | 3   | The head              | `buildHead`; the new context types and sections, skills resolved once; every tool declared, deferral, `load_tools` and `load_skills` with references, the load exchange; plan tools always declared; capabilities and the notes' places; the editor context's full form. The guard's test now asserts: no rewrite at all. |
 | 4   | The cut               | `contextCeiling`, the summary request, `log.cut`, the mock's `summary` and `ceiling` entries.                                                                                                                                                                                                                             |
 | 5   | Restoring             | The plan and the head's hash in the state, stubs for tools that are gone.                                                                                                                                                                                                                                                 |
-| 6   | Thinking              | The blocks kept and sent back, `thinkingFrom`, the check made visible in dev.                                                                                                                                                                                                                                             |
-| 7   | The retry tool        | Check 2 passed.                                                                                                                                                                                                                                                                                                           |
-| 8   | Docs                  | `docs/modules/agent/` (`architecture.md`, `custom-tools.md`, `custom-prompts.md`, `adapter.md`), the consumer skill, the `agent` and `agent-e2e-testing` skills, what `README.md` says under "Today".                                                                                                                     |
+| 6   | Thinking              | The blocks kept and sent back, `reasoningFrom` (planned as `thinkingFrom`), the check made visible in dev.                                                                                                                                                                                                                |
+| 7   | The retry tool        | `retry_tool_call`, the handles of refused calls, the shared text edits. Check 2 passed.                                                                                                                                                                                                                                   |
+| 8   | Docs                  | `docs/modules/agent/` (`architecture.md`, `custom-tools.md`, `custom-prompts.md`, `adapter.md`), the consumer skill, the `agent` and `agent-e2e-testing` skills, what `README.md` said under "Today" (now "Before").                                                                                                      |
 
 Between 2a and 4 a conversation only ends at the model's context window. That is
 fine on this branch and not for a release.

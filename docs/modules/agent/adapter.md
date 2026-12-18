@@ -1,8 +1,9 @@
 # Adapter Methods
 
-The agent module extends the blökkli adapter with several optional methods. Only
-`getAuthToken()`, a method of blökkli's own adapter, is required for basic
-functionality — the others unlock additional tools and features.
+The agent needs five methods of blökkli's own adapter: `getAuthToken()` for its
+connection, and `updateFieldValue()`, `addNewBlock()`, `deleteBlocks()` and
+`moveMultipleBlocks()`, without which the editor doesn't offer it. The methods
+on this page are optional and unlock additional tools and features.
 
 ## Drupal Adapter
 
@@ -114,7 +115,8 @@ export default defineEventHandler((event) => {
 
 ## `swapBlocks()`
 
-**Optional.** Enables the `swap_blocks` tool.
+**Optional.** A method of blökkli's own adapter (the editor's swap feature).
+Enables the `swap_paragraphs` tool.
 
 ```ts
 swapBlocks?: (first: string, second: string) => Promise<MutationResponseLike<T>>
@@ -124,7 +126,7 @@ Swaps the positions of two blocks identified by their UUIDs.
 
 ## `rearrangeBlocks()`
 
-**Optional.** Enables the `rearrange_blocks` tool.
+**Optional.** Enables the `rearrange_paragraphs` tool.
 
 ```ts
 rearrangeBlocks?: (e: {
@@ -143,18 +145,27 @@ conversations.
 
 ```ts
 agentConversations?: {
-  upsert: (data: AgentConversationData) => Promise<boolean>
+  upsert: (data: AgentConversationUpsert) => Promise<boolean>
   load: (uuid: string) => Promise<AgentConversationData | null>
   loadLatest: () => Promise<AgentConversationData | null>
-  list: () => Promise<AgentConversationSummary[]>
+  list: () => Promise<AgentConversationItemSummary[]>
   delete: (uuid: string) => Promise<boolean>
+  // Optional: feedback, and the conversations admin
+  submitFeedback?: (feedback: AgentConversationFeedback) => Promise<boolean>
+  queryConversations?: (
+    e: AdapterSearchArguments,
+  ) => Promise<AgentConversationQueryResult>
+  queryFeedback?: (
+    e: AdapterSearchArguments,
+  ) => Promise<AgentConversationFeedbackQueryResult>
 }
 ```
 
 ### Types
 
 ```ts
-type AgentConversationData = {
+// What the editor saves.
+type AgentConversationUpsert = {
   uuid: string
   title: string
   clientState: string // JSON-encoded client state: what the panel shows
@@ -162,13 +173,25 @@ type AgentConversationData = {
   hash: string // The agent server's HMAC of the server state
 }
 
-type AgentConversationSummary = {
+// What `list` returns.
+type AgentConversationItemSummary = {
   uuid: string
   title: string
   createdAt: string // ISO timestamp, managed by backend
   updatedAt: string // ISO timestamp, managed by backend
 }
+
+// What `load` and `loadLatest` return: all of the above, and
+type AgentConversationData = AgentConversationUpsert &
+  AgentConversationItemSummary & {
+    host: AgentConversationHostInfo | null // the entity it belongs to
+    author: BlokkliUser | null // null when the account was deleted
+    feedbackItemIds?: string[]
+    feedback?: AgentConversationFeedbackItem[]
+  }
 ```
+
+The types are exported from `#blokkli/agent/app/features/agent/types`.
 
 ### Methods
 
@@ -179,6 +202,21 @@ type AgentConversationSummary = {
 | `loadLatest()` | Load the most recently updated conversation.                |
 | `list()`       | List all conversations for the current entity.              |
 | `delete(uuid)` | Delete a conversation. Returns `true` on success.           |
+
+Optional:
+
+| Method                  | Description                                                                  |
+| ----------------------- | ---------------------------------------------------------------------------- |
+| `submitFeedback(data)`  | Store a user's rating of a conversation. It should outlive the conversation. |
+| `queryConversations(e)` | Conversations of all entities and users, paginated, newest first.            |
+| `queryFeedback(e)`      | Ratings of all conversations and users, paginated, newest first.             |
+
+The two queries are for the conversations admin, which the editor shows to users
+with the permission `manage_agent_conversations`. The backend must check that
+permission itself.
+
+The editor deletes a stored conversation that the server refuses to restore (its
+state doesn't verify, or an earlier version of the module stored it).
 
 A conversation is saved whole: every message as it was sent to the model, with
 its tool results (compressed, in `serverState`), and what the panel shows

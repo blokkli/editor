@@ -61,13 +61,13 @@ models: [
 
 Each model has:
 
-| Property    | Type       | Description                                                               |
-| ----------- | ---------- | ------------------------------------------------------------------------- |
-| `name`      | `string`   | Model identifier passed to the provider API (e.g. `'claude-haiku-5-5'`)   |
-| `label`     | `string`   | Human-readable name shown in the UI                                       |
-| `isDefault` | `boolean?` | Whether this is the default model. First model is used if none is marked. |
-| `routing`   | `boolean?` | The model for routing (see below). Defaults to the default model.         |
-| `pricing`   | `object?`  | Per-million-token costs. When set, the UI shows estimated costs per turn. |
+| Property    | Type       | Description                                                                      |
+| ----------- | ---------- | -------------------------------------------------------------------------------- |
+| `name`      | `string`   | Model identifier passed to the provider API (e.g. `'claude-haiku-5-5'`)          |
+| `label`     | `string`   | Human-readable name shown in the UI                                              |
+| `isDefault` | `boolean?` | Whether this is the default model. First model is used if none is marked.        |
+| `routing`   | `boolean?` | The model for routing (see below). Defaults to the default model.                |
+| `pricing`   | `object?`  | Per-million-token costs. When set, the UI shows a conversation's estimated cost. |
 
 **Routing:** before the first message of a conversation, the routing model reads
 the prompt and picks the skills and lazy tools to load, so the main model starts

@@ -102,7 +102,9 @@ newer), the tools' schemas. Without one, Nuxt stops at start and names it.
 ## Step 4: Set Up the Adapter
 
 The agent requires the adapter to provide an authentication token and the
-`use_agent` permission. The setup depends on which adapter you use.
+`use_agent` permission, and the adapter's methods for editing text and for
+adding, deleting and moving blocks (see [Adapter Methods](./adapter)). The setup
+depends on which adapter you use.
 
 ### Drupal Adapter
 
@@ -160,8 +162,8 @@ site must let these paths through.
 
 ## Step 6: Start Chatting
 
-Start your dev server and open the editor. You'll see a new chat icon in the
-toolbar. Click it to open the agent sidebar and start chatting.
+Start your dev server and open the editor. You'll see a new button at the bottom
+of the sidebar on the right. Click it to open the agent and start chatting.
 
 ## Next Steps
 

@@ -2,8 +2,10 @@
 
 What the model sees of a conversation, and what it costs. Written on 2026-11-27,
 after phase 4 of compositions, from what a session with the composition tools
-showed. The order was decided on 2026-12-18 (below); each idea is still planned
-when its phase comes.
+showed. The order was decided on 2026-12-18 (below), and every row is built or
+dropped since. How the agent handles a conversation now is in
+`docs/modules/agent/architecture.md`; why, and what the checks with the model
+showed, in `unchanged-history.md`.
 
 The pruning dates from when the models had a context of 200K tokens. The current
 ones have 1M (Haiku 5.5, Sonnet 5.5, Opus 5.5), and a cached prefix costs a
@@ -42,13 +44,16 @@ Status: `open` · `proposed` (waiting) · `decided` (with the decision) ·
 | P5  | Restoring: the plan and the head's hash in the state, stubs for tools that are gone.                                                                                                                                                                                                  | Built 2026-12-18. The stored state gains `headHash`, the hash of the system prompt and the tools that the conversation's last request went out with; the head is built anew with a restored conversation's next message (`Session.conversationHead`), and another hash makes the guard's baseline `rebuilt` instead of `restored` (what phase 6 moves `thinkingFrom` by). The plan isn't a field beside the log but recorded in it: `LogEntry.plan` on the results of each response that changed it and on a summary's entry, `log.plan` reads the last one. So a restore has the plan (it was lost), a retry or an edit of a message gives it back as it was before that message (it stayed what the removed messages had made it: a model that began a plan again was refused), and the cut carries it. The client gets a `plan_update` after a restore and when a message is replaced. `stepHasWork` is part of the plan (`server/helpers/plan.ts`). A tool that the log names (a call or a reference, `log.namedTools`) and that the page no longer has is declared as a stub (`RequestHead.gone`: deferred, "no longer available"), only where the provider defers tools; it's in no list, `load_tools` doesn't know it, a call to it is refused. The stubs are part of the hash, so a conversation restored twice on the same page is `restored` the second time. Left alone: a restore that fails leaves the server's earlier conversation in the session while the client clears its own.                                                          |
 | P6  | Thinking blocks kept and sent back.                                                                                                                                                                                                                                                   | Built 2026-12-18. A response's reasoning is a block of its own, `{ type: 'reasoning', provider, block }`: the provider's block as received (Anthropic's `thinking` and `redacted_thinking`, OpenAI's reasoning item), sent back in place, and only to the provider it came from. The Anthropic provider reads the complete blocks from the SDK's stream (`streamEvents`) and builds its request in `buildRequest`. The capability `thinking` (Opus, Sonnet, Haiku from 5.5; Fable, Mythos from 5.1) makes the loop and the request for a summary ask for adaptive thinking; with `enableMock` they also ask for an error on a block that fails its check (`prefix_mismatch_behavior: "error"`, a beta sent as a header). `log.forgetReasoning()` leaves the reasoning so far out of what is sent (`reasoningFrom`, stored; the plan's `thinkingFrom`): after a restore with another head, and when the provider refuses the reasoning (`RefusedReasoningError`: the guard's baseline `stripped`, one more request where the mock is off, the error shown where it is on). `Round` doesn't record reasoning that nothing follows. The transcript shows the blocks that are sent. Unit: 32 more tests, 418 in all, each seen red first. Checked with the model (check 7, 16 requests, 10 cents): thinking sent back in the middle of a turn and after it is accepted and the cache read; a changed first message is refused, and accepted again without the reasoning. Not checked: OpenAI's path (no key), a response with an empty text block (none came). |
 | P7  | `retry_tool_call`.                                                                                                                                                                                                                                                                    | Built 2026-12-18. A refused call of one of the page's tools with an input over 2,000 characters (refused for its shape, or by the tool's `{ error }`) gets a handle in its error (`r1`, `r2`, …) and `refused: { handle }` on its result's block, never sent. `retry_tool_call` (a server tool, always declared, in the words of check 2) takes the handle, `set` (properties by path) and `edits` (text inside a string property), and answers with the changed call: a server tool may return `{ call }` instead of `{ result }`, and the loop makes that call with every check the model's own get (mode, shape, approval), so the editor shows the tool itself. A retry that is refused too gets a handle of its own, with the input it made kept beside its result. Handles are counted from the log (`refusedCount`, `refusedBefore` across a summary): none after a cut, none for a stopped call. `applyEdits` and `describeFailures` moved to the agent's `shared/textEdits.ts`, the hints a parameter; `edit_composition` imports them. Unit: 50 more tests and the 17 moved ones, 485 in all, each seen red first. E2E: `retry-tool-call.test.ts` (a refused `add_paragraphs`, retried with `set`). Not checked with the model again (check 2 had the same words).                                                                                                                                                                                                                                                                               |
-| P8  | Docs and skills.                                                                                                                                                                                                                                                                      | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| P8  | Docs and skills.                                                                                                                                                                                                                                                                      | Done 2026-12-18. Each phase wrote its own docs; this one brought this file up to date (the ideas say what was built, "Today" is "Before") and had the agent's docs and skills read against the code by a second reader: 24 statements that the code doesn't back, each checked and corrected. Most were older than this plan: tool factories that don't exist, mutations that "need approval" (only with `requiresApproval`), `init` sending tool definitions (it sends names; the server builds the schemas), a `text` message, the order of the system prompt's sections (by cache group first), the adapter's conversation types, the methods the feature requires. Added: the limits of a turn, the two builds of a tool file, what a mutation returns to the model, a prompt's `tools`, `skills` and `preExecute`, the charts module's tools. `bun run docs:build` passes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 In the text below, "phase 1" is the rows 1a to 1d and "phase 2" the unchanged
 history (row 2, now P1 to P3). Phase 1 doesn't fix F36: the blocks were deleted
 after stale reads of ordinary content, which only phase 2 ends.
 
-## Today
+## Before
+
+The state on 2026-11-27, which the rows above replaced: kept as the record of
+why. None of it is in the code any more.
 
 **Done since, on 2026-11-27,** after the agent looped on the icons test (the
 guide and four compositions, about 9,700 tokens, pushed each other out of the
@@ -176,35 +181,23 @@ it. The third stands alone and can come first.
 
 ### 1. An unchanged history, cached
 
-- **The model sees the history as it happened:** no stale markers, no `_pruned`
-  inputs, no age or budget limits. `projectForLlm` becomes the canonical history
-  (with the ceiling of idea 4).
-- **A cache marker on the last message,** moving with each request (Anthropic:
-  `cache_control` on the last block, or the request's top-level
-  `cache_control`). Each request reads everything before it from the cache.
-- **What changes between requests goes to the end:**
-  - the plan's progress and the list of unloaded tools become text appended to
-    the messages (or a mid-conversation `role: "system"` message, on the models
-    that take one);
-  - `load_tools` gets a fixed description;
-  - the system prompt stays the same for the whole conversation.
-- **The tools stay the same for the whole conversation:**
-  - On the 5.5 models (and Opus 5, Fable): every tool is declared from the
-    start, the lazy ones with `defer_loading: true`, and `load_tools` makes them
-    visible with a `tool_addition` in a `role: "system"` message (beta
-    `inline-tools-2026-09-15`, or `mid-conversation-tool-changes-2026-07-01` on
-    Bedrock and Vertex). The cache survives, and so do the thinking blocks.
-  - Elsewhere, each load costs one cache reset.
-- **The OpenAI provider gains too:** its automatic prefix caching also needs an
-  unchanged beginning. Only the cache markers are Anthropic's.
-- **The 5-minute cache** covers a turn's tool loop. Between two user messages
-  more than five minutes apart it's gone; the one-hour cache costs twice as much
-  to write. To be measured, not decided up front.
+Built (rows P1 to P3). The design is `unchanged-history.md`; in short:
 
-**Decided 2026-12-18:** the design is `unchanged-history.md`. Where the points
-above differ from it, that file counts: a load's result refers to the tool
-(`tool_reference`, no beta) instead of a `tool_addition`, and what changes
-leaves the system prompt for tool results and notes.
+- **A conversation has a head and a log.** The head is the system prompt and the
+  tools, built once. The log is the messages, and only grows. A request sends
+  both as they are.
+- **What changed between two requests has a place at the end:** a load's result
+  refers to its tools, the results of the plan's tools say what is next, and the
+  page's state and the user's changes are notes of the user's message.
+- **Every tool is declared from the first request,** the lazy ones deferred
+  where the provider can (the 5.5 models). Elsewhere all are declared in full.
+- **The last message carries a cache marker.** A guard compares every request
+  with the one before it, and the request log shows what the cache read.
+
+Proposed here and not built: a `tool_addition` in a system message (a beta; a
+`tool_reference` in the load's result needs none), and the plan's progress and
+the unloaded tools as text appended to the messages (the results say it). The
+one-hour cache is still to be decided, from the request log.
 
 ### 2. Tell the agent what changed, instead of hiding old reads
 
@@ -227,6 +220,9 @@ changed, and a change by someone else comes with a note.
 - **Volatile goes:** the flag, `computeStaleToolUseIds` and the `stale` form.
   What it protected against (trusting an old read) is covered by the notes and
   the checks above.
+
+All four are built: the edits' results (row 1a), the notes about the user's
+changes (P2d), the version check (1c), and `volatile` is gone (P2a).
 
 #### 1a: the design (decided 2026-12-18)
 
@@ -487,36 +483,21 @@ the first; all or nothing.
 
 ### 4. A ceiling, in rare big steps
 
-A conversation can still outgrow a model, and a project may configure one with a
-smaller context. So a ceiling stays, but it compresses rarely and in one go:
-
-- when the conversation passes a threshold (say 150K tokens), everything older
-  than the last few turns is compressed at once: one cache reset, then the
-  history stays unchanged again;
-- on Anthropic, the server's compaction (beta `compact-2026-01-12`) or context
-  editing (`clear_tool_uses_20250919`, beta `context-management-2025-06-27`) can
-  do it instead. Neither counts as an edit for the thinking blocks.
-
-The persistence limit of 7 turns (`PERSISTENCE_KEEP_TURNS`) is a separate
-question (storage, not the model's view).
-
-**Decided 2026-12-18** (`unchanged-history.md`, "The ceiling"): our own cut, one
-summary request and a log that starts again from it; the API's compaction isn't
-used. The whole conversation is stored.
+Built (row P4): `contextCeiling`, 150,000 tokens by default, compared with what
+the last request took. Over it, and over twice the conversation's first request,
+one request asks the model for a summary, and the log starts again from it: with
+the plan, the editor's state and what was loaded. The API's compaction and
+context editing aren't used. The whole conversation is stored (the limit of 7
+turns went with P2a).
 
 ### 5. Thinking blocks sent back
 
-With idea 1 in place, the provider keeps the thinking blocks (with their
-signatures) in the assistant's content and sends them back unchanged. The model
-keeps its reasoning across the tool calls of a multi-step task. With
-`display: "summarized"` the UI could show it; the default is empty text.
-
-To test against the check from an older account: the beta
-`thinking-binding-controls-2026-08-01` and
-`thinking.block_binding.prefix_mismatch_behavior: "error"`.
-
-**Decided 2026-12-18** (`unchanged-history.md`, "Thinking"): as above, with that
-beta on the dev server and in the paid check only.
+Built (row P6): a response's reasoning is kept as the provider sent it, and sent
+back in its place. With another head after a restore, or when the API refuses a
+block, the reasoning so far is left out from then on.
+`prefix_mismatch_behavior: "error"` (the beta
+`thinking-binding-controls-2026-08-01`) is sent where the mock is enabled: the
+dev server and the E2E build. Showing the thinking to the user isn't built.
 
 ### 6. No invalid inputs: strict tool use
 
@@ -582,43 +563,21 @@ compositions are where it hurts, and a large `new_string` of `edit_composition`
 has it too. Several edits in one call (idea 3) don't help: there is nothing to
 edit yet.
 
-What file tools do: the artifact is written first and checked after, so a failed
-check never throws it away. Here:
+Built (row P7), not as first proposed here (a store of drafts, an option of each
+tool): with an unchanged history the refused call stays in the conversation in
+full. So `retry_tool_call` names it by a handle from its error and sends only
+what changes, for every tool. Checked with the model first: 5 of 5 used it, with
+changes of 41 to 174 characters instead of 3,500 to 4,100.
 
-- **A tool can keep its refused input as a draft** (an option of
-  `defineBlokkliAgentTool`, with one store for all tools). The error says so,
-  and a small call fixes the draft and writes it. For compositions that call is
-  `edit_composition`. Nothing invalid reaches the backend.
-- **Not chosen for now:** a generic tool that patches the last refused call's
-  input, for every tool. No code per tool, but no known pattern either, and the
-  other tools' calls are small. Again when a second tool needs it.
-- **Not chosen:** saving the valid part. A source that doesn't compile can't be
-  signed, and the one mutation is all or nothing on purpose.
-
-To decide:
-
-- **How long a draft lives:** until its write succeeds, the conversation ends,
-  or the user changes that composition.
-- **How the model reads it:** `get_composition` returns the draft, marked, so an
-  `old_string` can be copied exactly. The errors already name the lines.
-- **A new composition has no uuid:** `create_composition` returns a draft id
-  that `edit_composition` takes in its place.
-- **A call refused for its shape is kept too** (decided 2026-12-18, with idea
-  6). How the next call replaces any one property of the draft, not only edits
-  its source.
-
-**Decided 2026-12-18** (`unchanged-history.md`, "A refused write"): the general
-tool after all, `retry_tool_call`. With an unchanged history the refused call
-stays in the conversation in full, so no draft store is needed: the retry names
-the call and sends only what changes. Checked with the model first: 5 of 5 used
-it, with changes of 41 to 174 characters instead of 3,500 to 4,100.
+Not chosen: saving the valid part. A source that doesn't compile can't be
+signed, and the one mutation is all or nothing on purpose.
 
 ## How we check
 
 Decided on 2026-12-18: no scripted conversations against the model as a
 baseline. They cost real requests, the model's answers differ from run to run,
 and the script itself takes trial and error. That the problem exists is known
-("Today", and the compositions trial); what needs checking is that a fix works.
+("Before", and the compositions trial); what needs checking is that a fix works.
 From the cheapest:
 
 1. **Counted from the code:** unit tests and the E2E tests with the mock

@@ -17,7 +17,7 @@ Client                          Server
   │──── authenticate ────────────►│  Send HMAC token
   │◄─── authenticated ───────────│  Token validated
   │                               │
-  │──── init ────────────────────►│  Send tools + page context
+  │──── init ────────────────────►│  Send tool names + page context
   │                               │
   │──── start ───────────────────►│  Send user message
   │◄─── text_delta ──────────────│  Streaming LLM response
@@ -26,26 +26,26 @@ Client                          Server
   │                               │
   │──── tool_result ─────────────►│  Client sends tool result
   │◄─── text_delta ──────────────│  LLM continues
+  │◄─── usage ───────────────────│  Token usage of each request
   │◄─── done ────────────────────│  Turn complete
-  │◄─── usage ───────────────────│  Token usage for this turn
   │◄─── conversation_state ──────│  State snapshot for persistence
 ```
 
 ### Client Messages
 
-| Type                           | Description                                |
-| ------------------------------ | ------------------------------------------ |
-| `authenticate`                 | Send auth token to validate the connection |
-| `init`                         | Send tool definitions and page context     |
-| `start`                        | Send a user message to start a turn        |
-| `tool_result`                  | Return the result of a tool call           |
-| `cancel`                       | Stop the current turn                      |
-| `accept` / `reject`            | Approve or reject a pending mutation       |
-| `plan_approve` / `plan_reject` | Approve or reject a proposed plan          |
-| `new_conversation`             | Reset the conversation                     |
-| `restore_conversation`         | Restore a persisted conversation           |
-| `get_transcript`               | Request the raw conversation transcript    |
-| `ping`                         | Keep-alive ping                            |
+| Type                           | Description                                                                |
+| ------------------------------ | -------------------------------------------------------------------------- |
+| `authenticate`                 | Send auth token to validate the connection                                 |
+| `init`                         | Send the names of the editor's tools and the page context                  |
+| `start`                        | Send a user message to start a turn                                        |
+| `tool_result`                  | Return the result of a tool call                                           |
+| `cancel`                       | Stop the current turn                                                      |
+| `accept` / `reject`            | Not sent by the editor: a mutation's approval is part of its `tool_result` |
+| `plan_approve` / `plan_reject` | Approve or reject a proposed plan                                          |
+| `new_conversation`             | Reset the conversation                                                     |
+| `restore_conversation`         | Restore a persisted conversation                                           |
+| `get_transcript`               | Request the raw conversation transcript                                    |
+| `ping`                         | Keep-alive ping                                                            |
 
 `start` and `tool_result` carry `pageChanges` when the page changed without the
 agent (see "Changes of the Page").
@@ -55,7 +55,7 @@ agent (see "Changes of the Page").
 | Type                          | Description                                  |
 | ----------------------------- | -------------------------------------------- |
 | `authenticated`               | Auth token accepted                          |
-| `text`                        | Complete text block                          |
+| `thinking`                    | A request to the model begins                |
 | `text_delta`                  | Streaming text chunk                         |
 | `tool_start`                  | The LLM started a tool call (input streams)  |
 | `tool_call`                   | Request tool execution from the client       |
@@ -66,7 +66,7 @@ agent (see "Changes of the Page").
 | `done`                        | Turn complete                                |
 | `error`                       | Error with classified type                   |
 | `plan_update`                 | The plan that runs, or `null` for none       |
-| `usage`                       | Token usage for the completed turn           |
+| `usage`                       | Token usage of one request to the model      |
 | `conversation_state`          | State snapshot for persistence               |
 | `conversation_restored`       | Conversation successfully restored           |
 | `conversation_restore_failed` | Restore failed (hash mismatch, etc.)         |
@@ -76,9 +76,11 @@ agent (see "Changes of the Page").
 
 1. **Connect** — client opens WebSocket to `/api/blokkli/agent`
 2. **Authenticate** — client sends HMAC token, server validates it
-3. **Initialize** — client sends tool definitions and page context. The tool
-   list covers everything the client can structurally run (adapter methods
-   present, availability checks pass) — it is not filtered by edit mode.
+3. **Initialize** — client sends the names of its tools and the page context.
+   The list covers everything the client can structurally run (adapter methods
+   present, availability checks pass) — it is not filtered by edit mode. The
+   server has the definitions itself: every tool file is also built for it,
+   reduced to what the model is told (name, description, parameters, modes).
 4. **Converse** — client sends messages, server streams responses. Each user
    message carries the live page state (edit mode, content language, published
    state, title). The server tells the model with a note: all of it with the
@@ -180,12 +182,13 @@ conversation, recorded once, worded as a fact and not as a command.
 - **The user's changes of the page** (below), and that a response was stopped,
   cut off or failed.
 
-On a model that takes system messages among the messages (the Claude 5.5 models
-and later), the notes of a user message are sent as one message of the system
-right after it. Elsewhere, and for a message that has nothing but notes, a note
-is text of the user message, in square brackets. A note that holds text from the
-page (the title) is always sent as text of the user message: text from outside
-the conversation doesn't get a system message's authority.
+On a model that takes system messages among the messages (Claude Opus from 4.8,
+Sonnet and Haiku from 5.5, every Fable and Mythos), the notes of a user message
+are sent as one message of the system right after it. Elsewhere, and for a
+message that has nothing but notes, a note is text of the user message, in
+square brackets. A note that holds text from the page (the title) is always sent
+as text of the user message: text from outside the conversation doesn't get a
+system message's authority.
 
 ### A Response That Ends Early
 
@@ -203,6 +206,17 @@ for the model where it ended:
   that the model writes a shorter one.
 - **The request fails.** A failure in transit is sent once more, unless a tool
   has run. If it fails for good, the user's message stays in the conversation.
+
+### Limits of a Turn
+
+- A response is at most 16,384 output tokens long.
+- A third call in a row of the same tool with the same input isn't made: its
+  result tells the model to stop repeating it.
+- A call refused for the shape of its input isn't shown in the panel. After two
+  in a row, the next one goes to the editor as it is, so that the failure shows.
+- When the model answers with text while a plan's step is open, the server sends
+  it back to the step, twice at most.
+- After a stop, the server waits up to 30 seconds for the editor's results.
 
 ### A Refused Call
 
@@ -227,9 +241,10 @@ To fix this without sending the whole call again: retry_tool_call with call "r1"
 
 The server takes the refused call's input from the conversation, applies the
 changes, and makes the call as if the model had made it: the edit mode's check,
-the check of its shape, the approval and the tool itself. The editor gets a
-`tool_call` of the tool, so the panel shows the tool, and the call's result is
-the retry's result. The conversation keeps the retry as the model wrote it.
+the check of its shape, the approval if the tool asks for one, and the tool
+itself. The editor gets a `tool_call` of the tool, so the panel shows the tool,
+and the call's result is the retry's result. The conversation keeps the retry as
+the model wrote it.
 
 - Changes that don't apply run nothing: the error names each of them, and the
   handle stays good.
@@ -403,7 +418,8 @@ restored:
   system prompt doesn't list it, `load_tools` doesn't know it, and a call to it
   is refused
 - A state that an earlier version of the module stored isn't read: the restore
-  fails, and the client starts a new conversation
+  fails, and the client starts a new conversation. It also deletes the stored
+  one (`agentConversations.delete`), which nothing could restore
 
 ## Built-in Tools
 
@@ -475,6 +491,11 @@ These tools are handled entirely on the server:
 | `complete_plan_step` | Mark the current plan step as done, get the next one |
 | `retry_tool_call`    | Make a refused call again with changes               |
 
+A conversation has each of them from its first request or not at all:
+`load_skills` only on a page that has skills, `load_tools` only when a tool is
+deferred. `create_plan` takes at least two steps, and `complete_plan_step`
+refuses a step that no tool has worked on.
+
 ## Built-in Skills
 
 | Skill                              | Description                                                    |
@@ -499,6 +520,24 @@ for users who may write compositions (the adapter's `write_compositions`):
 | `create_composition`    | Add a composition (editing mode only)                                                                                      |
 | `edit_composition`      | Replace parts of a composition's source, in one call (editing mode only)                                                   |
 | `update_composition`    | Replace a composition's whole source, from its current version (editing mode only)                                         |
+
+## The Charts Module's Tools
+
+With the [charts module](/modules/charts/agent), the agent has the skill
+`charts` and seven more tools:
+
+| Tool                        | Description                                                        |
+| --------------------------- | ------------------------------------------------------------------ |
+| `get_chart_data`            | A chart's type, categories, series, colours, footnotes and options |
+| `get_chart_type_options`    | The options a chart type takes                                     |
+| `create_chart`              | Add a chart (editing mode only)                                    |
+| `update_chart`              | Change properties of a chart (editing mode only)                   |
+| `get_advanced_chart_config` | The ECharts option object of an advanced chart                     |
+| `create_advanced_chart`     | Add a chart from an ECharts option object (editing mode only)      |
+| `update_advanced_chart`     | Replace an advanced chart's option object (editing mode only)      |
+
+A module adds its tools, skills, prompts and system prompt sections from a
+`blokkli/` folder of its own, which it registers with blökkli (`blokkliDirs`).
 
 ## Error Types
 

@@ -15,24 +15,32 @@ and mutate page content through a tool system.
 ```
 src/modules/agent/
 ├── index.ts                    # Module entry: registers feature, aliases, server handlers
-├── build/                      # AgentCollector + code generation templates
+├── build/                      # AgentCollector, the tool strip plugin, code generation templates
 ├── runtime/
 │   ├── app/                    # Client-side code
-│   │   ├── composables/        # agentProvider, defineBlokkliAgentTool/Prompt
-│   │   ├── features/agent/     # Main feature UI (sidebar panel)
-│   │   ├── helpers/            # Tool resolution, execution, schema generation
+│   │   ├── composables/        # defineBlokkliAgentTool/Prompt, useAgent
+│   │   ├── providers/          # agentProvider (the orchestrator), tools, socket, conversation, plan
+│   │   ├── features/agent/     # Main feature UI (sidebar panel), the adapter's types
+│   │   ├── components/         # Conversation items, markdown, attachments
+│   │   ├── helpers/            # Prompts, page context and state, page changes, mock script
 │   │   ├── tools/              # Built-in MCP tools
+│   │   ├── prompts/            # Built-in prompts
 │   │   └── types/              # Tool, conversation, prompt types
 │   ├── server/                 # Server-side code
 │   │   ├── agent.ts            # WebSocket handler entry point
-│   │   ├── classes/Session/    # Conversation state, agent loop, tool orchestration
-│   │   ├── classes/SessionManager/ # Per-peer session management, auth
-│   │   ├── providers/          # LLM providers (anthropic, openai)
-│   │   ├── default-system-prompts/  # Modular system prompt sections
-│   │   ├── default-skills/     # Built-in skills (loaded on demand)
-│   │   ├── server-tools/       # In-process tools (load_tools, create_plan, …)
-│   │   └── helpers/            # The request's head, notes, the prefix guard, stored state
-│   └── shared/                 # WebSocket protocol types, page context, plan state
+│   │   ├── route.ts, stream.ts, fetch.ts  # Routing, field edit streams, web_fetch
+│   │   ├── classes/Session/    # The agent loop, tool dispatch, the plan's flow
+│   │   ├── classes/ConversationLog/  # The messages: append-only entries
+│   │   ├── classes/Round/      # One response with its calls and results
+│   │   ├── classes/SessionManager/   # Per-peer session management, auth
+│   │   ├── classes/FieldStreamParser/  # The format of field edit streams
+│   │   ├── providers/          # LLM providers (anthropic, openai, mock)
+│   │   ├── system-prompts/, default-system-prompts/  # The definition's type; the built-in sections
+│   │   ├── skills/, default-skills/  # The definition's type; the built-in skills
+│   │   ├── templates/          # Prompts of the field edit streams
+│   │   ├── server-tools/       # In-process tools (load_tools, create_plan, retry_tool_call, …)
+│   │   └── helpers/            # The request's head, notes, the prefix guard, the cut, stored state
+│   └── shared/                 # WebSocket protocol types, tool results, text edits, the result's cap
 └── css/                        # Agent UI styles (partials in css/partials/)
 ```
 
@@ -54,6 +62,7 @@ blokkli: {
       defaultPrompts?: string[],          // Welcome screen suggestions
       agentName?: string,                 // Defaults to 'Superblökkli'
       enableMock?: boolean,               // E2E: replay scripted replies
+      contextCeiling?: number,            // Tokens before a summary (150,000)
       routes?: { agent?, fetch?, stream?, routing? },
     }),
   ],
@@ -66,10 +75,14 @@ blokkli: {
 2. Client authenticates with HMAC token (from the adapter's
    `getAuthToken('agent')`, checked by `validateAuthToken` in
    `src/runtime/server/helpers/authToken.ts` for that purpose only)
-3. Client sends page context + available tools (JSON schemas). The tool list is
+3. Client sends page context + the names of its tools. The list is
    capability-filtered (adapter methods, `isAvailable`) but NOT mode filtered —
    every tool is declared whatever the mode, and the server refuses out-of-mode
-   calls at execution time
+   calls at execution time. The server has the definitions itself: each tool
+   file is also built for Nitro, stripped to `name`, `description`, `category`,
+   `paramsSchema`, `modes`, `lazy` and `requiredAdapterMethods`
+   (`build/AgentToolStripPlugin.ts`); the JSON schemas are made there
+   (`server/helpers/requestHead.ts`)
 4. User sends a message → server streams LLM response. Every user message
    carries the live page state (edit mode, language, published, title) plus the
    current selection; the server records them as notes (below)
@@ -167,12 +180,13 @@ provider's cache reads it, and the model can rely on what it saw. The design:
 Tools use an MCP-inspired pattern with Zod schemas for parameters.
 
 - **Query tools** (`category: 'query'`): Read-only, execute immediately
-- **Mutation tools** (`category: 'mutation'`): Require user approval
+- **Mutation tools** (`category: 'mutation'`): Return an action that is applied
+  at once, or after the user's approval with `requiresApproval: true` (no
+  built-in tool sets it)
 - **Lazy tools**: Loaded on demand via `load_tools` (or a skill's `tools`) to
   keep context small; declared from the first request, deferred
 - **Interactive tools**: Render Vue components for user interaction (e.g., diff
   UI for batch rewrites)
-- **Tool factories**: Generate tools dynamically from runtime context
 
 Built-in tools are in `runtime/app/tools/`. Projects can add custom tools in
 `blokkli/tools/*.ts` using `defineBlokkliAgentTool()`.
@@ -181,9 +195,10 @@ Built-in tools are in `runtime/app/tools/`. Projects can add custom tools in
 
 For complex tasks, the agent creates multi-step plans with labeled steps. The
 user approves or rejects the plan before execution. State is managed in
-`Session.ts` and shown via the Plan UI component. The plan's tools are always
-declared and refuse a call that doesn't fit (a second plan, no open step); the
-model reads the plan's progress from their results, not from the system prompt.
+`server/classes/Session/index.ts` and shown via the Plan UI component. The
+plan's tools are always declared and refuse a call that doesn't fit (a second
+plan, no open step); the model reads the plan's progress from their results, not
+from the system prompt.
 
 ## System Prompts
 
@@ -271,10 +286,15 @@ restore.
 
 ## Adapter Extensions
 
-The module extends the blökkli adapter with:
+The module extends the blökkli adapter with (`app/features/agent/types.ts`):
 
-- `swapBlocks(first, second)` — Swap two blocks
-- `agentConversations` — Conversation CRUD operations
+- `rearrangeBlocks({ host, uuids })` — Reorder the blocks of a field
+- `agentConversations` — Conversation CRUD operations, and optionally feedback
+  and the queries of the conversations admin (`manage_agent_conversations`)
+
+The feature needs `updateFieldValue`, `addNewBlock`, `deleteBlocks` and
+`moveMultipleBlocks` of blökkli's own adapter; `swap_paragraphs` uses its
+`swapBlocks`.
 
 Its token comes from blökkli's own adapter method `getAuthToken(purpose)`, with
 the purpose `agent`.

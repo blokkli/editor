@@ -88,18 +88,26 @@ in the Transcript panel. To reproduce a bug from a real conversation, copy the
 transcript and paste it verbatim — no translation needed.
 
 ```ts
-type MockScript = Array<{
-  type: 'user' | 'agent'
-  content: string | GenericContentBlock[]
-  // The tokens an agent entry's response reports.
-  usage?: {
-    inputTokens: number
-    outputTokens: number
-    cacheCreationInputTokens?: number
-    cacheReadInputTokens?: number
-  }
-}>
+type MockScript = Array<
+  | {
+      type: 'user' | 'agent'
+      content: string | GenericContentBlock[]
+      // The tokens an agent entry's response reports.
+      usage?: {
+        inputTokens: number
+        outputTokens: number
+        cacheCreationInputTokens?: number
+        cacheReadInputTokens?: number
+      }
+      // The server wrote the entry itself: the mock skips it.
+      harness?: true
+    }
+  // Optional entries, each described below:
+  | { type: 'routing' | 'stream' | 'restore' | 'summary' | 'ceiling'; … }
+>
 ```
+
+The schema is `mockScriptSchema` in `runtime/shared/types.ts`.
 
 The mock provider **ignores user entries** at replay time. They serve only as
 readable scaffolding so a pasted transcript stays self-documenting. The mock
@@ -137,14 +145,15 @@ instead of counting rows.
 
 ### How a script maps to behaviour
 
-Each `agent` entry becomes one streamed turn:
+Each `agent` entry becomes one streamed response (`server/providers/mock.ts`):
 
-- A `text` block → `text_start` → `text_delta` → `text_end`.
-- A `tool_use` block → `tool_use_start` →
-  `tool_use_delta(JSON.stringify(input))` → `tool_use_end`. The client then
-  executes the tool for real; its real result flows back to the server as a real
-  tool relay.
-- An entry with `toolUses` ends with `stop_reason: 'tool_use'`; text-only ends
+- Its `text` (and `skill`) blocks are joined into one text, which comes first: a
+  `text_delta`, then the complete `block`.
+- Each `tool_use` block → `tool_use_start`, then the complete `block`. The
+  client then executes the tool for real; its real result flows back to the
+  server as a real tool relay.
+- Blocks of other types are ignored.
+- An entry with tool calls ends with `stop_reason: 'tool_use'`; text-only ends
   with `end_turn`. Session's loop continues iff any tool was called.
 
 When the script runs out of agent entries, the mock yields a single `end_turn`
@@ -331,8 +340,9 @@ retry, the checks a retried call gets) are in the `Session` spec.
 ## How the opt-in works (architecture)
 
 - **Module config**: `enableMock?: boolean` in `AgentModuleOptions`. The sandbox
-  frontend sets it to `true` (the hosted sandbox build must turn it off);
-  production builds leave it off (default).
+  frontend turns it on for the dev server and the E2E build (`testSeams` in its
+  `nuxt.config.ts`), so the hosted build has it off; a project's production
+  build leaves it off (default).
 - **Build templates** emit `export const enableMock` for both the server
   (`agent-server`) and the client (`agent-client`). When off,
   `createMockProvider` isn't imported.
@@ -389,7 +399,7 @@ Add new ones following `data-test="agent-<thing>"`:
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
 | `[data-test="agent-input"]`                | Input wrapper (use `... textarea` to reach the textarea).                                                           |
 | `[data-test="agent-submit"]`               | The send button.                                                                                                    |
-| `[data-test="agent-new-conversation"]`     | "Start new conversation" button — only visible when `hasConversation` is true.                                      |
+| `[data-test="agent-new-conversation"]`     | "Start new conversation" button — only visible with a conversation and an empty input.                              |
 | `[data-test="agent-assistant-message"]`    | Each assistant message bubble. Use `.last()` to grab the most recent.                                               |
 | `[data-test="agent-user-message"]`         | Each user message bubble.                                                                                           |
 | `[data-test="agent-ask-question"]`         | The `ask_question` tool card wrapper. Wait for it to know the UI rendered.                                          |
