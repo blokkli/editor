@@ -1,36 +1,49 @@
-import type { PageContext, EditMode } from '../../shared/types'
+import type { EditMode, StablePageContext } from '../../shared/types'
 import type { ResolvedSkill } from '../skills/types'
 
-export type ActivePlanContext = {
-  title: string
-  totalSteps: number
-  completedSteps: number
-  currentStep: { label: string; description: string }
-  remainingSteps: string[]
+/** A tool of the conversation, as a system prompt can name it. */
+export type SystemPromptTool = {
+  name: string
+  description: string
+  /** The edit modes in which the tool can be called. */
+  modes: EditMode[]
+  /**
+   * The model loads the tool with `load_tools` before it uses it. No tool
+   * is where the provider can't defer tools: all are then declared in full.
+   */
+  deferred: boolean
 }
 
+/**
+ * What a system prompt section is written from. The system prompt is
+ * rendered once, when a conversation begins, and sent as it is from then
+ * on: a request has to begin as the one before it did. So the context holds
+ * nothing that changes while a conversation runs. What does (the page's
+ * title, status and language, the edit mode, the plan's progress, what is
+ * loaded) reaches the model with the messages.
+ */
 export type SystemPromptContext = {
-  pageContext: PageContext
+  pageContext: StablePageContext
+  /** Every skill of the page. */
   resolvedSkills: ResolvedSkill[]
-  lazyTools: { name: string; description: string }[]
+  /** Every tool of the conversation. */
+  tools: SystemPromptTool[]
   isDebugMode: boolean
-  activePlan?: ActivePlanContext
-  loadedSkills: ReadonlySet<string>
 }
 
 export type SystemPromptDefinition = {
   id: string
   title: string
   weight: number
-  modes?: EditMode[]
   /**
    * Cache group for prompt caching optimization.
-   * - 'static': Content never changes (cached indefinitely within TTL).
-   * - 'per-page': Content is stable across turns within a conversation (cached per page context).
-   * - Omit for per-turn content that changes every turn (e.g. plan progress).
+   * - 'static': the same for every page and user.
+   * - 'per-page' (the default): written from the page's context.
    *
-   * Prompts are sorted by cache group (static → per-page → per-turn), then by weight.
-   * This ensures stable prefixes for both Anthropic (explicit breakpoints) and OpenAI (automatic prefix caching).
+   * Prompts are sorted by cache group (static → per-page), then by weight.
+   * So the static sections are a beginning that every conversation shares,
+   * for both Anthropic (explicit breakpoints) and OpenAI (automatic prefix
+   * caching).
    */
   cacheGroup?: 'static' | 'per-page'
   getPrompt: (context: Readonly<SystemPromptContext>) => string | null

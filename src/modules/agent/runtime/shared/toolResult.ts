@@ -17,6 +17,7 @@ export class ToolResult {
   private constructor(
     private readonly content: string,
     private readonly isError: boolean,
+    private readonly references: string[] = [],
   ) {}
 
   /**
@@ -48,6 +49,15 @@ export class ToolResult {
     return ToolResult.fromWire(JSON.stringify(value) ?? 'null')
   }
 
+  /**
+   * A result that makes tools available to the model: where the provider
+   * defers tools, their names are all the model gets of it. `value` is the
+   * result elsewhere, and for a person who reads the conversation.
+   */
+  static references(tools: string[], value: unknown): ToolResult {
+    return new ToolResult(JSON.stringify(value) ?? 'null', false, tools)
+  }
+
   /** A failed call: malformed input, a refused tool, a cancelled call. */
   static error(message: string): ToolResult {
     return ToolResult.fromWire(JSON.stringify({ error: message }), true)
@@ -69,6 +79,7 @@ export class ToolResult {
       tool_use_id: toolUseId,
       content: this.content,
       ...(this.isError ? { is_error: true } : {}),
+      ...(this.references.length ? { references: this.references } : {}),
     }
   }
 }

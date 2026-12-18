@@ -6,6 +6,7 @@ import {
   getAgentTranscript,
   openAgentPanel,
   submitAgentPrompt,
+  transcriptNotes,
   transcriptText,
   waitForAgentReply,
 } from '../../support/agent'
@@ -26,14 +27,14 @@ const uuidC = seedUuid('paragraph', 'second-text')
  * The editor selection is reported to the LLM on EVERY message the user
  * writes, not just the first one of a conversation.
  *
- * The marker's absence is meaningful — it tells the agent nothing was
+ * The note's absence is meaningful — it tells the agent nothing was
  * selected — so this asserts both directions: a changed selection must produce
- * a new marker on the follow-up message, and clearing the selection must
- * produce no marker at all.
+ * a new note with the follow-up message, and clearing the selection must
+ * produce no note at all.
  *
- * Assertions read the real LLM-facing text via `getAgentTranscript`, which
- * round-trips `get_transcript` to the server. `UserPromptMessage` is never
- * compressed by the history projection, so `seen` carries the marker verbatim.
+ * The note is a block of its own in the user's message, before their words:
+ * the assertions read the conversation as it was recorded, via
+ * `getAgentTranscript`.
  */
 describe('agent: selection context per message', async () => {
   const sandbox = workerSandbox()
@@ -65,7 +66,7 @@ describe('agent: selection context per message', async () => {
     await waitForAgentReply(page, 'Reply one.')
 
     // Turn 2 — selection changed. This is the regression: previously only
-    // the first message carried a marker.
+    // the first message said what was selected.
     await selectBlocks(page, [uuidC])
     await submitAgentPrompt(page, 'second prompt')
     await waitForAgentReply(page, 'Reply two.')
@@ -76,28 +77,30 @@ describe('agent: selection context per message', async () => {
     await waitForAgentReply(page, 'Reply three.')
 
     const transcript = await getAgentTranscript(page)
-    // The user's rows also include the tools' results, which have no text.
-    const userTexts = transcript.messages
-      .filter((m) => m.type === 'user')
-      .map(transcriptText)
 
-    const find = (prompt: string): string => {
-      const text = userTexts.find((t) => t.includes(prompt))
-      expect(text, `no user message containing "${prompt}"`).toBeTruthy()
-      return text!
+    /** The notes of the row with the user's message. */
+    const find = (prompt: string): string[] => {
+      const row = transcript.messages.find(
+        (m) => m.type === 'user' && transcriptText(m) === prompt,
+      )
+      expect(row, `no user message "${prompt}"`).toBeTruthy()
+      return transcriptNotes(row!)
     }
+    const selected =
+      'The user had these paragraphs selected in the editor when they sent their message: '
 
     const first = find('first prompt')
-    expect(first).toContain('[Editor selection when this message was sent:')
-    expect(first).toContain(uuidA)
-    expect(first).toContain(uuidB)
+    expect(first).toHaveLength(1)
+    expect(first[0]).toContain(selected)
+    expect(first[0]).toContain(uuidA)
+    expect(first[0]).toContain(uuidB)
 
     const second = find('second prompt')
-    expect(second).toContain('[Editor selection when this message was sent:')
-    expect(second).toContain(uuidC)
-    expect(second).not.toContain(uuidA)
+    expect(second).toHaveLength(1)
+    expect(second[0]).toContain(selected)
+    expect(second[0]).toContain(uuidC)
+    expect(second[0]).not.toContain(uuidA)
 
-    const third = find('third prompt')
-    expect(third).not.toContain('[Editor selection')
+    expect(find('third prompt')).toEqual([])
   }, 45000)
 })

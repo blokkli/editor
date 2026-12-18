@@ -154,14 +154,13 @@ export default defineBlokkliAgentSystemPrompt({
 
 ### Properties
 
-| Property     | Type                          | Description                                              |
-| ------------ | ----------------------------- | -------------------------------------------------------- |
-| `id`         | `string`                      | Unique section identifier                                |
-| `title`      | `string`                      | Section heading in the assembled prompt                  |
-| `weight`     | `number`                      | Position in the prompt (lower = earlier)                 |
-| `modes`      | `EditMode[]?`                 | Optional. Only include this section in these edit modes. |
-| `cacheGroup` | `'static' \| 'per-page'?`     | Cache strategy (see below)                               |
-| `getPrompt`  | `(context) => string \| null` | Returns the prompt text, or `null` to exclude            |
+| Property     | Type                          | Description                                   |
+| ------------ | ----------------------------- | --------------------------------------------- |
+| `id`         | `string`                      | Unique section identifier                     |
+| `title`      | `string`                      | Section heading in the assembled prompt       |
+| `weight`     | `number`                      | Position in the prompt (lower = earlier)      |
+| `cacheGroup` | `'static' \| 'per-page'?`     | Cache strategy (see below)                    |
+| `getPrompt`  | `(context) => string \| null` | Returns the prompt text, or `null` to exclude |
 
 ### Weight System
 
@@ -171,66 +170,78 @@ prompt. Lower weights come first. The built-in sections use these ranges:
 | Weight  | Built-in Section                       |
 | ------- | -------------------------------------- |
 | 100     | Introduction                           |
-| 150     | Plan mode (dynamic)                    |
 | 200     | Architecture concepts                  |
 | 300     | Workflow guidelines                    |
 | 400     | Interaction rules                      |
 | 600     | Important rules                        |
+| 650     | Edit modes                             |
 | 700     | Security                               |
 | 800–820 | Page context, block bundles, fragments |
 | 900     | Available skills                       |
-| 1000    | Available lazy tools                   |
+| 1000    | Tools to load                          |
+| 9000    | Plans                                  |
 
 Place custom sections where they make sense. For general project rules, a weight
 around 550 (between workflow and important rules) works well.
 
 ### Cache Groups
 
-The `cacheGroup` controls how the section is cached for prompt caching
-optimization:
+The `cacheGroup` says what a section is written from:
 
-| Value        | Behavior                                                                             |
-| ------------ | ------------------------------------------------------------------------------------ |
-| `'static'`   | Content never changes. Cached indefinitely within TTL.                               |
-| `'per-page'` | Content is stable across turns within a conversation. Changes when the page changes. |
-| _(omit)_     | Content changes every turn (e.g. plan progress). Not cached.                         |
+| Value        | Behavior                                                         |
+| ------------ | ---------------------------------------------------------------- |
+| `'static'`   | The same text for every page and user.                           |
+| `'per-page'` | Written from the page's context. The default when it's left out. |
 
-Prompts are sorted by cache group (`static` → `per-page` → per-turn), then by
-weight within each group. This ensures stable prefixes for efficient caching
-with both Anthropic (explicit breakpoints) and OpenAI (automatic prefix
-caching).
+Prompts are sorted by cache group (`static` → `per-page`), then by weight within
+each group. So every conversation's system prompt begins with the same static
+sections, which the provider's cache reads across conversations (Anthropic:
+explicit breakpoints; OpenAI: automatic prefix caching).
+
+### Rendered Once
+
+The system prompt is rendered once, with a conversation's first message, and
+sent as it is with every request after it. A request has to begin exactly as the
+one before it did: the provider's cache only reads an unchanged beginning, and
+the model can only rely on instructions that stay what they were.
+
+So `getPrompt` is called once per conversation, and its context holds nothing
+that changes while a conversation runs. The page's title, its language, whether
+it's published and the edit mode reach the model with the user's messages, as
+notes of the editor; a plan's progress is in the results of the plan's tools;
+what is loaded is in the conversation. A section can't read them (the types
+don't have them), and it must not get them another way (a timestamp, a counter,
+a value from a request).
+
+To give the model rules for a language or a mode, write the rule with its
+condition ("For German content: …"), or put the rules into a
+[skill](./custom-skills).
 
 ### Context Object
 
 The `getPrompt` function receives a `SystemPromptContext`:
 
-| Property         | Type                      | Description                                            |
-| ---------------- | ------------------------- | ------------------------------------------------------ |
-| `pageContext`    | `PageContext`             | Current page metadata (title, language, bundles, etc.) |
-| `resolvedSkills` | `ResolvedSkill[]`         | Skills that are available for this page                |
-| `lazyTools`      | `{ name, description }[]` | Lazy tools that haven't been loaded yet                |
-| `isDebugMode`    | `boolean`                 | Whether debug mode is enabled                          |
-| `activePlan`     | `ActivePlanContext?`      | Current plan state, if a plan is active                |
-| `loadedSkills`   | `ReadonlySet<string>`     | Names of skills already loaded in this conversation    |
+| Property         | Type                                       | Description                                                                                            |
+| ---------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `pageContext`    | `StablePageContext`                        | What stays as it is while the editor is open: the page's type and bundle, the bundles, the UI language |
+| `resolvedSkills` | `ResolvedSkill[]`                          | Every skill that is available for this page                                                            |
+| `tools`          | `{ name, description, modes, deferred }[]` | Every tool of the conversation. `deferred`: the model loads it with `load_tools` before using it       |
+| `isDebugMode`    | `boolean`                                  | Whether debug mode is enabled                                                                          |
 
 ### Context-Aware Example
 
 ```ts
 export default defineBlokkliAgentSystemPrompt({
-  id: 'language-rules',
-  title: 'Language Rules',
+  id: 'news-rules',
+  title: 'News Rules',
   weight: 550,
   cacheGroup: 'per-page',
   getPrompt: (context) => {
-    const lang = context.pageContext.entityLanguage
-    if (lang === 'de') {
-      return `## Language Rules\n\n- Use formal German (Sie-Form)\n- Follow Duden guidelines`
+    // Only for news pages: the page's bundle doesn't change.
+    if (context.pageContext.entityBundle !== 'news') {
+      return null
     }
-    if (lang === 'fr') {
-      return `## Language Rules\n\n- Use formal French (vouvoiement)\n- Follow Académie française guidelines`
-    }
-    // No special rules for other languages
-    return null
+    return `- A news page starts with a lead of at most two sentences\n- For German content: use formal German (Sie-Form)`
   },
 })
 ```

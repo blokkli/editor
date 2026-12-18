@@ -31,6 +31,14 @@ function run(
 }
 
 describe('createMockProvider', () => {
+  // The E2E specs then run what the newest models run.
+  it('can do what the newest models can', () => {
+    expect(createMockProvider([]).capabilities('any-model')).toEqual({
+      deferredTools: true,
+      systemMessages: true,
+    })
+  })
+
   it('yields end_turn for an empty script', async () => {
     expect(await run([])).toEqual([
       { type: 'message_end', stop_reason: 'end_turn' },

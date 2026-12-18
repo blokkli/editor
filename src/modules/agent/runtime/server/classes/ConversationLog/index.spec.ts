@@ -167,6 +167,46 @@ describe('ConversationLog', () => {
     expect(validateMessages(log.messages())).toEqual([])
   })
 
+  it('knows what the conversation has loaded', () => {
+    const log = withOneRound()
+    expect([...log.loadedSkills]).toEqual([])
+    expect([...log.referencedTools]).toEqual([])
+
+    const skill = {
+      type: 'skill' as const,
+      name: 'searching',
+      text: '# Skill: searching',
+    }
+    log.appendHarnessCall(
+      'load_skills',
+      { names: ['searching'] },
+      ToolResult.references(['search_text'], { loaded: ['searching'] }),
+      [skill],
+    )
+    // The skill's text follows the result that loaded it.
+    expect(log.last).toEqual({
+      id: 'e6',
+      kind: 'results',
+      harness: true,
+      blocks: [
+        {
+          type: 'tool_result',
+          tool_use_id: 'harness_4',
+          content: '{"loaded":["searching"]}',
+          references: ['search_text'],
+        },
+        skill,
+      ],
+    })
+    expect([...log.loadedSkills]).toEqual(['searching'])
+    expect([...log.referencedTools]).toEqual(['search_text'])
+
+    // What was removed isn't loaded.
+    log.truncateFrom('e5')
+    expect([...log.loadedSkills]).toEqual([])
+    expect([...log.referencedTools]).toEqual([])
+  })
+
   it('counts the responses of the model, not its own entries', () => {
     const log = new ConversationLog()
     log.append({ kind: 'prompt', blocks: [text('Fix it.')] })

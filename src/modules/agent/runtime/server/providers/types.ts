@@ -104,11 +104,32 @@ export type StreamOptions = {
 // ============================================================================
 
 /**
+ * What a provider can do with a model. A conversation is built for these
+ * once, when it begins.
+ */
+export type ProviderCapabilities = {
+  /**
+   * A tool can be declared without its definition reaching the model: a
+   * tool result refers to it by name, and the provider's API adds the
+   * definition there. Without it, every tool is declared in full.
+   */
+  deferredTools: boolean
+  /**
+   * A message of the system can stand among the messages. Notes are sent as
+   * one; without it, they are text of the user's message.
+   */
+  systemMessages: boolean
+}
+
+/**
  * Interface that all AI providers must implement.
  */
 export interface AIProvider {
   /** Provider name for identification */
   readonly name: string
+
+  /** What the provider can do with this model. */
+  capabilities(model: string): ProviderCapabilities
 
   /**
    * Create a stream of events for the given messages.

@@ -14,7 +14,8 @@ import {
 import { resolveTemplate, type TemplateCall } from './templates'
 import { validateAuthToken } from '#blokkli/server/helpers/authToken'
 import { getStreamModel, createUsageTurn } from './helpers/models'
-import type { MockStreamEntry, UsageTurn } from '../shared/types'
+import type { MockStreamEntry, PageContext, UsageTurn } from '../shared/types'
+import { stablePageContext } from '../shared/types'
 
 const config = useRuntimeConfig()
 const authSecret = config.blokkli?.authSecret || ''
@@ -120,10 +121,13 @@ export default defineEventHandler(async (event) => {
   // Collect additional context from skills that provide stream templates.
   let skillContext: string | undefined
   if (pageContext) {
+    // As for a conversation: a skill is written from what stays as it is
+    // while the editor is open.
+    const context = stablePageContext(pageContext as unknown as PageContext)
     const skillContextParts: string[] = []
     for (const skill of skills) {
       if (skill.streamTemplates?.includes(template as never)) {
-        const content = skill.getContents(pageContext as never)
+        const content = skill.getContents(context)
         if (content) {
           skillContextParts.push(content)
         }

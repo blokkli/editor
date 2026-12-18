@@ -3,8 +3,10 @@ import type { Page } from 'playwright-core'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { MockScript, Transcript } from '#blokkli/agent/shared/types'
 import {
+  afterOpening,
   getAgentTranscript,
   submitAgentPrompt,
+  transcriptNotes,
   waitForAgentReply,
 } from '../../support/agent'
 import { addBlock, blockCount } from '../../support/blocks'
@@ -26,11 +28,20 @@ const reply = (text: string): MockScript[number] => ({
   content: [{ type: 'text', text }],
 })
 
-/** The notes of the conversation, as the model gets them. */
+/**
+ * The notes on the page's changes, as the model gets them: not those on the
+ * editor's state (with the first message and after a restore), nor those on
+ * the selection (the paragraph the agent added is selected).
+ */
 function notes(transcript: Transcript): string[] {
-  return transcript.messages.flatMap((row) =>
-    row.seen.flatMap((block) => (block.type === 'note' ? [block.text] : [])),
-  )
+  return transcript.messages
+    .flatMap(transcriptNotes)
+    .filter(
+      (note) =>
+        !/^(Editor state: |Page title: |The user had these paragraphs selected )/.test(
+          note,
+        ),
+    )
 }
 
 /**
@@ -82,7 +93,9 @@ describe('agent: changes of the page', async () => {
     ])
     // Before the message it came with, and after the model's response.
     expect(
-      transcript.messages.map((row) => row.seen.map((block) => block.type)),
+      afterOpening(transcript).map((row) =>
+        row.seen.map((block) => block.type),
+      ),
     ).toEqual([['text'], ['text'], ['note'], ['text'], ['text']])
     expect(transcript.requests.map((r) => r.verdict.unchanged)).toEqual([
       true,

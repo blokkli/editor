@@ -53,14 +53,20 @@ export type GenericSkillBlock = {
 }
 
 /**
- * A fact the server observed and tells the model: that the user stopped a
- * response, that a response was cut off. It's stored with the conversation
- * where it was observed and never changed. Not the user's words: a provider
- * sends it apart from them.
+ * A fact the server observed and tells the model: the editor's state, that
+ * the user stopped a response, that a response was cut off. It's stored with
+ * the conversation where it was observed and never changed. Not the user's
+ * words: a provider sends it apart from them, as a system message where the
+ * model takes one among the messages.
+ *
+ * `data` marks a note that holds text from the page (its title). A system
+ * message would give that text the operator's authority, so such a note is
+ * always text of the user's message.
  */
 export type GenericNoteBlock = {
   type: 'note'
   text: string
+  data?: true
 }
 
 /**
@@ -81,6 +87,12 @@ export type GenericToolResultBlock = {
   tool_use_id: string
   content: string
   is_error?: boolean
+  /**
+   * The tools this result makes available to the model, by name. Where the
+   * provider defers tools, they are sent in place of `content`: the API
+   * takes no text beside them.
+   */
+  references?: string[]
 }
 
 /**
@@ -352,6 +364,8 @@ export type TranscriptToolDefinition = {
   name: string
   description: string
   input_schema: Record<string, unknown>
+  /** Declared, but not before the model until a result refers to it. */
+  deferred?: true
 }
 
 /**
@@ -430,6 +444,12 @@ export type ClientToolDefinition = {
   input_schema: Record<string, unknown>
   lazy?: boolean
   category?: 'query' | 'mutation'
+  /**
+   * The tool is declared, but its definition reaches the model only when a
+   * result refers to it (`load_tools`, a skill). Set by the server, for a
+   * provider that defers tools.
+   */
+  deferred?: true
 }
 
 /**
@@ -498,6 +518,20 @@ export const pageStateSchema = z.object({
 })
 
 export type PageState = z.infer<typeof pageStateSchema>
+
+/**
+ * What of a page context stays as it is while the editor is open. A system
+ * prompt and a skill are written from it once per conversation, so neither
+ * can read what changes ([[PageState]]): that reaches the model with the
+ * user's messages.
+ */
+export type StablePageContext = Omit<PageContext, keyof PageState>
+
+/** A page context without what can change while the editor is open. */
+export function stablePageContext(context: PageContext): StablePageContext {
+  const { editMode, entityLanguage, isPublished, title, ...stable } = context
+  return stable
+}
 
 const pageContextSchema = z.object({
   title: z.string(),
@@ -587,7 +621,11 @@ export const selectedBlockSchema = z.object({
 export const genericContentBlockSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), text: z.string() }),
   z.object({ type: z.literal('skill'), name: z.string(), text: z.string() }),
-  z.object({ type: z.literal('note'), text: z.string() }),
+  z.object({
+    type: z.literal('note'),
+    text: z.string(),
+    data: z.literal(true).optional(),
+  }),
   z.object({
     type: z.literal('tool_use'),
     id: z.string(),
@@ -599,6 +637,7 @@ export const genericContentBlockSchema = z.discriminatedUnion('type', [
     tool_use_id: z.string(),
     content: z.string(),
     is_error: z.boolean().optional(),
+    references: z.array(z.string()).optional(),
   }),
   z.object({
     type: z.literal('reasoning'),
@@ -779,9 +818,9 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
     selectedBlocks: z.array(selectedBlockSchema).optional(),
     /**
      * Live editor state at the moment the user sent this message. Always a
-     * fresh snapshot (never replayed from an earlier send) — the server diffs
-     * it against what the LLM was last told and prepends an
-     * `[Editor context …]` note when something changed.
+     * fresh snapshot (never replayed from an earlier send) — the server
+     * compares it with what the LLM was last told and records a note when
+     * something changed.
      */
     pageState: pageStateSchema.optional(),
     autoLoadTools: z.array(z.string()).optional(),

@@ -2,6 +2,7 @@ import { createError, defineEventHandler, readBody } from 'h3'
 import { useRuntimeConfig } from '#imports'
 import { enableMock, toolDefinitions } from '#blokkli-build/agent-server'
 import type { UsageTurn, RoutingRequest } from '../shared/types'
+import { stablePageContext } from '../shared/types'
 import { resolveSkills } from './helpers/skills'
 import { preprocessPrompt } from './helpers/routing'
 import { validateAuthToken } from '#blokkli/server/helpers/authToken'
@@ -53,7 +54,7 @@ export default defineEventHandler(async (event) => {
   }
 
   // Resolve skills for this page context
-  const resolvedSkills = resolveSkills(body.pageContext)
+  const resolvedSkills = resolveSkills(stablePageContext(body.pageContext))
 
   // Call routing model
   const result = await preprocessPrompt(

@@ -15,7 +15,9 @@
           <pre class="bk-agent-transcript-block">{{ block.text }}</pre>
         </template>
         <template v-else-if="block.type === 'note'">
-          <div class="text-teal-dark text-xs font-sans">Note</div>
+          <div class="text-teal-dark text-xs font-sans">
+            {{ block.data ? 'Note (text from the page)' : 'Note' }}
+          </div>
           <pre class="bk-agent-transcript-block">{{ block.text }}</pre>
         </template>
         <template v-else-if="block.type === 'tool_use'">
@@ -30,6 +32,9 @@
           <div class="text-teal-dark text-xs font-sans">
             Tool Result ({{ block.tool_use_id }})
             <span v-if="block.is_error" class="text-red-dark ml-5">ERROR</span>
+            <span v-if="block.references?.length" class="ml-5">
+              loads {{ block.references.join(', ') }}
+            </span>
           </div>
           <pre class="bk-agent-transcript-block">{{
             formatMaybeJson(block.content)

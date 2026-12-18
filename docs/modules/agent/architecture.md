@@ -79,9 +79,9 @@ agent (see "Changes of the Page").
    present, availability checks pass) — it is not filtered by edit mode.
 4. **Converse** — client sends messages, server streams responses. Each user
    message carries the live page state (edit mode, content language, published
-   state); the server merges it into its context, filters the offered tools by
-   the current edit mode on every turn, and announces changes to the LLM with an
-   `[Editor context …]` note. Taking ownership or moving to a translation
+   state, title). The server tells the model with a note: all of it with the
+   first message, what changed of it afterwards. A call that the current edit
+   mode doesn't allow is refused. Taking ownership or moving to a translation
    mid-conversation therefore takes effect on the next message.
 5. **Idle timeout** — after 5 minutes of inactivity, the server cleans up
 6. **Disconnect** — client or server closes the connection
@@ -92,9 +92,16 @@ For complex tasks, the LLM can create a multi-step plan:
 
 1. The LLM calls `create_plan` with a title and steps
 2. The client shows the plan for user approval
-3. On approval, the server feeds one step at a time to the LLM
-4. After each step, the LLM calls `complete_plan_step`, which returns the next
-   step; after the last one, the plan is done
+3. On approval, the tool's result names the first step
+4. After each step, the LLM calls `complete_plan_step`, whose result names the
+   next step; after the last one, the plan is done
+
+How far a plan is isn't in the system prompt (which never changes): the model
+reads it from these results, and the editor shows the list to the user. Both
+tools are always declared. `create_plan` refuses a second plan while one runs,
+`complete_plan_step` refuses when none does. When the model answers with text
+while a step is open, the server sends it back with a message that names the
+step.
 
 Plans give users visibility into what the agent intends to do and let them
 approve or reject the overall approach before any changes are made.
@@ -119,7 +126,55 @@ their results.
   a note that says how much is missing. Tools should bound their own results
   well below that.
 - A guard compares every request with the one before it and reports what
-  changed. The transcript shows its verdict per request.
+  changed. The transcript shows its verdict per request. Where the agent's mock
+  is enabled (the dev server, E2E builds), a request that doesn't begin with the
+  one before it is an error; elsewhere it's logged.
+
+### The System Prompt and the Tools
+
+A request begins with the tools and the system prompt, so they're built once,
+with a conversation's first message (and again after a restore), and sent as
+they are from then on:
+
+- **The system prompt** is rendered once. Its sections and the skills are
+  written from what stays as it is while the editor is open; their types have
+  nothing else (see [Custom Prompts](./custom-prompts)).
+- **Every tool is declared**, sorted by name, whatever the edit mode, the plan
+  or what is loaded. A tool limited to some modes says so in its description,
+  and a call in another mode is refused with that reason.
+- **Lazy tools are deferred** (`defer_loading`): the model gets a tool's
+  parameters when a tool result names it. `load_tools` returns the names of the
+  tools it loaded, `load_skills` those of the tools its skills need, with the
+  skills' text after the result. A skill is loaded once: its text stays in the
+  conversation. A lazy tool the model calls without loading it still runs when
+  its input is valid; when it isn't, the refusal says to load it first.
+- **What a prompt or the routing loads** is loaded the way the model would: the
+  server writes calls of `load_skills` and `load_tools` after the user's
+  message, with their results.
+- **A provider that can't defer tools** (OpenAI, older Claude models) gets every
+  tool in full; `load_tools` isn't declared, and `load_skills` returns the text
+  only. Each provider says what it can do with a model (`capabilities(model)`).
+
+### Notes
+
+What the editor observes reaches the model as a note: a block of its own in the
+conversation, recorded once, worded as a fact and not as a command.
+
+- **The editor's state** (edit mode, content language, published, the page's
+  title): in full with a conversation's first message and after a restore, what
+  changed of it with a later message. An entry of its own before the user's
+  message, so it stays when that message is retried or edited.
+- **The selection**: with every message the user sends while paragraphs are
+  selected, in that message.
+- **The user's changes of the page** (below), and that a response was stopped,
+  cut off or failed.
+
+On a model that takes system messages among the messages (the Claude 5.5 models
+and later), the notes of a user message are sent as one message of the system
+right after it. Elsewhere, and for a message that has nothing but notes, a note
+is text of the user message, in square brackets. A note that holds text from the
+page (the title) is always sent as text of the user message: text from outside
+the conversation doesn't get a system message's authority.
 
 ### A Response That Ends Early
 
@@ -178,15 +233,22 @@ The retry of an error retries the user's last message in the same way.
 
 ## Prompt Caching
 
-System prompt sections are ordered to maximize cache hits:
+A provider's cache reads the beginning of a request that is the same as an
+earlier request's: the tools, then the system prompt, then the messages. Since
+none of them changes within a conversation, every request reads all of the one
+before it from the cache.
 
-1. **Static sections** — never change (introduction, architecture, rules)
-2. **Per-page sections** — stable within a conversation (page context, bundles)
-3. **Per-turn sections** — change every turn (plan progress)
+System prompt sections are ordered so that conversations share a beginning too:
 
-Cache breakpoints are inserted after static and per-page groups. For Anthropic,
-these are explicit `cache_control` markers. For OpenAI, the stable prefix
-enables automatic prefix caching.
+1. **Static sections** — the same for every page (introduction, architecture,
+   rules)
+2. **Per-page sections** — written from the page (page context, bundles, the
+   tools to load)
+
+Cache breakpoints are after the static group, at the end of the system prompt
+(which covers the tools), and on the last message. For Anthropic, these are
+explicit `cache_control` markers. For OpenAI, the stable prefix enables
+automatic prefix caching.
 
 ## Conversation Persistence
 
@@ -207,8 +269,8 @@ restored:
 
 ## Built-in Tools
 
-Most tools are lazy: the system prompt only lists them, and the LLM loads them
-with `load_tools` before it uses them (or a skill or prompt loads them).
+Most tools are lazy: the system prompt lists them, and the LLM loads them with
+`load_tools` before it uses them (or a skill or prompt loads them).
 
 ### Query Tools
 
@@ -269,8 +331,8 @@ These tools are handled entirely on the server:
 
 | Tool                 | Description                                          |
 | -------------------- | ---------------------------------------------------- |
-| `load_skills`        | Load up to three skills' content                     |
-| `load_tools`         | Activate lazy tools                                  |
+| `load_skills`        | Load up to three skills, with the tools they need    |
+| `load_tools`         | Load lazy tools                                      |
 | `create_plan`        | Create a multi-step plan for user approval           |
 | `complete_plan_step` | Mark the current plan step as done, get the next one |
 

@@ -10,14 +10,10 @@ export default defineBlokkliAgentSystemPrompt({
     return formatItems(
       context.resolvedSkills.map((s) => ({
         id: s.name,
-        label: context.loadedSkills.has(s.name)
-          ? `${s.englishLabel} (loaded)`
-          : s.englishLabel,
-        description: context.loadedSkills.has(s.name)
-          ? 'Already loaded in the conversation. Do NOT load again.'
-          : s.description,
+        label: s.englishLabel,
+        description: s.description,
       })),
-      'You can load detailed guidelines using the `load_skills` tool. Use skills when the task requires following specific rules or guidelines. Load skills when you feel they help you achieve a goal or when the user mentions it.',
+      'You can load detailed guidelines using the `load_skills` tool. Use skills when the task requires following specific rules or guidelines. Load skills when you feel they help you achieve a goal or when the user mentions it. A skill is loaded for the rest of the conversation: when its text ("# Skill: <name>") is in the conversation, don\'t load it again.',
     )
   },
 })

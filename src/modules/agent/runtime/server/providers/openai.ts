@@ -7,6 +7,7 @@ import type {
 import type {
   AIProvider,
   GenericMessage,
+  ProviderCapabilities,
   ProviderConfig,
   StreamOptions,
   StreamEvent,
@@ -135,6 +136,14 @@ function convertTools(tools: ClientToolDefinition[]): ResponseTool[] {
  */
 export class OpenAIProvider implements AIProvider {
   readonly name = 'openai'
+
+  /**
+   * Neither is built for this provider: every tool is declared in full, and
+   * a note is text of the user's message.
+   */
+  capabilities(): ProviderCapabilities {
+    return { deferredTools: false, systemMessages: false }
+  }
 
   async *createStream(
     config: ProviderConfig,

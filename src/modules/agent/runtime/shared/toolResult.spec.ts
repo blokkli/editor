@@ -44,6 +44,26 @@ describe('ToolResult', () => {
     })
   })
 
+  it('names the tools that a result makes available', () => {
+    const result = ToolResult.references(['search_text'], {
+      loaded: ['search_text'],
+    })
+    expect(result.isErrorResult()).toBe(false)
+    expect(result.toBlock('t1')).toEqual({
+      type: 'tool_result',
+      tool_use_id: 't1',
+      // For a provider that loads no tools, and for a reader.
+      content: '{"loaded":["search_text"]}',
+      references: ['search_text'],
+    })
+    // A result without tools is an ordinary one.
+    expect(ToolResult.references([], { loaded: [] }).toBlock('t1')).toEqual({
+      type: 'tool_result',
+      tool_use_id: 't1',
+      content: '{"loaded":[]}',
+    })
+  })
+
   it("passes a client result's agentMessage on as its label", () => {
     const result = ToolResult.fromClientResult({
       success: true,

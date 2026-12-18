@@ -19,11 +19,10 @@ import { claimEditState, editorPath, openEditor } from '../../support/session'
 const EMPTY_PATH = editorPath('/en/empty', 'empty')
 
 /**
- * The execution-time mode guard: per-turn filtering keeps out-of-mode tools
- * away from the LLM, but a tool_use can still arrive for one — replayed from a
- * restored history, hallucinated, or (as scripted here) simply produced by the
- * provider. The server must refuse it with a tool error instead of dispatching
- * it to the client, and the loop must continue normally.
+ * The mode's check when a tool is called. Every tool is declared whatever the
+ * edit mode (the tools of a conversation don't change, the mode can), so a
+ * call the mode doesn't allow is refused here: with a tool error instead of a
+ * call to the client, and the loop goes on.
  *
  * Setup: a read-only session (Lea on the page "Empty", whose edit state is
  * Anna's) whose scripted first agent turn calls `add_paragraphs`, an
@@ -98,9 +97,13 @@ describe('agent: refuses out-of-mode tool calls at execution time', async () => 
       'is not available in the current edit mode ("readonly")',
     )
 
-    // …and the mutation never ran: no block was created, and add_paragraphs
-    // was never offered to the LLM in the first place.
+    expect(payload.error).toContain('The section "Edit Modes"')
+
+    // …and the mutation never ran: no block was created. The tool is
+    // declared all the same, and says which mode it is for.
     expect(await blockCount(page)).toBe(0)
-    expect(transcript.tools.map((t) => t.name)).not.toContain('add_paragraphs')
+    expect(
+      transcript.tools.find((t) => t.name === 'add_paragraphs')?.description,
+    ).toMatch(/ Only in the edit mode "editing"\.$/)
   })
 })

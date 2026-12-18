@@ -222,6 +222,12 @@ export default defineBlokkliAgentSkill({
   paragraph type to use for what, where facts come from. The paragraph types'
   fields and descriptions are already in its prompt.
 - **`tools`:** lazy tools that load with the skill.
+- **`getContents(context)`** runs once, when a conversation begins. Its context
+  is what stays the same while the editor is open (the page's type and bundle,
+  the paragraph types, the UI language): not the page's title, language or
+  status, nor the edit mode, which the agent gets with the user's messages. A
+  system prompt section's context is the same. For rules that depend on the
+  language, write the condition into the text ("For German content: …").
 - **`streamTemplates`:** the content also goes to the separate requests that
   rewrite, write and translate texts. It goes to every such request, loaded or
   not, and replaces their default instructions (e.g. "keep the tone"), so say
@@ -262,8 +268,12 @@ export default defineBlokkliAgentTool({
 
 - **Export the schemas:** the generated types read them, so that prompts can run
   the tool typed (`runTool`).
-- **`lazy: true`** keeps the tool out of the prompt until the agent, a skill or
-  a prompt loads it.
+- **`lazy: true`** keeps the tool's parameters out of the agent's context until
+  the agent, a skill or a prompt loads it. Keep the three to five tools the
+  agent uses most not lazy.
+- **`modes`** are the edit modes in which the tool can be called. The agent sees
+  the tool in every mode (with its modes in the description), and a call in
+  another mode is refused.
 - **`category: 'mutation'`** tools return an `apply(adapter)` and need the
   user's approval: see the custom tools docs.
 

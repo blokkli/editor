@@ -7,26 +7,22 @@ const schema = z.object({})
 export default defineServerSideTool({
   name: 'complete_plan_step',
   description:
-    'Mark the current plan step as completed and get the next step. Call this when you have finished all work for the current step.',
+    'Mark the current plan step as completed and get the next step. Call this when you have finished all work for the current step. Only while a plan runs.',
 
   inputSchema() {
     return schema
   },
 
-  isAvailable(ctx) {
-    return (
-      !!ctx.plan &&
-      ctx.plan.steps.some(
-        (s) => s.status === 'in_progress' || s.status === 'pending',
-      )
-    )
-  },
-
   handle(ctx) {
-    // Find current in_progress step
+    // Find current in_progress step. The tool is declared for the whole
+    // conversation, so a call without one is refused here.
     const currentStep = ctx.plan?.steps.find((s) => s.status === 'in_progress')
     if (!ctx.plan || !currentStep) {
-      return { result: ToolResult.error('No active plan step') }
+      return {
+        result: ToolResult.error(
+          'No plan is running, so there is no step to complete. A plan starts with create_plan and the approval of the user.',
+        ),
+      }
     }
 
     // Prevent advancing without doing any real work

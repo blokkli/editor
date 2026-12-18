@@ -23,7 +23,6 @@ export type StoredState = {
   entries: LogEntry[]
   /** The last number the log made an id from. */
   lastId: number
-  activatedLazyTools: string[]
 }
 
 /** A state of another version isn't restored. */
@@ -36,7 +35,6 @@ const storedStateSchema = z.object({
   version: z.literal(STATE_VERSION),
   entries: z.array(logEntrySchema),
   lastId: z.number().int().nonnegative(),
-  activatedLazyTools: z.array(z.string()),
 })
 
 function sign(state: string, secret: string): string {

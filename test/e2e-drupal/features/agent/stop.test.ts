@@ -3,6 +3,7 @@ import type { Page } from 'playwright-core'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { MockScript } from '#blokkli/agent/shared/types'
 import {
+  afterOpening,
   getAgentTranscript,
   submitAgentPrompt,
   waitForAgentReply,
@@ -80,8 +81,9 @@ describe('agent: a stopped response', async () => {
     await waitForAgentReply(page, 'Then no title.')
 
     const transcript = await getAgentTranscript(page)
+    const rows = afterOpening(transcript)
     expect(
-      transcript.messages.map((row) => [
+      rows.map((row) => [
         row.type,
         row.harness ?? false,
         row.seen.map((block) => block.type),
@@ -95,7 +97,7 @@ describe('agent: a stopped response', async () => {
       ['agent', false, ['text']],
     ])
     // The question got its result: that the user stopped before answering.
-    expect(transcript.messages[2]!.seen).toEqual([
+    expect(rows[2]!.seen).toEqual([
       {
         type: 'tool_result',
         tool_use_id: 'tu_ask',
@@ -130,7 +132,7 @@ describe('agent: a stopped response', async () => {
 
     const transcript = await getAgentTranscript(page)
     expect(
-      transcript.messages.filter((row) =>
+      afterOpening(transcript).filter((row) =>
         row.seen.some((block) => block.type === 'note'),
       ),
     ).toHaveLength(1)

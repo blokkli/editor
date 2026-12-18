@@ -1,6 +1,11 @@
 import { z } from 'zod'
 import { genericContentBlockSchema } from '../../../shared/types'
-import type { GenericContentBlock, GenericMessage } from '../../../shared/types'
+import type {
+  GenericContentBlock,
+  GenericMessage,
+  GenericSkillBlock,
+  GenericTextBlock,
+} from '../../../shared/types'
 import type { ToolResult } from '../../../shared/toolResult'
 
 /**
@@ -85,6 +90,29 @@ export class ConversationLog {
     return this.list.filter((e) => e.kind === 'prompt' && !e.harness)
   }
 
+  /** The skills whose text the conversation holds, by name. */
+  get loadedSkills(): Set<string> {
+    const names = new Set<string>()
+    for (const entry of this.list) {
+      for (const block of entry.blocks) {
+        if (block.type === 'skill') names.add(block.name)
+      }
+    }
+    return names
+  }
+
+  /** The tools a result has made available to the model, by name. */
+  get referencedTools(): Set<string> {
+    const names = new Set<string>()
+    for (const entry of this.list) {
+      for (const block of entry.blocks) {
+        if (block.type !== 'tool_result') continue
+        for (const name of block.references ?? []) names.add(name)
+      }
+    }
+    return names
+  }
+
   append(entry: Omit<LogEntry, 'id'>): LogEntry {
     const added: LogEntry = { id: `e${++this.lastId}`, ...entry }
     this.list.push(added)
@@ -92,13 +120,15 @@ export class ConversationLog {
   }
 
   /**
-   * Appends a tool call the server made itself, with its result. The call's
-   * id is unique in the conversation.
+   * Appends a tool call the server made itself, with its result and the
+   * text that follows it (a loaded skill's). The call's id is unique in the
+   * conversation.
    */
   appendHarnessCall(
     name: string,
     input: Record<string, unknown>,
     result: ToolResult,
+    after: (GenericTextBlock | GenericSkillBlock)[] = [],
   ): void {
     const id = `harness_${++this.lastId}`
     this.append({
@@ -109,7 +139,7 @@ export class ConversationLog {
     this.append({
       kind: 'results',
       harness: true,
-      blocks: [result.toBlock(id)],
+      blocks: [result.toBlock(id), ...after],
     })
   }
 

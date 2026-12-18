@@ -25,17 +25,23 @@ const schema = z.object({
 export default defineServerSideTool({
   name: 'create_plan',
   description:
-    'Create a step-by-step plan for a complex task. The user will review and approve the plan before you proceed. Each step needs a short label (shown to the user) and a detailed description (your notes on what to do). Do NOT create plans for simple tasks.',
+    'Create a step-by-step plan for a complex task. The user will review and approve the plan before you proceed. Each step needs a short label (shown to the user) and a detailed description (your notes on what to do). Do NOT create plans for simple tasks. Only one plan runs at a time.',
 
   inputSchema() {
     return schema
   },
 
-  isAvailable(ctx) {
-    return !ctx.plan
-  },
-
   async handle(ctx, input) {
+    // The tool is declared for the whole conversation, so a call while a
+    // plan runs is refused here.
+    if (ctx.plan) {
+      return {
+        result: ToolResult.error(
+          `The plan "${ctx.plan.title}" is running, and only one plan runs at a time. Complete its steps with complete_plan_step first.`,
+        ),
+      }
+    }
+
     const title = input.title || 'Plan'
     const steps: ServerPlanStep[] = input.steps.map((s) => ({
       label: s.label,

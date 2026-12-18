@@ -6,7 +6,10 @@ import type {
 } from '@anthropic-ai/sdk/resources/messages'
 import type {
   AIProvider,
+  GenericContentBlock,
   GenericMessage,
+  GenericReasoningBlock,
+  ProviderCapabilities,
   ProviderConfig,
   StreamOptions,
   StreamEvent,
@@ -18,59 +21,128 @@ import { toolUseEvent } from './toolUse'
 import { noteAsText } from '../helpers/notes'
 
 /**
- * Convert generic messages to Anthropic's MessageParam format.
+ * What Anthropic's API does with a model, read from the model's name
+ * (`claude-<family>-<major>[-<minor>][-<date>]`). A name that doesn't read
+ * like one gets neither: every tool in full, every note as text.
+ *
+ * - Deferred tools and tool references: Opus, Sonnet and Haiku from 4.5 on,
+ *   every Fable and Mythos ("Tool search tool", model compatibility).
+ * - System messages among the messages: Opus from 4.8 on, Sonnet and Haiku
+ *   from 5.5 on, every Fable and Mythos ("Mid-conversation system messages").
  */
-function convertMessages(messages: GenericMessage[]): MessageParam[] {
-  return messages.map((msg) => {
-    if (typeof msg.content === 'string') {
+export function anthropicCapabilities(model: string): ProviderCapabilities {
+  const match =
+    /claude-(fable|mythos|opus|sonnet|haiku)-(\d+)(?:-(\d{1,2})(?!\d))?/.exec(
+      model,
+    )
+  if (!match) return { deferredTools: false, systemMessages: false }
+  const family = match[1]
+  const version = Number(match[2]) * 100 + Number(match[3] ?? 0)
+  if (family === 'fable' || family === 'mythos') {
+    return { deferredTools: true, systemMessages: true }
+  }
+  return {
+    deferredTools: version >= 405,
+    systemMessages: version >= (family === 'opus' ? 408 : 505),
+  }
+}
+
+type BlockParam = Exclude<MessageParam['content'], string>[number]
+
+function convertBlock(
+  block: Exclude<GenericContentBlock, GenericReasoningBlock>,
+  capabilities: ProviderCapabilities,
+): BlockParam {
+  switch (block.type) {
+    case 'text':
+    case 'skill':
+      return { type: 'text', text: block.text }
+    case 'note':
+      return { type: 'text', text: noteAsText(block) }
+    case 'tool_use':
       return {
-        role: msg.role,
-        content: msg.content,
+        type: 'tool_use',
+        id: block.id,
+        name: block.name,
+        input: block.input,
       }
-    }
-
-    // Convert content blocks (skip reasoning blocks — they're OpenAI-specific)
-    const content = msg.content
-      .filter((block) => block.type !== 'reasoning')
-      .map((block) => {
-        switch (block.type) {
-          case 'text':
-          case 'skill':
-            return { type: 'text' as const, text: block.text }
-          case 'note':
-            return { type: 'text' as const, text: noteAsText(block) }
-          case 'tool_use':
-            return {
-              type: 'tool_use' as const,
-              id: block.id,
-              name: block.name,
-              input: block.input,
-            }
-          case 'tool_result':
-            return {
-              type: 'tool_result' as const,
-              tool_use_id: block.tool_use_id,
-              content: block.content,
-              is_error: block.is_error,
-            }
-        }
-      })
-
-    return {
-      role: msg.role,
-      content,
-    }
-  }) as MessageParam[]
+    case 'tool_result':
+      return {
+        type: 'tool_result',
+        tool_use_id: block.tool_use_id,
+        // The API adds the tools' definitions where the result names them,
+        // and takes no text beside the names.
+        content:
+          capabilities.deferredTools && block.references?.length
+            ? block.references.map((name) => ({
+                type: 'tool_reference' as const,
+                tool_name: name,
+              }))
+            : block.content,
+        is_error: block.is_error,
+      }
+  }
 }
 
 /**
- * Places a cache breakpoint on the last block of the last message, so that the
- * conversation up to it is read from the cache on the next request: within a
- * turn's tool loop, every call but the newest. The fourth breakpoint, after the
- * system prompt's two and the tools' one (Anthropic allows four).
+ * Convert generic messages to Anthropic's MessageParam format.
+ *
+ * The notes of a user message are sent as one message of the system right
+ * after it, where the model takes one: the API allows it only there, after a
+ * user message and before the model's. They are text of the user message
+ * where it doesn't, when the note holds text from the page (`data`), and when
+ * the message has nothing else (a message can't be empty).
+ *
+ * A message converts to the same blocks whatever follows it, so the
+ * conversion of a conversation begins with the conversion of its beginning.
+ */
+export function convertMessages(
+  messages: GenericMessage[],
+  capabilities: ProviderCapabilities,
+): MessageParam[] {
+  const result: MessageParam[] = []
+
+  for (const message of messages) {
+    if (typeof message.content === 'string') {
+      result.push({ role: message.role, content: message.content })
+      continue
+    }
+
+    // Reasoning blocks are OpenAI's.
+    const blocks = message.content.filter((block) => block.type !== 'reasoning')
+    const notes =
+      message.role === 'user' && capabilities.systemMessages
+        ? blocks.filter((block) => block.type === 'note').filter((n) => !n.data)
+        : []
+    const apart = notes.length < blocks.length ? notes : []
+
+    result.push({
+      role: message.role,
+      content: blocks
+        .filter((block) => block.type !== 'note' || !apart.includes(block))
+        .map((block) => convertBlock(block, capabilities)),
+    })
+    if (apart.length) {
+      result.push({
+        role: 'system',
+        content: apart.map((note) => ({ type: 'text', text: note.text })),
+      })
+    }
+  }
+
+  return result
+}
+
+/**
+ * Places a cache breakpoint on the last block of the last message of the
+ * user or the model, so that the conversation up to it is read from the cache
+ * on the next request: within a turn's tool loop, every call but the newest.
+ * The third breakpoint, after the system prompt's two (Anthropic allows
+ * four).
  */
 function withCacheBreakpoint(messages: MessageParam[]): MessageParam[] {
-  const last = messages.at(-1)
+  const index = messages.findLastIndex((message) => message.role !== 'system')
+  const last = messages[index]
   if (!last) return messages
   const content =
     typeof last.content === 'string'
@@ -83,10 +155,10 @@ function withCacheBreakpoint(messages: MessageParam[]): MessageParam[] {
     ...block,
     cache_control: { type: 'ephemeral' as const },
   } as (typeof content)[number]
-  return [
-    ...messages.slice(0, -1),
-    { ...last, content: [...content.slice(0, -1), marked] },
-  ]
+  return messages.with(index, {
+    ...last,
+    content: [...content.slice(0, -1), marked],
+  })
 }
 
 /**
@@ -108,22 +180,18 @@ function convertSystemPrompt(blocks: SystemPromptBlock[]): TextBlockParam[] {
 }
 
 /**
- * Convert client tool definitions to Anthropic's Tool format.
- * Places a cache_control breakpoint on the last tool so that the
- * system prompt + tools prefix is cached across turns.
+ * Convert client tool definitions to Anthropic's Tool format. A deferred
+ * tool is declared with `defer_loading`: the model gets its definition where
+ * a tool result refers to it. No tool carries a cache breakpoint (a deferred
+ * one can't, and the system prompt's covers the tools before it).
  */
-function convertTools(tools: ClientToolDefinition[]): Tool[] {
-  return tools.map((tool, i) => {
-    const converted: Tool = {
-      name: tool.name,
-      description: tool.description,
-      input_schema: tool.input_schema as Tool['input_schema'],
-    }
-    if (i === tools.length - 1) {
-      converted.cache_control = { type: 'ephemeral' }
-    }
-    return converted
-  })
+export function convertTools(tools: ClientToolDefinition[]): Tool[] {
+  return tools.map((tool) => ({
+    name: tool.name,
+    description: tool.description,
+    input_schema: tool.input_schema as Tool['input_schema'],
+    ...(tool.deferred ? { defer_loading: true } : {}),
+  }))
 }
 
 /**
@@ -132,13 +200,19 @@ function convertTools(tools: ClientToolDefinition[]): Tool[] {
 export class AnthropicProvider implements AIProvider {
   readonly name = 'anthropic'
 
+  capabilities(model: string): ProviderCapabilities {
+    return anthropicCapabilities(model)
+  }
+
   async *createStream(
     config: ProviderConfig,
     options: StreamOptions,
   ): AsyncIterable<StreamEvent> {
     const client = new Anthropic({ apiKey: config.apiKey })
 
-    const messages = withCacheBreakpoint(convertMessages(options.messages))
+    const messages = withCacheBreakpoint(
+      convertMessages(options.messages, this.capabilities(config.model)),
+    )
     const tools = convertTools(options.tools)
 
     const requestParams: MessageStreamParams = {

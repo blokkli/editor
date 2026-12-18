@@ -156,14 +156,30 @@ Where a note is sent:
 - **Elsewhere:** a text block of its own in the user message, after the tool
   results and before the user's words.
 - Never inside a tool result, never in the block with the user's words.
+- **A note with text from the page** (the title) is marked `data` and always
+  sent as text of the user message, on every model. The docs: "Do not place text
+  from outside the conversation, such as raw tool output, retrieved documents,
+  or web content, directly in a system message". Added while building P3: a
+  page's title is such text, and whoever may rename a page would otherwise write
+  into a message of the system.
+- **A user message that has only notes** (after a cut-off response) keeps them
+  as text: a message can't be empty.
 - **Checked (check 3):** Sonnet 5.5 "can treat a system message placed right
   after a tool result as untrusted text and ignore it". It didn't: in 12 of 12
   requests it acted on the note, as a system message and as a text block, after
   a prompt and after tool results. So the docs' place stands.
 
-`formatPageStateNote` (`server/helpers/pageStateNote.ts`) gets a full form
-(title, status, language, mode) for a conversation's first message, after a
-restore and after a cut. Today it only writes differences, and never the title.
+`pageStateNotes` (`server/helpers/pageStateNote.ts`) has a full form (mode,
+language, status, and the title as a `data` note) for a conversation's first
+message, after a restore and after a cut, and a form with what changed.
+
+**Where the notes are recorded** (as built in P3):
+
+- **The editor's state:** an entry of its own before the user's message, like
+  the note on the page's changes. It stays when the message is retried or
+  edited: the model was told once.
+- **The selection:** a note in the user's message, before their words. A retry
+  sends its own.
 
 ### The user's changes
 
@@ -211,7 +227,8 @@ restore and after a cut. Today it only writes differences, and never the title.
 
 - **Declared once:** every tool the client reported, sorted by name, the `lazy`
   ones with `defer_loading: true`. Not deferred: the server tools and the four
-  tools that aren't lazy today.
+  tools that aren't lazy today. A tool limited to some edit modes says so at the
+  end of its description.
 - **Loading:** the result of `load_tools` and of `load_skills` holds
   `tool_reference` blocks and nothing else: the API refuses text beside them
   (check 1). The skill's text follows in a block of its own in the same user
@@ -253,6 +270,10 @@ restore and after a cut. Today it only writes differences, and never the title.
 - **Cache markers:** the end of the static sections, the end of the system
   prompt, the last message. The marker on the last tool goes (a deferred tool
   can't carry one, and the system prompt's covers the tools).
+- **A fixed order of what it's written from** (found by the E2E specs in P3):
+  the backend lists the paragraph types in another order for another session of
+  the same page, so two conversations on one page had different system prompts.
+  The head sorts them by id, and the client's tools by name.
 
 ### Thinking (row 5)
 

@@ -31,7 +31,7 @@ src/modules/agent/
 │   │   ├── default-system-prompts/  # Modular system prompt sections
 │   │   ├── default-skills/     # Built-in skills (loaded on demand)
 │   │   ├── server-tools/       # In-process tools (load_tools, create_plan, …)
-│   │   └── helpers/            # Hashing, errors, selection marker, page state note
+│   │   └── helpers/            # The request's head, notes, the prefix guard, stored state
 │   └── shared/                 # WebSocket protocol types, page context, plan state
 └── css/                        # Agent UI styles (partials in css/partials/)
 ```
@@ -68,14 +68,48 @@ blokkli: {
    `src/runtime/server/helpers/authToken.ts` for that purpose only)
 3. Client sends page context + available tools (JSON schemas). The tool list is
    capability-filtered (adapter methods, `isAvailable`) but NOT mode filtered —
-   the server gates tools by the current edit mode per turn and refuses
-   out-of-mode calls at execution time
+   every tool is declared whatever the mode, and the server refuses out-of-mode
+   calls at execution time
 4. User sends a message → server streams LLM response. Every user message
    carries the live page state (edit mode, language, published, title) plus the
-   current selection; the server merges the state into its context and prepends
-   `[Editor context …]` / selection markers to the user message
+   current selection; the server records them as notes (below)
 5. LLM can call tools → server sends `tool_call` → client executes → sends
    `tool_result` → loop continues until final text response
+
+## The Head and the Log
+
+A conversation has a **head** (the system prompt and the tools,
+`server/helpers/requestHead.ts`) and a **log** (the messages,
+`server/classes/ConversationLog/`). The head is built once, with the
+conversation's first message and after a restore; the log only grows. A request
+sends both as they are, so each request begins with the one before it: the
+provider's cache reads it, and the model can rely on what it saw. The design:
+`plans/agent-context/unchanged-history.md`.
+
+- **Never write something that changes into the head.** The context of a system
+  prompt section and of a skill's `getContents` is `StablePageContext` (no
+  title, language, status, edit mode); a section can't read the plan or what is
+  loaded. What changes reaches the model with the messages.
+- **Every tool is declared**, sorted by name. `lazy` tools are deferred where
+  the provider can (`capabilities(model).deferredTools`): `load_tools` and
+  `load_skills` return a result with `references` (the provider sends them as
+  `tool_reference` blocks). What is loaded is read from the log
+  (`log.loadedSkills`, `log.referencedTools`), never kept beside it.
+- **Notes** (`{ type: 'note', text, data? }`) are what the editor observed: the
+  editor's state (`helpers/pageStateNote.ts`), the selection
+  (`helpers/selectionNote.ts`), the user's changes
+  (`helpers/pageChangesNote.ts`), a stopped or cut-off response
+  (`helpers/notes.ts`). A provider sends a user message's notes as one system
+  message after it where the model takes one, else as `[text]` in the message.
+  `data: true` marks text from the page (the title): always text of the user
+  message.
+- **The prefix guard** (`helpers/prefixGuard.ts`) compares each request with the
+  one before it. With `enableMock` (the dev server, E2E builds, the unit spec) a
+  rewrite throws; elsewhere it's logged. `Session/index.spec.ts` runs the loop
+  without a browser and asserts that no request rewrites anything.
+- **A provider says what it can do** with a model: `capabilities(model)`
+  (`deferredTools`, `systemMessages`). Anthropic reads it from the model's name,
+  OpenAI can do neither, the mock both.
 
 ## Tool System
 
@@ -84,7 +118,7 @@ Tools use an MCP-inspired pattern with Zod schemas for parameters.
 - **Query tools** (`category: 'query'`): Read-only, execute immediately
 - **Mutation tools** (`category: 'mutation'`): Require user approval
 - **Lazy tools**: Loaded on demand via `load_tools` (or a skill's `tools`) to
-  keep context small
+  keep context small; declared from the first request, deferred
 - **Interactive tools**: Render Vue components for user interaction (e.g., diff
   UI for batch rewrites)
 - **Tool factories**: Generate tools dynamically from runtime context
@@ -96,13 +130,17 @@ Built-in tools are in `runtime/app/tools/`. Projects can add custom tools in
 
 For complex tasks, the agent creates multi-step plans with labeled steps. The
 user approves or rejects the plan before execution. State is managed in
-`Session.ts` and shown via the Plan UI component.
+`Session.ts` and shown via the Plan UI component. The plan's tools are always
+declared and refuse a call that doesn't fit (a second plan, no open step); the
+model reads the plan's progress from their results, not from the system prompt.
 
 ## System Prompts
 
-Assembled from weighted sections in `runtime/server/default-system-prompts/`.
-Sections cover agent role, workflow rules, tool descriptions, page architecture,
-available bundles, interaction rules, and security constraints.
+Assembled once per conversation from weighted sections in
+`runtime/server/default-system-prompts/`: the `static` ones first, then the
+`per-page` ones. Sections cover agent role, workflow rules, the edit modes, how
+plans work, page architecture, available bundles, the skills and the tools to
+load, interaction rules, and security constraints.
 
 Projects can add custom sections in `blokkli/system-prompts/*.ts` using
 `defineBlokkliAgentSystemPrompt()`.

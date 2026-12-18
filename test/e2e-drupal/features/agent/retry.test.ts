@@ -5,8 +5,10 @@ import type { MockScript, Transcript } from '#blokkli/agent/shared/types'
 import {
   getAgentTranscript,
   submitAgentPrompt,
+  transcriptNotes,
   transcriptText,
   waitForAgentReply,
+  withoutNoteRows,
 } from '../../support/agent'
 import { nextMutation } from '../../support/mutations'
 import { resetSandbox, sandboxHost, workerSandbox } from '../../support/sandbox'
@@ -22,8 +24,11 @@ const script: MockScript = [
 ]
 
 /** The conversation as the model gets it: who said what. */
+/** What the user and the model said, without the editor's notes. */
 function said(transcript: Transcript): string[] {
-  return transcript.messages.map((row) => `${row.type}: ${transcriptText(row)}`)
+  return withoutNoteRows(transcript).map(
+    (row) => `${row.type}: ${transcriptText(row)}`,
+  )
 }
 
 /**
@@ -139,14 +144,22 @@ describe('agent: a message that is sent again', async () => {
     await userMessage(reader, 1)
       .locator('[data-test="agent-message-retry"]')
       .click()
-    // After a restore, the message begins with the editor's context.
     await expect
       .poll(async () => said(await getAgentTranscript(reader)))
       .toEqual([
         'user: first message',
         'agent: Reply one.',
-        expect.stringMatching(/^user: \[Editor context[^]*second message$/),
+        'user: second message',
         'agent: Reply two.',
       ])
+    // After a restore, the editor's state comes again, in full, before the
+    // message.
+    const transcript = await getAgentTranscript(reader)
+    const index = transcript.messages.findIndex(
+      (row) => transcriptText(row) === 'second message',
+    )
+    expect(transcriptNotes(transcript.messages[index - 1]!)[0]).toMatch(
+      /^Editor state: [^]* The conversation was resumed: /,
+    )
   })
 })

@@ -6,6 +6,7 @@ import type {
   MockScript,
   PageChanges,
   PageContext,
+  PageState,
   ServerMessage,
   ServerToolMetadata,
   Transcript,
@@ -13,7 +14,11 @@ import type {
 import { MAX_RESULT_CHARS } from '../../../shared/resultCap'
 import { unpackState } from '../../helpers/storedState'
 import { toolUseEvent } from '../../providers/toolUse'
-import type { AIProvider, StreamEvent } from '../../providers/types'
+import type {
+  AIProvider,
+  ProviderCapabilities,
+  StreamEvent,
+} from '../../providers/types'
 import { Session } from '.'
 import type { SessionStartOptions } from '.'
 
@@ -89,6 +94,14 @@ const tools: ServerToolMetadata[] = [
     paramsSchema: z.object({ query: z.string() }),
     lazy: true,
   },
+  {
+    name: 'delete_page',
+    description: 'Deletes the page.',
+    category: 'mutation',
+    modes: ['editing'],
+    paramsSchema: z.object({ uuid: z.string() }),
+    lazy: true,
+  },
 ]
 
 const pageContext: PageContext = {
@@ -109,18 +122,29 @@ const pageContext: PageContext = {
 
 type Results = Record<string, (params: Record<string, unknown>) => unknown>
 
+/**
+ * The entry a conversation opens with: the editor's whole state, before the
+ * user's first message.
+ */
+function isOpening(blocks: GenericContentBlock[]): boolean {
+  const first = blocks[0]
+  return first?.type === 'note' && first.text.startsWith('Editor state: ')
+}
+
 type SetupOptions = {
   /**
    * Sees every message the session sends. `true` means that the message is
    * dealt with: the peer then doesn't answer it as the editor would.
    */
   onMessage?: (message: ServerMessage) => boolean | void
+  /** What the provider can do with the model. The mock's: everything. */
+  capabilities?: ProviderCapabilities
 }
 
 function setup(
   script: MockScript,
   results: Results = {},
-  { onMessage }: SetupOptions = {},
+  { onMessage, capabilities }: SetupOptions = {},
 ) {
   const session = new Session(tools)
   const sent: ServerMessage[] = []
@@ -149,10 +173,23 @@ function setup(
   } as unknown as Peer
 
   session.useMockProvider(script)
+  if (capabilities) {
+    const { provider } = session as unknown as { provider: AIProvider }
+    Object.assign(session, {
+      provider: { ...provider, capabilities: () => capabilities },
+    })
+  }
   session.init(
     tools.map((t) => t.name),
     { ...pageContext },
   )
+
+  const fullTranscript = (): Transcript => {
+    session.getTranscript(peer)
+    const message = sent.at(-1)!
+    if (message.type !== 'transcript') throw new Error('No transcript.')
+    return message.transcript
+  }
 
   return {
     session,
@@ -169,11 +206,20 @@ function setup(
         })
       })
     },
+    /**
+     * The transcript, with the conversation after its opening: the editor's
+     * state, which the first message comes with, is {@link opening}.
+     */
     transcript(): Transcript {
-      session.getTranscript(peer)
-      const message = sent.at(-1)!
-      if (message.type !== 'transcript') throw new Error('No transcript.')
-      return message.transcript
+      const transcript = fullTranscript()
+      return {
+        ...transcript,
+        messages: transcript.messages.filter((row) => !isOpening(row.seen)),
+      }
+    },
+    /** The editor's state that the conversation's first message came with. */
+    opening(): GenericContentBlock[] {
+      return fullTranscript().messages.find((row) => isOpening(row.seen))!.seen
     },
     /** The ids under which the session recorded the user's messages. */
     recorded(): string[] {
@@ -186,6 +232,7 @@ function setup(
       let request = 0
       const provider: AIProvider = {
         name: 'events',
+        capabilities: () => ({ deferredTools: true, systemMessages: true }),
         async *createStream() {
           const events = requests[request++] ?? [
             { type: 'message_end', stop_reason: 'end_turn' },
@@ -208,7 +255,7 @@ function setup(
       if (message?.type !== 'conversation_state') throw new Error('No state.')
       const state = unpackState(message.state, SECRET)
       if (!state) throw new Error('The state has no valid signature.')
-      return state.entries
+      return state.entries.filter((entry) => !isOpening(entry.blocks))
     },
     peer,
   }
@@ -317,34 +364,11 @@ describe('the agent loop', () => {
     expect(requests.map((r) => r.messages)).toEqual([
       1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21,
     ])
-    const all = changes(transcript())
-    expect(all.flat().filter((c) => c.startsWith('messages'))).toEqual([])
-    expect(all).toMatchInlineSnapshot(`
-      [
-        [],
-        [],
-        [],
-        [],
-        [
-          "system: block 1 ("## Available Skills") differs",
-          "tools: added: search_text; removed: load_tools",
-        ],
-        [],
-        [
-          "system: block 2 ("## PLAN MODE ENABLED") is new",
-          "tools: added: complete_plan_step; removed: create_plan",
-        ],
-        [],
-        [
-          "system: block 2 ("## PLAN MODE ENABLED") differs",
-        ],
-        [],
-        [
-          "system: block 2 ("## PLAN MODE ENABLED") is gone",
-          "tools: added: create_plan; removed: complete_plan_step",
-        ],
-      ]
-    `)
+    // Nothing of a request differs from the one before: not the system
+    // prompt (a skill and a tool were loaded, a plan ran), not the tools,
+    // not a message.
+    expect(changes(transcript())).toEqual(requests.map(() => []))
+    expect(requests.every((r) => r.verdict.unchanged)).toBe(true)
   })
 
   it('sends every earlier message as it was', async () => {
@@ -902,7 +926,7 @@ describe('a response that the user stops', () => {
       'prompt',
     ])
     expect(toolResults(stored.map((e) => e.blocks))).toEqual({
-      harness_2: '{"text":"Old"}',
+      harness_3: '{"text":"Old"}',
     })
     expect(stored.at(-1)!.blocks).toEqual([STOPPED])
   })
@@ -1196,17 +1220,18 @@ describe('a message that replaces another', () => {
     const env = setup([agent('First.'), agent('Second.'), agent('Third.')])
     await env.prompt('One.')
     await env.prompt('Two.')
-    expect(env.recorded()).toEqual(['e1', 'e3'])
+    // "e1" is the editor's state, which the first message came with.
+    expect(env.recorded()).toEqual(['e2', 'e4'])
 
-    await env.prompt('Two, again.', { replaces: 'e3' })
+    await env.prompt('Two, again.', { replaces: 'e4' })
     expect(env.stored().map((e) => [e.id, e.blocks[0]])).toEqual([
-      ['e1', { type: 'text', text: 'One.' }],
-      ['e2', { type: 'text', text: 'First.' }],
-      ['e5', { type: 'text', text: 'Two, again.' }],
+      ['e2', { type: 'text', text: 'One.' }],
+      ['e3', { type: 'text', text: 'First.' }],
+      ['e6', { type: 'text', text: 'Two, again.' }],
       // The model's second response again: the first one stayed.
-      ['e6', { type: 'text', text: 'Second.' }],
+      ['e7', { type: 'text', text: 'Second.' }],
     ])
-    expect(env.recorded()).toEqual(['e1', 'e3', 'e5'])
+    expect(env.recorded()).toEqual(['e2', 'e4', 'e6'])
   })
 
   it('counts no message that the server wrote', async () => {
@@ -1242,7 +1267,11 @@ describe('a message that replaces another', () => {
 
     await env.prompt('Change the page.')
     await env.prompt('And now?')
-    const continues = { type: 'text', text: '[Continue with the plan.]' }
+    // It names the step: the system prompt doesn't say how far a plan is.
+    const continues = {
+      type: 'text',
+      text: '[Continue with the plan "Two changes". The current step is 1 of 2, "First": Write the first. Do its work by calling tools, then call complete_plan_step.]',
+    }
     expect(prompts()).toEqual([
       [0, 'user', { type: 'text', text: 'Change the page.' }],
       [4, 'server', continues],
@@ -1269,7 +1298,8 @@ describe('a message that replaces another', () => {
     await env.prompt('One.')
     const before = env.stored()
 
-    for (const id of ['e2', 'e9', '']) {
+    // The editor's state ("e1"), the model's response ("e3"), no entry.
+    for (const id of ['e1', 'e3', 'e9', '']) {
       env.sent.length = 0
       env.session.start(env.peer, {
         prompt: 'Two.',
@@ -1461,5 +1491,613 @@ describe('the changes of the page that the editor reports', () => {
         row.blocks.some((block) => block.type === 'note'),
       ),
     ).toBe(false)
+  })
+})
+
+describe('the system prompt and the tools', () => {
+  const declared = (transcript: Transcript) =>
+    transcript.tools.map((tool) => [tool.name, tool.deferred ?? false])
+  const section = (transcript: Transcript, id: string) =>
+    transcript.system.find((s) => s.id === id)?.content ?? ''
+  const state = (overrides: Partial<PageState> = {}): PageState => ({
+    editMode: 'editing',
+    entityLanguage: 'en',
+    isPublished: true,
+    title: 'Trams',
+    ...overrides,
+  })
+  const plan = call('p1', 'create_plan', {
+    title: 'Two changes',
+    steps: [
+      { label: 'First', description: 'Write the first.' },
+      { label: 'Second', description: 'Write the second.' },
+    ],
+  })
+
+  it('declares every tool once, by name, the loadable ones deferred', async () => {
+    const env = setup([agent('Hello.')])
+    // Before the first message: what a conversation would get.
+    const before = env.transcript()
+    await env.prompt('Hi.')
+    const after = env.transcript()
+
+    expect(declared(after)).toEqual([
+      ['complete_plan_step', false],
+      ['create_plan', false],
+      ['delete_page', true],
+      ['load_skills', false],
+      ['load_tools', false],
+      ['read_page', false],
+      ['search_text', true],
+      ['write_page', false],
+    ])
+    expect(before.tools).toEqual(after.tools)
+    expect(before.system).toEqual(after.system)
+  })
+
+  it('says which edit modes a tool is limited to', async () => {
+    const env = setup([agent('Hello.')])
+    await env.prompt('Hi.')
+    const transcript = env.transcript()
+
+    const tool = (name: string) =>
+      transcript.tools.find((t) => t.name === name)!.description
+    expect(tool('delete_page')).toBe(
+      'Deletes the page. Only in the edit mode "editing".',
+    )
+    expect(tool('search_text')).toBe('Searches the page.')
+    // The list of what can be loaded names every such tool, whatever is
+    // loaded and whatever the mode.
+    const list = section(transcript, 'available-tools')
+    expect(list.slice(list.indexOf('###'))).toBe(
+      [
+        '### `delete_page`\nDeletes the page. Only in the edit mode "editing".',
+        '### `search_text`\nSearches the page.',
+      ].join('\n\n'),
+    )
+  })
+
+  it('keeps both whatever the mode, the plan and what is loaded', async () => {
+    const env = setup(
+      [
+        agent(call('t1', 'load_tools', { tools: ['search_text'] })),
+        agent(call('t2', 'load_skills', { names: ['searching'] })),
+        agent(plan),
+        agent(call('t3', 'write_page', { text: 'First' })),
+        agent(call('t4', 'complete_plan_step')),
+        agent(call('t5', 'write_page', { text: 'Second' })),
+        agent(call('t6', 'complete_plan_step')),
+        agent('Done.'),
+        agent('Read only now.'),
+      ],
+      { write_page: () => ({ success: true }) },
+    )
+    await env.prompt('Change the page.')
+    const first = env.transcript()
+    await env.prompt('And now?', {
+      pageState: state({ editMode: 'readonly', entityLanguage: 'de' }),
+    })
+    const second = env.transcript()
+
+    expect(second.requests).toHaveLength(9)
+    expect(env.sent.findLast((m) => m.type === 'done')).toEqual({
+      type: 'done',
+      message: 'Read only now.',
+    })
+    expect(changes(second)).toEqual(second.requests.map(() => []))
+    expect(second.tools).toEqual(first.tools)
+    expect(second.system).toEqual(first.system)
+    // Nothing in the system prompt says what is loaded or how far a plan is.
+    const text = second.system.map((s) => s.content).join('\n')
+    expect(text).not.toContain('Two changes')
+    expect(text).not.toContain('readonly"')
+  })
+
+  it('throws when a request rewrites the one before it', async () => {
+    const env = setup([agent('One.'), agent('Two.')])
+    await env.prompt('First.')
+    // Nothing in the session does this: the test changes the system prompt.
+    const { head } = env.session as unknown as {
+      head: { systemPrompt: { text: string }[] }
+    }
+    head.systemPrompt[0]!.text = 'You edit another page.'
+    env.sent.length = 0
+    await env.prompt('Second.')
+
+    expect(env.sent.filter((m) => m.type === 'error')).toEqual([
+      expect.objectContaining({
+        message: expect.stringContaining(
+          "A request to the model doesn't begin with the one before it (system: ",
+        ),
+      }),
+    ])
+    // The request wasn't sent.
+    expect(env.sent.some((m) => m.type === 'text_delta')).toBe(false)
+  })
+
+  describe('a tool that is loaded', () => {
+    it('is named by the result of load_tools', async () => {
+      const env = setup([
+        agent(
+          call('t1', 'load_tools', {
+            tools: ['search_text', 'read_page', 'fly'],
+          }),
+        ),
+        agent(call('t2', 'load_tools', { tools: ['read_page'] })),
+        agent(call('t3', 'load_tools', { tools: ['fly'] })),
+        agent('Done.'),
+      ])
+      await env.prompt('Search.')
+      const stored = env.stored()
+
+      expect(stored[2]!.blocks).toEqual([
+        {
+          type: 'tool_result',
+          tool_use_id: 't1',
+          content:
+            '{"loaded":["search_text"],"always_available":["read_page"],"not_found":["fly"]}',
+          references: ['search_text'],
+        },
+        // The API takes no text beside the names of the tools.
+        {
+          type: 'text',
+          text: 'Available without loading: read_page. There are no tools named: fly.',
+        },
+      ])
+      expect(stored[4]!.blocks).toEqual([
+        {
+          type: 'tool_result',
+          tool_use_id: 't2',
+          content: '{"loaded":[],"always_available":["read_page"]}',
+        },
+      ])
+      expect(stored[6]!.blocks).toEqual([
+        {
+          type: 'tool_result',
+          tool_use_id: 't3',
+          content:
+            '{"error":"No tools were loaded. There are no tools named: fly."}',
+          is_error: true,
+        },
+      ])
+    })
+
+    it('comes with the skill that needs it, once', async () => {
+      const env = setup([
+        agent(call('t1', 'load_skills', { names: ['searching'] })),
+        agent(call('t2', 'load_skills', { names: ['searching'] })),
+        agent('Done.'),
+      ])
+      await env.prompt('Search.')
+      const stored = env.stored()
+
+      expect(stored[2]!.blocks).toEqual([
+        {
+          type: 'tool_result',
+          tool_use_id: 't1',
+          content: '{"loaded":["searching"],"tools_loaded":["search_text"]}',
+          references: ['search_text'],
+        },
+        {
+          type: 'skill',
+          name: 'searching',
+          text: '# Skill: searching\n\nSearch for the word itself.',
+        },
+      ])
+      // Its text is in the conversation: it isn't sent again.
+      expect(stored[4]!.blocks).toEqual([
+        {
+          type: 'tool_result',
+          tool_use_id: 't2',
+          content: '{"loaded":[],"already_loaded":["searching"]}',
+        },
+      ])
+      expect(
+        env.sent.filter((m) => m.type === 'server_tool_result'),
+      ).toHaveLength(1)
+    })
+
+    it('is loaded once by two calls of one response', async () => {
+      const env = setup([
+        agent(
+          call('t1', 'load_skills', { names: ['searching'] }),
+          call('t2', 'load_skills', { names: ['searching'] }),
+        ),
+        agent('Done.'),
+      ])
+      await env.prompt('Search.')
+
+      expect(
+        env
+          .stored()
+          .flatMap((e) => e.blocks)
+          .filter((b) => b.type === 'skill'),
+      ).toHaveLength(1)
+    })
+
+    it('is still loaded after a restore', async () => {
+      const first = setup([
+        agent(call('t1', 'load_skills', { names: ['searching'] })),
+        agent('Done.'),
+      ])
+      await first.prompt('Search.')
+      const stored = unpackState(first.state(), SECRET)!
+      expect(Object.keys(stored).sort()).toEqual([
+        'entries',
+        'lastId',
+        'version',
+      ])
+
+      // The script of the restored conversation goes on at its third turn.
+      const second = setup([
+        agent('Never played.'),
+        agent('Never played.'),
+        agent(call('t2', 'load_skills', { names: ['searching'] })),
+        agent('Done.'),
+      ])
+      second.session.restoreConversation(first.state(), SECRET)
+      await second.prompt('Search again.')
+
+      expect(toolResults(second.stored().map((e) => e.blocks)).t2).toBe(
+        '{"loaded":[],"already_loaded":["searching"]}',
+      )
+    })
+
+    it('is loaded for the model by a call the server writes', async () => {
+      const env = setup([agent('One.'), agent('Two.')])
+      const loading = {
+        autoLoadSkills: ['searching', 'unknown'],
+        autoLoadTools: ['search_text', 'delete_page', 'read_page'],
+      }
+      await env.prompt('First.', loading)
+
+      expect(rows(env.stored())).toEqual([
+        { kind: 'prompt', blocks: [{ type: 'text', text: 'First.' }] },
+        {
+          kind: 'response',
+          harness: true,
+          blocks: [
+            {
+              type: 'tool_use',
+              id: 'harness_3',
+              name: 'load_skills',
+              input: { names: ['searching'] },
+            },
+          ],
+        },
+        {
+          kind: 'results',
+          harness: true,
+          blocks: [
+            {
+              type: 'tool_result',
+              tool_use_id: 'harness_3',
+              content:
+                '{"loaded":["searching"],"tools_loaded":["search_text"]}',
+              references: ['search_text'],
+            },
+            {
+              type: 'skill',
+              name: 'searching',
+              text: '# Skill: searching\n\nSearch for the word itself.',
+            },
+          ],
+        },
+        // The skill loaded its tool: only the other one is left to load.
+        {
+          kind: 'response',
+          harness: true,
+          blocks: [
+            {
+              type: 'tool_use',
+              id: 'harness_6',
+              name: 'load_tools',
+              input: { tools: ['delete_page'] },
+            },
+          ],
+        },
+        {
+          kind: 'results',
+          harness: true,
+          blocks: [
+            {
+              type: 'tool_result',
+              tool_use_id: 'harness_6',
+              content: '{"loaded":["delete_page"]}',
+              references: ['delete_page'],
+            },
+          ],
+        },
+        { kind: 'response', blocks: [{ type: 'text', text: 'One.' }] },
+      ])
+      // The user isn't told of a load they didn't see the model ask for.
+      expect(env.sent.some((m) => m.type === 'server_tool_result')).toBe(false)
+
+      // Nothing is loaded twice.
+      await env.prompt('Second.', loading)
+      expect(env.stored().map((e) => e.kind)).toEqual([
+        'prompt',
+        'response',
+        'results',
+        'response',
+        'results',
+        'response',
+        'prompt',
+        'response',
+      ])
+      expect(changes(env.transcript())).toEqual([[], []])
+    })
+
+    it('runs when the model calls it without loading it', async () => {
+      const env = setup(
+        [
+          agent(call('t1', 'search_text', { query: 'tram' })),
+          agent(call('t2', 'search_text', { text: 'tram' })),
+          agent('Done.'),
+        ],
+        { search_text: () => ({ matches: 2 }) },
+      )
+      await env.prompt('Search.')
+      const results = toolResults(env.stored().map((e) => e.blocks))
+
+      expect(results.t1).toBe('{"matches":2}')
+      // A guessed input that doesn't fit: the tool's parameters come with
+      // loading it.
+      expect(JSON.parse(results.t2!).error).toMatch(
+        /^Invalid input: [\s\S]+\n\nThe tool "search_text" isn't loaded yet: load it with load_tools first, which gives you its parameters\.$/,
+      )
+    })
+
+    it('gets no such hint once it is loaded', async () => {
+      const env = setup([
+        agent(call('t1', 'load_tools', { tools: ['search_text'] })),
+        agent(call('t2', 'search_text', { text: 'tram' })),
+        agent('Done.'),
+      ])
+      await env.prompt('Search.')
+      const results = toolResults(env.stored().map((e) => e.blocks))
+
+      expect(JSON.parse(results.t2!).error).toMatch(/^Invalid input: /)
+      expect(results.t2).not.toContain("isn't loaded yet")
+    })
+  })
+
+  describe('a provider that defers no tools', () => {
+    const capabilities = { deferredTools: false, systemMessages: false }
+
+    it('gets every tool in full, and none to load them with', async () => {
+      const env = setup(
+        [
+          agent(call('t1', 'load_skills', { names: ['searching'] })),
+          agent('Done.'),
+        ],
+        {},
+        { capabilities },
+      )
+      await env.prompt('Search.', { autoLoadTools: ['search_text'] })
+      const transcript = env.transcript()
+
+      expect(declared(transcript)).toEqual([
+        ['complete_plan_step', false],
+        ['create_plan', false],
+        ['delete_page', false],
+        ['load_skills', false],
+        ['read_page', false],
+        ['search_text', false],
+        ['write_page', false],
+      ])
+      expect(section(transcript, 'available-tools')).toBe('')
+      // The skill's result names no tools: all of them are declared.
+      expect(env.stored()[2]!.blocks).toEqual([
+        {
+          type: 'tool_result',
+          tool_use_id: 't1',
+          content: '{"loaded":["searching"]}',
+        },
+        expect.objectContaining({ type: 'skill', name: 'searching' }),
+      ])
+      expect(env.stored().map((e) => e.kind)).toEqual([
+        'prompt',
+        'response',
+        'results',
+        'response',
+      ])
+    })
+  })
+
+  describe('a tool that the mode or the plan does not allow', () => {
+    it('is refused with the reason', async () => {
+      const env = setup([
+        agent(call('t1', 'load_tools', { tools: ['delete_page'] })),
+        agent(call('t2', 'delete_page', { uuid: 'p1' })),
+        agent('Refused.'),
+      ])
+      await env.prompt('Delete it.', {
+        pageState: state({ editMode: 'readonly' }),
+      })
+      const results = toolResults(env.stored().map((e) => e.blocks))
+
+      // It can be loaded in any mode: the list of tools doesn't change.
+      expect(results.t1).toBe('{"loaded":["delete_page"]}')
+      expect(JSON.parse(results.t2!)).toEqual({
+        error:
+          'The tool "delete_page" is not available in the current edit mode ("readonly"). The section "Edit Modes" of the system prompt says what each mode allows.',
+      })
+      expect(env.sent.some((m) => m.type === 'tool_call')).toBe(false)
+    })
+
+    it('refuses a second plan while one runs', async () => {
+      const env = setup(
+        [
+          agent(plan),
+          agent({ ...plan, id: 'p2' }),
+          agent(call('t1', 'write_page', { text: 'First' })),
+          agent(call('t2', 'complete_plan_step')),
+          agent(call('t3', 'write_page', { text: 'Second' })),
+          agent(call('t4', 'complete_plan_step')),
+          agent('Done.'),
+        ],
+        { write_page: () => ({ success: true }) },
+      )
+      await env.prompt('Change the page.')
+      const results = toolResults(env.stored().map((e) => e.blocks))
+
+      expect(JSON.parse(results.p2!)).toEqual({
+        error:
+          'The plan "Two changes" is running, and only one plan runs at a time. Complete its steps with complete_plan_step first.',
+      })
+      expect(env.sent.findLast((m) => m.type === 'done')).toEqual({
+        type: 'done',
+        message: 'Done.',
+      })
+    })
+
+    it('refuses to complete a step when no plan runs', async () => {
+      const env = setup([
+        agent(call('t1', 'complete_plan_step')),
+        agent('Done.'),
+      ])
+      await env.prompt('Go on.')
+
+      expect(
+        JSON.parse(toolResults(env.stored().map((e) => e.blocks)).t1!),
+      ).toEqual({
+        error:
+          'No plan is running, so there is no step to complete. A plan starts with create_plan and the approval of the user.',
+      })
+    })
+  })
+})
+
+describe("the editor's state and the selection", () => {
+  const state = (overrides: Partial<PageState> = {}): PageState => ({
+    editMode: 'editing',
+    entityLanguage: 'en',
+    isPublished: true,
+    title: 'Trams',
+    ...overrides,
+  })
+  /** Every entry, the opening included. */
+  const entries = (env: ReturnType<typeof setup>) =>
+    unpackState(env.state(), SECRET)!.entries
+
+  it('comes in full with the first message, in an entry of its own', async () => {
+    const env = setup([agent('One.'), agent('Two.')])
+    await env.prompt('First.')
+
+    expect(entries(env)[0]).toEqual({
+      id: 'e1',
+      kind: 'prompt',
+      harness: true,
+      blocks: [
+        {
+          type: 'note',
+          text: 'Editor state: the edit mode is "editing", the content language is "en". The page is published.',
+        },
+        // The page's text, not the editor's.
+        { type: 'note', text: 'Page title: "Trams"', data: true },
+      ],
+    })
+    // The model gets it with the message, as one message of the user.
+    expect(env.transcript().requests[0]!.messages).toBe(1)
+
+    // Nothing changed: the second message comes without it.
+    await env.prompt('Second.', { pageState: state() })
+    expect(rows(env.stored())).toEqual([
+      { kind: 'prompt', blocks: [{ type: 'text', text: 'First.' }] },
+      { kind: 'response', blocks: [{ type: 'text', text: 'One.' }] },
+      { kind: 'prompt', blocks: [{ type: 'text', text: 'Second.' }] },
+      { kind: 'response', blocks: [{ type: 'text', text: 'Two.' }] },
+    ])
+  })
+
+  it('says what changed of it, and keeps that when the message is replaced', async () => {
+    const env = setup([agent('One.'), agent('Two.')])
+    await env.prompt('First.')
+    await env.prompt('Second.', {
+      pageState: state({ editMode: 'readonly', title: 'Buses' }),
+    })
+    const changed = {
+      kind: 'prompt',
+      harness: true,
+      blocks: [
+        {
+          type: 'note',
+          text: 'Editor state changed: the edit mode is now "readonly" (was "editing").',
+        },
+        { type: 'note', text: 'The page title is now "Buses"', data: true },
+      ],
+    }
+    expect(rows(env.stored()).slice(2)).toEqual([
+      changed,
+      { kind: 'prompt', blocks: [{ type: 'text', text: 'Second.' }] },
+      { kind: 'response', blocks: [{ type: 'text', text: 'Two.' }] },
+    ])
+
+    // The model was told once: the message's replacement isn't told again.
+    // (The script plays its second response again: the first one stayed.)
+    await env.prompt('Second, again.', {
+      replaces: env.recorded()[1],
+      pageState: state({ editMode: 'readonly', title: 'Buses' }),
+    })
+    expect(rows(env.stored()).slice(2)).toEqual([
+      changed,
+      { kind: 'prompt', blocks: [{ type: 'text', text: 'Second, again.' }] },
+      { kind: 'response', blocks: [{ type: 'text', text: 'Two.' }] },
+    ])
+  })
+
+  it('comes in full again after a restore', async () => {
+    const first = setup([agent('One.')])
+    await first.prompt('First.')
+
+    const second = setup([agent('Never played.'), agent('Two.')])
+    second.session.restoreConversation(first.state(), SECRET)
+    await second.prompt('Second.')
+
+    expect(rows(second.stored()).slice(2)).toEqual([
+      { kind: 'prompt', blocks: [{ type: 'text', text: 'Second.' }] },
+      { kind: 'response', blocks: [{ type: 'text', text: 'Two.' }] },
+    ])
+    expect(entries(second)[3]).toEqual({
+      id: 'e4',
+      kind: 'prompt',
+      harness: true,
+      blocks: [
+        {
+          type: 'note',
+          text: 'Editor state: the edit mode is "editing", the content language is "en". The page is published. The conversation was resumed: earlier messages may have been written in another state.',
+        },
+        { type: 'note', text: 'Page title: "Trams"', data: true },
+      ],
+    })
+  })
+
+  it("puts the selection into the user's message", async () => {
+    const env = setup([agent('One.')])
+    const selected = (uuid: string) => [{ uuid, bundle: 'text', label: 'Text' }]
+    await env.prompt('Shorten this.', { selectedBlocks: selected('p1') })
+
+    const note = (uuid: string) => ({
+      type: 'note',
+      text: `The user had these paragraphs selected in the editor when they sent their message: text (${uuid}).`,
+    })
+    expect(rows(env.stored())[0]).toEqual({
+      kind: 'prompt',
+      blocks: [note('p1'), { type: 'text', text: 'Shorten this.' }],
+    })
+
+    // A retry sends the selection it was sent with.
+    await env.prompt('Shorten this.', {
+      replaces: env.recorded()[0],
+      selectedBlocks: selected('p2'),
+    })
+    expect(rows(env.stored())).toEqual([
+      {
+        kind: 'prompt',
+        blocks: [note('p2'), { type: 'text', text: 'Shorten this.' }],
+      },
+      { kind: 'response', blocks: [{ type: 'text', text: 'One.' }] },
+    ])
   })
 })

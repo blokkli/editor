@@ -60,26 +60,26 @@ export default defineBlokkliAgentTool({
 
 ### Required
 
-| Property       | Type                    | Description                                                                                      |
-| -------------- | ----------------------- | ------------------------------------------------------------------------------------------------ |
-| `name`         | `string`                | Unique tool name in `snake_case`                                                                 |
-| `description`  | `string`                | Description shown to the LLM                                                                     |
-| `category`     | `'query' \| 'mutation'` | Whether the tool reads or modifies state                                                         |
-| `modes`        | `EditMode[]`            | Edit modes where this tool is available (`'editing'`, `'translating'`, `'readonly'`, `'review'`) |
-| `label`        | `($t) => string`        | Label shown while the tool is executing                                                          |
-| `paramsSchema` | `z.ZodType`             | Zod schema for input parameters                                                                  |
-| `resultSchema` | `z.ZodType`             | Zod schema for the result                                                                        |
-| `execute`      | `(ctx, params) => ...`  | The tool implementation                                                                          |
+| Property       | Type                    | Description                                                                                         |
+| -------------- | ----------------------- | --------------------------------------------------------------------------------------------------- |
+| `name`         | `string`                | Unique tool name in `snake_case`                                                                    |
+| `description`  | `string`                | Description shown to the LLM                                                                        |
+| `category`     | `'query' \| 'mutation'` | Whether the tool reads or modifies state                                                            |
+| `modes`        | `EditMode[]`            | Edit modes in which the tool can be called (`'editing'`, `'translating'`, `'readonly'`, `'review'`) |
+| `label`        | `($t) => string`        | Label shown while the tool is executing                                                             |
+| `paramsSchema` | `z.ZodType`             | Zod schema for input parameters                                                                     |
+| `resultSchema` | `z.ZodType`             | Zod schema for the result                                                                           |
+| `execute`      | `(ctx, params) => ...`  | The tool implementation                                                                             |
 
 ### Optional
 
-| Property                 | Type               | Description                                                                                                   |
-| ------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------- |
-| `icon`                   | `string`           | Icon name displayed in the UI                                                                                 |
-| `lazy`                   | `boolean`          | If `true`, tool is not sent to the LLM until activated via `load_tools`. Listed by name in the system prompt. |
-| `requiresApproval`       | `boolean`          | If `true`, mutation tools require explicit user approval before applying.                                     |
-| `requiredAdapterMethods` | `AdapterMethods[]` | Adapter methods that must exist for this tool to be available.                                                |
-| `component`              | `Component`        | Vue component for interactive tools (see below).                                                              |
+| Property                 | Type               | Description                                                                                                 |
+| ------------------------ | ------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `icon`                   | `string`           | Icon name displayed in the UI                                                                               |
+| `lazy`                   | `boolean`          | If `true`, the LLM loads the tool with `load_tools` before it uses it. Listed by name in the system prompt. |
+| `requiresApproval`       | `boolean`          | If `true`, mutation tools require explicit user approval before applying.                                   |
+| `requiredAdapterMethods` | `AdapterMethods[]` | Adapter methods that must exist for this tool to be available.                                              |
+| `component`              | `Component`        | Vue component for interactive tools (see below).                                                            |
 
 ## Query Tools
 
@@ -245,9 +245,10 @@ tokens were spent, whether the tool then applies, fails or is cancelled.
 
 ## Lazy Tools
 
-Mark tools as `lazy: true` to keep them out of the initial tool set. The LLM
-sees their name and description in the system prompt and can load them on demand
-via the built-in `load_tools` tool:
+Mark tools as `lazy: true` to keep their parameters out of the model's context
+until it needs them. The LLM sees their name and description in the system
+prompt and loads them on demand via the built-in `load_tools` tool (a skill or a
+prompt can load them too):
 
 ```ts
 export default defineBlokkliAgentTool({
@@ -257,7 +258,21 @@ export default defineBlokkliAgentTool({
 })
 ```
 
-This is useful for tools that are rarely needed or have large schemas.
+This is useful for tools that are rarely needed or have large schemas. Keep the
+three to five tools the agent uses most not lazy.
+
+A conversation's list of tools never changes: every tool is declared with its
+first request, the lazy ones deferred (Anthropic's `defer_loading`), and the
+result of `load_tools` names the tools it loaded. With a provider or model that
+can't defer tools, every tool is declared in full and `lazy` has no effect.
+
+## Edit Modes
+
+A tool's `modes` say in which edit modes it can be called. The tool is declared
+in every mode, since the mode can change while a conversation runs (the user
+takes ownership of the page) and the tools can't. Its description gets a
+sentence that names its modes ("Only in the edit mode "editing"."), and a call
+in another mode is refused with that reason before it reaches the editor.
 
 ## Results Stay in the Conversation
 

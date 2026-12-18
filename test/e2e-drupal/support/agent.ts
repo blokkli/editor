@@ -82,9 +82,9 @@ export async function answerAgentQuestion(
 /**
  * Round-trip a `get_transcript` request to the server and return the response.
  * Uses the test seam the agent Container installs in mock mode, so the
- * sidebar must already be open (`openAgentPanel`). The transcript carries the
- * `tools` array as it was at the last LLM request — assert on that to verify
- * routing-driven auto-load actually activated a lazy tool.
+ * sidebar must already be open (`openAgentPanel`). The transcript has the
+ * conversation's system prompt and tools, which are the same for each of its
+ * requests, and every entry of the conversation as it was recorded.
  */
 export async function getAgentTranscript(page: Page): Promise<Transcript> {
   await page.waitForFunction(
@@ -96,14 +96,45 @@ export async function getAgentTranscript(page: Page): Promise<Transcript> {
 }
 
 /**
- * The text of a transcript's row: a user message's words with the notes
- * before them, or what the agent wrote. Empty for a row of tool results.
+ * The text of a transcript's row: the user's words, or what the agent wrote.
+ * Empty for a row of tool results, and for one that has only notes.
  */
 export function transcriptText(message: TranscriptMessage): string {
   return message.seen
     .filter((block) => block.type === 'text')
     .map((block) => block.text)
     .join('\n')
+}
+
+/**
+ * What the editor told the model in a row: the notes it wrote, which the
+ * user didn't (the editor's state, the selection, the user's changes).
+ */
+export function transcriptNotes(message: TranscriptMessage): string[] {
+  return message.seen.flatMap((block) =>
+    block.type === 'note' ? [block.text] : [],
+  )
+}
+
+/**
+ * The rows after a conversation's opening: the editor's state, which the
+ * server records before the user's first message.
+ */
+export function afterOpening(transcript: Transcript): TranscriptMessage[] {
+  const [first, ...rest] = transcript.messages
+  return first && transcriptNotes(first)[0]?.startsWith('Editor state: ')
+    ? rest
+    : transcript.messages
+}
+
+/**
+ * The rows of a conversation without those that hold only notes of the
+ * editor: what the user, the model and the tools said.
+ */
+export function withoutNoteRows(transcript: Transcript): TranscriptMessage[] {
+  return transcript.messages.filter(
+    (row) => !row.seen.every((block) => block.type === 'note'),
+  )
 }
 
 /**

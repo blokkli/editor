@@ -31,7 +31,6 @@ const state: Omit<StoredState, 'version'> = {
     },
   ],
   lastId: 4,
-  activatedLazyTools: ['search_text'],
 }
 
 describe('the stored state', () => {
@@ -73,7 +72,7 @@ describe('the stored state', () => {
   it('is refused when any of it changed', () => {
     const packed = packState(state, 's3cr3t')
     // Another state, validly packed, with the first one's signature.
-    const other = packState({ ...state, activatedLazyTools: [] }, 's3cr3t')
+    const other = packState({ ...state, lastId: 5 }, 's3cr3t')
     expect(unpackState({ ...packed, state: other.state }, 's3cr3t')).toBeNull()
     expect(unpackState({ ...packed, hash: other.hash }, 's3cr3t')).toBeNull()
     expect(unpackState({ ...packed, hash: 'not hex' }, 's3cr3t')).toBeNull()

@@ -117,40 +117,46 @@ When an object, `en` is required as the fallback. Other supported languages:
 
 ## Context-Aware Skills
 
-The `getContents` function receives the current `PageContext`. Return `null` to
-hide the skill when it's not applicable:
+The `getContents` function receives the page's context. Return `null` to hide
+the skill when it's not applicable:
 
 ```ts
 export default defineBlokkliAgentSkill({
-  name: 'german-rules',
+  name: 'news-rules',
   label: {
-    en: 'German Writing Rules',
-    de: 'Deutsche Schreibregeln',
+    en: 'News Writing Rules',
+    de: 'Schreibregeln für News',
   },
-  description: 'Grammar and style rules for German content.',
+  description: 'Structure and style rules for news pages.',
   getContents: (context) => {
-    // Only show for German content
-    if (context.entityLanguage !== 'de') {
+    // Only for news pages
+    if (context.entityBundle !== 'news') {
       return null
     }
-    return `## German Writing Rules
+    return `## News Writing Rules
 ...
 `
   },
 })
 ```
 
-The `PageContext` includes:
+`getContents` is called once, when a conversation begins: the list of skills is
+part of the system prompt, which stays the same for the whole conversation. So
+the context (`StablePageContext`) holds what stays as it is while the editor is
+open:
 
 | Property            | Description                                      |
 | ------------------- | ------------------------------------------------ |
-| `title`             | Page title                                       |
 | `entityType`        | Page entity type                                 |
 | `entityBundle`      | Page bundle (e.g. `'article'`, `'landing_page'`) |
-| `entityLanguage`    | Content language code (e.g. `'en'`, `'de'`)      |
 | `interfaceLanguage` | UI language code                                 |
-| `editMode`          | Current edit mode                                |
 | `bundles`           | Available block bundles                          |
+
+The page's title, its content language, whether it's published and the edit mode
+can change while a conversation runs, so the context doesn't have them. The
+model gets them with the user's messages. For rules that depend on them, write
+the condition into the skill's text ("For German content: …") and its
+description ("Rules for German content").
 
 ## Full Example
 

@@ -1,8 +1,5 @@
 import { defineBlokkliAgentSystemPrompt } from '../system-prompts'
-import {
-  formatContentField,
-  getEditModeDescription,
-} from '../system-prompts/helpers'
+import { formatContentField } from '../system-prompts/helpers'
 
 export default defineBlokkliAgentSystemPrompt({
   id: 'page-context',
@@ -10,40 +7,28 @@ export default defineBlokkliAgentSystemPrompt({
   weight: 800,
   cacheGroup: 'per-page',
   getPrompt: ({ pageContext }) => {
-    let intro = `The title of the page being edited is "${pageContext.title}".`
-    if (pageContext.isPublished === true) {
-      intro += ' The page is currently published.'
-    } else if (pageContext.isPublished === false) {
-      intro += ' The page is currently not published.'
-    }
-
-    intro += ` The UUID is "${pageContext.entityUuid}", its entity type is "${pageContext.entityType}" and the bundle is "${pageContext.entityBundle}", but the user refers to the bundle as "${pageContext.bundleLabel}".`
-
-    if (pageContext.entityLanguage) {
-      intro += ` The ISO language code for content on this page is "${pageContext.entityLanguage}".`
-    }
-
-    const lines = [intro]
-
-    if (pageContext.editMode === 'editing') {
-      lines.push(
-        '',
-        '### Parent for Root-Level Paragraphs',
-        '',
-        'When adding paragraphs directly to the page, use this parent object:',
-        '```json',
-        JSON.stringify(
-          {
-            type: pageContext.entityType,
-            uuid: pageContext.entityUuid,
-            field: '<field_name>',
-          },
-          null,
-          2,
-        ),
-        '```',
-      )
-    }
+    // What can change while the editor is open isn't here: this text is
+    // written once for a conversation.
+    const lines = [
+      `The page being edited has the UUID "${pageContext.entityUuid}". Its entity type is "${pageContext.entityType}" and the bundle is "${pageContext.entityBundle}", but the user refers to the bundle as "${pageContext.bundleLabel}".`,
+      '',
+      "The page's title, its content language, whether it is published and the edit mode can change while you work. They come with the user's messages, as the editor's state: the latest one is current.",
+      '',
+      '### Parent for Root-Level Paragraphs',
+      '',
+      'When adding paragraphs directly to the page, use this parent object:',
+      '```json',
+      JSON.stringify(
+        {
+          type: pageContext.entityType,
+          uuid: pageContext.entityUuid,
+          field: '<field_name>',
+        },
+        null,
+        2,
+      ),
+      '```',
+    ]
 
     // Add entity content fields if present
     if (pageContext.entityContentFields?.length) {
@@ -91,12 +76,6 @@ export default defineBlokkliAgentSystemPrompt({
         if (a.description) parts.push(`: ${a.description}`)
         lines.push(parts.join(''))
       }
-    }
-
-    // Add edit mode information
-    const editModeDescription = getEditModeDescription(pageContext.editMode)
-    if (editModeDescription) {
-      lines.push('', '## Edit Mode', '', editModeDescription)
     }
 
     return lines.join('\n')

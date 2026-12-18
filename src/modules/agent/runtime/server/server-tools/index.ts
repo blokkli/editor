@@ -29,15 +29,18 @@ export type ServerPlan = {
 // ============================================================================
 
 /**
- * Context available when building tool definitions and schemas.
- * Lets each tool decide visibility and shape its input schema dynamically.
+ * What a server tool's definition is built from, once per conversation. It
+ * holds nothing that changes while the conversation runs: the definition is
+ * part of every request, which has to begin as the one before it did.
  */
 export type ToolDefinitionContext = {
+  /** Every skill of the page. */
   resolvedSkills: ResolvedSkill[]
-  plan: ServerPlan | null
-  unloadedLazyTools: { name: string; description: string }[]
-  /** All lazy tool names, including ones already activated. */
-  lazyToolNames: string[]
+  /**
+   * The tools the model loads before it uses them. Empty where the provider
+   * can't defer tools: every tool is then declared in full.
+   */
+  deferredTools: { name: string; description: string }[]
 }
 
 /**
@@ -50,12 +53,12 @@ export type PlanAnswer = 'approved' | 'rejected' | 'stopped'
  * Context passed to `handle()` — provides access to session state
  * and communication helpers each handler needs.
  */
-export type ServerToolContext = {
+export type ServerToolContext = ToolDefinitionContext & {
   send: (message: ServerMessage) => void
-  resolvedSkills: ResolvedSkill[]
-  lazyToolNames: string[]
-  activatedLazyTools: Set<string>
-  loadedSkills: Set<string>
+  /** The names of all tools of the conversation. */
+  toolNames: string[]
+  /** The skills whose text the conversation already holds. */
+  loadedSkills: ReadonlySet<string>
   plan: ServerPlan | null
   setPlan: (plan: ServerPlan | null) => void
   toClientPlan: () => ClientPlanState | null
@@ -90,7 +93,7 @@ export type ServerToolResult = {
 /**
  * A server-side tool.
  *
- * `inputSchema` is a callback that receives the current turn's context and
+ * `inputSchema` is a callback that receives the conversation's context and
  * returns a zod schema. The schema serves double duty:
  *  - converted to JSON Schema via `z.toJSONSchema()` for the LLM, and
  *  - used for runtime validation of the LLM's response via `.parse()`.
@@ -98,15 +101,16 @@ export type ServerToolResult = {
  * Static tools can ignore the context parameter; dynamic tools (e.g. those
  * with runtime enum values) use it to build the right constraints.
  *
- * `isAvailable` controls whether the tool is offered on a given turn.
- * When omitted the tool is always included.
+ * A tool is declared for a whole conversation or not at all (`isDeclared`):
+ * the list of tools never changes while one runs. A call that isn't
+ * possible right now is refused by `handle`, with the reason.
  */
 export type ServerSideTool<T extends z.ZodType = z.ZodType> = {
   name: string
   description: string
   inputSchema: (ctx: ToolDefinitionContext) => T
-  /** Return false to hide this tool for the current turn. */
-  isAvailable?: (ctx: ToolDefinitionContext) => boolean
+  /** Return false to leave this tool out of the conversation's tools. */
+  isDeclared?: (ctx: ToolDefinitionContext) => boolean
   handle: (
     ctx: ServerToolContext,
     input: z.infer<T>,
@@ -156,14 +160,14 @@ function hasSchema(value: unknown): boolean {
 }
 
 /**
- * Build a ClientToolDefinition from a ServerSideTool for a given context.
- * Returns null when the tool should not be offered this turn.
+ * Build a ClientToolDefinition from a ServerSideTool for a conversation.
+ * Returns null when the tool isn't declared for it.
  */
 export function buildDefinition(
   tool: ServerSideTool,
   ctx: ToolDefinitionContext,
 ): ClientToolDefinition | null {
-  if (tool.isAvailable && !tool.isAvailable(ctx)) {
+  if (tool.isDeclared && !tool.isDeclared(ctx)) {
     return null
   }
   const schema = tool.inputSchema(ctx)

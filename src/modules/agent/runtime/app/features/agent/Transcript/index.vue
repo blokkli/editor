@@ -24,7 +24,7 @@
         <PanelDetails
           v-for="tool in transcript.tools"
           :key="tool.name"
-          :title="tool.name"
+          :title="tool.deferred ? `${tool.name} (loaded on demand)` : tool.name"
           :description="tool.description"
         >
           <pre class="bk-agent-transcript-block">{{
@@ -32,7 +32,7 @@
           }}</pre>
         </PanelDetails>
       </template>
-      <div v-else class="p-panel-gap">No tools loaded.</div>
+      <div v-else class="p-panel-gap">No tools.</div>
     </PanelSection>
 
     <PanelSection title="Messages">

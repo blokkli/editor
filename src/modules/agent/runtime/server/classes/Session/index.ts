@@ -2,12 +2,10 @@ import { z } from 'zod'
 import type { Peer } from 'crossws'
 import type {
   PageContext,
-  ClientToolDefinition,
   ServerToolMetadata,
   ClientPlanState,
   ClientPlanStep,
   ConversationStateSnapshot,
-  GenericSkillBlock,
   MockScript,
   PageState,
   SelectedBlock,
@@ -19,12 +17,8 @@ import type {
 import { coerceStringifiedParams } from '../../../shared/toolParams'
 import { ToolResult } from '../../../shared/toolResult'
 import {
-  buildSystemPrompt,
-  buildSystemPromptEntries,
-} from '../../helpers/agentPrompt'
-import type { ActivePlanContext } from '../../system-prompts/types'
-import {
   createMockProvider,
+  enableMock,
   provider as defaultProvider,
   models,
 } from '#blokkli-build/agent-server'
@@ -32,14 +26,15 @@ import type { AIProvider } from '../../providers/types'
 import { send } from '../../helpers/socket'
 import { ConversationLog } from '../ConversationLog'
 import { Round } from '../Round'
-import { resolveSkills } from '../../helpers/skills'
 import { classifyError } from '../../helpers/errors'
 import { packState, unpackState } from '../../helpers/storedState'
 import { validateMessages } from '../../helpers/messages'
 import { transformText } from '../../helpers/text'
-import { formatSelectionMarker } from '../../helpers/selectionMarker'
-import { formatPageStateNote } from '../../helpers/pageStateNote'
+import { selectionNote } from '../../helpers/selectionNote'
+import { pageStateNotes } from '../../helpers/pageStateNote'
 import { PrefixGuard } from '../../helpers/prefixGuard'
+import { buildHead } from '../../helpers/requestHead'
+import type { RequestHead } from '../../helpers/requestHead'
 import { getDefaultModel, createUsageTurn } from '../../helpers/models'
 import type {
   PlanAnswer,
@@ -47,15 +42,12 @@ import type {
   ServerSideTool,
   ServerToolContext,
   ServerToolResult,
-  ToolDefinitionContext,
 } from '../../server-tools'
 import { cutOffNote, FAILED_NOTE, STOPPED_NOTE } from '../../helpers/notes'
 import {
   mergePageChanges,
   pageChangesNote,
 } from '../../helpers/pageChangesNote'
-import type { ResolvedSkill } from '../../skills/types'
-import { buildDefinition, stripSchemaOverhead } from '../../server-tools'
 
 import loadSkillTool from '../../server-tools/load_skills'
 import loadToolsTool from '../../server-tools/load_tools'
@@ -140,30 +132,27 @@ export class Session {
   abortController: AbortController | null = null
   isProcessing = false
 
-  /** Names of eager tools sent to the LLM on every turn */
+  /** The names of the editor's tools, as the client reported them. */
   toolNames: string[] = []
-  /** Names of lazy tools held back until activated via load_tools */
-  lazyToolNames: string[] = []
-  /** Names of lazy tools that have been activated via load_tools */
-  activatedLazyTools = new Set<string>()
-  /** Names of skills that have been loaded via load_skills */
-  loadedSkills = new Set<string>()
   /** Page context received from client on init, volatile fields updated per message */
   pageContext?: PageContext
 
   /**
-   * The volatile page state as last announced to the LLM (via init's system
-   * prompt or a previous `[Editor context …]` note). Diffing against it
-   * decides whether the next user message needs a note. NOT rolled back with
-   * the conversation on a retry — a flip-and-back could emit a note about a
-   * change the truncated transcript never saw, which is harmless.
+   * The system prompt and the tools of the conversation. Built with its
+   * first message and after a restore, then sent as they are.
+   */
+  private head: RequestHead | null = null
+
+  /**
+   * The editor's state as the model was last told. The next message of the
+   * user says what differs from it. Its notes are entries of their own, so
+   * they stay when a retry or an edit replaces the message they came with.
    */
   private lastAnnouncedPageState?: PageState
   /**
    * Set after a conversation restore: the restored conversation may have been
-   * written under a different mode/language (the persistence snapshot stores
-   * no page context), so the next user message carries a full context note
-   * instead of a diff.
+   * written under a different mode/language (the stored state has no page
+   * context), so the next user message comes with the whole state.
    */
   private stateBaselineUnknown = false
 
@@ -182,8 +171,6 @@ export class Session {
   private reportedChanges: PageChanges[] = []
   /** Ends the wait for the editor's results after a stop. */
   private stopTimer: ReturnType<typeof setTimeout> | null = null
-  /** Last generic tool definitions for transcript */
-  private lastTools: ClientToolDefinition[] = []
   /** Last raw request payload for transcript (dev only) */
   private lastDebugPayload: unknown = null
 
@@ -203,65 +190,14 @@ export class Session {
 
   /** Bundled tool metadata map for server-side resolution */
   private bundledToolMap: Map<string, ServerToolMetadata>
-  /** Cache for resolved JSON Schemas (Zod→JSON Schema is deterministic) */
-  private jsonSchemaCache = new Map<string, Record<string, unknown>>()
 
   constructor(toolDefinitions: ServerToolMetadata[]) {
     this.bundledToolMap = new Map(toolDefinitions.map((t) => [t.name, t]))
   }
 
   /**
-   * Resolve a single tool name into a ClientToolDefinition.
-   * Resolves from bundled metadata. Caches the JSON Schema conversion.
-   */
-  resolveToolDefinition(name: string): ClientToolDefinition | undefined {
-    const bundled = this.bundledToolMap.get(name)
-    if (!bundled) return undefined
-
-    let inputSchema = this.jsonSchemaCache.get(name)
-    if (!inputSchema) {
-      inputSchema = stripSchemaOverhead(
-        z.toJSONSchema(bundled.paramsSchema),
-      ) as Record<string, unknown>
-      this.jsonSchemaCache.set(name, inputSchema)
-    }
-    return {
-      name: bundled.name,
-      description: bundled.description,
-      input_schema: inputSchema,
-      ...(bundled.lazy ? { lazy: true as const } : {}),
-      category: bundled.category,
-    }
-  }
-
-  /**
-   * Resolve multiple tool names into ClientToolDefinition objects.
-   * Skips names that cannot be resolved.
-   */
-  resolveToolDefinitions(names: string[]): ClientToolDefinition[] {
-    const result: ClientToolDefinition[] = []
-    for (const name of names) {
-      const def = this.resolveToolDefinition(name)
-      if (def) {
-        result.push(def)
-      }
-    }
-    return result
-  }
-
-  /**
-   * Look up name + description for a tool.
-   */
-  private getToolSummary(
-    name: string,
-  ): { name: string; description: string } | undefined {
-    const bundled = this.bundledToolMap.get(name)
-    if (!bundled) return undefined
-    return { name: bundled.name, description: bundled.description }
-  }
-
-  /**
-   * Whether a client tool may be offered/executed in the current edit mode.
+   * Whether a client tool may run in the current edit mode. Every tool is
+   * declared whatever the mode, so this is checked when one is called.
    * Tools without bundled metadata (or without declared modes) are allowed —
    * robustness over strictness for project tools the build didn't annotate.
    */
@@ -286,6 +222,8 @@ export class Session {
   useMockProvider(script: MockScript): void {
     if (!createMockProvider) return
     this.provider = createMockProvider(script)
+    // Another provider can do other things with a model.
+    this.head = null
   }
 
   /**
@@ -297,25 +235,11 @@ export class Session {
   }
 
   init(toolNames: string[], pageContext: PageContext): void {
-    // Partition into eager/lazy using bundled metadata
-    this.toolNames = []
-    this.lazyToolNames = []
-    for (const name of toolNames) {
-      const bundled = this.bundledToolMap.get(name)
-      const isLazy = bundled?.lazy ?? false
-      if (isLazy) {
-        this.lazyToolNames.push(name)
-      } else {
-        this.toolNames.push(name)
-      }
-    }
-
-    this.activatedLazyTools = new Set()
-    this.loadedSkills = new Set()
+    this.toolNames = toolNames
     this.pageContext = pageContext
-    // The init context IS what the LLM gets told (via the system prompt), so
-    // it is the baseline future per-message states diff against.
-    this.lastAnnouncedPageState = pageStateOfContext(pageContext)
+    // Other tools or another page: the head is built anew.
+    this.head = null
+    this.lastAnnouncedPageState = undefined
     this.stateBaselineUnknown = false
   }
 
@@ -368,7 +292,6 @@ export class Session {
     this.guard.truncated(this.log.truncateFrom(entryId))
 
     // What was kept of the removed requests is no longer valid.
-    this.lastTools = []
     this.lastDebugPayload = null
   }
 
@@ -455,21 +378,16 @@ export class Session {
     }
     this.pendingToolCalls.clear()
     this.log.clear()
-    this.lastTools = []
+    this.head = null
     this.lastDebugPayload = null
     this.startRequestLog('new')
-    this.activatedLazyTools.clear()
-    this.loadedSkills.clear()
     this.plan = null
     if (this.pendingPlanApproval) {
       this.pendingPlanApproval.resolve('stopped')
       this.pendingPlanApproval = null
     }
-    // A fresh conversation has nothing to contrast a "changed" note against —
-    // re-baseline on the current context so no stale note leaks into turn 1.
-    if (this.pageContext) {
-      this.lastAnnouncedPageState = pageStateOfContext(this.pageContext)
-    }
+    // The first message of the new conversation comes with the whole state.
+    this.lastAnnouncedPageState = undefined
     this.stateBaselineUnknown = false
     send(peer, { type: 'done' })
     // Send empty state so adapter clears persisted data
@@ -488,10 +406,8 @@ export class Session {
     }
     this.plan = null
     this.log.clear()
+    this.head = null
     this.toolNames = []
-    this.lazyToolNames = []
-    this.activatedLazyTools.clear()
-    this.loadedSkills.clear()
     this.pageContext = undefined
   }
 
@@ -511,13 +427,7 @@ export class Session {
   getConversationStateForPersistence(
     authSecret: string,
   ): ConversationStateSnapshot {
-    return packState(
-      {
-        ...this.log.snapshot(),
-        activatedLazyTools: Array.from(this.activatedLazyTools),
-      },
-      authSecret,
-    )
+    return packState(this.log.snapshot(), authSecret)
   }
 
   /**
@@ -543,21 +453,17 @@ export class Session {
     }
 
     this.log = log
-    this.lastTools = []
+    // The system prompt and the tools are built anew: what is loaded is in
+    // the log, as the results that loaded it.
+    this.head = null
     this.startRequestLog('restored')
-
-    // Only restore lazy tools that still exist in the current tool set
-    const validLazyToolNames = new Set(this.lazyToolNames)
-    this.activatedLazyTools = new Set(
-      state.activatedLazyTools.filter((name) => validLazyToolNames.has(name)),
-    )
 
     this.plan = null
 
     // The restored conversation may have been written under a different edit
     // mode or language: the state stores no page context. The next user
-    // message must carry a full `[Editor context …]` note instead of a diff
-    // so the LLM knows where the conversation resumed.
+    // message comes with the whole state, so the LLM knows where the
+    // conversation resumed.
     this.stateBaselineUnknown = true
 
     return { success: true }
@@ -584,25 +490,34 @@ export class Session {
   }
 
   /**
-   * Build an ActivePlanContext from the current plan state,
-   * or undefined if no plan step is in progress.
+   * The text that sends the model back to a running plan's current step,
+   * or null when no step is open. The system prompt says how plans work, not
+   * how far one is, so the text names the step.
    */
-  private getActivePlanContext(): ActivePlanContext | undefined {
-    const currentStep = this.plan?.steps.find((s) => s.status === 'in_progress')
-    if (!this.plan || !currentStep) return undefined
-    return {
-      title: this.plan.title,
-      totalSteps: this.plan.steps.length,
-      completedSteps: this.plan.steps.filter((s) => s.status === 'completed')
-        .length,
-      currentStep: {
-        label: currentStep.label,
-        description: currentStep.description,
-      },
-      remainingSteps: this.plan.steps
-        .filter((s) => s.status === 'pending')
-        .map((s) => s.label),
-    }
+  private planContinuation(): string | null {
+    const steps = this.plan?.steps ?? []
+    const index = steps.findIndex((s) => s.status === 'in_progress')
+    const step = steps[index]
+    if (!this.plan || !step) return null
+    return `[Continue with the plan "${this.plan.title}". The current step is ${index + 1} of ${steps.length}, "${step.label}": ${step.description} Do its work by calling tools, then call complete_plan_step.]`
+  }
+
+  /**
+   * The system prompt and the tools for a conversation on this page, with
+   * the editor's tools the client reported and what the provider can do with
+   * the model.
+   */
+  private buildHead(pageContext: PageContext): RequestHead {
+    const model = getDefaultModel(models)?.name ?? ''
+    return buildHead({
+      model,
+      capabilities: this.provider.capabilities(model),
+      pageContext,
+      clientTools: this.toolNames.flatMap(
+        (name) => this.bundledToolMap.get(name) ?? [],
+      ),
+      serverTools,
+    })
   }
 
   /**
@@ -652,114 +567,50 @@ export class Session {
       return
     }
 
-    // Apply the volatile editor state carried by this message BEFORE anything
-    // reads this.pageContext: resolveSkills below hands the full context to
-    // every skill, and the per-turn system prompt (rebuilt from this.pageContext
-    // each round) must reflect e.g. a readonly→editing flip from taking
-    // ownership. The note announcing the change to the LLM is prepended to the
-    // user message further down.
-    let pageStateNote: string | null = null
-    if (pageState) {
-      // On the first message of a fresh conversation there is nothing to
-      // contrast a "changed" note against — the system prompt (built from the
-      // merged context below) is simply correct from the start.
-      if (this.log.length > 0) {
-        pageStateNote = formatPageStateNote(
-          this.lastAnnouncedPageState,
-          pageState,
-          { baselineUnknown: this.stateBaselineUnknown },
-        )
-      }
-      Object.assign(this.pageContext, {
-        editMode: pageState.editMode,
-        entityLanguage: pageState.entityLanguage,
-        isPublished: pageState.isPublished,
-        title: pageState.title,
-      })
-      this.lastAnnouncedPageState = pageState
-      this.stateBaselineUnknown = false
+    // The editor's state as this message carries it. The mode decides which
+    // calls are refused from here on, and the model is told the state: all
+    // of it with a conversation's first message and after a restore (the
+    // system prompt has none of it), what changed of it afterwards.
+    const state = pageState ?? pageStateOfContext(this.pageContext)
+    const stateNotes = pageStateNotes(
+      this.lastAnnouncedPageState,
+      state,
+      this.log.length === 0
+        ? 'full'
+        : this.stateBaselineUnknown
+          ? 'resumed'
+          : 'changes',
+    )
+    Object.assign(this.pageContext, state)
+    this.lastAnnouncedPageState = state
+    this.stateBaselineUnknown = false
+
+    // The system prompt and the tools: built with the conversation's first
+    // message, and the same for every request after it.
+    const head = (this.head ??= this.buildHead(this.pageContext))
+
+    // Entries of their own before the user's message: they stay when that
+    // is replaced, and the model was told only once.
+    if (stateNotes.length) {
+      this.log.append({ kind: 'prompt', harness: true, blocks: stateNotes })
     }
 
-    // Resolve skills for this page context
-    const resolvedSkills = resolveSkills(this.pageContext)
-
-    // Auto-activate lazy tools requested by the prompt
-    if (autoLoadTools?.length) {
-      for (const name of autoLoadTools) {
-        if (
-          this.lazyToolNames.includes(name) &&
-          !this.activatedLazyTools.has(name)
-        ) {
-          this.activatedLazyTools.add(name)
-        }
-      }
-    }
-
-    // Auto-load skills requested by the prompt
-    const autoLoadedSkillBlocks: GenericSkillBlock[] = []
-    if (autoLoadSkills?.length) {
-      for (const skillName of autoLoadSkills) {
-        const skill = resolvedSkills.find((s) => s.name === skillName)
-        if (!skill || this.loadedSkills.has(skill.name)) continue
-        this.loadedSkills.add(skill.name)
-        // Auto-activate tools declared by the skill
-        for (const toolName of skill.tools) {
-          if (
-            this.lazyToolNames.includes(toolName) &&
-            !this.activatedLazyTools.has(toolName)
-          ) {
-            this.activatedLazyTools.add(toolName)
-          }
-        }
-        autoLoadedSkillBlocks.push({
-          type: 'skill',
-          name: skill.name,
-          text: `# Skill: ${skill.name}\n\n${skill.content}`,
-        })
-      }
-    }
-
-    // Build initial user message with context. Order: state note, selection
-    // marker, prompt — both ride on user-written messages only.
-    const userParts: string[] = []
-
-    if (pageStateNote) {
-      userParts.push(pageStateNote)
-    }
-
-    const selectionMarker = formatSelectionMarker(selectedBlocks)
-    if (selectionMarker) {
-      userParts.push(selectionMarker)
-    }
-
-    userParts.push(prompt)
-
-    // What changed on the page since the model's last response. An entry of
-    // its own before the user's message: it stays when that is replaced.
+    // What changed on the page since the model's last response.
     if (options.pageChanges) {
       this.appendNote(pageChangesNote(options.pageChanges, 'between'))
     }
 
+    // The selection belongs to the message: a retry sends its own.
+    const selection = selectionNote(selectedBlocks)
     const userPrompt = this.log.append({
       kind: 'prompt',
       blocks: [
-        ...autoLoadedSkillBlocks,
-        { type: 'text', text: userParts.join('\n\n') },
+        ...(selection ? [{ type: 'note' as const, text: selection }] : []),
+        { type: 'text', text: prompt },
       ],
     })
     // The client names it to replace the message later (a retry, an edit).
     send(peer, { type: 'prompt_recorded', entryId: userPrompt.id })
-
-    // Pre-seeded results: calls the server writes itself, with the results
-    // the client sent along. The LLM sees the analysis without needing to
-    // call the tools.
-    for (const preSeeded of preSeededResults ?? []) {
-      this.log.appendHarnessCall(
-        preSeeded.toolName,
-        preSeeded.params,
-        ToolResult.of(preSeeded.result),
-      )
-    }
 
     // A stop ends the request to the model, and whatever waits for it.
     const { signal } = (this.abortController = new AbortController())
@@ -786,6 +637,20 @@ export class Session {
     let failedInTransit = false
 
     try {
+      // What the prompt or the routing loads for the model.
+      await this.loadForModel(head, autoLoadSkills ?? [], autoLoadTools ?? [])
+
+      // Pre-seeded results: calls the server writes itself, with the results
+      // the client sent along. The LLM sees the analysis without needing to
+      // call the tools.
+      for (const preSeeded of preSeededResults ?? []) {
+        this.log.appendHarnessCall(
+          preSeeded.toolName,
+          preSeeded.params,
+          ToolResult.of(preSeeded.result),
+        )
+      }
+
       // The tools a prompt asks for run before the model is asked.
       const skipResponse = await this.runAutoTools(
         peer,
@@ -816,90 +681,31 @@ export class Session {
         let cutOff: { tool: string | null } | null = null
         let failure: unknown = null
 
-        // Everything the LLM gets to see this turn is filtered by the CURRENT
-        // edit mode — init sends the client's full capability set, and the
-        // mode can change between messages (taking ownership, moving to a
-        // translation). The activated set itself is never mutated by the
-        // filter: a tool loaded in one mode comes back when the mode returns.
-        const eligibleLazyToolNames = this.lazyToolNames.filter((name) =>
-          this.toolAllowedInMode(name),
-        )
-
-        // Resolve eager tools from names
-        const eagerTools = this.resolveToolDefinitions(
-          this.toolNames.filter((name) => this.toolAllowedInMode(name)),
-        )
-
-        // Resolve activated lazy tools
-        const activatedToolNames = eligibleLazyToolNames.filter((name) =>
-          this.activatedLazyTools.has(name),
-        )
-        const activatedTools = this.resolveToolDefinitions(activatedToolNames)
-
-        // Build server-side tool definitions for this turn
-        const unloadedLazyToolNames = eligibleLazyToolNames.filter(
-          (name) => !this.activatedLazyTools.has(name),
-        )
-        const unloadedLazyTools = unloadedLazyToolNames
-          .map((name) => this.getToolSummary(name))
-          .filter(
-            (s): s is { name: string; description: string } => s !== undefined,
-          )
-        const defCtx: ToolDefinitionContext = {
-          resolvedSkills,
-          plan: this.plan,
-          unloadedLazyTools,
-          // Mode-filtered so load_tools' description only advertises tools
-          // that are actually loadable right now. The runtime activation
-          // whitelist (ServerToolContext.lazyToolNames) deliberately stays the
-          // full session list.
-          lazyToolNames: eligibleLazyToolNames,
-        }
-        const serverToolDefs = serverTools
-          .map((t) => buildDefinition(t, defCtx))
-          .filter((d): d is ClientToolDefinition => d !== null)
-
-        // Combine server tools with resolved client tools
-        const allTools = [...serverToolDefs, ...eagerTools, ...activatedTools]
-        this.lastTools = allTools
-
-        // Compute lazy tool summaries each turn, filtering out activated tools
-        const lazyToolSummaries = unloadedLazyTools
-
-        // Build system prompt each turn so it reflects current plan state
-        const systemPrompt = buildSystemPrompt(
-          this.pageContext!,
-          resolvedSkills,
-          lazyToolSummaries,
-          this.getActivePlanContext(),
-          this.loadedSkills,
-        )
-
-        const model = getDefaultModel(models)?.name ?? ''
         // Every message as it was recorded: nothing of an earlier request
-        // is shortened or replaced.
+        // is shortened or replaced. The system prompt and the tools are
+        // the conversation's.
         const messages = this.log.messages()
 
-        // What this request changes of the one before it is only reported.
         const request: TranscriptRequest = {
           at: Date.now(),
           messages: messages.length,
           verdict: this.guard.check({
-            model,
-            systemPrompt,
-            tools: allTools,
+            model: head.model,
+            systemPrompt: head.systemPrompt,
+            tools: head.tools,
             messages,
           }),
         }
         this.requestLog.push(request)
+        this.reportRewrite(request.verdict)
 
         // Create stream using the provider
         const stream = this.provider.createStream(
-          { apiKey, model },
+          { apiKey, model: head.model },
           {
-            systemPrompt,
+            systemPrompt: head.systemPrompt,
             messages,
-            tools: allTools,
+            tools: head.tools,
             maxTokens: MAX_OUTPUT_TOKENS,
             signal,
             turn: this.log.turnCount,
@@ -985,7 +791,7 @@ export class Session {
                 if (matchedServerTool) {
                   const dispatch = await this.dispatchServerTool(
                     matchedServerTool,
-                    { input, defCtx, resolvedSkills, peer },
+                    { input, head, peer, round },
                   )
                   round.result(toolUseId, dispatch.result)
                   if (dispatch.extraBlocks) {
@@ -995,17 +801,16 @@ export class Session {
                 }
 
                 // Client-side tool: refuse calls not allowed in the current
-                // edit mode. Per-turn listing keeps out-of-mode tools away
-                // from the LLM, but a stale tool_use replayed from history
-                // (or a hallucinated name) can still arrive. Unconditional —
-                // no hidden-failure escape hatch. This gates LLM behavior
+                // edit mode. Every tool is declared whatever the mode, so
+                // this is where the mode decides. Unconditional — no
+                // hidden-failure escape hatch. This gates LLM behavior
                 // only, NOT authorization: the backend enforces permissions
                 // on every mutation regardless of what the agent believes.
                 if (!this.toolAllowedInMode(toolName)) {
                   round.result(
                     toolUseId,
                     ToolResult.error(
-                      `The tool "${toolName}" is not available in the current edit mode ("${this.pageContext?.editMode}"). The Edit Mode section of the system prompt describes what is currently allowed.`,
+                      `The tool "${toolName}" is not available in the current edit mode ("${this.pageContext?.editMode}"). The section "Edit Modes" of the system prompt says what each mode allows.`,
                     ),
                   )
                   break
@@ -1017,7 +822,11 @@ export class Session {
                 // is sent to the peer, so the UI shows nothing. If the model
                 // keeps failing, fall through after a couple tries so the
                 // error surfaces instead of spinning invisibly.
-                const validation = this.validateClientToolInput(toolName, input)
+                const validation = this.validateClientToolInput(
+                  toolName,
+                  input,
+                  head,
+                )
                 if (!validation.ok) {
                   this.refusedForShape++
                 }
@@ -1136,17 +945,13 @@ export class Session {
           continue
         }
 
-        // No tool calls were made. With an active plan, retry the loop — the
-        // system prompt (rebuilt each iteration) includes the active plan
-        // step instructions. Limit retries to prevent infinite loops.
-        const hasActivePlan =
-          this.plan && this.plan.steps.some((s) => s.status === 'in_progress')
-        if (hasActivePlan && planRetryCount < 2) {
+        // No tool calls were made. While a plan's step is open, the model
+        // is sent back to it. Limit retries to prevent infinite loops.
+        const continuation = this.planContinuation()
+        if (continuation && planRetryCount < 2) {
           planRetryCount++
-          // Text in the user's place, so that the model's turn follows. The
-          // system prompt (rebuilt each iteration) carries the authoritative
-          // plan continuation instruction.
-          this.appendHarnessPrompt('[Continue with the plan.]')
+          // Text in the user's place, so that the model's turn follows.
+          this.appendHarnessPrompt(continuation)
           continue
         }
 
@@ -1208,18 +1013,28 @@ export class Session {
     })
   }
 
-  /** Build the context object passed to a server-side tool handler. */
-  private buildServerToolContext(args: {
-    peer: Peer
-    resolvedSkills: ResolvedSkill[]
-  }): ServerToolContext {
-    const { peer, resolvedSkills } = args
+  /**
+   * Build the context object passed to a server-side tool handler. `sendTo`
+   * is the peer that is told what the tool did; none for a call the server
+   * makes itself. `round` is the response the call is part of.
+   */
+  private buildServerToolContext(
+    head: RequestHead,
+    sendTo: Peer | null,
+    round?: Round,
+  ): ServerToolContext {
     return {
-      send: (msg) => send(peer, msg),
-      resolvedSkills,
-      lazyToolNames: this.lazyToolNames,
-      activatedLazyTools: this.activatedLazyTools,
-      loadedSkills: this.loadedSkills,
+      ...head.toolContext,
+      send: (msg) => {
+        if (sendTo) send(sendTo, msg)
+      },
+      toolNames: head.tools.map((tool) => tool.name),
+      // What is loaded is read from the conversation, not kept beside it:
+      // the log, and the response that isn't recorded yet.
+      loadedSkills: new Set([
+        ...this.log.loadedSkills,
+        ...(round?.skills ?? []),
+      ]),
       plan: this.plan,
       setPlan: (p) => {
         this.plan = p
@@ -1237,35 +1052,92 @@ export class Session {
   }
 
   /**
-   * Dispatch a server-side tool: reject if unavailable, coerce + validate input,
-   * run the handler. Returns the call's result.
+   * Loads skills and tools for the model, as a prompt or the routing asks:
+   * calls of `load_skills` and `load_tools` that the server writes itself
+   * after the user's message, with the results the model's own calls get.
+   * What the conversation has loaded already is left out.
+   */
+  private async loadForModel(
+    head: RequestHead,
+    skillNames: string[],
+    toolNames: string[],
+  ): Promise<void> {
+    const ctx = this.buildServerToolContext(head, null)
+
+    const skills = [...new Set(skillNames)].filter(
+      (name) =>
+        head.skills.some((skill) => skill.name === name) &&
+        !ctx.loadedSkills.has(name),
+    )
+    // `load_skills` takes three names a call.
+    for (let i = 0; i < skills.length; i += 3) {
+      const input = { names: skills.slice(i, i + 3) }
+      const { result, extraBlocks } = await loadSkillTool.handle(ctx, input)
+      this.log.appendHarnessCall(loadSkillTool.name, input, result, extraBlocks)
+    }
+
+    // After the skills: they load the tools they need.
+    const referenced = this.log.referencedTools
+    const tools = [...new Set(toolNames)].filter(
+      (name) =>
+        head.toolContext.deferredTools.some((tool) => tool.name === name) &&
+        !referenced.has(name),
+    )
+    if (tools.length) {
+      const input = { tools }
+      const { result, extraBlocks } = await loadToolsTool.handle(ctx, input)
+      this.log.appendHarnessCall(loadToolsTool.name, input, result, extraBlocks)
+    }
+  }
+
+  /**
+   * A request that doesn't begin with the one before it reads nothing from
+   * the provider's cache, and the model's past isn't what it was. Where
+   * tests run (the dev server, the E2E build), that is an error to fix;
+   * elsewhere the request is sent all the same, and logged.
+   */
+  private reportRewrite(verdict: TranscriptRequest['verdict']): void {
+    if (verdict.unchanged) return
+    const changes = verdict.changes
+      .map((change) => `${change.part}: ${change.detail}`)
+      .join('; ')
+    const message = `A request to the model doesn't begin with the one before it (${changes}).`
+    if (enableMock) throw new Error(message)
+    console.error(`[blokkli agent] ${message}`)
+  }
+
+  /**
+   * Dispatch a server-side tool: reject if it isn't declared, coerce +
+   * validate input, run the handler. Returns the call's result.
    */
   private async dispatchServerTool(
     tool: ServerSideTool,
     args: {
       input: Record<string, unknown>
-      defCtx: ToolDefinitionContext
-      resolvedSkills: ResolvedSkill[]
+      head: RequestHead
       peer: Peer
+      round: Round
     },
   ): Promise<ServerToolResult> {
-    const { input, defCtx, resolvedSkills, peer } = args
+    const { input, head, peer, round } = args
 
-    // Reject if the tool is not available in this context (e.g. the LLM
-    // hallucinated a tool that was not offered).
-    if (tool.isAvailable && !tool.isAvailable(defCtx)) {
+    // Reject a tool that isn't declared for this conversation (the LLM
+    // made up a call to it).
+    if (!head.tools.some((declared) => declared.name === tool.name)) {
       return {
-        result: ToolResult.error('This tool is not available right now.'),
+        result: ToolResult.error('This tool is not available.'),
       }
     }
 
-    const handlerCtx = this.buildServerToolContext({ peer, resolvedSkills })
+    const handlerCtx = this.buildServerToolContext(head, peer, round)
 
     let parsed: unknown
     try {
       // Coerce stringified arrays/objects before validation. LLMs sometimes
       // double-serialize parameters.
-      parsed = tool.inputSchema(defCtx).parse(coerceStringifiedParams(input))
+      parsed = tool
+        .inputSchema(head.toolContext)
+        .parse(coerceStringifiedParams(input))
     } catch (e) {
       this.refusedForShape++
       return {
@@ -1284,10 +1156,15 @@ export class Session {
    * (the same schema the client parses with), server-side, before dispatching
    * to the peer. Returns an error string on a schema failure so the caller can
    * reject it silently. Unknown tools pass through (handled by normal dispatch).
+   *
+   * The model can call a tool that it never loaded: it knows the name from
+   * the system prompt, and guesses the input. A wrong guess is told to load
+   * the tool, which gives it the parameters.
    */
   private validateClientToolInput(
     toolName: string,
     input: Record<string, unknown>,
+    head: RequestHead,
   ): { ok: true } | { ok: false; error: string } {
     const bundled = this.bundledToolMap.get(toolName)
     if (!bundled) return { ok: true }
@@ -1295,9 +1172,16 @@ export class Session {
       coerceStringifiedParams(input),
     )
     if (parsed.success) return { ok: true }
+    const neverLoaded =
+      head.tools.some((tool) => tool.name === toolName && tool.deferred) &&
+      !this.log.referencedTools.has(toolName)
     return {
       ok: false,
-      error: `Invalid input: ${z.prettifyError(parsed.error)}`,
+      error:
+        `Invalid input: ${z.prettifyError(parsed.error)}` +
+        (neverLoaded
+          ? `\n\nThe tool "${toolName}" isn't loaded yet: load it with load_tools first, which gives you its parameters.`
+          : ''),
     }
   }
 
@@ -1448,24 +1332,10 @@ export class Session {
   }
 
   private buildTranscript(): Transcript {
-    // Build system prompt entries
-    const system = this.pageContext
-      ? buildSystemPromptEntries(
-          this.pageContext,
-          resolveSkills(this.pageContext),
-          // Same mode filter as the live prompt build, so the transcript
-          // preview shows what the LLM would actually be offered.
-          this.lazyToolNames
-            .filter((name) => this.toolAllowedInMode(name))
-            .map((name) => this.getToolSummary(name))
-            .filter(
-              (s): s is { name: string; description: string } =>
-                s !== undefined,
-            ),
-          this.getActivePlanContext(),
-          this.loadedSkills,
-        )
-      : []
+    // The conversation's system prompt and tools. Before its first message:
+    // what they would be now.
+    const head =
+      this.head ?? (this.pageContext ? this.buildHead(this.pageContext) : null)
 
     // Every entry as the model gets it. Two user entries in a row are sent
     // as one message.
@@ -1477,15 +1347,15 @@ export class Session {
       }),
     )
 
-    // Map last tools to transcript format
-    const tools = this.lastTools.map((t) => ({
+    const tools = (head?.tools ?? []).map((t) => ({
       name: t.name,
       description: t.description,
       input_schema: t.input_schema,
+      ...(t.deferred ? { deferred: true as const } : {}),
     }))
 
     return {
-      system,
+      system: head?.sections ?? [],
       messages,
       tools,
       requests: this.requestLog,

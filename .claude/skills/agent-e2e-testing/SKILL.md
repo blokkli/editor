@@ -117,6 +117,22 @@ A scripted response reports no tokens unless its entry has a `usage`. The
 session logs every request (`transcript.requests`: the prefix guard's verdict,
 the stop reason, the tokens); `features/agent/request-log.test.ts` checks it.
 
+With the mock enabled, a request that doesn't begin with the one before it (a
+changed system prompt, tool or earlier message) is an error: the conversation
+stops with it, and the spec fails. The mock claims what the newest models can do
+(deferred tools, system messages), so the specs run that path.
+
+### What a transcript's rows are
+
+`transcript.messages` has one row per entry of the conversation's log, as it was
+recorded. The first row is the editor's state that the first message comes with
+(`harness: true`, two `note` blocks: the state, and the page's title with
+`data: true`); the user's message is the second. Later notes of the server are
+rows of their own too (a changed state, the user's changes of the page, a
+stopped response), except the selection, which is a `note` block in the user's
+message. Use `afterOpening()`, `withoutNoteRows()` and `transcriptNotes()`
+instead of counting rows.
+
 ### How a script maps to behaviour
 
 Each `agent` entry becomes one streamed turn:
@@ -137,10 +153,12 @@ and the conversation stops.
 Prepend `{ type: 'routing', skills?: string[], tools?: string[] }` to test the
 first-message routing preprocess. The client extracts the entry, sends it as
 `mockRouting` in the routing request body, and the server's `route.ts`
-short-circuits to it (no real LLM call). The Session then auto-loads the listed
-skills/lazy tools before the first turn, so they appear in the next LLM
-request's tools array. Verify with `getAgentTranscript(page)` and assert on
-`transcript.tools`.
+short-circuits to it (no real LLM call). The Session then loads the listed
+skills and lazy tools for the model the way the model would: it writes calls of
+`load_skills` and `load_tools` after the user's message, with their results
+(`harness: true` rows; a result's `references` are the tools it loaded, a
+`skill` block the skill's text). Verify with `getAgentTranscript(page)`;
+`features/agent/routing-autoload.test.ts` does.
 
 ```ts
 const script: MockScript = [
@@ -162,8 +180,15 @@ const script: MockScript = [
 ]
 // …drive the conversation, then:
 const transcript = await getAgentTranscript(page)
-expect(transcript.tools.map((t) => t.name)).toContain('search_text')
+const loads = withoutNoteRows(transcript).filter((row) => row.harness)
+expect(loads[0]!.seen[0]).toMatchObject({ name: 'load_tools' })
+expect(loads[1]!.seen[0]).toMatchObject({ references: ['search_text'] })
 ```
+
+`transcript.tools` doesn't show what is loaded: every tool is declared from a
+conversation's first request, whatever the edit mode and whatever is loaded, the
+lazy ones with `deferred: true`. `transcript.system` and `transcript.tools` are
+the same for every request of a conversation.
 
 The `routing` entry is additive — transcripts don't contain it, so a pasted
 conversation snapshot still works unchanged (no routing entry → routing returns
@@ -277,7 +302,10 @@ After the real tool relay lands, the mock plays the second `agent` turn.
 | `waitForAgentReply(page, contains, opts?)` | Poll the most recent assistant bubble until its text contains `contains`. Default 10s timeout.                                                                                                                        |
 | `getAgentTranscript(page)`                 | Round-trip `get_transcript` and return the response; the transcript's dialog stays closed. Its rows are the log's entries: a `note` block is what the server told the model (`page-changes.test.ts`, `stop.test.ts`). |
 | `expectAgentTokenUsage(page, expected)`    | The conversation's input and output tokens in the menu "Show more".                                                                                                                                                   |
-| `transcriptText(message)`                  | The text of a transcript's row (`seen` is always a list of blocks): a prompt with its notes, or a reply.                                                                                                              |
+| `transcriptText(message)`                  | The text of a transcript's row (`seen` is always a list of blocks): the user's words or a reply, without notes.                                                                                                       |
+| `transcriptNotes(message)`                 | The texts of a row's `note` blocks: what the editor told the model.                                                                                                                                                   |
+| `afterOpening(transcript)`                 | The rows after the editor's state that the first message comes with.                                                                                                                                                  |
+| `withoutNoteRows(transcript)`              | The rows without those that hold only notes: what the user, the model and the tools said.                                                                                                                             |
 
 To assert the post-mutation page state, prefer `pageStructure(page)` (from
 `support/blocks`) + `toMatchInlineSnapshot` over multiple manual `expect`s. It

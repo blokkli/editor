@@ -76,6 +76,13 @@ export class Round {
     this.after.push(...blocks)
   }
 
+  /** The skills this round has loaded, by name. */
+  get skills(): string[] {
+    return this.after.flatMap((block) =>
+      block.type === 'skill' ? [block.name] : [],
+    )
+  }
+
   /** The block the response ends with, so far. */
   get last(): GenericContentBlock | undefined {
     return this.blocks.at(-1)
