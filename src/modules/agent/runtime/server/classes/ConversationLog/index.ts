@@ -1,10 +1,13 @@
 import { z } from 'zod'
+import { isRecord } from '../../../shared/isRecord'
 import { genericContentBlockSchema } from '../../../shared/types'
 import type {
   GenericContentBlock,
   GenericMessage,
   GenericSkillBlock,
   GenericTextBlock,
+  GenericToolResultBlock,
+  ToolCall,
 } from '../../../shared/types'
 import type { ToolResult } from '../../../shared/toolResult'
 import { planSchema } from '../../helpers/plan'
@@ -63,6 +66,8 @@ export type LogSnapshot = {
    * lower one is sent without it.
    */
   reasoningFrom: number
+  /** How many calls were refused with a handle before the log was last cut. */
+  refusedBefore: number
 }
 
 function isUser(entry: LogEntry): boolean {
@@ -105,6 +110,8 @@ export class ConversationLog {
    * entries and others take their place.
    */
   private reasoningFrom = 0
+  /** How many calls were refused with a handle before the last cut. */
+  private refusedBefore = 0
 
   get entries(): readonly LogEntry[] {
     return this.list
@@ -184,6 +191,50 @@ export class ConversationLog {
       }
     }
     return names
+  }
+
+  /** The results of the refused calls that have a handle for a retry. */
+  private get refusals(): GenericToolResultBlock[] {
+    return this.list.flatMap((entry) =>
+      entry.blocks.flatMap((block) =>
+        block.type === 'tool_result' && block.refused ? [block] : [],
+      ),
+    )
+  }
+
+  /**
+   * How many calls the conversation has refused with a handle, those from
+   * before a cut too: a handle is numbered after them, so that none is given
+   * twice. A call that a retry of a message removed doesn't count: the
+   * conversation never had it.
+   */
+  get refusedCount(): number {
+    return this.refusedBefore + this.refusals.length
+  }
+
+  /**
+   * The refused call that a handle names: its tool and its input, as a copy.
+   * None for a handle that the entries don't have: a made-up one, or one
+   * from before a cut.
+   */
+  refusedCall(handle: string): ToolCall | undefined {
+    const result = this.refusals.find(
+      (block) => block.refused?.handle === handle,
+    )
+    if (!result) return undefined
+    // A retry's result answers the call that the retry made.
+    if (result.refused?.call) return structuredClone(result.refused.call)
+    for (const entry of this.list) {
+      for (const block of entry.blocks) {
+        if (block.type !== 'tool_use' || block.id !== result.tool_use_id) {
+          continue
+        }
+        return isRecord(block.input)
+          ? { name: block.name, input: structuredClone(block.input) }
+          : undefined
+      }
+    }
+    return undefined
   }
 
   /**
@@ -267,6 +318,7 @@ export class ConversationLog {
   cut(blocks: GenericContentBlock[]): LogEntry {
     const plan = this.plan
     this.turnsBefore = this.turnCount
+    this.refusedBefore = this.refusedCount
     this.list = []
     return this.append({
       kind: 'prompt',
@@ -303,6 +355,7 @@ export class ConversationLog {
     this.lastId = 0
     this.turnsBefore = 0
     this.reasoningFrom = 0
+    this.refusedBefore = 0
   }
 
   snapshot(): LogSnapshot {
@@ -311,6 +364,7 @@ export class ConversationLog {
       lastId: this.lastId,
       turnsBefore: this.turnsBefore,
       reasoningFrom: this.reasoningFrom,
+      refusedBefore: this.refusedBefore,
     }
   }
 
@@ -319,6 +373,7 @@ export class ConversationLog {
     this.lastId = snapshot.lastId
     this.turnsBefore = snapshot.turnsBefore
     this.reasoningFrom = snapshot.reasoningFrom
+    this.refusedBefore = snapshot.refusedBefore
   }
 
   /**

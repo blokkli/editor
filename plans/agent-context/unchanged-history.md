@@ -409,6 +409,49 @@ As built (phase 6):
   it doesn't do, and needn't: when the model finds the whole draft wrong, it
   writes it anew.
 
+As built (phase 7):
+
+- **The tool** is `server/server-tools/retry_tool_call/`: `index.ts` (the
+  definition, in the words of check 2), `changes.ts` (`changedInput`: `set`,
+  then `edits`, on a copy, all or nothing) and `offer.ts` (the 2,000 characters
+  and the error's line).
+- **It answers with a call, not a result.** A server tool's handler may return
+  `{ call }` instead of `{ result }` (`ServerToolAnswer`); the loop then makes
+  that call with every check that a call of the model gets. So the retry has no
+  path of its own through the mode's check, the shape's check, the approval and
+  the editor.
+- **What is kept of a refusal** is on its result's block:
+  `refused: { handle, call? }`, never sent (the providers build what they send
+  from the block's other fields). `call` is only there when a retry made the
+  call: the conversation then has the retry's changes, not the input.
+  `log.refusedCall(handle)` reads either.
+- **Handles are counted, not stored:** the next one is the number of refusals in
+  the log and in the response so far, plus one. A retried user message removes
+  its refusals, and their handles with them: the conversation as the model sees
+  it never had them, and a pasted transcript replays with the same handles.
+  `refusedBefore` (stored) counts those from before a summary, so that a handle
+  the summary may mention can't name a later call.
+- **A path** is property names joined by ".", an item of a list by its number
+  (one past the end adds an item). `set` adds the objects on the way. A name
+  with a "." has no path: its parent is replaced as a whole. `__proto__`,
+  `prototype` and `constructor` are refused as names.
+- **`edits`** of one property apply together, through `applyEdits`; an error
+  numbers them as the call has them. `describeFailures` takes the tool's hints:
+  the composition's name `get_composition` (`EDIT_HINTS` in its `edits.ts`,
+  which keeps `changedParts`), the retry's the refused call.
+- **A retry without changes** runs the call as it was. The plan said nothing of
+  it; it's for a refusal that wasn't about the input (a tool that isn't loaded
+  yet, a failure of the backend). The loop's check for three identical calls in
+  a row covers a model that repeats it.
+- **No handle:** for a call that the user stopped, for a call the mode refuses
+  (no change of the input helps), for a server tool's own refusals, and for a
+  call of a tool that the page no longer has.
+- **`isRecord`** is one function now (`shared/isRecord.ts`); the tool result and
+  the providers' `toolUse.ts` had a copy each.
+- **Not checked with the model again.** The built definition differs from the
+  checked one in what a schema says without meaning it: `set` has no
+  `additionalProperties: {}` (the server strips it from every tool).
+
 ### Cancel, failures, and the bugs on the way
 
 - **Cancel:** every `tool_call` the client got still gets its `tool_result`: a
@@ -566,6 +609,9 @@ Under `src/modules/agent/runtime/` unless a path says otherwise.
   `prunedSummary` (18 of them with `volatile`, four of those in the charts and
   composition modules), `build/AgentToolStripPlugin.ts` and its spec, the
   module's options (`contextCeiling`).
+- **Outside the module (as built):** the composition's `edit_composition` and
+  its `edits.ts` import `applyEdits` and `describeFailures` from
+  `#blokkli/agent/shared/textEdits`; the unit project has that alias now.
 - **Outside the module:** `src/modules/composition/runtime/agent/edits.ts` and
   its tools (the import); `test/e2e-drupal/features/agent/*` and
   `support/agent.ts`; the docs and skills of phase 8.

@@ -9,11 +9,8 @@ import { readSource } from '../../../agent/source'
 import { measureAt, prepareWrite } from '../../../agent/write'
 import { placeOf } from '../../../editor/measure'
 import { paragraphsSchema } from '../../../agent/schemas'
-import {
-  applyEdits,
-  changedParts,
-  describeFailures,
-} from '../../../agent/edits'
+import { applyEdits, describeFailures } from '#blokkli/agent/shared/textEdits'
+import { changedParts, EDIT_HINTS } from '../../../agent/edits'
 
 export default defineBlokkliAgentTool({
   name: 'edit_composition',
@@ -74,14 +71,16 @@ export default defineBlokkliAgentTool({
     // All of them or none: one compile, one mutation, one step to undo.
     const applied = applyEdits(read.source, edits)
     if ('failures' in applied) {
-      return { error: describeFailures(applied.failures, edits.length) }
+      return {
+        error: describeFailures(applied.failures, edits.length, EDIT_HINTS),
+      }
     }
 
     const write = await prepareWrite(
       ctx,
       target,
       params.uuid,
-      applied.source,
+      applied.text,
       params.texts ?? {},
       params.paragraphs ?? {},
       measureAt(

@@ -5,6 +5,7 @@ import type {
   GenericTextBlock,
   GenericSkillBlock,
   ServerMessage,
+  ToolCall,
 } from '../../shared/types'
 import type { ToolResult } from '../../shared/toolResult'
 import type { ServerPlan } from '../helpers/plan'
@@ -51,6 +52,11 @@ export type ServerToolContext = ToolDefinitionContext & {
   waitForPlanApproval: () => Promise<PlanAnswer>
   /** A tool has done work for the plan's open step, if a plan runs. */
   markPlanStepWork: () => void
+  /**
+   * The refused call that a handle names, with an input that is the
+   * caller's to change. None for a handle the conversation doesn't have.
+   */
+  refusedCall: (handle: string) => ToolCall | undefined
 }
 
 // ============================================================================
@@ -58,15 +64,22 @@ export type ServerToolContext = ToolDefinitionContext & {
 // ============================================================================
 
 /**
- * What a server-side tool's handler returns: the call's result. A handler
- * doesn't write to the conversation itself; its result is recorded with the
- * other results of the model's response.
+ * The result of a call to a server-side tool. A handler doesn't write to the
+ * conversation itself; its result is recorded with the other results of the
+ * model's response.
  */
 export type ServerToolResult = {
   result: ToolResult
   /** Text for the model after the results: a loaded skill's content. */
   extraBlocks?: (GenericTextBlock | GenericSkillBlock)[]
 }
+
+/**
+ * What a server-side tool's handler returns: the call's result, or a call of
+ * one of the page's tools to make in its place (`retry_tool_call`). That call
+ * runs as if the model had made it, and its result is the result.
+ */
+export type ServerToolAnswer = ServerToolResult | { call: ToolCall }
 
 // ============================================================================
 // Server-Side Tool Definition
@@ -96,7 +109,7 @@ export type ServerSideTool<T extends z.ZodType = z.ZodType> = {
   handle: (
     ctx: ServerToolContext,
     input: z.infer<T>,
-  ) => Promise<ServerToolResult> | ServerToolResult
+  ) => Promise<ServerToolAnswer> | ServerToolAnswer
 }
 
 /**

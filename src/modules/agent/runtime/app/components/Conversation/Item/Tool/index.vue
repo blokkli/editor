@@ -1,5 +1,12 @@
 <template>
-  <BubbleTool :status="toolStatus" :text :expandable="!!detailsComponent">
+  <BubbleTool
+    :status="toolStatus"
+    :text
+    :expandable="!!detailsComponent"
+    data-test="agent-tool"
+    :data-test-tool="tool"
+    :data-test-status="toolStatus"
+  >
     <component
       :is="detailsComponent"
       v-if="detailsComponent"

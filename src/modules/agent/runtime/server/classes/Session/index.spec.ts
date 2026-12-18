@@ -176,8 +176,16 @@ function setup(
       if (onMessage?.(message)) return
       if (message.type === 'tool_call') {
         const result = results[message.tool]?.(message.params) ?? {}
+        // A tool's `{ error }` is the call's error, as the editor sends it.
+        const error =
+          typeof result === 'object' && result !== null && 'error' in result
+            ? String(result.error)
+            : undefined
         queueMicrotask(() =>
-          session.resolveToolResult(message.callId, { result }),
+          session.resolveToolResult(
+            message.callId,
+            error ? { result: null, error } : { result },
+          ),
         )
       } else if (
         message.type === 'server_tool_result' &&
@@ -1613,6 +1621,7 @@ describe('the system prompt and the tools', () => {
       ['load_skills', false],
       ['load_tools', false],
       ['read_page', false],
+      ['retry_tool_call', false],
       ['search_text', true],
       ['write_page', false],
     ])
@@ -1812,6 +1821,7 @@ describe('the system prompt and the tools', () => {
         'headHash',
         'lastId',
         'reasoningFrom',
+        'refusedBefore',
         'turnsBefore',
         'version',
       ])
@@ -1975,6 +1985,7 @@ describe('the system prompt and the tools', () => {
         ['delete_page', false],
         ['load_skills', false],
         ['read_page', false],
+        ['retry_tool_call', false],
         ['search_text', false],
         ['write_page', false],
       ])
@@ -3270,5 +3281,319 @@ describe("the model's reasoning", () => {
       ).toHaveLength(1)
       logged.mockRestore()
     })
+  })
+})
+
+describe('a refused call', () => {
+  // An input that is worth a retry: longer than 2,000 characters.
+  const LONG = 'A tram line. '.repeat(200)
+  const A = ' url(/a.jpg)'
+  const B = ' url(/b.jpg)'
+
+  // The page takes no text with a url() in it.
+  const results: Results = {
+    write_page: (params) =>
+      String(params.text).includes('url(')
+        ? { error: 'The text uses url().' }
+        : { success: true },
+  }
+
+  const hint = (handle: string) =>
+    `\nTo fix this without sending the whole call again: retry_tool_call with call "${handle}" and only what changes.`
+
+  const retry = (id: string, input: Record<string, unknown>) =>
+    call(id, 'retry_tool_call', input)
+
+  /** The calls the editor got: the tool and its input. */
+  const ran = (env: ReturnType<typeof setup>) =>
+    env.sent.flatMap((m) =>
+      m.type === 'tool_call' ? [[m.tool, m.params]] : [],
+    )
+
+  /** Each result's error, by its call's id. */
+  const errors = (env: ReturnType<typeof setup>) =>
+    Object.fromEntries(
+      Object.entries(toolResults(env.stored().map((e) => e.blocks))).map(
+        ([id, content]) => [id, JSON.parse(content).error],
+      ),
+    )
+
+  /** What each result keeps for a retry, by its call's id. */
+  const kept = (env: ReturnType<typeof setup>) =>
+    Object.fromEntries(
+      env
+        .stored()
+        .flatMap((e) => e.blocks)
+        .flatMap((block) =>
+          block.type === 'tool_result' && block.refused
+            ? [[block.tool_use_id, block.refused]]
+            : [],
+        ),
+    )
+
+  it('names a handle when its input is long', async () => {
+    const env = setup(
+      [
+        // Refused for its shape, before it reaches the editor.
+        agent(call('t1', 'write_page', { text: 5, draft: LONG })),
+        // A short one is written again as quickly.
+        agent(call('t2', 'write_page', { text: 5 })),
+        // Refused by the tool.
+        agent(call('t3', 'write_page', { text: LONG + A })),
+        agent(call('t4', 'write_page', { text: 'Short' + A })),
+        agent('Done.'),
+      ],
+      results,
+    )
+    await env.prompt('Write it.')
+
+    expect(errors(env)).toEqual({
+      t1: expect.stringMatching(/^Invalid input: [\s\S]*at text\n.*call "r1"/),
+      t2: expect.stringMatching(/^Invalid input: [\s\S]*at text$/),
+      t3: 'The text uses url().' + hint('r2'),
+      t4: 'The text uses url().',
+    })
+    expect(errors(env).t1).toContain(hint('r1'))
+    expect(kept(env)).toEqual({ t1: { handle: 'r1' }, t3: { handle: 'r2' } })
+    expect(changes(env.transcript())).toEqual([[], [], [], [], []])
+  })
+
+  it('runs again with the text that a retry replaces', async () => {
+    const env = setup(
+      [
+        agent(call('t1', 'write_page', { text: LONG + A })),
+        agent(
+          retry('t2', {
+            call: 'r1',
+            edits: [{ path: 'text', old_string: A, new_string: '' }],
+          }),
+        ),
+        agent('Written.'),
+      ],
+      results,
+    )
+    await env.prompt('Write it.')
+
+    // The editor gets the tool itself, with the whole input.
+    expect(ran(env)).toEqual([
+      ['write_page', { text: LONG + A }],
+      ['write_page', { text: LONG }],
+    ])
+    // The retry's result is the tool's.
+    const stored = env.stored()
+    expect(toolResults(stored.map((e) => e.blocks)).t2).toBe('{"success":true}')
+    expect(kept(env)).toEqual({ t1: { handle: 'r1' } })
+    // The conversation has the retry as the model wrote it.
+    expect(stored[3]!.blocks).toEqual([
+      retry('t2', {
+        call: 'r1',
+        edits: [{ path: 'text', old_string: A, new_string: '' }],
+      }),
+    ])
+    expect(changes(env.transcript())).toEqual([[], [], []])
+  })
+
+  it('runs again with the properties that a retry replaces', async () => {
+    const env = setup(
+      [
+        agent(call('t1', 'write_page', { text: 5, draft: LONG })),
+        agent(retry('t2', { call: 'r1', set: { text: 'Five' } })),
+        agent('Written.'),
+      ],
+      results,
+    )
+    await env.prompt('Write it.')
+
+    expect(ran(env)).toEqual([['write_page', { text: 'Five', draft: LONG }]])
+    expect(toolResults(env.stored().map((e) => e.blocks)).t2).toBe(
+      '{"success":true}',
+    )
+  })
+
+  it('can be made again when the retry is refused too', async () => {
+    const env = setup(
+      [
+        agent(call('t1', 'write_page', { text: LONG + A + B })),
+        agent(
+          retry('t2', {
+            call: 'r1',
+            edits: [{ path: 'text', old_string: A, new_string: '' }],
+          }),
+        ),
+        // The second retry changes what the first one made of the input.
+        agent(
+          retry('t3', {
+            call: 'r2',
+            edits: [{ path: 'text', old_string: B, new_string: '' }],
+          }),
+        ),
+        agent('Written.'),
+      ],
+      results,
+    )
+    await env.prompt('Write it.')
+
+    expect(ran(env)).toEqual([
+      ['write_page', { text: LONG + A + B }],
+      ['write_page', { text: LONG + B }],
+      ['write_page', { text: LONG }],
+    ])
+    expect(errors(env)).toEqual({
+      t1: 'The text uses url().' + hint('r1'),
+      t2: 'The text uses url().' + hint('r2'),
+      t3: undefined,
+    })
+    // The call that the first retry made is kept beside its result.
+    expect(kept(env)).toEqual({
+      t1: { handle: 'r1' },
+      t2: {
+        handle: 'r2',
+        call: { name: 'write_page', input: { text: LONG + B } },
+      },
+    })
+  })
+
+  it('is checked again as the call of the tool that it is', async () => {
+    const env = setup(
+      [
+        agent(call('t1', 'load_tools', { tools: ['delete_page'] })),
+        agent(call('t2', 'delete_page', { uuid: 5, note: LONG })),
+        // The shape is checked again.
+        agent(retry('t3', { call: 'r1', set: { uuid: 6 } })),
+        agent('Not deleted.'),
+        // And so is the edit mode: the page is read-only by now.
+        agent(retry('t4', { call: 'r2', set: { uuid: 'p1' } })),
+        agent('Not deleted.'),
+      ],
+      results,
+    )
+    await env.prompt('Delete it.')
+    await env.prompt('Try again.', {
+      pageState: {
+        editMode: 'readonly',
+        entityLanguage: 'en',
+        isPublished: true,
+        title: 'Trams',
+      },
+    })
+
+    expect(ran(env)).toEqual([])
+    expect(errors(env)).toMatchObject({
+      t2: expect.stringContaining(hint('r1')),
+      t3: expect.stringMatching(
+        /^Invalid input: [\s\S]*at uuid\n[\s\S]*call "r2"/,
+      ),
+      t4: 'The tool "delete_page" is not available in the current edit mode ("readonly"). The section "Edit Modes" of the system prompt says what each mode allows.',
+    })
+    expect(env.transcript().refusedForShape).toBe(2)
+  })
+
+  it('stays as it was when the changes of a retry do not apply', async () => {
+    const env = setup(
+      [
+        agent(call('t1', 'write_page', { text: LONG + A })),
+        agent(
+          retry('t2', {
+            call: 'r1',
+            edits: [{ path: 'text', old_string: B, new_string: '' }],
+          }),
+        ),
+        agent(retry('t3', { call: 'r7' })),
+        agent(
+          retry('t4', {
+            call: 'r1',
+            edits: [{ path: 'text', old_string: A, new_string: '' }],
+          }),
+        ),
+        agent('Written.'),
+      ],
+      results,
+    )
+    await env.prompt('Write it.')
+
+    expect(errors(env)).toEqual({
+      t1: 'The text uses url().' + hint('r1'),
+      t2: 'Nothing was changed: old_string was not found. Copy the text exactly from the refused call, whitespace included.',
+      t3: 'There is no refused call "r7" to run again. Make the call itself, with its whole input.',
+      t4: undefined,
+    })
+    expect(ran(env)).toEqual([
+      ['write_page', { text: LONG + A }],
+      ['write_page', { text: LONG }],
+    ])
+    // A retry that ran nothing is no refused call of its own.
+    expect(kept(env)).toEqual({ t1: { handle: 'r1' } })
+  })
+
+  it('runs again as it was, when a retry changes nothing', async () => {
+    let refuse = true
+    const env = setup(
+      [
+        agent(call('t1', 'write_page', { text: LONG })),
+        agent(retry('t2', { call: 'r1' })),
+        agent('Written.'),
+      ],
+      {
+        write_page: () => {
+          const result = refuse ? { error: 'Not now.' } : { success: true }
+          refuse = false
+          return result
+        },
+      },
+    )
+    await env.prompt('Write it.')
+
+    expect(ran(env)).toEqual([
+      ['write_page', { text: LONG }],
+      ['write_page', { text: LONG }],
+    ])
+    expect(errors(env)).toEqual({ t1: 'Not now.' + hint('r1'), t2: undefined })
+  })
+
+  it('has no handle when the user stopped it', async () => {
+    let stop = () => {}
+    const env = setup([agent(call('t1', 'write_page', { text: LONG }))], {
+      write_page: () => {
+        stop()
+        return { error: "The user stopped your response. It wasn't made." }
+      },
+    })
+    stop = () => env.session.cancel(env.peer)
+    await env.prompt('Write it.')
+
+    expect(errors(env)).toEqual({
+      t1: "The user stopped your response. It wasn't made.",
+    })
+    expect(kept(env)).toEqual({})
+  })
+
+  it('can be made again after a restore', async () => {
+    const first = setup(
+      [agent(call('t1', 'write_page', { text: LONG + A })), agent('Refused.')],
+      results,
+    )
+    await first.prompt('Write it.')
+
+    // The script of the restored conversation goes on at its third turn.
+    const second = setup(
+      [
+        agent('Never played.'),
+        agent('Never played.'),
+        agent(
+          retry('t2', {
+            call: 'r1',
+            edits: [{ path: 'text', old_string: A, new_string: B }],
+          }),
+        ),
+        agent('Refused again.'),
+      ],
+      results,
+    )
+    second.session.restoreConversation(first.state(), SECRET)
+    await second.prompt('Try again.')
+
+    expect(ran(second)).toEqual([['write_page', { text: LONG + B }]])
+    // The handles go on where the stored conversation's ended.
+    expect(errors(second).t2).toBe('The text uses url().' + hint('r2'))
   })
 })

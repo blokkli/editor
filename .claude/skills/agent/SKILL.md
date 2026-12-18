@@ -131,6 +131,26 @@ provider's cache reads it, and the model can rely on what it saw. The design:
   - `providers/anthropic.ts` exports `buildRequest`, `streamEvents` and
     `streamError` for its spec, which feeds real stream events through the SDK's
     `MessageStream`.
+- **A refused call can be made again with changes** (`retry_tool_call`,
+  `server/server-tools/retry_tool_call/`). The loop offers it (`refusable` in
+  `Session`): an error result of a call of one of the page's tools, with an
+  input over 2,000 characters (`offer.ts`), gets a line that names a handle
+  (`r<n>`), and its block keeps `refused: { handle, call? }`
+  (`ToolResult.refusedAs`). Never for a call that the user stopped.
+  - The tool answers with a call instead of a result
+    (`ServerToolAnswer = ServerToolResult | { call }`): the loop then makes that
+    call with every check a call of the model gets (mode, shape, approval). No
+    other server tool does that.
+  - `changes.ts` (`changedInput`) applies `set` (by path) and `edits` (text
+    inside a string property, through `shared/textEdits.ts`, which
+    `edit_composition` uses too) to a copy: the logged input never changes.
+  - The log finds the call by its handle (`log.refusedCall`): the `tool_use` the
+    result answers, or `refused.call` when a retry made the call. Handles are
+    numbered by `log.refusedCount` plus the round's (`round.refusals`);
+    `refusedBefore` (stored) counts those from before a cut, whose calls can't
+    be retried.
+  - The description, the parameters' descriptions and the hint (`offer.ts`) are
+    the words the model was checked with: change them only with a new check.
 - **Entries leave the log in two ways only:** a retry or an edit removes the
   conversation's end (`log.truncateFrom`), and the cut replaces all of it by a
   summary (`log.cut`, `helpers/cut.ts`, `Session.summarise`). The cut comes when
@@ -201,11 +221,11 @@ string with an HMAC of all of it (`server/helpers/storedState.ts`); the client
 stores both unparsed. The panel's items are validated with Zod schemas on
 restore.
 
-- The state is the log (with `reasoningFrom`) and the head's hash (`headHash`).
-  The head itself is built anew with the restored conversation's next message
-  (`Session.conversationHead`); another hash than the stored one makes the
-  guard's baseline `rebuilt` and forgets the reasoning so far
-  (`log.forgetReasoning()`).
+- The state is the log (with `reasoningFrom` and `refusedBefore`) and the head's
+  hash (`headHash`). The head itself is built anew with the restored
+  conversation's next message (`Session.conversationHead`); another hash than
+  the stored one makes the guard's baseline `rebuilt` and forgets the reasoning
+  so far (`log.forgetReasoning()`).
 - **The plan is recorded in the log**, not beside it: `LogEntry.plan` on the
   results of a response that changed it (`Round.appendTo(log, plan)`), and on a
   summary's entry. `Session.plan` is the working copy; it's read from `log.plan`
@@ -225,7 +245,8 @@ restore.
   `messages()` is what a request sends, every entry as it was recorded.
 - `classes/Round`: one response of the model with its calls and their results,
   appended to the log in one step. A server tool returns its result
-  (`ServerToolResult`) and never writes to the log.
+  (`ServerToolResult`) and never writes to the log; `retry_tool_call` returns a
+  call for the loop to make in its place.
 - A provider hands over each block of a response when it's complete (the `block`
   stream event). Text for the editor's user goes through `transformText`; the
   log keeps what the model wrote.

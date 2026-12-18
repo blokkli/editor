@@ -33,6 +33,7 @@ const state: Omit<StoredState, 'version'> = {
   lastId: 4,
   turnsBefore: 0,
   reasoningFrom: 0,
+  refusedBefore: 0,
   headHash: 'a'.repeat(64),
 }
 
@@ -69,6 +70,43 @@ describe('the stored state', () => {
     })
   })
 
+  it('keeps the handle of a refused call, and the call a retry made', () => {
+    const withRefusal = {
+      ...state,
+      refusedBefore: 1,
+      entries: [
+        ...state.entries,
+        {
+          id: 'e5',
+          kind: 'results' as const,
+          blocks: [
+            {
+              type: 'tool_result' as const,
+              tool_use_id: 't1',
+              content: '{"error":"No."}',
+              is_error: true,
+              refused: { handle: 'r2' },
+            },
+            {
+              type: 'tool_result' as const,
+              tool_use_id: 't2',
+              content: '{"error":"Still no."}',
+              is_error: true,
+              refused: {
+                handle: 'r3',
+                call: { name: 'write_page', input: { text: 'Five' } },
+              },
+            },
+          ],
+        },
+      ],
+    }
+    expect(unpackState(packState(withRefusal, 's3cr3t'), 's3cr3t')).toEqual({
+      version: 1,
+      ...withRefusal,
+    })
+  })
+
   it('keeps the reasoning of a response, and from where it is sent', () => {
     const withReasoning = {
       ...state,
@@ -101,6 +139,7 @@ describe('the stored state', () => {
       lastId: 0,
       turnsBefore: 0,
       reasoningFrom: 0,
+      refusedBefore: 0,
       headHash: null,
     }
     expect(unpackState(packState(fresh, 's3cr3t'), 's3cr3t')).toEqual({
@@ -181,6 +220,9 @@ describe('the stored state', () => {
     // And before the place from which reasoning is sent was.
     const { reasoningFrom: __, ...earlier } = state
     expect(unpackState(packed({ version: 1, ...earlier }), secret)).toBeNull()
+    // And before the refused calls were counted.
+    const { refusedBefore: ___, ...older } = state
+    expect(unpackState(packed({ version: 1, ...older }), secret)).toBeNull()
     expect(
       unpackState(
         packed({

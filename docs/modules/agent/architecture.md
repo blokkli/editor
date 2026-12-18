@@ -204,6 +204,45 @@ for the model where it ended:
 - **The request fails.** A failure in transit is sent once more, unless a tool
   has run. If it fails for good, the user's message stays in the conversation.
 
+### A Refused Call
+
+A call can be refused for the shape of its input (`Invalid input: …`, before it
+reaches the editor) or by its tool (an `{ error }` result). The model then makes
+it again, and for a long input (a composition's source) that means writing
+thousands of characters anew to change one property.
+
+So the error of a refused call whose input is over 2,000 characters ends with
+one more line, which names a handle (`r1`, `r2`, …):
+
+```
+To fix this without sending the whole call again: retry_tool_call with call "r1" and only what changes.
+```
+
+`retry_tool_call` is a server-side tool. It takes the handle and what changes:
+
+- `set`: new values of properties, by their path (property names joined by ".",
+  an item of a list by its number). A property that isn't there is added.
+- `edits`: replacements of text inside a string property (`path`, `old_string`,
+  `new_string`, `replace_all`), by the rules of `edit_composition`'s edits.
+
+The server takes the refused call's input from the conversation, applies the
+changes, and makes the call as if the model had made it: the edit mode's check,
+the check of its shape, the approval and the tool itself. The editor gets a
+`tool_call` of the tool, so the panel shows the tool, and the call's result is
+the retry's result. The conversation keeps the retry as the model wrote it.
+
+- Changes that don't apply run nothing: the error names each of them, and the
+  handle stays good.
+- A retry that is refused too gets a handle of its own. The input it made is
+  kept with its result (and never sent), so that the next retry changes that.
+- Without `set` and `edits`, the call runs again as it was: for a refusal that
+  wasn't about the input.
+- A handle is good as long as the conversation has the call: not after a summary
+  (see [The Context Ceiling](#the-context-ceiling)), and not for a call that a
+  retry of the user's message removed. Handles are numbered through the whole
+  conversation, so none names two calls.
+- A call that the user stopped gets none.
+
 ### Changes of the Page
 
 The editor isn't locked while the agent works, and the user edits the page
@@ -434,6 +473,7 @@ These tools are handled entirely on the server:
 | `load_tools`         | Load lazy tools                                      |
 | `create_plan`        | Create a multi-step plan for user approval           |
 | `complete_plan_step` | Mark the current plan step as done, get the next one |
+| `retry_tool_call`    | Make a refused call again with changes               |
 
 ## Built-in Skills
 

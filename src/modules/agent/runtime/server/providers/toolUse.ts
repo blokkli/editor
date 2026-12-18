@@ -1,8 +1,5 @@
+import { isRecord } from '../../shared/isRecord'
 import type { StreamEvent } from './types'
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 /**
  * The event of a complete tool call, from the input as the model wrote it.

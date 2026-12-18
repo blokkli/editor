@@ -201,10 +201,12 @@ into the docs and `skills/blokkli-setup-compositions/` too.
   `edit_composition` (strings of it replaced) work in editing mode only. The
   skill `runtime/blokkli/skills/composition.ts` loads them.
 - `edit_composition` takes its changes as a list (`edits`), applied in order,
-  each to the source as the ones before it left it (`runtime/agent/edits.ts`).
-  All or nothing: when one doesn't apply, nothing is written, and the error
-  names every edit that doesn't. Then one write: one compile, one mutation, one
-  step to undo.
+  each to the source as the ones before it left it (`applyEdits` in the agent
+  module's `runtime/shared/textEdits.ts`, which `retry_tool_call` uses too; the
+  composition's hints and `changedParts` are in `runtime/agent/edits.ts`). All
+  or nothing: when one doesn't apply, nothing is written, and the error names
+  every edit that doesn't. Then one write: one compile, one mutation, one step
+  to undo.
 - **The model reads a composition once.** A read's result stays in the
   conversation as it was. An edit's result shows what it changed (`changed`,
   from `changedParts`): the lines where `new_string` differs from `old_string`

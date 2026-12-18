@@ -288,6 +288,19 @@ request sends it again, unchanged. So:
 - **A write that builds on a read can check that read**: return a version with
   the read, take it with the write, and refuse a write from an outdated one.
 
+## A Call the Tool Refuses
+
+Return `{ error: '…' }` from `execute` to refuse a call. The text goes to the
+model, so it should say what is wrong and what to do instead.
+
+When the call's input is long (over 2,000 characters), the model doesn't have to
+write it again: the error then names a handle, and the built-in
+`retry_tool_call` makes the call again with only what the model changes
+(properties by their path, or text inside a string property). Your tool gets the
+whole changed input, as with any call. So name the property that is wrong, and
+for a long text the part of it: the model fixes what the error names. See
+[A Refused Call](./architecture#a-refused-call).
+
 ## Tool Factories
 
 Use a factory to create tools dynamically based on runtime state:

@@ -118,6 +118,14 @@ export class Round {
     return this.results.size > 0
   }
 
+  /**
+   * How many of the response's calls were refused with a handle for a retry
+   * so far. The next one's handle is numbered after them.
+   */
+  get refusals(): number {
+    return [...this.results.values()].filter((result) => result.refused).length
+  }
+
   /** The response's text. */
   get text(): string {
     return this.blocks

@@ -100,4 +100,51 @@ describe('ToolResult', () => {
       true,
     )
   })
+
+  describe('of a refused call that can be made again', () => {
+    const HINT = '\nRetry it as "r1".'
+
+    it('names the handle in its text and keeps it in its block', () => {
+      const result = ToolResult.error('The text is too long.').refusedAs(
+        { handle: 'r1' },
+        HINT,
+      )
+      expect(result.refused).toEqual({ handle: 'r1' })
+      expect(result.isErrorResult()).toBe(true)
+      expect(result.toBlock('t1')).toEqual({
+        type: 'tool_result',
+        tool_use_id: 't1',
+        content: '{"error":"The text is too long.\\nRetry it as \\"r1\\"."}',
+        is_error: true,
+        refused: { handle: 'r1' },
+      })
+    })
+
+    it('keeps the call that was refused, when a retry made it', () => {
+      const call = { name: 'write_page', input: { text: 'Five' } }
+      const block = ToolResult.error('No.')
+        .refusedAs({ handle: 'r2', call }, HINT)
+        .toBlock('t2')
+      expect(block.refused).toEqual({ handle: 'r2', call })
+    })
+
+    it('keeps what else an error has', () => {
+      const result = ToolResult.of({ error: 'No.', violations: 2 }).refusedAs(
+        { handle: 'r1' },
+        HINT,
+      )
+      expect(JSON.parse(result.toWire())).toEqual({
+        error: 'No.\nRetry it as "r1".',
+        violations: 2,
+      })
+    })
+
+    it('leaves a result without an error text as it is', () => {
+      const result = ToolResult.of({ text: 'Old' })
+      expect(result.refusedAs({ handle: 'r1' }, HINT)).toBe(result)
+      expect(result.refused).toBeUndefined()
+      const flagged = ToolResult.fromWire('not json', true)
+      expect(flagged.refusedAs({ handle: 'r1' }, HINT)).toBe(flagged)
+    })
+  })
 })

@@ -348,4 +348,19 @@ describe('Round', () => {
     round.result('t1', ToolResult.of({}))
     expect(round.hasResults).toBe(true)
   })
+
+  it('counts the calls it refused with a handle', () => {
+    const round = new Round()
+    round.received(call('t1', 'write_page'))
+    round.received(call('t2', 'write_page'))
+    round.received(call('t3', 'write_page'))
+    expect(round.refusals).toBe(0)
+    round.result('t1', ToolResult.error('No.'))
+    round.result('t2', ToolResult.error('No.').refusedAs({ handle: 'r1' }, ''))
+    round.result('t3', ToolResult.error('No.').refusedAs({ handle: 'r2' }, ''))
+    expect(round.refusals).toBe(2)
+    // A call that is left out isn't counted.
+    round.drop('t3')
+    expect(round.refusals).toBe(1)
+  })
 })

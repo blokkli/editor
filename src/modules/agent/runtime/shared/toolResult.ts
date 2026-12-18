@@ -1,9 +1,6 @@
+import { isRecord } from './isRecord'
 import { capResult } from './resultCap'
-import type { GenericToolResultBlock } from './types'
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
+import type { GenericToolResultBlock, RefusedCall } from './types'
 
 /**
  * One tool result, as it is recorded in the conversation.
@@ -18,6 +15,8 @@ export class ToolResult {
     private readonly content: string,
     private readonly isError: boolean,
     private readonly references: string[] = [],
+    /** What is kept of the call for a retry, if it was refused with one. */
+    readonly refused?: RefusedCall,
   ) {}
 
   /**
@@ -63,6 +62,23 @@ export class ToolResult {
     return ToolResult.fromWire(JSON.stringify({ error: message }), true)
   }
 
+  /**
+   * This error as the result of a refused call that the model can make
+   * again with changes: `hint` says how, after the error's text, and the
+   * block keeps `refused` for it. A result without an error text stays as
+   * it is.
+   */
+  refusedAs(refused: RefusedCall, hint: string): ToolResult {
+    const report = errorReport(this.content)
+    if (!report) return this
+    return new ToolResult(
+      capResult(JSON.stringify({ ...report, error: report.error + hint })),
+      true,
+      this.references,
+      refused,
+    )
+  }
+
   /** The content of its `tool_result` block. */
   toWire(): string {
     return this.content
@@ -80,22 +96,30 @@ export class ToolResult {
       content: this.content,
       ...(this.isError ? { is_error: true } : {}),
       ...(this.references.length ? { references: this.references } : {}),
+      ...(this.refused ? { refused: this.refused } : {}),
     }
+  }
+}
+
+/** The content, if it is an object with a non-empty `error` text. */
+function errorReport(
+  content: string,
+): (Record<string, unknown> & { error: string }) | null {
+  // Only an object can be; this also keeps a long text from being parsed.
+  if (!content.startsWith('{')) return null
+  try {
+    const parsed: unknown = JSON.parse(content)
+    return isRecord(parsed) &&
+      typeof parsed.error === 'string' &&
+      parsed.error.length > 0
+      ? { ...parsed, error: parsed.error }
+      : null
+  } catch {
+    return null
   }
 }
 
 /** Whether the content is an object with a non-empty `error` text. */
 function reportsError(content: string): boolean {
-  // Only an object can; this also keeps a long text from being parsed.
-  if (!content.startsWith('{')) return false
-  try {
-    const parsed: unknown = JSON.parse(content)
-    return (
-      isRecord(parsed) &&
-      typeof parsed.error === 'string' &&
-      parsed.error.length > 0
-    )
-  } catch {
-    return false
-  }
+  return errorReport(content) !== null
 }

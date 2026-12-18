@@ -11,6 +11,7 @@ import type {
   SelectedBlock,
   PageChanges,
   Transcript,
+  ToolCall,
   TranscriptMessage,
   TranscriptRequest,
 } from '../../../shared/types'
@@ -47,7 +48,7 @@ import type {
   PlanAnswer,
   ServerSideTool,
   ServerToolContext,
-  ServerToolResult,
+  ServerToolAnswer,
 } from '../../server-tools'
 import { cutOffNote, FAILED_NOTE, STOPPED_NOTE } from '../../helpers/notes'
 import {
@@ -65,12 +66,18 @@ import loadSkillTool from '../../server-tools/load_skills'
 import loadToolsTool from '../../server-tools/load_tools'
 import createPlanTool from '../../server-tools/create_plan'
 import completePlanStepTool from '../../server-tools/complete_plan_step'
+import retryToolCallTool from '../../server-tools/retry_tool_call'
+import {
+  isWorthRetrying,
+  retryHint,
+} from '../../server-tools/retry_tool_call/offer'
 
 const serverTools: ServerSideTool[] = [
   loadSkillTool,
   loadToolsTool,
   createPlanTool,
   completePlanStepTool,
+  retryToolCallTool,
 ]
 
 /** All inputs of a `start` message, minus the peer. */
@@ -968,20 +975,32 @@ export class Session {
                   break
                 }
 
+                // The call of the page's tool that runs: the model's own,
+                // or the refused one that its retry makes again.
+                let made: ToolCall = { name: toolName, input }
+                let isRetry = false
+
                 // Server-side tool: dispatch in-process.
                 const matchedServerTool = serverTools.find(
                   (t) => t.name === toolName,
                 )
                 if (matchedServerTool) {
-                  const dispatch = await this.dispatchServerTool(
+                  const answer = await this.dispatchServerTool(
                     matchedServerTool,
                     { input, head, peer, round },
                   )
-                  round.result(toolUseId, dispatch.result)
-                  if (dispatch.extraBlocks) {
-                    round.attach(...dispatch.extraBlocks)
+                  if ('result' in answer) {
+                    round.result(toolUseId, answer.result)
+                    if (answer.extraBlocks) {
+                      round.attach(...answer.extraBlocks)
+                    }
+                    break
                   }
-                  break
+                  // The tool answers with a call of one of the page's
+                  // tools: it runs as if the model had made it, with every
+                  // check below, and its result is this call's.
+                  made = answer.call
+                  isRetry = true
                 }
 
                 // Client-side tool: refuse calls not allowed in the current
@@ -990,14 +1009,30 @@ export class Session {
                 // hidden-failure escape hatch. This gates LLM behavior
                 // only, NOT authorization: the backend enforces permissions
                 // on every mutation regardless of what the agent believes.
-                if (!this.toolAllowedInMode(toolName)) {
+                if (!this.toolAllowedInMode(made.name)) {
                   round.result(
                     toolUseId,
                     ToolResult.error(
-                      `The tool "${toolName}" is not available in the current edit mode ("${this.pageContext?.editMode}"). The section "Edit Modes" of the system prompt says what each mode allows.`,
+                      `The tool "${made.name}" is not available in the current edit mode ("${this.pageContext?.editMode}"). The section "Edit Modes" of the system prompt says what each mode allows.`,
                     ),
                   )
                   break
+                }
+
+                // A refused call with a long input can be made again with
+                // only what changes: its error then names a handle for
+                // `retry_tool_call`. What a retry made of an input is kept
+                // beside its result, since the conversation only has the
+                // retry's changes. A call that the user stopped has
+                // nothing to fix.
+                const refusable = (result: ToolResult): ToolResult => {
+                  if (signal.aborted || !result.isErrorResult()) return result
+                  if (!isWorthRetrying(made.input)) return result
+                  const handle = `r${this.log.refusedCount + round.refusals + 1}`
+                  return result.refusedAs(
+                    { handle, ...(isRetry ? { call: made } : {}) },
+                    retryHint(handle),
+                  )
                 }
 
                 // Validate the arguments server-side first.
@@ -1007,8 +1042,8 @@ export class Session {
                 // keeps failing, fall through after a couple tries so the
                 // error surfaces instead of spinning invisibly.
                 const validation = this.validateClientToolInput(
-                  toolName,
-                  input,
+                  made.name,
+                  made.input,
                   head,
                 )
                 if (!validation.ok) {
@@ -1019,19 +1054,24 @@ export class Session {
                   consecutiveValidationFailures < MAX_HIDDEN_VALIDATION_FAILURES
                 ) {
                   consecutiveValidationFailures++
-                  round.result(toolUseId, ToolResult.error(validation.error))
+                  round.result(
+                    toolUseId,
+                    refusable(ToolResult.error(validation.error)),
+                  )
                   break
                 }
                 consecutiveValidationFailures = 0
 
                 round.result(
                   toolUseId,
-                  await this.dispatchClientTool({
-                    toolName,
-                    callId,
-                    input,
-                    peer,
-                  }),
+                  refusable(
+                    await this.dispatchClientTool({
+                      toolName: made.name,
+                      callId,
+                      input: made.input,
+                      peer,
+                    }),
+                  ),
                 )
                 break
               }
@@ -1387,6 +1427,9 @@ export class Session {
       toClientPlan: () => this.toClientPlan(),
       waitForPlanApproval: () => this.waitForPlanApproval(),
       markPlanStepWork: () => this.markPlanStepWork(),
+      // From the log: a call is refused in an earlier response than the
+      // one that makes it again.
+      refusedCall: (handle) => this.log.refusedCall(handle),
     }
   }
 
@@ -1402,6 +1445,20 @@ export class Session {
     toolNames: string[],
   ): Promise<void> {
     const ctx = this.buildServerToolContext(head, null)
+    /** Makes a call for the model, and records it with its result. */
+    const load = async (
+      tool: ServerSideTool,
+      input: Record<string, unknown>,
+    ) => {
+      const answer = await tool.handle(ctx, input)
+      if (!('result' in answer)) return
+      this.log.appendHarnessCall(
+        tool.name,
+        input,
+        answer.result,
+        answer.extraBlocks,
+      )
+    }
 
     const skills = [...new Set(skillNames)].filter(
       (name) =>
@@ -1410,9 +1467,7 @@ export class Session {
     )
     // `load_skills` takes three names a call.
     for (let i = 0; i < skills.length; i += 3) {
-      const input = { names: skills.slice(i, i + 3) }
-      const { result, extraBlocks } = await loadSkillTool.handle(ctx, input)
-      this.log.appendHarnessCall(loadSkillTool.name, input, result, extraBlocks)
+      await load(loadSkillTool, { names: skills.slice(i, i + 3) })
     }
 
     // After the skills: they load the tools they need.
@@ -1422,11 +1477,7 @@ export class Session {
         head.toolContext.deferredTools.some((tool) => tool.name === name) &&
         !referenced.has(name),
     )
-    if (tools.length) {
-      const input = { tools }
-      const { result, extraBlocks } = await loadToolsTool.handle(ctx, input)
-      this.log.appendHarnessCall(loadToolsTool.name, input, result, extraBlocks)
-    }
+    if (tools.length) await load(loadToolsTool, { tools })
   }
 
   /**
@@ -1457,7 +1508,7 @@ export class Session {
       peer: Peer
       round: Round
     },
-  ): Promise<ServerToolResult> {
+  ): Promise<ServerToolAnswer> {
     const { input, head, peer, round } = args
 
     // Reject a tool that isn't declared for this conversation (the LLM

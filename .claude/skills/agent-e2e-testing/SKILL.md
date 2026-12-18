@@ -302,6 +302,32 @@ const script: MockScript = [
 The first `agent` turn streams text + fires `search_text` against the live page.
 After the real tool relay lands, the mock plays the second `agent` turn.
 
+### A refused call and its retry (`retry_tool_call`)
+
+A call that a tool refuses, with an input over 2,000 characters, gets a handle
+in its error; a scripted `retry_tool_call` names it. Handles are numbered
+through the conversation as it is (`r1` is its first such call), so a script
+knows them:
+
+```ts
+{
+  type: 'agent',
+  content: [
+    {
+      type: 'tool_use',
+      id: 'tu_retry',
+      name: 'retry_tool_call',
+      input: { call: 'r1', set: { 'paragraphs.0.contentFields': { … } } },
+    },
+  ],
+}
+```
+
+The editor then runs the tool itself with the changed input (an `agent-tool`
+line of that tool), and the result's block in the transcript is the retry's.
+`features/agent/retry-tool-call.test.ts` has it; the loop's cases (a retry of a
+retry, the checks a retried call gets) are in the `Session` spec.
+
 ## How the opt-in works (architecture)
 
 - **Module config**: `enableMock?: boolean` in `AgentModuleOptions`. The sandbox
@@ -359,24 +385,25 @@ whole structure the agent built.
 
 Add new ones following `data-test="agent-<thing>"`:
 
-| Selector                                   | Element                                                                                                       |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| `[data-test="agent-input"]`                | Input wrapper (use `... textarea` to reach the textarea).                                                     |
-| `[data-test="agent-submit"]`               | The send button.                                                                                              |
-| `[data-test="agent-new-conversation"]`     | "Start new conversation" button — only visible when `hasConversation` is true.                                |
-| `[data-test="agent-assistant-message"]`    | Each assistant message bubble. Use `.last()` to grab the most recent.                                         |
-| `[data-test="agent-user-message"]`         | Each user message bubble.                                                                                     |
-| `[data-test="agent-ask-question"]`         | The `ask_question` tool card wrapper. Wait for it to know the UI rendered.                                    |
-| `[data-test="agent-ask-question-confirm"]` | The Confirm button inside the `ask_question` card.                                                            |
-| `[data-test="agent-cancel"]`               | The stop button, shown while the agent works: also after a stop, until the server has recorded the response.  |
-| `[data-test="agent-message-retry"]`        | The retry action of a user message (hover the message first).                                                 |
-| `[data-test="agent-message-edit"]`         | Its edit action; then `agent-message-edit-input` and `agent-message-edit-save`.                               |
-| `[data-test="agent-more"]`                 | The toggle of the menu "Show more".                                                                           |
-| `[data-test="agent-token-usage"]`          | The token counts in that menu: `data-test-input-tokens`, `-output-tokens`.                                    |
-| `[data-test-server-tool="<name>"]`         | A line of a server tool (`load_skills`, `create_plan`, …), and `conversation_summarised`: where a summary is. |
-| `[data-test="agent-plan"]`                 | The plan above the input, while one runs or waits for its approval.                                           |
-| `[data-test="agent-plan-step"]`            | A step of it: `data-test-status` is `pending`, `in_progress` or `completed`.                                  |
-| `[data-test="agent-plan-approve"]`         | "Accept plan", while the plan waits for its approval.                                                         |
+| Selector                                   | Element                                                                                                             |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `[data-test="agent-input"]`                | Input wrapper (use `... textarea` to reach the textarea).                                                           |
+| `[data-test="agent-submit"]`               | The send button.                                                                                                    |
+| `[data-test="agent-new-conversation"]`     | "Start new conversation" button — only visible when `hasConversation` is true.                                      |
+| `[data-test="agent-assistant-message"]`    | Each assistant message bubble. Use `.last()` to grab the most recent.                                               |
+| `[data-test="agent-user-message"]`         | Each user message bubble.                                                                                           |
+| `[data-test="agent-ask-question"]`         | The `ask_question` tool card wrapper. Wait for it to know the UI rendered.                                          |
+| `[data-test="agent-ask-question-confirm"]` | The Confirm button inside the `ask_question` card.                                                                  |
+| `[data-test="agent-cancel"]`               | The stop button, shown while the agent works: also after a stop, until the server has recorded the response.        |
+| `[data-test="agent-message-retry"]`        | The retry action of a user message (hover the message first).                                                       |
+| `[data-test="agent-message-edit"]`         | Its edit action; then `agent-message-edit-input` and `agent-message-edit-save`.                                     |
+| `[data-test="agent-more"]`                 | The toggle of the menu "Show more".                                                                                 |
+| `[data-test="agent-token-usage"]`          | The token counts in that menu: `data-test-input-tokens`, `-output-tokens`.                                          |
+| `[data-test-server-tool="<name>"]`         | A line of a server tool (`load_skills`, `create_plan`, …), and `conversation_summarised`: where a summary is.       |
+| `[data-test="agent-tool"]`                 | A line of one of the page's tools: `data-test-tool` is its name, `data-test-status` `active`, `success` or `error`. |
+| `[data-test="agent-plan"]`                 | The plan above the input, while one runs or waits for its approval.                                                 |
+| `[data-test="agent-plan-step"]`            | A step of it: `data-test-status` is `pending`, `in_progress` or `completed`.                                        |
+| `[data-test="agent-plan-approve"]`         | "Accept plan", while the plan waits for its approval.                                                               |
 
 ## Common patterns
 

@@ -217,6 +217,34 @@ describe('convertMessages', () => {
     })
   })
 
+  it("sends a refused call's result without what is kept for a retry", () => {
+    const messages: GenericMessage[] = [
+      {
+        role: 'user',
+        content: [
+          {
+            type: 'tool_result',
+            tool_use_id: 't1',
+            content: '{"error":"No."}',
+            is_error: true,
+            refused: {
+              handle: 'r1',
+              call: { name: 'write_page', input: { text: 'Five' } },
+            },
+          },
+        ],
+      },
+    ]
+    expect(convertMessages(messages, all)[0]!.content).toEqual([
+      {
+        type: 'tool_result',
+        tool_use_id: 't1',
+        content: '{"error":"No."}',
+        is_error: true,
+      },
+    ])
+  })
+
   it('begins the conversion of a conversation with that of its beginning', () => {
     const conversation: GenericMessage[] = [
       {

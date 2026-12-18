@@ -592,6 +592,113 @@ describe('ConversationLog', () => {
     })
   })
 
+  describe('a refused call', () => {
+    const LONG = { text: 'A tram line. '.repeat(200) }
+
+    /** A log whose response's calls were refused, each with a handle. */
+    function withRefusals(): ConversationLog {
+      const log = new ConversationLog()
+      log.append({ kind: 'prompt', blocks: [text('Write it.')] })
+      log.append({
+        kind: 'response',
+        blocks: [
+          { type: 'tool_use', id: 't1', name: 'write_page', input: LONG },
+          { type: 'tool_use', id: 't2', name: 'read_page', input: {} },
+          {
+            type: 'tool_use',
+            id: 't3',
+            name: 'retry_tool_call',
+            input: { call: 'r0', set: { text: 'Five' } },
+          },
+        ],
+      })
+      log.append({
+        kind: 'results',
+        blocks: [
+          ToolResult.error('No.').refusedAs({ handle: 'r1' }, '').toBlock('t1'),
+          ToolResult.error('Not now.').toBlock('t2'),
+          // A retry's result answers the call that the retry made.
+          ToolResult.error('Still no.')
+            .refusedAs(
+              {
+                handle: 'r2',
+                call: { name: 'write_page', input: { text: 'Five' } },
+              },
+              '',
+            )
+            .toBlock('t3'),
+        ],
+      })
+      return log
+    }
+
+    it('is found by its handle: the tool and the input', () => {
+      const log = withRefusals()
+      expect(log.refusedCall('r1')).toEqual({ name: 'write_page', input: LONG })
+      // Not the retry as the model wrote it: the call it made.
+      expect(log.refusedCall('r2')).toEqual({
+        name: 'write_page',
+        input: { text: 'Five' },
+      })
+    })
+
+    it('is a copy: what is recorded stays what it was', () => {
+      const log = withRefusals()
+      log.refusedCall('r1')!.input.text = 'Changed'
+      expect(log.refusedCall('r1')!.input).toEqual(LONG)
+    })
+
+    it('is none for a handle that the conversation never gave', () => {
+      const log = withRefusals()
+      expect(log.refusedCall('r3')).toBeUndefined()
+      expect(log.refusedCall('t1')).toBeUndefined()
+      expect(log.refusedCall('')).toBeUndefined()
+    })
+
+    it('is counted, so that the next one gets a handle of its own', () => {
+      expect(new ConversationLog().refusedCount).toBe(0)
+      expect(withOneRound().refusedCount).toBe(0)
+      expect(withRefusals().refusedCount).toBe(2)
+    })
+
+    it('is gone when a retry removes its entry', () => {
+      const log = withRefusals()
+      log.truncateFrom('e3')
+      expect(log.refusedCall('r1')).toBeUndefined()
+      expect(log.refusedCount).toBe(0)
+    })
+
+    it("can't be made again after a summary, and its handle isn't given twice", () => {
+      const log = withRefusals()
+      log.cut([text('The summary.')])
+      expect(log.refusedCall('r1')).toBeUndefined()
+      expect(log.refusedCount).toBe(2)
+
+      const stored = JSON.parse(JSON.stringify(log.snapshot()))
+      expect(stored).toMatchObject({ refusedBefore: 2 })
+      const restored = new ConversationLog()
+      restored.restore(stored)
+      expect(restored.refusedCount).toBe(2)
+      restored.clear()
+      expect(restored.refusedCount).toBe(0)
+    })
+
+    it('is restored with its handle', () => {
+      const log = withRefusals()
+      const restored = new ConversationLog()
+      restored.restore(
+        JSON.parse(
+          JSON.stringify({
+            ...log.snapshot(),
+            entries: log.entries.map((e) => logEntrySchema.parse(e)),
+          }),
+        ),
+      )
+      expect(restored.refusedCall('r2')).toEqual(log.refusedCall('r2'))
+      expect(restored.refusedCount).toBe(2)
+    })
+  })
+
   it('is restored as it was stored', () => {
     const log = withOneRound()
     log.truncateFrom('e3')
@@ -600,6 +707,7 @@ describe('ConversationLog', () => {
       lastId: 3,
       turnsBefore: 0,
       reasoningFrom: 0,
+      refusedBefore: 0,
       entries: [
         { id: 'e1', kind: 'prompt', blocks: [text('Read the page.')] },
         {

@@ -93,6 +93,32 @@ export type GenericToolResultBlock = {
    * takes no text beside them.
    */
   references?: string[]
+  /**
+   * Set on the result of a refused call that the model can make again with
+   * changes (`retry_tool_call`). Never sent: the result's text names the
+   * handle.
+   */
+  refused?: RefusedCall
+}
+
+/** A call of a tool: the tool's name and the call's input. */
+export type ToolCall = {
+  name: string
+  input: Record<string, unknown>
+}
+
+/**
+ * What is kept of a refused call for `retry_tool_call`, which makes it again
+ * with changes instead of the model writing its whole input again.
+ */
+export type RefusedCall = {
+  /** What the model names the call by: "r1", "r2", … */
+  handle: string
+  /**
+   * The call that was refused, when it isn't the one the model wrote: the
+   * result of a retry answers the refused call with the retry's changes.
+   */
+  call?: ToolCall
 }
 
 /**
@@ -657,6 +683,17 @@ export const genericContentBlockSchema = z.discriminatedUnion('type', [
     content: z.string(),
     is_error: z.boolean().optional(),
     references: z.array(z.string()).optional(),
+    refused: z
+      .object({
+        handle: z.string(),
+        call: z
+          .object({
+            name: z.string(),
+            input: z.record(z.string(), z.unknown()),
+          })
+          .optional(),
+      })
+      .optional(),
   }),
   z.object({
     type: z.literal('reasoning'),
