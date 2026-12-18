@@ -533,7 +533,8 @@ cost.
 ### What the checks showed (2026-12-18)
 
 Scripts and results in `tmp/agent-probe/` (`phase0.mjs`), not in the repository.
-36 requests to Sonnet 5.5 (and one the API refused), 68 cents in all.
+36 requests to Sonnet 5.5 (and one the API refused), 68 cents in all. Check 5
+came after phase 3: 6 more requests, 74 cents in all.
 
 1. **`tool_reference` from our own tool: works** (10 requests, 9 cents).
    - After the model's own `load_tools` call and in a harness-written exchange,
@@ -567,6 +568,18 @@ Scripts and results in `tmp/agent-probe/` (`phase0.mjs`), not in the repository.
    loadable tools is 14,800 characters of it), all 58 tools in full 24,741
    tokens, with the lazy ones deferred 3,054. So deferral keeps 21,700 tokens
    out of every request, and the fallback without it sends them all.
+5. **The head as built, after phase 3** (6 requests, 6 cents;
+   `tmp/agent-probe/p3.ts`). A first request recorded from the sandbox (61
+   tools, 53 deferred; the routing's skill and tool loaded by the server's
+   calls; a selection), sent by the Anthropic provider's own code:
+   - The API takes it: the notes as a system message after the user's message,
+     the references in the results of the server's calls, no cache marker on a
+     tool. The model called the loaded `search_text` with a valid input.
+   - The second request read all of the first from the cache (17,171 tokens
+     read, 243 written). So did the first request of a second run of the script:
+     the head is the same bytes in another process.
+   - After a note on the user's change behind the tool results, the model read
+     again before it answered.
 
 **Tests, each seen red first.**
 
