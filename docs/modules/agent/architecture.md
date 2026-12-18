@@ -223,11 +223,11 @@ for users who may write compositions (the adapter's `write_compositions`):
 | Tool                    | Description                                                                                                                |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `get_composition_guide` | The guide: what a composition may hold, the paragraphs it places, the CSS rules, the design tokens, the site's conventions |
-| `get_composition`       | A composition's source and its texts                                                                                       |
+| `get_composition`       | A composition's source, its version and its texts                                                                          |
 | `get_composition_html`  | The rendered HTML of the paragraphs a composition places                                                                   |
 | `create_composition`    | Add a composition (editing mode only)                                                                                      |
 | `edit_composition`      | Replace parts of a composition's source, in one call (editing mode only)                                                   |
-| `update_composition`    | Replace a composition's whole source (editing mode only)                                                                   |
+| `update_composition`    | Replace a composition's whole source, from its current version (editing mode only)                                         |
 
 ## Error Types
 

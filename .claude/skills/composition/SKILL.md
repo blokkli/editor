@@ -205,9 +205,23 @@ into the docs and `skills/blokkli-setup-compositions/` too.
   All or nothing: when one doesn't apply, nothing is written, and the error
   names every edit that doesn't. Then one write: one compile, one mutation, one
   step to undo.
+- **The model reads a composition once.** `get_composition` isn't `volatile`: no
+  write hides its result. An edit's result shows what it changed (`changed`,
+  from `changedParts`): the lines where `new_string` differs from `old_string`
+  with 10 around them, a long change by its ends, the whole source when that is
+  most of it. Every write returns the source's `version` (its scope), and so
+  does `get_composition`.
+- `update_composition` takes that `version` and refuses another than the stored
+  output's (`storedVersion` in `runtime/agent/source.ts`): the source changed
+  since, by an edit, an undo or a write from elsewhere. Without an output to
+  read there is nothing to check; an unpaired source's error names the version
+  to write with. `edit_composition` needs none: it applies to the current
+  source.
 - A write compiles first (`runtime/agent/write.ts`): errors refuse it with the
-  line and what to use instead; warnings pass along (raw values next to tokens
-  in `runtime/server/compiler/warnings.ts`, declarations the browser rejects in
+  line, the line's text (`runtime/agent/messages.ts`: the model can't count to a
+  line of a source it has only seen parts of) and what to use instead; warnings
+  pass along (raw values next to tokens in
+  `runtime/server/compiler/warnings.ts`, declarations the browser rejects in
   `runtime/agent/declarations.ts`). A structure the HTML parser would rewrite is
   refused (`runtime/agent/nesting.ts`), since hydration would rebuild it.
 - Then it measures (`runtime/editor/measure/`): the composition renders on the
@@ -226,8 +240,11 @@ into the docs and `skills/blokkli-setup-compositions/` too.
   `edit_composition` doesn't (a frame change alone is `set_paragraph_options`).
   `get_composition` reports the frame's value.
 - Tests: `runtime/agent/agent.spec.ts`, `runtime/agent/edits.spec.ts`,
+  `runtime/agent/messages.spec.ts`,
   `test/e2e-drupal/features/agent/tools/composition.test.ts` and
-  `composition-texts.test.ts` (the `agent-e2e-testing` skill).
+  `composition-texts.test.ts`, and `features/agent/composition-read.test.ts`
+  (what the model still sees of a read after an edit; the `agent-e2e-testing`
+  skill).
 
 ## Drupal
 

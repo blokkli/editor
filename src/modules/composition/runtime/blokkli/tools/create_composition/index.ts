@@ -95,6 +95,7 @@ export default defineBlokkliAgentTool({
       result: {
         warnings: write.warnings,
         ...(write.note ? { note: write.note } : {}),
+        version: write.version,
       },
       // One step: the composition with its options, its output, its source,
       // its texts and the paragraphs it places.

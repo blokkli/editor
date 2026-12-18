@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { applyEdits, describeFailures } from './edits'
+import { applyEdits, changedParts, describeFailures } from './edits'
 
 const SOURCE = `<section class="hero">
   <h2>{{ texts.title }}</h2>
@@ -22,7 +22,7 @@ describe('applyEdits', () => {
         new_string: '.hero { padding: var(--space-l); }\n.title { margin: 0; }',
       },
     ])
-    expect(applied).toEqual({
+    expect(applied).toMatchObject({
       source: SOURCE.replace('<h2>', '<h2 class="title big">').replace(
         '.hero { padding: var(--space-m); }',
         '.hero { padding: var(--space-l); }\n.title { margin: 0; }',
@@ -31,7 +31,7 @@ describe('applyEdits', () => {
   })
 
   it('leaves the source as it is without edits', () => {
-    expect(applyEdits(SOURCE, [])).toEqual({ source: SOURCE })
+    expect(applyEdits(SOURCE, [])).toMatchObject({ source: SOURCE })
   })
 
   it('wants an old_string that occurs once, or replace_all', () => {
@@ -49,7 +49,9 @@ describe('applyEdits', () => {
           replace_all: true,
         },
       ]),
-    ).toEqual({ source: SOURCE.replaceAll('class="lead"', 'class="intro"') })
+    ).toMatchObject({
+      source: SOURCE.replaceAll('class="lead"', 'class="intro"'),
+    })
 
     expect(
       applyEdits(SOURCE, [
@@ -61,13 +63,13 @@ describe('applyEdits', () => {
   it('takes new_string literally: no replacement patterns, and not what it adds as a match', () => {
     expect(
       applyEdits('<p>a</p>', [{ old_string: 'a', new_string: "$& $1 $' $$" }]),
-    ).toEqual({ source: "<p>$& $1 $' $$</p>" })
+    ).toMatchObject({ source: "<p>$& $1 $' $$</p>" })
     // The second "a" comes from the edit itself: replace_all doesn't loop.
     expect(
       applyEdits('<i>a</i>', [
         { old_string: 'a', new_string: 'aa', replace_all: true },
       ]),
-    ).toEqual({ source: '<i>aa</i>' })
+    ).toMatchObject({ source: '<i>aa</i>' })
   })
 
   it('refuses an empty old_string and one equal to its new_string', () => {
@@ -115,6 +117,174 @@ describe('applyEdits', () => {
         { index: 1, kind: 'missing' },
       ],
     })
+  })
+})
+
+describe('the ranges applyEdits changed', () => {
+  /** The text of each range, in the new source. */
+  const changed = (source: string, edits: Parameters<typeof applyEdits>[1]) => {
+    const applied = applyEdits(source, edits)
+    if (!('source' in applied)) throw new Error('not applied')
+    return applied.ranges.map(([from, to]) => applied.source.slice(from, to))
+  }
+
+  it('are where the new strings are, in the new source', () => {
+    expect(
+      changed('one two three four', [
+        { old_string: 'two', new_string: 'TWO!' },
+        { old_string: 'four', new_string: '4' },
+      ]),
+    ).toEqual(['TWO!', '4'])
+  })
+
+  it('move along with an edit before them, and stay with one after them', () => {
+    expect(
+      changed('one two three four', [
+        { old_string: 'three', new_string: '3' },
+        // Before the first: moves it. Longer, then shorter.
+        { old_string: 'one', new_string: 'number 1' },
+        { old_string: 'two', new_string: '2' },
+        // After all of them.
+        { old_string: 'four', new_string: 'number 4' },
+      ]),
+    ).toEqual(['number 1', '2', '3', 'number 4'])
+  })
+
+  it('grow with an edit inside or across them', () => {
+    expect(
+      changed('<p>text</p>', [
+        { old_string: 'text', new_string: 'some new words' },
+        // Inside the first range.
+        { old_string: 'new', new_string: 'brand-new' },
+        // Across its end.
+        { old_string: 'words</p>', new_string: 'lines</p>\n' },
+      ]),
+    ).toEqual(['some brand-new lines</p>\n'])
+  })
+
+  it('leave out what an edit repeats around its change', () => {
+    expect(
+      changed('<ul>\n  <li>a</li>\n  <li>z</li>\n</ul>', [
+        {
+          old_string: '<ul>\n  <li>a</li>\n  <li>z</li>',
+          new_string: '<ul>\n  <li>b</li>\n  <li>c</li>\n  <li>z</li>',
+        },
+      ]),
+    ).toEqual(['b</li>\n  <li>c'])
+    // What both ends could claim counts once.
+    expect(changed('aa', [{ old_string: 'aa', new_string: 'aaa' }])).toEqual([
+      'a',
+    ])
+  })
+
+  it('are one per place of a replace_all, and empty for a deletion', () => {
+    expect(
+      changed('a-b-a-b-a', [
+        { old_string: 'a', new_string: 'AA', replace_all: true },
+      ]),
+    ).toEqual(['AA', 'AA', 'AA'])
+    const applied = applyEdits('keep drop keep', [
+      { old_string: ' drop', new_string: '' },
+    ])
+    expect(applied).toEqual({ source: 'keep keep', ranges: [[4, 4]] })
+  })
+
+  it("take an edit's line endings as the compiler stores them", () => {
+    expect(
+      applyEdits('<p>\n  a\n</p>', [
+        { old_string: '<p>\r\n  a', new_string: '<p>\r\n  b\r\n  c' },
+      ]),
+    ).toEqual({ source: '<p>\n  b\n  c\n</p>', ranges: [[6, 11]] })
+  })
+})
+
+describe('changedParts', () => {
+  const lines = (from: number, to: number) =>
+    Array.from({ length: to - from + 1 }, (_, i) => `line ${from + i}`)
+  const SOURCE = lines(1, 100).join('\n')
+  /** The range of whole lines, by their numbers. */
+  const range = (from: number, to: number): [number, number] => {
+    const all = SOURCE.split('\n')
+    const start = all.slice(0, from - 1).join('\n').length + (from > 1 ? 1 : 0)
+    return [start, all.slice(0, to).join('\n').length]
+  }
+
+  it('gives the changed lines with 10 around them, and where they start', () => {
+    expect(changedParts(SOURCE, [range(40, 41)])).toEqual({
+      lines: 100,
+      changed: [{ line: 30, text: lines(30, 51).join('\n') }],
+    })
+  })
+
+  it('stops at the first and the last line', () => {
+    expect(changedParts(SOURCE, [range(2, 2), range(99, 99)])).toEqual({
+      lines: 100,
+      changed: [
+        { line: 1, text: lines(1, 12).join('\n') },
+        { line: 89, text: lines(89, 100).join('\n') },
+      ],
+    })
+  })
+
+  it('makes one part of parts that touch or overlap', () => {
+    expect(changedParts(SOURCE, [range(20, 20), range(41, 41)])).toEqual({
+      lines: 100,
+      changed: [{ line: 10, text: lines(10, 51).join('\n') }],
+    })
+    // A line between them: two parts.
+    expect(
+      changedParts(SOURCE, [range(20, 20), range(42, 42)]).changed,
+    ).toHaveLength(2)
+  })
+
+  it('shows a deletion by the lines around it', () => {
+    const [at] = range(50, 50)
+    expect(changedParts(SOURCE, [[at, at]])).toEqual({
+      lines: 100,
+      changed: [{ line: 40, text: lines(40, 60).join('\n') }],
+    })
+  })
+
+  it('shows the first and the last 3 lines of a change of more than 40', () => {
+    const long = lines(1, 400).join('\n')
+    const all = long.split('\n')
+    const start = all.slice(0, 99).join('\n').length + 1
+    const end = all.slice(0, 200).join('\n').length
+    // Lines 100 to 200 changed.
+    expect(changedParts(long, [[start, end]])).toEqual({
+      lines: 400,
+      changed: [
+        { line: 90, text: lines(90, 102).join('\n') },
+        { line: 198, text: lines(198, 210).join('\n') },
+      ],
+    })
+  })
+
+  it('gives the whole source when the parts cover most of it', () => {
+    const short = lines(1, 30).join('\n')
+    const start = short.indexOf('line 15')
+    expect(changedParts(short, [[start, start + 7]])).toEqual({
+      lines: 30,
+      changed: [{ line: 1, text: short }],
+    })
+  })
+
+  it('gives at most 10 parts, and counts the rest', () => {
+    const long = lines(1, 2000).join('\n')
+    const all = long.split('\n')
+    const at = (line: number): [number, number] => {
+      const start = all.slice(0, line - 1).join('\n').length + 1
+      return [start, start + 4]
+    }
+    const ranges = Array.from({ length: 13 }, (_, i) => at(100 + i * 100))
+    const parts = changedParts(long, ranges)
+    expect(parts.changed).toHaveLength(10)
+    expect(parts.more).toBe(3)
+    expect(parts.changed[9]!.line).toBe(990)
+  })
+
+  it('has nothing for a call without edits', () => {
+    expect(changedParts(SOURCE, [])).toEqual({ lines: 100, changed: [] })
   })
 })
 

@@ -198,8 +198,11 @@ describe('composition: seeded', async () => {
   })
 
   test('a changed source keeps them', async () => {
+    const uuid = seedUuid('paragraph', 'seeded-composition')
+    const { version } = await runAgentTool(page, 'get_composition', { uuid })
     const result = await runAgentTool(page, 'update_composition', {
-      uuid: seedUuid('paragraph', 'seeded-composition'),
+      uuid,
+      version,
       source: SOURCE.replace('A seeded composition', 'A changed composition'),
     })
     expect(result).toMatchObject({ success: true })

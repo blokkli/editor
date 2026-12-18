@@ -61,6 +61,7 @@ describe('agent: the texts of compositions', async () => {
 
   let page: Page
   let source: string
+  let version: string
 
   beforeAll(async () => {
     resetSandbox(sandbox)
@@ -92,6 +93,7 @@ describe('agent: the texts of compositions', async () => {
       intro: expect.stringContaining('<p>An <strong>intro</strong>'),
     })
     source = read.source
+    version = read.version
   })
 
   test('refuses a reference without a text, and a text without a reference', async () => {
@@ -99,6 +101,7 @@ describe('agent: the texts of compositions', async () => {
     const error = errorOf(
       await runAgentTool(page, 'update_composition', {
         uuid: COMPOSITION,
+        version,
         source: source.replace(
           '<p>{{ texts.note }}</p>',
           '<p>{{ texts.note }}</p><p>{{ texts.lead }}</p>',
@@ -116,6 +119,7 @@ describe('agent: the texts of compositions', async () => {
       errorOf(
         await runAgentTool(page, 'update_composition', {
           uuid: COMPOSITION,
+          version,
           source,
           texts: { note: '' },
         }),
@@ -323,5 +327,180 @@ describe('agent: the texts of compositions', async () => {
     expect(sent()).toBe(0)
     expect(await currentMutationIndex(page)).toBe(index)
     expect(await readSource()).toBe(before)
+  })
+
+  /** What a write returns beside `success`. */
+  type Written = {
+    version: string
+    lines?: number
+    changed?: { line: number; text: string }[]
+  }
+  const read = () =>
+    runAgentTool(page, 'get_composition', { uuid: COMPOSITION })
+
+  test("shows an edit's changed lines with those around them, and the new version", async () => {
+    const before = await read()
+    expect(before.version).toMatch(/^c[0-9a-z]+$/)
+
+    // A long change: its first and last lines only, the model wrote the rest.
+    const rows = Array.from({ length: 60 }, (_, i) => `    <p>Row ${i + 1}</p>`)
+    const long = (await runAgentTool(page, 'edit_composition', {
+      uuid: COMPOSITION,
+      edits: [
+        {
+          old_string: '  </section>',
+          new_string: rows.join('\n') + '\n  </section>',
+        },
+      ],
+    })) as unknown as Written
+    expect(long).toMatchObject({ success: true })
+    const grown = await read()
+    expect(long.version).toBe(grown.version)
+    expect(long.version).not.toBe(before.version)
+    expect(long.lines).toBe(grown.source.split('\n').length)
+    expect(long.changed).toHaveLength(2)
+    expect(long.changed![0]!.text).toContain('<p>Row 3</p>')
+    expect(long.changed![0]!.text).not.toContain('<p>Row 4</p>')
+    expect(long.changed![1]!.text).toContain('<p>Row 59</p>\n')
+    expect(long.changed![1]!.text).not.toContain('<p>Row 58</p>')
+
+    // A line: with the 10 before and after it, as they are in the source.
+    const short = (await runAgentTool(page, 'edit_composition', {
+      uuid: COMPOSITION,
+      edits: [
+        {
+          old_string: '<p>Row 30</p>',
+          new_string: '<p class="mid">Row 30</p>',
+        },
+      ],
+    })) as unknown as Written
+    const after = await read()
+    const lines = after.source.split('\n')
+    const at = lines.indexOf('    <p class="mid">Row 30</p>')
+    expect(at).toBeGreaterThan(10)
+    expect(short).toMatchObject({
+      success: true,
+      version: after.version,
+      lines: lines.length,
+      changed: [
+        { line: at - 9, text: lines.slice(at - 10, at + 11).join('\n') },
+      ],
+    })
+
+    // Only a text: the source and its version stay, nothing to show.
+    const [key, text] = Object.entries(after.texts)[0]!
+    const texts = (await runAgentTool(page, 'edit_composition', {
+      uuid: COMPOSITION,
+      texts: { [key]: text + ' again' },
+    })) as unknown as Written
+    expect(texts).toMatchObject({ success: true, version: after.version })
+    expect(texts).not.toHaveProperty('changed')
+    expect(texts).not.toHaveProperty('lines')
+  })
+
+  test('replaces the whole source only from its current version', async () => {
+    const first = await read()
+    const index = await currentMutationIndex(page)
+    const sent = countMutations(page, 'pbUpdateComposition')
+    const update = (source: string, version?: string) =>
+      runAgentTool(page, 'update_composition', {
+        uuid: COMPOSITION,
+        source,
+        ...(version ? { version } : {}),
+      })
+    const changed = first.source.replace('<p>Row 1</p>', '<p>The first row</p>')
+
+    // Without the version of a read, or with another's: refused.
+    expect(errorOf(await update(changed))).toBe(
+      'Nothing was changed: give the version of the source this replaces, as get_composition returns it.',
+    )
+    expect(errorOf(await update(changed, 'c0'))).toBe(
+      'Nothing was changed: the source is no longer the version c0 (it was changed since, or a change was undone). Call get_composition, and write from what it returns.',
+    )
+    expect(sent()).toBe(0)
+
+    // An edit makes a new version, which its result names: the read's is old.
+    const edited = (await runAgentTool(page, 'edit_composition', {
+      uuid: COMPOSITION,
+      edits: [{ old_string: '<p>Row 2</p>', new_string: '<p>Row two</p>' }],
+    })) as unknown as Written
+    expect(errorOf(await update(changed, first.version))).toContain(
+      `the source is no longer the version ${first.version}`,
+    )
+    expect(sent()).toBe(1)
+
+    // From the edit's version, without reading again.
+    const next = first.source
+      .replace('<p>Row 1</p>', '<p>The first row</p>')
+      .replace('<p>Row 2</p>', '<p>Row two</p>')
+    const written = (await update(next, edited.version)) as unknown as Written
+    expect(written).toMatchObject({ success: true })
+    expect(sent()).toBe(2)
+    const stored = await read()
+    expect(stored.source).toBe(next)
+    expect(written.version).toBe(stored.version)
+
+    // Undone: the edit's version is the current one again.
+    await undo(page)
+    await expect.poll(() => currentMutationIndex(page)).toBe(index + 1)
+    await expect.poll(async () => (await read()).version).toBe(edited.version)
+    expect(errorOf(await update(next, written.version))).toContain(
+      `the source is no longer the version ${written.version}`,
+    )
+    expect(sent()).toBe(2)
+  })
+
+  test("puts the line's text under a message that names a line", async () => {
+    const sent = countMutations(page, 'pbUpdateComposition')
+    const result = await runAgentTool(page, 'edit_composition', {
+      uuid: COMPOSITION,
+      edits: [
+        {
+          old_string: '  </section>',
+          new_string: '    <p onclick="x()">Bad</p>\n  </section>',
+        },
+      ],
+    })
+    expect(errorOf(result)).toMatch(
+      /- Line (\d+), column \d+: [^\n]*doesn't take "onclick"[^\n]*\n {4}\1 \| <p onclick="x\(\)">Bad<\/p>(\n|$)/,
+    )
+    expect(sent()).toBe(0)
+  })
+
+  // Last: it leaves the page's adapter without the composition's source.
+  test("names the version to write anew with when the stored source isn't the output's", async () => {
+    // As after a change of the source alone, from elsewhere.
+    await withApp(page, (app) => {
+      app.adapter.getCompositionSource = async () => '<template></template>'
+    })
+    const error = errorOf(await read())
+    expect(error).toContain(
+      "The stored source doesn't belong to what the page shows",
+    )
+    const version = /update_composition \(version "(c[0-9a-z]+)"\)/.exec(
+      error,
+    )?.[1]
+    expect(version).toBeTruthy()
+
+    const source =
+      '<template>\n  <section class="texts"><p>Written anew.</p></section>\n</template>\n'
+    const sent = countMutations(page, 'pbUpdateComposition')
+    expect(
+      errorOf(
+        await runAgentTool(page, 'update_composition', {
+          uuid: COMPOSITION,
+          source,
+        }),
+      ),
+    ).toContain('give the version of the source this replaces')
+    expect(sent()).toBe(0)
+    expect(
+      await runAgentTool(page, 'update_composition', {
+        uuid: COMPOSITION,
+        version,
+        source,
+      }),
+    ).toMatchObject({ success: true })
+    expect(sent()).toBe(1)
   })
 })

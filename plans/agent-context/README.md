@@ -23,17 +23,17 @@ I build it. Update this table after every decision and every commit.
 Status: `open` · `proposed` (waiting) · `decided` (with the decision) ·
 `done <commit>` · `dropped` (with the reason).
 
-| #   | What                                                                                                                                                                                                                | Status                                                                                                                                                                                                                                                                                                                                   |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0   | The two small fixes in the sandbox's config. No baseline: decided 2026-12-18, see "How we check".                                                                                                                   | open                                                                                                                                                                                                                                                                                                                                     |
-| 1a  | An edit's result shows the change (idea 2, its first point).                                                                                                                                                        | open                                                                                                                                                                                                                                                                                                                                     |
-| 1b  | `edit_composition` takes several edits (idea 3).                                                                                                                                                                    | decided 2026-12-18: the design in idea 3 as proposed (`edits` instead of the three parameters, every edit that fails named, all or nothing). Built 2026-12-18: unit spec (10, 9 seen red against a stub), the two composition agent E2E specs (27; the two new tests and the two that moved seen red against the old tool), verify green |
-| 1c  | `update_composition` checks the version it was written from (idea 2, its third point).                                                                                                                              | open                                                                                                                                                                                                                                                                                                                                     |
-| 1d  | No invalid inputs: strict tool use (idea 6).                                                                                                                                                                        | open                                                                                                                                                                                                                                                                                                                                     |
-| 2   | The history switch (idea 1), with the notes about the user's changes and without `volatile` (the rest of idea 2). Fixes F36 of the compositions trial, for every tool. Its first step: the replay ("How we check"). | open                                                                                                                                                                                                                                                                                                                                     |
-| 3   | The ceiling (idea 4). Before phase 2 reaches a project whose model has a smaller context.                                                                                                                           | open                                                                                                                                                                                                                                                                                                                                     |
-| 4   | A refused write is kept (idea 7). After phase 2: until then, the refused call's input can be pruned before the model fixes it.                                                                                      | open                                                                                                                                                                                                                                                                                                                                     |
-| 5   | Thinking blocks sent back (idea 5).                                                                                                                                                                                 | open                                                                                                                                                                                                                                                                                                                                     |
+| #   | What                                                                                                                                                                                                                | Status                                                                                                                                                                                                                                                                                                                                                     |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0   | The two small fixes in the sandbox's config. No baseline: decided 2026-12-18, see "How we check".                                                                                                                   | open                                                                                                                                                                                                                                                                                                                                                       |
+| 1a  | An edit's result shows the change (idea 2, its first point).                                                                                                                                                        | decided 2026-12-18 after reading what others do (the design under idea 2). Built 2026-12-18: unit specs for the ranges, the parts and the messages, E2E for the tools and for what the model still sees of a read (each seen red first), verify green; checked with the model (13 requests). Done                                                          |
+| 1b  | `edit_composition` takes several edits (idea 3).                                                                                                                                                                    | decided 2026-12-18: the design in idea 3 as proposed (`edits` instead of the three parameters, every edit that fails named, all or nothing). Built 2026-12-18: unit spec (10, 9 seen red against a stub), the two composition agent E2E specs (27; the two new tests and the two that moved seen red against the old tool), verify green. Done `4da2d4704` |
+| 1c  | `update_composition` checks the version it was written from (idea 2, its third point).                                                                                                                              | decided 2026-12-18 with 1a (the design under idea 2). Built 2026-12-18, before 1a: E2E for a missing, an outdated and an undone version and for an unpaired source (seen red first). Done                                                                                                                                                                  |
+| 1d  | No invalid inputs: strict tool use (idea 6).                                                                                                                                                                        | open                                                                                                                                                                                                                                                                                                                                                       |
+| 2   | The history switch (idea 1), with the notes about the user's changes and without `volatile` (the rest of idea 2). Fixes F36 of the compositions trial, for every tool. Its first step: the replay ("How we check"). | open                                                                                                                                                                                                                                                                                                                                                       |
+| 3   | The ceiling (idea 4). Before phase 2 reaches a project whose model has a smaller context.                                                                                                                           | open                                                                                                                                                                                                                                                                                                                                                       |
+| 4   | A refused write is kept (idea 7). After phase 2: until then, the refused call's input can be pruned before the model fixes it.                                                                                      | open                                                                                                                                                                                                                                                                                                                                                       |
+| 5   | Thinking blocks sent back (idea 5).                                                                                                                                                                                 | open                                                                                                                                                                                                                                                                                                                                                       |
 
 Phase 1 doesn't fix F36: the blocks were deleted after stale reads of ordinary
 content, which only phase 2 ends.
@@ -219,6 +219,184 @@ changed, and a change by someone else comes with a note.
   What it protected against (trusting an old read) is covered by the notes and
   the checks above.
 
+#### 1a: the design (decided 2026-12-18)
+
+**What stands in its way today:** `get_composition` is `volatile`. After any
+successful mutation, its result becomes `{"stale":true,…}`: the agent's first
+edit hides the read the edit's result builds on. With only the changed lines in
+the result, the model then has those lines and no source, and reads again for
+the next change elsewhere. So 1a has two halves, and the second needs 1c.
+
+**1. The result shows what changed.** A successful `edit_composition` returns,
+beside `warnings`, the source's new version, its number of lines, and the
+changed parts of the source as it is stored now:
+
+```json
+{
+  "success": true,
+  "version": "c1k2x9f",
+  "lines": 24,
+  "changed": [
+    {
+      "line": 9,
+      "text": "    <h2>{{ texts.title }}</h2>\n    <p class=\"note\" :title=\"texts.aside\">{{ texts.note }}</p>\n    <p class=\"intro\">{{ texts.intro }}</p>"
+    },
+    { "line": 21, "text": "  display: grid;\n  gap: var(--space-md);\n}" }
+  ],
+  "warnings": []
+}
+```
+
+- `text` is the source's own lines, without line numbers in it, as
+  `get_composition` gives the source: an `old_string` can be copied from it.
+  `line` is the number of its first line, for the warnings, which name lines.
+- Each part is the changed lines with 10 lines around them (the example shows
+  fewer); parts that touch become one. A change of more than 40 lines shows its
+  first and last 3 (the model wrote the rest in this call). At most 10 parts,
+  then `more: <n>` (a `replace_all` over many places). When the parts cover more
+  than half of the source, the result is the whole source, as one part from
+  line 1.
+- Where they come from: `applyEdits` keeps the ranges it changed, moved along by
+  the edits after them; `changedParts` turns ranges into parts. A range is where
+  `new_string` differs from `old_string`: not the text around a change that an
+  edit repeats to say where it is. No diff library. Line endings in an edit's
+  strings become `\n` first, as the compiler stores them, so the ranges fit the
+  stored source.
+- Nothing for a call that only changes texts or values, and nothing for
+  `create_composition` and `update_composition`: the model wrote all of it.
+
+**2. The read stays.** `get_composition` loses `volatile`. One line in the
+composition module; the history's mechanism stays as it is until phase 2, for
+every other read. What the flag protected:
+
+- an edit from an old read: `edit_composition` applies to the current source, so
+  an `old_string` that is gone is refused, not misapplied;
+- `update_composition` from an old read, which overwrites: 1c's check. Hence 1c
+  first;
+- the agent's own changes by other tools (`update_text_fields` on a wording):
+  the model made them, and they are in its history;
+- the user's changes: never marked a read stale ("Today").
+
+The size and age limits can still compress an old read to `composition source`;
+the model then reads again. They compress from the oldest, so a read never stays
+while an edit after it is hidden.
+
+**3. A message names its line's text.** Errors and warnings say "Line 12, column
+5: …", of a source the model has never seen as a whole after an edit. Each such
+message gets the line under it (trimmed, at most 120 characters around the
+column), for all three writes:
+
+```
+- Line 12, column 5: an event handler isn't allowed: use a component
+    12 | <div class="card" onclick="open()">
+```
+
+**What the model reads:** `edit_composition`'s "Call get_composition first"
+becomes: read it once; an edit's result shows the lines it changed, so go on
+from what you have; read again when an `old_string` isn't found (the user may
+have changed it). `get_composition`'s description and the skill's point 4
+likewise.
+
+**Tests,** each seen red first:
+
+- unit: the ranges through several edits (one before, one after, one inside an
+  earlier range, `replace_all`, a deletion); the parts (context, merging, the
+  long change, the cap); the line's text in a message;
+- E2E, tools: `changed` of the two-edits call; a refused compile names its
+  line's text;
+- E2E, with the mock provider: the agent reads, edits and answers; in the
+  transcript, the model still sees the read's source after the edit (today:
+  `stale`). That is the effect, checked without a model;
+- whether a model then goes on without reading again is behaviour: checked with
+  single requests (below).
+
+**Checked with the model** (2026-12-18, `claude-sonnet-5-5`, "How we check",
+point 3). The context is a recorded one: the system prompt and tools of a
+session with the composition skill, the guide, the read of a composition of 98
+lines and one edit of it, then a new request. 39,000 input tokens a request.
+
+| What the model had                                   | The new request                 | Its next step                                                                                 |
+| ---------------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------- |
+| The read, and the edit's `changed` and `version`     | a change far from the edit      | 5 of 5: `edit_composition`, with an `old_string` from the read that applies                   |
+| As before this change: the read stale, a bare result | the same                        | 3 of 3: `get_composition` again                                                               |
+| The read, and the edit's `changed` and `version`     | write it anew in another layout | 5 of 5: `update_composition` with the edit's version; all five sources have the edit's change |
+
+13 requests, $0.44 at the config's prices. What it doesn't say: one model, one
+composition, one edit before the request, one step after it. The second row is
+rebuilt from the recording (the old texts, the read replaced by the stale
+marker), not recorded with the old code. Seen on the way: the model's answers
+start with a thinking block although the request asks for none (idea 5).
+
+**Limits:** the stale marker still hides every other read after a mutation (page
+content: F36, phase 2), and nothing announces the user's changes yet.
+
+**Decided on 2026-12-18,** after reading what others do (below):
+
+1. The result is the changed parts, with 10 lines around them, not 3, and the
+   whole source when the parts would cover most of it.
+2. `get_composition` loses `volatile` now, after 1c.
+3. 1c first, then 1a.
+4. The model's behaviour is checked with single requests to the API (the real
+   request, a few per variant, the next tool call read), not with agents given a
+   transcript.
+
+**What others do** (read on 2026-12-18; the quotes are theirs):
+
+- _The result of an edit._ SWE-agent (arXiv 2405.15793): "the file viewer
+  automatically displays the updated content" after an edit; its principle
+  "Environment feedback should be informative but concise"; a viewer of 100
+  lines solved 18.0%, of the full file 12.7%, of 30 lines 14.3% (SWE-bench Lite,
+  GPT-4 Turbo): both everything and too little cost. Anthropic ("Writing
+  effective tools for agents"): "return only high signal information". Neither
+  Anthropic's text editor tool nor OpenAI's apply_patch guide says what a
+  successful edit returns; neither returns the file. No source compares the
+  changed lines with the whole content after an edit.
+- _Hiding a read._ Manus ("Context Engineering for AI Agents"): "Make your
+  context append-only. Avoid modifying previous actions or observations"; what
+  is dropped must be "restorable". Anthropic's context editing clears "the
+  oldest tool results in chronological order", past a threshold, and
+  "invalidates cached prompt prefixes" each time. Against keeping everything:
+  SWE-agent solved 18.0% with the observations before the last five collapsed,
+  15.0% with the full history (2024, no prompt cache). Whoever hides results
+  does it by age or size, oldest first, in rare steps; nobody hides a recent
+  read because a write followed it. Hence also the ceiling (idea 4), for quality
+  and not only for cost.
+- _The version._ HTTP's `If-Match` "can be used to prevent the lost update
+  problem" (MDN), refused with 412. Claude Code refuses to write a file it
+  hasn't read, and announces a change by someone else instead of hiding the
+  read.
+- _Checking behaviour._ LangSmith's docs call it a single-step evaluation:
+  "Evaluate any agent step in isolation (e.g., whether it selects the
+  appropriate tool)", "relatively fast to run (because they only involve a
+  single LLM call)", but it doesn't "capture the full agent". LangChain: "about
+  half of our test cases looked like single step evals". Anthropic: run
+  evaluations "programmatically with direct LLM API calls"; "Lots of redundant
+  tool calls" is the sign to look for.
+- _A message with its line._ SWE-agent shows "a snippet of the file contents
+  before/after the error was introduced" (18.0% with that guardrail, 15.0%
+  without).
+- Not verified: Cline's source (404; a copy of its prompt says it returns the
+  whole file because a formatter changes it after the edit, which nothing does
+  here). Parts of two long pages came as summaries: context editing's defaults,
+  SWE-agent's appendix.
+
+#### 1c: the design (2026-12-18, with 1a's decisions)
+
+- **The version is the source's:** its scope (`scopeOf`, the value of
+  `data-bkc`), which the stored output already holds. `get_composition` returns
+  it as `version`; so does every write, for the source it stored: the model goes
+  from write to write without reading.
+- **`update_composition` takes `version`** and refuses when it isn't the stored
+  one: the source changed since (an undo, another conversation), read again.
+  Without one it refuses too. The check needs only the stored output, not the
+  source. Two ways out stay: without an output this editor can read, nothing is
+  checked; and when the stored source doesn't belong to the output,
+  `get_composition`'s error names the output's version, to write anew with.
+- **`edit_composition` takes none:** it applies to the current source.
+- **What it doesn't catch:** a text or a placed paragraph's value the user
+  changed since the read. The source is all an editor can't change; the notes
+  about the user's changes (phase 2) are for the rest.
+
 ### 3. Several changes in one call
 
 `edit_composition` takes `edits: [{ old_string, new_string, replace_all? }]`:
@@ -395,7 +573,13 @@ From the cheapest:
 3. **One request, not a conversation,** for a question about behaviour: a
    recorded history up to one decision, sent once in each form, and only the
    next tool call is read (after an edit: does it read the composition again?).
-   A few cents; only when a decision depends on it.
+   A few cents; only when a decision depends on it. Done once, for 1a: an E2E
+   spec with a mock script ran the tools for real and saved the transcript
+   (`get_transcript`: system prompt, tools, messages as the model sees them); a
+   script in the container (it has the key) built the request from it, counted
+   its tokens first (free), then sent it a few times, one after the other, so
+   that all but the first read the cache. Both are in `tmp/agent-probe/`, not in
+   the repository.
 4. **Whole conversations only when they happen anyway:** the user's own work
    with the agent, the client's second trial run. With their transcript saved.
 

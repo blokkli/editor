@@ -9,12 +9,16 @@ import { readSource } from '../../../agent/source'
 import { measureAt, prepareWrite } from '../../../agent/write'
 import { placeOf } from '../../../editor/measure'
 import { paragraphsSchema } from '../../../agent/schemas'
-import { applyEdits, describeFailures } from '../../../agent/edits'
+import {
+  applyEdits,
+  changedParts,
+  describeFailures,
+} from '../../../agent/edits'
 
 export default defineBlokkliAgentTool({
   name: 'edit_composition',
   description:
-    "Change parts of a composition: each edit replaces old_string in its source (as get_composition returns it) with new_string. Give every change in one call: the edits apply in order, each to the source as the edits before it left it, and are saved together or not at all. An old_string must match the source exactly (whitespace included) and occur exactly once, unless its edit sets replace_all. A text an edit refers to for the first time goes in texts, a paragraph it places for the first time in paragraphs. To change only texts or the placed paragraphs' values, leave out edits. Call get_composition first. The result lists warnings worth fixing.",
+    "Change parts of a composition: each edit replaces old_string in its source (as get_composition returns it) with new_string. Give every change in one call: the edits apply in order, each to the source as the edits before it left it, and are saved together or not at all. An old_string must match the source exactly (whitespace included) and occur exactly once, unless its edit sets replace_all. A text an edit refers to for the first time goes in texts, a paragraph it places for the first time in paragraphs. To change only texts or the placed paragraphs' values, leave out edits. Call get_composition first. The result lists warnings worth fixing, and shows the changed parts of the new source (changed: each with the number of its first line, and the lines around the change): write the next edit from those and from what you read, without reading again.",
   category: 'mutation',
   prunedSummary: (r) => (r.success ? 'edited composition' : 'rejected'),
   modes: ['editing'],
@@ -96,6 +100,12 @@ export default defineBlokkliAgentTool({
       result: {
         warnings: write.warnings,
         ...(write.note ? { note: write.note } : {}),
+        version: write.version,
+        // What the edits made of the source: the model goes on from its read
+        // and these, without reading again.
+        ...(applied.ranges.length
+          ? changedParts(write.source, applied.ranges)
+          : {}),
       },
       affectedUuids: [params.uuid],
       apply: (adapter) =>

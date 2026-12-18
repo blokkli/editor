@@ -12,6 +12,7 @@ import type {
   CompositionMessage,
   CompositionTextRole,
 } from '../shared/format'
+import { formatMessage, linesOf, refuse } from './messages'
 import { checkTexts, getOtherTranslations, readTexts } from './texts'
 import type { StoredTexts } from './texts'
 import { buildChildren, type PlacedParagraphValues } from './children'
@@ -34,6 +35,8 @@ export type PreparedWrite = {
   value: string
   /** The source as stored, beside the value. */
   source: string
+  /** The stored source's version: its scope. */
+  version: string
   children: AddNewBlocksEventBlock[]
   /** The keys of the texts the source refers to, with their role. */
   textKeys: Record<string, CompositionTextRole>
@@ -65,19 +68,6 @@ export function measureAt(
   return place
     ? { place, frame: frameValueOf(app, bundle, uuid, options) }
     : null
-}
-
-function formatMessage(m: CompositionMessage): string {
-  if (!m.line) return m.message.charAt(0).toUpperCase() + m.message.slice(1)
-  return `Line ${m.line}${m.column ? `, column ${m.column}` : ''}: ${m.message}`
-}
-
-function refuse(intro: string, messages: CompositionMessage[]) {
-  return {
-    error:
-      `${intro} Fix all of these and try again:\n` +
-      messages.map((m) => '- ' + formatMessage(m)).join('\n'),
-  }
 }
 
 function escapeText(value: string): string {
@@ -155,6 +145,9 @@ export async function prepareWrite(
   measureAt: MeasureAt | null,
 ): Promise<PreparedWrite | { error: string }> {
   if (!source.trim()) return { error: 'The source is empty.' }
+  // A message that names a line shows it: the model can't count to it.
+  const sourceLines = linesOf(source)
+  const format = (m: CompositionMessage) => formatMessage(m, sourceLines)
 
   let response
   try {
@@ -169,13 +162,17 @@ export async function prepareWrite(
     return { error: 'The user may not write compositions.' }
   }
   if (!response.success) {
-    const refused = refuse('The composition was not saved.', response.errors)
+    const refused = refuse(
+      'The composition was not saved.',
+      response.errors,
+      sourceLines,
+    )
     if (!response.warnings.length) return refused
     return {
       error:
         refused.error +
         '\nAnd these warnings, about what would be left out:\n' +
-        response.warnings.map((m) => '- ' + formatMessage(m)).join('\n'),
+        response.warnings.map((m) => '- ' + format(m)).join('\n'),
     }
   }
   const compiled = readCompiled(response.value.compiled)
@@ -192,7 +189,7 @@ export async function prepareWrite(
     getOtherTranslations(ctx.app),
   )
   if ('errors' in checked) {
-    return refuse('The composition was not saved.', checked.errors)
+    return refuse('The composition was not saved.', checked.errors, sourceLines)
   }
 
   const current = uuid
@@ -226,6 +223,7 @@ export async function prepareWrite(
     return refuse(
       'The composition was not saved: on the server-rendered page, the browser would build another structure than the editor shows, and the page would jump as it loads.',
       nesting,
+      sourceLines,
     )
   }
 
@@ -233,7 +231,7 @@ export async function prepareWrite(
     ...response.warnings,
     ...checkDeclarations(compiled, response.lines),
     ...checked.warnings,
-  ].map(formatMessage)
+  ].map(format)
 
   const measured = measureAt
     ? await measureComposition(ctx.app, {
@@ -254,6 +252,7 @@ export async function prepareWrite(
         : response.value,
     ),
     source: response.source,
+    version: compiled.scope,
     children: built.children,
     textKeys: checked.textKeys,
     texts: checked.texts,

@@ -12,24 +12,47 @@ import {
 } from './composition'
 
 /**
- * Why a stored source can't be used: it doesn't belong to the output the page
- * shows (its `scopeOf` isn't the output's scope), or there's none.
+ * The version of a composition's source: its scope, which the signed output
+ * holds. What `get_composition` and every write return, and what a write of
+ * the whole source must name (`update_composition`): a source written from
+ * another version would undo what changed since. Null without an output to
+ * read: none yet, or one this editor can't read.
  */
-export const UNPAIRED_SOURCE =
-  "The stored source doesn't belong to what the page shows (it was changed elsewhere, or is missing). Write the composition anew with update_composition, from what get_composition_html shows."
+export function storedVersion(
+  app: BlokkliApp,
+  uuid: string,
+  target: CompositionTarget,
+): string | null {
+  const stored = readStored(app, uuid, target.optionKey)
+  const compiled = stored ? readCompiled(stored.compiled) : null
+  return compiled && compiled !== 'newer' ? compiled.scope : null
+}
+
+/**
+ * Why a stored source can't be used: it doesn't belong to the output the page
+ * shows (its `scopeOf` isn't the output's scope), or there's none. With the
+ * output's version, for the write that replaces it.
+ */
+function unpairedSource(version: string): string {
+  return `The stored source doesn't belong to what the page shows (it was changed elsewhere, or is missing). Write the composition anew with update_composition (version "${version}"), from what get_composition_html shows.`
+}
 
 /**
  * A composition's stored source, as the backend keeps it beside the signed
- * output, with the output's tree: only if the source belongs to that output
- * (`scopeOf`), or there's none. An empty composition has an empty one.
+ * output, with the output's tree and the source's version: only if the source
+ * belongs to that output (`scopeOf`), or there's none. An empty composition
+ * has an empty one.
  */
 export async function readSource(
   app: BlokkliApp,
   uuid: string,
   target: CompositionTarget,
-): Promise<{ source: string; tree: CompositionNode[] } | { error: string }> {
+): Promise<
+  | { source: string; tree: CompositionNode[]; version: string }
+  | { error: string }
+> {
   const stored = readStored(app, uuid, target.optionKey)
-  if (!stored) return { source: '', tree: [] }
+  if (!stored) return { source: '', tree: [], version: scopeOf('') }
   const compiled = readCompiled(stored.compiled)
   if (compiled === 'newer') {
     return {
@@ -50,9 +73,9 @@ export async function readSource(
     }
   }
   if (source === null || scopeOf(source) !== compiled.scope) {
-    return { error: UNPAIRED_SOURCE }
+    return { error: unpairedSource(compiled.scope) }
   }
-  return { source, tree: compiled.tree }
+  return { source, tree: compiled.tree, version: compiled.scope }
 }
 
 /**

@@ -10,14 +10,64 @@ export type EditFailure =
   | { index: number; kind: 'empty' | 'same' | 'missing' }
   | { index: number; kind: 'ambiguous'; count: number }
 
-function countOccurrences(haystack: string, needle: string): number {
-  let count = 0
+/** A stretch of a source, by the offsets of its start and its end. */
+export type SourceRange = [from: number, to: number]
+
+/** Where `needle` occurs in `haystack`, one after another. */
+function occurrences(haystack: string, needle: string): number[] {
+  const found: number[] = []
   let index = haystack.indexOf(needle)
   while (index !== -1) {
-    count++
+    found.push(index)
     index = haystack.indexOf(needle, index + needle.length)
   }
-  return count
+  return found
+}
+
+/** The compiler stores `\n`: an edit's strings must mean the same. */
+function unixLines(text: string): string {
+  return text.replace(/\r\n?/g, '\n')
+}
+
+/**
+ * How much two strings share at their start, and then at their end: what an
+ * edit repeats around its change, to say where it is.
+ */
+function sharedEnds(a: string, b: string): [start: number, end: number] {
+  const max = Math.min(a.length, b.length)
+  let start = 0
+  while (start < max && a[start] === b[start]) start++
+  let end = 0
+  while (end < max - start && a[a.length - 1 - end] === b[b.length - 1 - end]) {
+    end++
+  }
+  return [start, end]
+}
+
+/**
+ * The changed ranges after `length` characters at `at` became `size`: those
+ * before stay, those after move, and those it reaches into become one with it.
+ */
+function replaceRange(
+  ranges: SourceRange[],
+  at: number,
+  length: number,
+  size: number,
+): SourceRange[] {
+  const delta = size - length
+  let from = at
+  let to = at + length
+  const next: SourceRange[] = []
+  for (const [start, end] of ranges) {
+    if (end <= at) next.push([start, end])
+    else if (start >= at + length) next.push([start + delta, end + delta])
+    else {
+      from = Math.min(from, start)
+      to = Math.max(to, end)
+    }
+  }
+  next.push([from, to + delta])
+  return next.sort((a, b) => a[0] - b[0])
 }
 
 /**
@@ -29,15 +79,21 @@ function countOccurrences(haystack: string, needle: string): number {
  * doesn't, and no source. The edits after a failed one are still tried, on the
  * source without it, so that one call names all there is to fix. An edit that
  * builds on a failed one is then named too.
+ *
+ * With the new source come the ranges of it that the edits changed: where
+ * `new_string` differs from `old_string` (`changedParts` shows them to the
+ * model).
  */
 export function applyEdits(
   source: string,
   edits: CompositionEdit[],
-): { source: string } | { failures: EditFailure[] } {
+): { source: string; ranges: SourceRange[] } | { failures: EditFailure[] } {
   const failures: EditFailure[] = []
-  let current = source
+  let current = unixLines(source)
+  let ranges: SourceRange[] = []
   edits.forEach((edit, index) => {
-    const { old_string: oldString, new_string: newString } = edit
+    const oldString = unixLines(edit.old_string)
+    const newString = unixLines(edit.new_string)
     if (oldString === '') {
       failures.push({ index, kind: 'empty' })
       return
@@ -46,19 +102,112 @@ export function applyEdits(
       failures.push({ index, kind: 'same' })
       return
     }
-    const count = countOccurrences(current, oldString)
-    if (count === 0) {
+    const places = occurrences(current, oldString)
+    if (!places.length) {
       failures.push({ index, kind: 'missing' })
       return
     }
-    if (count > 1 && !edit.replace_all) {
-      failures.push({ index, kind: 'ambiguous', count })
+    if (places.length > 1 && !edit.replace_all) {
+      failures.push({ index, kind: 'ambiguous', count: places.length })
       return
     }
-    // Not String.replace with a string: "$&" in new_string would be a pattern.
-    current = current.split(oldString).join(newString)
+    // What changed is what differs: not the text around it that both have.
+    const [start, end] = sharedEnds(oldString, newString)
+    // From the last place to the first: the places before one stay where
+    // they are. Sliced, not String.replace: "$&" in new_string is no pattern.
+    for (const at of places.reverse()) {
+      current =
+        current.slice(0, at) + newString + current.slice(at + oldString.length)
+      ranges = replaceRange(
+        ranges,
+        at + start,
+        oldString.length - start - end,
+        newString.length - start - end,
+      )
+    }
   })
-  return failures.length ? { failures } : { source: current }
+  return failures.length ? { failures } : { source: current, ranges }
+}
+
+/** The lines around a change that the model sees with it. */
+const CONTEXT_LINES = 10
+/** A longer change shows only its first and last lines: the model wrote it. */
+const LONG_CHANGE_LINES = 40
+const LONG_CHANGE_SHOWN = 3
+const MAX_PARTS = 10
+
+/** A part of the source as an edit's result shows it. */
+export type ChangedPart = {
+  /** The number of its first line, from 1. */
+  line: number
+  /** Its lines, as they are in the source. */
+  text: string
+}
+
+/**
+ * What an edit's result shows of the new source: the changed lines with the
+ * lines around them, so that the model goes on from its read and its edits,
+ * without reading again. Parts that touch are one. The whole source when the
+ * parts cover more than half of it.
+ */
+export function changedParts(
+  source: string,
+  ranges: SourceRange[],
+): { lines: number; changed: ChangedPart[]; more?: number } {
+  const lines = source.split('\n')
+  if (!ranges.length) return { lines: lines.length, changed: [] }
+
+  // The line each offset is on, from 0.
+  const starts: number[] = [0]
+  for (let i = 0; i < source.length; i++) {
+    if (source[i] === '\n') starts.push(i + 1)
+  }
+  const lineAt = (offset: number) => {
+    let low = 0
+    let high = starts.length - 1
+    while (low < high) {
+      const mid = (low + high + 1) >> 1
+      if (starts[mid]! <= offset) low = mid
+      else high = mid - 1
+    }
+    return low
+  }
+
+  const last = lines.length - 1
+  const spans: [number, number][] = []
+  for (const [from, to] of ranges) {
+    const first = lineAt(from)
+    const end = lineAt(to > from ? to - 1 : from)
+    if (end - first + 1 > LONG_CHANGE_LINES) {
+      spans.push([first - CONTEXT_LINES, first + LONG_CHANGE_SHOWN - 1])
+      spans.push([end - LONG_CHANGE_SHOWN + 1, end + CONTEXT_LINES])
+    } else {
+      spans.push([first - CONTEXT_LINES, end + CONTEXT_LINES])
+    }
+  }
+
+  const merged: [number, number][] = []
+  for (const [from, to] of spans
+    .map(([a, b]): [number, number] => [Math.max(0, a), Math.min(last, b)])
+    .sort((a, b) => a[0] - b[0])) {
+    const before = merged[merged.length - 1]
+    if (before && from <= before[1] + 1) before[1] = Math.max(before[1], to)
+    else merged.push([from, to])
+  }
+
+  const shown = merged.reduce((sum, [from, to]) => sum + to - from + 1, 0)
+  if (shown * 2 > lines.length) {
+    return { lines: lines.length, changed: [{ line: 1, text: source }] }
+  }
+  const changed = merged.slice(0, MAX_PARTS).map(([from, to]) => ({
+    line: from + 1,
+    text: lines.slice(from, to + 1).join('\n'),
+  }))
+  return {
+    lines: lines.length,
+    changed,
+    ...(merged.length > MAX_PARTS ? { more: merged.length - MAX_PARTS } : {}),
+  }
 }
 
 const MISSING_HINT =
