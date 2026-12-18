@@ -29,7 +29,6 @@ export default defineBlokkliAgentTool({
   description:
     'Set options on one or more paragraphs. Each paragraph entry contains a UUID and an options object with key-value pairs.',
   category: 'mutation',
-  prunedSummary: (r) => (r.success ? 'updated options' : 'rejected'),
   modes: ['editing'],
   label($t) {
     return $t('aiAgentSetBlockOptionsRunning', 'Setting block options', {

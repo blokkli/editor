@@ -79,7 +79,6 @@ export default defineBlokkliAgentTool({
   description:
     'Update an existing chart. Provide only the properties you want to change — they will be merged with the current chart data. Arrays (series, categories, footnotes) are replaced entirely when provided, not merged element-by-element.',
   category: 'mutation',
-  prunedSummary: (r) => (r.success ? 'updated chart' : 'rejected'),
   modes: ['editing'],
   lazy: true,
   label($t) {

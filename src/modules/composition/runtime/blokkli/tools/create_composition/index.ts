@@ -21,7 +21,6 @@ export default defineBlokkliAgentTool({
   description:
     "Add a composition: a bespoke section written as markup (HTML elements and the paragraphs it places) and a <style> block. Call get_composition_guide first. The markup refers to each text as {{ texts.key }}; the texts go in texts, in the page language. The placed paragraphs' values go in paragraphs, by key. The result lists warnings worth fixing.",
   category: 'mutation',
-  prunedSummary: (r) => (r.success ? 'created composition' : 'rejected'),
   modes: ['editing'],
   lazy: true,
   isAvailable: canWriteCompositions,

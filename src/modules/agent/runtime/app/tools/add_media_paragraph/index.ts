@@ -27,7 +27,6 @@ export default defineBlokkliAgentTool({
   description:
     'Add a paragraph using a media item from the library. Use search_media first to find media items, then use this tool to add one to the page.',
   category: 'mutation',
-  prunedSummary: (r) => (r.success ? 'added media paragraph' : 'rejected'),
   modes: ['editing'],
   lazy: true,
   label($t) {

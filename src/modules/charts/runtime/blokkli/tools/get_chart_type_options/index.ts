@@ -19,9 +19,7 @@ export default defineBlokkliAgentTool({
   description:
     'Get available typeOptions for a chart type. Call this before setting typeOptions on create_chart or update_chart to know which keys are valid, their types, defaults, and allowed values.',
   category: 'query',
-  volatile: true,
   lazy: true,
-  prunedSummary: (r) => `options for ${r.type}`,
   modes: ['editing'],
   label($t) {
     return $t('aiAgentGetChartTypeOptionsRunning', 'Getting chart options', {

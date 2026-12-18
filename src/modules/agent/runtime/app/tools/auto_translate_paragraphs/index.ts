@@ -39,8 +39,6 @@ export default defineBlokkliAgentTool({
   category: 'mutation',
   lazy: false,
   modes: ['translating'],
-  prunedSummary: (r) =>
-    `${r.acceptedCount || 0} accepted, ${Object.keys(r.rejectedByUser || {}).length} rejected`,
   label($t) {
     return $t('aiAgentAutoTranslateRunning', 'Auto-translating', {
       more: true,

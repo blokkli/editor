@@ -73,15 +73,13 @@ export default defineBlokkliAgentTool({
 
 ### Optional
 
-| Property                 | Type                 | Description                                                                                                         |
-| ------------------------ | -------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `icon`                   | `string`             | Icon name displayed in the UI                                                                                       |
-| `lazy`                   | `boolean`            | If `true`, tool is not sent to the LLM until activated via `load_tools`. Listed by name in the system prompt.       |
-| `volatile`               | `boolean`            | If `true`, results from this tool are marked as stale after any mutation. Use for tools that return page structure. |
-| `requiresApproval`       | `boolean`            | If `true`, mutation tools require explicit user approval before applying.                                           |
-| `requiredAdapterMethods` | `AdapterMethods[]`   | Adapter methods that must exist for this tool to be available.                                                      |
-| `component`              | `Component`          | Vue component for interactive tools (see below).                                                                    |
-| `prunedSummary`          | `(result) => string` | Compute a summary string used during message pruning instead of the full result.                                    |
+| Property                 | Type               | Description                                                                                                   |
+| ------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `icon`                   | `string`           | Icon name displayed in the UI                                                                                 |
+| `lazy`                   | `boolean`          | If `true`, tool is not sent to the LLM until activated via `load_tools`. Listed by name in the system prompt. |
+| `requiresApproval`       | `boolean`          | If `true`, mutation tools require explicit user approval before applying.                                     |
+| `requiredAdapterMethods` | `AdapterMethods[]` | Adapter methods that must exist for this tool to be available.                                                |
+| `component`              | `Component`        | Vue component for interactive tools (see below).                                                              |
 
 ## Query Tools
 
@@ -261,20 +259,19 @@ export default defineBlokkliAgentTool({
 
 This is useful for tools that are rarely needed or have large schemas.
 
-## Volatile Tools
+## Results Stay in the Conversation
 
-Mark tools as `volatile: true` if their results become stale after mutations:
+A tool's result stays in the conversation as it was returned: every later
+request sends it again, unchanged. So:
 
-```ts
-export default defineBlokkliAgentTool({
-  name: 'get_page_stats',
-  volatile: true,
-  // ...
-})
-```
-
-Old results from volatile tools are marked as stale during message pruning,
-telling the LLM it should re-query if it needs current data.
+- **Return what the model needs, and no more.** Offer parameters that narrow a
+  result (a limit, a paragraph, a field) instead of returning everything. A
+  result over 100,000 characters is cut, with a note that says how much is
+  missing.
+- **A mutation's result should say what it changed.** The model then knows that
+  what it read before is outdated, and doesn't have to read it again.
+- **A write that builds on a read can check that read**: return a version with
+  the read, take it with the write, and refuse a write from an outdated one.
 
 ## Tool Factories
 

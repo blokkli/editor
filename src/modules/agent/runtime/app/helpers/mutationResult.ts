@@ -141,24 +141,3 @@ export function formatMutationFailure(
 
   return 'The mutation was rejected by the backend.'
 }
-
-/**
- * Count every node in a `newParagraphs` tree, including nested children.
- *
- * The tree-shaped envelope means a top-level array of length 1 can still
- * represent dozens of added blocks (one parent with many children). Callers
- * that report "added N paragraphs" should count recursively so the figure
- * stays honest.
- */
-export function countNewParagraphs(nodes: NewParagraphNode[]): number {
-  let total = 0
-  for (const node of nodes) {
-    total += 1
-    if (node.children) {
-      for (const childList of Object.values(node.children)) {
-        total += countNewParagraphs(childList)
-      }
-    }
-  }
-  return total
-}

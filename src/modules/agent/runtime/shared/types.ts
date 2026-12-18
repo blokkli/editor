@@ -179,7 +179,6 @@ export type ServerToolMetadata = {
   modes: EditMode[]
   paramsSchema: z.ZodType
   lazy?: boolean
-  volatile?: boolean
   requiredAdapterMethods?: string[]
 }
 
@@ -322,13 +321,11 @@ export type TranscriptSystemPrompt = {
 
 /**
  * A single message in the structured transcript.
- * `seen` is the pruned content actually sent to the LLM.
- * `full` is the pre-pruned content, omitted when identical to `seen`.
  */
 export type TranscriptMessage = {
   type: 'agent' | 'user'
+  /** The message as it is sent to the model. */
   seen: string | GenericContentBlock[]
-  full?: string | GenericContentBlock[]
 }
 
 /**
@@ -416,7 +413,6 @@ export type ClientToolDefinition = {
   input_schema: Record<string, unknown>
   lazy?: boolean
   category?: 'query' | 'mutation'
-  volatile?: boolean
 }
 
 /**

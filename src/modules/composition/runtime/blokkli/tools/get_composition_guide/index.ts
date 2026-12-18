@@ -16,7 +16,6 @@ export default defineBlokkliAgentTool({
     "Get the guide to compositions: what the markup may hold, the site's paragraphs a composition places (images, links), the rules of its CSS, the design tokens, the breakpoints and the site's own conventions. Call it once before you write a composition.",
   category: 'query',
   lazy: true,
-  prunedSummary: () => 'composition guide',
   modes: ['editing', 'readonly', 'translating', 'review'],
   isAvailable: canWriteCompositions,
   label($t) {

@@ -15,7 +15,6 @@ export default defineBlokkliAgentTool({
   description:
     'Swap the positions of two paragraphs, either in the same field or different fields.',
   category: 'mutation',
-  prunedSummary: (r) => (r.success ? 'swapped paragraphs' : 'rejected'),
   modes: ['editing'],
   label($t) {
     return $t('aiAgentSwapBlocksRunning', 'Swapping blocks', { more: true })

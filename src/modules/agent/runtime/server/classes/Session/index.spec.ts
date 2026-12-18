@@ -8,6 +8,7 @@ import type {
   ServerToolMetadata,
   Transcript,
 } from '../../../shared/types'
+import { MAX_RESULT_CHARS } from '../../../shared/resultCap'
 import { Session } from '.'
 
 /**
@@ -66,7 +67,6 @@ const tools: ServerToolMetadata[] = [
     category: 'query',
     modes: [],
     paramsSchema: z.object({}),
-    volatile: true,
   },
   {
     name: 'write_page',
@@ -82,7 +82,6 @@ const tools: ServerToolMetadata[] = [
     modes: [],
     paramsSchema: z.object({ query: z.string() }),
     lazy: true,
-    volatile: true,
   },
 ]
 
@@ -187,9 +186,20 @@ function changes(transcript: Transcript): string[][] {
   )
 }
 
+/** Every tool result of a list of messages, by its call's id. */
+function toolResults(messages: { content: unknown }[]): Record<string, string> {
+  return Object.fromEntries(
+    messages
+      .flatMap((m) => (Array.isArray(m.content) ? m.content : []))
+      .filter((block) => block.type === 'tool_result')
+      .map((block) => [block.tool_use_id, block.content]),
+  )
+}
+
 describe('the agent loop', () => {
   // A read, a write, the read again, a skill with a tool, and a plan with
-  // two steps: everything that rewrites a request today.
+  // two steps: everything that rewrote a request once. The system prompt and
+  // the tools still change.
   const script: MockScript = [
     agent('Reading.', call('t1', 'read_page')),
     agent(call('t2', 'write_page', { text: 'New' })),
@@ -253,13 +263,13 @@ describe('the agent loop', () => {
     expect(requests.map((r) => r.messages)).toEqual([
       1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21,
     ])
-    expect(changes(transcript())).toMatchInlineSnapshot(`
+    const all = changes(transcript())
+    expect(all.flat().filter((c) => c.startsWith('messages'))).toEqual([])
+    expect(all).toMatchInlineSnapshot(`
       [
         [],
         [],
-        [
-          "messages: message 2 (user), block 0 (tool_result) differs",
-        ],
+        [],
         [],
         [
           "system: block 1 ("## Available Skills") differs",
@@ -270,9 +280,7 @@ describe('the agent loop', () => {
           "system: block 2 ("## PLAN MODE ENABLED") is new",
           "tools: added: complete_plan_step; removed: create_plan",
         ],
-        [
-          "messages: message 6 (user), block 0 (tool_result) differs",
-        ],
+        [],
         [
           "system: block 2 ("## PLAN MODE ENABLED") differs",
         ],
@@ -283,6 +291,97 @@ describe('the agent loop', () => {
         ],
       ]
     `)
+  })
+
+  it('sends every earlier message as it was', async () => {
+    // More turns than any age limit had, around a read and a write.
+    const more = Array.from({ length: 10 }, (_, i) => agent(`Reply ${i}.`))
+    const { prompt, transcript } = setup(
+      [
+        agent(call('t1', 'read_page')),
+        agent(call('t2', 'write_page', { text: 'New' })),
+        agent('Written.'),
+        ...more,
+      ],
+      results,
+    )
+    await prompt('Change the page.')
+    for (const [i] of more.entries()) await prompt(`Prompt ${i}`)
+
+    const { requests, messages } = transcript()
+    expect(requests).toHaveLength(13)
+    expect(requests.every((r) => r.verdict.unchanged)).toBe(true)
+
+    // The read's result and the write's input, twelve requests later.
+    expect(messages[1]).toEqual({
+      type: 'agent',
+      seen: [{ type: 'tool_use', id: 't1', name: 'read_page', input: {} }],
+    })
+    expect(messages[2]).toEqual({
+      type: 'user',
+      seen: [
+        { type: 'tool_result', tool_use_id: 't1', content: '{"text":"Old"}' },
+      ],
+    })
+    expect(messages[3]).toEqual({
+      type: 'agent',
+      seen: [
+        {
+          type: 'tool_use',
+          id: 't2',
+          name: 'write_page',
+          input: { text: 'New' },
+        },
+      ],
+    })
+  })
+
+  it('stores the conversation as it was sent', async () => {
+    const more = Array.from({ length: 9 }, (_, i) => agent(`Reply ${i}.`))
+    const { prompt, transcript, state } = setup(
+      [
+        agent(call('t1', 'read_page')),
+        agent(call('t2', 'write_page', { text: 'New' })),
+        agent('Written.'),
+        ...more,
+      ],
+      results,
+    )
+    await prompt('Change the page.')
+    for (const [i] of more.entries()) await prompt(`Prompt ${i}`)
+
+    const stored = state().messages
+    expect(stored).toHaveLength(6 + 2 * more.length)
+    expect(
+      stored.map((m) => ({
+        type: m.role === 'assistant' ? 'agent' : 'user',
+        seen: m.content,
+      })),
+    ).toEqual(transcript().messages)
+    expect(toolResults(stored)).toEqual({
+      t1: '{"text":"Old"}',
+      t2: '{"success":true}',
+    })
+  })
+
+  it('cuts a long result once, when it is recorded', async () => {
+    const { prompt, transcript, state } = setup(
+      [agent(call('t1', 'read_page')), agent('Read.')],
+      { read_page: () => ({ text: 'x'.repeat(MAX_RESULT_CHARS + 500) }) },
+    )
+    await prompt('Read the page.')
+
+    const stored = toolResults(state().messages).t1!
+    expect(stored.startsWith('{"text":"xxx')).toBe(true)
+    expect(stored.length).toBeLessThanOrEqual(MAX_RESULT_CHARS)
+    expect(stored).toMatch(
+      /x\n\[The result was cut off here: \d+ of its 100511 characters are missing\./,
+    )
+    // What the model saw is what is stored.
+    expect(transcript().requests[1]!.verdict.unchanged).toBe(true)
+    expect(
+      toolResults(transcript().messages.map((m) => ({ content: m.seen }))).t1,
+    ).toBe(stored)
   })
 
   it('logs the usage and the stop reason of each request', async () => {

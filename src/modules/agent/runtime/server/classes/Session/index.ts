@@ -30,10 +30,7 @@ import {
 } from '#blokkli-build/agent-server'
 import type { AIProvider } from '../../providers/types'
 import { send } from '../../helpers/socket'
-import {
-  ConversationHistory,
-  type VolatileLookup,
-} from '../ConversationHistory'
+import { ConversationHistory } from '../ConversationHistory'
 import {
   UserPromptMessage,
   AssistantMessage,
@@ -206,7 +203,6 @@ export class Session {
       input_schema: inputSchema,
       ...(bundled.lazy ? { lazy: true as const } : {}),
       category: bundled.category,
-      ...(bundled.volatile ? { volatile: true as const } : {}),
     }
   }
 
@@ -332,7 +328,7 @@ export class Session {
   /**
    * Remove the Nth real user turn (0-based) and every message after it.
    * "Real user turn" excludes tool-result relays. Throws if the index is
-   * out of range — typically because the target turn has been pruned away.
+   * out of range.
    */
   private truncateAtUserMessage(targetIndex: number): void {
     // Throws if out of range — leaves state untouched in that case.
@@ -474,21 +470,17 @@ export class Session {
   }
 
   /**
-   * Create an aggressively pruned snapshot of the current conversation
-   * for client-side persistence.
+   * The conversation as the client stores it: every message as it was sent
+   * to the model, so that a restored conversation goes on where it stopped.
    */
   getConversationStateForPersistence(
     authSecret: string,
   ): ConversationStateSnapshot {
-    const prunedMessages = this.history.projectForPersistence()
+    const messages = this.history.toWireAll()
     const activatedLazyTools = Array.from(this.activatedLazyTools)
-    const hash = computeStateHash(
-      prunedMessages,
-      activatedLazyTools,
-      authSecret,
-    )
+    const hash = computeStateHash(messages, activatedLazyTools, authSecret)
     return {
-      messages: prunedMessages,
+      messages,
       activatedLazyTools,
       hash,
     }
@@ -923,10 +915,9 @@ export class Session {
         )
 
         const model = getDefaultModel(models)?.name ?? ''
-        // Pure projection of the immutable history — recomputed each round
-        // from pristine canonical (applies the age + token-budget ceilings
-        // and eager volatile-staleness without ever mutating the source).
-        const messages = this.history.projectForLlm(this.volatileLookup())
+        // Every message as it was recorded: nothing of an earlier request
+        // is shortened or replaced.
+        const messages = this.history.toWireAll()
 
         // What this request changes of the one before it is only reported.
         const request: TranscriptRequest = {
@@ -1214,20 +1205,16 @@ export class Session {
 
         // Commit the assistant turn (a copy — the accumulator buffer for this
         // round is reused by `commitMessagesEarly`).
-        let assistantNames: Map<string, string> | undefined
         if (assistantContent.length) {
-          const assistant = new AssistantMessage([...assistantContent])
-          assistantNames = assistant.toolUseNames()
-          this.history.append(assistant)
+          this.history.append(new AssistantMessage([...assistantContent]))
         }
 
-        // Commit the tool-result relay, resolving each result's tool name from
-        // the assistant's tool_use blocks (drives volatile-staleness checks).
+        // Commit the tool-result relay.
         if (toolResults.length) {
           const relay = ToolRelayMessage.fromWire({
             role: 'user',
             content: [...toolResults, ...extraBlocks],
-          }).withResolvedNames((id) => assistantNames?.get(id))
+          })
           this.history.append(relay)
           // Reset retry counters — the LLM is making progress
           planRetryCount = 0
@@ -1275,8 +1262,6 @@ export class Session {
       this.isProcessing = false
       this.abortController = null
 
-      // No pruning here: the canonical history is never compressed. The LLM
-      // view and the persistence snapshot are derived by pure projection.
       // Send conversation state for client-side persistence.
       this.sendConversationState(peer, authSecret)
     }
@@ -1328,18 +1313,15 @@ export class Session {
       waitForPlanApproval: () => this.waitForPlanApproval(),
       assistantContent,
       commitMessagesEarly: (toolResult) => {
-        let names: Map<string, string> | undefined
         if (assistantContent.length) {
-          const assistant = new AssistantMessage([...assistantContent])
-          names = assistant.toolUseNames()
-          this.history.append(assistant)
+          this.history.append(new AssistantMessage([...assistantContent]))
           assistantContent.length = 0
         }
         this.history.append(
           ToolRelayMessage.fromWire({
             role: 'user',
             content: [toolResult],
-          }).withResolvedNames((id) => names?.get(id)),
+          }),
         )
       },
       updateLastToolResult: (id, content) => {
@@ -1539,7 +1521,7 @@ export class Session {
       new AssistantMessage([
         { type: 'tool_use', id: toolUseId, name: toolName, input },
       ]),
-      new ToolRelayMessage([{ toolUseId, toolName, result }]),
+      new ToolRelayMessage([{ toolUseId, result }]),
     )
   }
 
@@ -1559,15 +1541,6 @@ export class Session {
     this.guard.reset(reason)
     this.requestLog = []
     this.refusedForShape = 0
-  }
-
-  /**
-   * Whether a tool's results go stale after a mutation — used by the live
-   * projection's eager volatile eviction. Volatility is a property of the tool
-   * definition, so it holds regardless of the current tool set.
-   */
-  private volatileLookup(): VolatileLookup {
-    return (name) => !!(name && this.bundledToolMap.get(name)?.volatile)
   }
 
   private buildTranscript(): Transcript {
@@ -1590,9 +1563,7 @@ export class Session {
         )
       : []
 
-    // `seen` is the projected (compressed) view; `full` the canonical message,
-    // included only where they differ.
-    const messages = this.history.buildTranscriptMessages(this.volatileLookup())
+    const messages = this.history.buildTranscriptMessages()
 
     // Map last tools to transcript format
     const tools = this.lastTools.map((t) => ({

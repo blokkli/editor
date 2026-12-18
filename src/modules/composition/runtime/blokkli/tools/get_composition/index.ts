@@ -31,11 +31,7 @@ export default defineBlokkliAgentTool({
   description:
     "Get the source of a composition paragraph: its markup and <style> block, its texts in the page language, and the current values of the paragraphs it places (an image's media, a link's link and label). Call this before edit_composition or update_composition. Once is enough: an edit's result shows the lines it changed, and every write returns the source's new version. Read again when an old_string isn't found or a version is refused.",
   category: 'query',
-  // Not volatile: the source only changes through the writes, whose results
-  // say what changed, and a write from an outdated read is refused (an edit's
-  // old_string, update_composition's version).
   lazy: true,
-  prunedSummary: () => 'composition source',
   modes: ['editing', 'readonly', 'translating', 'review'],
   isAvailable: canWriteCompositions,
   requiredAdapterMethods: ['getCompositionSource'],

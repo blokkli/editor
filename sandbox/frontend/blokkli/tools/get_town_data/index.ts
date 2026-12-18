@@ -60,7 +60,6 @@ export default defineBlokkliAgentTool({
   category: 'query',
   lazy: true,
   modes: ['readonly', 'editing', 'translating', 'review'],
-  prunedSummary: (r) => r.label,
   label($t) {
     return $t('blockingenAgentTownData', "Getting the town's data")
   },

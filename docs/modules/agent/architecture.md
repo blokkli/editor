@@ -95,18 +95,19 @@ For complex tasks, the LLM can create a multi-step plan:
 Plans give users visibility into what the agent intends to do and let them
 approve or reject the overall approach before any changes are made.
 
-## Message Pruning
+## The Conversation's History
 
-To keep the context window manageable, the server prunes old messages:
+The server sends the model every message of the conversation as it was recorded.
+Nothing is shortened, emptied or marked as outdated for a later request, so each
+request begins with the one before it. The provider's cache reads that unchanged
+beginning, and the model can rely on what it sees of its own earlier calls and
+their results.
 
-- The **last 8 turns** are kept uncompressed
-- Older tool results are compressed to their `_summary` field (or a generic
-  summary)
-- Results from **volatile** tools are marked as `[STALE]` after any mutation
-- Text attachments in older messages are truncated
-
-This allows long conversations without hitting token limits while preserving
-recent context.
+- A tool result is capped once, when it's recorded: at 100,000 characters, with
+  a note that says how much is missing. Tools should bound their own results
+  well below that.
+- A guard compares every request with the one before it and reports what
+  changed. The transcript shows its verdict per request.
 
 ## Prompt Caching
 
@@ -133,7 +134,8 @@ restored:
   covers it: it's what the user's editor saved, and a conversations admin that
   shows it shows the user's version. The editor renders it as text and sanitised
   markdown; don't derive anything from it
-- Conversations are limited to 7 turns for storage efficiency
+- The whole conversation is stored, as it was sent to the model: a restored
+  conversation goes on where it stopped
 
 ## Built-in Tools
 

@@ -17,7 +17,6 @@ export default defineBlokkliAgentTool({
   name: 'add_fragment',
   description: 'Add a fragment paragraph to the page.',
   category: 'mutation',
-  prunedSummary: (r) => (r.success ? 'added fragment' : 'rejected'),
   modes: ['editing'],
   lazy: true,
   label($t) {

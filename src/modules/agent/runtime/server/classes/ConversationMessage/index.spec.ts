@@ -1,11 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { GenericMessage } from '../../../shared/types'
 import { ToolResult } from '../../../shared/toolResult'
-import {
-  ConversationMessage,
-  AssistantMessage,
-  ToolRelayMessage,
-} from './index'
+import { ConversationMessage, ToolRelayMessage } from './index'
 
 describe('ConversationMessage.fromWire dispatch', () => {
   it('classifies a plain user prompt', () => {
@@ -88,120 +84,38 @@ describe('toWire round-trips', () => {
   })
 })
 
-describe('AssistantMessage.withPrunedToolUseInputs', () => {
-  it('collapses tool_use inputs, leaves reasoning/text intact', () => {
-    const a = new AssistantMessage([
-      { type: 'reasoning', id: 'r0', text: 'thinking' },
-      { type: 'text', text: 'let me check' },
-      { type: 'tool_use', id: 'tu_0', name: 'find', input: { q: 'big' } },
-    ])
-    const wire = a.withPrunedToolUseInputs().toWire()
-    const blocks = wire.content as any[]
-    expect(blocks[0]).toEqual({ type: 'reasoning', id: 'r0', text: 'thinking' })
-    expect(blocks[1]).toEqual({ type: 'text', text: 'let me check' })
-    expect(blocks[2].input).toEqual({ _pruned: true })
-  })
-
-  it('is pure (original unchanged)', () => {
-    const original = new AssistantMessage([
-      { type: 'tool_use', id: 'tu_0', name: 'find', input: { q: 1 } },
-    ])
-    original.withPrunedToolUseInputs()
-    expect((original.toWire().content as any[])[0].input).toEqual({ q: 1 })
-  })
-})
-
-describe('ToolRelayMessage projection', () => {
+describe('ToolRelayMessage', () => {
   function relay(): ToolRelayMessage {
     return new ToolRelayMessage(
       [
         {
           toolUseId: 'tu_0',
-          toolName: 'get_structure',
-          result: ToolResult.fromWire(
-            JSON.stringify({ data: 'x'.repeat(40), _summary: 'structure' }),
-          ),
+          result: ToolResult.fromWire(JSON.stringify({ data: 'x'.repeat(40) })),
         },
       ],
       [{ type: 'text', text: 'aux text' }],
     )
   }
 
-  it('compresses the body and strips aux when asked', () => {
-    const wire = relay()
-      .project({
-        staleToolUseIds: new Set(),
-        compressBody: true,
-        stripAux: true,
-      })
-      .toWire()
-    const blocks = wire.content as any[]
-    expect(blocks).toHaveLength(1) // aux stripped
-    expect(JSON.parse(blocks[0].content)).toEqual({ summary: 'structure' })
-  })
-
-  it('marks a result stale regardless of compressBody', () => {
-    const wire = relay()
-      .project({
-        staleToolUseIds: new Set(['tu_0']),
-        compressBody: false,
-        stripAux: false,
-      })
-      .toWire()
-    const blocks = wire.content as any[]
-    expect(JSON.parse(blocks[0].content)).toEqual({
-      stale: true,
-      summary: 'structure',
-    })
-    expect(blocks).toHaveLength(2) // aux kept
-  })
-
-  it('leaves everything full when nothing is requested', () => {
-    const r = relay()
-    expect(
-      r
-        .project({
-          staleToolUseIds: new Set(),
-          compressBody: false,
-          stripAux: false,
-        })
-        .toWire(),
-    ).toEqual(r.toWire())
-  })
-
   it('replaceResult swaps one result immutably', () => {
     const r = relay()
     const swapped = r.replaceResult('tu_0', ToolResult.error('rejected'))
-    expect(JSON.parse((swapped.toWire().content as any[])[0].content)).toEqual({
-      error: 'rejected',
-    })
-    // original unchanged
-    expect(JSON.parse((r.toWire().content as any[])[0].content)._summary).toBe(
-      'structure',
+    const [result, aux] = swapped.toWire().content as any[]
+    expect(JSON.parse(result.content)).toEqual({ error: 'rejected' })
+    expect(result.is_error).toBe(true)
+    expect(aux).toEqual({ type: 'text', text: 'aux text' })
+    // The original is unchanged.
+    expect(JSON.parse((r.toWire().content as any[])[0].content).data).toBe(
+      'x'.repeat(40),
     )
   })
 
-  it('withResolvedNames fills missing tool names', () => {
-    const r = ToolRelayMessage.fromWire({
-      role: 'user',
-      content: [{ type: 'tool_result', tool_use_id: 'tu_0', content: '{}' }],
-    })
-    expect(r.entries[0].toolName).toBeUndefined()
-    const resolved = r.withResolvedNames((id) =>
-      id === 'tu_0' ? 'find' : undefined,
-    )
-    expect(resolved.entries[0].toolName).toBe('find')
-  })
-
-  it('estimatedTokens sums full result sizes', () => {
-    const content = JSON.stringify({ data: 'x'.repeat(400) })
-    const r = new ToolRelayMessage([
-      {
-        toolUseId: 'tu_0',
-        toolName: 'find',
-        result: ToolResult.fromWire(content),
-      },
+  it('appendAux adds a block after the results', () => {
+    const wire = relay().appendAux({ type: 'text', text: 'more' }).toWire()
+    expect((wire.content as any[]).map((b) => b.type)).toEqual([
+      'tool_result',
+      'text',
+      'text',
     ])
-    expect(r.estimatedTokens()).toBeCloseTo(content.length / 4)
   })
 })

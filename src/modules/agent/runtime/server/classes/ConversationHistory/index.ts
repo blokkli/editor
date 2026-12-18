@@ -7,39 +7,19 @@ import {
   ToolRelayMessage,
 } from '../ConversationMessage'
 
-/** Looks up whether a tool's results go stale after a mutation. */
-export type VolatileLookup = (toolName: string | undefined) => boolean
-
-export type LiveProjectionOptions = {
-  keepRecentTurns?: number
-  tokenBudget?: number
-}
-
 /**
- * The single, append-only source of truth for a conversation.
+ * The messages of a conversation.
  *
- * Canonical messages are never mutated for pruning — the views fed to the LLM,
- * persistence, and the transcript are produced by **pure, deterministic**
- * projections that compress copies. This replaces the old in-place pruning of
- * `Session.messages` (and its `unprunedMessages` snapshot side-channel).
+ * The model, the stored state and the transcript all get the same view of
+ * them, {@link toWireAll}: every message as it was recorded. Nothing is
+ * shortened, emptied or marked as outdated for a later request. A request
+ * therefore begins with the one before it, which the provider's cache and the
+ * model's own view of its past both rely on.
  *
- * The mutators here represent legitimate conversation construction (append a
- * turn, merge a system note, finalise a placeholder, rollback, restore); none
- * of them is pruning.
+ * The mutators are how a conversation is built (append a turn, merge a note,
+ * finalise a placeholder, roll back, restore).
  */
 export class ConversationHistory {
-  /** Recent user turns kept uncompressed (age ceiling). */
-  static readonly KEEP_RECENT_TURNS = 8
-  /**
-   * Token budget for full tool-result content kept live (size ceiling). It
-   * holds a task's working set: the composition guide (about 5,000 tokens)
-   * and the compositions of a page together. At 6,000 they pushed each other
-   * out, and the agent read them again and again.
-   */
-  static readonly DEFAULT_LIVE_TOKEN_BUDGET = 50000
-  /** User turns kept when projecting for persistence. */
-  static readonly PERSISTENCE_KEEP_TURNS = 7
-
   private messages: ConversationMessage[] = []
 
   get length(): number {
@@ -47,7 +27,7 @@ export class ConversationHistory {
   }
 
   // --------------------------------------------------------------------------
-  // Mutators (conversation construction — not pruning)
+  // Mutators (how a conversation is built)
   // --------------------------------------------------------------------------
 
   append(message: ConversationMessage): void {
@@ -116,18 +96,7 @@ export class ConversationHistory {
 
   /** Replace the whole history from a persisted wire snapshot (restore). */
   replaceAll(wire: GenericMessage[]): void {
-    const messages = wire.map((m) => ConversationMessage.fromWire(m))
-    // Resolve relay tool names from the immediately preceding assistant.
-    for (let i = 0; i < messages.length; i++) {
-      const m = messages[i]
-      if (m instanceof ToolRelayMessage) {
-        const prev = messages[i - 1]
-        const names =
-          prev instanceof AssistantMessage ? prev.toolUseNames() : undefined
-        messages[i] = m.withResolvedNames((id) => names?.get(id))
-      }
-    }
-    this.messages = messages
+    this.messages = wire.map((m) => ConversationMessage.fromWire(m))
   }
 
   clear(): void {
@@ -147,118 +116,20 @@ export class ConversationHistory {
     return this.messages.filter((m) => m instanceof AssistantMessage).length
   }
 
-  /** Canonical messages as wire form — the "full" (uncompressed) view. */
+  /**
+   * Every message as it was recorded: what a request sends, what is stored
+   * and what the transcript shows.
+   */
   toWireAll(): GenericMessage[] {
     return this.messages.map((m) => m.toWire())
   }
 
-  /**
-   * Pure, deterministic projection of the conversation for the LLM. Returns a
-   * fresh `GenericMessage[]` exactly as long as the canonical history (1:1, so
-   * tool_use/tool_result pairing, turn indexing, and the cache-stable prefix
-   * are preserved). Never mutates canonical.
-   *
-   * Two ceilings combine (compress the union of both):
-   *  - age: user turns older than `keepRecentTurns` are compressed;
-   *  - size: tool-result rounds beyond `tokenBudget` (newest always kept full).
-   * Plus eager volatile staleness: a volatile query result with a later
-   * mutation collapses to `{ stale }` regardless of recency.
-   */
-  projectForLlm(
-    isVolatile: VolatileLookup,
-    opts: LiveProjectionOptions = {},
-  ): GenericMessage[] {
-    const keepRecentTurns =
-      opts.keepRecentTurns ?? ConversationHistory.KEEP_RECENT_TURNS
-    const tokenBudget =
-      opts.tokenBudget ?? ConversationHistory.DEFAULT_LIVE_TOKEN_BUDGET
-
-    const staleToolUseIds = this.computeStaleToolUseIds(isVolatile)
-    const ageBoundary = this.ageCompressBoundary(keepRecentTurns)
-    const budgetBoundary = this.budgetCompressBoundary(
-      tokenBudget,
-      staleToolUseIds,
-    )
-    const compressBefore = Math.max(ageBoundary, budgetBoundary)
-
-    return this.messages.map((message, i) => {
-      const old = i < compressBefore
-      if (message instanceof AssistantMessage) {
-        return (old ? message.withPrunedToolUseInputs() : message).toWire()
-      }
-      if (message instanceof ToolRelayMessage) {
-        return message
-          .project({ staleToolUseIds, compressBody: old, stripAux: old })
-          .toWire()
-      }
-      // UserPromptMessage — never compressed.
-      return message.toWire()
-    })
-  }
-
-  /**
-   * Pure projection for persistence: trim to the last `keepTurns` user turns and
-   * aggressively compress (all tool results compressed, aux + old tool_use inputs
-   * stripped). No volatile metadata. Output is hashed + stored by the caller.
-   */
-  projectForPersistence(opts: { keepTurns?: number } = {}): GenericMessage[] {
-    const keepTurns =
-      opts.keepTurns ?? ConversationHistory.PERSISTENCE_KEEP_TURNS
-
-    const starts = this.userTurnStartIndices()
-    const startIndex =
-      starts.length > keepTurns ? (starts[starts.length - keepTurns] ?? 0) : 0
-    const trimmed = this.messages.slice(startIndex)
-
-    // Index (within `trimmed`) of the last real user turn.
-    let lastTurnStart = 0
-    for (let i = trimmed.length - 1; i >= 0; i--) {
-      if (trimmed[i] instanceof UserPromptMessage) {
-        lastTurnStart = i
-        break
-      }
-    }
-
-    const noStale = new Set<string>()
-    return trimmed.map((message, i) => {
-      const old = i < lastTurnStart
-      if (message instanceof AssistantMessage) {
-        return (old ? message.withPrunedToolUseInputs() : message).toWire()
-      }
-      if (message instanceof ToolRelayMessage) {
-        return message
-          .project({
-            staleToolUseIds: noStale,
-            compressBody: true,
-            stripAux: old,
-          })
-          .toWire()
-      }
-      return message.toWire()
-    })
-  }
-
-  /**
-   * Transcript rows: `seen` is the projected (compressed) content the LLM sees,
-   * `full` the canonical content — included only when it differs.
-   */
-  buildTranscriptMessages(
-    isVolatile: VolatileLookup,
-    opts: LiveProjectionOptions = {},
-  ): TranscriptMessage[] {
-    const seen = this.projectForLlm(isVolatile, opts)
-    return this.messages.map((message, i) => {
-      const full = message.toWire()
-      const seenContent = seen[i]!.content
-      const entry: TranscriptMessage = {
-        type: full.role === 'assistant' ? 'agent' : 'user',
-        seen: seenContent,
-      }
-      if (JSON.stringify(seenContent) !== JSON.stringify(full.content)) {
-        entry.full = full.content
-      }
-      return entry
-    })
+  /** The transcript's rows: the messages as the model sees them. */
+  buildTranscriptMessages(): TranscriptMessage[] {
+    return this.toWireAll().map((message) => ({
+      type: message.role === 'assistant' ? 'agent' : 'user',
+      seen: message.content,
+    }))
   }
 
   // --------------------------------------------------------------------------
@@ -271,57 +142,5 @@ export class ConversationHistory {
       if (this.messages[i] instanceof UserPromptMessage) indices.push(i)
     }
     return indices
-  }
-
-  /** Index before which messages are compressed by the age ceiling (0 = none). */
-  private ageCompressBoundary(keepRecentTurns: number): number {
-    const starts = this.userTurnStartIndices()
-    if (starts.length <= keepRecentTurns) return 0
-    return starts[starts.length - keepRecentTurns] ?? 0
-  }
-
-  /** Index before which messages are compressed by the token-budget ceiling. */
-  private budgetCompressBoundary(
-    tokenBudget: number,
-    staleToolUseIds: Set<string>,
-  ): number {
-    let used = 0
-    let seenNewest = false
-    for (let i = this.messages.length - 1; i >= 0; i--) {
-      const message = this.messages[i]
-      if (!(message instanceof ToolRelayMessage)) continue
-      const size = message.projectedTokens(staleToolUseIds)
-      if (!seenNewest) {
-        // The newest relay is always kept full, whatever its size.
-        seenNewest = true
-        used += size
-        continue
-      }
-      used += size
-      if (used > tokenBudget) return i + 1
-    }
-    return 0
-  }
-
-  /**
-   * Tool-use ids of volatile query results that a later mutation made stale.
-   * Single backward scan tracking whether a mutation has been seen yet.
-   */
-  private computeStaleToolUseIds(isVolatile: VolatileLookup): Set<string> {
-    const stale = new Set<string>()
-    let seenMutationAfter = false
-    for (let i = this.messages.length - 1; i >= 0; i--) {
-      const message = this.messages[i]
-      if (!(message instanceof ToolRelayMessage)) continue
-      for (const entry of message.entries) {
-        if (seenMutationAfter && isVolatile(entry.toolName)) {
-          stale.add(entry.toolUseId)
-        }
-      }
-      if (message.entries.some((e) => e.result.isMutationSuccess())) {
-        seenMutationAfter = true
-      }
-    }
-    return stale
   }
 }

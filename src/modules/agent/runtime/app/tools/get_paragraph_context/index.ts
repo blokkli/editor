@@ -165,9 +165,6 @@ export default defineBlokkliAgentTool({
     'Get comprehensive context for a single paragraph including parent chain, siblings, children, content fields, and options. Preferred over multiple individual tool calls.',
   category: 'query',
   lazy: true,
-  volatile: true,
-  prunedSummary: (r) =>
-    `context for ${r.bundle || 'paragraph'} (${r.uuid?.slice(0, 8) || '?'})`,
   modes: ['readonly', 'editing', 'translating', 'review'],
   label($t) {
     return $t('aiAgentGetBlockContextRunning', 'Getting block context', {

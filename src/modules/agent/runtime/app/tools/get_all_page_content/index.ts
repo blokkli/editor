@@ -38,8 +38,6 @@ export default defineBlokkliAgentTool({
     'reason about directly.',
   category: 'query',
   lazy: true,
-  volatile: true,
-  prunedSummary: (r) => `${r.content?.length || 0} paragraphs`,
   modes: ['readonly', 'editing', 'translating', 'review'],
   label($t) {
     return $t('aiAgentGetAllPageContentRunning', 'Getting all page content', {

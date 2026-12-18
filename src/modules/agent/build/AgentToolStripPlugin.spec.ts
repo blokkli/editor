@@ -322,7 +322,7 @@ var stdin_default = defineBlokkliAgentTool({
   paramsSchema,
   resultSchema,
   label() { return "Running..."; },
-  prunedSummary: (r) => "done",
+  buildDetails: (r) => r,
   mockParams: { id: "123" },
   mockParamsVariants: [{ id: "456" }],
   requiresApproval: true,
@@ -343,14 +343,14 @@ var stdin_default = defineBlokkliAgentTool({
     expect(objectBody).not.toContain('resultSchema')
     expect(objectBody).not.toContain('execute')
     expect(objectBody).not.toMatch(/\blabel\b/)
-    expect(objectBody).not.toContain('prunedSummary')
+    expect(objectBody).not.toContain('buildDetails')
     expect(objectBody).not.toContain('mockParams')
     expect(objectBody).not.toContain('mockParamsVariants')
     expect(objectBody).not.toContain('requiresApproval')
     expect(objectBody).not.toContain('icon')
   })
 
-  it('keeps non-stripped properties like modes, lazy, volatile', () => {
+  it('keeps non-stripped properties like modes and lazy', () => {
     const input = esbuildStyle(`
 import { z } from "zod";
 var paramsSchema = z.object({});
@@ -360,7 +360,6 @@ var stdin_default = defineBlokkliAgentTool({
   category: "query",
   modes: ["editing", "translating"],
   lazy: true,
-  volatile: true,
   paramsSchema
 });
 `)
@@ -368,6 +367,5 @@ var stdin_default = defineBlokkliAgentTool({
     const result = transformToolSource(input)
     expect(result).toContain('modes')
     expect(result).toContain('lazy')
-    expect(result).toContain('volatile')
   })
 })

@@ -28,7 +28,6 @@ export default defineBlokkliAgentTool({
   description:
     'Replace the media on an existing paragraph field. Use get_content_fields first to see available reference fields, then search_media to find media items.',
   category: 'mutation',
-  prunedSummary: (r) => (r.success ? 'replaced media' : 'rejected'),
   modes: ['editing'],
   lazy: true,
   label($t) {

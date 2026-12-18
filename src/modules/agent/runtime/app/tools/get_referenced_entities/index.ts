@@ -54,8 +54,6 @@ export default defineBlokkliAgentTool({
     'replace_media_field.',
   category: 'query',
   lazy: false,
-  volatile: true,
-  prunedSummary: (r) => `${r.entities?.length ?? 0} referenced entities`,
   modes: ['readonly', 'editing', 'translating', 'review'],
   requiredAdapterMethods: ['getReferencedEntities'],
   label($t) {

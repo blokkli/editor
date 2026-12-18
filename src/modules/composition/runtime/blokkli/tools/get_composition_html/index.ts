@@ -16,9 +16,7 @@ export default defineBlokkliAgentTool({
   description:
     "Get the rendered HTML of the paragraphs a composition places (its images and links), as the page shows them now: their elements and classes, to select in the composition's CSS. Texts are shortened.",
   category: 'query',
-  volatile: true,
   lazy: true,
-  prunedSummary: (r) => `HTML of ${r.children?.length ?? 0} paragraphs`,
   modes: ['editing', 'readonly', 'translating', 'review'],
   isAvailable: canWriteCompositions,
   label($t) {

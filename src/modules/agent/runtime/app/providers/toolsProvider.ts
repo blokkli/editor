@@ -353,24 +353,10 @@ export default function toolsProvider({
         }
       }
 
-      // The server reads `_summary` from the wire payload during pruning.
-      let resultForServer = outcome.result
-      const resultObj = asRecord(resultForServer)
-      if (toolDef.prunedSummary && resultObj) {
-        try {
-          const summary = toolDef.prunedSummary(resultObj)
-          if (summary) {
-            resultForServer = { ...resultObj, _summary: summary }
-          }
-        } catch {
-          // prunedSummary is user code — fall back to the raw payload.
-        }
-      }
-
       socket.send({
         type: 'tool_result',
         callId,
-        result: resultForServer,
+        result: outcome.result,
         skipLlmResponse: outcome.meta.skipLlmResponse,
       })
     } catch (error) {

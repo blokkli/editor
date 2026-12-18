@@ -12,7 +12,6 @@ import {
   requireCanChangeField,
 } from '../../helpers/validation'
 import { getFieldKey } from '#blokkli/helpers'
-import { countNewParagraphs } from '#blokkli/agent/app/helpers/mutationResult'
 
 export const paramsSchema = z.object({
   uuids: z.array(z.string()).min(1).describe('Paragraph UUIDs to duplicate'),
@@ -31,10 +30,6 @@ export default defineBlokkliAgentTool({
   description:
     'Duplicate one or more paragraphs, with ALL their child paragraphs. Without parent parameter, duplicates in the same field. With parent parameter, duplicates to a different field.',
   category: 'mutation',
-  prunedSummary: (r) =>
-    r.success
-      ? `duplicated ${countNewParagraphs(r.newParagraphs ?? [])} paragraphs`
-      : 'rejected',
   modes: ['editing'],
   lazy: true,
   label($t) {

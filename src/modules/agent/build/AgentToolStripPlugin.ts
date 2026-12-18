@@ -27,7 +27,6 @@ const PROPERTIES_TO_KEEP = new Set([
   'paramsSchema',
   'modes',
   'lazy',
-  'volatile',
   'requiredAdapterMethods',
 ])
 

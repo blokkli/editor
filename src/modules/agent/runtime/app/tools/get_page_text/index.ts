@@ -54,8 +54,6 @@ export default defineBlokkliAgentTool({
     'returns.',
   category: 'query',
   lazy: true,
-  volatile: true,
-  prunedSummary: (r) => `${r.text?.length ?? 0} chars of page text`,
   modes: ['readonly', 'editing', 'translating', 'review'],
   label($t) {
     return $t('aiAgentGetPageTextRunning', 'Reading page content', {

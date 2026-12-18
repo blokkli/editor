@@ -30,7 +30,6 @@ export default defineBlokkliAgentTool({
   description:
     'Replace a content reference on an existing paragraph field. Use get_content_fields first to see available reference fields, then search_content_* to find content items.',
   category: 'mutation',
-  prunedSummary: (r) => (r.success ? 'replaced content reference' : 'rejected'),
   modes: ['editing'],
   label($t) {
     return $t(

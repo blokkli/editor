@@ -55,19 +55,11 @@
           class="p-panel-gap border-b border-b-mono-300 last:border-b-0"
         >
           <div
-            class="flex items-center gap-5 text-accent-700 font-bold text-xs uppercase tracking-wider mb-10"
+            class="text-accent-700 font-bold text-xs uppercase tracking-wider mb-10"
           >
             {{ message.type === 'agent' ? 'AGENT' : 'USER' }}
-            <span
-              v-if="message.full"
-              class="font-normal lowercase text-yellow-dark"
-              >(pruned)</span
-            >
           </div>
           <MessageContent :content="message.seen" />
-          <PanelDetails v-if="message.full" title="Original (before pruning)">
-            <MessageContent :content="message.full" />
-          </PanelDetails>
         </div>
       </div>
     </PanelSection>

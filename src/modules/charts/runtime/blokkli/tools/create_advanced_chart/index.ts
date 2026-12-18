@@ -25,7 +25,6 @@ export default defineBlokkliAgentTool({
   description:
     'Create a new advanced chart that renders a raw ECharts option object. Use this only when the user needs a chart type or layout not covered by the structured chart types (bar, line, pie, area, donut, heatmap, radialBar, radar, agePyramid). For those, use create_chart instead.',
   category: 'mutation',
-  prunedSummary: (r) => (r.success ? 'created advanced chart' : 'rejected'),
   modes: ['editing'],
   lazy: true,
   label($t) {

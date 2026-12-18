@@ -19,9 +19,7 @@ export default defineBlokkliAgentTool({
   description:
     'Read the raw ECharts option object from an advanced chart. Refuses charts whose type is not "advanced"; use get_chart_data for those.',
   category: 'query',
-  volatile: true,
   lazy: true,
-  prunedSummary: () => 'advanced chart config',
   modes: ['readonly', 'editing', 'review'],
   label($t) {
     return $t(

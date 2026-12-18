@@ -33,9 +33,6 @@ export default defineBlokkliAgentTool({
   label($t) {
     return $t('checkingReadability', 'Checking readability', { more: true })
   },
-  prunedSummary: (r) => {
-    return `checked readability for ${r.results.length} texts`
-  },
   paramsSchema,
   resultSchema,
   async execute(ctx, params) {

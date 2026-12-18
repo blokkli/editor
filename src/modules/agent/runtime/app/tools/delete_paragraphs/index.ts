@@ -17,7 +17,6 @@ export default defineBlokkliAgentTool({
   description: 'Delete one or more paragraphs from the page.',
   category: 'mutation',
   lazy: true,
-  prunedSummary: (r) => (r.success ? 'deleted paragraphs' : 'rejected'),
   modes: ['editing'],
   label($t) {
     return $t('aiAgentDeleteBlocksRunning', 'Deleting blocks', { more: true })

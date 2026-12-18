@@ -19,7 +19,6 @@ export default defineBlokkliAgentTool({
   description:
     'Replace the whole source of a composition paragraph. For changes to parts of it, use edit_composition instead. Give the version of the source this replaces (get_composition and every write return it): a source that changed since is not replaced. Keep the key of each paragraph you keep: a paragraph whose key changes is replaced by a new one. A text the source no longer refers to is deleted, in every language. The result lists warnings worth fixing, and has the new version.',
   category: 'mutation',
-  prunedSummary: (r) => (r.success ? 'updated composition' : 'rejected'),
   modes: ['editing'],
   lazy: true,
   isAvailable: canWriteCompositions,

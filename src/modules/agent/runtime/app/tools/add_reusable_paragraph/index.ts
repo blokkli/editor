@@ -27,7 +27,6 @@ export default defineBlokkliAgentTool({
   description:
     'Add a reusable paragraph to the page. Reusable paragraphs stay linked to the original: edits to the paragraph are reflected everywhere it is used. Use search_reusable_paragraphs first to find available paragraphs.',
   category: 'mutation',
-  prunedSummary: (r) => (r.success ? 'added reusable paragraph' : 'rejected'),
   modes: ['editing'],
   lazy: true,
   label($t) {

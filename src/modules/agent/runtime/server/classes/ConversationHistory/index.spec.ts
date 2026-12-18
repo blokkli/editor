@@ -1,281 +1,136 @@
 import { describe, it, expect } from 'vitest'
 import type { GenericMessage } from '../../../shared/types'
 import { validateMessages } from '../../helpers/messages'
+import { AssistantMessage, ConversationMessage } from '../ConversationMessage'
 import { ConversationHistory } from './index'
-
-// ---------------------------------------------------------------------------
-// Wire-format fixture builders (mirror the real message shapes)
-// ---------------------------------------------------------------------------
 
 function userPrompt(text: string): GenericMessage {
   return { role: 'user', content: text }
 }
 
-function toolAssistant(name: string, id: string): GenericMessage {
+function assistantText(text: string): GenericMessage {
+  return { role: 'assistant', content: [{ type: 'text', text }] }
+}
+
+function toolCall(name: string, id: string, input: object): GenericMessage {
   return {
     role: 'assistant',
-    content: [{ type: 'tool_use', id, name, input: { some: 'input' } }],
+    content: [{ type: 'tool_use', id, name, input }],
   }
 }
 
-/** A tool-result relay whose JSON content is ~`tokens` tokens (≈ tokens*4 chars). */
-function relay(id: string, tokens: number, summary: string): GenericMessage {
+function toolResult(id: string, result: object): GenericMessage {
   return {
     role: 'user',
     content: [
-      {
-        type: 'tool_result',
-        tool_use_id: id,
-        content: JSON.stringify({
-          data: 'x'.repeat(tokens * 4),
-          _summary: summary,
-        }),
-      },
+      { type: 'tool_result', tool_use_id: id, content: JSON.stringify(result) },
     ],
   }
 }
 
-function mutationRelay(id: string, summary: string): GenericMessage {
-  return {
-    role: 'user',
-    content: [
-      {
-        type: 'tool_result',
-        tool_use_id: id,
-        content: JSON.stringify({ success: true, _summary: summary }),
-      },
-    ],
-  }
-}
-
-/** Build a history from a wire array via the restore path. */
+/** A history built from wire messages, as a restore builds it. */
 function history(wire: GenericMessage[]): ConversationHistory {
   const h = new ConversationHistory()
   h.replaceAll(wire)
   return h
 }
 
-const noVolatile = () => false
-
-function parseResult(msg: GenericMessage, blockIndex = 0): any {
-  if (!Array.isArray(msg.content)) throw new Error('expected array content')
-  const block = msg.content[blockIndex]
-  if (!block || block.type !== 'tool_result')
-    throw new Error('expected tool_result')
-  return JSON.parse(block.content)
+/**
+ * A read, a write and the write's result with a skill's text beside it, then
+ * as many turns as asked for: everything that was once shortened by age, by
+ * size or after a write.
+ */
+function conversation(turnsAfter: number): GenericMessage[] {
+  const messages: GenericMessage[] = [
+    userPrompt('Change the page.'),
+    toolCall('get_page_text', 'tu_read', { limit: 50000 }),
+    toolResult('tu_read', { text: 'x'.repeat(300_000) }),
+    toolCall('update_text', 'tu_write', { text: 'New text.' }),
+    {
+      role: 'user',
+      content: [
+        {
+          type: 'tool_result',
+          tool_use_id: 'tu_write',
+          content: '{"success":true}',
+        },
+        { type: 'skill', name: 'writing', text: '# Writing' },
+      ],
+    },
+    assistantText('Changed.'),
+  ]
+  for (let i = 0; i < turnsAfter; i++) {
+    messages.push(userPrompt(`Prompt ${i}`), assistantText(`Reply ${i}`))
+  }
+  return messages
 }
 
-// ---------------------------------------------------------------------------
+describe('toWireAll', () => {
+  it('returns every message as it was recorded', () => {
+    // The read is only capped: 300,000 characters are over the cap.
+    const recorded = history(conversation(0)).toWireAll()
+    const later = history(conversation(20)).toWireAll()
 
-describe('projectForLlm — purity & determinism', () => {
-  const wire: GenericMessage[] = [
-    userPrompt('go'),
-    toolAssistant('find', 'tu_0'),
-    relay('tu_0', 30, 's0'),
-    toolAssistant('find', 'tu_1'),
-    relay('tu_1', 30, 's1'),
-    toolAssistant('find', 'tu_2'),
-    relay('tu_2', 30, 's2'),
-  ]
-
-  it('is deterministic — two projections are byte-identical', () => {
-    const h = history(wire)
-    const a = JSON.stringify(h.projectForLlm(noVolatile, { tokenBudget: 80 }))
-    const b = JSON.stringify(h.projectForLlm(noVolatile, { tokenBudget: 80 }))
-    expect(a).toBe(b)
+    expect(later.slice(0, recorded.length)).toEqual(recorded)
+    expect(later[1]).toEqual(
+      toolCall('get_page_text', 'tu_read', { limit: 50000 }),
+    )
+    expect(later[3]).toEqual(
+      toolCall('update_text', 'tu_write', { text: 'New text.' }),
+    )
+    expect(later[4]!.content).toEqual([
+      {
+        type: 'tool_result',
+        tool_use_id: 'tu_write',
+        content: '{"success":true}',
+      },
+      { type: 'skill', name: 'writing', text: '# Writing' },
+    ])
   })
 
-  it('never mutates canonical (full view stable across projections)', () => {
-    const h = history(wire)
+  it('begins with what it returned before, byte for byte', () => {
+    const h = history(conversation(2))
     const before = JSON.stringify(h.toWireAll())
-    h.projectForLlm(noVolatile, { tokenBudget: 80 })
-    h.projectForLlm(noVolatile, { tokenBudget: 10 })
-    expect(JSON.stringify(h.toWireAll())).toBe(before)
+    h.append(ConversationMessage.fromWire(userPrompt('One more.')))
+    h.append(new AssistantMessage([{ type: 'text', text: 'Done.' }]))
+    const after = JSON.stringify(h.toWireAll())
+
+    expect(after.startsWith(before.slice(0, -1))).toBe(true)
+    expect(JSON.stringify(h.toWireAll())).toBe(after)
   })
 
-  it('keeps the projection 1:1 with canonical and structurally valid', () => {
-    const h = history(wire)
-    const projected = h.projectForLlm(noVolatile, { tokenBudget: 80 })
-    expect(projected).toHaveLength(h.length)
-    expect(validateMessages(projected)).toEqual([])
-  })
-
-  it('keeps a compressed prefix byte-stable as history grows (cache safety)', () => {
-    const shorter = history(wire)
-    const longer = history([
-      ...wire,
-      toolAssistant('find', 'tu_3'),
-      relay('tu_3', 30, 's3'),
-    ])
-    const p1 = shorter.projectForLlm(noVolatile, { tokenBudget: 80 })
-    const p2 = longer.projectForLlm(noVolatile, { tokenBudget: 80 })
-    // The oldest relay (index 2) is compressed in both; its bytes must match.
-    expect(JSON.stringify(p2[2])).toBe(JSON.stringify(p1[2]))
+  it('is what a restore gives back', () => {
+    const stored = history(conversation(9)).toWireAll()
+    expect(history(stored).toWireAll()).toEqual(stored)
+    expect(validateMessages(stored)).toEqual([])
   })
 })
 
-describe('projectForLlm — token-budget recency', () => {
-  const wire: GenericMessage[] = [
-    userPrompt('go'),
-    toolAssistant('find', 'tu_0'),
-    relay('tu_0', 30, 's0'),
-    toolAssistant('find', 'tu_1'),
-    relay('tu_1', 30, 's1'),
-    toolAssistant('find', 'tu_2'),
-    relay('tu_2', 30, 's2'),
-  ]
+describe('buildTranscriptMessages', () => {
+  it('has a row per message, with what the model sees', () => {
+    const h = history(conversation(1))
+    const wire = h.toWireAll()
+    const rows = h.buildTranscriptMessages()
 
-  it('keeps the newest relay full even when it alone exceeds the budget', () => {
-    const h = history([
-      userPrompt('go'),
-      toolAssistant('find', 'tu_0'),
-      relay('tu_0', 500, 'big'),
+    expect(rows.map((row) => row.type)).toEqual([
+      'user',
+      'agent',
+      'user',
+      'agent',
+      'user',
+      'agent',
+      'user',
+      'agent',
     ])
-    const p = h.projectForLlm(noVolatile, { tokenBudget: 10 })
-    expect(parseResult(p[2]).data).toHaveLength(2000)
-  })
-
-  it('compresses older results once cumulative size exceeds the budget', () => {
-    const p = history(wire).projectForLlm(noVolatile, { tokenBudget: 80 })
-    expect(parseResult(p[2]).data).toBeUndefined()
-    expect(parseResult(p[2]).summary).toBe('s0')
-    expect(parseResult(p[4]).data).toBeDefined()
-    expect(parseResult(p[6]).data).toBeDefined()
-  })
-
-  it('prunes tool_use inputs only for compressed (older) rounds', () => {
-    const p = history(wire).projectForLlm(noVolatile, { tokenBudget: 80 })
-    const oldAsst = p[1]
-    const keptAsst = p[3]
-    if (
-      Array.isArray(oldAsst.content) &&
-      oldAsst.content[0].type === 'tool_use'
-    )
-      expect(oldAsst.content[0].input).toEqual({ _pruned: true })
-    if (
-      Array.isArray(keptAsst.content) &&
-      keptAsst.content[0].type === 'tool_use'
-    )
-      expect(keptAsst.content[0].input).toEqual({ some: 'input' })
-  })
-
-  it('never strips a genuine user prompt or empties its content array', () => {
-    const h = history([
-      {
-        role: 'user',
-        content: [
-          { type: 'skill', name: 'writing', text: '# Skill: writing' },
-          { type: 'text', text: 'rewrite the intro' },
-        ],
-      },
-      toolAssistant('find', 'tu_0'),
-      relay('tu_0', 100, 's0'),
-      toolAssistant('find', 'tu_1'),
-      relay('tu_1', 100, 's1'),
-    ])
-    const first = h.projectForLlm(noVolatile, { tokenBudget: 50 })[0]
-    expect(
-      Array.isArray(first.content) && first.content.length,
-    ).toBeGreaterThan(0)
-    if (Array.isArray(first.content)) {
-      const text = first.content.find((b) => b.type === 'text')
-      expect(text && text.type === 'text' && text.text).toBe(
-        'rewrite the intro',
-      )
-    }
-  })
-
-  it('leaves reasoning blocks untouched while pruning tool_use inputs', () => {
-    const h = history([
-      userPrompt('go'),
-      {
-        role: 'assistant',
-        content: [
-          {
-            type: 'reasoning',
-            id: 'r0',
-            text: 'thinking',
-            encryptedContent: 'e',
-          },
-          { type: 'tool_use', id: 'tu_0', name: 'find', input: { q: 1 } },
-        ],
-      },
-      relay('tu_0', 100, 's0'),
-      toolAssistant('find', 'tu_1'),
-      relay('tu_1', 100, 's1'),
-    ])
-    const asst = h.projectForLlm(noVolatile, { tokenBudget: 50 })[1]
-    if (Array.isArray(asst.content)) {
-      const reasoning = asst.content.find((b) => b.type === 'reasoning')
-      expect(
-        reasoning && reasoning.type === 'reasoning' && reasoning.text,
-      ).toBe('thinking')
-      const toolUse = asst.content.find((b) => b.type === 'tool_use')
-      expect(toolUse && toolUse.type === 'tool_use' && toolUse.input).toEqual({
-        _pruned: true,
-      })
-    }
+    expect(rows.map((row) => row.seen)).toEqual(wire.map((m) => m.content))
+    expect(rows.every((row) => Object.keys(row).length === 2)).toBe(true)
   })
 })
 
-describe('projectForLlm — volatile staleness', () => {
-  const isStructure = (name: string | undefined) => name === 'get_structure'
-
-  it('marks a volatile result stale once a mutation follows it', () => {
-    const h = history([
-      userPrompt('show'),
-      toolAssistant('get_structure', 'tu_0'),
-      relay('tu_0', 20, 'structure'),
-      toolAssistant('add_blocks', 'tu_1'),
-      mutationRelay('tu_1', 'added'),
-    ])
-    const p = h.projectForLlm(isStructure)
-    expect(parseResult(p[2]).stale).toBe(true)
-    expect(parseResult(p[2]).summary).toBe('structure')
-  })
-
-  it('does NOT mark a volatile result stale when no mutation follows', () => {
-    const h = history([
-      userPrompt('show'),
-      toolAssistant('get_structure', 'tu_0'),
-      relay('tu_0', 20, 'structure'),
-    ])
-    const p = h.projectForLlm(isStructure)
-    expect(parseResult(p[2]).stale).toBeUndefined()
-    expect(parseResult(p[2]).data).toBeDefined()
-  })
-
-  it('treats a stale result as small in the budget walk (keeps older real result)', () => {
-    const h = history([
-      userPrompt('go'),
-      toolAssistant('find', 'tu_0'),
-      relay('tu_0', 50, 'realA'),
-      toolAssistant('get_structure', 'tu_1'),
-      relay('tu_1', 1000, 'bigvol'),
-      toolAssistant('add_blocks', 'tu_2'),
-      mutationRelay('tu_2', 'added'),
-    ])
-    const p = h.projectForLlm(isStructure, { tokenBudget: 200 })
-    expect(parseResult(p[4]).stale).toBe(true)
-    expect(parseResult(p[2]).data).toBeDefined()
-  })
-})
-
-describe('projectForLlm — age ceiling', () => {
-  it('compresses tool results from turns older than keepRecentTurns', () => {
-    const wire: GenericMessage[] = []
-    for (let i = 0; i < 3; i++) {
-      wire.push(userPrompt(`prompt ${i}`))
-      wire.push(toolAssistant('find', `tu_${i}`))
-      wire.push(relay(`tu_${i}`, 5, `s${i}`))
-    }
-    const p = history(wire).projectForLlm(noVolatile, {
-      keepRecentTurns: 1,
-      tokenBudget: 100000,
-    })
-    // First turn's relay (index 2) compressed by the age ceiling despite budget.
-    expect(parseResult(p[2]).data).toBeUndefined()
-    expect(parseResult(p[2]).summary).toBe('s0')
+describe('countAssistantMessages', () => {
+  it('counts the responses', () => {
+    expect(history(conversation(0)).countAssistantMessages()).toBe(3)
+    expect(history(conversation(4)).countAssistantMessages()).toBe(7)
   })
 })
 
@@ -302,97 +157,5 @@ describe('rollback — truncateAtUserTurn', () => {
   it('throws when the index is out of range', () => {
     const h = history([userPrompt('only one')])
     expect(() => h.truncateAtUserTurn(3)).toThrow(/out of range/)
-  })
-})
-
-describe('projectForPersistence', () => {
-  it('keeps the user prompt text in an aged-out skill+text message', () => {
-    const h = history([
-      {
-        role: 'user',
-        content: [
-          { type: 'skill', name: 'writing', text: '# Skill: writing...' },
-          { type: 'text', text: 'rewrite the intro' },
-        ],
-      },
-      { role: 'assistant', content: [{ type: 'text', text: 'done' }] },
-      userPrompt('next prompt'),
-      { role: 'assistant', content: [{ type: 'text', text: 'reply' }] },
-    ])
-    const pruned = h.projectForPersistence({ keepTurns: 2 })
-    expect(validateMessages(pruned)).toEqual([])
-    const first = pruned[0]
-    if (Array.isArray(first.content)) {
-      expect(first.content.filter((b) => b.type === 'text')).toHaveLength(1)
-    }
-  })
-
-  it('compresses tool_result blocks and strips their auxiliary text', () => {
-    const h = history([
-      userPrompt('first prompt'),
-      {
-        role: 'assistant',
-        content: [
-          { type: 'tool_use', id: 'tu_0', name: 'find_blocks', input: {} },
-        ],
-      },
-      {
-        role: 'user',
-        content: [
-          {
-            type: 'tool_result',
-            tool_use_id: 'tu_0',
-            content: JSON.stringify({ label: 'found 3', data: [1, 2, 3] }),
-          },
-          { type: 'text', text: 'auxiliary text' },
-        ],
-      },
-      { role: 'assistant', content: [{ type: 'text', text: 'done' }] },
-      userPrompt('second prompt'),
-      { role: 'assistant', content: [{ type: 'text', text: 'reply' }] },
-    ])
-    const pruned = h.projectForPersistence({ keepTurns: 2 })
-    const toolMsg = pruned[2]
-    if (Array.isArray(toolMsg.content)) {
-      expect(toolMsg.content.filter((b) => b.type === 'text')).toHaveLength(0)
-      const resultBlock = toolMsg.content.find((b) => b.type === 'tool_result')
-      if (resultBlock && resultBlock.type === 'tool_result') {
-        expect(JSON.parse(resultBlock.content)).toEqual({ summary: 'found 3' })
-      }
-    }
-  })
-
-  it('is stable across a persist → restore → persist round-trip', () => {
-    const wire: GenericMessage[] = [
-      userPrompt('go'),
-      toolAssistant('find', 'tu_0'),
-      relay('tu_0', 30, 's0'),
-      { role: 'assistant', content: [{ type: 'text', text: 'ok' }] },
-      userPrompt('again'),
-      toolAssistant('find', 'tu_1'),
-      relay('tu_1', 30, 's1'),
-    ]
-    const once = history(wire).projectForPersistence()
-    const twice = history(once).projectForPersistence()
-    expect(JSON.stringify(twice)).toBe(JSON.stringify(once))
-    expect(validateMessages(once)).toEqual([])
-  })
-})
-
-describe('buildTranscriptMessages', () => {
-  it('includes `full` only when the seen (compressed) form differs', () => {
-    const h = history([
-      userPrompt('go'),
-      toolAssistant('find', 'tu_0'),
-      relay('tu_0', 200, 's0'),
-      toolAssistant('find', 'tu_1'),
-      relay('tu_1', 5, 's1'),
-    ])
-    const rows = h.buildTranscriptMessages(noVolatile, { tokenBudget: 20 })
-    // Oldest relay (index 2) is compressed → has a differing full form.
-    expect(rows[2].full).toBeDefined()
-    // The user prompt is never compressed → no full form.
-    expect(rows[0].full).toBeUndefined()
-    expect(rows).toHaveLength(h.length)
   })
 })

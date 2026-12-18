@@ -51,8 +51,6 @@ export default defineBlokkliAgentTool({
   description:
     'Get the current data of a chart. Returns chart type, categories, series, colors, footnotes, typeOptions, optional number/date formatting, and any bound dynamic data source. Use this to inspect a chart before updating it.',
   category: 'query',
-  volatile: true,
-  prunedSummary: (r) => `chart data (${r.type})`,
   modes: ['readonly', 'editing', 'translating', 'review'],
   lazy: true,
   label($t) {

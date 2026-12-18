@@ -205,8 +205,8 @@ into the docs and `skills/blokkli-setup-compositions/` too.
   All or nothing: when one doesn't apply, nothing is written, and the error
   names every edit that doesn't. Then one write: one compile, one mutation, one
   step to undo.
-- **The model reads a composition once.** `get_composition` isn't `volatile`: no
-  write hides its result. An edit's result shows what it changed (`changed`,
+- **The model reads a composition once.** A read's result stays in the
+  conversation as it was. An edit's result shows what it changed (`changed`,
   from `changedParts`): the lines where `new_string` differs from `old_string`
   with 10 around them, a long change by its ends, the whole source when that is
   most of it. Every write returns the source's `version` (its scope), and so

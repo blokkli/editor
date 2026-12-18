@@ -34,7 +34,6 @@ export default defineBlokkliAgentTool({
   description:
     'Run all readability analyzers against the full page. Returns an object keyed by paragraph UUID and field name, with the current field value and a list of issues. Each issue contains the flagged text segment, impact, and scores. Use the result to call update_text_fields directly.',
   category: 'query',
-  volatile: true,
   lazy: true,
   modes: ['readonly', 'editing', 'translating', 'review'],
   requiredAdapterMethods: ['getAnalyzers'],
@@ -43,15 +42,6 @@ export default defineBlokkliAgentTool({
     return $t('aiAgentAnalyzeContentRunning', 'Analyzing content', {
       more: true,
     })
-  },
-  prunedSummary: (r) => {
-    let count = 0
-    for (const fields of Object.values(r)) {
-      for (const field of Object.values(fields)) {
-        count += field.issues.length
-      }
-    }
-    return `found ${count} issues`
   },
   paramsSchema,
   resultSchema,

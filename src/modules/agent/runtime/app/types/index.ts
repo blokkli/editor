@@ -43,7 +43,6 @@ export type McpToolCategory = 'query' | 'mutation'
 
 /**
  * Result shape for mutation tools after the framework applies the mutation.
- * This is the type passed to `prunedSummary` for non-component mutation tools.
  */
 export type MutationToolResult =
   | {
@@ -311,31 +310,6 @@ export type McpToolDefinition<
    * For static dependencies on adapter methods, prefer `requiredAdapterMethods`.
    */
   isAvailable?: (app: BlokkliApp) => boolean | Promise<boolean>
-
-  /**
-   * Whether results become stale after any mutation.
-   * When true, old results from this tool are marked as stale during pruning.
-   * Typical for query tools that return page structure (e.g. get_child_blocks).
-   */
-  volatile?: boolean
-
-  /**
-   * Callback to compute a pruning summary from the tool result.
-   * Called client-side after tool execution. The returned string is included
-   * as `_summary` in the result sent to the server, and used during pruning
-   * instead of the generic fallback.
-   *
-   * The result type depends on the tool category:
-   * - Query tools / component tools: `z.infer<TResultSchema>`
-   * - Mutation tools (no component): `MutationToolResult`
-   */
-  prunedSummary?: (
-    result: TComponent extends Component
-      ? z.infer<TResultSchema>
-      : TCategory extends 'query'
-        ? z.infer<TResultSchema>
-        : MutationToolResult,
-  ) => string
 
   /**
    * Optional callback that extracts detail data from the tool result.

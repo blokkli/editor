@@ -21,7 +21,6 @@ export default defineBlokkliAgentTool({
   description:
     'Replace the ECharts option object on an existing advanced chart. The config is a full replacement, not a partial merge — call get_advanced_chart_config first if you need to read-then-edit. Refuses charts whose type is not "advanced"; use update_chart for those.',
   category: 'mutation',
-  prunedSummary: (r) => (r.success ? 'updated advanced chart' : 'rejected'),
   modes: ['editing'],
   lazy: true,
   label($t) {

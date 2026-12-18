@@ -32,7 +32,6 @@ export default defineBlokkliAgentTool({
   description:
     'Search for reusable paragraphs. These are pre-built paragraphs that can be placed on multiple pages. Unlike templates, reusable paragraphs stay linked: editing the reusable paragraph updates all pages using it. Use add_reusable_paragraph to add a result to the page.',
   category: 'query',
-  prunedSummary: (r) => `found ${r.total} reusable paragraphs`,
   modes: ['readonly', 'editing', 'translating', 'review'],
   lazy: true,
   label($t) {
