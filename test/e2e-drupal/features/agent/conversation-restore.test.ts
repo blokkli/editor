@@ -27,11 +27,10 @@ const REPLY = 'Restored scripted reply.'
  * restores the conversation started in English, so that the agent keeps its
  * context while the page is translated.
  *
- * The reading pages have a script with a `restore` entry (scripted sessions
+ * The conversation is written before the tests, on a page of its own. The
+ * reading pages have a script with a `restore` entry (scripted sessions
  * otherwise start empty) and send no prompt. They open the panel with
  * `openSidebar`: `openAgentPanel` starts a new conversation.
- *
- * The second test reads what the first one saved.
  */
 describe('Agent conversations', async () => {
   const sandbox = workerSandbox()
@@ -40,25 +39,15 @@ describe('Agent conversations', async () => {
   const restore: MockScript = [{ type: 'restore' }]
   const pages: Page[] = []
 
-  beforeAll(() => {
+  beforeAll(async () => {
     resetSandbox(sandbox)
-  })
 
-  afterEach(async () => {
-    await Promise.all(pages.splice(0).map((page) => page.close()))
-  })
-
-  async function open(path: string, mockScript: MockScript): Promise<Page> {
-    const page = await openEditor(sandbox, 'Anna Keller', path, { mockScript })
-    pages.push(page)
-    return page
-  }
-
-  it('are restored when the editor opens again', async () => {
-    const writer = await open(PATH_EN, [
-      { type: 'user', content: PROMPT },
-      { type: 'agent', content: [{ type: 'text', text: REPLY }] },
-    ])
+    const writer = await openEditor(sandbox, 'Anna Keller', PATH_EN, {
+      mockScript: [
+        { type: 'user', content: PROMPT },
+        { type: 'agent', content: [{ type: 'text', text: REPLY }] },
+      ],
+    })
     // Saved after the turn: the save with the reply.
     const saved = nextMutation(
       writer,
@@ -67,17 +56,31 @@ describe('Agent conversations', async () => {
     )
     await openAgentPanel(writer)
     await submitAgentPrompt(writer, PROMPT)
-    await waitForAgentReply(writer, REPLY)
     await saved
+    await writer.close()
+  })
 
-    const reader = await open(PATH_EN, restore)
-    await openSidebar(reader, 'agent')
+  afterEach(async () => {
+    await Promise.all(pages.splice(0).map((page) => page.close()))
+  })
+
+  /** A page that restores the node's conversation, with its panel open. */
+  async function openReader(path: string): Promise<Page> {
+    const page = await openEditor(sandbox, 'Anna Keller', path, {
+      mockScript: restore,
+    })
+    pages.push(page)
+    await openSidebar(page, 'agent')
+    return page
+  }
+
+  it('are restored when the editor opens again', async () => {
+    const reader = await openReader(PATH_EN)
     await waitForAgentReply(reader, REPLY)
   })
 
   it('are restored in the translation', async () => {
-    const reader = await open(PATH_DE, restore)
-    await openSidebar(reader, 'agent')
+    const reader = await openReader(PATH_DE)
     await waitForAgentReply(reader, REPLY)
   })
 })
