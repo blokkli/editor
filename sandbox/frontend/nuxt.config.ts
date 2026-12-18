@@ -128,6 +128,12 @@ export default defineNuxtConfig({
     // change.
     '/api/graphql_middleware/**': { security: { xssValidator: false } },
     '/api/blokkli/agent/**': { security: { xssValidator: false } },
+    // The agent's conversation is saved whole, as it was sent to the model: a
+    // long one is megabytes. nuxt-security answers 413 to a request of 2 MB
+    // or more.
+    '/api/graphql_middleware/mutation/pbAgentConversationUpsert': {
+      security: { requestSizeLimiter: { maxRequestSizeInBytes: 16_000_000 } },
+    },
     // A composition's source, which the server compiles and checks.
     '/api/blokkli/composition/**': { security: { xssValidator: false } },
   },

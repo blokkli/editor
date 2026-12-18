@@ -180,6 +180,13 @@ type AgentConversationSummary = {
 | `list()`       | List all conversations for the current entity.              |
 | `delete(uuid)` | Delete a conversation. Returns `true` on success.           |
 
+A conversation is saved whole: every message as it was sent to the model, with
+its tool results. A long one is several megabytes, so `upsert`'s request must be
+allowed that size on its whole way: a proxy's limit for a request's body,
+nuxt-security's request size limiter (2 MB by default, see
+[Security](/security#nuxt-security)) and the backend's own (PHP's
+`post_max_size`).
+
 The backend is responsible for managing `createdAt` and `updatedAt` timestamps.
 The `hash` field ensures conversation integrity — the server generates it and
 validates it when restoring. It covers the server state only, which is what the

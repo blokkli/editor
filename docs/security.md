@@ -236,6 +236,10 @@ export default defineNuxtConfig({
     // agent's prompts.
     '/api/graphql_middleware/**': { security: { xssValidator: false } },
     '/api/blokkli/agent/**': { security: { xssValidator: false } },
+    // The agent's conversation, saved whole.
+    '/api/graphql_middleware/mutation/pbAgentConversationUpsert': {
+      security: { requestSizeLimiter: { maxRequestSizeInBytes: 16_000_000 } },
+    },
     // A composition's source, which the server compiles and checks.
     '/api/blokkli/composition/**': { security: { xssValidator: false } },
   },
@@ -245,6 +249,11 @@ export default defineNuxtConfig({
 - **The XSS validator** answers 400 to any request with markup that its filter
   would change. The editor's GraphQL operations and the agent's messages carry
   markup, so turn it off for their routes.
+- **The request size limiter** answers 413 to a request of 2 MB or more. The
+  agent saves a conversation whole, with every tool result, and a long one is
+  larger than that: raise the limit for its route (the Drupal adapter's is
+  `pbAgentConversationUpsert`). A conversation that can't be saved isn't
+  restored when the editor opens again.
 - **The rate limiter** counts requests per IP address. Behind a proxy, every
   request may come from the proxy's address, and all users then share one limit.
   The sandbox turns it off.
