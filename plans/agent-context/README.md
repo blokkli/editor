@@ -23,26 +23,30 @@ I build it. Update this table after every decision and every commit.
 Status: `open` · `proposed` (waiting) · `decided` (with the decision) ·
 `done <commit>` · `dropped` (with the reason).
 
-| #   | What                                                                                                                                                                                                                | Status                                                                                                                                                                                                                                                                                                                                                     |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0   | The two small fixes in the sandbox's config. No baseline: decided 2026-12-18, see "How we check".                                                                                                                   | Built 2026-12-18, with a third fix found on the way (a rewrite's usage was priced as the default model's): "Small fixes on the way".                                                                                                                                                                                                                       |
-| 1a  | An edit's result shows the change (idea 2, its first point).                                                                                                                                                        | decided 2026-12-18 after reading what others do (the design under idea 2). Built 2026-12-18: unit specs for the ranges, the parts and the messages, E2E for the tools and for what the model still sees of a read (each seen red first), verify green; checked with the model (13 requests). Done `9aca87325`                                              |
-| 1b  | `edit_composition` takes several edits (idea 3).                                                                                                                                                                    | decided 2026-12-18: the design in idea 3 as proposed (`edits` instead of the three parameters, every edit that fails named, all or nothing). Built 2026-12-18: unit spec (10, 9 seen red against a stub), the two composition agent E2E specs (27; the two new tests and the two that moved seen red against the old tool), verify green. Done `4da2d4704` |
-| 1c  | `update_composition` checks the version it was written from (idea 2, its third point).                                                                                                                              | decided 2026-12-18 with 1a (the design under idea 2). Built 2026-12-18, before 1a: E2E for a missing, an outdated and an undone version and for an unpaired source (seen red first). Done `9aca87325`                                                                                                                                                      |
-| 1d  | No invalid inputs: strict tool use (idea 6).                                                                                                                                                                        | open                                                                                                                                                                                                                                                                                                                                                       |
-| 2   | The history switch (idea 1), with the notes about the user's changes and without `volatile` (the rest of idea 2). Fixes F36 of the compositions trial, for every tool. Its first step: the replay ("How we check"). | open                                                                                                                                                                                                                                                                                                                                                       |
-| 3   | The ceiling (idea 4). Before phase 2 reaches a project whose model has a smaller context.                                                                                                                           | open                                                                                                                                                                                                                                                                                                                                                       |
-| 4   | A refused write is kept (idea 7). After phase 2: until then, the refused call's input can be pruned before the model fixes it.                                                                                      | open                                                                                                                                                                                                                                                                                                                                                       |
-| 5   | Thinking blocks sent back (idea 5).                                                                                                                                                                                 | open                                                                                                                                                                                                                                                                                                                                                       |
+| #   | What                                                                                                                                                                                                                                                                                  | Status                                                                                                                                                                                                                                                                                                                                                     |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0   | The two small fixes in the sandbox's config. No baseline: decided 2026-12-18, see "How we check".                                                                                                                                                                                     | Built 2026-12-18, with a third fix found on the way (a rewrite's usage was priced as the default model's): "Small fixes on the way". Done `2d07bdadd`                                                                                                                                                                                                      |
+| 1a  | An edit's result shows the change (idea 2, its first point).                                                                                                                                                                                                                          | decided 2026-12-18 after reading what others do (the design under idea 2). Built 2026-12-18: unit specs for the ranges, the parts and the messages, E2E for the tools and for what the model still sees of a read (each seen red first), verify green; checked with the model (13 requests). Done `9aca87325`                                              |
+| 1b  | `edit_composition` takes several edits (idea 3).                                                                                                                                                                                                                                      | decided 2026-12-18: the design in idea 3 as proposed (`edits` instead of the three parameters, every edit that fails named, all or nothing). Built 2026-12-18: unit spec (10, 9 seen red against a stub), the two composition agent E2E specs (27; the two new tests and the two that moved seen red against the old tool), verify green. Done `4da2d4704` |
+| 1c  | `update_composition` checks the version it was written from (idea 2, its third point).                                                                                                                                                                                                | decided 2026-12-18 with 1a (the design under idea 2). Built 2026-12-18, before 1a: E2E for a missing, an outdated and an undone version and for an unpaired source (seen red first). Done `9aca87325`                                                                                                                                                      |
+| 1d  | No invalid inputs: strict tool use (idea 6).                                                                                                                                                                                                                                          | dropped 2026-12-18: strict mode doesn't take the schemas of the tools it's for, and not every tool at once (the check under idea 6). Instead: the recording counts the calls refused for their shape (phase 2's first step), and idea 7 keeps such a call too.                                                                                             |
+| 2–5 | The unchanged history (idea 1) with the notes about the user's changes and without `volatile` (the rest of idea 2), the ceiling (idea 4), a refused write that is kept (idea 7), thinking blocks sent back (idea 5): one design. Fixes F36 of the compositions trial, for every tool. | decided 2026-12-18, from research and after a Plan agent's validation: `unchanged-history.md`. Built in the phases below (P0 to P8, as that file names them).                                                                                                                                                                                              |
+| P0  | Checks with the model, before anything is built.                                                                                                                                                                                                                                      | done 2026-12-18 (no commit: 36 requests, 68 cents). All four passed: `unchanged-history.md`, "What the checks showed".                                                                                                                                                                                                                                     |
+| P1  | The prefix guard and the request log, the mock provider's turn and usage, a loop test without a browser.                                                                                                                                                                              | Built 2026-12-18: the guard reports only (`transcript.requests`, shown in the transcript panel). Unit specs for the guard (20) and the loop (8: a `Session`, the mock provider and a scripted peer), E2E `request-log`, each seen red first. The loop test pins today's three rewrites. The providers' capabilities move to P3, where they are first read. |
+| P2a | Nothing is rewritten: the projection, `volatile`, `prunedSummary` go; a result's cap; the whole conversation stored.                                                                                                                                                                  | open                                                                                                                                                                                                                                                                                                                                                       |
+| P2b | `ConversationLog` and `Round`, blocks as received, the state as one signed string.                                                                                                                                                                                                    | open                                                                                                                                                                                                                                                                                                                                                       |
+| P2c | Cancel and failures, entry ids for retry and edit.                                                                                                                                                                                                                                    | open                                                                                                                                                                                                                                                                                                                                                       |
+| P2d | The user's changes: the client's report and the note.                                                                                                                                                                                                                                 | open                                                                                                                                                                                                                                                                                                                                                       |
+| P3  | The head: the system prompt rendered once, every tool declared and the lazy ones deferred, capabilities.                                                                                                                                                                              | open                                                                                                                                                                                                                                                                                                                                                       |
+| P4  | The cut at the ceiling.                                                                                                                                                                                                                                                               | open                                                                                                                                                                                                                                                                                                                                                       |
+| P5  | Restoring: the plan and the head's hash in the state, stubs for tools that are gone.                                                                                                                                                                                                  | open                                                                                                                                                                                                                                                                                                                                                       |
+| P6  | Thinking blocks kept and sent back.                                                                                                                                                                                                                                                   | open                                                                                                                                                                                                                                                                                                                                                       |
+| P7  | `retry_tool_call`.                                                                                                                                                                                                                                                                    | open                                                                                                                                                                                                                                                                                                                                                       |
+| P8  | Docs and skills.                                                                                                                                                                                                                                                                      | open                                                                                                                                                                                                                                                                                                                                                       |
 
-Phase 1 doesn't fix F36: the blocks were deleted after stale reads of ordinary
-content, which only phase 2 ends.
-
-To check before planning its phase:
-
-- 1d: whether every tool's schema fits the JSON Schema subset strict mode takes.
-- 2: how the client's edit history reaches the server, for the notes about the
-  user's changes.
+In the text below, "phase 1" is the rows 1a to 1d and "phase 2" the unchanged
+history (row 2, now P1 to P3). Phase 1 doesn't fix F36: the blocks were deleted
+after stale reads of ordinary content, which only phase 2 ends.
 
 ## Today
 
@@ -196,6 +200,11 @@ it. The third stands alone and can come first.
 - **The 5-minute cache** covers a turn's tool loop. Between two user messages
   more than five minutes apart it's gone; the one-hour cache costs twice as much
   to write. To be measured, not decided up front.
+
+**Decided 2026-12-18:** the design is `unchanged-history.md`. Where the points
+above differ from it, that file counts: a load's result refers to the tool
+(`tool_reference`, no beta) instead of a `tool_addition`, and what changes
+leaves the system prompt for tool results and notes.
 
 ### 2. Tell the agent what changed, instead of hiding old reads
 
@@ -491,6 +500,10 @@ smaller context. So a ceiling stays, but it compresses rarely and in one go:
 The persistence limit of 7 turns (`PERSISTENCE_KEEP_TURNS`) is a separate
 question (storage, not the model's view).
 
+**Decided 2026-12-18** (`unchanged-history.md`, "The ceiling"): our own cut, one
+summary request and a log that starts again from it; the API's compaction isn't
+used. The whole conversation is stored.
+
 ### 5. Thinking blocks sent back
 
 With idea 1 in place, the provider keeps the thinking blocks (with their
@@ -502,6 +515,9 @@ To test against the check from an older account: the beta
 `thinking-binding-controls-2026-08-01` and
 `thinking.block_binding.prefix_mismatch_behavior: "error"`.
 
+**Decided 2026-12-18** (`unchanged-history.md`, "Thinking"): as above, with that
+beta on the dev server and in the paid check only.
+
 ### 6. No invalid inputs: strict tool use
 
 Added on 2026-12-18. A call whose input doesn't fit its schema is refused whole
@@ -509,14 +525,50 @@ Added on 2026-12-18. A call whose input doesn't fit its schema is refused whole
 answers `Invalid input: …`), and the model sends all of it again. A wrong type
 in one property of `create_composition` costs the whole source a second time.
 
-- **`strict: true` on the tools:** the API then holds the model's input to the
+- **`strict: true` on a tool:** the API then holds the model's input to the
   schema, so the mistake can't be made (Anthropic's docs, "Strict tool use"; on
   every current model). Today the Anthropic provider sets nothing and the OpenAI
   provider `strict: false`.
 - **Zod stays** as the check behind it, and for the providers without it.
-- **To check:** strict mode takes a subset of JSON Schema. Which tools' schemas
-  need a change, and what a project's own tool with an unsupported schema gets
-  (not strict, with a warning at the build).
+
+**Checked on 2026-12-18:** the schemas of a recorded request (14 tools, the
+composition skill loaded; `tmp/agent-probe/transcript.json`) against the docs'
+"JSON Schema limitations" and "Schema complexity limits" ("Structured outputs",
+which strict tool use shares).
+
+- **Not on every tool.** A request takes 20 strict tools, with 24 optional
+  parameters and 16 parameters with a union type among all of them. The 14 tools
+  have 25 optional parameters, and the sandbox has 57 client tools that load as
+  they're needed. The docs: "Mark only critical tools as strict."
+- **The tools it's for don't fit.** `create_composition`, `update_composition`,
+  `edit_composition` and `add_paragraphs` take objects whose keys aren't known
+  ahead: `texts` (by text key), `paragraphs` (by the paragraph's key), a
+  paragraph's `contentFields` (by field), `options`. Strict mode wants every key
+  listed (`additionalProperties` "must be set to `false`"; anything else is a
+  400), and the docs' way out is an array of `{ key, value }` items.
+  `add_paragraphs` also nests paragraphs in paragraphs, and recursive schemas
+  aren't supported.
+- **Small things:** `maxItems` (`load_skills`) and a `minItems` above 1
+  (`create_plan`) would have to go from the sent schema, and every object needs
+  the `additionalProperties: false` that `stripSchemaOverhead` removes today.
+- **What it costs when it fits:** the first request with a schema waits for its
+  grammar (kept 24 hours after its last use). A response cut off at its token
+  limit can still be incomplete.
+- **No recorded case.** No saved transcript (`tmp/*.json`, 82 tool calls) has a
+  call refused for its shape. That says little: five requests, each as the model
+  saw it after the pruning. The mistake the code knows, an array or object sent
+  as a string, is already repaired before the check (`coerceStringifiedParams`).
+
+**Decided on 2026-12-18:** not built.
+
+- Made strict, the composition tools would take their texts, paragraphs and
+  options as lists of `{ key, value }`: a new format for calls that work, apart
+  from `add_paragraphs`' (which can't be strict), for a mistake that isn't
+  recorded once. The three would use 17 of the 24 optional parameters.
+- The tools that fit as they are have small inputs: a second try costs little.
+- **Instead:** the request log (P1) counts the calls refused for their shape,
+  and idea 7 keeps such a call like one the tool refused. Strict mode again when
+  the count says it's worth a format.
 
 Only for the shape. What a tool finds wrong when it runs (an unknown text key, a
 field the paragraph type doesn't have, a source that doesn't compile) is idea 7.
@@ -551,6 +603,15 @@ To decide:
   `old_string` can be copied exactly. The errors already name the lines.
 - **A new composition has no uuid:** `create_composition` returns a draft id
   that `edit_composition` takes in its place.
+- **A call refused for its shape is kept too** (decided 2026-12-18, with idea
+  6). How the next call replaces any one property of the draft, not only edits
+  its source.
+
+**Decided 2026-12-18** (`unchanged-history.md`, "A refused write"): the general
+tool after all, `retry_tool_call`. With an unchanged history the refused call
+stays in the conversation in full, so no draft store is needed: the retry names
+the call and sends only what changes. Checked with the model first: 5 of 5 used
+it, with changes of 41 to 174 characters instead of 3,500 to 4,100.
 
 ## How we check
 
@@ -568,8 +629,10 @@ From the cheapest:
    unchanged history would send. Anthropic's token counting endpoint is free;
    the cache's reads and writes follow from how much of a request's beginning is
    unchanged. It says what the same conversation costs, not how the model then
-   behaves, and its cache numbers are worked out, not measured. Built as phase
-   2's first step.
+   behaves, and its cache numbers are worked out, not measured. Replaced on
+   2026-12-18 by the prefix guard and the request log of `unchanged-history.md`
+   (P1): they check every request against the one before, and the usage shows
+   what the cache really read.
 3. **One request, not a conversation,** for a question about behaviour: a
    recorded history up to one decision, sent once in each form, and only the
    next tool call is read (after an edit: does it read the composition again?).
@@ -583,11 +646,14 @@ From the cheapest:
 4. **Whole conversations only when they happen anyway:** the user's own work
    with the agent, the client's second trial run. With their transcript saved.
 
-**Recording** needs a small addition before phase 2: the transcript the editor
-can ask for (`get_transcript`) has every message's full content, but not the
-usage of each request (`createUsageTurn`, `server/helpers/models.ts`; the client
-keeps them with the conversation). `tmp/transcript-compositions.json`
+**Recording** needs a small addition, P1's request log: the transcript the
+editor can ask for (`get_transcript`) has every message's full content, but not
+the usage of each request (`createUsageTurn`, `server/helpers/models.ts`; the
+client keeps them with the conversation). `tmp/transcript-compositions.json`
 (2026-11-26) is one request as the model saw it, pruned: no use for the replay.
+
+The replay also counts the calls refused for their shape (results that start
+with `Invalid input:`, which the transcript has), for idea 6.
 
 ## Small fixes on the way
 
