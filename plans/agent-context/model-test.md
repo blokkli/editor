@@ -793,7 +793,7 @@ Costs, seen and left as they are:
 
 Not seen: a call that the mode refuses (7), `edits` in a retry and a refusal the
 model didn't expect (6b), a stop while a call runs in the editor (3d), a plan
-that is rejected (4), what the panel shows after a cut (8).
+that is rejected (4).
 
 ## The fixes
 
