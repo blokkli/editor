@@ -660,9 +660,9 @@ that is rejected (4), what the panel shows after a reload (4) and after a cut
 
 ## The fixes
 
-Discussed with the user on 2026-12-21, finding by finding. Built the same day:
-1, 2, 4 and 5. Finding 3 waits for a decision: its check contradicts what was
-decided (below).
+Discussed with the user on 2026-12-21, finding by finding, and built the same
+day: 1 to 5. Finding 3 was decided twice: its check contradicted the first
+decision (below).
 
 1. **The selection's note.** The agent's tools keep selecting what they changed.
    Decided:
@@ -700,10 +700,10 @@ decided (below).
    - Checked with six single requests: the first of case 2 and the second prompt
      of case 5, three times each.
 
-   **The check contradicts the decision** (15 single requests, 28 cents; the
-   requests of cases 2 and 5 up to the response that was German, with the new
-   section in the system prompt; the user writes English, the page and the
-   interface are German):
+   **The check contradicted that** (15 single requests, 28 cents; the requests
+   of cases 2 and 5 up to the response that was German, with the new section in
+   the system prompt; the user writes English, the page and the interface are
+   German):
 
    | The section says                                                  | Case 2, the summary | Case 5, "Sprache" |
    | ----------------------------------------------------------------- | ------------------- | ----------------- |
@@ -722,12 +722,46 @@ decided (below).
      after an English answer before it.
    - Not separated: what the line on "du" adds. One request asked for the
      model's reasoning: it answered without any.
-   - Open, the user's call: the interface's language is the language the agent
-     talks in (named, unless the user asks for another); or the user's language
-     without a named one, which holds for plain requests only; or as it was.
-   - The section's code is set aside in a stash ("agent: the language rule (fix
-     3), waits for a decision"): `interaction.ts` with the second row's wording
-     and its spec.
+
+   **Decided anew** (the user's two proposals): the interface's language leaves
+   the system prompt for the first message's note, and the routing request,
+   which a conversation's first message makes anyway, names the language the
+   message is written in. Checked in that order (32 single requests, 42 cents;
+   the same requests, the language named in the note after the first message):
+
+   | The note names                    | The section says                                             | Case 2         | Case 5         |
+   | --------------------------------- | ------------------------------------------------------------ | -------------- | -------------- |
+   | The interface's language, German  | The first message's language, else the interface's; "du"     | German 2 of 2  | English 2 of 2 |
+   | The same                          | The same, without "du"                                       | German 2 of 2  | not run        |
+   | The same                          | The same, and what the user is told about the page           | German 2 of 2  | German 2 of 2  |
+   | The interface's language, English | As the first row                                             | English 3 of 3 | English 3 of 3 |
+   | The user's language, English      | To keep to the language that the note names (what was built) | English 2 of 2 | English 2 of 2 |
+
+   What it shows:
+   - **Where a language is named makes no difference.** In a note as in the
+     system prompt, the model keeps to it: German for a user who writes English
+     (the first three rows). A named language is no hint to weigh. So the note
+     names the user's own language, and the interface's only when the message
+     shows none.
+   - **The routing model finds the language.** Eleven first messages through the
+     dev server's route (Haiku 5.5, under a cent): the right one for all eight
+     that show a language, among them English with a quoted German word, English
+     with a German text attached, and Swiss German (as German). Of three that
+     show none, it left one empty ("42") and named one for the other two
+     ("Zuzug": German, "ok": English).
+
+   Built (`c16b64ec6`):
+   - The routing names the language, the client sends it with the message, and
+     the server tells the model with the editor's state: "The user's language is
+     English." Told once, and again when the message that replaces the first one
+     brings another; a summary carries it on.
+   - The system prompt names no language. Its section says to keep to the named
+     one, also for what the user is told about the page, and has the line about
+     "du" always.
+   - Limits: a user who changes the language in the middle of a conversation has
+     to ask for it. A first message that isn't routed (a prompt's button, a
+     routing model that refuses the forced tool call) gets the interface's
+     language.
 
 4. **A stopped response's usage.** Usage is read when a response ends
    (`message_stop`), and a stop comes before that: while a tool waits, the loop
