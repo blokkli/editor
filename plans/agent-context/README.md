@@ -763,13 +763,15 @@ under `src/modules/agent/runtime/` unless they say otherwise.
 - **Stated from nuxt-security's docs, not from its code:** the 2 MB default for
   a request's body, behind the 413 of a long conversation's save (P2a).
 - **Whole conversations with the real model:** by decision ("How we check",
-  point 4). In use, the guard's verdicts in the transcript and the cache's share
-  in the usage panel show whether the history stays unchanged.
+  point 4). The cases to run by hand, and their results, are in `model-test.md`.
+  In use, the guard's verdicts in the transcript and the cache's share in the
+  usage panel show whether the history stays unchanged.
 - **Thinking (P6):** OpenAI's path (no key here), a response with an empty text
   block before a thinking block, and `redacted_thinking` blocks.
-- **`retry_tool_call` as built (P7)** wasn't sent to the model. Check 2 tested
-  its wording (5 of 5); the built schema differs in a stripped
-  `additionalProperties`.
+- **`retry_tool_call` as built (P7)** was sent to the model once, with a refusal
+  asked for on purpose (`model-test.md`, case 6b): the model named the handle
+  and sent the one text. Check 2 tested its wording (5 of 5). Not seen: `edits`
+  inside a string, and a refusal the model didn't expect.
 - **What `retry_tool_call` doesn't do:** a property name with a "." has no path
   (its parent is replaced as a whole), and no handle is given for a server
   tool's refusal, for a call the user stopped or for one the mode refuses.
