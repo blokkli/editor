@@ -17,6 +17,7 @@ describe('FieldStreamParser', () => {
     expect(allEvents[allEvents.length - 1]).toEqual({
       type: 'field_end',
       index: 0,
+      value: '<p>Hello world</p>',
     })
 
     const deltas = allEvents.filter((e) => e.type === 'full_delta')
@@ -25,6 +26,42 @@ describe('FieldStreamParser', () => {
     expect(deltas[deltas.length - 1]).toMatchObject({
       value: '<p>Hello world</p>',
     })
+  })
+
+  it('ends a fully rewritten field with its whole text, without the line break before what follows', () => {
+    const parser = new FieldStreamParser()
+    const events = [
+      ...parser.feed(
+        '[[[FIELD:0]]]\n[[[FULL]]]\nA title\n[[[FIELD:1]]]\n[[[FULL]]]\n<p>A text.</p>\n',
+      ),
+      ...parser.flush(),
+    ]
+
+    expect(events.filter((e) => e.type === 'field_end')).toStrictEqual([
+      { type: 'field_end', index: 0, value: 'A title' },
+      { type: 'field_end', index: 1, value: '<p>A text.</p>' },
+    ])
+    // The deltas have the line break: while a text is written, nothing says
+    // that it's the last one.
+    const deltas = events.filter((e) => e.type === 'full_delta')
+    expect(deltas.filter((e) => e.index === 0).at(-1)).toMatchObject({
+      value: 'A title\n',
+    })
+  })
+
+  it('ends a patched field without a text', () => {
+    const parser = new FieldStreamParser()
+    const events = [
+      ...parser.feed(
+        '[[[FIELD:0]]]\n[[[SEARCH]]]\nold\n[[[REPLACE]]]\nnew\n[[[FIELD:1]]]\n[[[FULL]]]\nA title',
+      ),
+      ...parser.flush(),
+    ]
+
+    expect(events.filter((e) => e.type === 'field_end')).toStrictEqual([
+      { type: 'field_end', index: 0 },
+      { type: 'field_end', index: 1, value: 'A title' },
+    ])
   })
 
   it('parses a single field with one SEARCH/REPLACE pair', () => {

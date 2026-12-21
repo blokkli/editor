@@ -204,6 +204,9 @@ provider's cache reads it, and the model can rely on what it saw. The design:
 - `server/helpers/fieldStream.ts` (`fieldStreamEvents`) makes the route's events
   of the model's stream, and has the spec. The route only checks the request and
   writes them.
+- A field that was written in full ends with its whole text (`field_end`'s
+  `value`), and that is what the editor keeps. The deltas are what is shown
+  meanwhile: the last one still has the line break before the next marker.
 - A response that ends early ends in the middle of a field, which then gets no
   `field_end`: at its output limit (`done` says `cutOff`), or since the request
   fails (`error` in place of `done`, whether the provider reports the error or

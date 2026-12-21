@@ -450,6 +450,12 @@ export function useFieldRewriteStream(options: {
           if (fs) {
             fs.status = 'done'
 
+            // A field written in full ends with its whole text. The last
+            // delta still had the line break before what follows.
+            if (fs.mode === 'full' && typeof parsed.value === 'string') {
+              fs.fullValue = parsed.value
+            }
+
             // Compute final value.
             const override = findOverride(parsed.uuid, parsed.fieldName)
             if (override) {

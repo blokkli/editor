@@ -694,12 +694,6 @@ the conversation's lifecycle" below.
   provider that reports none, the text of a text-only response that a plan
   continuation follows is cleared by the next `thinking`. The log has it, the
   panel doesn't.
-- **A rewrite can end with a line break.** When a fully rewritten field is
-  followed by another field, the value the editor keeps ends with a line break
-  (`FieldStreamParser` trims it only for itself). Whatever the model. Seen on
-  2026-12-21 in `features/agent/rewrite-unfinished.test.ts`: the value that is
-  sent to Drupal ends with it, and the editor then has it as the stored value (a
-  second rewrite to the same title found no change).
 - **`applyEdits` changes line endings.** `shared/textEdits.ts` turns `\r\n` and
   `\r` into `\n` in the property it edits, for `retry_tool_call` and for
   `edit_composition`.
@@ -805,6 +799,28 @@ spec; the route had none. Tests: that spec (two seen failing first),
 `delegate_text_rewrite/unfinishedNotes.spec.ts`,
 `features/agent/rewrite-unfinished.test.ts` (both tests seen failing without the
 editor's part).
+
+### Done from this list: a rewrite that ended with a line break (2026-12-21)
+
+A field that was rewritten in full and followed by another one kept the line
+break that separates the two in the stream: the editor took the field's value
+from the last piece that was streamed, and only the parser trimmed it, for
+itself. Seen in `features/agent/rewrite-unfinished.test.ts`: "Rewritten title"
+was sent to Drupal with a line break at its end, and read back with it. The same
+for a response that ends with a line break after its last field.
+
+Decided: the server says what a field's text is, rather than the editor trimming
+it too (the rule in two places).
+
+- **The parser ends a fully written field with its whole text** (`field_end`'s
+  `value`), without that line break. A patched field ends without one: its
+  operations were trimmed already.
+- **The stream passes it on, and the editor keeps it** in place of the last
+  delta.
+
+Tests, seen failing first: `FieldStreamParser/index.spec.ts` (two new, one
+changed), `server/helpers/fieldStream.spec.ts`, and the exact value that
+`features/agent/rewrite-unfinished.test.ts` expects in the mutation.
 
 ### Done from this list: a rewrite whose request fails (2026-12-21)
 

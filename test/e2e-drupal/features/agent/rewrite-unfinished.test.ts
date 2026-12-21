@@ -181,14 +181,11 @@ describe('agent: a rewrite whose response ends early', async () => {
 
     const stored = nextMutation(page, 'pbBulkUpdateFieldValues')
     await applyDiff(page)
-    // Only the title is written. (Its value ends with a line break, as that
-    // of every field that another one follows in a stream: a fault of its
-    // own, in the tracker.)
-    const { items } = await stored
-    expect(items.map((item) => [item?.uuid, item?.name])).toEqual([
-      [TITLE, 'field_title'],
+    // Only the title is written, without the line break that separates it
+    // from the next field in the stream.
+    expect((await stored).items).toEqual([
+      { uuid: TITLE, name: 'field_title', value: 'Rewritten title' },
     ])
-    expect(items[0]?.value.trim()).toBe('Rewritten title')
 
     // The model is told, and gets to answer.
     await waitForAgentReply(page, 'Two fields are left.')

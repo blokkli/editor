@@ -73,6 +73,34 @@ describe('fieldStreamEvents', () => {
     })
   })
 
+  it("ends a fully rewritten field with its whole text, a patched one's without", async () => {
+    const events = await sent([
+      {
+        type: 'text_delta',
+        text: '[[[FIELD:0]]]\n[[[FULL]]]\nA new title\n[[[FIELD:1]]]\n[[[SEARCH]]]\nold\n[[[REPLACE]]]\nnew\n[[[FIELD:2]]]\n[[[FULL]]]\n<p>A new text.</p>\n',
+      },
+      { type: 'message_end', stop_reason: 'end_turn' },
+    ])
+
+    // Without the line break that separates a text from what follows: the
+    // editor stores this value.
+    expect(events.filter((e) => e.event === 'field_end')).toStrictEqual([
+      {
+        event: 'field_end',
+        data: { uuid: 'a', fieldName: 'field_title', value: 'A new title' },
+      },
+      { event: 'field_end', data: { uuid: 'b', fieldName: 'field_text' } },
+      {
+        event: 'field_end',
+        data: {
+          uuid: 'c',
+          fieldName: 'field_text',
+          value: '<p>A new text.</p>',
+        },
+      },
+    ])
+  })
+
   it('leaves the field open that the output limit cut off', async () => {
     const events = await sent([
       {

@@ -23,7 +23,11 @@ export type FieldStreamEvent =
       event: 'operation_end'
       data: StreamField & { search: string; replace: string }
     }
-  | { event: 'field_end'; data: StreamField }
+  /**
+   * `value`: the whole text of a field that was written in full, which the
+   * editor keeps. The deltas are what is shown meanwhile.
+   */
+  | { event: 'field_end'; data: StreamField & { value?: string } }
   /** The request failed. Nothing follows, and the open field stays open. */
   | { event: 'error'; data: { message: string } }
   | {
@@ -80,7 +84,13 @@ function* ofFields(
         }
         break
       case 'field_end':
-        yield { event: 'field_end', data: { uuid, fieldName } }
+        yield {
+          event: 'field_end',
+          data:
+            event.value === undefined
+              ? { uuid, fieldName }
+              : { uuid, fieldName, value: event.value },
+        }
         break
     }
   }

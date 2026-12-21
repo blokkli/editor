@@ -27,7 +27,12 @@ export type ParserEvent =
   | { type: 'full_delta'; index: number; value: string }
   | { type: 'replace_delta'; index: number; search: string; value: string }
   | { type: 'operation_end'; index: number; search: string; replace: string }
-  | { type: 'field_end'; index: number }
+  /**
+   * `value`: the whole text of a field that was written in full. The last
+   * `full_delta` isn't that: it still has the line break that separates the
+   * text from what follows.
+   */
+  | { type: 'field_end'; index: number; value?: string }
 
 type State = 'IDLE' | 'FIELD_START' | 'IN_FULL' | 'IN_SEARCH' | 'IN_REPLACE'
 
@@ -299,16 +304,14 @@ export class FieldStreamParser {
       })
     }
 
-    if (this.state === 'IN_FULL') {
-      // Trim trailing newline from full value.
-      this.currentValue = this.trimTrailingNewline(this.currentValue)
-    }
-
     if (this.fieldIndex >= 0 && this.fieldMode !== null) {
-      events.push({
-        type: 'field_end',
-        index: this.fieldIndex,
-      })
+      const end: ParserEvent = { type: 'field_end', index: this.fieldIndex }
+      // A field that was written in full ends with its whole text, without
+      // the line break before the next marker or the response's end.
+      if (this.fieldMode === 'full' && this.state === 'IN_FULL') {
+        end.value = this.trimTrailingNewline(this.currentValue)
+      }
+      events.push(end)
     }
 
     this.state = 'IDLE'
