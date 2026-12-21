@@ -482,6 +482,45 @@ describe('a streamed response', () => {
     return collected
   }
 
+  // A response that is stopped never reaches its end, where the usage is.
+  it('reports what the request took when the response begins', async () => {
+    const events = await received([
+      {
+        ...start,
+        message: {
+          ...start.message,
+          usage: {
+            input_tokens: 10,
+            cache_creation_input_tokens: 200,
+            cache_read_input_tokens: 3000,
+            output_tokens: 1,
+          },
+        },
+      } as never,
+      ...block(
+        0,
+        { type: 'text', text: '' },
+        { type: 'text_delta', text: 'Hi.' },
+      ),
+      ...end('end_turn'),
+    ])
+
+    expect(events[0]).toEqual({
+      type: 'message_start',
+      inputTokens: 10,
+      cacheCreationInputTokens: 200,
+      cacheReadInputTokens: 3000,
+    })
+    expect(events.at(-1)).toEqual({
+      type: 'message_end',
+      stop_reason: 'end_turn',
+      inputTokens: 10,
+      outputTokens: 20,
+      cacheCreationInputTokens: 200,
+      cacheReadInputTokens: 3000,
+    })
+  })
+
   it('hands over each thinking block as it was received', async () => {
     const events = await received([
       start,

@@ -727,7 +727,19 @@ describe('the agent loop', () => {
     ])
     await prompt('Hello')
 
+    // What the request took, when the response began, then all of it.
     expect(sent.filter((m) => m.type === 'usage')).toEqual([
+      {
+        type: 'usage',
+        partial: true,
+        usage: {
+          inputTokens: 7,
+          outputTokens: 0,
+          cacheCreationInputTokens: 0,
+          cacheReadInputTokens: 0,
+          pricing: null,
+        },
+      },
       {
         type: 'usage',
         usage: {
@@ -739,6 +751,56 @@ describe('the agent loop', () => {
         },
       },
     ])
+  })
+
+  // A stop ends the request before the response's end, where its usage
+  // is: while a tool waits, the loop hasn't read that far. What the request
+  // took is known from the response's beginning.
+  it('keeps what a stopped request took', async () => {
+    const took = {
+      inputTokens: 10,
+      cacheCreationInputTokens: 300,
+      cacheReadInputTokens: 5000,
+    }
+    const env = setup(
+      [
+        {
+          ...agent(call('t1', 'write_page', { text: 'A' })),
+          usage: { ...took, outputTokens: 20 },
+        },
+        agent('Never.'),
+      ],
+      {},
+      {
+        onMessage(message) {
+          if (message.type !== 'tool_call') return
+          env.session.cancel(env.peer)
+          queueMicrotask(() =>
+            env.session.resolveToolResult(message.callId, {
+              result: { success: true },
+            }),
+          )
+          return true
+        },
+      },
+    )
+    await env.prompt('Change the page.')
+
+    const requests = env.transcript().requests
+    expect(requests).toHaveLength(1)
+    expect(requests[0]!.usage).toEqual({ ...took, outputTokens: 0 })
+    expect(requests[0]!.stopReason).toBeUndefined()
+    expect(env.sent.filter((m) => m.type === 'usage')).toEqual([
+      {
+        type: 'usage',
+        partial: true,
+        usage: { ...took, outputTokens: 0, pricing: null },
+      },
+    ])
+    // The ceiling compares what the conversation's last request took.
+    expect(
+      env.stored().find((entry) => entry.kind === 'response'),
+    ).toMatchObject({ contextTokens: 5310 })
   })
 
   it('counts the calls refused for the shape of their input', async () => {
@@ -2336,7 +2398,9 @@ describe('a conversation over its context ceiling', () => {
     expect(
       env.sent.flatMap((m) => (m.type === 'text_delta' ? [m.content] : [])),
     ).toEqual(['Reading.', 'It says Old.'])
-    expect(env.sent.filter((m) => m.type === 'usage')).toHaveLength(3)
+    expect(
+      env.sent.filter((m) => m.type === 'usage' && !m.partial),
+    ).toHaveLength(3)
     expect(env.sent.findLast((m) => m.type === 'done')).toEqual({
       type: 'done',
       message: 'It says Old.',

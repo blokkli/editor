@@ -398,14 +398,20 @@ export default function agentProvider({
         break
 
       case 'usage':
+        // What the request took, told when the response begins: nothing
+        // of the response is there yet, and it may still fail.
+        if (data.partial) {
+          conversation.pushRequestUsage(data.usage, true)
+          break
+        }
         // `usage` is sent at message_end — i.e. the assistant turn completed
         // successfully. Commit its streamed text now, decoupled from whether a
         // `tool_call` follows. Without this, a turn whose tool call is not sent
         // to the client (e.g. rejected by server-side validation) would have its
         // text discarded by the next turn's `thinking` (which clears partial
-        // text from *failed* streams — those never emit `usage`).
+        // text from *failed* streams — those never emit a final `usage`).
         conversation.finalizeActive()
-        conversation.pushUsage(data.usage)
+        conversation.pushRequestUsage(data.usage, false)
         break
 
       case 'done': {

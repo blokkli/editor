@@ -248,6 +248,8 @@ describe('createMockProvider', () => {
     ]
     // Whatever the turn: a summary is no response of the conversation.
     expect(await run(script, { turn: 1, purpose: 'summary' })).toEqual([
+      // What the request took, before anything of the response.
+      { type: 'message_start', inputTokens: 5000 },
       { type: 'block', block: { type: 'text', text: 'A title was added.' } },
       { type: 'message_end', stop_reason: 'end_turn', ...usage },
     ])
@@ -257,6 +259,28 @@ describe('createMockProvider', () => {
       { type: 'block', block: { type: 'text', text: 'Two.' } },
       { type: 'message_end', stop_reason: 'end_turn' },
     ])
+  })
+
+  it("reports what a request took before its entry's response", async () => {
+    const script: MockScript = [
+      {
+        type: 'agent',
+        content: 'One.',
+        usage: { inputTokens: 40, outputTokens: 3, cacheReadInputTokens: 900 },
+      },
+    ]
+    const events = await run(script, { turn: 0 })
+    expect(events[0]).toEqual({
+      type: 'message_start',
+      inputTokens: 40,
+      cacheReadInputTokens: 900,
+    })
+    expect(events.at(-1)).toMatchObject({
+      type: 'message_end',
+      inputTokens: 40,
+      outputTokens: 3,
+      cacheReadInputTokens: 900,
+    })
   })
 
   it('answers a request for a summary without an entry for it', async () => {

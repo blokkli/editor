@@ -74,12 +74,28 @@ function normaliseScript(script: MockScript): MockTurn[] {
  * script), the provider yields a single `message_end { end_turn }` and exits,
  * which terminates the Session loop.
  *
- * A `message_end` reports its entry's `usage`, if it has one.
+ * A `message_end` reports its entry's `usage`, if it has one, and a
+ * `message_start` before the response what of it the request took: as a
+ * provider that reports it when a response begins.
  *
  * A request for a summary (`purpose`) is answered with the script's `summary`
  * entry, or with a fixed sentence: it's no response of the conversation, so
  * it doesn't take an entry of the script's turns.
  */
+/**
+ * The beginning of a response whose entry has a usage: what the request
+ * took, before anything of the response.
+ */
+function* began(usage: MockUsage | undefined): Iterable<StreamEvent> {
+  if (usage?.inputTokens === undefined) return
+  yield {
+    type: 'message_start',
+    inputTokens: usage.inputTokens,
+    cacheCreationInputTokens: usage.cacheCreationInputTokens,
+    cacheReadInputTokens: usage.cacheReadInputTokens,
+  }
+}
+
 export function createMockProvider(script: MockScript): AIProvider {
   const agentTurns = normaliseScript(script)
   const summary = script.find((entry) => entry.type === 'summary')
@@ -99,6 +115,7 @@ export function createMockProvider(script: MockScript): AIProvider {
       if (options.signal?.aborted) return
 
       if (options.purpose === 'summary') {
+        yield* began(summary?.usage)
         yield {
           type: 'block',
           block: {
@@ -120,6 +137,8 @@ export function createMockProvider(script: MockScript): AIProvider {
         yield { type: 'message_end', stop_reason: 'end_turn' }
         return
       }
+
+      yield* began(turn.usage)
 
       if (turn.text) {
         if (options.signal?.aborted) return

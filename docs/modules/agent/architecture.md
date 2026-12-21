@@ -66,7 +66,7 @@ agent (see "Changes of the Page").
 | `done`                        | Turn complete                                |
 | `error`                       | Error with classified type                   |
 | `plan_update`                 | The plan that runs, or `null` for none       |
-| `usage`                       | Token usage of one request to the model      |
+| `usage`                       | A request's tokens: at its start and its end |
 | `conversation_state`          | State snapshot for persistence               |
 | `conversation_restored`       | Conversation successfully restored           |
 | `conversation_restore_failed` | Restore failed (hash mismatch, etc.)         |

@@ -121,9 +121,12 @@ auto-executed tools) aren't responses: they don't move the turn. A transcript
 has them, marked `harness: true`, and the mock skips those entries, so a pasted
 transcript still plays.
 
-A scripted response reports no tokens unless its entry has a `usage`. The
-session logs every request (`transcript.requests`: the prefix guard's verdict,
-the stop reason, the tokens); `features/agent/request-log.test.ts` checks it.
+A scripted response reports no tokens unless its entry has a `usage`. With one,
+it reports what the request took before the response's content, as Anthropic's
+provider does (`message_start`), and all of it at the end: a response that a
+test stops has the first only (`features/agent/stop.test.ts`). The session logs
+every request (`transcript.requests`: the prefix guard's verdict, the stop
+reason, the tokens); `features/agent/request-log.test.ts` checks it.
 
 With the mock enabled, a request that doesn't begin with the one before it (a
 changed system prompt, tool or earlier message) is an error: the conversation

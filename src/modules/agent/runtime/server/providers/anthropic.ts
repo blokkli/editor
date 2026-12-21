@@ -353,6 +353,22 @@ export async function* streamEvents(
 
       // Map Anthropic events to generic StreamEvents
       switch (event.type) {
+        // The input side of the usage is complete here: the output's
+        // comes with the response's end, which a stop doesn't reach.
+        case 'message_start': {
+          const usage = event.message.usage
+          if (typeof usage?.input_tokens === 'number') {
+            yield {
+              type: 'message_start',
+              inputTokens: usage.input_tokens,
+              cacheCreationInputTokens:
+                usage.cache_creation_input_tokens ?? undefined,
+              cacheReadInputTokens: usage.cache_read_input_tokens ?? undefined,
+            }
+          }
+          break
+        }
+
         case 'content_block_start':
           if (event.content_block.type === 'text') {
             open = { type: 'text', text: event.content_block.text }

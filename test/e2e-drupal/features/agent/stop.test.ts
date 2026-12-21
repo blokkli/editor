@@ -4,6 +4,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { MockScript } from '#blokkli/agent/shared/types'
 import {
   afterOpening,
+  expectAgentTokenUsage,
   getAgentTranscript,
   submitAgentPrompt,
   waitForAgentReply,
@@ -111,6 +112,49 @@ describe('agent: a stopped response', async () => {
       true,
     ])
     expect(transcript.requests.map((r) => r.messages)).toEqual([1, 3])
+  })
+
+  // A response's usage comes at its end, which a stopped one doesn't
+  // reach. What its request took is told when the response begins.
+  it('keeps what its request took', async () => {
+    const [prompt, question, answer] = script
+    page = await openEditor(sandbox, 'Anna Keller', PATH, {
+      mockScript: [
+        prompt!,
+        { ...question!, usage: { inputTokens: 1200, outputTokens: 40 } },
+        { ...answer!, usage: { inputTokens: 1300, outputTokens: 5 } },
+      ] as MockScript,
+    })
+    await openSidebar(page, 'agent')
+    await submitAgentPrompt(page, 'Add a title.')
+    await page
+      .locator('[data-test="agent-ask-question"]')
+      .waitFor({ state: 'visible' })
+
+    const stop = page.locator('[data-test="agent-cancel"]')
+    await stop.click()
+    await stop.waitFor({ state: 'detached' })
+
+    // Without the response's own tokens: its end never came.
+    await expectAgentTokenUsage(page, { inputTokens: 1200, outputTokens: 0 })
+    const stopped = (await getAgentTranscript(page)).requests
+    expect(stopped.map((r) => [r.stopReason, r.usage])).toEqual([
+      [
+        undefined,
+        {
+          inputTokens: 1200,
+          outputTokens: 0,
+          cacheCreationInputTokens: 0,
+          cacheReadInputTokens: 0,
+        },
+      ],
+    ])
+
+    // The next request's usage is added to it, and doesn't replace it.
+    await page.locator('[data-test="agent-more"]').click()
+    await submitAgentPrompt(page, 'Leave it.')
+    await waitForAgentReply(page, 'Then no title.')
+    await expectAgentTokenUsage(page, { inputTokens: 2500, outputTokens: 5 })
   })
 
   it('needs no response to stop', async () => {

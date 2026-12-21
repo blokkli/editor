@@ -1076,6 +1076,14 @@ export class Session {
                 break
               }
 
+              case 'message_start': {
+                const tokens = this.requestBegan(peer, request, event)
+                // Known from here on: a stop while a tool waits ends the
+                // request before its end is read.
+                if (tokens) round.took(contextTokensOf(tokens))
+                break
+              }
+
               case 'message_end': {
                 // The response ended at its output limit. A call it was
                 // writing has half an input: it can't be sent back as it
@@ -1237,8 +1245,31 @@ export class Session {
   }
 
   /**
+   * Logs what a request took of the model's context, where the provider
+   * reports it when the response begins, and tells the client. A response
+   * that the user stops doesn't reach its end, where all of its usage is:
+   * what it took is then what is known of it. Returns the tokens.
+   */
+  private requestBegan(
+    peer: Peer,
+    request: TranscriptRequest,
+    event: StreamEvent & { type: 'message_start' },
+  ): TranscriptRequest['usage'] {
+    const usage = createUsageTurn(
+      { ...event, outputTokens: 0 },
+      getDefaultModel(models),
+    )
+    if (!usage) return undefined
+    const { pricing: _pricing, ...tokens } = usage
+    request.usage = tokens
+    send(peer, { type: 'usage', usage, partial: true })
+    return tokens
+  }
+
+  /**
    * Logs what a request reports at its end, and tells the client its
-   * tokens. Returns them, if the provider reported any.
+   * tokens: they replace what `requestBegan` told. Returns them, if the
+   * provider reported any.
    */
   private requestEnded(
     peer: Peer,
@@ -1320,6 +1351,9 @@ export class Session {
             // A tool call isn't run: the request asks for text. A summary
             // that reached the output limit is used as far as it got.
             if (event.block.type === 'text') texts.push(event.block.text)
+            break
+          case 'message_start':
+            this.requestBegan(peer, request, event)
             break
           case 'message_end':
             this.requestEnded(peer, request, event)

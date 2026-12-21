@@ -22,6 +22,7 @@ import type { FullBlokkliAdapter } from '#blokkli/editor/adapter'
 import { generateUUID } from '#blokkli/editor/helpers/uuid'
 import type { PageChangesTracker } from '#blokkli/agent/app/helpers/pageChanges'
 import { generateId } from '#blokkli/agent/app/helpers/id'
+import { addRequestUsage } from '#blokkli/agent/app/helpers/requestUsage'
 import {
   parseConversationData,
   type ParsedConversation,
@@ -76,6 +77,12 @@ export type ConversationProvider = {
     item: Pick<ErrorConversationItem, 'errorType' | 'retryable'>,
   ) => void
   pushUsage: (turn: UsageTurn) => void
+  /**
+   * The usage of a request to the model, as the server tells it: what the
+   * request took when its response begins (`partial`), then all of it,
+   * which replaces the first.
+   */
+  pushRequestUsage: (turn: UsageTurn, partial: boolean) => void
   setToolDetail: (callId: string, details: unknown) => void
 
   // Resets
@@ -252,6 +259,19 @@ export default function conversationProvider({
     usageTurns.value = [...usageTurns.value, turn]
   }
 
+  // The turn that is a request's partial usage, which its end replaces.
+  let openUsage: number | null = null
+
+  function pushRequestUsage(turn: UsageTurn, partial: boolean): void {
+    const list = addRequestUsage(
+      { turns: usageTurns.value, open: openUsage },
+      turn,
+      partial,
+    )
+    usageTurns.value = list.turns
+    openUsage = list.open
+  }
+
   function setToolDetail(callId: string, details: unknown): void {
     toolDetails.set(callId, details)
   }
@@ -261,6 +281,7 @@ export default function conversationProvider({
     activeItem.value = null
     activeConversationId.value = null
     usageTurns.value = []
+    openUsage = null
     feedbackItemIds.value = new Set()
     toolDetails.clear()
     pageChanges.reset()
@@ -283,6 +304,7 @@ export default function conversationProvider({
   function applyRestoredData(parsed: ParsedConversation): void {
     items.value = parsed.conversation
     usageTurns.value = parsed.usageTurns
+    openUsage = null
     feedbackItemIds.value = new Set(parsed.feedbackItemIds)
     activeItem.value = null
     // The model knows the page as it was when the conversation was saved.
@@ -405,6 +427,7 @@ export default function conversationProvider({
     pushServerTool,
     pushError,
     pushUsage,
+    pushRequestUsage,
     setToolDetail,
 
     clearAll,

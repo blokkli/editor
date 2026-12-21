@@ -52,6 +52,17 @@ export type StreamEvent =
       malformed?: true
     }
   | {
+      /**
+       * What the request took of the model's context, where the provider
+       * reports it when the response begins (Anthropic does). A response
+       * that is stopped never reaches `message_end`, which has it too.
+       */
+      type: 'message_start'
+      inputTokens: number
+      cacheCreationInputTokens?: number
+      cacheReadInputTokens?: number
+    }
+  | {
       type: 'message_end'
       stop_reason: 'end_turn' | 'tool_use' | 'max_tokens' | 'stop'
       inputTokens?: number

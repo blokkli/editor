@@ -1009,6 +1009,15 @@ export type ServerMessage =
     }
   | { type: 'plan_update'; plan: ClientPlanState | null }
   | { type: 'conversation_state'; state: ConversationStateSnapshot }
-  | { type: 'usage'; usage: UsageTurn }
+  | {
+      type: 'usage'
+      usage: UsageTurn
+      /**
+       * What the request took, sent when its response begins, without the
+       * response's own tokens. The `usage` at the response's end replaces
+       * it. A response that is stopped has only this one.
+       */
+      partial?: true
+    }
   | { type: 'conversation_restored' }
   | { type: 'conversation_restore_failed'; reason: string }
