@@ -40,6 +40,7 @@ import { validateMessages } from '../../helpers/messages'
 import { transformText } from '../../helpers/text'
 import { selectionNote } from '../../helpers/selectionNote'
 import { pageStateNotes } from '../../helpers/pageStateNote'
+import { languageNote, settledLanguage } from '../../helpers/language'
 import { PrefixGuard } from '../../helpers/prefixGuard'
 import { buildHead } from '../../helpers/requestHead'
 import type { RequestHead } from '../../helpers/requestHead'
@@ -90,6 +91,8 @@ export type SessionStartOptions = {
   pageState?: PageState
   autoLoadTools?: string[]
   autoLoadSkills?: string[]
+  /** The language the message is written in, where the routing found one. */
+  userLanguage?: string
   preSeededResults?: {
     toolName: string
     params: Record<string, unknown>
@@ -772,10 +775,35 @@ export class Session {
       this.lastAnnouncedPageState = state
       this.stateBaselineUnknown = false
 
+      // The language to talk to the user in: the one the routing found
+      // this message written in (a conversation's first message), or the
+      // one that is settled, or else the interface's. Told like the state:
+      // once, and again when a message brings another one.
+      const told = this.log.language
+      const language = settledLanguage(
+        options.userLanguage,
+        told,
+        this.pageContext.interfaceLanguage,
+      )
+      const languageNotes =
+        language === told
+          ? []
+          : [
+              {
+                type: 'note' as const,
+                text: languageNote(language, told !== undefined),
+              },
+            ]
+
       // Entries of their own before the user's message: they stay when that
       // is replaced, and the model was told only once.
-      if (stateNotes.length) {
-        this.log.append({ kind: 'prompt', harness: true, blocks: stateNotes })
+      if (stateNotes.length || languageNotes.length) {
+        this.log.append({
+          kind: 'prompt',
+          harness: true,
+          ...(languageNotes.length ? { language } : {}),
+          blocks: [...stateNotes, ...languageNotes],
+        })
       }
 
       // What changed on the page since the model's last response.
@@ -1387,6 +1415,7 @@ export class Session {
     // read before the log is cut.
     const skills = [...this.log.loadedSkills]
     const tools = [...this.log.referencedTools]
+    const language = this.log.language
     const openPrompt = midTurn
       ? (this.log.userPrompts.at(-1)?.blocks ?? [])
           .flatMap((block) => (block.type === 'text' ? [block.text] : []))
@@ -1398,7 +1427,13 @@ export class Session {
         summary,
         plan: this.plan,
         openPrompt: openPrompt || null,
-        stateNotes: pageStateNotes(undefined, state, 'full'),
+        stateNotes: [
+          ...pageStateNotes(undefined, state, 'full'),
+          // Settled with the first message, which is gone now.
+          ...(language
+            ? [{ type: 'note' as const, text: languageNote(language) }]
+            : []),
+        ],
       }),
     )
     this.guard.cut()

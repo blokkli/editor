@@ -71,10 +71,12 @@ Each model has:
 
 **Routing:** before the first message of a conversation, the routing model reads
 the prompt and picks the skills and lazy tools to load, so the main model starts
-with them. A small, fast model is enough, e.g. Claude Haiku next to a larger
-default model. The request forces a tool call, which Claude Sonnet 5.5 and
-Claude Opus 5.5 refuse: with one of them as the routing model, nothing is loaded
-ahead.
+with them. It also names the language the message is written in: the agent talks
+to the user in that language, whatever language the page is in. A small, fast
+model is enough, e.g. Claude Haiku next to a larger default model. The request
+forces a tool call, which Claude Sonnet 5.5 and Claude Opus 5.5 refuse: with one
+of them as the routing model, nothing is loaded ahead, and the agent talks in
+the language of the editor's interface.
 
 **Rewrites and translations** are requests of their own (the `stream` route).
 They run on the first model in the list, whichever is the default: list the

@@ -122,9 +122,11 @@ export default defineNuxtConfig({
 - **Models:**
   - The default model (`isDefault`) runs the conversation.
   - The routing model (`routing: true`) picks the skills and tools before the
-    first message, so a small one is enough. Its request forces a tool call,
-    which Claude Sonnet 5.5 and Claude Opus 5.5 refuse: keep a model that takes
-    one, or nothing is loaded ahead.
+    first message, and names the language the message is written in (the agent
+    talks to the user in it), so a small one is enough. Its request forces a
+    tool call, which Claude Sonnet 5.5 and Claude Opus 5.5 refuse: keep a model
+    that takes one, or nothing is loaded ahead and the agent talks in the
+    language of the editor's interface.
   - The first model in the list runs rewrites and translations, whichever is the
     default: list the small one first.
   - The prices (USD per million tokens, from the provider's pricing page) show a

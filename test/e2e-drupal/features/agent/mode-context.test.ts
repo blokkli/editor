@@ -194,6 +194,8 @@ describe('agent: edit mode context and tool availability', async () => {
         /^Editor state: the edit mode is "editing", the content language is "en"\./,
       ),
       'Page title: "Empty"',
+      // No routing found a language in the message: the interface's.
+      "The user's language is English.",
     ])
     expect(opening(translating)[0]).toMatch(
       /^Editor state: the edit mode is "translating", the content language is "de"\./,

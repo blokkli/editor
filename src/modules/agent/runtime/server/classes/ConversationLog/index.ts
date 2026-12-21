@@ -42,6 +42,12 @@ export type LogEntry = {
    * completed one. `null`: no plan runs anymore.
    */
   plan?: ServerPlan | null
+  /**
+   * The language the agent talks to the user in, as a code ("en"), on the
+   * entry that tells the model: with the conversation's first message, with
+   * a message that brings another one, and on a summary's entry.
+   */
+  language?: string
   blocks: GenericContentBlock[]
 }
 
@@ -51,6 +57,7 @@ export const logEntrySchema = z.object({
   harness: z.literal(true).optional(),
   contextTokens: z.number().int().nonnegative().optional(),
   plan: planSchema.nullable().optional(),
+  language: z.string().optional(),
   blocks: z.array(genericContentBlockSchema),
 })
 
@@ -249,6 +256,14 @@ export class ConversationLog {
     return recorded ? structuredClone(recorded) : null
   }
 
+  /**
+   * The language the agent talks to the user in, as the model was last
+   * told it. None before the conversation's first message.
+   */
+  get language(): string | undefined {
+    return this.list.findLast((e) => e.language !== undefined)?.language
+  }
+
   append(entry: Omit<LogEntry, 'id'>): LogEntry {
     const added: LogEntry = { id: `e${++this.lastId}`, ...entry }
     this.list.push(added)
@@ -313,10 +328,11 @@ export class ConversationLog {
    * and `blocks` is the message the log begins with from now on, in the
    * user's place. What the entries held is gone with them: the skills and
    * tools they loaded, the messages a retry could name. A plan that runs
-   * goes on: the new entry has it.
+   * goes on, and the user's language stays: the new entry has them.
    */
   cut(blocks: GenericContentBlock[]): LogEntry {
     const plan = this.plan
+    const language = this.language
     this.turnsBefore = this.turnCount
     this.refusedBefore = this.refusedCount
     this.list = []
@@ -324,6 +340,7 @@ export class ConversationLog {
       kind: 'prompt',
       harness: true,
       ...(plan ? { plan } : {}),
+      ...(language ? { language } : {}),
       blocks,
     })
   }

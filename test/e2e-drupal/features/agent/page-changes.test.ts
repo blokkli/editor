@@ -30,15 +30,18 @@ const reply = (text: string): MockScript[number] => ({
 
 /**
  * The notes on the page's changes, as the model gets them: not those on the
- * editor's state (with the first message and after a restore), nor those on
- * the selection (the paragraph the agent added is selected).
+ * editor's state and the user's language (with the first message and after
+ * a restore), nor those on the selection (the paragraph the agent added is
+ * selected).
  */
 function notes(transcript: Transcript): string[] {
   return transcript.messages
     .flatMap(transcriptNotes)
     .filter(
       (note) =>
-        !/^(Editor state: |Page title: |Selected in the editor )/.test(note),
+        !/^(Editor state: |Page title: |The user's language is |Selected in the editor )/.test(
+          note,
+        ),
     )
 }
 

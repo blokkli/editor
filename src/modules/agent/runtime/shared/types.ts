@@ -712,12 +712,14 @@ const conversationStateSnapshotSchema = z.object({
  * client makes its first-message routing fetch and `enableMock` is on, the
  * server returns this verbatim instead of calling the configured LLM. Lets
  * tests assert that the listed skills/tools actually flow through the
- * preprocess endpoint and get auto-loaded by the session.
+ * preprocess endpoint and get auto-loaded by the session. `language` is the
+ * language the routing finds the user's message written in.
  */
 const mockRoutingEntrySchema = z.object({
   type: z.literal('routing'),
   skills: z.array(z.string()).optional(),
   tools: z.array(z.string()).optional(),
+  language: z.string().optional(),
 })
 
 export type MockRoutingEntry = z.infer<typeof mockRoutingEntrySchema>
@@ -820,7 +822,8 @@ export type MockScript = z.infer<typeof mockScriptSchema>
 /**
  * Body shape of the routing preprocess request. `mockRouting`, when set
  * alongside `enableMock`, short-circuits the LLM call and the server returns
- * the listed skills/tools directly. Clients with a mock script always send it.
+ * the listed skills/tools and the language directly. Clients with a mock
+ * script always send it.
  */
 export const routingRequestSchema = z.object({
   /** A fresh token from the adapter's `getAuthToken('agent')`. */
@@ -832,11 +835,24 @@ export const routingRequestSchema = z.object({
     .object({
       skills: z.array(z.string()).optional(),
       tools: z.array(z.string()).optional(),
+      language: z.string().optional(),
     })
     .optional(),
 })
 
 export type RoutingRequest = z.infer<typeof routingRequestSchema>
+
+/** What the routing preprocess found for a conversation's first message. */
+export type RoutingResponse = {
+  skills: string[]
+  tools: string[]
+  /**
+   * The language the user wrote the message in, as a code ("en"). Null when
+   * the message shows none, or wasn't routed.
+   */
+  language: string | null
+  usage: UsageTurn | null
+}
 
 /** One entry of the editor's history, as the page's changes name it. */
 const pageChangeSchema = z.object({
@@ -904,6 +920,12 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
     pageState: pageStateSchema.optional(),
     autoLoadTools: z.array(z.string()).optional(),
     autoLoadSkills: z.array(z.string()).optional(),
+    /**
+     * The language the message is written in, as the routing found it for a
+     * conversation's first message. The agent talks to the user in it; the
+     * server takes the editor's interface's when there is none.
+     */
+    userLanguage: z.string().max(20).optional(),
     preSeededResults: z
       .array(
         z.object({

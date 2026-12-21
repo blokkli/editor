@@ -160,7 +160,8 @@ they are from then on:
   its input is valid; when it isn't, the refusal says to load it first.
 - **What a prompt or the routing loads** is loaded the way the model would: the
   server writes calls of `load_skills` and `load_tools` after the user's
-  message, with their results.
+  message, with their results. The routing also names the language of the
+  message (see [Notes](#notes)).
 - **A provider that can't defer tools** (OpenAI, older Claude models) gets every
   tool in full; `load_tools` isn't declared, and `load_skills` returns the text
   only. Each provider says what it can do with a model (`capabilities(model)`).
@@ -177,6 +178,13 @@ conversation, recorded once, worded as a fact and not as a command.
   title): in full with a conversation's first message and after a restore, what
   changed of it with a later message. An entry of its own before the user's
   message, so it stays when that message is retried or edited.
+- **The user's language**, the one the agent talks to them in: by name, with the
+  editor's state of a conversation's first message. It's the language the
+  routing finds that message written in, or else the one of the editor's
+  interface. A message that replaces the first one in another language (a retry,
+  an edit) brings a note that it changed. The system prompt names no language:
+  left to infer it, the model follows the page's texts, which fill its context,
+  and a named language it keeps to.
 - **The selection**: with every message the user sends while paragraphs are
   selected, in that message.
 - **The user's changes of the page** (below), and that a response was stopped,

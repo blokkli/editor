@@ -106,14 +106,18 @@ export function planProgress(plan: ServerPlan): string | null {
  * - A running plan, and the user's message the model was working on when
  *   the cut came in the middle of a turn: both as they are, not as the
  *   summary retells them.
- * - The editor's state in full: what the model was told of it is gone.
+ * - The editor's state in full, and the user's language: what the model was
+ *   told of them is gone.
  */
 export function cutBlocks(input: {
   summary: string
   plan: ServerPlan | null
   /** The user's message the model is working on, in the middle of a turn. */
   openPrompt: string | null
-  /** The editor's state, in the form of a conversation's first message. */
+  /**
+   * The editor's state, in the form of a conversation's first message, and
+   * the user's language.
+   */
   stateNotes: GenericNoteBlock[]
 }): GenericContentBlock[] {
   const progress = input.plan ? planProgress(input.plan) : null

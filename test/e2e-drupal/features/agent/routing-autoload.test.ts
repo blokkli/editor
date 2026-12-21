@@ -26,6 +26,8 @@ import { BLOCKS_EDITOR_PATH, openEditor } from '../../support/session'
  * - **A skill**: `assess-and-fix-readability` needs three tools. Its result
  *   names them, and its text follows the result.
  * - **A tool**: `search_text` is loaded by a call of `load_tools`.
+ * - **The language** the routing finds the message written in: the model is
+ *   told it with the message, as the language to talk to the user in.
  */
 describe('agent: routing auto-loads skills + lazy tools', async () => {
   const sandbox = workerSandbox()
@@ -41,6 +43,8 @@ describe('agent: routing auto-loads skills + lazy tools', async () => {
           type: 'routing',
           tools: ['search_text'],
           skills: ['assess-and-fix-readability'],
+          // The user's interface is English: French comes from here.
+          language: 'fr',
         },
         { type: 'user', content: 'help me clean up the page' },
         {
@@ -119,5 +123,14 @@ describe('agent: routing auto-loads skills + lazy tools', async () => {
 
     // One request, which no later one rewrites.
     expect(transcript.requests).toHaveLength(1)
+  })
+
+  test("the model is told the language of the user's message", async () => {
+    const transcript = await getAgentTranscript(page)
+    // The conversation's opening: the editor's state, then the language.
+    expect(transcript.messages[0]!.seen.at(-1)).toEqual({
+      type: 'note',
+      text: "The user's language is French.",
+    })
   })
 })

@@ -120,6 +120,7 @@ export default defineWebSocketHandler({
             pageState: data.pageState,
             autoLoadTools: data.autoLoadTools,
             autoLoadSkills: data.autoLoadSkills,
+            userLanguage: data.userLanguage,
             preSeededResults: data.preSeededResults,
             autoExecuteTools: data.autoExecuteTools,
             replaces: data.replaces,

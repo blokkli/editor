@@ -1,7 +1,7 @@
 import { createError, defineEventHandler, readBody } from 'h3'
 import { useRuntimeConfig } from '#imports'
 import { enableMock, toolDefinitions } from '#blokkli-build/agent-server'
-import type { UsageTurn, RoutingRequest } from '../shared/types'
+import type { RoutingRequest, RoutingResponse } from '../shared/types'
 import { stablePageContext } from '../shared/types'
 import { resolveSkills } from './helpers/skills'
 import { preprocessPrompt } from './helpers/routing'
@@ -9,13 +9,14 @@ import { validateAuthToken } from '#blokkli/server/helpers/authToken'
 
 const config = useRuntimeConfig()
 
-export default defineEventHandler(async (event) => {
+export default defineEventHandler(async (event): Promise<RoutingResponse> => {
   const body = await readBody<RoutingRequest>(event)
 
-  const empty = {
-    skills: [] as string[],
-    tools: [] as string[],
-    usage: null as UsageTurn | null,
+  const empty: RoutingResponse = {
+    skills: [],
+    tools: [],
+    language: null,
+    usage: null,
   }
 
   // Routing calls the model with the server's key: only for clients the
@@ -33,6 +34,7 @@ export default defineEventHandler(async (event) => {
     return {
       skills: body.mockRouting.skills ?? [],
       tools: body.mockRouting.tools ?? [],
+      language: body.mockRouting.language ?? null,
       usage: null,
     }
   }
@@ -71,6 +73,7 @@ export default defineEventHandler(async (event) => {
   return {
     skills: result.skills,
     tools: result.tools,
+    language: result.language ?? null,
     usage: result.usage ?? null,
   }
 })

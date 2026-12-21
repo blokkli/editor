@@ -516,6 +516,61 @@ describe('ConversationLog', () => {
     })
   })
 
+  describe("the user's language", () => {
+    /** The entry that tells the model a language. */
+    const note = (language: string): Omit<LogEntry, 'id'> => ({
+      kind: 'prompt',
+      harness: true,
+      language,
+      blocks: [{ type: 'note', text: `The user's language is ${language}.` }],
+    })
+
+    it('is none until an entry records one', () => {
+      expect(new ConversationLog().language).toBeUndefined()
+      expect(withOneRound().language).toBeUndefined()
+    })
+
+    it('is what the last entry with one recorded', () => {
+      const log = new ConversationLog()
+      log.append(note('fr'))
+      log.append({ kind: 'prompt', blocks: [text('Bonjour.')] })
+      expect(log.language).toBe('fr')
+
+      // The first message was replaced by one in another language.
+      log.append(note('de'))
+      log.append({ kind: 'prompt', blocks: [text('Guten Tag.')] })
+      expect(log.language).toBe('de')
+    })
+
+    it('is what it was before the entries that a truncation removes', () => {
+      const log = new ConversationLog()
+      log.append(note('fr'))
+      log.append({ kind: 'prompt', blocks: [text('Bonjour.')] })
+      const changed = log.append(note('de'))
+
+      log.truncateFrom(changed.id)
+      expect(log.language).toBe('fr')
+      log.truncateFrom('e1')
+      expect(log.language).toBeUndefined()
+    })
+
+    it('stays when the conversation starts again from a summary', () => {
+      const log = withOneRound()
+      log.append(note('fr'))
+      const entry = log.cut([text('The summary.')])
+      expect(entry.language).toBe('fr')
+      expect(log.language).toBe('fr')
+    })
+
+    it('is restored with the entries', () => {
+      const log = withOneRound()
+      log.append(note('fr'))
+      const restored = new ConversationLog()
+      restored.restore(JSON.parse(JSON.stringify(log.snapshot())))
+      expect(restored.language).toBe('fr')
+    })
+  })
+
   describe('the reasoning of a response', () => {
     /** Two responses, each with its reasoning before its text. */
     function twoResponses(): ConversationLog {

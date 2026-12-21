@@ -7,8 +7,8 @@ import type {
 import type {
   ServerMessage,
   PageContext,
+  RoutingResponse,
   SelectedBlock,
-  UsageTurn,
 } from '#blokkli/agent/shared/types'
 import type { BlokkliApp } from '#blokkli/editor/types/app'
 import type { FullBlokkliAdapter } from '#blokkli/editor/adapter'
@@ -139,8 +139,8 @@ async function fetchRouting(
   prompt: string,
   toolNames: string[],
   pageContext: PageContext,
-): Promise<{ tools: string[]; skills: string[]; usage: UsageTurn | null }> {
-  const empty = { tools: [], skills: [], usage: null }
+): Promise<RoutingResponse> {
+  const empty = { tools: [], skills: [], language: null, usage: null }
   try {
     const authToken = await adapter.getAuthToken?.('agent')
     if (!authToken) {
@@ -161,11 +161,7 @@ async function fetchRouting(
     if (!response.ok) {
       return empty
     }
-    return (await response.json()) as {
-      skills: string[]
-      tools: string[]
-      usage: UsageTurn | null
-    }
+    return (await response.json()) as RoutingResponse
   } catch {
     // Routing failed — proceed without preloaded skills/tools.
     return empty
@@ -540,6 +536,9 @@ export default function agentProvider({
 
     let resolvedAutoLoadTools = autoLoadTools
     let resolvedAutoLoadSkills = autoLoadSkills
+    // The language of a conversation's first message, where the routing
+    // found one: the agent talks to the user in it.
+    let userLanguage: string | undefined
 
     if (isFirstMessage && !hasClientDirectives && tools.pageContext.value) {
       // The init tool list is capability-filtered but mode-agnostic, and the
@@ -564,6 +563,7 @@ export default function agentProvider({
       // The user stopped while the tools were picked: the message isn't
       // sent. (A retry of it then replaces nothing.)
       if (inFlight !== itemId) return
+      userLanguage = routingResult.language ?? undefined
       if (routingResult.tools.length) {
         resolvedAutoLoadTools = [
           ...(resolvedAutoLoadTools || []),
@@ -599,6 +599,7 @@ export default function agentProvider({
       autoLoadSkills: resolvedAutoLoadSkills?.length
         ? resolvedAutoLoadSkills
         : undefined,
+      userLanguage,
       preSeededResults: serverPreSeeded,
       autoExecuteTools: autoExecuteTools?.length ? autoExecuteTools : undefined,
       replaces,

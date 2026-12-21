@@ -1,11 +1,17 @@
 import { provider, models } from '#blokkli-build/agent-server'
 import { createUsageTurn } from './models'
+import { languageCode } from './language'
 import type { ResolvedSkill } from '../skills/types'
 import type { AgentModelDefinition, UsageTurn } from '../../shared/types'
 
 export type RoutingResult = {
   skills: string[]
   tools: string[]
+  /**
+   * The language the user wrote the message in, as a code ("en"), where the
+   * message shows one.
+   */
+  language?: string
   usage?: UsageTurn
 }
 
@@ -24,10 +30,11 @@ function getRoutingModel(): AgentModelDefinition | null {
 
 /**
  * Pre-process the user's prompt to determine which skills and lazy tools
- * should be pre-loaded before the main agent loop.
+ * should be pre-loaded before the main agent loop, and which language the
+ * user writes in: the agent talks to them in it.
  *
  * Uses a fast/cheap model to analyze the prompt and return structured output.
- * Returns null when routing is not configured, not applicable, or on error.
+ * Returns null when routing is not configured, or on error.
  */
 export async function preprocessPrompt(
   apiKey: string,
@@ -38,7 +45,6 @@ export async function preprocessPrompt(
 ): Promise<RoutingResult | null> {
   const routingModelDef = getRoutingModel()
   if (!routingModelDef) return null
-  if (resolvedSkills.length === 0 && lazyToolSummaries.length === 0) return null
 
   const skillNames = resolvedSkills.map((s) => s.name)
   const toolNames = lazyToolSummaries.map((t) => t.name)
@@ -65,10 +71,19 @@ export async function preprocessPrompt(
     required.push('tools')
   }
 
+  // Asked of a small model here, and named to the conversation's model: left
+  // to infer it, that one follows the page's texts, which fill its context.
+  properties['language'] = {
+    type: 'string',
+    description:
+      'The language the user wrote their message in, as an ISO 639-1 code ("en", "de", "fr"). Go by the user\'s own words: not by a word, a name or a text of the page that they quote, and not by what they attach (<attachment>). An empty string when their own words show no language.',
+  }
+  required.push('language')
+
   const routeTool = {
     name: 'route_prompt',
     description:
-      'Select which skills and tools are relevant for the user prompt.',
+      'Select which skills and tools are relevant for the user prompt, and name the language the user writes in.',
     input_schema: {
       type: 'object' as const,
       properties,
@@ -109,7 +124,9 @@ export async function preprocessPrompt(
           {
             text: `You are a routing layer for an AI assistant embedded in blökkli, a page editor for structured content (paragraphs/blocks). The assistant helps users create, edit, move, and manage page content using MCP tools and skills.
 
-Given the user's message, select which skills and tools should be pre-loaded. Only select items that are clearly relevant to the request. Select nothing if the message is a simple greeting or unrelated to the available options.`,
+Given the user's message, select which skills and tools should be pre-loaded. Only select items that are clearly relevant to the request. Select nothing if the message is a simple greeting or unrelated to the available options.
+
+Also name the language the user writes in. The assistant will talk to the user in it, whatever language the page is in.`,
           },
         ],
         messages: [{ role: 'user', content: lines.join('\n') }],
@@ -140,6 +157,7 @@ Given the user's message, select which skills and tools should be pre-loaded. On
     const parsed = toolInput as {
       skills?: string[]
       tools?: string[]
+      language?: unknown
     }
 
     // Validate against known names
@@ -149,6 +167,10 @@ Given the user's message, select which skills and tools should be pre-loaded. On
     return {
       skills: (parsed.skills ?? []).filter((s) => validSkills.has(s)),
       tools: (parsed.tools ?? []).filter((t) => validTools.has(t)),
+      language:
+        typeof parsed.language === 'string'
+          ? languageCode(parsed.language)
+          : undefined,
       usage,
     }
   } catch (error) {

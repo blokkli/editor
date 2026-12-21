@@ -164,14 +164,18 @@ and the conversation stops.
 
 ### Optional `routing` entry — preload skills/tools
 
-Prepend `{ type: 'routing', skills?: string[], tools?: string[] }` to test the
-first-message routing preprocess. The client extracts the entry, sends it as
-`mockRouting` in the routing request body, and the server's `route.ts`
+Prepend
+`{ type: 'routing', skills?: string[], tools?: string[], language?: string }` to
+test the first-message routing preprocess. The client extracts the entry, sends
+it as `mockRouting` in the routing request body, and the server's `route.ts`
 short-circuits to it (no real LLM call). The Session then loads the listed
 skills and lazy tools for the model the way the model would: it writes calls of
 `load_skills` and `load_tools` after the user's message, with their results
 (`harness: true` rows; a result's `references` are the tools it loaded, a
-`skill` block the skill's text). Verify with `getAgentTranscript(page)`;
+`skill` block the skill's text). `language` is the language the routing finds
+the message written in (a code, `'fr'`): the conversation's opening then names
+it ("The user's language is French."); without it, the opening names the
+language of the user's interface. Verify with `getAgentTranscript(page)`;
 `features/agent/routing-autoload.test.ts` does.
 
 ```ts

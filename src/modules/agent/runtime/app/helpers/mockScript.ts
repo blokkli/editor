@@ -31,12 +31,16 @@ export function readMockScript(): MockScript | undefined {
  * the server only calls the LLM for conversations without a script.
  */
 export function readMockRouting():
-  | { skills: string[]; tools: string[] }
+  | { skills: string[]; tools: string[]; language?: string }
   | undefined {
   const script = readMockScript()
   if (!script) return undefined
   const entry = script.find((e): e is MockRoutingEntry => e.type === 'routing')
-  return { skills: entry?.skills ?? [], tools: entry?.tools ?? [] }
+  return {
+    skills: entry?.skills ?? [],
+    tools: entry?.tools ?? [],
+    language: entry?.language,
+  }
 }
 
 /**

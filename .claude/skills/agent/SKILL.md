@@ -112,13 +112,23 @@ provider's cache reads it, and the model can rely on what it saw. The design:
   neither tool refers to a loaded one again (`ctx.loadedTools`; `load_tools`
   answers `already_loaded`).
 - **Notes** (`{ type: 'note', text, data? }`) are what the editor observed: the
-  editor's state (`helpers/pageStateNote.ts`), the selection
-  (`helpers/selectionNote.ts`), the user's changes
-  (`helpers/pageChangesNote.ts`), a stopped or cut-off response
+  editor's state (`helpers/pageStateNote.ts`), the user's language
+  (`helpers/language.ts`), the selection (`helpers/selectionNote.ts`), the
+  user's changes (`helpers/pageChangesNote.ts`), a stopped or cut-off response
   (`helpers/notes.ts`). A provider sends a user message's notes as one system
   message after it where the model takes one, else as `[text]` in the message.
   `data: true` marks text from the page (the title): always text of the user
   message.
+- **The language the agent talks in is named, in a note**, never in the system
+  prompt (which is the same for every conversation) and never left to the model
+  to infer: it then follows the page's texts. The routing request
+  (`helpers/routing.ts`) finds the language of the conversation's first message,
+  the client sends it with `start` (`userLanguage`), and the server tells it
+  with the editor's state (`settledLanguage`: that one, or the settled one, or
+  the interface's). `LogEntry.language` records it; `log.language` is the last
+  one told. The section `interaction` says to keep to it. Its words and the
+  note's are the ones the model was checked with
+  (`plans/agent-context/model-test.md`).
 - **The prefix guard** (`helpers/prefixGuard.ts`) compares each request with the
   one before it. With `enableMock` (the dev server, E2E builds, the unit spec) a
   rewrite throws; elsewhere it's logged. `Session/index.spec.ts` runs the loop
