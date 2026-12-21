@@ -14,6 +14,7 @@ export type AgentModelDefinition = {
     cacheRead: number
     output: number
   }
+  maxOutputTokens?: number
 }
 
 export type AgentModuleOptionsRoutes = {

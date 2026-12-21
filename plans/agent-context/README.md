@@ -681,11 +681,15 @@ the conversation's lifecycle" below.
   its note, the loop goes on), a call with malformed input, and the same call
   again (from the third on it gets "stop repeating", and the loop goes on).
   Twelve requests each time: only the user's stop ends it. A cut-off response
-  takes up to 16,384 output tokens (`MAX_OUTPUT_TOKENS`, which includes the
-  model's thinking; the current Claude models allow 128,000). Anthropic's docs
-  say to raise `max_tokens` for a cut-off call, and to limit the retries of a
-  loop. The panel doesn't say that a text reply was cut off. To be decided: the
-  limit, what ends such a turn, and what the user sees.
+  takes as many output tokens as the limit allows (64,000 on a current Claude
+  model, see "the output limit" below). Anthropic's docs say to limit the
+  retries of a loop. The panel doesn't say that a text reply was cut off. To be
+  decided: what ends such a turn, and what the user sees.
+- **A rewrite that is cut off looks complete.** Read from the code, not seen:
+  the field edit stream (`server/stream.ts`) doesn't read why its response
+  ended. At the output limit the last field's text ends where the limit cut it,
+  and a field written in full gets that text; nothing tells the user or the
+  model. To be decided with what the user sees.
 - **A text can vanish from the panel.** The client keeps a response's streamed
   text when its `usage` arrives (`app/providers/agentProvider.ts`). With a
   provider that reports none, the text of a text-only response that a plan
@@ -775,6 +779,30 @@ every tool and would have run it.
 Tests, each seen failing first: two in `Session/index.spec.ts` and
 `features/agent/unknown-tool.test.ts` (the second of its tests renames a call on
 its way to the editor, and failed with the server's check alone).
+
+### Done from this list: the output limit (2026-12-21)
+
+A response could have 16,384 output tokens, the model's thinking included, since
+`4eefe3605`; no reason for the number is recorded. A composition's source may be
+128 KB (roughly 35,000 to 45,000 tokens, estimated from its size), so a large
+one couldn't be written in one call. Anthropic's docs: a cut-off tool call needs
+"a higher `max_tokens` value", a higher value "has no rate limit downside", and
+every current Claude model allows 64,000 or 128,000.
+
+- **64,000 for Claude models from 4.5 on** (`outputTokens` in the provider's
+  capabilities, read from the model's name), **16,384 for any other model**: a
+  limit above a model's own fails the request, and nothing is known about those.
+- **`maxOutputTokens` on a model** in the module's config sets it, higher or
+  lower.
+- The conversation's requests, its summary and the field edit streams use it
+  (`outputLimit` in `server/helpers/models.ts`).
+- Not 128,000: nothing the agent writes needs it, and the limit is what one
+  response that runs away costs (64,000 tokens: $0.64 on Sonnet 5.5, $1.28 on
+  Opus 5.5).
+
+Tests, seen failing first: the provider's table, the helper, and in
+`Session/index.spec.ts` the loop's requests, the note's number and the summary's
+request. The stream route's use of the helper has no test of its own.
 
 ### Done from this list: the conversation's lifecycle (2026-12-21)
 

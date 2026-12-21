@@ -61,13 +61,14 @@ models: [
 
 Each model has:
 
-| Property    | Type       | Description                                                                      |
-| ----------- | ---------- | -------------------------------------------------------------------------------- |
-| `name`      | `string`   | Model identifier passed to the provider API (e.g. `'claude-haiku-5-5'`)          |
-| `label`     | `string`   | Human-readable name shown in the UI                                              |
-| `isDefault` | `boolean?` | Whether this is the default model. First model is used if none is marked.        |
-| `routing`   | `boolean?` | The model for routing (see below). Defaults to the default model.                |
-| `pricing`   | `object?`  | Per-million-token costs. When set, the UI shows a conversation's estimated cost. |
+| Property          | Type       | Description                                                                      |
+| ----------------- | ---------- | -------------------------------------------------------------------------------- |
+| `name`            | `string`   | Model identifier passed to the provider API (e.g. `'claude-haiku-5-5'`)          |
+| `label`           | `string`   | Human-readable name shown in the UI                                              |
+| `isDefault`       | `boolean?` | Whether this is the default model. First model is used if none is marked.        |
+| `routing`         | `boolean?` | The model for routing (see below). Defaults to the default model.                |
+| `pricing`         | `object?`  | Per-million-token costs. When set, the UI shows a conversation's estimated cost. |
+| `maxOutputTokens` | `number?`  | The most output tokens a response may have (see below).                          |
 
 **Routing:** before the first message of a conversation, the routing model reads
 the prompt and picks the skills and lazy tools to load, so the main model starts
@@ -81,6 +82,15 @@ the language of the editor's interface.
 **Rewrites and translations** are requests of their own (the `stream` route).
 They run on the first model in the list, whichever is the default: list the
 small model first.
+
+**The output limit** (`maxOutputTokens`) is how long one response of the model
+may be, its thinking included: a tool call with a long input, such as a whole
+composition, has to fit in it. Without the setting, a response may have 64,000
+tokens on Claude models from 4.5 on, and 16,384 on any other model, since
+blökkli doesn't know what that model allows. Set it for such a model, or to
+lower the limit: only generated tokens are billed, so the limit is what one
+response that runs away can cost. A limit above the model's own fails every
+request.
 
 The `pricing` object:
 

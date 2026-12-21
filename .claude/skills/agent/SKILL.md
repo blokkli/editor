@@ -55,7 +55,7 @@ blokkli: {
     agent({
       provider: 'anthropic' | 'openai',   // Required
       models: [                           // Required, at least one
-        { name, label, isDefault?, routing?, pricing? },
+        { name, label, isDefault?, routing?, pricing?, maxOutputTokens? },
       ],
       allowedFetchOrigins?: string[],     // Whitelist for web_fetch tool
       debugPrompt?: boolean,              // Dev: allow asking about internals
@@ -134,8 +134,15 @@ provider's cache reads it, and the model can rely on what it saw. The design:
   rewrite throws; elsewhere it's logged. `Session/index.spec.ts` runs the loop
   without a browser and asserts that no request rewrites anything.
 - **A provider says what it can do** with a model: `capabilities(model)`
-  (`deferredTools`, `systemMessages`, `thinking`). Anthropic reads it from the
-  model's name, OpenAI can do none of it, the mock all.
+  (`deferredTools`, `systemMessages`, `thinking`, `outputTokens`). Anthropic
+  reads it from the model's name, OpenAI can do none of it, the mock all but
+  `outputTokens`.
+- **A request's output limit** is `outputLimit(model, capabilities)`
+  (`server/helpers/models.ts`): the model's `maxOutputTokens` from the config,
+  else the provider's `outputTokens` (64,000 for Claude from 4.5 on), else
+  16,384. The loop, the summary and the field edit streams use it. Thinking
+  counts towards it, and a limit above the model's own fails the request: never
+  raise the default for a model that isn't known.
 - **The model's reasoning** is a block of its response:
   `{ type: 'reasoning', provider, block }`, where `block` is the provider's own
   block as it was received (Anthropic's `thinking` and `redacted_thinking`,

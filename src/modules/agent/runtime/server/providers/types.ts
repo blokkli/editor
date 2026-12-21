@@ -170,6 +170,13 @@ export type ProviderCapabilities = {
    * reasoning is kept and sent back all the same, whenever it returns some.
    */
   thinking: boolean
+  /**
+   * How many output tokens a response may be asked for, where the provider
+   * knows that the model allows as many: the model's thinking counts, and a
+   * limit above the model's own fails the request. Without it, a request
+   * asks for the default (`outputLimit` in `helpers/models.ts`).
+   */
+  outputTokens?: number
 }
 
 /**

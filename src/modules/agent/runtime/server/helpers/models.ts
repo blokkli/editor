@@ -1,4 +1,5 @@
 import type { AgentModelDefinition, UsageTurn } from '../../shared/types'
+import type { ProviderCapabilities } from '../providers/types'
 
 /**
  * Model selection and per-turn usage accounting.
@@ -23,6 +24,28 @@ export function getStreamModel(
   models: AgentModelDefinition[],
 ): AgentModelDefinition | undefined {
   return models[0]
+}
+
+/**
+ * What a request asks for when neither the project nor the provider says
+ * more: a model that nothing is known about may allow no more.
+ */
+const DEFAULT_OUTPUT_TOKENS = 16384
+
+/**
+ * How many output tokens a request to the model asks for at most: what the
+ * project set for the model, else what the provider knows that the model
+ * allows, else 16,384. The model's thinking counts towards it, and the model
+ * can't see it: it's what ends a response that runs away, not a length to
+ * write to.
+ */
+export function outputLimit(
+  model: AgentModelDefinition | null | undefined,
+  capabilities: ProviderCapabilities,
+): number {
+  return (
+    model?.maxOutputTokens ?? capabilities.outputTokens ?? DEFAULT_OUTPUT_TOKENS
+  )
 }
 
 /**

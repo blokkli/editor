@@ -28,6 +28,12 @@ export type AgentModelDefinition = {
     cacheRead: number
     output: number
   }
+  /**
+   * The most output tokens a response of this model may have, the model's
+   * thinking included. Without it: 64,000 for Claude models from 4.5 on,
+   * 16,384 for any other. A limit above the model's own fails every request.
+   */
+  maxOutputTokens?: number
 }
 
 // ============================================================================

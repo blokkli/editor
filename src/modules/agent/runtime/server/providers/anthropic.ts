@@ -24,10 +24,18 @@ import { toolUseEvent } from './toolUse'
 import { noteAsText } from '../helpers/notes'
 
 /**
+ * What a response of a Claude model may be asked for, of the models that
+ * allow it. Less than a model's maximum (128,000 for most): nothing the
+ * agent writes needs more, and the limit is what a response that runs away
+ * can cost.
+ */
+const OUTPUT_TOKENS = 64_000
+
+/**
  * What Anthropic's API does with a model, read from the model's name
  * (`claude-<family>-<major>[-<minor>][-<date>]`). A name that doesn't read
  * like one gets none of it: every tool in full, every note as text, no
- * request to think.
+ * request to think, the default output limit.
  *
  * - Deferred tools and tool references: Opus, Sonnet and Haiku from 4.5 on,
  *   every Fable and Mythos ("Tool search tool", model compatibility).
@@ -35,6 +43,9 @@ import { noteAsText } from '../helpers/notes'
  *   from 5.5 on, every Fable and Mythos ("Mid-conversation system messages").
  * - Thinking that is bound to the request: Opus, Sonnet and Haiku from 5.5
  *   on, Fable and Mythos from 5.1 on ("Prefix checks on thinking blocks").
+ * - {@link OUTPUT_TOKENS} of output: Opus, Sonnet and Haiku from 4.5 on,
+ *   every Fable and Mythos ("Output limit" in "Thinking configuration": each
+ *   allows 64,000 or 128,000).
  */
 export function anthropicCapabilities(model: string): ProviderCapabilities {
   const match =
@@ -51,12 +62,14 @@ export function anthropicCapabilities(model: string): ProviderCapabilities {
       deferredTools: true,
       systemMessages: true,
       thinking: version > 500,
+      outputTokens: OUTPUT_TOKENS,
     }
   }
   return {
     deferredTools: version >= 405,
     systemMessages: version >= (family === 'opus' ? 408 : 505),
     thinking: version >= 505,
+    ...(version >= 405 ? { outputTokens: OUTPUT_TOKENS } : {}),
   }
 }
 

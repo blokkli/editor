@@ -133,6 +133,10 @@ export default defineNuxtConfig({
     conversation's estimated cost. Claude Haiku 5.5's are those of prompts up to
     100,000 tokens; longer ones cost more, and neither routing nor a rewrite
     comes near that.
+  - A response may have 64,000 output tokens on Claude models from 4.5 on and
+    16,384 on any other model. `maxOutputTokens` on a model changes that: set it
+    for a model of another provider that allows more, never above what the model
+    allows.
 - **The environment:**
 
   ```bash

@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import type { AgentModelDefinition } from '../../shared/types'
-import { getDefaultModel, getStreamModel, createUsageTurn } from './models'
+import {
+  getDefaultModel,
+  getStreamModel,
+  createUsageTurn,
+  outputLimit,
+} from './models'
 
 // ============================================================================
 // getDefaultModel
@@ -90,5 +95,34 @@ describe('createUsageTurn', () => {
   it('returns undefined when token counts are missing', () => {
     expect(createUsageTurn({ outputTokens: 5 }, model)).toBeUndefined()
     expect(createUsageTurn({ inputTokens: 10 }, model)).toBeUndefined()
+  })
+})
+
+// ============================================================================
+// outputLimit
+// ============================================================================
+
+describe('outputLimit', () => {
+  const none = { deferredTools: false, systemMessages: false, thinking: false }
+  const model: AgentModelDefinition = { name: 'a', label: 'A' }
+
+  it('is 16,384 tokens for a model that nothing is known about', () => {
+    expect(outputLimit(model, none)).toBe(16384)
+    expect(outputLimit(undefined, none)).toBe(16384)
+  })
+
+  it('is what the provider knows that the model allows', () => {
+    expect(outputLimit(model, { ...none, outputTokens: 64_000 })).toBe(64_000)
+  })
+
+  it('is what the project set for the model, above or below', () => {
+    const known = { ...none, outputTokens: 64_000 }
+    expect(outputLimit({ ...model, maxOutputTokens: 100_000 }, known)).toBe(
+      100_000,
+    )
+    expect(outputLimit({ ...model, maxOutputTokens: 8000 }, known)).toBe(8000)
+    expect(outputLimit({ ...model, maxOutputTokens: 32_000 }, none)).toBe(
+      32_000,
+    )
   })
 })

@@ -31,35 +31,41 @@ const thought = (signature: string) => ({
 })
 
 describe('anthropicCapabilities', () => {
+  // What a response may be asked for: every model of the docs' table
+  // ("Output limit") allows 64,000 tokens or more.
+  const MORE = 64_000
+
   it.each([
-    ['claude-fable-5-2', true, true, true],
-    ['claude-fable-5-1', true, true, true],
-    ['claude-mythos-5-1', true, true, true],
-    ['claude-mythos-5', true, true, false],
-    ['claude-opus-5-5', true, true, true],
-    ['claude-opus-5', true, true, false],
-    ['claude-opus-4-8', true, true, false],
-    ['claude-opus-4-7', true, false, false],
-    ['claude-sonnet-5-5', true, true, true],
-    ['claude-sonnet-5', true, false, false],
-    ['claude-sonnet-4-6', true, false, false],
-    ['claude-haiku-5-5', true, true, true],
-    ['claude-haiku-4-5', true, false, false],
+    ['claude-fable-5-2', true, true, true, MORE],
+    ['claude-fable-5-1', true, true, true, MORE],
+    ['claude-mythos-5-1', true, true, true, MORE],
+    ['claude-mythos-5', true, true, false, MORE],
+    ['claude-opus-5-5', true, true, true, MORE],
+    ['claude-opus-5', true, true, false, MORE],
+    ['claude-opus-4-8', true, true, false, MORE],
+    ['claude-opus-4-7', true, false, false, MORE],
+    ['claude-sonnet-5-5', true, true, true, MORE],
+    ['claude-sonnet-5', true, false, false, MORE],
+    ['claude-sonnet-4-6', true, false, false, MORE],
+    ['claude-haiku-5-5', true, true, true, MORE],
+    ['claude-haiku-4-5', true, false, false, MORE],
     // A date isn't a minor version.
-    ['claude-haiku-4-5-20251001', true, false, false],
-    ['claude-opus-4-20250514', false, false, false],
-    ['claude-opus-4-1', false, false, false],
+    ['claude-haiku-4-5-20251001', true, false, false, MORE],
+    ['claude-opus-4-20250514', false, false, false, undefined],
+    ['claude-opus-4-1', false, false, false, undefined],
     // A platform's prefix and suffix.
-    ['us.anthropic.claude-sonnet-5-5-v1:0', true, true, true],
-    // Not a name of this shape: every tool in full, every note as text.
-    ['claude-3-5-sonnet-20241022', false, false, false],
-    ['gpt-5', false, false, false],
-    ['', false, false, false],
-  ])('%s', (model, deferredTools, systemMessages, thinking) => {
+    ['us.anthropic.claude-sonnet-5-5-v1:0', true, true, true, MORE],
+    // Not a name of this shape: every tool in full, every note as text, and
+    // nothing known about its output.
+    ['claude-3-5-sonnet-20241022', false, false, false, undefined],
+    ['gpt-5', false, false, false, undefined],
+    ['', false, false, false, undefined],
+  ])('%s', (model, deferredTools, systemMessages, thinking, outputTokens) => {
     expect(anthropicCapabilities(model)).toEqual({
       deferredTools,
       systemMessages,
       thinking,
+      outputTokens,
     })
   })
 })

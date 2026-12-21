@@ -47,7 +47,11 @@ import { languageNote, settledLanguage } from '../../helpers/language'
 import { PrefixGuard } from '../../helpers/prefixGuard'
 import { buildHead, callableTools } from '../../helpers/requestHead'
 import type { RequestHead } from '../../helpers/requestHead'
-import { getDefaultModel, createUsageTurn } from '../../helpers/models'
+import {
+  getDefaultModel,
+  createUsageTurn,
+  outputLimit,
+} from '../../helpers/models'
 import type {
   PlanAnswer,
   ServerSideTool,
@@ -128,12 +132,6 @@ type ClientToolResult = {
  * after the user stopped the response.
  */
 const STOP_TIMEOUT_MS = 30_000
-
-/**
- * What the model may write in one response: a tool call with a long input (a
- * composition's source) has to fit in it.
- */
-const MAX_OUTPUT_TOKENS = 16384
 
 /** The volatile subset of a page context, in the per-message wire shape. */
 function pageStateOfContext(ctx: PageContext): PageState {
@@ -646,6 +644,15 @@ export class Session {
   }
 
   /**
+   * What the model may write in one response of this conversation, its
+   * thinking included: a tool call with a long input (a composition's
+   * source) has to fit in it.
+   */
+  private outputLimit(head: RequestHead): number {
+    return outputLimit(getDefaultModel(models), head.capabilities)
+  }
+
+  /**
    * How a request asks the model to think: the same for every request of
    * the conversation. Where tests run, reasoning that is sent back after
    * another beginning than its own is an error on every model: a request
@@ -943,7 +950,7 @@ export class Session {
             systemPrompt: head.systemPrompt,
             messages,
             tools: head.tools,
-            maxTokens: MAX_OUTPUT_TOKENS,
+            maxTokens: this.outputLimit(head),
             signal,
             turn: this.log.turnCount,
             thinking: this.thinkingFor(head),
@@ -1219,7 +1226,7 @@ export class Session {
         // The response, its calls and their results: recorded in one step.
         this.record(round)
         if (cutOff) {
-          this.appendNote(cutOffNote(MAX_OUTPUT_TOKENS, cutOff.tool))
+          this.appendNote(cutOffNote(this.outputLimit(head), cutOff.tool))
         }
 
         // The model goes on after its tools' results, and after a call that
@@ -1385,7 +1392,7 @@ export class Session {
           systemPrompt: head.systemPrompt,
           messages,
           tools: head.tools,
-          maxTokens: MAX_OUTPUT_TOKENS,
+          maxTokens: this.outputLimit(head),
           signal,
           turn: this.log.turnCount,
           purpose: 'summary',

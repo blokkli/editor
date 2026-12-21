@@ -1520,6 +1520,54 @@ describe('a response that ends early', () => {
     expect(env.transcript().requests).toHaveLength(2)
   })
 
+  it('asks for as many output tokens as the model is known to allow', async () => {
+    const more = {
+      deferredTools: true,
+      systemMessages: true,
+      thinking: true,
+      outputTokens: 64_000,
+    }
+    const env = setup([], {}, { capabilities: more })
+    const made = env.play([
+      [
+        { type: 'tool_use_start', id: 't1', name: 'write_page' },
+        toolUseEvent('t1', 'write_page', '{"text":"A long te'),
+        { type: 'message_end', stop_reason: 'max_tokens' },
+      ],
+      [
+        { type: 'block', block: { type: 'text', text: 'Shorter then.' } },
+        { type: 'message_end', stop_reason: 'end_turn' },
+      ],
+    ])
+    await env.prompt('Change the page.')
+
+    expect(made.map((request) => request.maxTokens)).toEqual([64_000, 64_000])
+    // The note names the limit that the response had.
+    expect(rows(env.stored())[1]).toEqual({
+      kind: 'prompt',
+      harness: true,
+      blocks: [
+        {
+          type: 'note',
+          text: cutOff('write_page').text.replace('16384', '64000'),
+        },
+      ],
+    })
+  })
+
+  it('asks for 16,384 output tokens of a model that nothing is known about', async () => {
+    const env = setup([])
+    const made = env.play([
+      [
+        { type: 'block', block: { type: 'text', text: 'Done.' } },
+        { type: 'message_end', stop_reason: 'end_turn' },
+      ],
+    ])
+    await env.prompt('Change the page.')
+
+    expect(made.map((request) => request.maxTokens)).toEqual([16384])
+  })
+
   it('says that a reply was cut off', async () => {
     const env = setup([])
     env.play([
@@ -3330,6 +3378,7 @@ describe('a conversation over its context ceiling', () => {
       last: unknown
       head: string
       thinking: unknown
+      limit?: number
     }[] = []
     const env = setup([ceiling], results)
     const replies = [
@@ -3344,6 +3393,7 @@ describe('a conversation over its context ceiling', () => {
           deferredTools: true,
           systemMessages: true,
           thinking: true,
+          outputTokens: 64_000,
         }),
         async *createStream(
           _config: unknown,
@@ -3353,6 +3403,7 @@ describe('a conversation over its context ceiling', () => {
             messages: { content: unknown[] }[]
             tools: unknown[]
             thinking?: unknown
+            maxTokens?: number
           },
         ) {
           seen.push({
@@ -3360,6 +3411,7 @@ describe('a conversation over its context ceiling', () => {
             last: options.messages.at(-1)!.content.at(-1),
             head: JSON.stringify([options.systemPrompt, options.tools]),
             thinking: options.thinking,
+            limit: options.maxTokens,
           })
           yield* replies.shift() ?? reply('Third reply.')
         },
@@ -3372,11 +3424,19 @@ describe('a conversation over its context ceiling', () => {
     const head = seen[0]!.head
     // A request that asked for thinking in another way would miss the cache.
     const thinking = { strict: true }
+    // The summary may be as long as any response.
+    const limit = 64_000
     expect(seen).toEqual([
-      { purpose: undefined, last: text('One.'), head, thinking },
-      { purpose: undefined, last: text('Two.'), head, thinking },
-      { purpose: 'summary', last: text(SUMMARY_REQUEST), head, thinking },
-      { purpose: undefined, last: text('Three.'), head, thinking },
+      { purpose: undefined, last: text('One.'), head, thinking, limit },
+      { purpose: undefined, last: text('Two.'), head, thinking, limit },
+      {
+        purpose: 'summary',
+        last: text(SUMMARY_REQUEST),
+        head,
+        thinking,
+        limit,
+      },
+      { purpose: undefined, last: text('Three.'), head, thinking, limit },
     ])
   })
 

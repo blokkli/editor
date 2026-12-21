@@ -13,7 +13,7 @@ import {
 } from './classes/FieldStreamParser'
 import { resolveTemplate, type TemplateCall } from './templates'
 import { validateAuthToken } from '#blokkli/server/helpers/authToken'
-import { getStreamModel, createUsageTurn } from './helpers/models'
+import { getStreamModel, createUsageTurn, outputLimit } from './helpers/models'
 import type { MockStreamEntry, PageContext, UsageTurn } from '../shared/types'
 import { stablePageContext } from '../shared/types'
 
@@ -151,13 +151,18 @@ export default defineEventHandler(async (event) => {
   )
 
   try {
-    const stream = (mockProvider ?? provider).createStream(
+    const streaming = mockProvider ?? provider
+    const stream = streaming.createStream(
       { apiKey, model: streamModel.name },
       {
         systemPrompt: [{ text: systemPrompt }],
         messages: [{ role: 'user', content: userMessage }],
         tools: [],
-        maxTokens: 16384,
+        // Every field's new text has to fit in the one response.
+        maxTokens: outputLimit(
+          streamModel,
+          streaming.capabilities(streamModel.name),
+        ),
         signal: abortController.signal,
       },
     )

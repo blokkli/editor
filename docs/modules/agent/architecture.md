@@ -260,7 +260,11 @@ for the model where it ended:
 
 ### Limits of a Turn
 
-- A response is at most 16,384 output tokens long.
+- A response is at most as long as its model's output limit, the model's
+  thinking included: 64,000 tokens on Claude models from 4.5 on, 16,384 on any
+  other, or what the project set ([`maxOutputTokens`](./configuration#models)).
+  The summary of a conversation and a rewrite's request have the same limit,
+  each for its model.
 - A third call in a row of the same tool with the same input isn't made: its
   result tells the model to stop repeating it.
 - A call refused for the shape of its input isn't shown in the panel. After two
