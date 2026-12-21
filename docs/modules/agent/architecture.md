@@ -301,6 +301,12 @@ the limit ends in the middle of a field, and so does one whose request fails:
 A request that fails before its response begins (the server refuses it) offers
 nothing: the tool shows the error.
 
+A rewrite for readability (`fix_readability`) checks the texts it got and asks
+again for the fields that are still hard to read, up to ten times. A field that
+such a retry has no new text for keeps the text of the attempt before, which is
+complete: the retry's response left the field out, was cut off, or its request
+failed. The approval offers that text, and no retry asks for the field again.
+
 ### Limits of a Turn
 
 - A response is at most as long as its model's output limit, the model's

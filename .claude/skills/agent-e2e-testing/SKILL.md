@@ -234,6 +234,13 @@ instead of the configured LLM. `content` is the stream's raw output, in
 Every stream of the conversation replays the same entry. Without one, a mocked
 stream returns no edits.
 
+With several `stream` entries, the requests of one rewrite get them in their
+order: its first request the first entry, a readability retry (`fix_readability`
+asks again for the fields that are still hard to read) the next, and the last
+entry from then on. Every rewrite starts with the first entry again.
+`features/agent/rewrite-retry.test.ts` scripts a first request and its retry,
+with texts that the English analyzer finds hard and easy to read.
+
 With `cutOff: true` the stream ends at its output limit: the field its `content`
 ends in isn't complete, and the fields after it never came. With
 `error: '<message>'` the request fails after the `content`, as when the provider

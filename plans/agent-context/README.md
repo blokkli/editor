@@ -684,11 +684,6 @@ the conversation's lifecycle" below.
   most responses in a turn of the model test were 11, a large page build can
   take many times that, and a number picked without a measurement either fires
   in the middle of a task or bounds nothing.
-- **A readability retry can lose a field's rewrite.** Read from the code, not
-  seen: a field that is asked for again (`fix_readability`) is set back to
-  `pending`. If the retry's response leaves it out ("omit unchanged fields"), it
-  stays there, and the approval doesn't offer its first rewrite either. A retry
-  that is cut off or fails loses it the same way, but says so.
 - **A text can vanish from the panel.** The client keeps a response's streamed
   text when its `usage` arrives (`app/providers/agentProvider.ts`). With a
   provider that reports none, the text of a text-only response that a plan
@@ -799,6 +794,28 @@ spec; the route had none. Tests: that spec (two seen failing first),
 `delegate_text_rewrite/unfinishedNotes.spec.ts`,
 `features/agent/rewrite-unfinished.test.ts` (both tests seen failing without the
 editor's part).
+
+### Done from this list: a readability retry that lost a field's rewrite (2026-12-21)
+
+A rewrite for readability asks again for the fields that are still hard to read,
+and set them back to `pending` for it. A field that the retry's response left
+out ("omit unchanged fields") stayed there: the approval didn't offer its first
+rewrite either, and nobody was told. A retry that was cut off or failed reported
+such a field as not rewritten, though the attempt before was complete. Seen in
+`features/agent/rewrite-retry.test.ts`, all three.
+
+Decided: the field keeps the text of the attempt before.
+
+- **A field's state keeps its attempt** while a retry asks for a better one, and
+  falls back to it when the retry has no new text for it: left out, cut off or
+  failed. The approval offers it, and nothing says "not rewritten".
+- **No retry asks for such a field again** (`settled`). Without that, a field
+  that the model leaves out would be asked for in every retry: ten requests in
+  place of two, seen with the rule taken out.
+
+A mock script takes several `stream` entries: the requests of one rewrite get
+them in their order. Tests: `app/helpers/mockScript.spec.ts`, and the spec above
+(three cases, each seen failing first).
 
 ### Done from this list: a rewrite that ended with a line break (2026-12-21)
 

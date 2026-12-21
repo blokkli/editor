@@ -219,6 +219,12 @@ provider's cache reads it, and the model can rely on what it saw. The design:
   fails.
 - An end of a stream that isn't the response's own must never close the field
   that was being written: its text would be offered as complete.
+- The readability retries (`fix_readability`, `readabilityRetryLoop`) ask again
+  for the fields that are still hard to read. A field's state keeps the text of
+  the attempt before (`attempt`); a retry that has no new text for it (left out,
+  cut off, failed) falls back to it (`keepAttempt`) and settles the field, so no
+  retry asks for it again. Without `settled`, a field the model leaves out costs
+  a request per retry, up to ten.
 
 ## Tool System
 

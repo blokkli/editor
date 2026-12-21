@@ -762,6 +762,8 @@ export type MockUsage = z.infer<typeof mockUsageSchema>
  * `enableMock` is on, the server replays `content` instead of calling the
  * configured LLM. It's the stream's raw output (`[[[FIELD:0]]]`, see
  * `FieldStreamParser`), and every stream of the conversation replays it.
+ * With several entries, the requests of one rewrite get them in their order
+ * (the first, then its readability retries), and the last one from then on.
  * `usage` is the tokens each stream reports when it ends; without it, it
  * reports none, as the mocked conversation does. With `cutOff` the stream
  * ends at its output limit: the field its `content` ends in isn't complete.

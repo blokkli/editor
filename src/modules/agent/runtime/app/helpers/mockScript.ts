@@ -44,15 +44,22 @@ export function readMockRouting():
 }
 
 /**
- * Extract the script's optional `stream` entry — what the stream endpoint
- * replays for every field edit stream (`delegate_text_rewrite`) instead of
- * calling the configured LLM, and the tokens it reports. A script without the
- * entry streams no edits.
+ * The script's `stream` entry for a request of a rewrite
+ * (`delegate_text_rewrite`): what the stream endpoint replays instead of
+ * calling the configured LLM, and the tokens it reports. `request` counts the
+ * requests of the one rewrite: its first gets the first entry, a retry the
+ * next, and the last entry is replayed from then on. A script without an entry
+ * streams no edits.
  */
-export function readMockStream(): Omit<MockStreamEntry, 'type'> | undefined {
+export function readMockStream(
+  request: number,
+): Omit<MockStreamEntry, 'type'> | undefined {
   const script = readMockScript()
   if (!script) return undefined
-  const entry = script.find((e): e is MockStreamEntry => e.type === 'stream')
+  const entries = script.filter(
+    (e): e is MockStreamEntry => e.type === 'stream',
+  )
+  const entry = entries[Math.min(request, entries.length - 1)]
   return {
     content: entry?.content ?? '',
     usage: entry?.usage,

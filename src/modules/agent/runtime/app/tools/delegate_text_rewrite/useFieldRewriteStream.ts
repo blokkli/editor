@@ -30,6 +30,17 @@ export type FieldState = {
   baseValue: string
   /** The original value before any streaming attempts. */
   originalBaseValue: string
+  /**
+   * The field's complete new text so far, while a retry asks for a better
+   * one. The field falls back to it when the retry has no new text for it.
+   * `null` in the rewrite's first request.
+   */
+  attempt: string | null
+  /**
+   * No retry asks for the field again: one had no new text for it, and its
+   * text is the one of the attempt before.
+   */
+  settled: boolean
 }
 
 type OverrideEntry = {
@@ -110,6 +121,8 @@ export function useFieldRewriteStream(options: {
       currentSearch: '',
       baseValue: f.currentValue,
       originalBaseValue: f.currentValue,
+      attempt: null,
+      settled: false,
     })),
   )
 
@@ -119,6 +132,9 @@ export function useFieldRewriteStream(options: {
 
   /** Set when the user aborts mid-stream; surfaced via `start()`. */
   let cancelled = false
+
+  /** How many requests the rewrite has made: a mock script answers each. */
+  let requests = 0
 
   // How the response of the request under way ended: with its `done`, at
   // its output limit, or with a failure (its message).
@@ -527,7 +543,7 @@ export function useFieldRewriteStream(options: {
           fields: requestFields,
           pageContext: context.pageContext,
           // With a mock script, the server replays its `stream` entry.
-          mockStream: enableMock ? readMockStream() : undefined,
+          mockStream: enableMock ? readMockStream(requests++) : undefined,
         }),
         signal: abortController.signal,
       })
@@ -595,10 +611,16 @@ export function useFieldRewriteStream(options: {
   }
 
   /**
-   * The response to the request of these fields is over. If it wasn't
-   * complete, the fields without an end have no new text: the one it was
-   * writing has half a text, and one it didn't write may be one it never got
-   * to. The page shows them as they were.
+   * The response to the request of these fields is over. A field of the
+   * request that it didn't finish has no new text:
+   *
+   * - In a retry, the field keeps the text of its attempt before, whatever
+   *   the reason: the response left it out (it needs no change), or ended
+   *   early.
+   * - In the first request, a response that ended early leaves it without
+   *   one: the field it was writing has half a text, and one it didn't write
+   *   may be one it never got to. The page shows them as they were. A
+   *   complete response leaves out the fields that need no change.
    */
   function ended(requested: Array<{ uuid: string; fieldName: string }>): void {
     // Flush any remaining markup buffer.
@@ -608,19 +630,43 @@ export function useFieldRewriteStream(options: {
     if (!responseEnded && !responseFailure) {
       responseFailure = 'The response ended before it was complete.'
     }
-    if (!responseFailure && !responseCutOff) return
+    const early = !!responseFailure || responseCutOff
 
+    let withoutText = 0
     for (const { uuid, fieldName } of requested) {
       const fs = findFieldState(uuid, fieldName)
       if (!fs || fs.status === 'done') continue
+      if (fs.attempt !== null) {
+        keepAttempt(fs, fs.attempt)
+        continue
+      }
+      if (!early) continue
       fs.status = responseFailure ? 'failed' : 'cut_off'
       findOverride(uuid, fieldName)?.restore()
+      withoutText++
     }
+    if (!withoutText) return
+
     if (responseFailure) {
       failure = responseFailure
     } else if (requested.length === 1) {
       cutOffAlone = true
     }
+  }
+
+  /**
+   * A retry had no new text for the field: its text is the one of the attempt
+   * before, which is complete. No retry asks for it again: the model left it
+   * as it is, or the same request would end the same way.
+   */
+  function keepAttempt(fs: FieldState, attempt: string): void {
+    fs.status = 'done'
+    fs.mode = 'full'
+    fs.fullValue = attempt
+    fs.operations = []
+    fs.currentSearch = ''
+    fs.settled = true
+    findOverride(fs.uuid, fs.fieldName)?.setValue(attempt)
   }
 
   /** The fields that have no new text since a response ended early. */
@@ -656,6 +702,9 @@ export function useFieldRewriteStream(options: {
 
       for (const fs of fieldStates) {
         if (fs.status !== 'done') continue
+        // A retry had no new text for it: it isn't asked for again, and it
+        // didn't pass either.
+        if (fs.settled) continue
         const field = params.fields.find(
           (f) => f.uuid === fs.uuid && f.fieldName === fs.fieldName,
         )
@@ -710,6 +759,7 @@ export function useFieldRewriteStream(options: {
         f.fs.allOperations.push(...f.fs.operations)
         f.fs.status = 'pending'
         f.fs.mode = null
+        f.fs.attempt = f.proposedValue
         f.fs.baseValue = f.proposedValue
         f.fs.fullValue = ''
         f.fs.operations = []
