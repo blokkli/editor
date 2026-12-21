@@ -71,7 +71,9 @@ describe('convertMessages', () => {
         role: 'user',
         content: [
           note('Editor state: the edit mode is "editing".'),
-          note('The user had these paragraphs selected: text (p1).'),
+          note(
+            'Selected in the editor when the user sent their message: text (p1).',
+          ),
           text('Shorten this.'),
         ],
       },
@@ -83,7 +85,9 @@ describe('convertMessages', () => {
         role: 'system',
         content: [
           text('Editor state: the edit mode is "editing".'),
-          text('The user had these paragraphs selected: text (p1).'),
+          text(
+            'Selected in the editor when the user sent their message: text (p1).',
+          ),
         ],
       },
       { role: 'assistant', content: [text('Done.')] },

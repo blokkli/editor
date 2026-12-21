@@ -692,12 +692,18 @@ export default function agentProvider({
       replaces: replacesId,
       // Retry replays the message as originally sent, so the original
       // selection is the honest answer. An edit is a new message being sent
-      // now — the marker claims "when this message was sent", so it must
-      // reflect the live selection, snapshotted after the history restore
-      // above.
+      // now — the note claims "when the user sent their message", so it
+      // must reflect the live selection, snapshotted after the history
+      // restore above. Either way only what the page has now: the restore
+      // can remove a selected paragraph, and a page that couldn't go back
+      // may have lost one of the original selection.
       selectedBlocks: isEdit
         ? snapshotSelectedBlocks(app)
-        : ctx?.selectedBlocks,
+        : ctx?.selectedBlocks &&
+          snapshotSelectedBlocks(
+            app,
+            ctx.selectedBlocks.map((block) => block.uuid),
+          ),
       autoLoadTools: ctx?.autoLoadTools,
       autoLoadSkills: ctx?.autoLoadSkills,
       preSeededResults: isEdit ? undefined : ctx?.preSeededResults,

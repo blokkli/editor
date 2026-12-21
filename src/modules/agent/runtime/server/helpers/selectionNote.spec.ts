@@ -9,7 +9,7 @@ function block(bundle: string, uuid: string): SelectedBlock {
 describe('selectionNote', () => {
   it('names a single block', () => {
     expect(selectionNote([block('text', 'aaa')])).toBe(
-      'The user had these paragraphs selected in the editor when they sent their message: text (aaa).',
+      'Selected in the editor when the user sent their message: text (aaa).',
     )
   })
 
@@ -20,7 +20,7 @@ describe('selectionNote', () => {
       block('image', 'ccc'),
     ]
     expect(selectionNote(blocks)).toBe(
-      'The user had these paragraphs selected in the editor when they sent their message: text (aaa), title (bbb), image (ccc).',
+      'Selected in the editor when the user sent their message: text (aaa), title (bbb), image (ccc).',
     )
   })
 

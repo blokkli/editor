@@ -2183,7 +2183,7 @@ describe("the editor's state and the selection", () => {
 
     const note = (uuid: string) => ({
       type: 'note',
-      text: `The user had these paragraphs selected in the editor when they sent their message: text (${uuid}).`,
+      text: `Selected in the editor when the user sent their message: text (${uuid}).`,
     })
     expect(rows(env.stored())[0]).toEqual({
       kind: 'prompt',
@@ -2416,7 +2416,7 @@ describe('a conversation over its context ceiling', () => {
         blocks: [
           {
             type: 'note',
-            text: 'The user had these paragraphs selected in the editor when they sent their message: text (p1).',
+            text: 'Selected in the editor when the user sent their message: text (p1).',
           },
           text('Three.'),
         ],

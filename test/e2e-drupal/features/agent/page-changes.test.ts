@@ -38,9 +38,7 @@ function notes(transcript: Transcript): string[] {
     .flatMap(transcriptNotes)
     .filter(
       (note) =>
-        !/^(Editor state: |Page title: |The user had these paragraphs selected )/.test(
-          note,
-        ),
+        !/^(Editor state: |Page title: |Selected in the editor )/.test(note),
     )
 }
 

@@ -1,7 +1,7 @@
 import { setup } from '@nuxt/test-utils/e2e'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import type { Page } from 'playwright-core'
-import { selectBlocks } from '../../support/blocks'
+import { blockCount, selectBlocks } from '../../support/blocks'
 import {
   getAgentTranscript,
   openAgentPanel,
@@ -16,7 +16,13 @@ import {
   seedUuid,
   workerSandbox,
 } from '../../support/sandbox'
-import { BLOCKS_EDITOR_PATH, openEditor } from '../../support/session'
+import {
+  BLOCKS_EDITOR_PATH,
+  editorPath,
+  openEditor,
+  withApp,
+} from '../../support/session'
+import { openSidebar } from '../../support/sidebar'
 
 // The paragraphs of the page "Blocks" (content/nodes/blocks.yml).
 const uuidA = seedUuid('paragraph', 'first-title')
@@ -86,8 +92,7 @@ describe('agent: selection context per message', async () => {
       expect(row, `no user message "${prompt}"`).toBeTruthy()
       return transcriptNotes(row!)
     }
-    const selected =
-      'The user had these paragraphs selected in the editor when they sent their message: '
+    const selected = 'Selected in the editor when the user sent their message: '
 
     const first = find('first prompt')
     expect(first).toHaveLength(1)
@@ -102,5 +107,84 @@ describe('agent: selection context per message', async () => {
     expect(second[0]).not.toContain(uuidA)
 
     expect(find('third prompt')).toEqual([])
+  }, 45000)
+
+  // The agent's tools select what they changed. An edit of the message takes
+  // the page back, which removes the paragraph while it's still selected.
+  test("an edited message doesn't name a paragraph that the edit removed", async () => {
+    const added = await openEditor(
+      sandbox,
+      'Anna Keller',
+      editorPath('/en/empty', 'empty'),
+      {
+        mockScript: [
+          {
+            type: 'agent',
+            content: [
+              {
+                type: 'tool_use',
+                id: 'tu_add',
+                name: 'add_paragraphs',
+                input: {
+                  parent: {
+                    type: 'node',
+                    uuid: seedUuid('node', 'empty'),
+                    field: 'field_paragraphs',
+                  },
+                  position: 'end',
+                  paragraphs: [
+                    {
+                      bundle: 'title',
+                      contentFields: { field_title: 'Trams' },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+          { type: 'agent', content: [{ type: 'text', text: 'Added.' }] },
+        ],
+      },
+    )
+
+    try {
+      await openSidebar(added, 'agent')
+      const before = await blockCount(added)
+      await submitAgentPrompt(added, 'Add a title.')
+      await waitForAgentReply(added, 'Added.')
+      // The new paragraph is selected, by the tool.
+      const selected = await withApp(added, (app) => app.selection.uuids.value)
+      expect(selected).toHaveLength(1)
+
+      const message = added.locator('[data-test="agent-user-message"]').first()
+      await message.hover()
+      await message.locator('[data-test="agent-message-edit"]').click()
+      await added
+        .locator('[data-test="agent-message-edit-input"]')
+        .fill('Add a heading.')
+      await added.locator('[data-test="agent-message-edit-save"]').click()
+
+      // The conversation again, from the edited message on: the page went
+      // back, and the model's first response adds the paragraph anew.
+      const rows = async () => {
+        const transcript = await getAgentTranscript(added)
+        return transcript.messages.map(
+          (row) => `${row.type}: ${transcriptText(row)}`,
+        )
+      }
+      await expect.poll(rows, { timeout: 15000 }).toContain('agent: Added.')
+      await expect.poll(rows).toContain('user: Add a heading.')
+      expect(await rows()).not.toContain('user: Add a title.')
+      await expect.poll(() => blockCount(added)).toBe(before + 1)
+
+      const transcript = await getAgentTranscript(added)
+      const notes = transcript.messages.flatMap(transcriptNotes)
+      expect(notes.join('\n')).not.toContain(selected[0])
+      expect(
+        notes.filter((note) => note.startsWith('Selected in the editor ')),
+      ).toEqual([])
+    } finally {
+      await added.close()
+    }
   }, 45000)
 })
