@@ -57,6 +57,7 @@ export function readMockStream(): Omit<MockStreamEntry, 'type'> | undefined {
     content: entry?.content ?? '',
     usage: entry?.usage,
     cutOff: entry?.cutOff,
+    error: entry?.error,
   }
 }
 

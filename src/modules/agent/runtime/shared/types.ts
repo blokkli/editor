@@ -765,12 +765,14 @@ export type MockUsage = z.infer<typeof mockUsageSchema>
  * `usage` is the tokens each stream reports when it ends; without it, it
  * reports none, as the mocked conversation does. With `cutOff` the stream
  * ends at its output limit: the field its `content` ends in isn't complete.
+ * With `error` the request fails after the `content`, with that message.
  */
 const mockStreamEntrySchema = z.object({
   type: z.literal('stream'),
   content: z.string(),
   usage: mockUsageSchema.optional(),
   cutOff: z.literal(true).optional(),
+  error: z.string().optional(),
 })
 
 export type MockStreamEntry = z.infer<typeof mockStreamEntrySchema>
@@ -819,7 +821,9 @@ const mockCeilingEntrySchema = z.object({
  * `harness`: the server wrote those itself (a pre-seeded result, a tool it
  * ran for a prompt), and writes them again. An `agent` entry with `cutOff`
  * is a response that reaches its output limit: its text ends there, and the
- * last of its tool calls is never complete. The `routing`, `stream` and
+ * last of its tool calls is never complete. One with `error` is a request
+ * that fails after the entry's content, with that message, as when the
+ * provider reports an error. The `routing`, `stream` and
  * `restore` entries are optional (additive to the transcript shape) and drive
  * the first-message routing preprocess, the field edit streams and the
  * restore of the latest conversation.
@@ -832,6 +836,7 @@ const mockScriptSchema = z.array(
       usage: mockUsageSchema.optional(),
       harness: z.literal(true).optional(),
       cutOff: z.literal(true).optional(),
+      error: z.string().optional(),
     }),
     mockRoutingEntrySchema,
     mockStreamEntrySchema,

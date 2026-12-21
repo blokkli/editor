@@ -277,22 +277,29 @@ and it's stored with the conversation. The panel has two more: where a
 conversation was summarised, and that a lost connection brought it back to its
 last saved state. After a stop there is none: the user did that.
 
-### A Rewrite That Is Cut Off
+### A Rewrite That Ends Early
 
 `delegate_text_rewrite` gets its texts from a request of its own (the `stream`
 route, server-sent events), with the same output limit. A response that reaches
-the limit ends in the middle of a field:
+the limit ends in the middle of a field, and so does one whose request fails:
 
-- The stream leaves that field open (no `field_end`), and its `done` says
-  `cutOff`.
+- The stream leaves that field open (no `field_end`). At the limit its `done`
+  says `cutOff`; after a failure it ends with `error` in place of `done`. For
+  the editor, a stream that ends without either has failed too, as has one whose
+  connection breaks.
 - The editor offers the fields that are complete. The one the response was
   writing has half a text, and a field it didn't write may be one it never got
   to: neither is offered, and the page shows both as they were.
-- The approval says how many fields it doesn't offer, and the tool's result
-  names them to the model, which then answers: it can ask again for those, with
-  fewer fields per call. A field that was asked for alone doesn't fit in one
-  response, and the model is told not to make the same call again.
-- When no field is complete, the call fails.
+- The approval says how many fields it doesn't offer and why, and the tool's
+  result names them to the model, which then answers: it can ask again for
+  those. After a cut-off it's told to ask for fewer fields per call; a field
+  that was asked for alone doesn't fit in one response, and the model is told
+  not to make the same call again.
+- When no field is complete, the call fails. When the complete ones have no
+  change, the call reports that, and the fields without a new text.
+
+A request that fails before its response begins (the server refuses it) offers
+nothing: the tool shows the error.
 
 ### Limits of a Turn
 

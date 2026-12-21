@@ -684,19 +684,11 @@ the conversation's lifecycle" below.
   most responses in a turn of the model test were 11, a large page build can
   take many times that, and a number picked without a measurement either fires
   in the middle of a task or bounds nothing.
-- **A rewrite's stream that fails looks complete, or empty.** Read from the
-  code, not seen: after an `error` event of the provider,
-  `server/helpers/fieldStream.ts` still closes the field that was being written
-  and sends `done`. In the editor the request counts as a success (`fetchStream`
-  returns `true`), so the approval opens with that field's half text as a
-  proposal, in place of the error; without a changed field the result is "The
-  rewriting produced no changes to any fields." The same end as a cut-off
-  response had (below).
 - **A readability retry can lose a field's rewrite.** Read from the code, not
   seen: a field that is asked for again (`fix_readability`) is set back to
   `pending`. If the retry's response leaves it out ("omit unchanged fields"), it
   stays there, and the approval doesn't offer its first rewrite either. A retry
-  that is cut off loses it the same way, but says so.
+  that is cut off or fails loses it the same way, but says so.
 - **A text can vanish from the panel.** The client keeps a response's streamed
   text when its `usage` arrives (`app/providers/agentProvider.ts`). With a
   provider that reports none, the text of a text-only response that a plan
@@ -705,8 +697,9 @@ the conversation's lifecycle" below.
 - **A rewrite can end with a line break.** When a fully rewritten field is
   followed by another field, the value the editor keeps ends with a line break
   (`FieldStreamParser` trims it only for itself). Whatever the model. Seen on
-  2026-12-21 in `features/agent/rewrite-cut-off.test.ts`: the value that is sent
-  to Drupal ends with it. Not checked: whether Drupal stores it.
+  2026-12-21 in `features/agent/rewrite-unfinished.test.ts`: the value that is
+  sent to Drupal ends with it, and the editor then has it as the stored value (a
+  second rewrite to the same title found no change).
 - **`applyEdits` changes line endings.** `shared/textEdits.ts` turns `\r\n` and
   `\r` into `\n` in the property it edits, for `retry_tool_call` and for
   `edit_composition`.
@@ -809,9 +802,37 @@ wasted).
 
 The stream's events moved into `server/helpers/fieldStream.ts`, which has a
 spec; the route had none. Tests: that spec (two seen failing first),
-`delegate_text_rewrite/cutOffNote.spec.ts`,
-`features/agent/rewrite-cut-off.test.ts` (both tests seen failing without the
+`delegate_text_rewrite/unfinishedNotes.spec.ts`,
+`features/agent/rewrite-unfinished.test.ts` (both tests seen failing without the
 editor's part).
+
+### Done from this list: a rewrite whose request fails (2026-12-21)
+
+After an `error` event of the provider, the stream still closed the field that
+was being written and sent `done`, and the editor took the request for a
+success: the approval opened with that field's half text as a proposal, in place
+of the error. A stream that threw sent nothing, and the editor showed an error
+without any of the fields that were complete. A stream that just ended (a proxy
+that closes it) counted as complete.
+
+Decided: like a cut-off.
+
+- **The stream leaves the field open** and ends with `error` in place of `done`,
+  whether the provider reports the error or its stream throws.
+- **For the editor, a response without its end has failed:** an `error` event, a
+  stream that ends without `done`, a connection that breaks. The complete fields
+  are offered, the approval says how many aren't and that the request failed,
+  and the model is told which, with the error's message.
+- **No further request after one that failed** (the readability retries).
+- **A rewrite whose complete fields have no change** reports that, with the
+  fields that have no new text, in place of "no complete text". Found by the
+  spec (a title that an earlier test had stored); it held for a cut-off too.
+
+A mock script's `stream` and `agent` entries take `error`. Tests:
+`server/helpers/fieldStream.spec.ts` and `providers/mock.spec.ts` (three seen
+failing first), `unfinishedNotes.spec.ts`,
+`features/agent/rewrite-unfinished.test.ts` (four cases seen failing against the
+editor's code before the change, one more before its fix).
 
 ### Done from this list: what the user sees of a turn's end (2026-12-21)
 

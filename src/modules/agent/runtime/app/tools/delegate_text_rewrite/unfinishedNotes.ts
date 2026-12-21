@@ -22,3 +22,17 @@ export function cutOffFieldsMessage(
   }
   return `${what} Call delegate_text_rewrite again for them, with fewer fields per call.`
 }
+
+/**
+ * What the model is told when the rewrite's request failed after its
+ * response had begun: which fields have no new text, and why. `failure` is
+ * the error's message.
+ */
+export function failedFieldsMessage(
+  fields: FieldReference[],
+  failure: string,
+): string | undefined {
+  if (!fields.length) return undefined
+  const list = fields.map((f) => `"${f.uuid}" ${f.fieldName}`).join(', ')
+  return `The rewrite's request failed before its response was complete (${failure}). ${fields.length} field(s) have no new text and are unchanged: ${list}. Call delegate_text_rewrite again for them.`
+}

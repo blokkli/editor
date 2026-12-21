@@ -79,6 +79,7 @@ export default defineEventHandler(async (event) => {
             content: mockStream.content,
             usage: mockStream.usage,
             cutOff: mockStream.cutOff,
+            error: mockStream.error,
           },
         ])
       : null

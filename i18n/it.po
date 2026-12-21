@@ -496,6 +496,10 @@ msgstr ""
 "Campi non riscritti: @count di @total. La risposta ha raggiunto la "
 "lunghezza massima."
 
+msgctxt "aiAgentDelegateRewriteFailedFields"
+msgid "Fields not rewritten: @count of @total. The request failed."
+msgstr "Campi non riscritti: @count di @total. La richiesta non è riuscita."
+
 msgctxt "aiAgentDelegateRewriteNoChanges"
 msgid "No changes detected"
 msgstr ""

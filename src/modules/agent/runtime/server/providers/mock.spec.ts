@@ -259,6 +259,18 @@ describe('createMockProvider', () => {
     ])
   })
 
+  it('fails after the content of an entry with an error', async () => {
+    const events = await run([
+      { type: 'agent', content: 'So far.', error: 'Overloaded' },
+    ])
+    // No end of the response: the provider reports an error in its place.
+    expect(events).toEqual([
+      { type: 'text_delta', text: 'So far.' },
+      { type: 'block', block: { type: 'text', text: 'So far.' } },
+      { type: 'error', error: new Error('Overloaded') },
+    ])
+  })
+
   it("reports an entry's usage when its message ends", async () => {
     const usage = { inputTokens: 1200, outputTokens: 340 }
     const script: MockScript = [

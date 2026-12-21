@@ -129,6 +129,59 @@ describe('fieldStreamEvents', () => {
     expect(events.at(-1)).toEqual({ event: 'done', data: { cutOff: true } })
   })
 
+  it('leaves the field open when the provider reports an error', async () => {
+    const events = await sent([
+      {
+        type: 'text_delta',
+        text: '[[[FIELD:0]]]\n[[[FULL]]]\nA new title\n[[[FIELD:1]]]\n[[[FULL]]]\nA long text that goes on\n',
+      },
+      { type: 'text_delta', text: 'and on and' },
+      { type: 'error', error: new Error('Overloaded') },
+    ])
+
+    // The second field has no end, and the stream none either: it failed.
+    expect(names(events)).toEqual([
+      'field_start a',
+      'field_delta a',
+      'field_end a',
+      'field_start b',
+      'field_delta b',
+      'error',
+    ])
+    expect(events.at(-1)).toEqual({
+      event: 'error',
+      data: { message: 'Overloaded' },
+    })
+  })
+
+  it("leaves the field open when the provider's stream throws", async () => {
+    async function* failing(): AsyncIterable<StreamEvent> {
+      yield {
+        type: 'text_delta',
+        text: '[[[FIELD:0]]]\n[[[FULL]]]\nA new title\n[[[FIELD:1]]]\n[[[FULL]]]\nA long text that goes on\n',
+      }
+      yield { type: 'text_delta', text: 'and on and' }
+      throw new Error('Connection reset')
+    }
+    const events: FieldStreamEvent[] = []
+    for await (const event of fieldStreamEvents(failing(), FIELDS, usageOf)) {
+      events.push(event)
+    }
+
+    expect(names(events)).toEqual([
+      'field_start a',
+      'field_delta a',
+      'field_end a',
+      'field_start b',
+      'field_delta b',
+      'error',
+    ])
+    expect(events.at(-1)).toEqual({
+      event: 'error',
+      data: { message: 'Connection reset' },
+    })
+  })
+
   it('says nothing of a limit that a response did not reach', async () => {
     const events = await sent([
       { type: 'text_delta', text: '[[[FIELD:0]]]\n[[[FULL]]]\nA new title' },

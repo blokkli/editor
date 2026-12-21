@@ -25,6 +25,8 @@ type MockTurn = {
   usage?: MockUsage
   /** The response reaches its output limit. */
   cutOff?: boolean
+  /** The request fails after the content, with this message. */
+  error?: string
 }
 
 function toolUseFromBlock(
@@ -47,6 +49,7 @@ function normaliseScript(script: MockScript): MockTurn[] {
         text: entry.content,
         usage: entry.usage,
         cutOff: entry.cutOff,
+        error: entry.error,
       })
       continue
     }
@@ -64,6 +67,7 @@ function normaliseScript(script: MockScript): MockTurn[] {
       toolUses: toolUses.length ? toolUses : undefined,
       usage: entry.usage,
       cutOff: entry.cutOff,
+      error: entry.error,
     })
   }
   return turns
@@ -83,6 +87,8 @@ function normaliseScript(script: MockScript): MockTurn[] {
  *
  * An entry with `cutOff` ends with `max_tokens`: after its text, or inside
  * the last of its tool calls, which then has no block.
+ * An entry with `error` ends with an `error` event in place of
+ * `message_end`: the request failed after what it had written.
  *
  * A `message_end` reports its entry's `usage`, if it has one, and a
  * `message_start` before the response what of it the request took: as a
@@ -167,6 +173,10 @@ export function createMockProvider(script: MockScript): AIProvider {
       }
 
       if (options.signal?.aborted) return
+      if (turn.error) {
+        yield { type: 'error', error: new Error(turn.error) }
+        return
+      }
       yield {
         type: 'message_end',
         stop_reason: turn.cutOff

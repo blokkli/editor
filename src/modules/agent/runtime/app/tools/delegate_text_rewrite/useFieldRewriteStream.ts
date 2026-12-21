@@ -16,11 +16,11 @@ export type FieldState = {
   fieldName: string
   fieldLabel: string
   /**
-   * `cut_off`: the response reached its output limit before the field's new
-   * text was complete, or before it got to the field. Such a field has no
-   * new text.
+   * `cut_off`, `failed`: the response ended before the field's new text was
+   * complete, or before it got to the field: it reached its output limit, or
+   * the request failed. Such a field has no new text.
    */
-  status: 'pending' | 'streaming' | 'done' | 'cut_off'
+  status: 'pending' | 'streaming' | 'done' | 'cut_off' | 'failed'
   mode: 'full' | 'patch' | null
   fullValue: string
   operations: Array<{ search: string; replace: string }>
@@ -120,8 +120,14 @@ export function useFieldRewriteStream(options: {
   /** Set when the user aborts mid-stream; surfaced via `start()`. */
   let cancelled = false
 
-  /** Whether the response of the request under way reached its limit. */
+  // How the response of the request under way ended: with its `done`, at
+  // its output limit, or with a failure (its message).
+  let responseEnded = false
   let responseCutOff = false
+  let responseFailure: string | null = null
+
+  /** The message of the last request that failed after it had begun. */
+  let failure = ''
 
   /**
    * Whether a response was cut off whose request asked for one field: that
@@ -459,8 +465,9 @@ export function useFieldRewriteStream(options: {
           break
         }
         case 'error': {
-          phase.value = 'error'
-          errorMessage.value = parsed.message || 'Stream error'
+          // The request failed after it had begun: what is complete of its
+          // response stays (`ended`).
+          responseFailure = parsed.message || 'Stream error'
           break
         }
         case 'done': {
@@ -469,6 +476,7 @@ export function useFieldRewriteStream(options: {
           if (parsed.usage) {
             context.reportUsage(parsed.usage)
           }
+          responseEnded = true
           if (parsed.cutOff) {
             responseCutOff = true
           }
@@ -495,7 +503,12 @@ export function useFieldRewriteStream(options: {
     templateParams: Record<string, unknown>,
   ): Promise<boolean> {
     abortController = new AbortController()
+    responseEnded = false
     responseCutOff = false
+    responseFailure = null
+    // Whether the response has begun: from then on, what is complete of it
+    // stays, however it ends.
+    let began = false
 
     try {
       const response = await fetch(routeStream, {
@@ -518,6 +531,7 @@ export function useFieldRewriteStream(options: {
         errorMessage.value = `Server returned ${response.status}`
         return false
       }
+      began = true
 
       const reader = response.body.getReader()
       const decoder = new TextDecoder()
@@ -549,11 +563,7 @@ export function useFieldRewriteStream(options: {
         }
       }
 
-      // Flush any remaining markup buffer.
-      flushMarkupBuffer()
-      if (responseCutOff) {
-        markCutOff(requestFields)
-      }
+      ended(requestFields)
       return true
     } catch (error) {
       if (abortController?.signal.aborted) {
@@ -562,36 +572,54 @@ export function useFieldRewriteStream(options: {
         cancelled = true
         return false
       }
+      const message = error instanceof Error ? error.message : 'Unknown error'
+      if (began) {
+        // The connection broke: in the middle of the response, unless its
+        // end had arrived.
+        if (!responseEnded) {
+          responseFailure = message
+        }
+        ended(requestFields)
+        return true
+      }
       phase.value = 'error'
-      errorMessage.value =
-        error instanceof Error ? error.message : 'Unknown error'
+      errorMessage.value = message
       return false
     }
   }
 
   /**
-   * The response to the request of these fields reached its output limit.
-   * The field it was writing has half a text, and a field it didn't write
-   * may be one it never got to: neither has a new text. The page shows them
-   * as they were.
+   * The response to the request of these fields is over. If it wasn't
+   * complete, the fields without an end have no new text: the one it was
+   * writing has half a text, and one it didn't write may be one it never got
+   * to. The page shows them as they were.
    */
-  function markCutOff(
-    requested: Array<{ uuid: string; fieldName: string }>,
-  ): void {
+  function ended(requested: Array<{ uuid: string; fieldName: string }>): void {
+    // Flush any remaining markup buffer.
+    flushMarkupBuffer()
+
+    // A response without its end failed, whatever ended it.
+    if (!responseEnded && !responseFailure) {
+      responseFailure = 'The response ended before it was complete.'
+    }
+    if (!responseFailure && !responseCutOff) return
+
     for (const { uuid, fieldName } of requested) {
       const fs = findFieldState(uuid, fieldName)
       if (!fs || fs.status === 'done') continue
-      fs.status = 'cut_off'
+      fs.status = responseFailure ? 'failed' : 'cut_off'
       findOverride(uuid, fieldName)?.restore()
     }
-    if (requested.length === 1) {
+    if (responseFailure) {
+      failure = responseFailure
+    } else if (requested.length === 1) {
       cutOffAlone = true
     }
   }
 
-  /** The fields that have no new text since a response was cut off. */
-  function cutOffFields(): FieldState[] {
-    return fieldStates.filter((fs) => fs.status === 'cut_off')
+  /** The fields that have no new text since a response ended early. */
+  function unfinished(status: 'cut_off' | 'failed'): FieldState[] {
+    return fieldStates.filter((fs) => fs.status === status)
   }
 
   /**
@@ -735,6 +763,8 @@ export function useFieldRewriteStream(options: {
       })
 
       if (!retrySuccess) return
+      // No more requests after one that failed.
+      if (responseFailure) break
     }
   }
 
@@ -778,7 +808,7 @@ export function useFieldRewriteStream(options: {
     if (!success) return { cancelled }
 
     // For fix_readability: verify and retry if needed.
-    if (isFixReadability) {
+    if (isFixReadability && !responseFailure) {
       await readabilityRetryLoop(authToken)
       // If cancelled or errored during retry, don't transition to approval.
       if (phase.value !== 'streaming') return { cancelled }
@@ -810,9 +840,11 @@ export function useFieldRewriteStream(options: {
     fieldStates,
     findFieldState,
     findOverride,
-    cutOffFields,
+    unfinished,
     /** How many fields the request asked for whose response was cut off. */
     cutOffRequested: () => (cutOffAlone ? 1 : params.fields.length),
+    /** The message of the last request that failed after it had begun. */
+    failure: () => failure,
     start,
     restoreAll,
     abort,

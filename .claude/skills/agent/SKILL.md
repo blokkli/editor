@@ -204,12 +204,16 @@ provider's cache reads it, and the model can rely on what it saw. The design:
 - `server/helpers/fieldStream.ts` (`fieldStreamEvents`) makes the route's events
   of the model's stream, and has the spec. The route only checks the request and
   writes them.
-- A response at its output limit ends in the middle of a field: that field gets
-  no `field_end`, and `done` says `cutOff`. In the editor
-  (`useFieldRewriteStream`) every field of that request that isn't `done`
-  becomes `cut_off`: not offered, shown as it was. The approval says how many
-  (`NoticeBubble`), the result names them to the model (`cutOffNote.ts`), and a
-  rewrite without a complete field fails.
+- A response that ends early ends in the middle of a field, which then gets no
+  `field_end`: at its output limit (`done` says `cutOff`), or since the request
+  fails (`error` in place of `done`, whether the provider reports the error or
+  its stream throws).
+- In the editor (`useFieldRewriteStream`, `ended()`) every field of that request
+  that isn't `done` becomes `cut_off` or `failed`: not offered, shown as it was.
+  A stream without `done` or `error`, or one whose connection breaks, has
+  failed. The approval says how many (`NoticeBubble`), the result names them to
+  the model (`unfinishedNotes.ts`), and a rewrite without a complete field
+  fails.
 - An end of a stream that isn't the response's own must never close the field
   that was being written: its text would be offered as complete.
 

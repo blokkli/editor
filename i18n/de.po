@@ -512,6 +512,12 @@ msgstr ""
 "Nicht umgeschriebene Felder: @count von @total. Die Antwort hat die "
 "maximale Länge erreicht."
 
+msgctxt "aiAgentDelegateRewriteFailedFields"
+msgid "Fields not rewritten: @count of @total. The request failed."
+msgstr ""
+"Nicht umgeschriebene Felder: @count von @total. Die Anfrage ist "
+"fehlgeschlagen."
+
 msgctxt "aiAgentDelegateRewriteNoChanges"
 msgid "No changes detected"
 msgstr "Keine Änderungen erkannt"

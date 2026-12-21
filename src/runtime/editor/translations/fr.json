@@ -25,6 +25,7 @@
   "aiAgentCreateCompositionDone": "Composition ajoutée",
   "aiAgentCreateCompositionRunning": "Création de la composition",
   "aiAgentDelegateRewriteCutOff": "Champs non réécrits : @count sur @total. La réponse a atteint la longueur maximale.",
+  "aiAgentDelegateRewriteFailedFields": "Champs non réécrits : @count sur @total. La requête a échoué.",
   "aiAgentEditCompositionDone": "Composition modifiée",
   "aiAgentEditCompositionRunning": "Modification de la composition",
   "aiAgentGetCompositionDone": "Composition lue",

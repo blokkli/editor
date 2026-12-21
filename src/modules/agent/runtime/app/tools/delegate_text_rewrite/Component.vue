@@ -13,7 +13,8 @@
         :class="{
           'text-accent-700 font-medium': field.status === 'streaming',
           'text-lime-dark': field.status === 'done',
-          'text-yellow-dark': field.status === 'cut_off',
+          'text-yellow-dark':
+            field.status === 'cut_off' || field.status === 'failed',
         }"
       >
         <Icon
@@ -24,6 +25,11 @@
         <Icon
           v-else-if="field.status === 'cut_off'"
           name="bk_mdi_content_cut"
+          class="size-15"
+        />
+        <Icon
+          v-else-if="field.status === 'failed'"
+          name="bk_mdi_error"
           class="size-15"
         />
         <Icon
@@ -47,13 +53,22 @@
   />
 
   <!-- The approval offers fewer fields than were asked for. -->
-  <NoticeBubble
-    v-if="phase === 'approval' && cutOffCount > 0"
-    icon="bk_mdi_content_cut"
-    :text="cutOffText"
-    data-test="agent-rewrite-cut-off"
-    :data-test-count="cutOffCount"
-  />
+  <template v-if="phase === 'approval'">
+    <NoticeBubble
+      v-if="cutOffCount > 0"
+      icon="bk_mdi_content_cut"
+      :text="cutOffText"
+      data-test="agent-rewrite-cut-off"
+      :data-test-count="cutOffCount"
+    />
+    <NoticeBubble
+      v-if="failedCount > 0"
+      icon="bk_mdi_error"
+      :text="failedText"
+      data-test="agent-rewrite-failed"
+      :data-test-count="failedCount"
+    />
+  </template>
 
   <ToolCard
     v-if="phase === 'error'"
@@ -95,7 +110,7 @@ import type {
 } from '#blokkli/editor/components/DiffApproval/types'
 import type { FieldDiffDetailItem } from '../../components/FieldDiffDetails/index.vue'
 import { useFieldRewriteStream } from './useFieldRewriteStream'
-import { cutOffFieldsMessage } from './cutOffNote'
+import { cutOffFieldsMessage, failedFieldsMessage } from './unfinishedNotes'
 
 const props = defineProps<{
   context: McpToolContext
@@ -118,12 +133,16 @@ const skippedNote = skippedFieldsMessage(props.params.skipped)
 
 /**
  * A terminal message for the model, with what it has to know whatever the
- * outcome: the fields that have no new text since the response was cut off,
- * and the references that were skipped.
+ * outcome: the fields that have no new text since a response was cut off or
+ * a request failed, and the references that were skipped.
  */
 function withNotes(message: string | undefined): string | undefined {
-  const cutOffNote = cutOffFieldsMessage(cutOffFields(), cutOffRequested())
-  return appendAgentNote(appendAgentNote(message, cutOffNote), skippedNote)
+  const notes = [
+    cutOffFieldsMessage(unfinished('cut_off'), cutOffRequested()),
+    failedFieldsMessage(unfinished('failed'), failure()),
+    skippedNote,
+  ]
+  return notes.reduce(appendAgentNote, message)
 }
 
 function emitDone(result: ComponentToolResult<StreamTextFieldsResult>): void {
@@ -161,12 +180,22 @@ const {
   restoreAll,
   abort,
   dispose,
-  cutOffFields,
+  unfinished,
   cutOffRequested,
+  failure,
 } = stream
 
 // What the approval says when it offers fewer fields than were asked for.
-const cutOffCount = computed(() => cutOffFields().length)
+const cutOffCount = computed(() => unfinished('cut_off').length)
+const failedCount = computed(() => unfinished('failed').length)
+const failedText = computed(() =>
+  $t(
+    'aiAgentDelegateRewriteFailedFields',
+    'Fields not rewritten: @count of @total. The request failed.',
+  )
+    .replace('@count', String(failedCount.value))
+    .replace('@total', String(props.params.fields.length)),
+)
 const cutOffText = computed(() =>
   $t(
     'aiAgentDelegateRewriteCutOff',
@@ -233,17 +262,27 @@ function transitionToApproval() {
 
   if (items.length === 0) {
     restoreAll()
-    // Nothing to offer since the response was cut off: the rewrite failed.
-    if (cutOffFields().length) {
+    const unfinishedText = failedCount.value
+      ? failedText.value
+      : cutOffCount.value
+        ? cutOffText.value
+        : undefined
+    // No field was written in full: the rewrite failed.
+    if (unfinishedText && !fieldStates.some((fs) => fs.status === 'done')) {
       emitFailure('The rewrite produced no complete text.')
       return
     }
-    // No changes.
+    // No changes: in no field, or in none of those that were written in full.
+    // No approval says how many weren't, so the tool's row does.
     emitDone({
       acceptedCount: 0,
       rejectedByUser: {},
-      label: $t('aiAgentDelegateRewriteNoChanges', 'No changes detected'),
-      agentMessage: 'The rewriting produced no changes to any fields.',
+      label:
+        unfinishedText ??
+        $t('aiAgentDelegateRewriteNoChanges', 'No changes detected'),
+      agentMessage: unfinishedText
+        ? 'The rewriting produced no changes to the fields it completed.'
+        : 'The rewriting produced no changes to any fields.',
     })
     return
   }
@@ -462,12 +501,13 @@ async function applySelected(data: DiffApplyPayload) {
     agentMessage,
     historyIndex: state.currentMutationIndex.value,
     _details,
-    // Let the agent respond if anything was rejected, skipped, cut off or
-    // manually revised, so it can retry and calibrate to the revisions.
+    // Let the agent respond if anything was rejected, skipped, left without
+    // a new text or manually revised, so it can retry and calibrate.
     _skipLlmResponse:
       !anyRejection &&
       !skippedNote &&
-      !cutOffFields().length &&
+      !cutOffCount.value &&
+      !failedCount.value &&
       editedFields.length === 0,
   })
 }

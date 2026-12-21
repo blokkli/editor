@@ -505,6 +505,10 @@ msgstr ""
 "Nöd umgschribeni Fälder: @count vo @total. D'Antwort het di maximali Längi "
 "erreicht."
 
+msgctxt "aiAgentDelegateRewriteFailedFields"
+msgid "Fields not rewritten: @count of @total. The request failed."
+msgstr "Nöd umgschribeni Fälder: @count vo @total. D'Aafrog isch fählgschlage."
+
 msgctxt "aiAgentDelegateRewriteNoChanges"
 msgid "No changes detected"
 msgstr "Käi Änderige erkannt"

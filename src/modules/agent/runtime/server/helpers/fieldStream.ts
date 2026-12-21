@@ -24,6 +24,7 @@ export type FieldStreamEvent =
       data: StreamField & { search: string; replace: string }
     }
   | { event: 'field_end'; data: StreamField }
+  /** The request failed. Nothing follows, and the open field stays open. */
   | { event: 'error'; data: { message: string } }
   | {
       event: 'done'
@@ -95,6 +96,10 @@ function* ofFields(
  * That field isn't closed, and `done` says that the response was cut off:
  * the editor must not take half a text for a whole one, nor a field that
  * was never reached for one that needs no change.
+ *
+ * The same holds for a request that fails, whether the provider reports the
+ * error or its stream throws: the field stays open, and the stream ends
+ * with `error` in place of `done`.
  */
 export async function* fieldStreamEvents(
   stream: AsyncIterable<StreamEvent>,
@@ -108,22 +113,31 @@ export async function* fieldStreamEvents(
   let usage: UsageTurn | undefined
   let cutOff = false
 
-  for await (const event of stream) {
-    if (signal?.aborted) break
+  try {
+    for await (const event of stream) {
+      if (signal?.aborted) break
 
-    if (event.type === 'text_delta') {
-      yield* ofFields(parser.feed(event.text), fields)
-    }
+      if (event.type === 'text_delta') {
+        yield* ofFields(parser.feed(event.text), fields)
+      }
 
-    if (event.type === 'message_end') {
-      usage = usageOf(event) ?? usage
-      cutOff = event.stop_reason === 'max_tokens'
-    }
+      if (event.type === 'message_end') {
+        usage = usageOf(event) ?? usage
+        cutOff = event.stop_reason === 'max_tokens'
+      }
 
-    if (event.type === 'error') {
-      yield { event: 'error', data: { message: event.error.message } }
-      break
+      if (event.type === 'error') {
+        throw event.error
+      }
     }
+  } catch (error) {
+    // The editor is gone: it stopped the request.
+    if (signal?.aborted) return
+    yield {
+      event: 'error',
+      data: { message: error instanceof Error ? error.message : String(error) },
+    }
+    return
   }
 
   if (cutOff) {

@@ -496,6 +496,10 @@ msgstr ""
 "Champs non réécrits : @count sur @total. La réponse a atteint la longueur "
 "maximale."
 
+msgctxt "aiAgentDelegateRewriteFailedFields"
+msgid "Fields not rewritten: @count of @total. The request failed."
+msgstr "Champs non réécrits : @count sur @total. La requête a échoué."
+
 msgctxt "aiAgentDelegateRewriteNoChanges"
 msgid "No changes detected"
 msgstr ""

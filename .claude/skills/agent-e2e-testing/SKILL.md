@@ -235,8 +235,10 @@ Every stream of the conversation replays the same entry. Without one, a mocked
 stream returns no edits.
 
 With `cutOff: true` the stream ends at its output limit: the field its `content`
-ends in isn't complete, and the fields after it never came
-(`features/agent/rewrite-cut-off.test.ts`).
+ends in isn't complete, and the fields after it never came. With
+`error: '<message>'` the request fails after the `content`, as when the provider
+reports an error. `features/agent/rewrite-unfinished.test.ts` uses both, and
+breaks the stream on its way to the page (`breakStream`: a wrapped `fetch`).
 
 Give the entry `usage: { inputTokens, outputTokens }` and each stream reports
 them when it ends, so a test can check the conversation's usage (the menu "Show
@@ -252,6 +254,12 @@ isn't made). Give such an entry a text too: a response without a block isn't
 recorded, and the next request would play the same entry again.
 `features/agent/turn-end.test.ts` stages a cut-off reply and a turn that the
 server ends with it.
+
+`error: '<message>'` on an `agent` entry ends the response with the provider's
+`error` event after the entry's content, in place of its end. No spec of the
+conversation uses it yet: the loop sends a request that failed in transit again,
+and the mock fails it the same way. The loop's unit spec covers a failed
+response.
 
 ### Optional `restore` entry — restore the latest conversation
 
@@ -439,6 +447,7 @@ Add new ones following `data-test="agent-<thing>"`:
 | `[data-test-server-tool="<name>"]`         | A line of a server tool (`load_skills`, `create_plan`, …).                                                          |
 | `[data-test="agent-notice"]`               | A notice, the panel's own line; `data-test-notice` names it (`conversation_summarised`, `reply_cut_off`, …).        |
 | `[data-test="agent-rewrite-cut-off"]`      | The rewrite's approval offers fewer fields than were asked for: `data-test-count` is how many it leaves out.        |
+| `[data-test="agent-rewrite-failed"]`       | The same, since the rewrite's request failed.                                                                       |
 | `[data-test="agent-tool"]`                 | A line of one of the page's tools: `data-test-tool` is its name, `data-test-status` `active`, `success` or `error`. |
 | `[data-test="agent-plan"]`                 | The plan above the input, while one runs or waits for its approval.                                                 |
 | `[data-test="agent-plan-step"]`            | A step of it: `data-test-status` is `pending`, `in_progress` or `completed`.                                        |
@@ -511,12 +520,12 @@ still real, so auth code stays exercised in tests.
   different agent responses for different inputs, write two tests.
 - **Project-authored scripts via module config**. Scripts live inline in test
   files; there's no `defineBlokkliAgentMockScript()` (yet).
-- **Error injection / partial-stream pacing / reasoning blocks**. The mock has
-  no state, so a script can't make one request fail and the next succeed. The
-  loop's unit spec covers a failed, a cut-off and a stopped response
-  (`server/classes/Session/index.spec.ts`, with `play()`: stream events per
-  request); `features/agent/stop.test.ts` and `retry.test.ts` cover the editor's
-  side.
+- **A request that fails once / partial-stream pacing / reasoning blocks**. The
+  mock has no state, so a script can't make a request fail and the same request
+  succeed when it's sent again. The loop's unit spec covers a failed, a cut-off
+  and a stopped response (`server/classes/Session/index.spec.ts`, with `play()`:
+  stream events per request); `features/agent/stop.test.ts` and `retry.test.ts`
+  cover the editor's side.
 - **Auth bypass**. Tests still run the real HMAC handshake — deliberately, so
   auth regressions surface here.
 
