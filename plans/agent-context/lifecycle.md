@@ -392,7 +392,8 @@ All five phases are built. What differs from the plan above, and what was found:
   rewrite the server's messages, and a 500 makes `useGraphqlMutation` throw:
   both cases of the plan's "Not known yet" could be staged.
 - **Hooks:** `agent-welcome`, `agent-show-conversations`, `agent-conversation`
-  (`data-test-uuid`), `agent-conversation-delete`, `panel-sheet-close`.
+  (`data-test-uuid`), `agent-conversation-delete`, `panel-sheet-close`,
+  `agent-attachment`, `agent-error`.
 - **French and Italian** have the five new texts, and little else of the agent's
   (187 of its 214 texts are untranslated there).
 - **Not built:** the spec that pins the stored state's schema to `STATE_VERSION`
@@ -411,11 +412,19 @@ the change taken out again.
 | The reasons of a stored state that isn't read                                              | `server/helpers/storedState.spec.ts`          |
 | `replace`, `cleanup`, the idle prune closing the peer                                      | `server/classes/SessionManager/index.spec.ts` |
 | Which message was lost, and which goes back                                                | `app/helpers/lostMessage.spec.ts`             |
-| A new conversation: a waiting question, a late text                                        | `features/agent/new-conversation.test.ts`     |
-| A refused switch: kept, and deleted when `unreadable`                                      | `features/agent/conversation-refused.test.ts` |
+| A new conversation: a waiting question, a waiting plan, a late text                        | `features/agent/new-conversation.test.ts`     |
+| A switch: shown when the server has it, no message before; deleting (four situations)      | `features/agent/conversation-list.test.ts`    |
+| A refused switch: kept for each reason and for an error, deleted when `unreadable`         | `features/agent/conversation-refused.test.ts` |
 | The panel appears with the conversation it restores                                        | `features/agent/conversation-restore.test.ts` |
-| A closed connection (seven situations)                                                     | `features/agent/connection-loss.test.ts`      |
+| A closed connection (eleven situations)                                                    | `features/agent/connection-loss.test.ts`      |
 | A save that fails: `false`, and a failed request                                           | `features/agent/save-failed.test.ts`          |
+
+The eleven of a closed connection: the conversation that is shown and not the
+latest; a turn that ran (the message back with its attachment, the plan of the
+lost turn gone, what the user wrote meanwhile kept, an attempt to connect that
+fails); a save that was under way; a prompt of the editor that waited; a new
+conversation's first turn, with and without an older conversation; a stored
+conversation that the server refuses, kept or deleted; an empty panel.
 
 The E2E specs are under `test/e2e-drupal/`. No request went to the model, and
 nothing was tried by hand in a browser. Without a test: see "Not checked" in the

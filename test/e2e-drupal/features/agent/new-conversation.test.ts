@@ -39,6 +39,24 @@ const question: MockScript[number] = {
   ],
 }
 
+const plan: MockScript[number] = {
+  type: 'agent',
+  content: [
+    {
+      type: 'tool_use',
+      id: 'tu_plan',
+      name: 'create_plan',
+      input: {
+        title: 'Two searches',
+        steps: [
+          { label: 'First', description: 'Search for the first word.' },
+          { label: 'Second', description: 'Search for the second word.' },
+        ],
+      },
+    },
+  ],
+}
+
 /** How many rows of each kind the panel's conversation has. */
 const rows = (page: Page) =>
   page.evaluate(() => {
@@ -98,6 +116,31 @@ describe('agent: a new conversation while the agent works', async () => {
       tool: 1,
       welcome: 0,
     })
+  })
+
+  it('leaves nothing of a plan that waited for its approval', async () => {
+    const page = await openEditor(sandbox, 'Anna Keller', PATH, {
+      mockScript: [plan, text('After.')],
+    })
+    pages.push(page)
+    await openAgentPanel(page)
+    await submitAgentPrompt(page, 'First')
+    const shown = page.locator('[data-test="agent-plan"]')
+    await page.locator('[data-test="agent-plan-approve"]').waitFor()
+
+    await page.locator('[data-test="agent-new-conversation"]').click()
+    await shown.waitFor({ state: 'detached' })
+    expect(await rows(page)).toMatchObject({
+      user: 0,
+      assistant: 0,
+      welcome: 1,
+    })
+
+    // The new conversation is the server's too: its first message gets the
+    // script's first reply, a plan of its own that waits.
+    await submitAgentPrompt(page, 'Second')
+    await page.locator('[data-test="agent-plan-approve"]').waitFor()
+    expect(await rows(page)).toMatchObject({ user: 1, welcome: 0 })
   })
 
   it("shows no text that was on its way from the conversation's server", async () => {

@@ -788,12 +788,19 @@ Open from it:
 
 ### Not checked
 
-- **The lifecycle's parts without a test of their own:** attachments going back
-  into the input (the text is tested); a save that is still under way when the
-  connection is back (`conversation.saved()`); a prompt of the editor that
-  waited for the connection; the reasons `busy` and `newer` in the panel (the
-  server's side is in the unit specs, the panel treats them as `signature`).
-  Nothing of it was tried by hand in a browser.
+- **The lifecycle's parts that only a unit spec covers,** since the mock
+  provider streams a response at once and keeps no state: a new conversation
+  while a text is written, while a summary is written and while a tool of a
+  prompt runs; a stop and then a new conversation while a tool still runs; a
+  late result of an earlier response's call. Also the idle prune after five
+  minutes (for the editor it's a closed connection, which the E2E specs cover).
+- **The reasons `newer`, `busy` and `unreadable` in the E2E specs** are the
+  server's `signature` refusal with its reason changed on the way to the page:
+  the browser can't sign a state. That the server gives each reason is in the
+  unit specs.
+- **Without any test:** the routing's usage after a new conversation (the mock's
+  routing reports none). Nothing of the lifecycle was tried by hand in a
+  browser.
 - **Stated from Anthropic's docs, not seen here:** that Sonnet 5.5 and Opus 5.5
   refuse a forced tool call, which is why routing needs a `routing: true` model
   ("Small fixes on the way").

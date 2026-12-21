@@ -1,5 +1,5 @@
 <template>
-  <div class="relative max-w-full min-w-0">
+  <div class="relative max-w-full min-w-0" data-test="agent-attachment">
     <button
       v-if="removable"
       :title="$t('aiAgentRemoveAttachment', 'Remove attachment')"

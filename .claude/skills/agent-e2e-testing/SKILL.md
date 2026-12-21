@@ -420,6 +420,8 @@ Add new ones following `data-test="agent-<thing>"`:
 | `[data-test="agent-conversation"]`         | A stored conversation in the list: `data-test-uuid` is its id. A click opens it.                                    |
 | `[data-test="agent-conversation-delete"]`  | Its delete action. The list's sheet closes with `panel-sheet-close`.                                                |
 | `[data-test="agent-welcome"]`              | The welcome screen: the panel has no conversation.                                                                  |
+| `[data-test="agent-attachment"]`           | An attachment: in the input (scope it with `agent-input`), and in a message.                                        |
+| `[data-test="agent-error"]`                | An error's row in the conversation.                                                                                 |
 | `[data-test-server-tool="<name>"]`         | A line of a server tool (`load_skills`, `create_plan`, …); `conversation_summarised` and `connection_lost` too.     |
 | `[data-test="agent-tool"]`                 | A line of one of the page's tools: `data-test-tool` is its name, `data-test-status` `active`, `success` or `error`. |
 | `[data-test="agent-plan"]`                 | The plan above the input, while one runs or waits for its approval.                                                 |
@@ -467,10 +469,19 @@ between the editor and the agent's server. Call it before the panel opens.
   (`conversation-refused.test.ts`).
 - `fromEditor` sees each message of the editor and can send the page one, as if
   the server had sent it just then (`new-conversation.test.ts`).
+- `socket.holdServer()` holds back what the server sends, and returns the
+  function that lets it through: the time in which the editor waits for an
+  answer (`conversation-list.test.ts`).
 
 What the adapter answers is staged with `page.route` on
 `/api/graphql_middleware/…`: a stored conversation with another signature
-(`conversation-refused.test.ts`), a save that fails (`save-failed.test.ts`).
+(`breakStoredSignatures`), a save that fails (`save-failed.test.ts`), a save or
+a load that takes its time (`connection-loss.test.ts`,
+`conversation-list.test.ts`).
+
+The plan, the attachments of the input and the conversations' list leave with a
+transition of up to 600 ms: wait for them to be detached before counting what
+the panel shows.
 
 ### Authenticated state in mock mode
 

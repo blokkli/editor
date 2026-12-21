@@ -43,6 +43,12 @@ const listed = (page: Page) =>
     )
 
 /**
+ * What the server's refusal is changed to: another reason, or an error in
+ * its place. Null leaves it as it is.
+ */
+type Answer = RestoreRefusal | 'error' | null
+
+/**
  * A stored conversation that the server refuses to restore. The page shows
  * a conversation ("Beta") and has an earlier one stored ("Alpha"), whose
  * stored signature the test changes on its way to the editor.
@@ -54,8 +60,11 @@ describe('agent: a stored conversation that the server refuses', async () => {
   let page: Page
   /** The id of the earlier conversation. */
   let alpha = ''
-  /** The reason the server's refusal is changed to, on its way to the page. */
-  let reason: RestoreRefusal | null = null
+  /**
+   * What the server's refusal is changed to, on its way to the page:
+   * another reason, or an error in its place. Not changed when null.
+   */
+  let answer: Answer = null
 
   beforeAll(async () => {
     resetSandbox(sandbox)
@@ -67,10 +76,14 @@ describe('agent: a stored conversation that the server refuses', async () => {
     )
 
     await interceptAgentSocket(page, {
-      fromServer: (message) =>
-        message.type === 'conversation_restore_failed' && reason
-          ? { ...message, reason }
-          : message,
+      fromServer(message) {
+        if (message.type !== 'conversation_restore_failed' || !answer) {
+          return message
+        }
+        return answer === 'error'
+          ? { type: 'error', errorType: 'bad_request', message: 'No.' }
+          : { ...message, reason: answer }
+      },
     })
 
     await breakStoredSignatures(page)
@@ -120,18 +133,45 @@ describe('agent: a stored conversation that the server refuses', async () => {
   const entry = (uuid: string) =>
     page.locator(`[data-test="agent-conversation"][data-test-uuid="${uuid}"]`)
 
-  it('keeps both sides where they were, and the stored conversation', async () => {
-    const deletes = countMutations(page, 'pbAgentConversationDelete')
-    await openList()
-    await entry(alpha).click()
+  /** Closes the list, and waits until it has left. */
+  async function closeList() {
+    const close = page.locator('[data-test="panel-sheet-close"]')
+    await close.click()
+    await close.waitFor({ state: 'detached' })
+  }
 
-    await expect.poll(() => messageTexts(page)).toHaveLength(1)
-    expect(await userMessages(page)).toEqual(messages('Beta'))
-    expect(await listed(page)).toContain(alpha)
-    expect(deletes()).toBe(0)
+  // Refusals after which the stored conversation may be opened again
+  // later: by another secret, by a newer server, when the agent is done.
+  // And a refusal that comes as an error.
+  const kept: [string, Answer][] = [
+    ["its signature doesn't fit", null],
+    ['a newer server stored it', 'newer'],
+    ['the agent is busy', 'busy'],
+    ['the server answers with an error', 'error'],
+  ]
+  for (const [why, changed] of kept) {
+    it(`keeps both sides where they were when ${why}`, async () => {
+      answer = changed
+      const deletes = countMutations(page, 'pbAgentConversationDelete')
+      await openList()
+      await entry(alpha).click()
 
-    // The server has the same conversation as the panel: its second reply.
-    await page.locator('[data-test="panel-sheet-close"]').click()
+      await expect.poll(() => messageTexts(page)).toHaveLength(1)
+      expect(await userMessages(page)).toEqual(messages('Beta'))
+      // The error is the restore's: it's no row of the conversation.
+      expect(await page.locator('[data-test="agent-error"]').count()).toBe(0)
+      expect(await listed(page)).toContain(alpha)
+      expect(deletes()).toBe(0)
+      // The agent takes messages again.
+      await closeList()
+      expect(await page.locator('[data-test="agent-more"]').isDisabled()).toBe(
+        false,
+      )
+    })
+  }
+
+  it('has left the server with the conversation it had', async () => {
+    // Its second reply.
     await submitAgentPrompt(page, 'Again')
     await waitForAgentReply(page, 'Two.')
     expect(await userMessages(page)).toEqual(messages('Beta', 'Again'))
@@ -139,7 +179,7 @@ describe('agent: a stored conversation that the server refuses', async () => {
 
   // Last: the stored conversation is gone after it.
   it('deletes a stored conversation that can never be read again', async () => {
-    reason = 'unreadable'
+    answer = 'unreadable'
     const deleted = nextMutation(page, 'pbAgentConversationDelete')
     await openList()
     await entry(alpha).click()
