@@ -273,16 +273,19 @@ Go on with small changes if no request is marked as a summary by then.
 
 ## Results
 
-| Case | Run        | Result               | What was seen                                                                                                                                                                                                                         |
-| ---- | ---------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | 2026-12-21 | pass, with remarks   | Read once, edited without reading again, nothing deleted. A retry of the first message can miss the cache (below).                                                                                                                    |
-| 2    | 2026-12-21 | pass, with remarks   | 150, then 120, each after a read of that one paragraph. The answers were German, the prompts English (below).                                                                                                                         |
-| 3    | 2026-12-21 | pass, with a finding | Stop, retry and edit worked, nothing was added twice, also after a stop with a change on the page (3d). After the edit the model was told of selected paragraphs that were gone (below).                                              |
-| 4    | 2026-12-21 | pass, with remarks   | After the reload the model went on with the second step, and the first request read all 39,224 tokens from the cache. A text was changed without the approval its tool asks for (below).                                              |
-| 5    | 2026-12-21 | pass, with remarks   | The model loaded what it needed and every call was valid at once. It answered in English, then in German from the second prompt on. A tool that is loaded already was referred to again (below).                                      |
-| 6    | 2026-12-21 | pass, with remarks   | The model said that `v-if` isn't possible, used `<details>`, and the write passed at once: nothing was refused. In 6b, a refusal asked for on purpose was fixed with `retry_tool_call` and the one text.                              |
-| 7    | 2026-12-21 | pass                 | The model said at once that the structure can't change while translating, without a call, and asked for facts about the kiosk.                                                                                                        |
-| 8    | 2026-12-21 | pass, with remarks   | One summary, in the middle of the second prompt's work. The model went on with that work from it, and named both changed sections at the end. Its summary says that the guide needn't be read again, though its text is gone (below). |
+| Case | Run                         | Result               | What was seen                                                                                                                                                                                                                         |
+| ---- | --------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | 2026-12-21                  | pass, with remarks   | Read once, edited without reading again, nothing deleted. A retry of the first message can miss the cache (below).                                                                                                                    |
+| 2    | 2026-12-21                  | pass, with remarks   | 150, then 120, each after a read of that one paragraph. The answers were German, the prompts English (below).                                                                                                                         |
+| 3    | 2026-12-21                  | pass, with a finding | Stop, retry and edit worked, nothing was added twice, also after a stop with a change on the page (3d). After the edit the model was told of selected paragraphs that were gone (below).                                              |
+| 3    | 2026-12-21, after the fixes | pass                 | Stop after a change, retry and edit: nothing twice, English throughout, the stopped request has its usage, and the edit names no paragraph that is gone (below).                                                                      |
+| 4    | 2026-12-21                  | pass, with remarks   | After the reload the model went on with the second step, and the first request read all 39,224 tokens from the cache. A text was changed without the approval its tool asks for (below).                                              |
+| 5    | 2026-12-21                  | pass, with remarks   | The model loaded what it needed and every call was valid at once. It answered in English, then in German from the second prompt on. A tool that is loaded already was referred to again (below).                                      |
+| 5    | 2026-12-21, after the fixes | pass, with a finding | English in all three answers, also after the German word. The three tools that the skill had brought were not referred to again. Four paragraphs named in an answer weren't links: their UUIDs were in code spans (below).            |
+| 6    | 2026-12-21                  | pass, with remarks   | The model said that `v-if` isn't possible, used `<details>`, and the write passed at once: nothing was refused. In 6b, a refusal asked for on purpose was fixed with `retry_tool_call` and the one text.                              |
+| 7    | 2026-12-21                  | pass                 | The model said at once that the structure can't change while translating, without a call, and asked for facts about the kiosk.                                                                                                        |
+| 8    | 2026-12-21                  | pass, with remarks   | One summary, in the middle of the second prompt's work. The model went on with that work from it, and named both changed sections at the end. Its summary says that the guide needn't be read again, though its text is gone (below). |
+| 8    | 2026-12-21, after the fixes | pass                 | One summary, in the middle of the second prompt's work. The model read the composition again before it edited, as the note now says, and named both changed sections at the end. English throughout.                                  |
 
 ### Case 1
 
@@ -409,6 +412,43 @@ Remarks:
   has no facts for the others, so it asked. The prompt doesn't lead to a stop
   after a change: 3d.
 
+**The second run, after the fixes** (`3a-2`, `3b-2`, `3c-2`; about 23 cents: 12
+for the first run with "Go on", 2 for the retry, 9 for the edit). Pass.
+
+- **The stop** came after a change this time: `add_paragraphs` had finished,
+  with two items. After "Go on" the model added nothing again: it read the two
+  intro texts' fields and shortened them.
+- **The stopped request has its usage** (fix 4): 465 tokens written and 31,877
+  read, no output.
+- **English throughout** (fix 3): the opening has "The user's language is
+  English.", and the model's questions and its three final answers are English.
+  The texts it wrote into the page are German. After the edit the routing found
+  the same language, and the model wasn't told again.
+- **The edit names no paragraph that is gone** (fix 1): the new first message
+  has no note on a selection, and no call asked for a paragraph that isn't
+  there. The transcript doesn't say what was selected when the message was
+  edited.
+- **The retry** read all 33,749 tokens before it from the cache and wrote none.
+  **The edit** read the head (15,662) and wrote the rest. Both as in the first
+  run.
+- **Every verdict unchanged,** over 17 requests and two truncations. Each
+  request sent the reasoning of the responses before it back (three or four
+  blocks), with the check set to fail, and none was refused.
+- No call refused, no result with an error, nothing loaded twice.
+
+Remarks:
+
+- **An answer the model didn't follow.** It offered "Add all three with general,
+  non-specific wording", the user chose that, and it added two: the dog's
+  question is on the page. It said so at the end, and offered the third.
+- **A tool called without loading it.** After the edit the routing didn't pick
+  `get_page_structure`, and the model called it at once, without `load_tools`.
+  It ran: the call has no input. As built, though the system prompt says to load
+  first.
+- **A second question on dogs** after the edit ("Wie melde ich meinen Hund
+  an?"): the user's choice among the model's options. The model said that the
+  two overlap.
+
 #### 3d
 
 About 10 cents. The stop came while the model wrote its second call: the first
@@ -443,7 +483,8 @@ About 17 cents: 11 up to the stop, 5 after the reload.
 - **The plan went on:** `complete_plan_step` answered with the second step's end
   and the third as next, so the server had the plan and its progress. The model
   didn't repeat the first step and didn't read the page again before the second.
-  Not seen in a transcript: whether the panel showed the plan again.
+  The panel showed the plan again after the reload, with its first step ticked
+  (the user, asked afterwards).
 - **The content:** every fact of the intro and the three tips is on the page.
   The model renamed the old section to "Öffnungszeiten" when the prices left it,
   and said so; it pointed to the text "Für Kinder", which now repeats a tip.
@@ -502,6 +543,67 @@ Remarks:
     characters, about 2,000 tokens. A token count says the same ("The fixes").
   - **Possible:** the log knows the loaded tools as it knows the skills, and a
     load leaves them out and says so.
+
+**The second run, after the fixes** (`5-2`; three prompts, nine requests, about
+11 cents). Pass, with a finding.
+
+- **English in all three answers** (fix 3): the opening has "The user's language
+  is English.", and the answer to the prompt with the German word is English, as
+  is the one after it. The chart's title, axes and footnote are German, as the
+  page is.
+- **A loaded tool isn't referred to again** (fix 5): the model called
+  `load_skills` and `load_tools` in one response again, and `load_tools` named
+  three tools that the skill `charts` brought. Its result referred to the one
+  that was new (`get_child_paragraphs`), and the model was told "Loaded before:
+  get_town_data, create_chart, get_chart_type_options." It called two of them in
+  its next response, each valid at once.
+- **What it saved:** the request after the load wrote 9,519 tokens, where the
+  first run's wrote 11,627, though this one loaded a skill more
+  (`adding-new-paragraphs`, 2,185 characters). About 2,600 tokens, as the
+  estimate said.
+- **The chart:** 1.10, 2.20 and 3.80 francs for 17, 35 and 60 litres, the
+  figures of `get_town_data`. The model said that the chart follows the section
+  on the finances without a title of its own, and offered one.
+- **Every verdict unchanged.** No call before its load, none refused, no result
+  with an error. The first request read nothing from the cache: 47 minutes after
+  the request before it.
+
+The finding:
+
+- **Paragraphs named in an answer weren't links.** The answer to "Where on the
+  page does the word "Sprache" occur?" names four paragraphs, each by its UUID
+  in a code span (`` `14ee67e6-…` ``). The panel shows a paragraph's UUID as a
+  link labelled with the paragraph's type (`linkifyBlockUuids`,
+  `app/helpers/linkifyBlockUuids.ts`), but leaves code alone, on purpose: a code
+  block, and a code span too. So the user saw four UUIDs. Seen by the user in
+  the panel, not in the transcript.
+  - The system prompt asks for it both ways: "write its bare UUID inline … emit
+    the UUID on its own" (`architecture`, against a markdown link; code isn't
+    named), and "They don't care about UUIDs (this is never shown to them in the
+    editor)" (`interaction`).
+  - **How often:** this is the one answer of the series' 17 transcripts with a
+    UUID in it, bare or not. The other answers name paragraphs by their words.
+  - **Decided** (the user, 2026-12-21), both:
+    1. A code span that holds one UUID and nothing else becomes the link. A code
+       block and a span with other text stay as they are.
+    2. One wording for both sections: the user never sees a UUID, the editor
+       shows a paragraph's as a link labelled with its type; so plain text,
+       without backticks, quotes, brackets or a markdown link, and only a
+       paragraph's.
+  - **The wording, checked** (5 single requests, 11.6 cents: the request that
+    gave this answer, replayed):
+
+    | The two lines | Requests | UUIDs, and how                                                                                               |
+    | ------------- | -------- | ------------------------------------------------------------------------------------------------------------ |
+    | As they were  | 2        | 5 and 4, all plain. One answer says of a UUID that it "is not this one", the other shortens one ("24ffc759") |
+    | Reworded      | 3        | 4 each, all plain, each where the link belongs: after the paragraph's name, or in its place                  |
+
+    With the test's own run, the old lines gave code spans in 1 of 3. The new
+    ones don't prove that it never happens: the first change is what makes it
+    harmless. What they change is that the model writes the UUID as a link and
+    not as a name the user reads.
+
+  - **Built:** `fba697e56` (the panel), `02f08b716` (the wording).
 
 ### Case 6
 
@@ -611,6 +713,38 @@ Remarks:
 - **The language was carried over:** "The user writes English, so I answer in
   English" is in the summary, and every answer after it is English.
 
+**The second run, after the fixes** (`8-2`; four prompts, twelve requests, about
+33 cents: 18 up to the cut, 7 for the summary, 8 after it). Pass.
+
+- **The cut:** once, at the same place: the request before it took 54,103
+  tokens, the model had called for the guide. The summary's response has no tool
+  call. The first request after it has the baseline `cut` and took 23,657
+  tokens, after 73,412.
+- **The reads are gone, and the model knows** (fix 2): the note above the
+  summary says "The results of your tool calls are gone with them: what you had
+  read of the page, and any guide. Read again what you need before you rely on
+  it or write to it." The summary says of the programme "version cuoujtd when
+  last read; read it again before editing", and its first next step is that
+  read. After the cut the model read the composition, then edited: the first run
+  edited from the summary's memory.
+- **The guide:** the summary has what the model needed of it, under "From the
+  guide" (the tokens for a ground, that a ground needs padding, the spacing
+  tokens), and no longer says that it needn't be read again. It wasn't read
+  again: two small edits, no warnings.
+- **The language** (fix 3): "The user's language is English." stands with the
+  editor's state after the summary, and every answer is English.
+- **The selection's note** has its new words (fix 1): "Selected in the editor
+  when the user sent their message: blokkli_composition (…)".
+- **The work:** both edits passed at once. For the chronicle the model read
+  first and changed the white ground of the sticky pictures too, and said so.
+  The last question: both sections with what changed, and "I haven't touched the
+  other six".
+- **Every verdict unchanged.** No second summary, no error, nothing refused.
+- As in the first run: the guide's result (19,309 tokens) was written to the
+  cache by the summary's request and cut with the rest.
+- **Not seen in a transcript:** what the panel shows of the messages before the
+  cut. Still to be said by the user.
+
 ## The series
 
 Run on 2026-12-21 with Sonnet 5.5: eleven transcripts, 93 requests, 1.72
@@ -655,14 +789,14 @@ Costs, seen and left as they are:
 
 Not seen: a call that the mode refuses (7), `edits` in a retry and a refusal the
 model didn't expect (6b), a stop while a call runs in the editor (3d), a plan
-that is rejected (4), what the panel shows after a reload (4) and after a cut
-(8).
+that is rejected (4), what the panel shows after a cut (8).
 
 ## The fixes
 
 Discussed with the user on 2026-12-21, finding by finding, and built the same
 day: 1 to 5. Finding 3 was decided twice: its check contradicted the first
-decision (below).
+decision (below). Then the cases 3, 5 and 8 were run again ("The reruns", at
+this section's end), which brought finding 7.
 
 1. **The selection's note.** The agent's tools keep selecting what they changed.
    Decided:
@@ -788,6 +922,37 @@ decision (below).
    Noted as a possible feature: a plan shows its steps' descriptions too (the
    tracker, "Left alone").
 
+7. **A paragraph named as code** (case 5's second run). The panel shows a
+   paragraph's UUID in an answer as a link, but left code alone, and the model
+   had written four UUIDs as code. Decided and built, both:
+   - The panel turns an inline code span that holds one UUID of a block of the
+     page, and nothing else, into the link (`fba697e56`). A code block, a span
+     with other text, and a UUID that is no block of the page stay code: that
+     one may be the page's own or a media's, not a block that was deleted.
+   - The two sections of the system prompt say the same, and what the user sees
+     (`02f08b716`). The check is with case 5's second run.
+
 Counted for finding 5 (free, `count_tokens`, Sonnet 5.5): a conversation with
 two loads takes 1,114 tokens without a reference to `create_chart`, 3,567 with
 one and 6,020 with two. Each reference counts, 2,453 tokens for this tool.
+
+### The reruns
+
+Cases 3, 5 and 8 again on 2026-12-21, after the fixes 1 to 5: five transcripts,
+38 requests, 67 cents. Each is "The second run" of its case.
+
+| Fix                           | Seen in | What                                                                                                   |
+| ----------------------------- | ------- | ------------------------------------------------------------------------------------------------------ |
+| 1, the selection's note       | 3, 8    | No note about paragraphs that are gone after the edit; the note's new words                            |
+| 2, after a cut                | 8       | The note says that the reads and any guide are gone; the model read the composition again, then edited |
+| 3, the language               | 3, 5, 8 | English in every answer, also after a German word in the prompt and after the cut                      |
+| 4, a stopped response's usage | 3       | The stopped request has its tokens                                                                     |
+| 5, a loaded tool              | 5       | `already_loaded`, one reference instead of four, about 2,600 tokens less                               |
+
+- **Every verdict unchanged,** 38 of 38, across a stop after a change, a retry,
+  an edit and a cut. No error about thinking, no call refused.
+- **Open:** what the panel shows of the messages before a cut (8), still to be
+  said by the user. Case 2 wasn't run again: its language is covered by 3, 5
+  and 8.
+- **Paid checks by the assistant,** single requests, in all about 1.74 of the 3
+  dollars agreed: the last 11.6 cents for finding 7's wording.
