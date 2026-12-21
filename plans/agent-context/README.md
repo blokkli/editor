@@ -667,6 +667,9 @@ under `src/modules/agent/runtime/` unless they say otherwise.
 
 ### Can cost a user something
 
+The four on saving, restoring and a new conversation are decided, with a fifth
+(a connection that closes): [lifecycle.md](lifecycle.md). Not built yet.
+
 - **A plan shows its steps' labels only.** A step's description, where the model
   notes what it will do, isn't sent to the client (`create_plan`). In the model
   test's case 4 it named a new title, which the model then wrote without the

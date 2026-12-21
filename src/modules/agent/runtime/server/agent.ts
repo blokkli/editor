@@ -46,7 +46,7 @@ export default defineWebSocketHandler({
         if (sessionManager.get(peer.id)) {
           sessionManager.cleanup(peer.id)
         }
-        sessionManager.create(peer.id)
+        sessionManager.create(peer)
         send(peer, { type: 'authenticated' })
         return
       }
@@ -71,9 +71,9 @@ export default defineWebSocketHandler({
       }
 
       // Reject state-mutating messages while the agent is processing.
-      // `new_conversation` is intentionally allowed through: it aborts the
-      // in-flight LLM call and clears pending tool calls, which is exactly
-      // what the user wants when they hit "new conversation" mid-approval.
+      // `new_conversation` is intentionally allowed through: it ends the
+      // conversation with what runs of it, which is exactly what the user
+      // wants when they hit "new conversation" mid-approval.
       if (session.isProcessing) {
         switch (data.type) {
           case 'init':
@@ -144,7 +144,11 @@ export default defineWebSocketHandler({
           break
 
         case 'new_conversation':
-          session.newConversation(peer, authSecret)
+          // Another session: what still runs of the conversation before
+          // can't reach this one. The answer tells the editor that every
+          // message from here on is the new conversation's.
+          sessionManager.replace(peer.id, session.successor())
+          send(peer, { type: 'conversation_started' })
           break
 
         case 'restore_conversation': {

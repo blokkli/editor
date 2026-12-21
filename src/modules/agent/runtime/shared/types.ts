@@ -1038,5 +1038,10 @@ export type ServerMessage =
        */
       partial?: true
     }
+  /**
+   * The answer to `new_conversation`: the messages before it were the
+   * earlier conversation's, those after it are the new one's.
+   */
+  | { type: 'conversation_started' }
   | { type: 'conversation_restored' }
   | { type: 'conversation_restore_failed'; reason: string }

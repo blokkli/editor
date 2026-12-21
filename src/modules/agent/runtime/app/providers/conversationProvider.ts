@@ -85,6 +85,14 @@ export type ConversationProvider = {
 
   // Resets
   clearAll: () => void
+  /**
+   * Which of the conversations that the panel has shown it shows now: another
+   * number after the panel was cleared, and after a stored conversation
+   * replaced what it showed. What began in one conversation and ends in
+   * another (a tool call, a request) compares the two, and writes nothing
+   * into a conversation that isn't its own.
+   */
+  generation: () => number
   ensureConversationId: () => string
 
   // Transcript dialog
@@ -124,6 +132,12 @@ export default function conversationProvider({
 
   const transcriptContent = ref<Transcript | null>(null)
   const showTranscript = ref(false)
+
+  let shownGeneration = 0
+
+  function generation(): number {
+    return shownGeneration
+  }
 
   function pushUser(
     content: string,
@@ -272,6 +286,7 @@ export default function conversationProvider({
   }
 
   function clearAll(): void {
+    shownGeneration++
     items.value = []
     activeItem.value = null
     activeConversationId.value = null
@@ -297,11 +312,14 @@ export default function conversationProvider({
   const parseFromAdapter = parseConversationData
 
   function applyRestoredData(parsed: ParsedConversation): void {
+    shownGeneration++
     items.value = parsed.conversation
     usageTurns.value = parsed.usageTurns
     openUsage = null
     feedbackItemIds.value = new Set(parsed.feedbackItemIds)
     activeItem.value = null
+    // The details of the calls that the panel showed before.
+    toolDetails.clear()
     // The model knows the page as it was when the conversation was saved.
     pageChanges.resume(parsed.pageCursor)
   }
@@ -426,6 +444,7 @@ export default function conversationProvider({
     setToolDetail,
 
     clearAll,
+    generation,
     ensureConversationId,
 
     setTranscript,

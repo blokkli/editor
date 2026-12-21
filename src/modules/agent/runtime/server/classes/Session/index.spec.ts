@@ -165,7 +165,8 @@ function setup(
   results: Results = {},
   { onMessage, capabilities, toolNames }: SetupOptions = {},
 ) {
-  const session = new Session(tools)
+  // The conversation's session: a new conversation has another one.
+  let session = new Session(tools)
   const sent: ServerMessage[] = []
   let turnEnded: (() => void) | null = null
 
@@ -216,7 +217,10 @@ function setup(
   }
 
   return {
-    session,
+    /** The session of the conversation that runs now. */
+    get session() {
+      return session
+    },
     sent,
     /** Sends a prompt and waits for the turn to end. */
     prompt(prompt: string, options: Partial<SessionStartOptions> = {}) {
@@ -229,6 +233,12 @@ function setup(
           ...options,
         })
       })
+    },
+    /** The user starts a new conversation. */
+    newConversation() {
+      const ended = session
+      session = ended.successor()
+      ended.detach()
     },
     /**
      * The transcript, with the conversation after its opening: the editor's
@@ -847,12 +857,12 @@ describe('the agent loop', () => {
   })
 
   it('starts the log again with a new conversation', async () => {
-    const { prompt, transcript, session, peer } = setup([
+    const { prompt, transcript, newConversation } = setup([
       agent('One.'),
       agent('Two.'),
     ])
     await prompt('First')
-    session.newConversation(peer, SECRET)
+    newConversation()
     await prompt('Second')
 
     const requests = transcript().requests
@@ -1109,6 +1119,239 @@ describe('a response that the user stops', () => {
         t1: '{"error":"The editor sent no result for this call."}',
       })
       expect(env.session.isProcessing).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('a new conversation while the agent works', () => {
+  const writes = [
+    agent('Writing.', call('t1', 'write_page', { text: 'New' })),
+    agent('Then this.'),
+  ]
+  const results: Results = { write_page: () => ({ success: true }) }
+
+  /**
+   * Starts a turn, and a new conversation at the first message of it that
+   * `when` picks: as the editor's message would arrive, after what the
+   * session was doing. Resolves when the turn has ended, with what the
+   * session of the first conversation sent after the new one began.
+   */
+  async function interrupted(
+    script: MockScript,
+    when: (message: ServerMessage) => boolean,
+    options: {
+      results?: Results
+      start?: Partial<SessionStartOptions>
+      /** What the user does before the new conversation. */
+      before?: (env: ReturnType<typeof setup>) => void
+    } = {},
+  ) {
+    let began = -1
+    const env = setup(script, options.results ?? results, {
+      onMessage: (message) => {
+        if (began >= 0 || !when(message)) return
+        began = 0
+        queueMicrotask(() => {
+          options.before?.(env)
+          env.newConversation()
+          began = env.sent.length
+        })
+        // The editor is still at work on it.
+        return true
+      },
+    })
+    const first = env.session
+    void env.prompt('First', options.start)
+    await vi.waitFor(() => {
+      expect(began).toBeGreaterThan(0)
+      expect(first.isProcessing).toBe(false)
+    })
+    return { env, first, after: () => env.sent.slice(began) }
+  }
+
+  const isToolCall = (message: ServerMessage) => message.type === 'tool_call'
+
+  it('leaves nothing of a stopped response in it', async () => {
+    const { env, after } = await interrupted(writes, isToolCall, {
+      before: (env) => env.session.cancel(env.peer),
+    })
+    expect(after()).toEqual([])
+
+    await env.prompt('Second')
+    expect(rows(env.stored())).toEqual([
+      { kind: 'prompt', blocks: [{ type: 'text', text: 'Second' }] },
+      {
+        kind: 'response',
+        blocks: [
+          { type: 'text', text: 'Writing.' },
+          call('t1', 'write_page', { text: 'New' }),
+        ],
+      },
+      {
+        kind: 'results',
+        blocks: [
+          {
+            type: 'tool_result',
+            tool_use_id: 't1',
+            content: '{"success":true}',
+          },
+        ],
+      },
+      { kind: 'response', blocks: [{ type: 'text', text: 'Then this.' }] },
+    ])
+  })
+
+  it('takes a message at once', async () => {
+    let second: Promise<void> | null = null
+    const env = setup(writes, results, {
+      onMessage: (message) => {
+        if (second || message.type !== 'tool_call') return
+        second = Promise.resolve()
+        queueMicrotask(() => {
+          env.newConversation()
+          second = env.prompt('Second')
+        })
+        return true
+      },
+    })
+    void env.prompt('First')
+    await vi.waitFor(() => expect(second).not.toBeNull())
+    await second
+
+    expect(env.sent.filter((m) => m.type === 'error')).toEqual([])
+    expect(env.sent.findLast((m) => m.type === 'done')).toEqual({
+      type: 'done',
+      message: 'Then this.',
+    })
+    expect(env.transcript().messages.map((row) => row.type)).toEqual([
+      'user',
+      'agent',
+      'user',
+      'agent',
+    ])
+  })
+
+  it('gets nothing of a response that was writing its text', async () => {
+    const { env, after } = await interrupted(
+      [agent('One.')],
+      (message) => message.type === 'text_delta',
+    )
+    expect(after()).toEqual([])
+    expect(env.transcript().messages).toEqual([])
+  })
+
+  it('gets nothing of a plan that waited for its answer', async () => {
+    const { env, after } = await interrupted(
+      [
+        agent(
+          call('t1', 'create_plan', {
+            title: 'Two changes',
+            steps: [
+              { label: 'First', description: 'Write the first.' },
+              { label: 'Second', description: 'Write the second.' },
+            ],
+          }),
+        ),
+      ],
+      (message) => message.type === 'server_tool_result',
+    )
+    expect(after()).toEqual([])
+    expect(env.transcript().messages).toEqual([])
+  })
+
+  it('gets nothing of a tool that a prompt ran', async () => {
+    const { env, after } = await interrupted([agent('One.')], isToolCall, {
+      start: { autoExecuteTools: [{ toolName: 'read_page', params: {} }] },
+    })
+    expect(after()).toEqual([])
+    expect(env.transcript().messages).toEqual([])
+  })
+
+  it('gets nothing of a summary that was being written', async () => {
+    const usage = { inputTokens: 1200, outputTokens: 10 }
+    const env = setup([
+      { type: 'ceiling', tokens: 1000 },
+      { type: 'summary', content: 'They greeted each other.' },
+      { ...agent('One.'), usage: { inputTokens: 300, outputTokens: 10 } },
+      { ...agent('Two.'), usage },
+      agent('Three.'),
+    ])
+    await env.prompt('First')
+    await env.prompt('Second')
+
+    // The third message finds the conversation over its ceiling.
+    let began = -1
+    const first = env.session
+    const stream = first as unknown as { provider: AIProvider }
+    const provider = stream.provider
+    Object.assign(first, {
+      provider: {
+        ...provider,
+        async *createStream(
+          ...args: Parameters<AIProvider['createStream']>
+        ): ReturnType<AIProvider['createStream']> {
+          // The new conversation begins while the summary is asked for.
+          env.newConversation()
+          began = env.sent.length
+          yield* provider.createStream(...args)
+        },
+      },
+    })
+    void env.prompt('Third')
+    await vi.waitFor(() => {
+      expect(began).toBeGreaterThan(0)
+      expect(first.isProcessing).toBe(false)
+    })
+
+    expect(env.sent.slice(began)).toEqual([])
+    expect(env.transcript().messages).toEqual([])
+  })
+})
+
+describe('the ids of the calls', () => {
+  it("keep a late result away from another response's call", async () => {
+    vi.useFakeTimers()
+    try {
+      const answers: Record<string, unknown> = {}
+      const calls: string[] = []
+      const env = setup(
+        [
+          agent(call('t1', 'read_page')),
+          agent(call('t2', 'read_page')),
+          agent('Done.'),
+        ],
+        {},
+        {
+          onMessage: (message) => {
+            if (message.type !== 'tool_call') return
+            calls.push(message.callId)
+            // The first call's tool takes longer than the server waits.
+            if (calls.length === 1) {
+              queueMicrotask(() => env.session.cancel(env.peer))
+            }
+            return true
+          },
+        },
+      )
+      const first = env.prompt('First')
+      await vi.advanceTimersByTimeAsync(60_000)
+      await first
+
+      const second = env.prompt('Second')
+      await vi.waitFor(() => expect(calls).toHaveLength(2))
+      // The first call's tool ends now.
+      env.session.resolveToolResult(calls[0]!, { result: { text: 'Late' } })
+      env.session.resolveToolResult(calls[1]!, { result: { text: 'Right' } })
+      await vi.advanceTimersByTimeAsync(0)
+      await second
+
+      Object.assign(
+        answers,
+        toolResults(env.stored().map((entry) => entry.blocks)),
+      )
+      expect(answers.t2).toBe('{"text":"Right"}')
     } finally {
       vi.useRealTimers()
     }
@@ -3205,7 +3448,7 @@ describe('a restored conversation', () => {
 
   it('has no such hash before its first request', () => {
     const env = setup([])
-    env.session.newConversation(env.peer, SECRET)
+    env.session.sendConversationState(env.peer, SECRET)
     expect(headHash(env)).toBeNull()
   })
 
@@ -3219,7 +3462,8 @@ describe('a restored conversation', () => {
     expect(headHash(second)).toBe(headHash(first))
 
     // And loses it with a new conversation.
-    second.session.newConversation(second.peer, SECRET)
+    second.newConversation()
+    second.session.sendConversationState(second.peer, SECRET)
     expect(headHash(second)).toBeNull()
   })
 

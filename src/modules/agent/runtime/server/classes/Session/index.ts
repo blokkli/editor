@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { Peer } from 'crossws'
 import type {
@@ -10,6 +11,7 @@ import type {
   PageState,
   SelectedBlock,
   PageChanges,
+  ServerMessage,
   Transcript,
   ToolCall,
   TranscriptMessage,
@@ -30,7 +32,7 @@ import type {
   StreamEvent,
   StreamOptions,
 } from '../../providers/types'
-import { send } from '../../helpers/socket'
+import { send as sendToPeer } from '../../helpers/socket'
 import { ConversationLog } from '../ConversationLog'
 import { Round } from '../Round'
 import { classifyError } from '../../helpers/errors'
@@ -146,6 +148,16 @@ function pageStateOfContext(ctx: PageContext): PageState {
 // Session class
 // ============================================================================
 
+/**
+ * One conversation of a connection: its messages, its system prompt and
+ * tools, its plan, and the loop that asks the model.
+ *
+ * A session holds the same conversation from its first message to its end.
+ * Another conversation on the connection (a new one, a restored one) is
+ * another session ({@link successor}), and the one before it is detached
+ * ({@link detach}). So a response that still runs when its conversation ends
+ * can only write to the session of that conversation, which nobody reads.
+ */
 export class Session {
   /** The conversation: every message, as it was sent or received. */
   private log = new ConversationLog()
@@ -159,6 +171,13 @@ export class Session {
 
   abortController: AbortController | null = null
   isProcessing = false
+  /** The conversation has ended: the session sends nothing more. */
+  private detached = false
+
+  /** A part of every call's id that only this session has. */
+  private readonly id = randomUUID().slice(0, 8)
+  /** How many calls the session has sent to the editor. */
+  private calls = 0
 
   /** The names of the editor's tools, as the client reported them. */
   toolNames: string[] = []
@@ -235,8 +254,25 @@ export class Session {
   /** Bundled tool metadata map for server-side resolution */
   private bundledToolMap: Map<string, ServerToolMetadata>
 
-  constructor(toolDefinitions: ServerToolMetadata[]) {
+  constructor(private toolDefinitions: ServerToolMetadata[]) {
     this.bundledToolMap = new Map(toolDefinitions.map((t) => [t.name, t]))
+  }
+
+  /**
+   * Sends a message to the editor, unless the conversation has ended: what
+   * the editor shows by then is another conversation.
+   */
+  private send(peer: Peer, message: ServerMessage): void {
+    if (this.detached) return
+    sendToPeer(peer, message)
+  }
+
+  /**
+   * An id for a call that the editor runs. None repeats, in this session
+   * or another: a result that arrives late finds no call to answer.
+   */
+  private nextCallId(): string {
+    return `tc_${this.id}_${this.calls++}`
   }
 
   /**
@@ -292,7 +328,7 @@ export class Session {
 
   start(peer: Peer, options: SessionStartOptions): void {
     if (this.isProcessing) {
-      send(peer, {
+      this.send(peer, {
         type: 'error',
         errorType: 'bad_request',
         message: 'Agent is already processing a request',
@@ -304,7 +340,7 @@ export class Session {
       try {
         this.removeFrom(options.replaces)
       } catch (e) {
-        send(peer, {
+        this.send(peer, {
           type: 'error',
           errorType: 'bad_request',
           message: (e as Error).message,
@@ -366,7 +402,7 @@ export class Session {
   cancel(peer: Peer): void {
     if (!this.isProcessing) {
       // Nothing runs: the client, which thought so, is told.
-      send(peer, { type: 'done' })
+      this.send(peer, { type: 'done' })
       return
     }
     if (this.stopRequested) return
@@ -400,63 +436,55 @@ export class Session {
   }
 
   getTranscript(peer: Peer): void {
-    send(peer, {
+    this.send(peer, {
       type: 'transcript',
       transcript: this.buildTranscript(),
     })
   }
 
-  newConversation(peer: Peer, authSecret: string): void {
-    this.abortController?.abort()
-    // Reject any in-flight tool calls so the agent loop doesn't hang and any
-    // late tool_result the client sends for them is a no-op against the fresh
-    // session (resolveToolResult silently ignores unknown callIds).
-    for (const pending of this.pendingToolCalls.values()) {
-      pending.reject(new Error('Cancelled'))
-    }
-    this.pendingToolCalls.clear()
-    this.log.clear()
-    this.head = null
-    this.headHash = null
-    this.lastDebugPayload = null
-    this.startRequestLog('new')
-    this.plan = null
-    if (this.pendingPlanApproval) {
-      this.pendingPlanApproval.resolve('stopped')
-      this.pendingPlanApproval = null
-    }
-    // The first message of the new conversation comes with the whole state.
-    this.lastAnnouncedPageState = undefined
-    this.stateBaselineUnknown = false
-    send(peer, { type: 'done' })
-    // Send empty state so adapter clears persisted data
-    this.sendConversationState(peer, authSecret)
+  /**
+   * A session for another conversation on this connection: with the same
+   * provider, on the same page, with the editor's same tools.
+   */
+  successor(): Session {
+    const next = new Session(this.toolDefinitions)
+    next.provider = this.provider
+    next.contextCeiling = this.contextCeiling
+    next.toolNames = this.toolNames
+    next.pageContext = this.pageContext && { ...this.pageContext }
+    return next
   }
 
-  cleanup(): void {
+  /**
+   * The conversation has ended: the user began another one, or the
+   * connection closed. A response that runs is stopped. Whatever it still
+   * does while it ends stays with this session, which sends nothing more.
+   */
+  detach(): void {
+    this.detached = true
     this.abortController?.abort()
     for (const pending of this.pendingToolCalls.values()) {
-      pending.reject(new Error('Session closed'))
+      pending.reject(new Error('The conversation ended.'))
     }
     this.pendingToolCalls.clear()
     if (this.pendingPlanApproval) {
       this.pendingPlanApproval.resolve('stopped')
       this.pendingPlanApproval = null
     }
-    this.plan = null
-    this.log.clear()
-    this.head = null
-    this.headHash = null
-    this.toolNames = []
-    this.pageContext = undefined
+    if (this.stopTimer) {
+      clearTimeout(this.stopTimer)
+      this.stopTimer = null
+    }
   }
 
   /**
    * Build a persistence snapshot and send it to the client.
    */
   sendConversationState(peer: Peer, authSecret: string): void {
+    // Nothing of a conversation that has ended is stored.
+    if (this.detached) return
     const state = this.getConversationStateForPersistence(authSecret)
-    send(peer, { type: 'conversation_state', state })
+    this.send(peer, { type: 'conversation_state', state })
   }
 
   /**
@@ -465,7 +493,7 @@ export class Session {
    * what the client last showed.
    */
   sendPlan(peer: Peer): void {
-    send(peer, { type: 'plan_update', plan: this.toClientPlan() })
+    this.send(peer, { type: 'plan_update', plan: this.toClientPlan() })
   }
 
   /**
@@ -646,6 +674,8 @@ export class Session {
    * Wait for the user to approve or reject the plan.
    */
   private waitForPlanApproval(): Promise<PlanAnswer> {
+    // The conversation has ended: no answer comes.
+    if (this.detached) return Promise.resolve('stopped')
     return new Promise((resolve) => {
       this.pendingPlanApproval = { resolve }
     })
@@ -669,7 +699,7 @@ export class Session {
 
     if (this.toolNames.length === 0) {
       this.isProcessing = false
-      send(peer, {
+      this.send(peer, {
         type: 'error',
         errorType: 'bad_request',
         message:
@@ -680,7 +710,7 @@ export class Session {
 
     if (!this.pageContext) {
       this.isProcessing = false
-      send(peer, {
+      this.send(peer, {
         type: 'error',
         errorType: 'bad_request',
         message:
@@ -700,7 +730,6 @@ export class Session {
 
     // A stop ends the request to the model, and whatever waits for it.
     const { signal } = (this.abortController = new AbortController())
-    let toolCallCounter = 0
     let planRetryCount = 0
     let streamRetryCount = 0
     const MAX_STREAM_RETRIES = 1
@@ -736,9 +765,8 @@ export class Session {
         } catch (error) {
           summaryFailure = error
         }
-        // A new conversation or a closed socket: there is no log to
-        // record the message in.
-        if (signal.aborted && !this.stopRequested) return
+        // The conversation has ended: nobody reads the message.
+        if (this.detached) return
       }
 
       // The model is told the editor's state: all of it with a
@@ -804,7 +832,7 @@ export class Session {
         ],
       })
       // The client names it to replace the message later (a retry, an edit).
-      send(peer, { type: 'prompt_recorded', entryId: userPrompt.id })
+      this.send(peer, { type: 'prompt_recorded', entryId: userPrompt.id })
 
       if (summaryFailure) throw summaryFailure
       // The user stopped the summary.
@@ -833,7 +861,7 @@ export class Session {
       if (signal.aborted) return
       // All of them said that the model has nothing to add.
       if (skipResponse) {
-        send(peer, { type: 'done' })
+        this.send(peer, { type: 'done' })
         return
       }
 
@@ -857,7 +885,7 @@ export class Session {
         }
 
         // Send thinking indicator
-        send(peer, { type: 'thinking' })
+        this.send(peer, { type: 'thinking' })
 
         // This response of the model, with its calls and their results.
         const round = new Round()
@@ -916,7 +944,7 @@ export class Session {
                 // The user reads the Swiss spelling; the conversation keeps
                 // the text as the model wrote it.
                 round.streamed(event.text)
-                send(peer, {
+                this.send(peer, {
                   type: 'text_delta',
                   content: transformText(event.text),
                 })
@@ -926,7 +954,7 @@ export class Session {
                 // The editor shows the tool while the model writes its input,
                 // which can take a while (a composition's source).
                 openCall = event.name
-                send(peer, { type: 'tool_start', tool: event.name })
+                this.send(peer, { type: 'tool_start', tool: event.name })
                 break
 
               case 'block': {
@@ -953,7 +981,7 @@ export class Session {
                   break
                 }
 
-                const callId = `tc_${toolCallCounter++}`
+                const callId = this.nextCallId()
 
                 // Detect repeated identical tool calls (same name + input).
                 const toolCallKey = toolName + ':' + JSON.stringify(input)
@@ -1153,8 +1181,7 @@ export class Session {
 
         if (signal.aborted) {
           // The user stopped the response: what it did is recorded, with
-          // the text that was shown. A new conversation or a closed socket
-          // has no log to record it in.
+          // the text that was shown.
           if (this.stopRequested) {
             round.stop()
             this.record(round)
@@ -1199,7 +1226,7 @@ export class Session {
         }
 
         // The user reads the Swiss spelling here too.
-        send(peer, {
+        this.send(peer, {
           type: 'done',
           message: transformText(round.text) || undefined,
         })
@@ -1213,7 +1240,7 @@ export class Session {
       ) {
         console.error('Agent loop error:', error)
         const classified = classifyError(error)
-        send(peer, { type: 'error', ...classified })
+        this.send(peer, { type: 'error', ...classified })
       }
     } finally {
       if (this.stopRequested) {
@@ -1221,7 +1248,7 @@ export class Session {
         // The model reads it with the user's next message.
         this.appendNote(STOPPED_NOTE)
         // The answer to the stop: the response's record is complete.
-        send(peer, { type: 'done' })
+        this.send(peer, { type: 'done' })
       }
       if (this.stopTimer) {
         clearTimeout(this.stopTimer)
@@ -1268,7 +1295,7 @@ export class Session {
     if (!usage) return undefined
     const { pricing: _pricing, ...tokens } = usage
     request.usage = tokens
-    send(peer, { type: 'usage', usage, partial: true })
+    this.send(peer, { type: 'usage', usage, partial: true })
     return tokens
   }
 
@@ -1287,7 +1314,7 @@ export class Session {
     if (!usage) return undefined
     const { pricing: _pricing, ...tokens } = usage
     request.usage = tokens
-    send(peer, { type: 'usage', usage })
+    this.send(peer, { type: 'usage', usage })
     return tokens
   }
 
@@ -1315,7 +1342,7 @@ export class Session {
   }): Promise<boolean> {
     const { peer, head, apiKey, signal, state, midTurn } = args
     // It takes a while, and the user sees none of its text.
-    send(peer, { type: 'summarising' })
+    this.send(peer, { type: 'summarising' })
 
     const messages = withSummaryRequest(this.log.messages())
     const request: TranscriptRequest = {
@@ -1421,11 +1448,15 @@ export class Session {
       this.appendHarnessPrompt(this.planContinuation() ?? CONTINUE_AFTER_CUT)
     }
 
-    send(peer, { type: 'conversation_summarised', keepsPrompt: !midTurn })
+    this.send(peer, { type: 'conversation_summarised', keepsPrompt: !midTurn })
     return true
   }
 
   private waitForToolResult(callId: string): Promise<ClientToolResult> {
+    // The conversation has ended: the editor's result isn't waited for.
+    if (this.detached) {
+      return Promise.reject(new Error('The conversation ended.'))
+    }
     return new Promise((resolve, reject) => {
       // No timeout - user may take time to approve/reject mutations.
       // Cleanup is handled by the WebSocket close handler if client disconnects.
@@ -1455,7 +1486,7 @@ export class Session {
     return {
       ...head.toolContext,
       send: (msg) => {
-        if (sendTo) send(sendTo, msg)
+        if (sendTo) this.send(sendTo, msg)
       },
       // A tool that is gone is declared, but isn't one of them.
       toolNames: head.tools
@@ -1646,7 +1677,7 @@ export class Session {
   }): Promise<ToolResult> {
     const { toolName, callId, input, peer } = args
 
-    send(peer, {
+    this.send(peer, {
       type: 'tool_call',
       callId,
       tool: toolName,
@@ -1717,7 +1748,7 @@ export class Session {
     if (!autoTools.length) return false
     let allSkip = true
 
-    for (const [i, autoTool] of autoTools.entries()) {
+    for (const autoTool of autoTools) {
       // The user stopped: the tools that are left don't run.
       if (signal.aborted) return false
 
@@ -1737,8 +1768,8 @@ export class Session {
         continue
       }
 
-      const callId = `auto_${i}`
-      send(peer, {
+      const callId = this.nextCallId()
+      this.send(peer, {
         type: 'tool_call',
         callId,
         tool: autoTool.toolName,
@@ -1756,9 +1787,8 @@ export class Session {
           result = ToolResult.fromClientResult(clientResult.result)
         }
       } catch (error) {
-        // A new conversation or a closed socket: there's no log to record
-        // the call in.
-        if (signal.aborted && !this.stopRequested) return false
+        // The conversation has ended: nobody reads the call.
+        if (this.detached) return false
         allSkip = false
         result = ToolResult.error((error as Error).message)
       }

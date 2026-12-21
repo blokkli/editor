@@ -59,6 +59,10 @@ export default defineConfig({
               import.meta.dirname,
               './src/runtime/helpers',
             ),
+            '#blokkli/server': path.resolve(
+              import.meta.dirname,
+              './src/runtime/server',
+            ),
             '#blokkli/types': path.resolve(
               import.meta.dirname,
               './src/runtime/types',

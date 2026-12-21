@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div data-test="agent-welcome">
     <Markdown
       class="bk-agent-message-text bk-agent-welcome-text"
       :content="welcomeContent"

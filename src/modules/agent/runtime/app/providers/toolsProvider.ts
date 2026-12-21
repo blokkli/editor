@@ -357,6 +357,13 @@ export default function toolsProvider({
     const changes = pageChanges.take()
     const isQuery = toolDef.category === 'query'
 
+    // The conversation that made the call. If the panel shows another one
+    // when the tool ends (the user began a new one, a stored one was
+    // restored), the call ends without a trace: its row, its result and its
+    // place in the page's changes belong to a conversation that is gone.
+    const made = conversation.generation()
+    const isGone = () => conversation.generation() !== made
+
     try {
       const outcome = await executeLocally(tool, params, (label) => {
         currentLabel = label
@@ -365,6 +372,7 @@ export default function toolsProvider({
           conversation.setActive({ ...active, label })
         }
       })
+      if (isGone()) return
       if (!isQuery) pageChanges.skip()
 
       if (!outcome.ok) {
@@ -401,6 +409,7 @@ export default function toolsProvider({
         pageChanges: changes,
       })
     } catch (error) {
+      if (isGone()) return
       if (!isQuery) pageChanges.skip()
       finishItem('error')
       socket.send({

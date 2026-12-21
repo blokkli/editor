@@ -206,6 +206,12 @@ export default function agentProvider({
    * tool that still runs.
    */
   let isStopping = false
+  /**
+   * How many "new conversation" messages the server hasn't answered yet.
+   * Until it has, what arrives is the earlier conversation's: sent before
+   * the server knew of the new one.
+   */
+  let unansweredStarts = 0
 
   // Mirror processing state into the editor's transform-blocking flag so
   // editing is disabled while the agent is busy.
@@ -224,6 +230,8 @@ export default function agentProvider({
   // Cleanup applied on both intentional disconnect and unexpected close.
   function teardown(): void {
     isReady.value = false
+    // The next connection's session knows of no earlier conversation.
+    unansweredStarts = 0
     resetActivityFlags()
     ui.setTransform(null)
     tools.cancelPending()
@@ -326,6 +334,21 @@ export default function agentProvider({
   // --------------------------------------------------------------------------
 
   function handleServerMessage(data: ServerMessage): void {
+    if (data.type === 'conversation_started') {
+      unansweredStarts = Math.max(0, unansweredStarts - 1)
+      return
+    }
+    // A message of a conversation that the user has left: the panel shows
+    // the new one. The socket keeps the order, so everything after the
+    // server's answer is the new conversation's.
+    if (
+      unansweredStarts > 0 &&
+      data.type !== 'authenticated' &&
+      data.type !== 'transcript'
+    ) {
+      return
+    }
+
     switch (data.type) {
       case 'authenticated':
         if (pendingInit) {
@@ -543,6 +566,7 @@ export default function agentProvider({
       // ownership happens exactly in this first-message window). Correct both
       // with the live state so routing only suggests tools and skills the
       // server would actually offer for this message.
+      const asked = conversation.generation()
       const routingResult = await fetchRouting(
         adapter,
         prompt,
@@ -554,7 +578,9 @@ export default function agentProvider({
         { ...tools.pageContext.value, ...snapshotPageState(app) },
       )
 
-      if (routingResult.usage) {
+      // The usage of the conversation that asked: not of one that the
+      // panel shows by now.
+      if (routingResult.usage && conversation.generation() === asked) {
         conversation.pushUsage(routingResult.usage)
       }
       // The user stopped while the tools were picked: the message isn't
@@ -763,11 +789,18 @@ export default function agentProvider({
     socket.send({ type: 'cancel' })
   }
 
+  /**
+   * The panel shows a new, empty conversation. The server is told when the
+   * connection is ready; without one there is nothing to tell, since the
+   * next connection's session is new.
+   */
   function newConversation(): void {
     tools.cancelPending()
     conversation.clearAll()
     plan.clear()
     resetActivityFlags()
+    if (!isReady.value) return
+    unansweredStarts++
     socket.send({ type: 'new_conversation' })
   }
 
@@ -792,14 +825,13 @@ export default function agentProvider({
   }
 
   async function deleteConversation(id: string): Promise<void> {
-    await conversation.deleteFromAdapter(id)
-
+    // Before it's deleted: a response that ends meanwhile would store the
+    // conversation again.
     if (conversation.activeConversationId.value === id) {
-      conversation.clearAll()
-      resetActivityFlags()
-      socket.send({ type: 'new_conversation' })
+      newConversation()
     }
 
+    await conversation.deleteFromAdapter(id)
     await conversation.refreshList()
   }
 
