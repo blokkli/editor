@@ -325,6 +325,12 @@ it:
 - A stop (`cancel`) doesn't end the tool calls: the client returns a result for
   every `tool_call` it got, and the loop records the response before it sends
   `done`. The client stays busy until then.
+- The editor only gets calls of tools that the conversation can call
+  (`Session.uncallable`, read from the head with `callableTools`): one that is
+  gone, one that the page didn't name and one that doesn't exist are refused
+  with that reason. The server waits for a call's result without a timeout, so
+  the editor answers every `tool_call`: nothing in `toolsProvider.dispatch` may
+  throw outside a `try` that sends the error as the result.
 - Retry and edit name the user's message by the id the server recorded it under
   (`prompt_recorded`, then `start`'s `replaces`).
 - What changes on the page without the agent reaches the model as a note: the

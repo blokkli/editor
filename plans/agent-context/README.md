@@ -676,14 +676,16 @@ the conversation's lifecycle" below.
   test's case 4 it named a new title, which the model then wrote without the
   approval that `update_text_fields` asks for: the user had approved the plan
   without seeing it. Maybe a feature: the plan shows the descriptions too.
-- **Nothing caps cut-off responses.** A response that is cut off inside a tool
-  call gets its note, and the loop goes on. A model that writes the same call
-  again does so until the user stops it: the check for three identical calls
-  doesn't see a call that was never recorded. Older than this plan.
-- **A made-up tool name reaches the editor.** The server refuses a call only for
-  a tool that a restored conversation names and the page no longer has (P5's
-  stubs). Any other unknown name goes to the client, which answers with its own
-  error.
+- **Nothing ends a turn that makes no progress.** Seen in unit probes on
+  2026-12-21, twelve responses each: cut off inside a tool call (the call gets
+  its note, the loop goes on), a call with malformed input, and the same call
+  again (from the third on it gets "stop repeating", and the loop goes on).
+  Twelve requests each time: only the user's stop ends it. A cut-off response
+  takes up to 16,384 output tokens (`MAX_OUTPUT_TOKENS`, which includes the
+  model's thinking; the current Claude models allow 128,000). Anthropic's docs
+  say to raise `max_tokens` for a cut-off call, and to limit the retries of a
+  loop. The panel doesn't say that a text reply was cut off. To be decided: the
+  limit, what ends such a turn, and what the user sees.
 - **A text can vanish from the panel.** The client keeps a response's streamed
   text when its `usage` arrives (`app/providers/agentProvider.ts`). With a
   provider that reports none, the text of a text-only response that a plan
@@ -753,6 +755,26 @@ files, 108 tests) passed after it.
   undone in a report of the user's changes, a stored state of up to 64 MB, 5
   redirects for `web_fetch`, the ping every 30 s and the reconnect after 3 s, 10
   times; and what `_details` and `_skipLlmResponse` in a component's result do.
+
+### Done from this list: a call for a tool that can't be called (2026-12-21)
+
+The list said that a made-up tool name reaches the editor, "which answers with
+its own error". It didn't answer: the editor threw `Unknown tool` before the
+code that sends a result, and the server waits for a result without a timeout.
+The agent then worked until the user stopped it (seen in an E2E probe). A tool
+of the editor that the page hadn't named was sent to the editor too, which has
+every tool and would have run it.
+
+- **The server refuses the call** (`Session.uncallable`):
+  `There is no tool "x".`, or `The tool "x" isn't available on this page.` for
+  one of the editor's tools that the page didn't name. A tool that is gone keeps
+  its own sentence.
+- **The editor answers every call:** one it can't begin (no such tool, a label
+  that throws) gets the error as its result.
+
+Tests, each seen failing first: two in `Session/index.spec.ts` and
+`features/agent/unknown-tool.test.ts` (the second of its tests renames a call on
+its way to the editor, and failed with the server's check alone).
 
 ### Done from this list: the conversation's lifecycle (2026-12-21)
 

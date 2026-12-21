@@ -2492,6 +2492,45 @@ describe('the system prompt and the tools', () => {
     })
   })
 
+  describe('a tool that can not be called', () => {
+    it('refuses a call for a tool that does not exist', async () => {
+      const env = setup([
+        agent(call('t1', 'no_such_tool', { a: 1 })),
+        agent('Without it then.'),
+      ])
+      await env.prompt('Change the page.')
+
+      expect(
+        JSON.parse(toolResults(env.stored().map((e) => e.blocks)).t1!),
+      ).toEqual({ error: 'There is no tool "no_such_tool".' })
+      // The editor was never asked to run it.
+      expect(env.sent.some((m) => m.type === 'tool_call')).toBe(false)
+      expect(env.sent.findLast((m) => m.type === 'done')).toEqual({
+        type: 'done',
+        message: 'Without it then.',
+      })
+    })
+
+    it('refuses a call for a tool that the page did not name', async () => {
+      const env = setup(
+        [
+          agent(call('t1', 'write_page', { text: 'New' })),
+          agent('Without it then.'),
+        ],
+        {},
+        { toolNames: ['read_page'] },
+      )
+      await env.prompt('Change the page.')
+
+      expect(
+        JSON.parse(toolResults(env.stored().map((e) => e.blocks)).t1!),
+      ).toEqual({
+        error: 'The tool "write_page" isn\'t available on this page.',
+      })
+      expect(env.sent.some((m) => m.type === 'tool_call')).toBe(false)
+    })
+  })
+
   describe('a tool that the mode or the plan does not allow', () => {
     it('is refused with the reason', async () => {
       const env = setup([

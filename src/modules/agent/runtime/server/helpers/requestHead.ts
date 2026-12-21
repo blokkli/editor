@@ -50,6 +50,16 @@ export type RequestHead = {
   hash: string
 }
 
+/**
+ * The names of the tools that the model can call. A tool that is gone is
+ * declared, but isn't one of them.
+ */
+export function callableTools(head: RequestHead): string[] {
+  return head.tools
+    .map((tool) => tool.name)
+    .filter((name) => !head.gone.includes(name))
+}
+
 /** Zod to JSON Schema gives the same schema each time. */
 const jsonSchemas = new WeakMap<z.ZodType, Record<string, unknown>>()
 

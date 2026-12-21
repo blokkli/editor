@@ -189,6 +189,12 @@ they are from then on:
 - **Every tool is declared**, sorted by name, whatever the edit mode, the plan
   or what is loaded. A tool limited to some modes says so in its description,
   and a call in another mode is refused with that reason.
+- **Only a declared tool is called.** A call names its tool freely, so the model
+  can write a name it made up, or that of a tool this page doesn't have (its
+  adapter lacks a method, or the tool says that it isn't available). Such a call
+  never reaches the editor: its result is an error that says so. The editor
+  answers every call it gets, since the server waits for the answer without a
+  limit.
 - **Lazy tools are deferred** (`defer_loading`): the model gets a tool's
   parameters when a tool result names it. `load_tools` returns the names of the
   tools it loaded, `load_skills` those of the tools its skills need, with the

@@ -320,8 +320,23 @@ export default function toolsProvider({
     tool: string,
     params: Record<string, unknown>,
   ): Promise<void> {
-    const toolDef = getToolDefinition(toolMap, tool)
-    const initialLabel = toolDef.label($t)
+    // The server waits for the answer to a call without a limit, so a call
+    // that can't begin is answered too: a tool this editor doesn't have (the
+    // server sends none), or one whose label throws.
+    let toolDef: McpToolDefinition
+    let initialLabel: string
+    try {
+      toolDef = getToolDefinition(toolMap, tool)
+      initialLabel = toolDef.label($t)
+    } catch (error) {
+      socket.send({
+        type: 'tool_result',
+        callId,
+        result: null,
+        error: (error as Error).message,
+      })
+      return
+    }
     const toolId = generateId()
     const timestamp = Date.now()
 

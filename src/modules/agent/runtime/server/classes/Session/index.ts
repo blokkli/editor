@@ -45,7 +45,7 @@ import { selectionNote } from '../../helpers/selectionNote'
 import { pageStateNotes } from '../../helpers/pageStateNote'
 import { languageNote, settledLanguage } from '../../helpers/language'
 import { PrefixGuard } from '../../helpers/prefixGuard'
-import { buildHead } from '../../helpers/requestHead'
+import { buildHead, callableTools } from '../../helpers/requestHead'
 import type { RequestHead } from '../../helpers/requestHead'
 import { getDefaultModel, createUsageTurn } from '../../helpers/models'
 import type {
@@ -277,10 +277,28 @@ export class Session {
   }
 
   /**
+   * Why a tool can't be called, or null when it can. The model only gets the
+   * conversation's tools, but nothing keeps it from writing another name:
+   * one it read somewhere, or one it made up.
+   */
+  private uncallable(name: string, head: RequestHead): string | null {
+    // A tool that the page no longer has: it's only declared for the
+    // earlier results that refer to it.
+    if (head.gone.includes(name)) {
+      return `The tool "${name}" is no longer available.`
+    }
+    if (callableTools(head).includes(name)) return null
+    // One of the editor's tools that this page didn't name: its adapter
+    // lacks a method, or the tool says that it isn't available.
+    return this.bundledToolMap.has(name)
+      ? `The tool "${name}" isn't available on this page.`
+      : `There is no tool "${name}".`
+  }
+
+  /**
    * Whether a client tool may run in the current edit mode. Every tool is
-   * declared whatever the mode, so this is checked when one is called.
-   * Tools without bundled metadata (or without declared modes) are allowed —
-   * robustness over strictness for project tools the build didn't annotate.
+   * declared whatever the mode, so this is checked when one is called. A
+   * tool without declared modes is allowed in every mode.
    */
   private toolAllowedInMode(name: string): boolean {
     const modes = this.bundledToolMap.get(name)?.modes
@@ -1004,15 +1022,11 @@ export class Session {
                   break
                 }
 
-                // A tool that the page no longer has: it's only declared
-                // for the earlier results that refer to it.
-                if (head.gone.includes(toolName)) {
-                  round.result(
-                    toolUseId,
-                    ToolResult.error(
-                      `The tool "${toolName}" is no longer available.`,
-                    ),
-                  )
+                // A call that the editor never gets: its tool can't be
+                // called.
+                const uncallable = this.uncallable(toolName, head)
+                if (uncallable) {
+                  round.result(toolUseId, ToolResult.error(uncallable))
                   break
                 }
 
@@ -1490,10 +1504,7 @@ export class Session {
       send: (msg) => {
         if (sendTo) this.send(sendTo, msg)
       },
-      // A tool that is gone is declared, but isn't one of them.
-      toolNames: head.tools
-        .map((tool) => tool.name)
-        .filter((name) => !head.gone.includes(name)),
+      toolNames: callableTools(head),
       // What is loaded is read from the conversation, not kept beside it:
       // the log, and the response that isn't recorded yet.
       loadedSkills: new Set([
