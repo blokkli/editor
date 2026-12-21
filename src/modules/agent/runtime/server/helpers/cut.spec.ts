@@ -75,6 +75,13 @@ describe('withSummaryRequest', () => {
     expect(SUMMARY_REQUEST.startsWith('[')).toBe(true)
     expect(SUMMARY_REQUEST.endsWith(']')).toBe(true)
   })
+
+  // A summary that says "I read the guide, I don't need it again" keeps the
+  // model from reading what is gone (the model test, case 8).
+  it('asks for what a read is still needed for, not that it was read', () => {
+    expect(SUMMARY_REQUEST).toContain('any guide')
+    expect(SUMMARY_REQUEST).toContain('not that you read')
+  })
 })
 
 describe('planProgress', () => {
@@ -127,7 +134,10 @@ describe('cutBlocks', () => {
     ])
     const intro = (blocks[0] as { text: string }).text.split('\n\n')[0]
     expect(intro).toContain('replaced by the summary below')
-    expect(intro).toContain('read again')
+    // Every tool result is gone, not only what was read of the page.
+    expect(intro).toContain('The results of your tool calls are gone')
+    expect(intro).toContain('any guide')
+    expect(intro).toContain('Read again')
   })
 
   it('has the plan and the message the model was working on', () => {

@@ -24,7 +24,7 @@ If the composition tools aren't available, the user may not write compositions: 
 
 ## Workflow
 
-1. Call **get_composition_guide** once. It has everything: what the markup may hold, the site's paragraphs (images, links) and how to place them, the CSS rules, the design tokens, the breakpoints and the site's conventions. Follow it.
+1. Call **get_composition_guide** once in a conversation, and again after the conversation was replaced by a summary: the guide is gone with its messages then. It has everything: what the markup may hold, the site's paragraphs (images, links) and how to place them, the CSS rules, the design tokens, the breakpoints and the site's conventions. Follow it.
 2. Find images with **search_media** and pages with **search_content**.
 3. To add one: **create_composition** with the source, its texts, the values of the paragraphs it places (\`paragraphs\`) and the parent field. Running text with paragraphs, lists or links is a markup text (\`v-html\`), given as HTML, where the guide offers them.
 4. To change one: **get_composition** (its source, texts and paragraphs' values), then **edit_composition** to replace snippets of it (the usual way: every change in one call, as \`edits\`), or **update_composition** to replace it all. To change only an image or a link, give edit_composition just \`paragraphs\`. **get_composition_html** shows how its images and links render, to style them. To change only a wording, use **update_text_fields**. Read a composition once: an edit's result shows the lines it changed (\`changed\`), and every write returns the source's new \`version\`, so the next edit or update_composition follows from what you have. Read again when an \`old_string\` isn't found or a version is refused.

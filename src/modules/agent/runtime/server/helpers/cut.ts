@@ -43,6 +43,8 @@ Write down what you need to go on as if nothing were missing:
 3. What you learned and still need: the page's structure as far as it matters, UUIDs, what the user prefers and what they corrected, what was decided.
 4. What is open: the work you are in the middle of, and its next step.
 
+The results of your tool calls will be gone too: what you read of the page, and any guide. Write down the facts from them that you still need, not that you read them: what you need whole after the summary (a guide, a paragraph's text or source), you will have to read again.
+
 Leave out what is no longer needed. Don't address the user: they don't see this text.]`
 
 /**
@@ -118,7 +120,7 @@ export function cutBlocks(input: {
   return [
     {
       type: 'text',
-      text: `[This conversation grew too long to go on as it was. Its messages up to here were replaced by the summary below, which you wrote. What you had read of the page is gone with them: read again what you need before you rely on it or write to it.]\n\n${input.summary.trim()}`,
+      text: `[This conversation grew too long to go on as it was. Its messages up to here were replaced by the summary below, which you wrote. The results of your tool calls are gone with them: what you had read of the page, and any guide. Read again what you need before you rely on it or write to it.]\n\n${input.summary.trim()}`,
     },
     ...(progress ? [{ type: 'text' as const, text: `[${progress}]` }] : []),
     ...(input.openPrompt
