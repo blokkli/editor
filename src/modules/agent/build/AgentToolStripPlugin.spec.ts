@@ -323,8 +323,6 @@ var stdin_default = defineBlokkliAgentTool({
   resultSchema,
   label() { return "Running..."; },
   buildDetails: (r) => r,
-  mockParams: { id: "123" },
-  mockParamsVariants: [{ id: "456" }],
   requiresApproval: true,
   icon: "edit",
   execute(ctx, params) { return {}; }
@@ -344,8 +342,6 @@ var stdin_default = defineBlokkliAgentTool({
     expect(objectBody).not.toContain('execute')
     expect(objectBody).not.toMatch(/\blabel\b/)
     expect(objectBody).not.toContain('buildDetails')
-    expect(objectBody).not.toContain('mockParams')
-    expect(objectBody).not.toContain('mockParamsVariants')
     expect(objectBody).not.toContain('requiresApproval')
     expect(objectBody).not.toContain('icon')
   })

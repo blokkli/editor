@@ -169,37 +169,4 @@ export default defineBlokkliAgentTool({
       skipped,
     } satisfies ComponentParams
   },
-  mockParams: () => ({
-    updates: [
-      {
-        uuid: '4526d2d0-f122-4093-902f-e2f00a433981',
-        fieldName: 'title',
-        value: 'Seamlessly integrates in any Nuxt setup',
-      },
-      {
-        uuid: '4526d2d0-f122-4093-902f-e2f00a433981',
-        fieldName: 'tagline',
-        value: 'Great Developer Experience',
-      },
-      {
-        uuid: '9485812c-0ecd-4699-85b2-3a031d47a0a1',
-        fieldName: 'text',
-        value:
-          '<ul><li>Fully responsive design</li><li>Touch gestures and smooth interactions</li><li>All editing features available on mobile</li><li>Optimized for tablets</li></ul>',
-      },
-      {
-        uuid: '67a9e26f-8028-4283-8b7d-8f836355b949',
-        fieldName: 'text',
-        value:
-          '<p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</p><p>Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.</p><p>Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.</p><p>Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p><p>Curabitur pretium tincidunt lacus. Nulla gravida orci a odio. Nullam varius, turpis et commodo pharetra.</p>',
-      },
-      {
-        uuid: '3a2617ed-6844-4d39-859c-82869f4ea5aa',
-        fieldName: 'text',
-        value:
-          '<ul><li>Auto import block components</li><li>Directly define options inside the component</li><li>Support for import chunks</li></ul>',
-      },
-    ],
-    requireApproval: true,
-  }),
 })

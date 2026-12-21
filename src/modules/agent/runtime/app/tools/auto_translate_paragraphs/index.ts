@@ -99,10 +99,4 @@ export default defineBlokkliAgentTool({
       skipped,
     } satisfies ComponentParams
   },
-  mockParams: () => ({
-    uuids: [
-      '4526d2d0-f122-4093-902f-e2f00a433981',
-      '9485812c-0ecd-4699-85b2-3a031d47a0a1',
-    ],
-  }),
 })

@@ -326,18 +326,6 @@ export type McpToolDefinition<
    * Receives { details: unknown } as props (the value from buildDetails).
    */
   detailsComponent?: Component
-
-  /**
-   * Optional function returning mock params for styling/debugging.
-   * When provided, the debug view will render the component with these params.
-   */
-  mockParams?: () => z.infer<TParamsSchema>
-
-  /**
-   * Optional additional mock param variants for the debug gallery.
-   * Each entry renders an extra instance of the component.
-   */
-  mockParamsVariants?: () => z.infer<TParamsSchema>[]
 }
 
 // ============================================================================

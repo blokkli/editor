@@ -58,26 +58,4 @@ export default defineBlokkliAgentTool({
     }
     return params
   },
-  mockParams: () => ({
-    question: 'Which style do you prefer for the hero section?',
-    options: [
-      { value: 'minimal', label: 'Minimal' },
-      { value: 'bold', label: 'Bold' },
-      { value: 'classic', label: 'Classic' },
-    ],
-    multiSelect: false,
-  }),
-  mockParamsVariants: () => [
-    {
-      question:
-        'Which of the following sections should be included on the page?',
-      options: [
-        { value: 'hero', label: 'Hero' },
-        { value: 'features', label: 'Features' },
-        { value: 'testimonials', label: 'Testimonials' },
-        { value: 'pricing', label: 'Pricing' },
-      ],
-      multiSelect: true,
-    },
-  ],
 })
