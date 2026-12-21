@@ -1,0 +1,237 @@
+import { h } from '#imports'
+import { defineEditorSnippet } from '#blokkli/editor/composables'
+import type {
+  ActiveItem,
+  ConversationItem,
+  ConversationNotice,
+} from '#blokkli/agent/app/types'
+import type { AgentErrorType } from '#blokkli/agent/shared/types'
+import Stage from './Stage.story.vue'
+
+// A mock conversation's items. The ids only have to differ.
+let count = 0
+const base = () => ({ id: `story-${++count}`, timestamp: 0 })
+
+const user = (content: string): ConversationItem => ({
+  ...base(),
+  type: 'user',
+  content,
+})
+
+const assistant = (content: string): ConversationItem => ({
+  ...base(),
+  type: 'assistant',
+  content,
+})
+
+const tool = (
+  label: string,
+  status: 'success' | 'error' = 'success',
+): ConversationItem => ({
+  ...base(),
+  type: 'tool',
+  callId: `call-${count}`,
+  tool: 'story_tool',
+  label,
+  status,
+})
+
+const serverTool = (
+  name: 'load_skills' | 'create_plan' | 'complete_plan_step' | 'plan_completed',
+  label: string,
+): ConversationItem => ({ ...base(), type: 'server_tool', tool: name, label })
+
+const notice = (name: ConversationNotice): ConversationItem => ({
+  ...base(),
+  type: 'notice',
+  notice: name,
+})
+
+const error = (errorType: AgentErrorType): ConversationItem => ({
+  ...base(),
+  type: 'error',
+  errorType,
+})
+
+const activeTool = (label: string): ActiveItem => ({
+  ...base(),
+  type: 'tool',
+  callId: `call-${count}`,
+  tool: 'story_tool',
+  label,
+  status: 'active',
+})
+
+const stage = (props: InstanceType<typeof Stage>['$props']) => () =>
+  h(Stage, props)
+
+/** A turn as most are: a text, a few tools, the reply. */
+const turn: ConversationItem[] = [
+  user('Add a section about the opening hours below the intro.'),
+  assistant('I’ll look at the page first.'),
+  tool('Read the page structure'),
+  serverTool('load_skills', 'Opening hours'),
+  tool('Added 2 paragraphs'),
+  assistant(
+    'Done. Below the intro there is now:\n\n- a title, **Opening hours**\n- a table with the hours of the town hall\n\nThe hours are the ones of the contact page. Should the holidays go in as well?',
+  ),
+]
+
+export default defineEditorSnippet({
+  id: 'agent-conversation',
+  label: 'Conversation',
+  category: 'Agent',
+  backgroundClass: '_bk_bg-mono-200',
+  description:
+    'The agent panel’s conversation (`Conversation`), with mock items: the user’s messages, the assistant’s texts and tool rows (which join into one bubble), the server’s rows, notices and errors. Shown at a usual sidebar’s width (400px); the sidebar is between 280px and 480px wide.',
+  variants: [
+    {
+      label: 'A turn',
+      description:
+        'The user’s message, then the assistant’s texts, its tools and a skill it loaded, as one bubble.',
+      render: stage({ history: turn }),
+    },
+    {
+      label: 'A plan',
+      description: 'The rows of a plan’s steps, between the tools.',
+      render: stage({
+        history: [
+          user('Rework the page: shorter intro, an FAQ, and check the links.'),
+          serverTool('create_plan', 'Rework the page'),
+          tool('Rewrote 1 text'),
+          serverTool('complete_plan_step', 'Shorten the intro'),
+          tool('Added 4 paragraphs'),
+          serverTool('complete_plan_step', 'Add an FAQ'),
+          tool('Checked 12 links'),
+          serverTool('plan_completed', 'Rework the page'),
+          assistant(
+            'All three steps are done. Two links were broken; I fixed both.',
+          ),
+        ],
+      }),
+    },
+    {
+      label: 'A tool runs',
+      description: 'The active item: a tool that hasn’t returned yet.',
+      render: stage({
+        history: turn.slice(0, 3),
+        activeItem: activeTool('Adding 2 paragraphs'),
+      }),
+    },
+    {
+      label: 'Thinking',
+      description:
+        'While the model writes: without a label, and with the label of the tool whose call it writes.',
+      render: () =>
+        h('div', [
+          h(Stage, { history: turn.slice(0, 1), isThinking: true }),
+          h('br'),
+          h(Stage, {
+            history: turn.slice(0, 3),
+            isThinking: true,
+            thinkingLabel: 'Creating composition…',
+          }),
+        ]),
+    },
+    {
+      label: 'Notice: the conversation was summarised',
+      description:
+        'A marker between the messages the server has only a summary of and the message it went on with.',
+      render: stage({
+        history: [
+          ...turn,
+          notice('conversation_summarised'),
+          user('Yes, add the holidays.'),
+          tool('Updated 1 paragraph'),
+          assistant('The holidays are in the table now.'),
+        ],
+      }),
+    },
+    {
+      label: 'Notice: the connection was lost',
+      description:
+        'At the conversation’s end, after it came back at its last saved state.',
+      render: stage({ history: [...turn, notice('connection_lost')] }),
+    },
+    {
+      label: 'Notice: a reply was cut off',
+      description: 'After a reply that reached the output limit.',
+      render: stage({
+        history: [
+          user('Write out the whole council report as one text.'),
+          assistant(
+            'Here is the report.\n\n**1. Finances.** The town closed the year with a surplus of 1.2 million francs, mostly from higher tax income. The council proposes to use it for the school’s renovation, which was put off twice, and to',
+          ),
+          notice('reply_cut_off'),
+        ],
+      }),
+    },
+    {
+      label: 'Notice: the assistant stopped, responses too long',
+      description:
+        'After two responses in a row that reached the output limit inside a tool call: the calls were never made, so there are no rows of them.',
+      render: stage({
+        history: [
+          user('Build a landing page for the summer festival.'),
+          assistant('I’ll build it as one composition.'),
+          assistant('That was too long. I’ll try once more.'),
+          notice('calls_cut_off'),
+        ],
+      }),
+    },
+    {
+      label: 'Notice: the assistant stopped, attempts failed',
+      description:
+        'After five responses in a row without a tool call that succeeded.',
+      render: stage({
+        history: [
+          user('Move the gallery above the intro.'),
+          assistant('I’ll move it.'),
+          tool('Move paragraphs', 'error'),
+          tool('Move paragraphs', 'error'),
+          assistant('That didn’t work. I’ll try another way.'),
+          tool('Rearrange paragraphs', 'error'),
+          tool('Move paragraphs', 'error'),
+          tool('Move paragraphs', 'error'),
+          notice('calls_failed'),
+        ],
+      }),
+    },
+    {
+      label: 'Errors',
+      description:
+        'A request that failed (with “Retry”), a stopped response, and an item of a stored conversation that the panel can’t read.',
+      render: stage({
+        history: [
+          user('Translate the page into French.'),
+          tool('Read the page text'),
+          error('overloaded'),
+          user('Translate the page into French.'),
+          assistant('I’ll start with the titles.'),
+          assistant('Cancelled'),
+          { ...base(), type: 'unknown' },
+        ],
+      }),
+    },
+    {
+      label: 'The narrowest sidebar',
+      description: 'Every notice, at 280px.',
+      render: stage({
+        narrow: true,
+        history: [
+          user('Add a section about the opening hours.'),
+          assistant('Done: a title and a table, below the intro.'),
+          notice('conversation_summarised'),
+          user('Write out the whole council report.'),
+          assistant('Here is the report. The town closed the year with a'),
+          notice('reply_cut_off'),
+          user('Move the gallery above the intro.'),
+          tool('Move paragraphs', 'error'),
+          notice('calls_failed'),
+          notice('calls_cut_off'),
+          notice('connection_lost'),
+        ],
+      }),
+    },
+  ],
+})

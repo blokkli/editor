@@ -342,6 +342,10 @@ it:
   conversation and a lost connection. What the panel tells the user about the
   conversation itself is a notice, never an assistant message or a server tool's
   row.
+- The panel's items can be seen and restyled without a conversation: the
+  styleguide's entry "Conversation" (`Conversation/story.ts`, mock items for
+  every kind; the sandbox skill, "The styleguide"). A new kind of item gets a
+  variant there.
 - A stop (`cancel`) doesn't end the tool calls: the client returns a result for
   every `tool_call` it got, and the loop records the response before it sends
   `done`. The client stays busy until then.

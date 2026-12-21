@@ -676,6 +676,11 @@ the conversation's lifecycle" below.
   test's case 4 it named a new title, which the model then wrote without the
   approval that `update_text_fields` asks for: the user had approved the plan
   without seeing it. Maybe a feature: the plan shows the descriptions too.
+- **The notice's look isn't decided.** The panel's notices (below) are built as
+  a box in the shape of the error row; the styleguide's entry "Notice:
+  candidates"
+  (`sandbox/frontend/blokkli/features/styleguide/examples/AgentNotice`,
+  temporary) shows it next to two others. Once decided: delete that example.
 - **"Cancelled" after a stop is an assistant message.** It's the panel's own
   line too, so it would be a notice. Not asked for yet.
 - **Nothing limits a turn whose calls succeed.** The server ends a turn that
@@ -792,6 +797,8 @@ response: "append a notice so the reader knows the output is incomplete."
 - **The line is a notice**, an item of the panel's own, as the lines of a
   summarised conversation and of a lost connection now are (they were rows of a
   server tool, inside the assistant's bubble, and easy to miss).
+- **The styleguide has the conversation** ("Conversation", mock items for every
+  kind of item), so that a look can be tried without staging a conversation.
 
 Tests: `Session/index.spec.ts` (three seen failing first, one that pins a
 cut-off text the agent went on after), `providers/mock.spec.ts` (a script's
