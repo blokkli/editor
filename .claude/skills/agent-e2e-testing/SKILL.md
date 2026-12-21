@@ -381,7 +381,7 @@ retry, the checks a retried call gets) are in the `Session` spec.
 | Helper                                     | What it does                                                                                                                                                                                                          |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `runAgentTool(page, name, params)`         | Invoke one tool client-side (no LLM). Returns the tool's `result`. Requires `openSidebar(page, 'test-cases')`.                                                                                                        |
-| `openAgentPanel(page)`                     | Open the agent sidebar and clear any auto-restored conversation. Idempotent.                                                                                                                                          |
+| `openAgentPanel(page)`                     | Open the agent sidebar and clear the conversation of an earlier test on the page. Idempotent.                                                                                                                         |
 | `submitAgentPrompt(page, prompt)`          | Fill the input and click submit.                                                                                                                                                                                      |
 | `answerAgentQuestion(page, value)`         | Pick a radio option in the `ask_question` tool UI by `value`, then click Confirm.                                                                                                                                     |
 | `waitForAgentReply(page, contains, opts?)` | Poll the most recent assistant bubble until its text contains `contains`. Default 10s timeout.                                                                                                                        |
@@ -435,13 +435,17 @@ Add new ones following `data-test="agent-<thing>"`:
 
 No transformation step. The snapshot **is** the script.
 
-### Why clear auto-restored conversations
+### Why clear an earlier conversation
 
-Both apps persist conversations server-side. On panel re-open the prior session
-is auto-restored, so the mock's turn (the number of responses the conversation
-has) won't be `0`. `openAgentPanel` clicks `agent-new-conversation` if it's
-visible. Without that, the mock would play turn N+M instead of turn N, and your
-script would silently misalign.
+A file's tests share one page, and the panel keeps its conversation between
+them. The mock's turn is the number of responses the conversation has, so with
+an earlier test's conversation it wouldn't be `0`: the mock would play turn N+M
+instead of turn N, and your script would silently misalign. `openAgentPanel`
+clicks `agent-new-conversation` when it's visible, and waits for nothing when it
+isn't: the button is part of the panel from when the agent is ready.
+
+A conversation that a `restore` entry brings arrives after that: a test that
+wants it gone waits for it first.
 
 ### Authenticated state in mock mode
 

@@ -34,21 +34,23 @@ export async function runAgentTool<T extends AgentToolName>(
 }
 
 /**
- * Open the agent sidebar and clear any conversation it still shows: one from
- * an earlier test on the same page, or a restored one (a script with a
- * `restore` entry). The mock provider derives its turn index from the
- * assistant-message count in the history Session sees — an earlier turn
- * pushes our reply past turn 0. Clear unconditionally: if there's nothing to
- * clear, the button never appears.
+ * Open the agent sidebar and clear the conversation it still shows: one from
+ * an earlier test on the same page. The mock provider's turn is the number of
+ * responses in the conversation, so an earlier one would move the script on.
+ *
+ * The button is part of the panel from when the agent is ready, hidden while
+ * there is no conversation: nothing to wait for when there is none. A
+ * conversation that a script's `restore` entry brings comes later: a test
+ * that wants it gone waits for it first.
  */
 export async function openAgentPanel(page: Page): Promise<void> {
   await openSidebar(page, 'agent')
 
-  const newConv = page.locator('[data-test="agent-new-conversation"]')
-  await newConv
-    .waitFor({ state: 'visible', timeout: 3000 })
-    .then(() => newConv.click())
-    .catch(() => undefined)
+  const newConversation = page.locator('[data-test="agent-new-conversation"]')
+  await newConversation.waitFor({ state: 'attached' })
+  if (await newConversation.isVisible()) {
+    await newConversation.click()
+  }
 }
 
 /** Type a prompt into the agent input and click submit. */
