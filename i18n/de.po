@@ -447,6 +447,10 @@ msgctxt "aiAgentConversationNotOpened"
 msgid "This conversation can't be opened."
 msgstr ""
 
+msgctxt "aiAgentConversationNotSaved"
+msgid "The conversation couldn't be saved."
+msgstr ""
+
 msgctxt "aiAgentConversationRemoved"
 msgid "This conversation can no longer be opened and was removed."
 msgstr ""

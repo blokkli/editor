@@ -704,7 +704,17 @@ export default function agentProvider({
         break
 
       case 'conversation_state':
-        conversation.saveToAdapter(data.state)
+        // No retry: the next turn's end stores all of it again.
+        conversation.saveToAdapter(data.state).then((isStored) => {
+          if (isStored) return
+          emitMessage(
+            app.$t(
+              'aiAgentConversationNotSaved',
+              "The conversation couldn't be saved.",
+            ),
+            'error',
+          )
+        })
         break
 
       case 'conversation_restored':

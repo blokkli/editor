@@ -103,7 +103,11 @@ export type ConversationProvider = {
   parseFromAdapter: (data: AgentConversationData) => ParsedConversation | null
 
   // Adapter-backed persistence
-  saveToAdapter: (serverState: ConversationStateSnapshot) => Promise<void>
+  /**
+   * Stores the conversation. Resolves with whether it's stored: false when
+   * the adapter fails or says that it stored nothing.
+   */
+  saveToAdapter: (serverState: ConversationStateSnapshot) => Promise<boolean>
   /** Resolves when no save is under way: what is stored is then the latest. */
   saved: () => Promise<void>
   loadFromAdapter: (uuid: string) => Promise<ParsedConversation | null>
@@ -327,11 +331,11 @@ export default function conversationProvider({
   }
 
   /** The saves that are under way. None of them rejects. */
-  const saves = new Set<Promise<void>>()
+  const saves = new Set<Promise<boolean>>()
 
   function saveToAdapter(
     serverState: ConversationStateSnapshot,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const save = store(serverState).finally(() => saves.delete(save))
     saves.add(save)
     return save
@@ -343,9 +347,12 @@ export default function conversationProvider({
     }
   }
 
-  async function store(serverState: ConversationStateSnapshot): Promise<void> {
-    if (!adapter.agentConversations) return
-    if (!items.value.length) return
+  async function store(
+    serverState: ConversationStateSnapshot,
+  ): Promise<boolean> {
+    // Nothing to store, or nowhere to: not a save that failed.
+    if (!adapter.agentConversations) return true
+    if (!items.value.length) return true
 
     const id = ensureConversationId()
 
@@ -356,7 +363,7 @@ export default function conversationProvider({
       titleText.length > 80 ? titleText.slice(0, 80) + '…' : titleText
 
     try {
-      await adapter.agentConversations.upsert({
+      return await adapter.agentConversations.upsert({
         uuid: id,
         title,
         clientState: JSON.stringify({
@@ -372,6 +379,7 @@ export default function conversationProvider({
       })
     } catch (e) {
       console.warn('[blokkli agent] Failed to save conversation:', e)
+      return false
     }
   }
 
