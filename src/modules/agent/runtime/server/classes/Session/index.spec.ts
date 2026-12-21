@@ -1818,6 +1818,89 @@ describe('the system prompt and the tools', () => {
       ])
     })
 
+    // Each result that refers to a tool puts its definition into the
+    // model's context again (the model test, case 5).
+    it('is referred to once, whatever asks for it again', async () => {
+      const env = setup([
+        agent(call('t1', 'load_tools', { tools: ['search_text'] })),
+        // Again, with one that isn't loaded yet, and alone.
+        agent(
+          call('t2', 'load_tools', { tools: ['search_text', 'delete_page'] }),
+        ),
+        agent(call('t3', 'load_tools', { tools: ['search_text', 'fly'] })),
+        // A skill whose tool is loaded already.
+        agent(call('t4', 'load_skills', { names: ['searching'] })),
+        agent('Done.'),
+      ])
+      await env.prompt('Search.')
+      const stored = env.stored()
+
+      expect(stored[4]!.blocks).toEqual([
+        {
+          type: 'tool_result',
+          tool_use_id: 't2',
+          content:
+            '{"loaded":["delete_page"],"already_loaded":["search_text"]}',
+          references: ['delete_page'],
+        },
+        { type: 'text', text: 'Loaded before: search_text.' },
+      ])
+      // Nothing new: no error, and no reference.
+      expect(stored[6]!.blocks).toEqual([
+        {
+          type: 'tool_result',
+          tool_use_id: 't3',
+          content:
+            '{"loaded":[],"already_loaded":["search_text"],"not_found":["fly"]}',
+        },
+      ])
+      expect(stored[8]!.blocks).toEqual([
+        {
+          type: 'tool_result',
+          tool_use_id: 't4',
+          content: '{"loaded":["searching"]}',
+        },
+        {
+          type: 'skill',
+          name: 'searching',
+          text: '# Skill: searching\n\nSearch for the word itself.',
+        },
+      ])
+      expect(
+        stored
+          .flatMap((e) => e.blocks)
+          .flatMap((b) =>
+            b.type === 'tool_result' ? (b.references ?? []) : [],
+          ),
+      ).toEqual(['search_text', 'delete_page'])
+    })
+
+    it('is referred to once by two calls of one response', async () => {
+      const env = setup([
+        agent(
+          call('t1', 'load_tools', { tools: ['search_text'] }),
+          call('t2', 'load_skills', { names: ['searching'] }),
+          call('t3', 'load_tools', { tools: ['search_text'] }),
+        ),
+        agent('Done.'),
+      ])
+      await env.prompt('Search.')
+
+      expect(toolResults(env.stored().map((e) => e.blocks))).toMatchObject({
+        t1: '{"loaded":["search_text"]}',
+        t2: '{"loaded":["searching"]}',
+        t3: '{"loaded":[],"already_loaded":["search_text"]}',
+      })
+      expect(
+        env
+          .stored()
+          .flatMap((e) => e.blocks)
+          .flatMap((b) =>
+            b.type === 'tool_result' ? (b.references ?? []) : [],
+          ),
+      ).toEqual(['search_text'])
+    })
+
     it('comes with the skill that needs it, once', async () => {
       const env = setup([
         agent(call('t1', 'load_skills', { names: ['searching'] })),

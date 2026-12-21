@@ -1454,6 +1454,10 @@ export class Session {
         ...this.log.loadedSkills,
         ...(round?.skills ?? []),
       ]),
+      loadedTools: new Set([
+        ...this.log.referencedTools,
+        ...(round?.tools ?? []),
+      ]),
       plan: this.plan,
       setPlan: (p) => {
         this.plan = p
@@ -1478,13 +1482,19 @@ export class Session {
     skillNames: string[],
     toolNames: string[],
   ): Promise<void> {
-    const ctx = this.buildServerToolContext(head, null)
-    /** Makes a call for the model, and records it with its result. */
+    /**
+     * Makes a call for the model, and records it with its result. Each
+     * call gets what the conversation has loaded by then: a skill before
+     * it may have loaded a tool.
+     */
     const load = async (
       tool: ServerSideTool,
       input: Record<string, unknown>,
     ) => {
-      const answer = await tool.handle(ctx, input)
+      const answer = await tool.handle(
+        this.buildServerToolContext(head, null),
+        input,
+      )
       if (!('result' in answer)) return
       this.log.appendHarnessCall(
         tool.name,
@@ -1494,10 +1504,11 @@ export class Session {
       )
     }
 
+    const loadedSkills = this.log.loadedSkills
     const skills = [...new Set(skillNames)].filter(
       (name) =>
         head.skills.some((skill) => skill.name === name) &&
-        !ctx.loadedSkills.has(name),
+        !loadedSkills.has(name),
     )
     // `load_skills` takes three names a call.
     for (let i = 0; i < skills.length; i += 3) {

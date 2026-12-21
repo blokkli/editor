@@ -107,7 +107,10 @@ provider's cache reads it, and the model can rely on what it saw. The design:
   the provider can (`capabilities(model).deferredTools`): `load_tools` and
   `load_skills` return a result with `references` (the provider sends them as
   `tool_reference` blocks). What is loaded is read from the log
-  (`log.loadedSkills`, `log.referencedTools`), never kept beside it.
+  (`log.loadedSkills`, `log.referencedTools`), never kept beside it. Each
+  reference puts the tool's definition into the model's context once more, so
+  neither tool refers to a loaded one again (`ctx.loadedTools`; `load_tools`
+  answers `already_loaded`).
 - **Notes** (`{ type: 'note', text, data? }`) are what the editor observed: the
   editor's state (`helpers/pageStateNote.ts`), the selection
   (`helpers/selectionNote.ts`), the user's changes

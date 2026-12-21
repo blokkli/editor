@@ -46,6 +46,12 @@ export type ServerToolContext = ToolDefinitionContext & {
   toolNames: string[]
   /** The skills whose text the conversation already holds. */
   loadedSkills: ReadonlySet<string>
+  /**
+   * The tools a result has made available to the model already. Each
+   * result that refers to a tool puts its definition into the model's
+   * context once more: a loaded tool isn't referred to again.
+   */
+  loadedTools: ReadonlySet<string>
   plan: ServerPlan | null
   setPlan: (plan: ServerPlan | null) => void
   toClientPlan: () => ClientPlanState | null

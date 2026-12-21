@@ -104,6 +104,11 @@ export class Round {
     )
   }
 
+  /** The tools this round's results have made available, by name. */
+  get tools(): string[] {
+    return [...this.results.values()].flatMap((result) => [...result.tools])
+  }
+
   /** The block the response ends with, so far. */
   get last(): GenericContentBlock | undefined {
     return this.recorded.at(-1)

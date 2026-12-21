@@ -57,6 +57,11 @@ export class ToolResult {
     return new ToolResult(JSON.stringify(value) ?? 'null', false, tools)
   }
 
+  /** The tools this result makes available to the model, by name. */
+  get tools(): readonly string[] {
+    return this.references
+  }
+
   /** A failed call: malformed input, a refused tool, a cancelled call. */
   static error(message: string): ToolResult {
     return ToolResult.fromWire(JSON.stringify({ error: message }), true)

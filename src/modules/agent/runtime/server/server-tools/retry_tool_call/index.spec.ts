@@ -15,6 +15,7 @@ function context(rest: Partial<ServerToolContext> = {}): ServerToolContext {
     send: () => {},
     toolNames: ['write_page', 'read_page'],
     loadedSkills: new Set(),
+    loadedTools: new Set(),
     plan: null,
     setPlan: () => {},
     toClientPlan: () => null,

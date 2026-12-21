@@ -48,9 +48,10 @@ export default defineServerSideTool({
       }
 
       loaded.push(skill.name)
-      // The tools a skill needs are loaded with it.
+      // The tools a skill needs are loaded with it, but for those the
+      // conversation has loaded already.
       for (const tool of skill.tools) {
-        if (deferred.has(tool)) tools.add(tool)
+        if (deferred.has(tool) && !ctx.loadedTools.has(tool)) tools.add(tool)
       }
 
       ctx.send({
