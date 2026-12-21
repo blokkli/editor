@@ -115,6 +115,7 @@
   "aiAgentCreatePlan": "Plan: @label",
   "aiAgentDelegateRewriteAllRejected": "Alle Änderungen abgelehnt",
   "aiAgentDelegateRewriteCancelled": "Umschriibe abbroche",
+  "aiAgentDelegateRewriteCutOff": "Nöd umgschribeni Fälder: @count vo @total. D'Antwort het di maximali Längi erreicht.",
   "aiAgentDelegateRewriteNoChanges": "Käi Änderige erkannt",
   "aiAgentDelegateRewriteRetrying": "@count Fälder wärde nämol probiert (Versuech @attempt)...",
   "aiAgentDelegateRewriteRunning": "Teggscht wärde umgschriibe...",

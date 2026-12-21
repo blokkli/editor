@@ -763,12 +763,14 @@ export type MockUsage = z.infer<typeof mockUsageSchema>
  * configured LLM. It's the stream's raw output (`[[[FIELD:0]]]`, see
  * `FieldStreamParser`), and every stream of the conversation replays it.
  * `usage` is the tokens each stream reports when it ends; without it, it
- * reports none, as the mocked conversation does.
+ * reports none, as the mocked conversation does. With `cutOff` the stream
+ * ends at its output limit: the field its `content` ends in isn't complete.
  */
 const mockStreamEntrySchema = z.object({
   type: z.literal('stream'),
   content: z.string(),
   usage: mockUsageSchema.optional(),
+  cutOff: z.literal(true).optional(),
 })
 
 export type MockStreamEntry = z.infer<typeof mockStreamEntrySchema>

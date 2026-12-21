@@ -684,11 +684,19 @@ the conversation's lifecycle" below.
   most responses in a turn of the model test were 11, a large page build can
   take many times that, and a number picked without a measurement either fires
   in the middle of a task or bounds nothing.
-- **A rewrite that is cut off looks complete.** Read from the code, not seen:
-  the field edit stream (`server/stream.ts`) doesn't read why its response
-  ended. At the output limit the last field's text ends where the limit cut it,
-  and a field written in full gets that text; nothing tells the user or the
-  model. To be decided with what the user sees.
+- **A rewrite's stream that fails looks complete, or empty.** Read from the
+  code, not seen: after an `error` event of the provider,
+  `server/helpers/fieldStream.ts` still closes the field that was being written
+  and sends `done`. In the editor the request counts as a success (`fetchStream`
+  returns `true`), so the approval opens with that field's half text as a
+  proposal, in place of the error; without a changed field the result is "The
+  rewriting produced no changes to any fields." The same end as a cut-off
+  response had (below).
+- **A readability retry can lose a field's rewrite.** Read from the code, not
+  seen: a field that is asked for again (`fix_readability`) is set back to
+  `pending`. If the retry's response leaves it out ("omit unchanged fields"), it
+  stays there, and the approval doesn't offer its first rewrite either. A retry
+  that is cut off loses it the same way, but says so.
 - **A text can vanish from the panel.** The client keeps a response's streamed
   text when its `usage` arrives (`app/providers/agentProvider.ts`). With a
   provider that reports none, the text of a text-only response that a plan
@@ -696,8 +704,9 @@ the conversation's lifecycle" below.
   panel doesn't.
 - **A rewrite can end with a line break.** When a fully rewritten field is
   followed by another field, the value the editor keeps ends with a line break
-  (`FieldStreamParser` trims it only for itself). Whatever the model. Not
-  checked: whether Drupal stores it.
+  (`FieldStreamParser` trims it only for itself). Whatever the model. Seen on
+  2026-12-21 in `features/agent/rewrite-cut-off.test.ts`: the value that is sent
+  to Drupal ends with it. Not checked: whether Drupal stores it.
 - **`applyEdits` changes line endings.** `shared/textEdits.ts` turns `\r\n` and
   `\r` into `\n` in the property it edits, for `retry_tool_call` and for
   `edit_composition`.
@@ -778,6 +787,31 @@ every tool and would have run it.
 Tests, each seen failing first: two in `Session/index.spec.ts` and
 `features/agent/unknown-tool.test.ts` (the second of its tests renames a call on
 its way to the editor, and failed with the server's check alone).
+
+### Done from this list: a rewrite that is cut off (2026-12-21)
+
+The field edit stream didn't read why its response ended. At the output limit it
+closed the field it was writing as if it were finished: the approval offered
+half a text as a proposal, the fields the response never got to were missing as
+if they needed no change, and the model was told that the rewrite produced these
+texts.
+
+Decided: say so, rather than asking again for the rest by itself (requests the
+model didn't decide on) or failing the whole rewrite (the finished fields
+wasted).
+
+- **The stream leaves the field open** and says `cutOff` in its `done`.
+- **The editor offers the complete fields only.** The approval says how many it
+  leaves out, and the page shows those as they were.
+- **The model is told** which fields have no new text, and answers: it can ask
+  again for them. A field that was asked for alone isn't asked for again.
+- **A rewrite without a complete field fails.**
+
+The stream's events moved into `server/helpers/fieldStream.ts`, which has a
+spec; the route had none. Tests: that spec (two seen failing first),
+`delegate_text_rewrite/cutOffNote.spec.ts`,
+`features/agent/rewrite-cut-off.test.ts` (both tests seen failing without the
+editor's part).
 
 ### Done from this list: what the user sees of a turn's end (2026-12-21)
 

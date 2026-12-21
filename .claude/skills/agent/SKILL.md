@@ -195,6 +195,24 @@ provider's cache reads it, and the model can rely on what it saw. The design:
   or stopped summary leaves the log as it was. The client marks the messages
   before it (`summarised`): no retry or edit for them.
 
+## Field Edit Streams
+
+`delegate_text_rewrite` streams its texts from a request of its own
+(`server/stream.ts`, server-sent events), in the format of
+`classes/FieldStreamParser`.
+
+- `server/helpers/fieldStream.ts` (`fieldStreamEvents`) makes the route's events
+  of the model's stream, and has the spec. The route only checks the request and
+  writes them.
+- A response at its output limit ends in the middle of a field: that field gets
+  no `field_end`, and `done` says `cutOff`. In the editor
+  (`useFieldRewriteStream`) every field of that request that isn't `done`
+  becomes `cut_off`: not offered, shown as it was. The approval says how many
+  (`NoticeBubble`), the result names them to the model (`cutOffNote.ts`), and a
+  rewrite without a complete field fails.
+- An end of a stream that isn't the response's own must never close the field
+  that was being written: its text would be offered as complete.
+
 ## Tool System
 
 Tools use an MCP-inspired pattern with Zod schemas for parameters.

@@ -7,14 +7,11 @@ import {
   models,
   skills,
 } from '#blokkli-build/agent-server'
-import {
-  FieldStreamParser,
-  type ParserEvent,
-} from './classes/FieldStreamParser'
+import { fieldStreamEvents } from './helpers/fieldStream'
 import { resolveTemplate, type TemplateCall } from './templates'
 import { validateAuthToken } from '#blokkli/server/helpers/authToken'
 import { getStreamModel, createUsageTurn, outputLimit } from './helpers/models'
-import type { MockStreamEntry, PageContext, UsageTurn } from '../shared/types'
+import type { MockStreamEntry, PageContext } from '../shared/types'
 import { stablePageContext } from '../shared/types'
 
 const config = useRuntimeConfig()
@@ -81,6 +78,7 @@ export default defineEventHandler(async (event) => {
             type: 'agent',
             content: mockStream.content,
             usage: mockStream.usage,
+            cutOff: mockStream.cutOff,
           },
         ])
       : null
@@ -115,8 +113,6 @@ export default defineEventHandler(async (event) => {
   event.node.req.on('close', () => {
     abortController.abort()
   })
-
-  const parser = new FieldStreamParser()
 
   // Collect additional context from skills that provide stream templates.
   let skillContext: string | undefined
@@ -167,78 +163,15 @@ export default defineEventHandler(async (event) => {
       },
     )
 
-    const emitParserEvents = (parserEvents: ParserEvent[]) => {
-      for (const pe of parserEvents) {
-        const field = fields[pe.index]
-        if (!field) continue
-
-        switch (pe.type) {
-          case 'field_start':
-            writeSSE(res, 'field_start', {
-              uuid: field.uuid,
-              fieldName: field.fieldName,
-              mode: pe.mode,
-            })
-            break
-          case 'full_delta':
-            writeSSE(res, 'field_delta', {
-              uuid: field.uuid,
-              fieldName: field.fieldName,
-              value: pe.value,
-            })
-            break
-          case 'replace_delta':
-            writeSSE(res, 'replace_delta', {
-              uuid: field.uuid,
-              fieldName: field.fieldName,
-              search: pe.search,
-              value: pe.value,
-            })
-            break
-          case 'operation_end':
-            writeSSE(res, 'operation_end', {
-              uuid: field.uuid,
-              fieldName: field.fieldName,
-              search: pe.search,
-              replace: pe.replace,
-            })
-            break
-          case 'field_end':
-            writeSSE(res, 'field_end', {
-              uuid: field.uuid,
-              fieldName: field.fieldName,
-            })
-            break
-        }
-      }
+    const events = fieldStreamEvents(
+      stream,
+      fields,
+      (end) => createUsageTurn(end, streamModel),
+      abortController.signal,
+    )
+    for await (const { event: name, data } of events) {
+      writeSSE(res, name, data)
     }
-
-    let usage: UsageTurn | undefined
-
-    for await (const streamEvent of stream) {
-      if (abortController.signal.aborted) break
-
-      if (streamEvent.type === 'text_delta') {
-        emitParserEvents(parser.feed(streamEvent.text))
-      }
-
-      if (streamEvent.type === 'message_end') {
-        usage = createUsageTurn(streamEvent, streamModel) ?? usage
-      }
-
-      if (streamEvent.type === 'error') {
-        writeSSE(res, 'error', {
-          message: streamEvent.error.message,
-        })
-        break
-      }
-    }
-
-    // Flush the last field and emit its events.
-    emitParserEvents(parser.flush())
-
-    // Send done event with usage.
-    writeSSE(res, 'done', { usage })
   } catch (error) {
     if (!abortController.signal.aborted) {
       writeSSE(res, 'error', {

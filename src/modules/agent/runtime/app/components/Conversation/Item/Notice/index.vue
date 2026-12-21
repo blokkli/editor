@@ -15,17 +15,14 @@
     <p class="mt-5 px-10 text-center text-pretty">{{ text }}</p>
   </div>
 
-  <!-- What interrupted the user's task: a box, in the error row's shape. -->
-  <div
+  <!-- What interrupted the user's task: a box that stands out. -->
+  <NoticeBubble
     v-else
-    class="my-15 flex items-start gap-8 rounded-xl border border-yellow-normal bg-yellow-light p-10 text-sm text-yellow-dark"
-    role="note"
+    :text
+    :icon
     data-test="agent-notice"
     :data-test-notice="notice"
-  >
-    <Icon :name="icon" class="size-18 shrink-0" />
-    <span class="min-w-0 text-pretty">{{ text }}</span>
-  </div>
+  />
 </template>
 
 <script lang="ts" setup>
@@ -33,6 +30,7 @@ import { computed, useBlokkli } from '#imports'
 import type { BlokkliIcon } from '#blokkli-build/icons'
 import type { ConversationNotice } from '#blokkli/agent/app/types'
 import { Icon } from '#blokkli/editor/components'
+import NoticeBubble from '../NoticeBubble/index.vue'
 
 /**
  * A line of the panel's own: neither the user's nor the assistant's. One

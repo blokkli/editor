@@ -53,7 +53,11 @@ export function readMockStream(): Omit<MockStreamEntry, 'type'> | undefined {
   const script = readMockScript()
   if (!script) return undefined
   const entry = script.find((e): e is MockStreamEntry => e.type === 'stream')
-  return { content: entry?.content ?? '', usage: entry?.usage }
+  return {
+    content: entry?.content ?? '',
+    usage: entry?.usage,
+    cutOff: entry?.cutOff,
+  }
 }
 
 /**

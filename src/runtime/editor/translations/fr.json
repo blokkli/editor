@@ -24,6 +24,7 @@
   "aiAgentConversationRemoved": "Cette conversation ne peut plus être ouverte et a été supprimée.",
   "aiAgentCreateCompositionDone": "Composition ajoutée",
   "aiAgentCreateCompositionRunning": "Création de la composition",
+  "aiAgentDelegateRewriteCutOff": "Champs non réécrits : @count sur @total. La réponse a atteint la longueur maximale.",
   "aiAgentEditCompositionDone": "Composition modifiée",
   "aiAgentEditCompositionRunning": "Modification de la composition",
   "aiAgentGetCompositionDone": "Composition lue",

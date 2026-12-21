@@ -234,6 +234,10 @@ instead of the configured LLM. `content` is the stream's raw output, in
 Every stream of the conversation replays the same entry. Without one, a mocked
 stream returns no edits.
 
+With `cutOff: true` the stream ends at its output limit: the field its `content`
+ends in isn't complete, and the fields after it never came
+(`features/agent/rewrite-cut-off.test.ts`).
+
 Give the entry `usage: { inputTokens, outputTokens }` and each stream reports
 them when it ends, so a test can check the conversation's usage (the menu "Show
 more", `agent-token-usage`, read with `expectAgentTokenUsage`);
@@ -434,6 +438,7 @@ Add new ones following `data-test="agent-<thing>"`:
 | `[data-test="agent-error"]`                | An error's row in the conversation.                                                                                 |
 | `[data-test-server-tool="<name>"]`         | A line of a server tool (`load_skills`, `create_plan`, …).                                                          |
 | `[data-test="agent-notice"]`               | A notice, the panel's own line; `data-test-notice` names it (`conversation_summarised`, `reply_cut_off`, …).        |
+| `[data-test="agent-rewrite-cut-off"]`      | The rewrite's approval offers fewer fields than were asked for: `data-test-count` is how many it leaves out.        |
 | `[data-test="agent-tool"]`                 | A line of one of the page's tools: `data-test-tool` is its name, `data-test-status` `active`, `success` or `error`. |
 | `[data-test="agent-plan"]`                 | The plan above the input, while one runs or waits for its approval.                                                 |
 | `[data-test="agent-plan-step"]`            | A step of it: `data-test-status` is `pending`, `in_progress` or `completed`.                                        |

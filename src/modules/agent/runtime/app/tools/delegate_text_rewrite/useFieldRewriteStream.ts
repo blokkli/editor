@@ -15,7 +15,12 @@ export type FieldState = {
   uuid: string
   fieldName: string
   fieldLabel: string
-  status: 'pending' | 'streaming' | 'done'
+  /**
+   * `cut_off`: the response reached its output limit before the field's new
+   * text was complete, or before it got to the field. Such a field has no
+   * new text.
+   */
+  status: 'pending' | 'streaming' | 'done' | 'cut_off'
   mode: 'full' | 'patch' | null
   fullValue: string
   operations: Array<{ search: string; replace: string }>
@@ -114,6 +119,15 @@ export function useFieldRewriteStream(options: {
 
   /** Set when the user aborts mid-stream; surfaced via `start()`. */
   let cancelled = false
+
+  /** Whether the response of the request under way reached its limit. */
+  let responseCutOff = false
+
+  /**
+   * Whether a response was cut off whose request asked for one field: that
+   * field's new text doesn't fit in a response.
+   */
+  let cutOffAlone = false
 
   // Create overrides upfront during setup for all fields.
   for (const field of params.fields) {
@@ -455,6 +469,9 @@ export function useFieldRewriteStream(options: {
           if (parsed.usage) {
             context.reportUsage(parsed.usage)
           }
+          if (parsed.cutOff) {
+            responseCutOff = true
+          }
           break
         }
       }
@@ -478,6 +495,7 @@ export function useFieldRewriteStream(options: {
     templateParams: Record<string, unknown>,
   ): Promise<boolean> {
     abortController = new AbortController()
+    responseCutOff = false
 
     try {
       const response = await fetch(routeStream, {
@@ -533,6 +551,9 @@ export function useFieldRewriteStream(options: {
 
       // Flush any remaining markup buffer.
       flushMarkupBuffer()
+      if (responseCutOff) {
+        markCutOff(requestFields)
+      }
       return true
     } catch (error) {
       if (abortController?.signal.aborted) {
@@ -546,6 +567,31 @@ export function useFieldRewriteStream(options: {
         error instanceof Error ? error.message : 'Unknown error'
       return false
     }
+  }
+
+  /**
+   * The response to the request of these fields reached its output limit.
+   * The field it was writing has half a text, and a field it didn't write
+   * may be one it never got to: neither has a new text. The page shows them
+   * as they were.
+   */
+  function markCutOff(
+    requested: Array<{ uuid: string; fieldName: string }>,
+  ): void {
+    for (const { uuid, fieldName } of requested) {
+      const fs = findFieldState(uuid, fieldName)
+      if (!fs || fs.status === 'done') continue
+      fs.status = 'cut_off'
+      findOverride(uuid, fieldName)?.restore()
+    }
+    if (requested.length === 1) {
+      cutOffAlone = true
+    }
+  }
+
+  /** The fields that have no new text since a response was cut off. */
+  function cutOffFields(): FieldState[] {
+    return fieldStates.filter((fs) => fs.status === 'cut_off')
   }
 
   /**
@@ -764,6 +810,9 @@ export function useFieldRewriteStream(options: {
     fieldStates,
     findFieldState,
     findOverride,
+    cutOffFields,
+    /** How many fields the request asked for whose response was cut off. */
+    cutOffRequested: () => (cutOffAlone ? 1 : params.fields.length),
     start,
     restoreAll,
     abort,

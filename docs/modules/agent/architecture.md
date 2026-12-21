@@ -277,6 +277,23 @@ and it's stored with the conversation. The panel has two more: where a
 conversation was summarised, and that a lost connection brought it back to its
 last saved state. After a stop there is none: the user did that.
 
+### A Rewrite That Is Cut Off
+
+`delegate_text_rewrite` gets its texts from a request of its own (the `stream`
+route, server-sent events), with the same output limit. A response that reaches
+the limit ends in the middle of a field:
+
+- The stream leaves that field open (no `field_end`), and its `done` says
+  `cutOff`.
+- The editor offers the fields that are complete. The one the response was
+  writing has half a text, and a field it didn't write may be one it never got
+  to: neither is offered, and the page shows both as they were.
+- The approval says how many fields it doesn't offer, and the tool's result
+  names them to the model, which then answers: it can ask again for those, with
+  fewer fields per call. A field that was asked for alone doesn't fit in one
+  response, and the model is told not to make the same call again.
+- When no field is complete, the call fails.
+
 ### Limits of a Turn
 
 - A response is at most as long as its model's output limit, the model's

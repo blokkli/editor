@@ -13,11 +13,17 @@
         :class="{
           'text-accent-700 font-medium': field.status === 'streaming',
           'text-lime-dark': field.status === 'done',
+          'text-yellow-dark': field.status === 'cut_off',
         }"
       >
         <Icon
           v-if="field.status === 'done'"
           name="bk_mdi_check"
+          class="size-15"
+        />
+        <Icon
+          v-else-if="field.status === 'cut_off'"
+          name="bk_mdi_content_cut"
           class="size-15"
         />
         <Icon
@@ -40,6 +46,15 @@
     @cancel="rejectAllFromApproval"
   />
 
+  <!-- The approval offers fewer fields than were asked for. -->
+  <NoticeBubble
+    v-if="phase === 'approval' && cutOffCount > 0"
+    icon="bk_mdi_content_cut"
+    :text="cutOffText"
+    data-test="agent-rewrite-cut-off"
+    :data-test-count="cutOffCount"
+  />
+
   <ToolCard
     v-if="phase === 'error'"
     icon="bk_mdi_error"
@@ -51,13 +66,14 @@
 </template>
 
 <script lang="ts" setup>
-import { useBlokkli, ref, onMounted, onBeforeUnmount } from '#imports'
+import { useBlokkli, computed, ref, onMounted, onBeforeUnmount } from '#imports'
 import { Icon, DiffApproval } from '#blokkli/editor/components'
 import {
   segmentsHaveChanges,
   splitIntoSegments,
 } from '#blokkli/editor/helpers/diff'
 import ToolCard from '../../features/agent/Panel/ToolCard/index.vue'
+import NoticeBubble from '../../components/Conversation/Item/NoticeBubble/index.vue'
 import type {
   McpToolContext,
   ComponentToolResult,
@@ -79,6 +95,7 @@ import type {
 } from '#blokkli/editor/components/DiffApproval/types'
 import type { FieldDiffDetailItem } from '../../components/FieldDiffDetails/index.vue'
 import { useFieldRewriteStream } from './useFieldRewriteStream'
+import { cutOffFieldsMessage } from './cutOffNote'
 
 const props = defineProps<{
   context: McpToolContext
@@ -99,16 +116,26 @@ const { $t, state } = blokkli
 // Appended to every terminal agentMessage so the agent learns what was skipped.
 const skippedNote = skippedFieldsMessage(props.params.skipped)
 
+/**
+ * A terminal message for the model, with what it has to know whatever the
+ * outcome: the fields that have no new text since the response was cut off,
+ * and the references that were skipped.
+ */
+function withNotes(message: string | undefined): string | undefined {
+  const cutOffNote = cutOffFieldsMessage(cutOffFields(), cutOffRequested())
+  return appendAgentNote(appendAgentNote(message, cutOffNote), skippedNote)
+}
+
 function emitDone(result: ComponentToolResult<StreamTextFieldsResult>): void {
   emit('done', {
     ...result,
-    agentMessage: appendAgentNote(result.agentMessage, skippedNote),
+    agentMessage: withNotes(result.agentMessage),
   })
 }
 
-/** The backend rejected the values: the tool ends with an error. */
+/** Nothing was written: the tool ends with an error. */
 function emitFailure(failure: string): void {
-  emit('done', { error: appendAgentNote(failure, skippedNote) ?? failure })
+  emit('done', { error: withNotes(failure) ?? failure })
 }
 
 const completedItems = ref<ApprovalItem[]>([])
@@ -134,7 +161,20 @@ const {
   restoreAll,
   abort,
   dispose,
+  cutOffFields,
+  cutOffRequested,
 } = stream
+
+// What the approval says when it offers fewer fields than were asked for.
+const cutOffCount = computed(() => cutOffFields().length)
+const cutOffText = computed(() =>
+  $t(
+    'aiAgentDelegateRewriteCutOff',
+    'Fields not rewritten: @count of @total. The response reached its length limit.',
+  )
+    .replace('@count', String(cutOffCount.value))
+    .replace('@total', String(props.params.fields.length)),
+)
 
 function transitionToApproval() {
   let idCounter = 0
@@ -192,8 +232,13 @@ function transitionToApproval() {
   }
 
   if (items.length === 0) {
-    // No changes — restore and finish.
     restoreAll()
+    // Nothing to offer since the response was cut off: the rewrite failed.
+    if (cutOffFields().length) {
+      emitFailure('The rewrite produced no complete text.')
+      return
+    }
+    // No changes.
     emitDone({
       acceptedCount: 0,
       rejectedByUser: {},
@@ -417,10 +462,13 @@ async function applySelected(data: DiffApplyPayload) {
     agentMessage,
     historyIndex: state.currentMutationIndex.value,
     _details,
-    // Let the agent respond if anything was rejected, skipped or manually
-    // revised, so it can retry references and calibrate to the revisions.
+    // Let the agent respond if anything was rejected, skipped, cut off or
+    // manually revised, so it can retry and calibrate to the revisions.
     _skipLlmResponse:
-      !anyRejection && !skippedNote && editedFields.length === 0,
+      !anyRejection &&
+      !skippedNote &&
+      !cutOffFields().length &&
+      editedFields.length === 0,
   })
 }
 

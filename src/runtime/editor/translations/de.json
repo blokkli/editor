@@ -115,6 +115,7 @@
   "aiAgentCreatePlan": "Plan: @label",
   "aiAgentDelegateRewriteAllRejected": "Alle Änderungen abgelehnt",
   "aiAgentDelegateRewriteCancelled": "Umschreiben abgebrochen",
+  "aiAgentDelegateRewriteCutOff": "Nicht umgeschriebene Felder: @count von @total. Die Antwort hat die maximale Länge erreicht.",
   "aiAgentDelegateRewriteNoChanges": "Keine Änderungen erkannt",
   "aiAgentDelegateRewriteRetrying": "@count Felder werden erneut versucht (Versuch @attempt)",
   "aiAgentDelegateRewriteRunning": "Texte werden umgeschrieben",

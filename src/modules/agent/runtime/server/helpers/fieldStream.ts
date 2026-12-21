@@ -1,0 +1,138 @@
+import {
+  FieldStreamParser,
+  type ParserEvent,
+} from '../classes/FieldStreamParser'
+import type { StreamEvent } from '../providers/types'
+import type { UsageTurn } from '../../shared/types'
+
+/** A field of a field edit stream's request. */
+type StreamField = { uuid: string; fieldName: string }
+
+/**
+ * An event of a field edit stream, as the route writes it to the editor
+ * (server-sent events).
+ */
+export type FieldStreamEvent =
+  | { event: 'field_start'; data: StreamField & { mode: 'full' | 'patch' } }
+  | { event: 'field_delta'; data: StreamField & { value: string } }
+  | {
+      event: 'replace_delta'
+      data: StreamField & { search: string; value: string }
+    }
+  | {
+      event: 'operation_end'
+      data: StreamField & { search: string; replace: string }
+    }
+  | { event: 'field_end'; data: StreamField }
+  | { event: 'error'; data: { message: string } }
+  | {
+      event: 'done'
+      data: {
+        usage?: UsageTurn
+        /**
+         * The response reached its output limit. The field it was writing
+         * has no `field_end`: its text isn't complete. A field without a
+         * `field_start` may be one the response never got to.
+         */
+        cutOff?: true
+      }
+    }
+
+/** The parser's events, each for the field at its index of the request. */
+function* ofFields(
+  events: ParserEvent[],
+  fields: StreamField[],
+): Iterable<FieldStreamEvent> {
+  for (const event of events) {
+    const field = fields[event.index]
+    if (!field) continue
+    const { uuid, fieldName } = field
+
+    switch (event.type) {
+      case 'field_start':
+        yield {
+          event: 'field_start',
+          data: { uuid, fieldName, mode: event.mode },
+        }
+        break
+      case 'full_delta':
+        yield {
+          event: 'field_delta',
+          data: { uuid, fieldName, value: event.value },
+        }
+        break
+      case 'replace_delta':
+        yield {
+          event: 'replace_delta',
+          data: { uuid, fieldName, search: event.search, value: event.value },
+        }
+        break
+      case 'operation_end':
+        yield {
+          event: 'operation_end',
+          data: {
+            uuid,
+            fieldName,
+            search: event.search,
+            replace: event.replace,
+          },
+        }
+        break
+      case 'field_end':
+        yield { event: 'field_end', data: { uuid, fieldName } }
+        break
+    }
+  }
+}
+
+/**
+ * What a field edit stream sends to the editor, for a model's response to
+ * the request of `fields`: the edits of each field as they're written, then
+ * `done` with the response's usage (`usageOf` makes it of the response's
+ * end).
+ *
+ * A response that reaches its output limit ends in the middle of a field.
+ * That field isn't closed, and `done` says that the response was cut off:
+ * the editor must not take half a text for a whole one, nor a field that
+ * was never reached for one that needs no change.
+ */
+export async function* fieldStreamEvents(
+  stream: AsyncIterable<StreamEvent>,
+  fields: StreamField[],
+  usageOf: (
+    end: Extract<StreamEvent, { type: 'message_end' }>,
+  ) => UsageTurn | undefined,
+  signal?: AbortSignal,
+): AsyncGenerator<FieldStreamEvent> {
+  const parser = new FieldStreamParser()
+  let usage: UsageTurn | undefined
+  let cutOff = false
+
+  for await (const event of stream) {
+    if (signal?.aborted) break
+
+    if (event.type === 'text_delta') {
+      yield* ofFields(parser.feed(event.text), fields)
+    }
+
+    if (event.type === 'message_end') {
+      usage = usageOf(event) ?? usage
+      cutOff = event.stop_reason === 'max_tokens'
+    }
+
+    if (event.type === 'error') {
+      yield { event: 'error', data: { message: event.error.message } }
+      break
+    }
+  }
+
+  if (cutOff) {
+    yield { event: 'done', data: { usage, cutOff } }
+    return
+  }
+
+  // The field that the response was writing ends with the response.
+  yield* ofFields(parser.flush(), fields)
+
+  yield { event: 'done', data: { usage } }
+}
