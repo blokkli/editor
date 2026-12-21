@@ -100,7 +100,7 @@ neither routing nor a rewrite comes near.
 
 Optional array of allowed origins for the `web_fetch` tool. The agent can only
 fetch HTTPS URLs from these origins (and their subdomains), and only follows
-redirects to them. Without it, the tool fetches nothing.
+redirects to them, 5 at most. Without it, the tool fetches nothing.
 
 ```ts
 allowedFetchOrigins: ['https://example.com', 'https://docs.example.com']

@@ -44,7 +44,7 @@ Client                          Server
 | `new_conversation`             | Reset the conversation                                    |
 | `restore_conversation`         | Restore a persisted conversation                          |
 | `get_transcript`               | Request the raw conversation transcript                   |
-| `ping`                         | Keep-alive ping                                           |
+| `ping`                         | Keep-alive ping, every 30 seconds                         |
 
 `start` and `tool_result` carry `pageChanges` when the page changed without the
 agent (see "Changes of the Page").
@@ -87,7 +87,10 @@ agent (see "Changes of the Page").
    mode doesn't allow is refused. Taking ownership or moving to a translation
    mid-conversation therefore takes effect on the next message.
 5. **Idle timeout** — after 5 minutes of inactivity, the server cleans up
-6. **Disconnect** — client or server closes the connection
+6. **Disconnect** — client or server closes the connection. When it closes while
+   the panel is open, the client connects again after 3 seconds. After 10
+   attempts in a row that didn't connect, it stops and the panel shows a
+   connection error.
 
 ## Plan System
 
@@ -276,7 +279,9 @@ model gets it as a note:
   what was done and what was undone since its last report, read from the
   editor's history. Per change the history's label and the paragraph, where the
   history knows one. The entries that the agent's own tool calls make aren't
-  reported.
+  reported. A report names 20 changes that were made and 20 that were undone at
+  most. The note says how many more there were ("and 7 more changes"), and then
+  that what was read of the page may be outdated.
 - The server records a note: "The user changed the page since your last
   response: "Edit" on paragraph …. What you read of this paragraph before is
   outdated." With a message, the note stands before it; with tool results, after
@@ -427,6 +432,9 @@ restored:
 - A state that an earlier version of the module stored isn't read: the restore
   fails, and the client starts a new conversation. It also deletes the stored
   one (`agentConversations.delete`), which nothing could restore
+- The server reads a state of up to 64 MB (uncompressed). It's a limit for what
+  the server unpacks, far above any conversation: one at the default context
+  ceiling has about 600 KB
 
 ## Built-in Tools
 

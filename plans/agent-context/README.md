@@ -715,50 +715,53 @@ under `src/modules/agent/runtime/` unless they say otherwise.
 
 ### There, and unused or out of date
 
-- **`accept` and `reject`** are client messages (`shared/types.ts`) with
-  handlers (`server/agent.ts`, `Session.acceptChanges`, `rejectChanges`). No
-  client sends them: a mutation's approval is part of its `tool_result`.
 - **No built-in tool sets `requiresApproval`,** so every change of the agent
   applies at once. The flag is read (`app/providers/toolsProvider.ts`), for a
   project's own tools.
-- **An error's `retryable`** is sent and stored, and not read:
-  `app/components/Conversation/Item/Error` offers the retry for every error.
 - **A tool or skill whose name isn't a string literal** is still imported. The
   generated types and the lists `toolNames` and `skillNames` lack it, and the
   build warns. A comment in `build/AgentCollector.ts` calls it invisible to the
   model; not checked which holds.
-- **`checkingReadability` has two source texts:** "Checking readability"
-  (`app/tools/check_readability_for_texts/index.ts`) and "Checking
-  readability..." (`app/tools/delegate_text_rewrite/useFieldRewriteStream.ts`).
-  `bun run texts` takes one or the other, and the msgid in the `.po` files
-  flips.
-- **The comments on `lazy`** in `app/types/index.ts` describe a list in the
-  system prompt and tools that `load_tools` adds. Since P3 a lazy tool is
-  declared from the first request, deferred, and a load refers to it.
-- **The mock playground's config** (`playground/nuxt.config.ts`) names
-  `claude-haiku-4-5` and `claude-sonnet-5`, the models from before row 0. Row 0
-  changed the sandbox's config only.
+- **The `interaction` section of the system prompt** is `per-page` and reads
+  nothing of the page since `c16b64ec6`. As `static` it would stand between
+  `workflow` and `important-rules` instead of after `plan-mode`: the order the
+  language rule and the line on UUIDs were checked in would change, for about
+  350 tokens more in the part that every page shares. Left 2026-12-21.
 
-### Tests
+### Done from this list (2026-12-21)
 
-- **`openAgentPanel`** (`test/e2e-drupal/support/agent.ts`) waits 3 s for the
-  button "new conversation" whenever there is nothing to clear, in every spec of
-  the agent. Its comment says the mock counts assistant messages; since P1 the
-  mock's turn is the log's.
-- **The spec of `retry_tool_call`** was written after the code and never seen
-  failing.
+The mechanical ones, in one pass. `bun run verify` and the agent's E2E specs (30
+files, 108 tests) passed after it.
 
-### True in the code, in no doc
-
-- A report of the user's changes names 20 at most (`MAX_PAGE_CHANGES`,
-  `shared/types.ts`).
-- A stored state has 64,000,000 bytes at most (`MAX_STATE_BYTES`,
-  `server/helpers/storedState.ts`).
-- `web_fetch` follows 5 redirects at most (`server/fetch.ts`).
-- The client pings every 30 s and reconnects after 3 s, 10 times at most
-  (`app/providers/socketProvider.ts`).
-- A tool's `mockParams` and `mockParamsVariants`.
-- `_details` and `_skipLlmResponse` in the result of a tool with a component.
+- **`accept` and `reject`** are gone: the client messages, their handlers and
+  `Session.acceptChanges` and `rejectChanges`. No client sent them.
+- **An error's `retryable`** is gone, from the server's message, the stored item
+  and the panel: the retry was offered for every error, and still is.
+- **`checkingReadability`** has one source text ("Checking readability", with
+  the ellipsis from `more: true`).
+- **The comment on `lazy`** (`app/types/index.ts`) says what P3 built. Two
+  comments and the `agent-e2e-testing` skill said that the mock counts assistant
+  messages: corrected too.
+- **The mock playground's config** names the sandbox's models and prices.
+- **A tool's `mockParams` and `mockParamsVariants`** are gone, from the type and
+  from the four tools that set them. Nothing read them: the debug gallery that
+  rendered a tool's component with them went with `041c2404f`. Found when they
+  were to be documented.
+- **`openAgentPanel`** no longer waits. The button is part of the panel from
+  when the agent is ready, hidden without a conversation: the helper waits for
+  it to be attached and clicks it when it's visible. The agent's specs took 105
+  seconds before and 98 after (407 and 377 seconds of test time: ten waits).
+- **The specs of `retry_tool_call`** were checked against the code: 32 changes
+  to `index.ts`, `offer.ts` and `changes.ts`, one at a time (a refusal dropped,
+  a limit moved, a guard removed). The specs noticed 27. Five tests were added
+  for the other five, each seen failing with its change: a number that isn't
+  digits alone ("0x0"), a name that every object inherits (for `set` and for
+  `edits`), a path through a list's text, and failed edits in the order of the
+  call.
+- **The limits are in the docs** (`docs/modules/agent/`): 20 changes made and 20
+  undone in a report of the user's changes, a stored state of up to 64 MB, 5
+  redirects for `web_fetch`, the ping every 30 s and the reconnect after 3 s, 10
+  times; and what `_details` and `_skipLlmResponse` in a component's result do.
 
 ### Not checked
 

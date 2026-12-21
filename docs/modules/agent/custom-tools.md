@@ -269,6 +269,19 @@ A component that calls a model itself counts the tokens in the conversation's
 usage with `context.reportUsage(usage)`, as soon as the call reports them: the
 tokens were spent, whether the tool then applies, fails or is cancelled.
 
+The result a component emits can carry two keys that the model never gets
+(`ComponentToolResult` in `#blokkli/agent/app/types` is the type of such a
+result):
+
+- `_details`: what `buildDetails` gets in place of the result, for the tool's
+  line in the conversation. Use it for what the user should be able to look up
+  (each field's text before and after) and the model has no use for.
+- `_skipLlmResponse: true`: the model has nothing to add to this result. Only
+  read for a tool that a prompt runs before the model's first response
+  (`autoExecuteTools`, see [Custom Prompts](/modules/agent/custom-prompts)):
+  when every such tool says so, the turn ends without a request to the model. A
+  call that the model made is always answered.
+
 ## Lazy Tools
 
 Mark tools as `lazy: true` to keep their parameters out of the model's context
