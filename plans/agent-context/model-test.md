@@ -742,8 +742,12 @@ Remarks:
 - **Every verdict unchanged.** No second summary, no error, nothing refused.
 - As in the first run: the guide's result (19,309 tokens) was written to the
   cache by the summary's request and cut with the rest.
-- **Not seen in a transcript:** what the panel shows of the messages before the
-  cut. Still to be said by the user.
+- **The panel** (the user, asked afterwards): the messages from before the cut
+  stayed visible, without the buttons to retry and to edit. An E2E spec checks
+  that (`features/agent/context-ceiling.test.ts`), so the question needn't have
+  gone to the user. It covered a summary before the user's next message, and the
+  retry button. Added after this run: a summary in the middle of a turn, as
+  here, and the edit button.
 
 ## The series
 
@@ -951,8 +955,8 @@ Cases 3, 5 and 8 again on 2026-12-21, after the fixes 1 to 5: five transcripts,
 
 - **Every verdict unchanged,** 38 of 38, across a stop after a change, a retry,
   an edit and a cut. No error about thinking, no call refused.
-- **Open:** what the panel shows of the messages before a cut (8), still to be
-  said by the user. Case 2 wasn't run again: its language is covered by 3, 5
+- **The panel after a cut** (8): the earlier messages stay, without retry and
+  edit (the user). Case 2 wasn't run again: its language is covered by 3, 5
   and 8.
 - **Paid checks by the assistant,** single requests, in all about 1.74 of the 3
   dollars agreed: the last 11.6 cents for finding 7's wording.
