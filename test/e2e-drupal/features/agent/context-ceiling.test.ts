@@ -11,7 +11,12 @@ import {
   waitForAgentReply,
 } from '../../support/agent'
 import { nextMutation } from '../../support/mutations'
-import { resetSandbox, sandboxHost, workerSandbox } from '../../support/sandbox'
+import {
+  resetSandbox,
+  sandboxHost,
+  seedUuid,
+  workerSandbox,
+} from '../../support/sandbox'
 import { openSidebar } from '../../support/sidebar'
 import { editorPath, openEditor } from '../../support/session'
 
@@ -55,20 +60,52 @@ function order(page: Page): Promise<string[]> {
     )
 }
 
-/** How many of the user's messages offer a retry, by their place. */
-async function retryable(page: Page): Promise<boolean[]> {
+/** What each of the user's messages offers to do with it, by their place. */
+async function offers(page: Page): Promise<string[]> {
   const messages = page.locator(USER)
-  const offered: boolean[] = []
+  const offered: string[] = []
   for (let i = 0; i < (await messages.count()); i++) {
-    offered.push(
+    const has = async (action: string) =>
       (await messages
         .nth(i)
-        .locator('[data-test="agent-message-retry"]')
-        .count()) > 0,
+        .locator(`[data-test="agent-message-${action}"]`)
+        .count()) > 0
+    offered.push(
+      [(await has('retry')) ? 'retry' : '', (await has('edit')) ? 'edit' : '']
+        .filter(Boolean)
+        .join(', '),
     )
   }
   return offered
 }
+
+/** A response that adds a title to the page. */
+const addTitle = (
+  id: string,
+  title: string,
+  inputTokens: number,
+): MockScript[number] => ({
+  type: 'agent',
+  content: [
+    {
+      type: 'tool_use',
+      id,
+      name: 'add_paragraphs',
+      input: {
+        parent: {
+          type: 'node',
+          uuid: seedUuid('node', 'empty'),
+          field: 'field_paragraphs',
+        },
+        position: 'end',
+        paragraphs: [
+          { bundle: 'title', contentFields: { field_title: title } },
+        ],
+      },
+    },
+  ],
+  usage: { inputTokens, outputTokens: 5 },
+})
 
 /**
  * A conversation only grows: nothing of it is shortened along the way. When
@@ -136,14 +173,14 @@ describe('agent: a conversation over its context ceiling', async () => {
     ])
   })
 
-  it('marks where the summary is, and offers no retry before it', async () => {
+  it('marks where the summary is, and offers no retry or edit before it', async () => {
     expect(await order(page)).toEqual([
       'message',
       'message',
       'summary',
       'message',
     ])
-    await expect.poll(() => retryable(page)).toEqual([false, false, true])
+    await expect.poll(() => offers(page)).toEqual(['', '', 'retry, edit'])
     // No word of the summary is shown.
     expect(
       await page.locator('[data-test="agent-assistant-message"]').count(),
@@ -171,7 +208,7 @@ describe('agent: a conversation over its context ceiling', async () => {
       'summary',
       'message',
     ])
-    await expect.poll(() => retryable(reader)).toEqual([false, false, true])
+    await expect.poll(() => offers(reader)).toEqual(['', '', 'retry, edit'])
 
     // The model's fourth response: the three before the restore count,
     // two of them from before the summary.
@@ -183,5 +220,47 @@ describe('agent: a conversation over its context ceiling', async () => {
       transcript.requests.map((r) => [r.purpose ?? 'turn', r.verdict.baseline]),
     ).toEqual([['turn', 'restored']])
     expect(transcriptText(transcript.messages[0]!)).toContain(SUMMARY)
+  })
+
+  // The summary can also come while the agent works: after a round of tool
+  // calls whose request went over the ceiling. The message it works on is
+  // then behind the summary as well. Last: it changes the page.
+  it('marks the message that the agent was working on, too', async () => {
+    const working = await openEditor(sandbox, 'Anna Keller', PATH, {
+      mockScript: [
+        { type: 'ceiling', tokens: 1000 },
+        {
+          type: 'summary',
+          content: SUMMARY,
+          usage: { inputTokens: 1300, outputTokens: 40 },
+        },
+        addTitle('tu_one', 'One', 300),
+        addTitle('tu_two', 'Two', 1100),
+        reply('Both added.'),
+        reply('Reply after.'),
+      ],
+    })
+    pages.push(working)
+    await openSidebar(working, 'agent')
+
+    await submitAgentPrompt(working, 'Add two titles.')
+    await waitForAgentReply(working, 'Both added.')
+
+    const transcript = await getAgentTranscript(working)
+    expect(transcript.requests.map((r) => r.purpose ?? 'turn')).toEqual([
+      'turn',
+      'turn',
+      'summary',
+      'turn',
+    ])
+
+    expect(await order(working)).toEqual(['message', 'summary'])
+    await expect.poll(() => offers(working)).toEqual([''])
+
+    // A message after the summary is one the server has.
+    await submitAgentPrompt(working, 'second message')
+    await waitForAgentReply(working, 'Reply after.')
+    expect(await order(working)).toEqual(['message', 'summary', 'message'])
+    await expect.poll(() => offers(working)).toEqual(['', 'retry, edit'])
   })
 })
