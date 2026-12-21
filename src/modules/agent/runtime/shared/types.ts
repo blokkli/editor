@@ -815,7 +815,9 @@ const mockCeilingEntrySchema = z.object({
  * entries for the conversation loop, one per response, and an entry's
  * optional `usage` is what that response reports. It skips the entries marked
  * `harness`: the server wrote those itself (a pre-seeded result, a tool it
- * ran for a prompt), and writes them again. The `routing`, `stream` and
+ * ran for a prompt), and writes them again. An `agent` entry with `cutOff`
+ * is a response that reaches its output limit: its text ends there, and the
+ * last of its tool calls is never complete. The `routing`, `stream` and
  * `restore` entries are optional (additive to the transcript shape) and drive
  * the first-message routing preprocess, the field edit streams and the
  * restore of the latest conversation.
@@ -827,6 +829,7 @@ const mockScriptSchema = z.array(
       content: z.union([z.string(), z.array(genericContentBlockSchema)]),
       usage: mockUsageSchema.optional(),
       harness: z.literal(true).optional(),
+      cutOff: z.literal(true).optional(),
     }),
     mockRoutingEntrySchema,
     mockStreamEntrySchema,
@@ -837,6 +840,24 @@ const mockScriptSchema = z.array(
 )
 
 export type MockScript = z.infer<typeof mockScriptSchema>
+
+/**
+ * How a turn ended, when not with a reply that the model finished:
+ *
+ * - `calls_cut_off`, `calls_failed`: the server ended it, since its
+ *   responses got nowhere (several in a row reached the output limit inside
+ *   a tool call, or had no tool call that succeeded);
+ * - `reply_cut_off`: the reply reached the output limit, and ends there.
+ *
+ * The panel says so in a line after the reply.
+ */
+export const turnEndSchema = z.enum([
+  'calls_cut_off',
+  'calls_failed',
+  'reply_cut_off',
+])
+
+export type TurnEnd = z.infer<typeof turnEndSchema>
 
 /**
  * Body shape of the routing preprocess request. `mockRouting`, when set
@@ -1032,7 +1053,11 @@ export type ServerMessage =
    * summary was written before it was recorded).
    */
   | { type: 'conversation_summarised'; keepsPrompt: boolean }
-  | { type: 'done'; message?: string }
+  /**
+   * The turn is over. `message` is the reply's text. `ended` says how the
+   * turn ended, if not with a reply that the model finished.
+   */
+  | { type: 'done'; message?: string; ended?: TurnEnd }
   | {
       type: 'error'
       errorType: AgentErrorType

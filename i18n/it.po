@@ -846,6 +846,22 @@ msgctxt "aiAgentNoConversations"
 msgid "No past conversations."
 msgstr ""
 
+msgctxt "aiAgentNoticeCallsCutOff"
+msgid ""
+"The assistant stopped: its response was too long twice in a row. Asking for "
+"smaller steps can help."
+msgstr ""
+"L'assistente si è fermato: la sua risposta era troppo lunga per due volte "
+"di seguito. Chiedere passaggi più piccoli può aiutare."
+
+msgctxt "aiAgentNoticeCallsFailed"
+msgid "The assistant stopped: several attempts in a row failed."
+msgstr "L'assistente si è fermato: diversi tentativi di seguito sono falliti."
+
+msgctxt "aiAgentNoticeReplyCutOff"
+msgid "This reply was cut off: it reached the length limit."
+msgstr "Questa risposta è stata troncata: ha raggiunto la lunghezza massima."
+
 msgctxt "aiAgentPastConversations"
 msgid "Past conversations"
 msgstr ""

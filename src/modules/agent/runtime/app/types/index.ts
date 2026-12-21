@@ -10,6 +10,7 @@ import {
   selectedBlockSchema,
   type SelectedBlock,
   type UsageTurn,
+  turnEndSchema,
 } from '#blokkli/agent/shared/types'
 import { z } from 'zod'
 import type { Component } from 'vue'
@@ -538,9 +539,8 @@ const toolConversationItemSchema = conversationItemBase.extend({
 })
 
 /**
- * Names of server-side tools, plus two that are synthesized client-side (not
- * wire values): `plan_completed`, and `conversation_summarised`, the line
- * that marks where the server replaced the conversation by a summary of it.
+ * Names of server-side tools, plus one that is synthesized client-side (not
+ * a wire value): `plan_completed`.
  * Single source for the conversation item and the components that render it.
  */
 export const serverToolNameSchema = z.enum([
@@ -549,8 +549,6 @@ export const serverToolNameSchema = z.enum([
   'create_plan',
   'complete_plan_step',
   'plan_completed',
-  'conversation_summarised',
-  'connection_lost',
 ])
 
 export type ServerToolName = z.infer<typeof serverToolNameSchema>
@@ -562,6 +560,32 @@ const serverToolConversationItemSchema = conversationItemBase.extend({
   type: z.literal('server_tool'),
   tool: serverToolNameSchema,
   label: z.string(),
+})
+
+/**
+ * What a notice tells the user about the conversation itself:
+ *
+ * - `conversation_summarised`: where the server replaced the conversation by
+ *   a summary of it;
+ * - `connection_lost`: the connection was lost, and the conversation is back
+ *   at its last saved state;
+ * - how a turn ended, if not with a reply that the model finished (`TurnEnd`).
+ */
+export const conversationNoticeSchema = z.enum([
+  'conversation_summarised',
+  'connection_lost',
+  ...turnEndSchema.options,
+])
+
+export type ConversationNotice = z.infer<typeof conversationNoticeSchema>
+
+/**
+ * A notice in the conversation history: a line of the panel's own, neither
+ * the user's nor the assistant's.
+ */
+const noticeConversationItemSchema = conversationItemBase.extend({
+  type: z.literal('notice'),
+  notice: conversationNoticeSchema,
 })
 
 /**
@@ -580,6 +604,7 @@ export const conversationItemSchema = z.discriminatedUnion('type', [
   assistantConversationItemSchema,
   toolConversationItemSchema,
   serverToolConversationItemSchema,
+  noticeConversationItemSchema,
   errorConversationItemSchema,
 ])
 
@@ -590,6 +615,9 @@ export type AssistantConversationItem = z.infer<
 export type ToolConversationItem = z.infer<typeof toolConversationItemSchema>
 export type ServerToolConversationItem = z.infer<
   typeof serverToolConversationItemSchema
+>
+export type NoticeConversationItem = z.infer<
+  typeof noticeConversationItemSchema
 >
 export type ErrorConversationItem = z.infer<typeof errorConversationItemSchema>
 

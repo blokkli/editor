@@ -334,6 +334,14 @@ it:
   (`MAX_FAILED_RESPONSES`, `Round.hasSuccess`). Nothing else ends such a turn
   but the user: a new way for a response to fail has to leave an error result or
   count here. There is no limit on the responses of a turn whose calls succeed.
+- `done` says how a turn ended if not with a reply that the model finished
+  (`ended: TurnEnd` in `shared/types.ts`: `calls_cut_off`, `calls_failed`,
+  `reply_cut_off`). The panel then adds a **notice**: an item of its own
+  (`type: 'notice'`, `conversationNoticeSchema` in `app/types`,
+  `conversation.pushNotice`, `Conversation/Item/Notice`), as for a summarised
+  conversation and a lost connection. What the panel tells the user about the
+  conversation itself is a notice, never an assistant message or a server tool's
+  row.
 - A stop (`cancel`) doesn't end the tool calls: the client returns a result for
   every `tool_call` it got, and the loop records the response before it sends
   `done`. The client stays busy until then.

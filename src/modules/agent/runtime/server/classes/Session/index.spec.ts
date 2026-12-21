@@ -1593,10 +1593,33 @@ describe('a response that ends early', () => {
       },
     ])
     expect(env.transcript().requests).toHaveLength(1)
+    // The editor is told too: the user reads a reply that isn't complete.
     expect(env.sent.findLast((m) => m.type === 'done')).toEqual({
       type: 'done',
       message: 'A long re',
+      ended: 'reply_cut_off',
     })
+  })
+
+  it('says nothing of a cut-off text that the agent went on after', async () => {
+    const env = setup([], { write_page: () => ({ success: true }) })
+    env.play([
+      [
+        toolUseEvent('t1', 'write_page', '{"text":"x"}'),
+        { type: 'text_delta', text: 'And now I wi' },
+        { type: 'block', block: { type: 'text', text: 'And now I wi' } },
+        { type: 'message_end', stop_reason: 'max_tokens' },
+      ],
+      [
+        { type: 'block', block: { type: 'text', text: 'Done.' } },
+        { type: 'message_end', stop_reason: 'end_turn' },
+      ],
+    ])
+    await env.prompt('Change the page.')
+
+    const done = env.sent.findLast((m) => m.type === 'done')
+    expect(done).toEqual({ type: 'done', message: 'Done.' })
+    expect(done).not.toMatchObject({ ended: expect.anything() })
   })
 
   const FAILED = {
@@ -1754,9 +1777,10 @@ describe('a turn that gets nowhere', () => {
       harness: true,
       blocks: [CUT_OFF],
     })
-    // The turn ends as any other: the editor is free again.
+    // The turn ends as any other, and the editor is told why.
     expect(env.sent.findLast((m) => m.type === 'done')).toEqual({
       type: 'done',
+      ended: 'calls_cut_off',
     })
   })
 
@@ -1783,6 +1807,7 @@ describe('a turn that gets nowhere', () => {
     })
     expect(env.sent.findLast((m) => m.type === 'done')).toEqual({
       type: 'done',
+      ended: 'calls_failed',
     })
   })
 

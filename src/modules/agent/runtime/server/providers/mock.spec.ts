@@ -222,6 +222,43 @@ describe('createMockProvider', () => {
     ])
   })
 
+  it('ends a text at the output limit', async () => {
+    const events = await run([
+      { type: 'agent', content: 'A long re', cutOff: true },
+    ])
+    expect(events).toEqual([
+      { type: 'text_delta', text: 'A long re' },
+      { type: 'block', block: { type: 'text', text: 'A long re' } },
+      { type: 'message_end', stop_reason: 'max_tokens' },
+    ])
+  })
+
+  it('ends inside the last call at the output limit', async () => {
+    const events = await run([
+      {
+        type: 'agent',
+        content: [
+          { type: 'text', text: 'Writing.' },
+          { type: 'tool_use', id: 't1', name: 'first', input: { a: 1 } },
+          { type: 'tool_use', id: 't2', name: 'second', input: { b: 2 } },
+        ],
+        cutOff: true,
+      },
+    ])
+    // The second call's input is never complete: no block of it.
+    expect(events).toEqual([
+      { type: 'text_delta', text: 'Writing.' },
+      { type: 'block', block: { type: 'text', text: 'Writing.' } },
+      { type: 'tool_use_start', id: 't1', name: 'first' },
+      {
+        type: 'block',
+        block: { type: 'tool_use', id: 't1', name: 'first', input: { a: 1 } },
+      },
+      { type: 'tool_use_start', id: 't2', name: 'second' },
+      { type: 'message_end', stop_reason: 'max_tokens' },
+    ])
+  })
+
   it("reports an entry's usage when its message ends", async () => {
     const usage = { inputTokens: 1200, outputTokens: 340 }
     const script: MockScript = [

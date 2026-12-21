@@ -239,6 +239,16 @@ them when it ends, so a test can check the conversation's usage (the menu "Show
 more", `agent-token-usage`, read with `expectAgentTokenUsage`);
 `features/agent/stream-usage.test.ts` does.
 
+### Optional `cutOff` on an agent entry — a response at its output limit
+
+`cutOff: true` on an `agent` entry ends the response with
+`stop_reason: 'max_tokens'`: a text ends there, and the last of the entry's tool
+calls is never complete (the server gets its start and no block, so the call
+isn't made). Give such an entry a text too: a response without a block isn't
+recorded, and the next request would play the same entry again.
+`features/agent/turn-end.test.ts` stages a cut-off reply and a turn that the
+server ends with it.
+
 ### Optional `restore` entry — restore the latest conversation
 
 A session with a script skips the auto-restore (see below). Add
@@ -283,9 +293,9 @@ const script: MockScript = [
 In the transcript, the request for the summary has `purpose: 'summary'`, and the
 request after it the baseline `cut`. Its first row is then the summary
 (`harness: true`, text and the editor's state as notes), not the opening. In the
-panel, the place is marked by
-`[data-test-server-tool="conversation_summarised"]`, and the messages above it
-offer no retry. `features/agent/context-ceiling.test.ts` has all of it.
+panel, the place is marked by `[data-test-notice="conversation_summarised"]`,
+and the messages above it offer no retry.
+`features/agent/context-ceiling.test.ts` has all of it.
 
 ### Multi-turn example (with a real tool call)
 
@@ -422,7 +432,8 @@ Add new ones following `data-test="agent-<thing>"`:
 | `[data-test="agent-welcome"]`              | The welcome screen: the panel has no conversation.                                                                  |
 | `[data-test="agent-attachment"]`           | An attachment: in the input (scope it with `agent-input`), and in a message.                                        |
 | `[data-test="agent-error"]`                | An error's row in the conversation.                                                                                 |
-| `[data-test-server-tool="<name>"]`         | A line of a server tool (`load_skills`, `create_plan`, …); `conversation_summarised` and `connection_lost` too.     |
+| `[data-test-server-tool="<name>"]`         | A line of a server tool (`load_skills`, `create_plan`, …).                                                          |
+| `[data-test="agent-notice"]`               | A notice, the panel's own line; `data-test-notice` names it (`conversation_summarised`, `reply_cut_off`, …).        |
 | `[data-test="agent-tool"]`                 | A line of one of the page's tools: `data-test-tool` is its name, `data-test-status` `active`, `success` or `error`. |
 | `[data-test="agent-plan"]`                 | The plan above the input, while one runs or waits for its approval.                                                 |
 | `[data-test="agent-plan-step"]`            | A step of it: `data-test-status` is `pending`, `in_progress` or `completed`.                                        |

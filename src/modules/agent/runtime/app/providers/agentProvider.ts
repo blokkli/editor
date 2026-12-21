@@ -453,7 +453,7 @@ export default function agentProvider({
       conversation.showConversationList.value = false
     }
     if (lost.length) {
-      conversation.pushServerTool({ tool: 'connection_lost', label: '' })
+      conversation.pushNotice('connection_lost')
       giveBack(messageToReturn(lost, interrupted))
     }
     interrupted = null
@@ -671,6 +671,11 @@ export default function agentProvider({
           conversation.pushAssistant(app.$t('aiAgentCancelled', 'Cancelled'))
         } else if (data.message) {
           conversation.pushAssistantUnlessDuplicate(data.message)
+        }
+        // The turn didn't end with a reply that the model finished: a line
+        // after it says how. Not after a stop, which is the user's own.
+        if (data.ended && !stopped) {
+          conversation.pushNotice(data.ended)
         }
         break
       }

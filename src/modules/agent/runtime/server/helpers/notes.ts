@@ -1,4 +1,4 @@
-import type { GenericNoteBlock } from '../../shared/types'
+import type { GenericNoteBlock, TurnEnd } from '../../shared/types'
 
 /**
  * What the server tells the model about a response that ended early. Each is
@@ -23,17 +23,17 @@ export function cutOffNote(maxTokens: number, tool: string | null): string {
   return `Your response reached its limit of ${maxTokens} output tokens while you wrote the input of a "${tool}" call, so that call wasn't made. The same call would end the same way: a shorter input fits, or several smaller calls (a small part first, then additions to it).`
 }
 
-/** Why the server ended a turn whose responses got nowhere. */
-export type TurnEnd = 'cut_off' | 'failed'
-
 /**
  * The server ended the turn after that many responses in a row which reached
- * the output limit inside a tool call (`cut_off`), or which had no tool call
- * that succeeded (`failed`).
+ * the output limit inside a tool call (`calls_cut_off`), or which had no tool
+ * call that succeeded (`calls_failed`).
  */
-export function turnEndedNote(reason: TurnEnd, responses: number): string {
+export function turnEndedNote(
+  reason: Exclude<TurnEnd, 'reply_cut_off'>,
+  responses: number,
+): string {
   const what =
-    reason === 'cut_off'
+    reason === 'calls_cut_off'
       ? 'reached the output limit inside a tool call'
       : 'had no tool call that succeeded'
   return `The turn was ended at this point: ${responses} responses in a row ${what}.`

@@ -5,6 +5,7 @@ import type {
   AssistantConversationItem,
   ToolConversationItem,
   ServerToolConversationItem,
+  ConversationNotice,
   ErrorConversationItem,
   Attachment,
   UserConversationItem,
@@ -73,6 +74,8 @@ export type ConversationProvider = {
   pushServerTool: (
     item: Pick<ServerToolConversationItem, 'tool' | 'label'>,
   ) => void
+  /** A line of the panel's own, at the conversation's end. */
+  pushNotice: (notice: ConversationNotice) => void
   pushError: (item: Pick<ErrorConversationItem, 'errorType'>) => void
   pushUsage: (turn: UsageTurn) => void
   /**
@@ -185,11 +188,10 @@ export default function conversationProvider({
             : item,
         ),
       {
-        type: 'server_tool',
+        type: 'notice',
         id: generateId(),
         timestamp: Date.now(),
-        tool: 'conversation_summarised',
-        label: '',
+        notice: 'conversation_summarised',
       },
       ...all.slice(end),
     ]
@@ -258,6 +260,15 @@ export default function conversationProvider({
       timestamp: Date.now(),
       tool: item.tool,
       label: item.label,
+    })
+  }
+
+  function pushNotice(notice: ConversationNotice): void {
+    items.value.push({
+      type: 'notice',
+      id: generateId(),
+      timestamp: Date.now(),
+      notice,
     })
   }
 
@@ -463,6 +474,7 @@ export default function conversationProvider({
     pushAssistantUnlessDuplicate,
     pushTool,
     pushServerTool,
+    pushNotice,
     pushError,
     pushUsage,
     pushRequestUsage,

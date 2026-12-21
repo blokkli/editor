@@ -47,7 +47,7 @@ const script: MockScript = [
 ]
 
 const USER = '[data-test="agent-user-message"]'
-const SUMMARISED = '[data-test-server-tool="conversation_summarised"]'
+const SUMMARISED = '[data-test-notice="conversation_summarised"]'
 
 /** The user's messages and the line of the summary, in their order. */
 function order(page: Page): Promise<string[]> {
@@ -55,7 +55,7 @@ function order(page: Page): Promise<string[]> {
     .locator(`${USER}, ${SUMMARISED}`)
     .evaluateAll((elements) =>
       elements.map((el) =>
-        el.hasAttribute('data-test-server-tool') ? 'summary' : 'message',
+        el.hasAttribute('data-test-notice') ? 'summary' : 'message',
       ),
     )
 }

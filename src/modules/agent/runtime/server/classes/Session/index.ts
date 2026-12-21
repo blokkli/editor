@@ -17,6 +17,7 @@ import type {
   ToolCall,
   TranscriptMessage,
   TranscriptRequest,
+  TurnEnd,
 } from '../../../shared/types'
 import { coerceStringifiedParams } from '../../../shared/toolParams'
 import { ToolResult } from '../../../shared/toolResult'
@@ -611,6 +612,33 @@ export class Session {
         }),
       ),
     }
+  }
+
+  /**
+   * The turn is over: the reply's text as the user reads it, and how the
+   * turn ended if not with a reply that the model finished.
+   */
+  private sendDone(peer: Peer, round: Round, ended?: TurnEnd): void {
+    this.send(peer, {
+      type: 'done',
+      // The user reads the Swiss spelling here too.
+      message: transformText(round.text) || undefined,
+      ended,
+    })
+  }
+
+  /**
+   * Ends a turn whose last `responses` responses got nowhere. The model
+   * reads why with the user's next message, the user in the panel.
+   */
+  private endTurn(
+    peer: Peer,
+    round: Round,
+    reason: Exclude<TurnEnd, 'reply_cut_off'>,
+    responses: number,
+  ): void {
+    this.appendNote(turnEndedNote(reason, responses))
+    this.sendDone(peer, round, reason)
   }
 
   /**
@@ -1265,20 +1293,12 @@ export class Session {
         } else if (round.hasResults || cutOff?.tool) {
           failedResponses++
         }
-        if (
-          cutOffCalls >= MAX_CUT_OFF_CALLS ||
-          failedResponses >= MAX_FAILED_RESPONSES
-        ) {
-          // The model reads it with the user's next message.
-          this.appendNote(
-            cutOffCalls >= MAX_CUT_OFF_CALLS
-              ? turnEndedNote('cut_off', cutOffCalls)
-              : turnEndedNote('failed', failedResponses),
-          )
-          this.send(peer, {
-            type: 'done',
-            message: transformText(round.text) || undefined,
-          })
+        if (cutOffCalls >= MAX_CUT_OFF_CALLS) {
+          this.endTurn(peer, round, 'calls_cut_off', cutOffCalls)
+          break
+        }
+        if (failedResponses >= MAX_FAILED_RESPONSES) {
+          this.endTurn(peer, round, 'calls_failed', failedResponses)
           break
         }
 
@@ -1301,11 +1321,9 @@ export class Session {
           continue
         }
 
-        // The user reads the Swiss spelling here too.
-        this.send(peer, {
-          type: 'done',
-          message: transformText(round.text) || undefined,
-        })
+        // A reply that the output limit cut off isn't complete, and the
+        // user is told so.
+        this.sendDone(peer, round, cutOff ? 'reply_cut_off' : undefined)
         break
       }
     } catch (error) {

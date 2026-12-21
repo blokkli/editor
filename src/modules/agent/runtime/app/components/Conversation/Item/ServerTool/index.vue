@@ -49,18 +49,6 @@ const text = computed(() => {
       props.label,
     )
   }
-  if (props.tool === 'conversation_summarised') {
-    return $t(
-      'aiAgentConversationSummarised',
-      'The conversation got long, so the assistant continues from a summary of it. Messages above this line can no longer be retried or edited.',
-    )
-  }
-  if (props.tool === 'connection_lost') {
-    return $t(
-      'aiAgentConnectionLost',
-      'The connection was lost. The conversation continues from where it was last saved.',
-    )
-  }
   return props.label
 })
 
@@ -73,10 +61,6 @@ const icon = computed<BlokkliIcon>(() => {
     return 'bk_mdi_check'
   } else if (props.tool === 'plan_completed') {
     return 'bk_mdi_done_all'
-  } else if (props.tool === 'conversation_summarised') {
-    return 'bk_mdi_summarize'
-  } else if (props.tool === 'connection_lost') {
-    return 'bk_mdi_cloud_off'
   }
 
   return 'bk_mdi_build-fill'

@@ -62,7 +62,7 @@ agent (see "Changes of the Page").
 | `summarising`                 | The server asks the model for a summary      |
 | `conversation_summarised`     | The conversation starts again from a summary |
 | `server_tool_result`          | Result of a server-side tool (skills, plans) |
-| `done`                        | Turn complete                                |
+| `done`                        | Turn complete, and how if not by itself      |
 | `error`                       | Error with classified type                   |
 | `plan_update`                 | The plan that runs, or `null` for none       |
 | `usage`                       | A request's tokens: at its start and its end |
@@ -254,12 +254,28 @@ for the model where it ended:
   `done`. Until then the editor shows the agent as busy.
 - **The output limit cuts it off.** A tool call whose input wasn't complete is
   left out (it can't be sent back as it was written), and the note names it, so
-  that the model writes a shorter one.
+  that the model writes a shorter one. A reply that ends there ends the turn:
+  the user reads a text that isn't complete.
 - **The request fails.** A failure in transit is sent once more, unless a tool
   has run. If it fails for good, the user's message stays in the conversation.
 - **The server ends the turn**, since its responses get nowhere (see the limits
   below). The last response is recorded as it is, and the note says why the turn
   ended.
+
+The user is told as well, when the turn ended otherwise than with a reply that
+the model finished: `done` carries `ended`, and the panel adds a notice after
+the reply.
+
+| `ended`         | The turn ended                                         |
+| --------------- | ------------------------------------------------------ |
+| `reply_cut_off` | with a reply that reached the output limit             |
+| `calls_cut_off` | by the server: responses cut off inside a tool call    |
+| `calls_failed`  | by the server: responses without a call that succeeded |
+
+A notice is an item of the panel's own, neither the user's nor the assistant's,
+and it's stored with the conversation. The panel has two more: where a
+conversation was summarised, and that a lost connection brought it back to its
+last saved state. After a stop there is none: the user did that.
 
 ### Limits of a Turn
 

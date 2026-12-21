@@ -23,6 +23,8 @@ type MockTurn = {
     input: Record<string, unknown>
   }>
   usage?: MockUsage
+  /** The response reaches its output limit. */
+  cutOff?: boolean
 }
 
 function toolUseFromBlock(
@@ -41,7 +43,11 @@ function normaliseScript(script: MockScript): MockTurn[] {
     // An entry the server wrote itself is no response of the model.
     if (entry.type !== 'agent' || entry.harness) continue
     if (typeof entry.content === 'string') {
-      turns.push({ text: entry.content, usage: entry.usage })
+      turns.push({
+        text: entry.content,
+        usage: entry.usage,
+        cutOff: entry.cutOff,
+      })
       continue
     }
     const textParts: string[] = []
@@ -57,6 +63,7 @@ function normaliseScript(script: MockScript): MockTurn[] {
       text: textParts.length ? textParts.join('') : undefined,
       toolUses: toolUses.length ? toolUses : undefined,
       usage: entry.usage,
+      cutOff: entry.cutOff,
     })
   }
   return turns
@@ -73,6 +80,9 @@ function normaliseScript(script: MockScript): MockTurn[] {
  * When the script is exhausted (turn index >= number of agent turns in the
  * script), the provider yields a single `message_end { end_turn }` and exits,
  * which terminates the Session loop.
+ *
+ * An entry with `cutOff` ends with `max_tokens`: after its text, or inside
+ * the last of its tool calls, which then has no block.
  *
  * A `message_end` reports its entry's `usage`, if it has one, and a
  * `message_start` before the response what of it the request took: as a
@@ -146,16 +156,24 @@ export function createMockProvider(script: MockScript): AIProvider {
         yield { type: 'block', block: { type: 'text', text: turn.text } }
       }
 
-      for (const tu of turn.toolUses ?? []) {
+      const calls = turn.toolUses ?? []
+      for (const [index, tu] of calls.entries()) {
         if (options.signal?.aborted) return
         yield { type: 'tool_use_start', id: tu.id, name: tu.name }
+        // The limit is reached while the last call's input is written: the
+        // call is never complete.
+        if (turn.cutOff && index === calls.length - 1) break
         yield { type: 'block', block: { type: 'tool_use', ...tu } }
       }
 
       if (options.signal?.aborted) return
       yield {
         type: 'message_end',
-        stop_reason: turn.toolUses?.length ? 'tool_use' : 'end_turn',
+        stop_reason: turn.cutOff
+          ? 'max_tokens'
+          : calls.length
+            ? 'tool_use'
+            : 'end_turn',
         ...turn.usage,
       }
     },

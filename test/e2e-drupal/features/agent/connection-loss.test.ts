@@ -87,7 +87,7 @@ const panel = (page: Page) =>
       ),
       questions: named('agent-ask-question').length,
       plans: named('agent-plan').length,
-      lost: all('[data-test-server-tool="connection_lost"]').length,
+      lost: all('[data-test-notice="connection_lost"]').length,
       welcome: named('agent-welcome').length,
       attached: all('[data-test="agent-input"] [data-test="agent-attachment"]')
         .length,

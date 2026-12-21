@@ -676,9 +676,8 @@ the conversation's lifecycle" below.
   test's case 4 it named a new title, which the model then wrote without the
   approval that `update_text_fields` asks for: the user had approved the plan
   without seeing it. Maybe a feature: the plan shows the descriptions too.
-- **A turn that the server ends doesn't say so in the panel**, and neither does
-  a text reply that was cut off: the agent just stops. The model is told (a
-  note). To be decided: what the user sees.
+- **"Cancelled" after a stop is an assistant message.** It's the panel's own
+  line too, so it would be a notice. Not asked for yet.
 - **Nothing limits a turn whose calls succeed.** The server ends a turn that
   gets nowhere (below), but a model that makes successful calls without end goes
   on until the user stops it. Not seen. Left without a limit on 2026-12-21: the
@@ -779,6 +778,25 @@ every tool and would have run it.
 Tests, each seen failing first: two in `Session/index.spec.ts` and
 `features/agent/unknown-tool.test.ts` (the second of its tests renames a call on
 its way to the editor, and failed with the server's check alone).
+
+### Done from this list: what the user sees of a turn's end (2026-12-21)
+
+A turn that the server ended, and a reply that the output limit cut off, left
+the user with an assistant that just stopped. Anthropic's docs, on a truncated
+response: "append a notice so the reader knows the output is incomplete."
+
+- **`done` says how the turn ended** (`ended`), and the panel adds a line after
+  the reply. Not an error row: its retry would run the same turn again. Not a
+  toast: after a reload the conversation would show an assistant that stopped
+  for no reason.
+- **The line is a notice**, an item of the panel's own, as the lines of a
+  summarised conversation and of a lost connection now are (they were rows of a
+  server tool, inside the assistant's bubble, and easy to miss).
+
+Tests: `Session/index.spec.ts` (three seen failing first, one that pins a
+cut-off text the agent went on after), `providers/mock.spec.ts` (a script's
+`cutOff`), `features/agent/turn-end.test.ts` (the three lines and their storage;
+all four tests seen failing without the editor's part).
 
 ### Done from this list: a turn that gets nowhere (2026-12-21)
 
