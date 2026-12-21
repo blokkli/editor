@@ -29,7 +29,6 @@ import cssPill from './snippets/pill'
 import cssShortcut from './snippets/shortcut'
 import examplePanel from './examples/Panel'
 import exampleProxyMode from './examples/ProxyMode'
-import exampleAgentNotice from './examples/AgentNotice'
 
 /**
  * Manual registry of styleguide entries.
@@ -64,8 +63,6 @@ export const editorEntries: EditorEntry[] = [
   richText,
   richTextRenderer,
   agentConversation,
-  // TEMPORARY: until the notice's look is decided.
-  exampleAgentNotice,
   examplePanel,
   exampleProxyMode,
   cssButton,

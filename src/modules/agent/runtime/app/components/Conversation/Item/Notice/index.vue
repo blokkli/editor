@@ -1,11 +1,24 @@
 <template>
+  <!-- A marker: a rule across the conversation, its text below. -->
   <div
-    class="my-15 flex items-start gap-8 rounded-xl border p-10 text-sm"
-    :class="
-      isMarker
-        ? 'border-dashed border-mono-400 text-mono-700'
-        : 'border-yellow-normal bg-yellow-light text-yellow-dark'
-    "
+    v-if="isMarker"
+    class="my-15 text-sm text-mono-600"
+    role="note"
+    data-test="agent-notice"
+    :data-test-notice="notice"
+  >
+    <div class="flex items-center gap-10">
+      <span class="h-1 flex-1 bg-mono-300" />
+      <Icon :name="icon" class="size-18 shrink-0" />
+      <span class="h-1 flex-1 bg-mono-300" />
+    </div>
+    <p class="mt-5 px-10 text-center text-pretty">{{ text }}</p>
+  </div>
+
+  <!-- What interrupted the user's task: a box, in the error row's shape. -->
+  <div
+    v-else
+    class="my-15 flex items-start gap-8 rounded-xl border border-yellow-normal bg-yellow-light p-10 text-sm text-yellow-dark"
     role="note"
     data-test="agent-notice"
     :data-test-notice="notice"
@@ -23,8 +36,9 @@ import { Icon } from '#blokkli/editor/components'
 
 /**
  * A line of the panel's own: neither the user's nor the assistant's. One
- * that only marks a place in the conversation is quiet, one that says why
- * the user's task was interrupted stands out.
+ * that marks a place in the conversation (where it was summarised) is a
+ * rule across it. One that says why the user's task was interrupted is a
+ * box that stands out.
  */
 const props = defineProps<{
   id: string

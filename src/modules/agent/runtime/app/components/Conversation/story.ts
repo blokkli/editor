@@ -136,7 +136,7 @@ export default defineEditorSnippet({
     {
       label: 'Notice: the conversation was summarised',
       description:
-        'A marker between the messages the server has only a summary of and the message it went on with.',
+        'A marker, drawn as a rule: between the messages the server has only a summary of and the message it went on with.',
       render: stage({
         history: [
           ...turn,
@@ -150,7 +150,7 @@ export default defineEditorSnippet({
     {
       label: 'Notice: the connection was lost',
       description:
-        'At the conversation’s end, after it came back at its last saved state.',
+        'What interrupted the user’s task is a box. Here at the conversation’s end, after it came back at its last saved state.',
       render: stage({ history: [...turn, notice('connection_lost')] }),
     },
     {
