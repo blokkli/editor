@@ -11,7 +11,8 @@
         <DropdownItem
           icon="bk_mdi_forum"
           :text="$t('aiAgentPastConversations', 'Past conversations')"
-          :disabled="!isConnected"
+          data-test="agent-show-conversations"
+          :disabled="!isReady"
           @click="$emit('show-conversations')"
         />
       </div>
@@ -22,7 +23,7 @@
           class="bk-agent-input-actions-button group/tooltip"
           :class="{ 'bk-is-active': isExpanded }"
           data-test="agent-more"
-          :disabled="!isConnected"
+          :disabled="!isReady"
           @click="isExpanded = !isExpanded"
         >
           <Icon
@@ -38,7 +39,7 @@
           v-show="!hasText && hasConversation"
           class="bk-agent-input-actions-button"
           data-test="agent-new-conversation"
-          :disabled="!isConnected"
+          :disabled="!isReady"
           @click="$emit('new-conversation')"
         >
           <Icon name="bk_mdi_add" />
@@ -55,7 +56,7 @@
           v-if="isProcessing"
           class="bk-button bk-scheme-red bk-is-small bk-is-icon-only"
           data-test="agent-cancel"
-          :disabled="!isConnected"
+          :disabled="!isReady"
           @click="$emit('cancel')"
         >
           <Icon name="bk_mdi_stop" />
@@ -87,7 +88,7 @@ import type { UsageTurn } from '#blokkli/agent/shared/types'
 
 defineProps<{
   isProcessing: boolean
-  isConnected: boolean
+  isReady: boolean
   canSubmit: boolean
   hasText: boolean
   hasConversation: boolean

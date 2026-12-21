@@ -1,7 +1,10 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { deflateRawSync, inflateRawSync } from 'node:zlib'
 import { z } from 'zod'
-import type { ConversationStateSnapshot } from '../../shared/types'
+import type {
+  ConversationStateSnapshot,
+  RestoreRefusal,
+} from '../../shared/types'
 import { logEntrySchema } from '../classes/ConversationLog'
 import type { LogEntry } from '../classes/ConversationLog'
 
@@ -38,7 +41,11 @@ export type StoredState = {
   headHash: string | null
 }
 
-/** A state of another version isn't restored. */
+/**
+ * A state of another version isn't restored. One of a higher version may be
+ * restored again once the server is as new as the one that stored it; one of
+ * a lower version never is.
+ */
 const STATE_VERSION = 1
 
 /** No conversation comes near it: a limit for what is inflated. */
@@ -76,22 +83,34 @@ export function packState(
   return { state: packed, hash: sign(packed, secret) }
 }
 
+/** Why a stored string isn't read as a state. */
+export type StateRefusal = Exclude<RestoreRefusal, 'busy'>
+
 /**
- * The state of a stored string. `null` when the signature doesn't fit, or
- * when the string isn't a state of this version.
+ * The state of a stored string, or why it isn't read ({@link RestoreRefusal}).
+ * Nothing of the string is read before its signature is known to fit.
  */
 export function unpackState(
   snapshot: ConversationStateSnapshot,
   secret: string,
-): StoredState | null {
-  if (!signatureFits(snapshot.state, snapshot.hash, secret)) return null
+): StoredState | StateRefusal {
+  if (!signatureFits(snapshot.state, snapshot.hash, secret)) return 'signature'
+
+  let value: unknown
   try {
     const json = inflateRawSync(Buffer.from(snapshot.state, 'base64'), {
       maxOutputLength: MAX_STATE_BYTES,
     }).toString('utf8')
-    const parsed = storedStateSchema.safeParse(JSON.parse(json))
-    return parsed.success ? parsed.data : null
+    value = JSON.parse(json)
   } catch {
-    return null
+    return 'unreadable'
   }
+
+  // The version first: what a newer server stored needn't fit this
+  // server's schema.
+  const version = z.object({ version: z.number() }).safeParse(value)
+  if (version.success && version.data.version > STATE_VERSION) return 'newer'
+
+  const parsed = storedStateSchema.safeParse(value)
+  return parsed.success ? parsed.data : 'unreadable'
 }

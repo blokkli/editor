@@ -172,6 +172,19 @@ export type ConversationStateSnapshot = {
   hash: string
 }
 
+/**
+ * Why the server doesn't restore a stored conversation.
+ *
+ * - `busy`: the agent works on the conversation that is open.
+ * - `signature`: the state's signature doesn't fit. Another secret signed
+ *   it (the secret changed, or the state comes from another environment),
+ *   or it isn't what the server sent.
+ * - `newer`: a newer version of the server stored it.
+ * - `unreadable`: this server signed it and can't read it: an older version
+ *   stored it, or it is broken. It can never be restored.
+ */
+export type RestoreRefusal = 'busy' | 'signature' | 'newer' | 'unreadable'
+
 // ============================================================================
 // Page Context Types
 // ============================================================================
@@ -1044,4 +1057,4 @@ export type ServerMessage =
    */
   | { type: 'conversation_started' }
   | { type: 'conversation_restored' }
-  | { type: 'conversation_restore_failed'; reason: string }
+  | { type: 'conversation_restore_failed'; reason: RestoreRefusal }

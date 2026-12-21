@@ -433,6 +433,14 @@ msgctxt "aiAgentConnecting"
 msgid "Connecting"
 msgstr "Verbinden"
 
+msgctxt "aiAgentConversationNotOpened"
+msgid "This conversation can't be opened."
+msgstr ""
+
+msgctxt "aiAgentConversationRemoved"
+msgid "This conversation can no longer be opened and was removed."
+msgstr ""
+
 msgctxt "aiAgentConversationSummarised"
 msgid ""
 "The conversation got long, so the assistant continues from a summary of it. "

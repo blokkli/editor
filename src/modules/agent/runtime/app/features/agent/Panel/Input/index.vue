@@ -40,7 +40,7 @@
 
     <Actions
       :is-processing="isProcessing"
-      :is-connected="isConnected"
+      :is-ready
       :can-submit="canSubmit"
       :usage-turns="usageTurns"
       :has-text
@@ -68,7 +68,8 @@ const ATTACHMENT_THRESHOLD = 500
 
 const props = defineProps<{
   isProcessing: boolean
-  isConnected: boolean
+  /** The agent takes messages (`AgentOrchestrator.isReady`). */
+  isReady: boolean
   hasPendingApproval: boolean
   hasConversation: boolean
   hasActivePlan: boolean
@@ -129,7 +130,7 @@ const canSubmit = computed<boolean>(() => {
   return (
     (hasText.value || attachments.value.length > 0) &&
     !props.isProcessing &&
-    props.isConnected
+    props.isReady
   )
 })
 

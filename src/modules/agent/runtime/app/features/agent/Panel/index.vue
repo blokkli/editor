@@ -69,7 +69,7 @@
           v-model="inputValue"
           v-model:attachments="attachments"
           :is-processing="isProcessing"
-          :is-connected
+          :is-ready
           :has-pending-approval="!!(pendingMutation || pendingToolCall)"
           :has-conversation="conversation.length > 0"
           :usage-turns
@@ -173,7 +173,7 @@ const app = useBlokkli()
 const { $t } = app
 
 const agent = useAgent()
-const { isThinking, thinkingLabel, isProcessing, hasBeenReady } = agent
+const { isThinking, thinkingLabel, isProcessing, isReady, hasBeenReady } = agent
 const { isConnected } = agent.socket
 const {
   items: conversation,
@@ -314,10 +314,11 @@ async function onWelcomePromptDefinition(prompt: AgentPromptDefinition) {
 
 function onSubmit(submitAttachments: Attachment[]) {
   const text = inputValue.value.trim()
+  // Not while the agent can't take it: the text stays in the input.
   if (
     (!text && !submitAttachments.length) ||
     isProcessing.value ||
-    !isConnected.value
+    !isReady.value
   )
     return
 

@@ -7,10 +7,12 @@ import type {
 import type {
   ServerMessage,
   PageContext,
+  RestoreRefusal,
   RoutingResponse,
   SelectedBlock,
 } from '#blokkli/agent/shared/types'
 import type { BlokkliApp } from '#blokkli/editor/types/app'
+import { emitMessage } from '#blokkli/editor/events'
 import type { FullBlokkliAdapter } from '#blokkli/editor/adapter'
 import { enableMock, mcpTools, routeRoute } from '#blokkli-build/agent-client'
 import { buildPageContext } from '#blokkli/agent/app/helpers/buildPageContext'
@@ -25,7 +27,10 @@ import {
 import { isHistorySnapshotReachable } from '#blokkli/agent/app/helpers/historySignature'
 import type { PageChangesTracker } from '#blokkli/agent/app/helpers/pageChanges'
 import type { SocketProvider } from './socketProvider'
-import type { ConversationProvider } from './conversationProvider'
+import type {
+  ConversationProvider,
+  ParsedConversation,
+} from './conversationProvider'
 import type { PlanProvider } from './planProvider'
 import type { ToolsProvider } from './toolsProvider'
 
@@ -56,8 +61,23 @@ type PendingInit = {
   pageContext: PageContext
 }
 
+/** A conversation as the adapter has it stored. */
+type StoredConversation = { uuid: string; parsed: ParsedConversation }
+
+/**
+ * A stored conversation that the server is asked for: the one the panel
+ * opens with (`open`), or one the user picks from the list (`switch`).
+ */
+type PendingRestore = StoredConversation & { origin: 'open' | 'switch' }
+
 export type AgentOrchestrator = {
+  /**
+   * The agent takes messages: the connection has its session on the server,
+   * and the panel and the server hold the same conversation. Not while a
+   * stored conversation is asked for.
+   */
   isReady: Ref<boolean>
+  /** The panel has what it opens with: it's shown from then on. */
   hasBeenReady: Ref<boolean>
   isProcessing: Ref<boolean>
   isThinking: Ref<boolean>
@@ -212,6 +232,19 @@ export default function agentProvider({
    * the server knew of the new one.
    */
   let unansweredStarts = 0
+  /** The server has this connection's session: `init` was sent. */
+  let isInitialised = false
+  /**
+   * The stored conversation that the server is asked for. The panel shows
+   * it once the server has accepted it, and stays as it is otherwise.
+   */
+  let pendingRestore: PendingRestore | null = null
+  /**
+   * Counts what ends a restore that is under way: the connection's close,
+   * and a panel that the user cleared. A restore that finds another count
+   * when its conversation is loaded goes no further.
+   */
+  let restoreTicket = 0
 
   // Mirror processing state into the editor's transform-blocking flag so
   // editing is disabled while the agent is busy.
@@ -230,8 +263,12 @@ export default function agentProvider({
   // Cleanup applied on both intentional disconnect and unexpected close.
   function teardown(): void {
     isReady.value = false
-    // The next connection's session knows of no earlier conversation.
+    isInitialised = false
+    // The next connection's session knows of no earlier conversation, and
+    // answers no question of this one.
     unansweredStarts = 0
+    restoreTicket++
+    pendingRestore = null
     resetActivityFlags()
     ui.setTransform(null)
     tools.cancelPending()
@@ -298,8 +335,7 @@ export default function agentProvider({
       pageContext,
       mockScript: enableMock ? readMockScript() : undefined,
     })
-    isReady.value = true
-    hasBeenReady.value = true
+    isInitialised = true
 
     // Skip auto-restore if a prompt is already queued — the panel was just
     // opened from a dropdown action and should start fresh. Also skip when
@@ -311,22 +347,109 @@ export default function agentProvider({
     // state.
     const restores = !enableMock || restoresConversation()
     if (adapter.agentConversations && !pendingPrompt && restores) {
-      const latest = await conversation.loadLatestFromAdapter()
-      if (latest) {
-        conversation.activeConversationId.value = latest.uuid
-        conversation.applyRestoredData(latest.parsed)
-        socket.send({
-          type: 'restore_conversation',
-          state: latest.parsed.serverState,
-        })
-      }
+      await restoreStored('open', conversation.loadLatestFromAdapter)
+      return
     }
 
+    becomeReady()
+  }
+
+  /**
+   * The panel and the server hold the same conversation: the agent takes
+   * messages, and a prompt that waited for it is sent.
+   */
+  function becomeReady(): void {
+    isReady.value = true
+    hasBeenReady.value = true
     if (pendingPrompt) {
       const queued = pendingPrompt
       pendingPrompt = null
       sendPrompt(queued)
     }
+  }
+
+  // --------------------------------------------------------------------------
+  // Stored conversations
+  // --------------------------------------------------------------------------
+
+  /**
+   * Asks the server for a stored conversation. The agent isn't ready until
+   * the server has answered: the panel shows the conversation when the
+   * server has it, so the two never hold different ones.
+   */
+  async function restoreStored(
+    origin: PendingRestore['origin'],
+    load: () => Promise<StoredConversation | null>,
+  ): Promise<void> {
+    const ticket = ++restoreTicket
+    isReady.value = false
+    const stored = await load()
+    // The connection closed, or the user cleared the panel: neither waits
+    // for this conversation any more.
+    if (ticket !== restoreTicket) return
+
+    if (!stored) {
+      // Nothing is stored, or it couldn't be loaded. The user asked for
+      // the one they picked.
+      if (origin === 'switch') tellNotOpened()
+      becomeReady()
+      return
+    }
+
+    pendingRestore = { ...stored, origin }
+    socket.send({
+      type: 'restore_conversation',
+      state: stored.parsed.serverState,
+    })
+  }
+
+  /** The server has the stored conversation: the panel shows it. */
+  function restoreAccepted(): void {
+    const restore = pendingRestore
+    if (!restore) return
+    pendingRestore = null
+    conversation.applyRestoredData(restore.parsed)
+    conversation.activeConversationId.value = restore.uuid
+    if (restore.origin === 'switch') {
+      conversation.showConversationList.value = false
+    }
+    becomeReady()
+  }
+
+  /**
+   * The server keeps the conversation it has, and so does the panel. A
+   * stored conversation that can never be read again is deleted; one that
+   * may be read later (with another secret, by a newer server) is kept.
+   */
+  function restoreRefused(reason: RestoreRefusal | null): void {
+    const restore = pendingRestore
+    if (!restore) return
+    pendingRestore = null
+    if (reason === 'unreadable') {
+      conversation
+        .deleteFromAdapter(restore.uuid)
+        .then(conversation.refreshList)
+      emitMessage(
+        app.$t(
+          'aiAgentConversationRemoved',
+          'This conversation can no longer be opened and was removed.',
+        ),
+        'error',
+      )
+    } else {
+      tellNotOpened()
+    }
+    becomeReady()
+  }
+
+  function tellNotOpened(): void {
+    emitMessage(
+      app.$t(
+        'aiAgentConversationNotOpened',
+        "This conversation can't be opened.",
+      ),
+      'error',
+    )
   }
 
   // --------------------------------------------------------------------------
@@ -447,11 +570,17 @@ export default function agentProvider({
       }
 
       case 'error':
-        conversation.finalizeActive()
-        resetActivityFlags()
         if (data.detail) {
           console.warn(`[blokkli agent] ${data.errorType} error:`, data.detail)
         }
+        // Nothing else is under way while a stored conversation is asked
+        // for: the error is that request's.
+        if (pendingRestore) {
+          restoreRefused(null)
+          break
+        }
+        conversation.finalizeActive()
+        resetActivityFlags()
         conversation.pushError({ errorType: data.errorType })
         break
 
@@ -473,20 +602,16 @@ export default function agentProvider({
         break
 
       case 'conversation_restored':
+        restoreAccepted()
         break
 
-      case 'conversation_restore_failed': {
+      case 'conversation_restore_failed':
         console.warn(
           '[blokkli agent] Conversation restore failed:',
           data.reason,
         )
-        const failedId = conversation.activeConversationId.value
-        conversation.clearAll()
-        if (failedId) {
-          conversation.deleteFromAdapter(failedId).catch(() => {})
-        }
+        restoreRefused(data.reason)
         break
-      }
     }
   }
 
@@ -799,9 +924,14 @@ export default function agentProvider({
     conversation.clearAll()
     plan.clear()
     resetActivityFlags()
-    if (!isReady.value) return
+    // A stored conversation that is asked for isn't the panel's any more:
+    // its answer comes before the server's answer to this message.
+    restoreTicket++
+    pendingRestore = null
+    if (!isInitialised) return
     unansweredStarts++
     socket.send({ type: 'new_conversation' })
+    if (!isReady.value) becomeReady()
   }
 
   function getTranscript(): void {
@@ -813,15 +943,12 @@ export default function agentProvider({
   // --------------------------------------------------------------------------
 
   async function switchConversation(id: string): Promise<void> {
-    if (isProcessing.value) return
+    if (isProcessing.value || !isReady.value) return
 
-    const parsed = await conversation.loadFromAdapter(id)
-    if (!parsed) return
-
-    conversation.applyRestoredData(parsed)
-    conversation.activeConversationId.value = id
-    socket.send({ type: 'restore_conversation', state: parsed.serverState })
-    conversation.showConversationList.value = false
+    await restoreStored('switch', async () => {
+      const parsed = await conversation.loadFromAdapter(id)
+      return parsed && { uuid: id, parsed }
+    })
   }
 
   async function deleteConversation(id: string): Promise<void> {

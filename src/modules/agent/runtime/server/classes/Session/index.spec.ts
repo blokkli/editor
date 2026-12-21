@@ -2,11 +2,13 @@ import { afterEach, describe, it, expect, vi } from 'vitest'
 import { z } from 'zod'
 import type { Peer } from 'crossws'
 import type {
+  ConversationStateSnapshot,
   GenericContentBlock,
   MockScript,
   PageChanges,
   PageContext,
   PageState,
+  RestoreRefusal,
   ServerMessage,
   ServerToolMetadata,
   Transcript,
@@ -17,7 +19,7 @@ import {
   cutBlocks,
   SUMMARY_REQUEST,
 } from '../../helpers/cut'
-import { unpackState } from '../../helpers/storedState'
+import { packState, unpackState } from '../../helpers/storedState'
 import { toolUseEvent } from '../../providers/toolUse'
 import { RefusedReasoningError } from '../../providers/types'
 import type {
@@ -139,6 +141,15 @@ const pageContext: PageContext = {
 
 type Results = Record<string, (params: Record<string, unknown>) => unknown>
 
+/** What a stored string holds: one that this spec's sessions packed. */
+function unpacked(snapshot: ConversationStateSnapshot) {
+  const state = unpackState(snapshot, SECRET)
+  if (typeof state === 'string') {
+    throw new Error(`The state isn't read: ${state}.`)
+  }
+  return state
+}
+
 /**
  * The entry a conversation opens with: the editor's whole state and the
  * user's language, before the user's first message.
@@ -241,6 +252,20 @@ function setup(
       ended.detach()
     },
     /**
+     * The editor asks for a stored conversation. Returns why the session
+     * refuses it, or null: the conversation is then the harness's.
+     */
+    restore(
+      state: ConversationStateSnapshot,
+      secret = SECRET,
+    ): RestoreRefusal | null {
+      const restored = session.successorFrom(state, secret)
+      if (typeof restored === 'string') return restored
+      session.detach()
+      session = restored
+      return null
+    },
+    /**
      * The transcript, with the conversation after its opening: the editor's
      * state, which the first message comes with, is {@link opening}.
      */
@@ -298,9 +323,9 @@ function setup(
     stored() {
       const message = sent.findLast((m) => m.type === 'conversation_state')
       if (message?.type !== 'conversation_state') throw new Error('No state.')
-      const state = unpackState(message.state, SECRET)
-      if (!state) throw new Error('The state has no valid signature.')
-      return state.entries.filter((entry) => !isOpening(entry.blocks))
+      return unpacked(message.state).entries.filter(
+        (entry) => !isOpening(entry.blocks),
+      )
     },
     peer,
   }
@@ -656,9 +681,7 @@ describe('the agent loop', () => {
 
     // Another session goes on where this one stopped.
     const second = setup(script, results)
-    expect(second.session.restoreConversation(state, SECRET)).toEqual({
-      success: true,
-    })
+    expect(second.restore(state)).toBeNull()
     const restored = second.transcript().messages
     expect(restored).toEqual(first.transcript().messages)
     await second.prompt('And again.')
@@ -672,15 +695,10 @@ describe('the agent loop', () => {
 
     // A changed string, or another secret, restores nothing.
     const third = setup(script, results)
-    expect(
-      third.session.restoreConversation(
-        { ...state, state: 'A' + state.state },
-        SECRET,
-      ).success,
-    ).toBe(false)
-    expect(third.session.restoreConversation(state, 'another').success).toBe(
-      false,
+    expect(third.restore({ ...state, state: 'A' + state.state })).toBe(
+      'signature',
     )
+    expect(third.restore(state, 'another')).toBe('signature')
     expect(third.transcript().messages).toEqual([])
   })
 
@@ -876,9 +894,7 @@ describe('the agent loop', () => {
     await first.prompt('First')
 
     const second = setup([agent('One.'), agent('Two.')])
-    expect(second.session.restoreConversation(first.state(), SECRET)).toEqual({
-      success: true,
-    })
+    expect(second.restore(first.state())).toBeNull()
     await second.prompt('Second')
 
     const requests = second.transcript().requests
@@ -1307,6 +1323,79 @@ describe('a new conversation while the agent works', () => {
 
     expect(env.sent.slice(began)).toEqual([])
     expect(env.transcript().messages).toEqual([])
+  })
+})
+
+describe('a stored conversation that is asked for', () => {
+  it('is refused while the agent works on the one that is open', async () => {
+    const stored = setup([agent('Stored.')])
+    await stored.prompt('Earlier')
+
+    let refusal: RestoreRefusal | null | undefined
+    const env = setup([agent(call('t1', 'read_page')), agent('It says Old.')], {
+      read_page: () => {
+        refusal = env.restore(stored.state())
+        return { text: 'Old' }
+      },
+    })
+    const open = env.session
+    await env.prompt('Read the page.')
+
+    expect(refusal).toBe('busy')
+    // The conversation that was open went on, in its own session.
+    expect(env.session).toBe(open)
+    expect(env.sent.findLast((m) => m.type === 'done')).toEqual({
+      type: 'done',
+      message: 'It says Old.',
+    })
+    expect(env.transcript().messages.map((row) => row.type)).toEqual([
+      'user',
+      'agent',
+      'user',
+      'agent',
+    ])
+  })
+
+  it('is refused as unreadable when its messages are in no order to send', () => {
+    // A result of a call that no response made.
+    const state = packState(
+      {
+        entries: [
+          {
+            id: 'e1',
+            kind: 'results',
+            blocks: [{ type: 'tool_result', tool_use_id: 't1', content: '{}' }],
+          },
+        ],
+        lastId: 1,
+        turnsBefore: 0,
+        reasoningFrom: 0,
+        refusedBefore: 0,
+        headHash: null,
+      },
+      SECRET,
+    )
+    const env = setup([])
+    const open = env.session
+    expect(env.restore(state)).toBe('unreadable')
+    expect(env.session).toBe(open)
+  })
+
+  it('leaves the session that refuses it as it was', async () => {
+    const env = setup([agent('One.'), agent('Two.')])
+    await env.prompt('First')
+    const before = env.transcript().messages
+
+    const other = setup([agent('Other.')])
+    await other.prompt('Elsewhere')
+    expect(env.restore(other.state(), 'another secret')).toBe('signature')
+
+    expect(env.transcript().messages).toEqual(before)
+    await env.prompt('Second')
+    expect(env.sent.findLast((m) => m.type === 'done')).toEqual({
+      type: 'done',
+      message: 'Two.',
+    })
   })
 })
 
@@ -2210,7 +2299,7 @@ describe('the system prompt and the tools', () => {
         agent('Done.'),
       ])
       await first.prompt('Search.')
-      const stored = unpackState(first.state(), SECRET)!
+      const stored = unpacked(first.state())
       expect(Object.keys(stored).sort()).toEqual([
         'entries',
         'headHash',
@@ -2228,7 +2317,7 @@ describe('the system prompt and the tools', () => {
         agent(call('t2', 'load_skills', { names: ['searching'] })),
         agent('Done.'),
       ])
-      second.session.restoreConversation(first.state(), SECRET)
+      second.restore(first.state())
       await second.prompt('Search again.')
 
       expect(toolResults(second.stored().map((e) => e.blocks)).t2).toBe(
@@ -2477,7 +2566,7 @@ describe("the editor's state and the selection", () => {
   })
   /** Every entry, the opening included. */
   const entries = (env: ReturnType<typeof setup>) =>
-    unpackState(env.state(), SECRET)!.entries
+    unpacked(env.state()).entries
 
   it('comes in full with the first message, in an entry of its own', async () => {
     const env = setup([agent('One.'), agent('Two.')])
@@ -2553,7 +2642,7 @@ describe("the editor's state and the selection", () => {
     await first.prompt('First.')
 
     const second = setup([agent('Never played.'), agent('Two.')])
-    second.session.restoreConversation(first.state(), SECRET)
+    second.restore(first.state())
     await second.prompt('Second.')
 
     expect(rows(second.stored()).slice(2)).toEqual([
@@ -2666,7 +2755,7 @@ describe("the editor's state and the selection", () => {
       await first.prompt('Bonjour.', { userLanguage: 'fr' })
 
       const second = setup([agent('Never played.'), agent('Deux.')])
-      second.session.restoreConversation(first.state(), SECRET)
+      second.restore(first.state())
       await second.prompt('Go on.')
       expect(named(second)).toEqual([['fr', told('French')]])
     })
@@ -2819,7 +2908,7 @@ describe('a conversation over its context ceiling', () => {
       { kind: 'prompt', harness: true, blocks: [text(CONTINUE_AFTER_CUT)] },
       { kind: 'response', blocks: [text('It says Old.')] },
     ])
-    expect(unpackState(env.state(), SECRET)!.turnsBefore).toBe(2)
+    expect(unpacked(env.state()).turnsBefore).toBe(2)
 
     // The user is told, and doesn't read the summary. Its tokens count.
     expect(
@@ -3321,7 +3410,7 @@ describe('a conversation over its context ceiling', () => {
       agent('Never played.'),
       agent('Third reply.'),
     ])
-    second.session.restoreConversation(first.state(), SECRET)
+    second.restore(first.state())
     await second.prompt('Three.')
 
     expect(rows(second.stored())).toEqual([
@@ -3347,7 +3436,7 @@ describe('a restored conversation', () => {
 
   /** The head's hash of the state that a session sent last. */
   const headHash = (env: ReturnType<typeof setup>) =>
-    unpackState(env.state(), SECRET)!.headHash
+    unpacked(env.state()).headHash
 
   it('goes on with the plan that ran', async () => {
     const script = [
@@ -3360,7 +3449,7 @@ describe('a restored conversation', () => {
     await first.prompt('Change the page.')
 
     const second = setup(script, results)
-    second.session.restoreConversation(first.state(), SECRET)
+    second.restore(first.state())
     // The editor shows the plan again.
     second.session.sendPlan(second.peer)
     expect(second.sent.at(-1)).toEqual({
@@ -3394,7 +3483,7 @@ describe('a restored conversation', () => {
     await first.prompt('Change the page.')
 
     const second = setup(script, results)
-    second.session.restoreConversation(first.state(), SECRET)
+    second.restore(first.state())
     await second.prompt('Go on.')
     expect(
       JSON.parse(toolResults(second.stored().map((e) => e.blocks)).t2!),
@@ -3418,7 +3507,7 @@ describe('a restored conversation', () => {
     await first.prompt('Change the page.')
 
     const second = setup(script, results)
-    second.session.restoreConversation(first.state(), SECRET)
+    second.restore(first.state())
     second.session.sendPlan(second.peer)
     expect(second.sent.at(-1)).toEqual({ type: 'plan_update', plan: null })
 
@@ -3457,7 +3546,7 @@ describe('a restored conversation', () => {
     await first.prompt('First')
 
     const second = setup([agent('One.')], {}, { toolNames: ['read_page'] })
-    second.session.restoreConversation(first.state(), SECRET)
+    second.restore(first.state())
     second.session.sendConversationState(second.peer, SECRET)
     expect(headHash(second)).toBe(headHash(first))
 
@@ -3473,7 +3562,7 @@ describe('a restored conversation', () => {
     await first.prompt('First')
 
     const other = setup(script, {}, { toolNames: ['read_page', 'write_page'] })
-    other.session.restoreConversation(first.state(), SECRET)
+    other.restore(first.state())
     await other.prompt('Second')
     await other.prompt('Third')
     expect(other.transcript().requests.map((r) => r.verdict)).toEqual([
@@ -3485,7 +3574,7 @@ describe('a restored conversation', () => {
     expect(headHash(other)).not.toBe(headHash(first))
 
     const again = setup(script, {}, { toolNames: ['read_page', 'write_page'] })
-    again.session.restoreConversation(other.state(), SECRET)
+    again.restore(other.state())
     await again.prompt('Fourth')
     expect(again.transcript().requests[0]!.verdict.baseline).toBe('restored')
   })
@@ -3505,7 +3594,7 @@ describe('a restored conversation', () => {
 
     const remaining = ['read_page', 'write_page', 'delete_page']
     const second = setup(script, {}, { toolNames: remaining })
-    second.session.restoreConversation(first.state(), SECRET)
+    second.restore(first.state())
     await second.prompt('Search again.')
 
     // The result that loaded it still refers to it, so it's declared.
@@ -3537,7 +3626,7 @@ describe('a restored conversation', () => {
 
     // Restored again, it has the same system prompt and tools.
     const third = setup(script, {}, { toolNames: remaining })
-    third.session.restoreConversation(second.state(), SECRET)
+    third.restore(second.state())
     await third.prompt('And again.')
     expect(third.transcript().requests[0]!.verdict.baseline).toBe('restored')
   })
@@ -3642,7 +3731,7 @@ describe("the model's reasoning", () => {
 
     const second = setup([])
     const requests = second.play([reply('s2', 'Two.')])
-    second.session.restoreConversation(first.state(), SECRET)
+    second.restore(first.state())
     await second.prompt('Second')
     expect(requests.map(reasoningOf)).toEqual([['s1']])
   })
@@ -3655,7 +3744,7 @@ describe("the model's reasoning", () => {
     const fewer = ['read_page', 'write_page']
     const second = setup([], {}, { toolNames: fewer })
     const requests = second.play([reply('s2', 'Two.'), reply('s3', 'Three.')])
-    second.session.restoreConversation(first.state(), SECRET)
+    second.restore(first.state())
     await second.prompt('Second')
     await second.prompt('Third')
     // The reasoning from before is only valid after what it was written
@@ -3674,7 +3763,7 @@ describe("the model's reasoning", () => {
     // It stays out when the conversation is restored again.
     const third = setup([], {}, { toolNames: fewer })
     const later = third.play([reply('s4', 'Four.')])
-    third.session.restoreConversation(second.state(), SECRET)
+    third.restore(second.state())
     await third.prompt('Fourth')
     expect(later.map(reasoningOf)).toEqual([['s2', 's3']])
   })
@@ -4096,7 +4185,7 @@ describe('a refused call', () => {
       ],
       results,
     )
-    second.session.restoreConversation(first.state(), SECRET)
+    second.restore(first.state())
     await second.prompt('Try again.')
 
     expect(ran(second)).toEqual([['write_page', { text: LONG + B }]])

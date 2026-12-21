@@ -5,6 +5,8 @@
       :key="conv.uuid"
       :title="conv.title"
       is-button
+      data-test="agent-conversation"
+      :data-test-uuid="conv.uuid"
       @click="emit('switch', conv.uuid)"
     >
       <template #description>
@@ -14,6 +16,7 @@
         <ButtonAction
           :label="$t('deleteConversation', 'Delete conversation')"
           icon="bk_mdi_delete"
+          data-test="agent-conversation-delete"
           @click.stop="emit('delete', conv.uuid)"
         />
       </template>

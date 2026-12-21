@@ -167,27 +167,7 @@ describe('the stored state', () => {
     expect(packed.state.length).toBeLessThan(JSON.stringify(long).length / 10)
   })
 
-  it('is refused with another secret', () => {
-    expect(unpackState(packState(state, 's3cr3t'), 'other')).toBeNull()
-  })
-
-  it('is refused without a secret, even if it was packed without one', () => {
-    // The secret is '' when none is configured: such a signature is one
-    // that anyone can compute.
-    expect(unpackState(packState(state, ''), '')).toBeNull()
-  })
-
-  it('is refused when any of it changed', () => {
-    const packed = packState(state, 's3cr3t')
-    // Another state, validly packed, with the first one's signature.
-    const other = packState({ ...state, lastId: 5 }, 's3cr3t')
-    expect(unpackState({ ...packed, state: other.state }, 's3cr3t')).toBeNull()
-    expect(unpackState({ ...packed, hash: other.hash }, 's3cr3t')).toBeNull()
-    expect(unpackState({ ...packed, hash: 'not hex' }, 's3cr3t')).toBeNull()
-    expect(unpackState({ ...packed, hash: '' }, 's3cr3t')).toBeNull()
-  })
-
-  it('is refused when it is signed but not a state of this version', () => {
+  describe('that is refused', () => {
     const secret = 's3cr3t'
     // What another version of the server could have signed.
     const signed = (packed: string) => ({
@@ -197,41 +177,102 @@ describe('the stored state', () => {
     const packed = (value: unknown) =>
       signed(deflateRawSync(JSON.stringify(value)).toString('base64'))
 
-    // The helpers pack as the server does.
-    expect(unpackState(packed({ version: 1, ...state }), secret)).toEqual({
-      version: 1,
-      ...state,
+    it('says that the signature does not fit, with another secret', () => {
+      expect(unpackState(packState(state, secret), 'other')).toBe('signature')
     })
 
-    expect(unpackState(signed('bm90IGRlZmxhdGVk'), secret)).toBeNull()
-    expect(
-      unpackState(
-        signed(deflateRawSync('not json').toString('base64')),
-        secret,
-      ),
-    ).toBeNull()
-    expect(
-      unpackState(packed({ messages: [], activatedLazyTools: [] }), secret),
-    ).toBeNull()
-    expect(unpackState(packed({ version: 2, ...state }), secret)).toBeNull()
-    // What was stored before the head's hash was.
-    const { headHash: _, ...before } = state
-    expect(unpackState(packed({ version: 1, ...before }), secret)).toBeNull()
-    // And before the place from which reasoning is sent was.
-    const { reasoningFrom: __, ...earlier } = state
-    expect(unpackState(packed({ version: 1, ...earlier }), secret)).toBeNull()
-    // And before the refused calls were counted.
-    const { refusedBefore: ___, ...older } = state
-    expect(unpackState(packed({ version: 1, ...older }), secret)).toBeNull()
-    expect(
-      unpackState(
-        packed({
-          version: 1,
-          ...state,
-          entries: [{ id: 'e1', kind: 'note', blocks: [] }],
-        }),
-        secret,
-      ),
-    ).toBeNull()
+    it('says so without a secret, even if it was packed without one', () => {
+      // The secret is '' when none is configured: such a signature is one
+      // that anyone can compute.
+      expect(unpackState(packState(state, ''), '')).toBe('signature')
+    })
+
+    it('says so when any of it changed', () => {
+      const first = packState(state, secret)
+      // Another state, validly packed, with the first one's signature.
+      const other = packState({ ...state, lastId: 5 }, secret)
+      const changed = [
+        { ...first, state: other.state },
+        { ...first, hash: other.hash },
+        { ...first, hash: 'not hex' },
+        { ...first, hash: '' },
+      ]
+      expect(changed.map((snapshot) => unpackState(snapshot, secret))).toEqual([
+        'signature',
+        'signature',
+        'signature',
+        'signature',
+      ])
+    })
+
+    it('says so before anything of the string is read', () => {
+      // Not a state at all, and not signed by this server.
+      expect(
+        unpackState(
+          { state: 'bm90IGRlZmxhdGVk', hash: 'a'.repeat(64) },
+          secret,
+        ),
+      ).toBe('signature')
+    })
+
+    it('reads what the helpers of this spec pack', () => {
+      expect(unpackState(packed({ version: 1, ...state }), secret)).toEqual({
+        version: 1,
+        ...state,
+      })
+    })
+
+    it('says that a newer server stored it', () => {
+      expect(unpackState(packed({ version: 2, ...state }), secret)).toBe(
+        'newer',
+      )
+      // Whatever else it has by then.
+      expect(unpackState(packed({ version: 7, log: [] }), secret)).toBe('newer')
+    })
+
+    it('says that it can not be read, when it is no state', () => {
+      expect(unpackState(signed('bm90IGRlZmxhdGVk'), secret)).toBe('unreadable')
+      expect(
+        unpackState(
+          signed(deflateRawSync('not json').toString('base64')),
+          secret,
+        ),
+      ).toBe('unreadable')
+      expect(unpackState(packed(null), secret)).toBe('unreadable')
+      expect(unpackState(packed('a state'), secret)).toBe('unreadable')
+      // Without a version, or with one that is no number.
+      expect(
+        unpackState(packed({ messages: [], activatedLazyTools: [] }), secret),
+      ).toBe('unreadable')
+      expect(unpackState(packed({ ...state, version: '2' }), secret)).toBe(
+        'unreadable',
+      )
+    })
+
+    it('says so of an older version', () => {
+      expect(unpackState(packed({ version: 0, ...state }), secret)).toBe(
+        'unreadable',
+      )
+    })
+
+    it('says so of this version in another form', () => {
+      // What was stored before the head's hash was.
+      const { headHash: _, ...before } = state
+      // And before the place from which reasoning is sent was.
+      const { reasoningFrom: __, ...earlier } = state
+      // And before the refused calls were counted.
+      const { refusedBefore: ___, ...older } = state
+      const forms = [
+        before,
+        earlier,
+        older,
+        { ...state, entries: [{ id: 'e1', kind: 'note', blocks: [] }] },
+      ]
+      expect(
+        forms.map((form) =>
+          unpackState(packed({ version: 1, ...form }), secret),
+        ),
+      ).toEqual(['unreadable', 'unreadable', 'unreadable', 'unreadable'])
+    })
   })
 })

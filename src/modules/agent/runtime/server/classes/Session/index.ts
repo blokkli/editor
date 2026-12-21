@@ -11,6 +11,7 @@ import type {
   PageState,
   SelectedBlock,
   PageChanges,
+  RestoreRefusal,
   ServerMessage,
   Transcript,
   ToolCall,
@@ -456,6 +457,49 @@ export class Session {
   }
 
   /**
+   * A session for the conversation that a client stored, on this
+   * connection, or why there is none ({@link RestoreRefusal}). The stored
+   * string is only read when its signature fits.
+   *
+   * Not while the agent works: the conversation that is open isn't left for
+   * another one in the middle of a response.
+   */
+  successorFrom(
+    snapshot: ConversationStateSnapshot,
+    authSecret: string,
+  ): Session | RestoreRefusal {
+    if (this.isProcessing) return 'busy'
+
+    const state = unpackState(snapshot, authSecret)
+    if (typeof state === 'string') return state
+
+    const log = new ConversationLog()
+    try {
+      log.restore(state)
+      if (validateMessages(log.messages()).length > 0) return 'unreadable'
+    } catch {
+      return 'unreadable'
+    }
+
+    const next = this.successor()
+    next.log = log
+    // The system prompt and the tools are built anew, with the next
+    // message: what is loaded is in the log, as the results that loaded
+    // it. The hash says then whether they are still the same.
+    next.headHash = state.headHash
+    // Its first request has nothing before it to compare with.
+    next.guard.reset('restored')
+    // The plan that ran when the conversation was stored.
+    next.plan = log.plan
+    // The conversation may have been written under another edit mode or
+    // language: the state stores no page context. The next message of the
+    // user comes with the whole state, so the model knows where the
+    // conversation goes on.
+    next.stateBaselineUnknown = true
+    return next
+  }
+
+  /**
    * The conversation has ended: the user began another one, or the
    * connection closed. A response that runs is stopped. Whatever it still
    * does while it ends stays with this session, which sends nothing more.
@@ -509,48 +553,6 @@ export class Session {
       { ...this.log.snapshot(), headHash: this.headHash },
       authSecret,
     )
-  }
-
-  /**
-   * Restore a conversation from the string a client stored. It's only read
-   * when its signature fits.
-   */
-  restoreConversation(
-    snapshot: ConversationStateSnapshot,
-    authSecret: string,
-  ): {
-    success: boolean
-    reason?: string
-  } {
-    const state = unpackState(snapshot, authSecret)
-    if (!state) {
-      return { success: false, reason: 'Invalid state' }
-    }
-
-    const log = new ConversationLog()
-    log.restore(state)
-    if (validateMessages(log.messages()).length > 0) {
-      return { success: false, reason: 'Invalid message structure' }
-    }
-
-    this.log = log
-    // The system prompt and the tools are built anew, with the next
-    // message: what is loaded is in the log, as the results that loaded
-    // it. The hash says then whether they are still the same.
-    this.head = null
-    this.headHash = state.headHash
-    this.startRequestLog('restored')
-
-    // The plan that ran when the conversation was stored.
-    this.plan = log.plan
-
-    // The restored conversation may have been written under a different edit
-    // mode or language: the state stores no page context. The next user
-    // message comes with the whole state, so the LLM knows where the
-    // conversation resumed.
-    this.stateBaselineUnknown = true
-
-    return { success: true }
   }
 
   // --------------------------------------------------------------------------
@@ -1797,16 +1799,6 @@ export class Session {
     }
 
     return allSkip
-  }
-
-  /**
-   * A new or a restored conversation: its first request has nothing before
-   * it, and the log of the requests starts again.
-   */
-  private startRequestLog(reason: 'new' | 'restored'): void {
-    this.guard.reset(reason)
-    this.requestLog = []
-    this.refusedForShape = 0
   }
 
   private buildTranscript(): Transcript {

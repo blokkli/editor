@@ -70,22 +70,18 @@ export default defineWebSocketHandler({
         return
       }
 
-      // Reject state-mutating messages while the agent is processing.
+      // The page and its tools can't change under a response.
       // `new_conversation` is intentionally allowed through: it ends the
       // conversation with what runs of it, which is exactly what the user
-      // wants when they hit "new conversation" mid-approval.
-      if (session.isProcessing) {
-        switch (data.type) {
-          case 'init':
-          case 'restore_conversation':
-            send(peer, {
-              type: 'error',
-              errorType: 'bad_request',
-              message:
-                'Cannot perform this action while the agent is processing.',
-            })
-            return
-        }
+      // wants when they hit "new conversation" mid-approval. A restore
+      // says itself that the agent is busy.
+      if (session.isProcessing && data.type === 'init') {
+        send(peer, {
+          type: 'error',
+          errorType: 'bad_request',
+          message: 'Cannot perform this action while the agent is processing.',
+        })
+        return
       }
 
       switch (data.type) {
@@ -152,18 +148,21 @@ export default defineWebSocketHandler({
           break
 
         case 'restore_conversation': {
-          const result = session.restoreConversation(data.state, authSecret)
-          if (result.success) {
-            send(peer, { type: 'conversation_restored' })
-            // The plan that ran when the conversation was stored, or none:
-            // the client may still show another conversation's.
-            session.sendPlan(peer)
-          } else {
+          // The stored conversation gets a session of its own, or the
+          // connection keeps the one it has.
+          const restored = session.successorFrom(data.state, authSecret)
+          if (typeof restored === 'string') {
             send(peer, {
               type: 'conversation_restore_failed',
-              reason: result.reason || 'Unknown error',
+              reason: restored,
             })
+            break
           }
+          sessionManager.replace(peer.id, restored)
+          send(peer, { type: 'conversation_restored' })
+          // The plan that ran when the conversation was stored, or none:
+          // the client may still show another conversation's.
+          restored.sendPlan(peer)
           break
         }
 
