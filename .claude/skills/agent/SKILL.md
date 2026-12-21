@@ -262,9 +262,48 @@ restore.
 - A tool that the log names (`log.namedTools`) and that the page no longer has
   is declared as a stub (`RequestHead.gone`, deferred): a `tool_reference` to an
   undeclared tool is an API error. A call to it is refused.
-- Adding a field to the stored state makes every stored conversation invalid
-  (the client then deletes it): fine while this is unreleased, a migration
-  after.
+- A restore is refused with a reason (`RestoreRefusal` in `shared/types.ts`):
+  `busy`, `signature`, `newer` or `unreadable`. `unpackState` decides the last
+  three, in that order; the client deletes a stored conversation only for
+  `unreadable`.
+- **A change of the stored state's format:** while this is unreleased, the
+  format changes without a new `STATE_VERSION`, and a stored conversation that
+  no longer fits the schema is `unreadable` (deleted). So is one that a newer
+  build wrote in the same version, after a deploy was rolled back: the two can't
+  be told apart. From the release on, every change of the format raises
+  `STATE_VERSION` (a spec that pins the schema to the version enforces it), and
+  an older version is either converted or `unreadable`.
+
+## A Conversation's Lifecycle
+
+The panel and the server hold the same conversation, or the agent isn't ready.
+The docs' "One Conversation per Session" has the behaviour; here is what keeps
+it:
+
+- **A `Session` is one conversation.** A new one is `session.successor()`, a
+  restored one `session.successorFrom(snapshot, secret)`;
+  `SessionManager.replace()` detaches the session it replaces. Never reset a
+  session's fields for another conversation: a loop of the earlier one may still
+  unwind on the object, and writes after each of its `await`s.
+- **A detached session sends nothing.** `Session.send` is the only place that
+  sends, and drops when `detached`: don't import the socket helper's `send` into
+  `Session`, and give server tools `ctx.send`.
+- **The ids of the calls** are `tc_<session>_<n>` (`nextCallId()`): unique
+  across responses, conversations and connections.
+- **The client** (`app/providers/agentProvider.ts`):
+  - `isReady` is false while a stored conversation is asked for
+    (`restoreStored`, the only place that sends `restore_conversation`). The
+    panel applies it when `conversation_restored` arrives, never before.
+  - Until `conversation_started` arrives, the conversation's messages are
+    dropped (`unansweredStarts`).
+  - `conversation.generation()` changes when the panel shows another
+    conversation. What starts in one and ends later (a tool call, a request)
+    compares it before it writes anything.
+  - After a reconnect (`resume`) the panel's conversation is restored by its id;
+    `interrupted` is the message the agent worked on, `draft` and
+    `draftAttachments` are the panel's input (so that it can be given back).
+- A new path that clears or replaces the panel's conversation goes through
+  `newConversation()` or `restoreStored()`: both keep the server in step.
 
 ## The Conversation on the Server
 

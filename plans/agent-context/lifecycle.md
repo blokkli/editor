@@ -368,3 +368,55 @@ only, nothing run). The server's part held. Taken in above:
 - Tests that would have been green before the change ("identical after a
   reconnect", "a prompt right after" in E2E) are replaced or left to the unit
   spec.
+
+## As built (2026-12-21)
+
+All five phases are built. What differs from the plan above, and what was found:
+
+- **A restore that the user leaves** needs no message of its own. Only "new
+  conversation" ends a restore while the connection lives, and it sends
+  `new_conversation` after the restore's request: the server ends up with the
+  new session whichever answer comes first, and the client drops the restore's
+  answer with the rest of what arrives before `conversation_started`.
+- **`isInitialised`** (the client): "new conversation" sends its message once
+  the connection has its session, also while a restore is under way. `isReady`
+  alone would have left the server with the restored conversation.
+- **The panel appears with its restored conversation**, so `openAgentPanel`
+  clears that one too. The specs of the restore open the sidebar themselves, as
+  before.
+- **A reconnect is waited for** by the agent being ready again (`agent-more`
+  enabled), not by the second socket's `init`.
+- **The E2E helpers** `interceptAgentSocket` (`support/agentSocket.ts`: close
+  the connection, fail the next attempts, change or add a message) and
+  `breakStoredSignatures` (`support/agent.ts`). Playwright's socket route can
+  rewrite the server's messages, and a 500 makes `useGraphqlMutation` throw:
+  both cases of the plan's "Not known yet" could be staged.
+- **Hooks:** `agent-welcome`, `agent-show-conversations`, `agent-conversation`
+  (`data-test-uuid`), `agent-conversation-delete`, `panel-sheet-close`.
+- **French and Italian** have the five new texts, and little else of the agent's
+  (187 of its 214 texts are untranslated there).
+- **Not built:** the spec that pins the stored state's schema to `STATE_VERSION`
+  (for the release; in the tracker).
+
+### Checked
+
+Each test was seen failing first, against the code before its change or against
+the change taken out again.
+
+| What                                                                                       | Where                                         |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| A new conversation while the agent works (six situations)                                  | `server/classes/Session/index.spec.ts`        |
+| The ids of the calls                                                                       | the same                                      |
+| A restore that is refused: `busy`, an order that can't be sent, the session left as it was | the same                                      |
+| The reasons of a stored state that isn't read                                              | `server/helpers/storedState.spec.ts`          |
+| `replace`, `cleanup`, the idle prune closing the peer                                      | `server/classes/SessionManager/index.spec.ts` |
+| Which message was lost, and which goes back                                                | `app/helpers/lostMessage.spec.ts`             |
+| A new conversation: a waiting question, a late text                                        | `features/agent/new-conversation.test.ts`     |
+| A refused switch: kept, and deleted when `unreadable`                                      | `features/agent/conversation-refused.test.ts` |
+| The panel appears with the conversation it restores                                        | `features/agent/conversation-restore.test.ts` |
+| A closed connection (seven situations)                                                     | `features/agent/connection-loss.test.ts`      |
+| A save that fails: `false`, and a failed request                                           | `features/agent/save-failed.test.ts`          |
+
+The E2E specs are under `test/e2e-drupal/`. No request went to the model, and
+nothing was tried by hand in a browser. Without a test: see "Not checked" in the
+tracker.

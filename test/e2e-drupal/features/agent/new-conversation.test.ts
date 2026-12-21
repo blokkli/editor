@@ -8,6 +8,7 @@ import {
   submitAgentPrompt,
   waitForAgentReply,
 } from '../../support/agent'
+import { interceptAgentSocket } from '../../support/agentSocket'
 import { resetSandbox, sandboxHost, workerSandbox } from '../../support/sandbox'
 import { editorPath, openEditor } from '../../support/session'
 
@@ -109,18 +110,12 @@ describe('agent: a new conversation while the agent works', async () => {
     // page after its "new conversation", before the server's answer to it.
     let late = () => {}
     const sentLate = new Promise<void>((resolve) => (late = resolve))
-    await page.routeWebSocket(/\/api\/blokkli\/agent$/, (socket) => {
-      const server = socket.connectToServer()
-      socket.onMessage((message) => {
-        const data = JSON.parse(String(message)) as { type: string }
-        if (data.type === 'new_conversation') {
-          socket.send(
-            JSON.stringify({ type: 'text_delta', content: 'Late text.' }),
-          )
-          late()
-        }
-        server.send(message)
-      })
+    await interceptAgentSocket(page, {
+      fromEditor(message, toPage) {
+        if (message.type !== 'new_conversation') return
+        toPage({ type: 'text_delta', content: 'Late text.' })
+        late()
+      },
     })
 
     await openAgentPanel(page)

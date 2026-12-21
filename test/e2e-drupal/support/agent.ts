@@ -39,9 +39,10 @@ export async function runAgentTool<T extends AgentToolName>(
  * responses in the conversation, so an earlier one would move the script on.
  *
  * The button is part of the panel from when the agent is ready, hidden while
- * there is no conversation: nothing to wait for when there is none. A
- * conversation that a script's `restore` entry brings comes later: a test
- * that wants it gone waits for it first.
+ * there is no conversation: nothing to wait for when there is none. The
+ * panel appears with the conversation that a script's `restore` entry
+ * brings, so that one is cleared too: a test of the restore opens the
+ * sidebar itself (`openSidebar(page, 'agent')`).
  */
 export async function openAgentPanel(page: Page): Promise<void> {
   await openSidebar(page, 'agent')
@@ -51,6 +52,28 @@ export async function openAgentPanel(page: Page): Promise<void> {
   if (await newConversation.isVisible()) {
     await newConversation.click()
   }
+}
+
+/**
+ * From now on, a stored conversation that the editor loads by its id has
+ * another signature than the server gave it: the server refuses to restore
+ * it, as it does when the secret changed.
+ */
+export async function breakStoredSignatures(page: Page): Promise<void> {
+  await page.route(
+    (url) =>
+      url.pathname === '/api/graphql_middleware/query/pbAgentConversation',
+    async (route) => {
+      const response = await route.fetch()
+      const body = (await response.json()) as {
+        data: { conversation: { hash: string } | null }
+      }
+      if (body.data.conversation) {
+        body.data.conversation.hash = 'a'.repeat(64)
+      }
+      await route.fulfill({ response, json: body })
+    },
+  )
 }
 
 /** Type a prompt into the agent input and click submit. */

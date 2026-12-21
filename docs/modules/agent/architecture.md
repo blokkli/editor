@@ -41,8 +41,8 @@ Client                          Server
 | `tool_result`                  | Return the result of a tool call                          |
 | `cancel`                       | Stop the current turn                                     |
 | `plan_approve` / `plan_reject` | Approve or reject a proposed plan                         |
-| `new_conversation`             | Reset the conversation                                    |
-| `restore_conversation`         | Restore a persisted conversation                          |
+| `new_conversation`             | Begin a new conversation, also while a response runs      |
+| `restore_conversation`         | Continue a stored conversation                            |
 | `get_transcript`               | Request the raw conversation transcript                   |
 | `ping`                         | Keep-alive ping, every 30 seconds                         |
 
@@ -67,8 +67,9 @@ agent (see "Changes of the Page").
 | `plan_update`                 | The plan that runs, or `null` for none       |
 | `usage`                       | A request's tokens: at its start and its end |
 | `conversation_state`          | State snapshot for persistence               |
-| `conversation_restored`       | Conversation successfully restored           |
-| `conversation_restore_failed` | Restore failed (hash mismatch, etc.)         |
+| `conversation_started`        | The answer to `new_conversation`             |
+| `conversation_restored`       | The stored conversation is the session's     |
+| `conversation_restore_failed` | It isn't restored, with the reason           |
 | `transcript`                  | Raw conversation transcript                  |
 
 ## Session Lifecycle
@@ -86,11 +87,45 @@ agent (see "Changes of the Page").
    first message, what changed of it afterwards. A call that the current edit
    mode doesn't allow is refused. Taking ownership or moving to a translation
    mid-conversation therefore takes effect on the next message.
-5. **Idle timeout** — after 5 minutes of inactivity, the server cleans up
+5. **Idle timeout** — after 5 minutes without a message (the client pings every
+   30 seconds), the server ends the session and closes the connection
 6. **Disconnect** — client or server closes the connection. When it closes while
    the panel is open, the client connects again after 3 seconds. After 10
    attempts in a row that didn't connect, it stops and the panel shows a
    connection error.
+
+### One Conversation per Session
+
+A session on the server holds one conversation. The panel shows a conversation
+only when the server has it: until then the agent takes no message.
+
+- **A new conversation is a new session.** `new_conversation` ends the session
+  that the connection had, with what ran in it: the response is cut off, its
+  tool calls are answered, and nothing more of it is sent. What the agent
+  already changed on the page stays. The server answers with
+  `conversation_started`; the client drops what arrives before that, since the
+  server sent it for the conversation that ended. A tool call that ends in the
+  editor afterwards adds nothing to the panel and sends no result.
+- **So is a restored one.** `restore_conversation` gives the connection a
+  session with the stored conversation, or the server refuses it with a reason
+  (see [Conversation Persistence](#conversation-persistence)) and the connection
+  keeps the session it had. The panel shows the stored conversation when
+  `conversation_restored` arrives. After a refusal it stays as it was, and a
+  message tells the user.
+- **The ids of the tool calls** have a part that is the session's
+  (`tc_<session>_<n>`): a result that arrives late never answers another call.
+- **After a reconnect** the server's session is new and empty. The client asks
+  for the conversation that the panel shows, by its id, and waits for a save
+  that is still under way first. A panel without a conversation stays empty.
+  - The conversation comes back as it was last stored. If the panel showed
+    messages of the user beyond that, a line at the conversation's end says so,
+    and one of them is back in the input: the one the agent worked on, else the
+    first. A turn that the closed connection cut off isn't recovered.
+  - It can't be brought back (never stored, the load fails, the server refuses
+    it): the panel starts a new conversation and a message tells the user. The
+    message the agent worked on is back in the input.
+  - A message that a prompt of the editor sent isn't put back: its text is the
+    prompt's label.
 
 ## Plan System
 
@@ -429,9 +464,23 @@ restored:
   available": the API refuses a result that refers to an undeclared tool. The
   system prompt doesn't list it, `load_tools` doesn't know it, and a call to it
   is refused
-- A state that an earlier version of the module stored isn't read: the restore
-  fails, and the client starts a new conversation. It also deletes the stored
-  one (`agentConversations.delete`), which nothing could restore
+- The server refuses a restore with a reason
+  (`conversation_restore_failed.reason`). The client deletes the stored
+  conversation (`agentConversations.delete`) only when nothing could ever
+  restore it:
+
+  | Reason       | When                                                           | The stored conversation |
+  | ------------ | -------------------------------------------------------------- | ----------------------- |
+  | `busy`       | The agent works on the conversation that is open               | kept                    |
+  | `signature`  | The hash doesn't fit: another secret, another environment      | kept                    |
+  | `newer`      | A newer version of the module stored it (a deploy rolled back) | kept                    |
+  | `unreadable` | An earlier version stored it, or it's broken                   | deleted                 |
+
+  Nothing of the string is read before its hash fits
+
+- When a save fails (`upsert` throws or returns `false`), a message tells the
+  user. Nothing is retried: the next turn's end saves the whole conversation
+  again
 - The server reads a state of up to 64 MB (uncompressed). It's a limit for what
   the server unpacks, far above any conversation: one at the default context
   ceiling has about 600 KB

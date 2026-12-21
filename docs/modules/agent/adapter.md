@@ -215,8 +215,16 @@ The two queries are for the conversations admin, which the editor shows to users
 with the permission `manage_agent_conversations`. The backend must check that
 permission itself.
 
-The editor deletes a stored conversation that the server refuses to restore (its
-state doesn't verify, or an earlier version of the module stored it).
+When `upsert` returns `false` or throws, the editor tells the user that the
+conversation couldn't be saved. `load` is also what brings a conversation back
+after the connection to the agent closed: what `upsert` stored last is what the
+user goes on with.
+
+The editor deletes a stored conversation only when the server says that nothing
+could ever restore it: an earlier version of the module stored it, or it's
+broken. One whose state doesn't verify (another secret, another environment) or
+that a newer version stored is kept, and the user is told that it can't be
+opened.
 
 A conversation is saved whole: every message as it was sent to the model, with
 its tool results (compressed, in `serverState`), and what the panel shows

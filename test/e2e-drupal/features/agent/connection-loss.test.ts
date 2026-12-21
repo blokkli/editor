@@ -1,15 +1,20 @@
 import { setup } from '@nuxt/test-utils/e2e'
-import type { Page, WebSocketRoute } from 'playwright-core'
+import type { Page } from 'playwright-core'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { MockScript } from '#blokkli/agent/shared/types'
 import {
+  afterOpening,
   answerAgentQuestion,
+  breakStoredSignatures,
+  getAgentTranscript,
   openAgentPanel,
   submitAgentPrompt,
+  transcriptText,
   waitForAgentReply,
 } from '../../support/agent'
-import { nextMutation } from '../../support/mutations'
-import { messageTexts } from '../../support/overlays'
+import { interceptAgentSocket } from '../../support/agentSocket'
+import { countMutations, nextMutation } from '../../support/mutations'
+import { dismissMessages, messageTexts } from '../../support/overlays'
 import { resetSandbox, sandboxHost, workerSandbox } from '../../support/sandbox'
 import {
   BLOCKS_EDITOR_PATH,
@@ -71,6 +76,14 @@ const panel = (page: Page) =>
 const messages = (...texts: string[]) =>
   texts.map((value) => expect.stringMatching(new RegExp(`${value}$`)))
 
+/**
+ * For the two tests that are 9 seconds long by themselves, since the editor
+ * waits 3 seconds before each attempt to connect again: one has two turns
+ * before it, the other two attempts. A first run against a cold dev server
+ * took one of them over the 15 seconds that a test gets.
+ */
+const LONG = 30_000
+
 const draft = (page: Page) =>
   page.locator('[data-test="agent-input"] textarea').inputValue()
 
@@ -96,17 +109,7 @@ describe('agent: a connection that closes', async () => {
     const page = await openEditor(sandbox, 'Anna Keller', path, { mockScript })
     pages.push(page)
 
-    const connections: { page: WebSocketRoute; server: WebSocketRoute }[] = []
-    // How many of the next attempts to connect fail.
-    let failing = 0
-    await page.routeWebSocket(/\/api\/blokkli\/agent$/, (socket) => {
-      if (failing > 0) {
-        failing--
-        socket.close()
-        return
-      }
-      connections.push({ page: socket, server: socket.connectToServer() })
-    })
+    const socket = await interceptAgentSocket(page)
     await openAgentPanel(page)
 
     const more = page.locator('[data-test="agent-more"]')
@@ -117,10 +120,7 @@ describe('agent: a connection that closes', async () => {
        * again and ready: after `attempts` attempts that fail.
        */
       async reconnect(attempts = 0) {
-        failing = attempts
-        const { page: client, server } = connections.at(-1)!
-        await server.close()
-        await client.close()
+        await socket.close(attempts)
         await expect.poll(() => more.isDisabled()).toBe(true)
         await expect
           .poll(() => more.isDisabled(), { timeout: 12_000 })
@@ -139,48 +139,54 @@ describe('agent: a connection that closes', async () => {
         variables.dataUser.includes(reply),
     )
 
-  it('brings back the conversation that the panel shows, not the latest', async () => {
-    const { page, reconnect } = await open(LIBRARY, [
-      text('One.'),
-      text('Two.'),
-    ])
-    const first = stored(page, 'Alpha', 'One.')
-    await submitAgentPrompt(page, 'Alpha')
-    const alpha = (await first).uuid
+  it(
+    'brings back the conversation that the panel shows, not the latest',
+    {
+      timeout: LONG,
+    },
+    async () => {
+      const { page, reconnect } = await open(LIBRARY, [text('One.')])
+      const first = stored(page, 'Alpha', 'One.')
+      await submitAgentPrompt(page, 'Alpha')
+      const alpha = (await first).uuid
 
-    await page.locator('[data-test="agent-new-conversation"]').click()
-    const second = stored(page, 'Beta', 'One.')
-    await submitAgentPrompt(page, 'Beta')
-    await second
+      await page.locator('[data-test="agent-new-conversation"]').click()
+      const second = stored(page, 'Beta', 'One.')
+      await submitAgentPrompt(page, 'Beta')
+      await second
 
-    // The earlier one is opened again.
-    await page.locator('[data-test="agent-more"]').click()
-    await page.locator('[data-test="agent-show-conversations"]').click()
-    await page
-      .locator(`[data-test="agent-conversation"][data-test-uuid="${alpha}"]`)
-      .click()
-    await expect
-      .poll(async () => (await panel(page)).user)
-      .toEqual(messages('Alpha'))
+      // The earlier one is opened again.
+      await page.locator('[data-test="agent-more"]').click()
+      await page.locator('[data-test="agent-show-conversations"]').click()
+      await page
+        .locator(`[data-test="agent-conversation"][data-test-uuid="${alpha}"]`)
+        .click()
+      await expect
+        .poll(async () => (await panel(page)).user)
+        .toEqual(messages('Alpha'))
 
-    await reconnect()
-    expect(await panel(page)).toMatchObject({
-      user: messages('Alpha'),
-      assistant: ['One.'],
-      lost: 0,
-    })
+      await reconnect()
+      expect(await panel(page)).toMatchObject({
+        user: messages('Alpha'),
+        assistant: ['One.'],
+        lost: 0,
+      })
 
-    // The server has it too: its second reply follows.
-    await submitAgentPrompt(page, 'Again')
-    await waitForAgentReply(page, 'Two.')
-  })
+      // The server has it too.
+      const rows = afterOpening(await getAgentTranscript(page))
+      expect(rows.map(transcriptText).filter(Boolean)).toEqual([
+        'Alpha',
+        'One.',
+      ])
+    },
+  )
 
   describe('while the agent works on a stored conversation', () => {
     for (const attempts of [0, 1]) {
       const name = attempts
         ? 'does so when the first attempt to connect again fails'
         : 'goes back to what is stored, says so, and gives the message back'
-      it(name, async () => {
+      it(name, { timeout: attempts ? LONG : undefined }, async () => {
         const { page, reconnect } = await open(BLOCKS_EDITOR_PATH, [
           text('One.'),
           question,
@@ -202,6 +208,8 @@ describe('agent: a connection that closes', async () => {
           welcome: 0,
         })
         expect(await draft(page)).toBe('Second, with a question')
+        // Two waits for the next attempt are most of this test's time.
+        if (attempts) return
 
         // Sent again, it's the stored conversation's second message.
         await page.locator('[data-test="agent-submit"]').click()
@@ -244,6 +252,38 @@ describe('agent: a connection that closes', async () => {
         expect(await draft(page)).toBe('Never stored')
       })
     }
+  })
+
+  it('starts over when the server refuses what is stored', async () => {
+    const { page, reconnect } = await open(LIBRARY, [text('One.')])
+    const first = stored(page, 'Kept', 'One.')
+    await submitAgentPrompt(page, 'Kept')
+    const { uuid } = await first
+
+    await breakStoredSignatures(page)
+    const deletes = countMutations(page, 'pbAgentConversationDelete')
+    await reconnect()
+
+    expect(await panel(page)).toEqual({
+      user: [],
+      assistant: [],
+      questions: 0,
+      lost: 0,
+      welcome: 1,
+    })
+    expect(await messageTexts(page)).toHaveLength(1)
+    // No turn was running: nothing to give back.
+    expect(await draft(page)).toBe('')
+
+    // Another secret may read it again: it's kept.
+    expect(deletes()).toBe(0)
+    // The message lies over the panel's buttons.
+    await dismissMessages(page)
+    await page.locator('[data-test="agent-more"]').click()
+    await page.locator('[data-test="agent-show-conversations"]').click()
+    await page
+      .locator(`[data-test="agent-conversation"][data-test-uuid="${uuid}"]`)
+      .waitFor()
   })
 
   it('leaves an empty panel empty', async () => {

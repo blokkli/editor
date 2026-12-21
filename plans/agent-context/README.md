@@ -667,27 +667,15 @@ under `src/modules/agent/runtime/` unless they say otherwise.
 
 ### Can cost a user something
 
-The four on saving, restoring and a new conversation are decided, with a fifth
-(a connection that closes): [lifecycle.md](lifecycle.md). Not built yet.
+The four on saving, restoring and a new conversation, with a fifth (a connection
+that closes), are built: [lifecycle.md](lifecycle.md), and "Done from this list:
+the conversation's lifecycle" below.
 
 - **A plan shows its steps' labels only.** A step's description, where the model
   notes what it will do, isn't sent to the client (`create_plan`). In the model
   test's case 4 it named a new title, which the model then wrote without the
   approval that `update_text_fields` asks for: the user had approved the plan
   without seeing it. Maybe a feature: the plan shows the descriptions too.
-- **A failed save is only logged.** `app/providers/conversationProvider.ts`
-  writes a `console.warn`; the user isn't told that the conversation wasn't
-  stored.
-- **A refused restore deletes the stored conversation.** The client deletes what
-  the server refuses, whatever the reason. `docs/modules/agent/adapter.md` says
-  so.
-- **After a refused restore, client and server disagree.** The client clears its
-  panel; the server keeps the conversation it had before, its log and its plan,
-  so the next prompt continues that one.
-- **A new conversation while a response runs.** The old loop's `finally`
-  (`runAgentLoop`, `server/classes/Session/index.ts`) sets `isProcessing` to
-  false and `abortController` to null and sends the conversation's state, also
-  when the new conversation's loop has started by then. Older than this plan.
 - **Nothing caps cut-off responses.** A response that is cut off inside a tool
   call gets its note, and the loop goes on. A model that writes the same call
   again does so until the user stops it: the check for three identical calls
@@ -766,8 +754,46 @@ files, 108 tests) passed after it.
   redirects for `web_fetch`, the ping every 30 s and the reconnect after 3 s, 10
   times; and what `_details` and `_skipLlmResponse` in a component's result do.
 
+### Done from this list: the conversation's lifecycle (2026-12-21)
+
+The plan and how it was built: [lifecycle.md](lifecycle.md). In short:
+
+- **A session on the server is one conversation.** A new conversation and a
+  restored one each get a session of their own; the one that ends sends nothing
+  more. "New conversation" works while a response runs.
+- **The panel shows a stored conversation when the server has it.** A refusal
+  leaves both sides where they were and tells the user. Only a conversation that
+  can never be read again is deleted.
+- **A failed save** tells the user.
+- **After a closed connection** the conversation comes back as it was last
+  stored, with a line that says so and the lost message in the input; one that
+  can't be brought back is replaced by a new conversation, with a message.
+
+Open from it:
+
+- **`STATE_VERSION` at the release.** The stored state's format still changes
+  without a new version. From the release on, every change raises it, and a spec
+  pins the schema to the version: neither is there yet. Until then a state of
+  the same version that doesn't fit the schema is deleted, also when a newer
+  build wrote it and the server was rolled back.
+- **What the plan left out** (its "Not in this plan"): a turn that a closed
+  connection cut off isn't recovered; a conversation that can't be continued
+  isn't shown read-only; two tabs on one conversation (the last save wins); an
+  `unauthorized` error per attempt while a reconnect can't authenticate; a
+  conversation deleted in the conversations admin while a panel shows it; a
+  stored message that fails its schema gets a new id and would count as lost.
+- **A message lies over the panel's buttons** for the six seconds it's shown
+  (the editor's toasts are at the window's bottom). Seen in an E2E spec, which
+  dismisses it first.
+
 ### Not checked
 
+- **The lifecycle's parts without a test of their own:** attachments going back
+  into the input (the text is tested); a save that is still under way when the
+  connection is back (`conversation.saved()`); a prompt of the editor that
+  waited for the connection; the reasons `busy` and `newer` in the panel (the
+  server's side is in the unit specs, the panel treats them as `signature`).
+  Nothing of it was tried by hand in a browser.
 - **Stated from Anthropic's docs, not seen here:** that Sonnet 5.5 and Opus 5.5
   refuse a forced tool call, which is why routing needs a `routing: true` model
   ("Small fixes on the way").

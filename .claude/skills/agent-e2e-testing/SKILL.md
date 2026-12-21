@@ -416,7 +416,11 @@ Add new ones following `data-test="agent-<thing>"`:
 | `[data-test="agent-message-edit"]`         | Its edit action; then `agent-message-edit-input` and `agent-message-edit-save`.                                     |
 | `[data-test="agent-more"]`                 | The toggle of the menu "Show more".                                                                                 |
 | `[data-test="agent-token-usage"]`          | The token counts in that menu: `data-test-input-tokens`, `-output-tokens`.                                          |
-| `[data-test-server-tool="<name>"]`         | A line of a server tool (`load_skills`, `create_plan`, …), and `conversation_summarised`: where a summary is.       |
+| `[data-test="agent-show-conversations"]`   | "Past conversations" in that menu: opens the list.                                                                  |
+| `[data-test="agent-conversation"]`         | A stored conversation in the list: `data-test-uuid` is its id. A click opens it.                                    |
+| `[data-test="agent-conversation-delete"]`  | Its delete action. The list's sheet closes with `panel-sheet-close`.                                                |
+| `[data-test="agent-welcome"]`              | The welcome screen: the panel has no conversation.                                                                  |
+| `[data-test-server-tool="<name>"]`         | A line of a server tool (`load_skills`, `create_plan`, …); `conversation_summarised` and `connection_lost` too.     |
 | `[data-test="agent-tool"]`                 | A line of one of the page's tools: `data-test-tool` is its name, `data-test-status` `active`, `success` or `error`. |
 | `[data-test="agent-plan"]`                 | The plan above the input, while one runs or waits for its approval.                                                 |
 | `[data-test="agent-plan-step"]`            | A step of it: `data-test-status` is `pending`, `in_progress` or `completed`.                                        |
@@ -444,8 +448,29 @@ instead of turn N, and your script would silently misalign. `openAgentPanel`
 clicks `agent-new-conversation` when it's visible, and waits for nothing when it
 isn't: the button is part of the panel from when the agent is ready.
 
-A conversation that a `restore` entry brings arrives after that: a test that
-wants it gone waits for it first.
+The panel appears with the conversation that a `restore` entry brings (it waits
+for the server's answer), so `openAgentPanel` clears that one too. A test of the
+restore opens the sidebar itself: `openSidebar(page, 'agent')`.
+
+### The connection, and what the server answers
+
+`interceptAgentSocket(page, hooks?)` (`support/agentSocket.ts`) puts the test
+between the editor and the agent's server. Call it before the panel opens.
+
+- `socket.close(failing?)` closes the connection as a failing network does. The
+  editor connects again every 3 seconds; the first `failing` attempts fail. Wait
+  for the agent to be ready again (`agent-more` is disabled until then), not for
+  a time. The mock has no state, so the script goes on with the restored
+  conversation (`connection-loss.test.ts`).
+- `fromServer` replaces a message of the server on its way to the page: a
+  refusal's reason that can't be staged otherwise
+  (`conversation-refused.test.ts`).
+- `fromEditor` sees each message of the editor and can send the page one, as if
+  the server had sent it just then (`new-conversation.test.ts`).
+
+What the adapter answers is staged with `page.route` on
+`/api/graphql_middleware/…`: a stored conversation with another signature
+(`conversation-refused.test.ts`), a save that fails (`save-failed.test.ts`).
 
 ### Authenticated state in mock mode
 

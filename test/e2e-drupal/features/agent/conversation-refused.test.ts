@@ -1,12 +1,14 @@
 import { setup } from '@nuxt/test-utils/e2e'
 import type { Page } from 'playwright-core'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import type { MockScript } from '#blokkli/agent/shared/types'
+import type { MockScript, RestoreRefusal } from '#blokkli/agent/shared/types'
 import {
+  breakStoredSignatures,
   openAgentPanel,
   submitAgentPrompt,
   waitForAgentReply,
 } from '../../support/agent'
+import { interceptAgentSocket } from '../../support/agentSocket'
 import { countMutations, nextMutation } from '../../support/mutations'
 import { dismissMessages, messageTexts } from '../../support/overlays'
 import { resetSandbox, sandboxHost, workerSandbox } from '../../support/sandbox'
@@ -53,7 +55,7 @@ describe('agent: a stored conversation that the server refuses', async () => {
   /** The id of the earlier conversation. */
   let alpha = ''
   /** The reason the server's refusal is changed to, on its way to the page. */
-  let reason: string | null = null
+  let reason: RestoreRefusal | null = null
 
   beforeAll(async () => {
     resetSandbox(sandbox)
@@ -64,37 +66,14 @@ describe('agent: a stored conversation that the server refuses', async () => {
       { mockScript: [text('One.'), text('Two.'), text('Three.')] },
     )
 
-    await page.routeWebSocket(/\/api\/blokkli\/agent$/, (socket) => {
-      const server = socket.connectToServer()
-      server.onMessage((message) => {
-        const data = JSON.parse(String(message)) as {
-          type: string
-          reason?: string
-        }
-        if (data.type === 'conversation_restore_failed' && reason) {
-          socket.send(JSON.stringify({ ...data, reason }))
-          return
-        }
-        socket.send(message)
-      })
+    await interceptAgentSocket(page, {
+      fromServer: (message) =>
+        message.type === 'conversation_restore_failed' && reason
+          ? { ...message, reason }
+          : message,
     })
 
-    // The stored conversation reaches the editor with another signature
-    // than the server gave it.
-    await page.route(
-      (url) =>
-        url.pathname === '/api/graphql_middleware/query/pbAgentConversation',
-      async (route) => {
-        const response = await route.fetch()
-        const body = (await response.json()) as {
-          data: { conversation: { hash: string } | null }
-        }
-        if (body.data.conversation) {
-          body.data.conversation.hash = 'a'.repeat(64)
-        }
-        await route.fulfill({ response, json: body })
-      },
-    )
+    await breakStoredSignatures(page)
 
     await openAgentPanel(page)
 

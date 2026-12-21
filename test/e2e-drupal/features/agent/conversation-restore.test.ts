@@ -145,6 +145,38 @@ describe('Agent conversations', async () => {
     await waitForAgentReply(reader, REPLY)
   })
 
+  it('are there when the panel appears', async () => {
+    // A message typed into a panel that came before its conversation would
+    // reach a server that gets the conversation a moment later.
+    const page = await openEditor(sandbox, 'Anna Keller', PATH_EN, {
+      mockScript: restore,
+    })
+    pages.push(page)
+    // How many replies the panel shows in the moment its input appears.
+    const replies = page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          const check = () => {
+            if (!document.querySelector('[data-test="agent-input"]')) {
+              return false
+            }
+            resolve(
+              document.querySelectorAll('[data-test="agent-assistant-message"]')
+                .length,
+            )
+            return true
+          }
+          if (check()) return
+          const observer = new MutationObserver(() => {
+            if (check()) observer.disconnect()
+          })
+          observer.observe(document.body, { childList: true, subtree: true })
+        }),
+    )
+    await openSidebar(page, 'agent')
+    expect(await replies).toBe(1)
+  })
+
   it('are restored in the translation', async () => {
     const reader = await openReader(PATH_DE)
     await waitForAgentReply(reader, REPLY)
