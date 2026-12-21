@@ -499,7 +499,7 @@ Remarks:
     estimate from the definitions' sizes (it gives 14,396 for case 4's first
     request, which wrote 14,382) says about 8,400 if a tool counts once and
     about 10,700 if each reference counts. `create_chart` alone is 6,131
-    characters, about 2,000 tokens. Not checked with a token count.
+    characters, about 2,000 tokens. A token count says the same ("The fixes").
   - **Possible:** the log knows the loaded tools as it knows the skills, and a
     load leaves them out and says so.
 
@@ -638,7 +638,7 @@ Findings, to fix or to decide:
 4. **A stopped response has no usage** (3, 3d, 4): it's missing in the log, in
    the panel and for the ceiling.
 5. **A loaded tool is referred to again** by a later load (5), about 2,400
-   tokens there. An estimate, not counted.
+   tokens there.
 6. **A text changed without approval** (4): `requireApproval: false` for a title
    of the model's own.
 
@@ -657,3 +657,103 @@ Not seen: a call that the mode refuses (7), `edits` in a retry and a refusal the
 model didn't expect (6b), a stop while a call runs in the editor (3d), a plan
 that is rejected (4), what the panel shows after a reload (4) and after a cut
 (8).
+
+## The fixes
+
+Discussed with the user on 2026-12-21, finding by finding. Built the same day:
+1, 2, 4 and 5. Finding 3 waits for a decision: its check contradicts what was
+decided (below).
+
+1. **The selection's note.** The agent's tools keep selecting what they changed.
+   Decided:
+   - The selection is taken from the page's data, so that it never names a
+     paragraph that is gone. `snapshotSelectedBlocks` read the editor's cache of
+     rendered blocks, right after a retry's or an edit's restore of the history.
+   - The note says "Selected in the editor when the user sent their message:"
+     and no longer that the user selected them.
+   - Not built: telling the model who selected. In three conversations the
+     agent's own selection did no harm, and the model has the UUIDs of its last
+     change.
+2. **After a cut.** Three wordings:
+   - The note above the summary says that every tool result is gone, what was
+     read of the page and any guide included.
+   - The request for the summary says to write down what is still needed from a
+     read, not that it was read.
+   - The skill `composition` and `get_composition_guide` say once in a
+     conversation, and again after it was summarised.
+   - Built with them: the system prompt's rule on summaries says the same as the
+     note.
+   - Left: the read in progress at a cut.
+3. **The language.** On the German pages the editor's interface was German: the
+   system prompt had the line about "du" in those seven conversations, and not
+   in case 7. So three things spoke for German and one line for English.
+   Anthropic's docs ("Multilingual support"): "for production applications you
+   should state the target language explicitly", and "If your application lets
+   users pick a language at runtime, interpolate that choice into the system
+   prompt rather than relying on Claude to infer it from the user's message."
+   Decided:
+   - The model talks in the language the user writes in, and starts from the
+     interface's language, which the system prompt names. A message that doesn't
+     show a language doesn't change it. The page's content language is about the
+     page's texts.
+   - The line about "du" is always there.
+   - Checked with six single requests: the first of case 2 and the second prompt
+     of case 5, three times each.
+
+   **The check contradicts the decision** (15 single requests, 28 cents; the
+   requests of cases 2 and 5 up to the response that was German, with the new
+   section in the system prompt; the user writes English, the page and the
+   interface are German):
+
+   | The section says                                                  | Case 2, the summary | Case 5, "Sprache" |
+   | ----------------------------------------------------------------- | ------------------- | ----------------- |
+   | The user's language; the interface's (German) to start from; "du" | German 3 of 3       | German 2 of 3     |
+   | The same, spelled out with an example; the interface as fallback  | German 3 of 3       | German 2 of 2     |
+   | The same without the interface's language and without "du"        | English 2 of 2      | German 2 of 2     |
+
+   What it shows:
+   - **A named language wins.** With "the editor's interface is in German" in
+     the system prompt, the model talks German whatever the user writes in, and
+     whatever the lines beside it say. That is what Anthropic's docs describe: a
+     stated target language is the reliable control. So "the language the user
+     writes in" and "the interface's language, named" can't both hold.
+   - **Without a named language** a plain English request gets an English
+     answer, but a prompt that quotes a German word still gets a German one,
+     after an English answer before it.
+   - Not separated: what the line on "du" adds. One request asked for the
+     model's reasoning: it answered without any.
+   - Open, the user's call: the interface's language is the language the agent
+     talks in (named, unless the user asks for another); or the user's language
+     without a named one, which holds for plain requests only; or as it was.
+   - The section's code is set aside in a stash ("agent: the language rule (fix
+     3), waits for a decision"): `interaction.ts` with the second row's wording
+     and its spec.
+
+4. **A stopped response's usage.** Usage is read when a response ends
+   (`message_stop`), and a stop comes before that: while a tool waits, the loop
+   hasn't read the stream's end; while the model writes, the end never comes.
+   Decided:
+   - Anthropic's `message_start` has the input side (input, cache write, cache
+     read). The provider reports it, the request records it at once, and the
+     final values replace it. A stopped request then has its input side: 76% of
+     this series' cost, all the ceiling compares, and a place in the panel.
+   - Left: a stopped response's output tokens. Unknown while the model writes;
+     readable while a tool waits, by reading the stream to its end before the
+     request is aborted, which isn't worth what it changes.
+   - OpenAI's provider reports usage only at the end: as it is.
+5. **A loaded tool that is loaded again.** The log knows the loaded tools
+   (`referencedTools`, read by the cut). Decided: both load tools get them, as
+   they get the loaded skills, with the response that isn't recorded yet.
+   `load_tools` leaves out what is loaded and answers `already_loaded`;
+   `load_skills` refers only to those of a new skill's tools that aren't loaded.
+
+6. **A text changed without approval.** Left as it is. The model had named the
+   new title in a step of the plan the user approved, but a plan shows the user
+   its steps' labels only (`create_plan`: "labels only"); a step's description
+   is the model's own note. It was one word, said afterwards, and can be undone.
+   Noted as a possible feature: a plan shows its steps' descriptions too (the
+   tracker, "Left alone").
+
+Counted for finding 5 (free, `count_tokens`, Sonnet 5.5): a conversation with
+two loads takes 1,114 tokens without a reference to `create_chart`, 3,567 with
+one and 6,020 with two. Each reference counts, 2,453 tokens for this tool.

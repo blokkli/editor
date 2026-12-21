@@ -667,6 +667,11 @@ under `src/modules/agent/runtime/` unless they say otherwise.
 
 ### Can cost a user something
 
+- **A plan shows its steps' labels only.** A step's description, where the model
+  notes what it will do, isn't sent to the client (`create_plan`). In the model
+  test's case 4 it named a new title, which the model then wrote without the
+  approval that `update_text_fields` asks for: the user had approved the plan
+  without seeing it. Maybe a feature: the plan shows the descriptions too.
 - **A failed save is only logged.** `app/providers/conversationProvider.ts`
   writes a `console.warn`; the user isn't told that the conversation wasn't
   stored.
