@@ -385,20 +385,6 @@ export class Session {
     }, STOP_TIMEOUT_MS)
   }
 
-  acceptChanges(peer: Peer, authSecret: string): void {
-    this.appendHarnessPrompt(`[System: Changes accepted and applied.]`)
-    send(peer, { type: 'done', message: 'Changes accepted' })
-    this.sendConversationState(peer, authSecret)
-  }
-
-  rejectChanges(peer: Peer, authSecret: string): void {
-    this.appendHarnessPrompt(
-      `[System: Changes rejected. All pending changes have been reverted. The page is back to its previous state.]`,
-    )
-    send(peer, { type: 'done', message: 'Changes rejected' })
-    this.sendConversationState(peer, authSecret)
-  }
-
   approvePlan(): void {
     if (this.pendingPlanApproval) {
       this.pendingPlanApproval.resolve('approved')
@@ -729,9 +715,6 @@ export class Session {
     // many in a row we let the next one through so the failure surfaces.
     let consecutiveValidationFailures = 0
     const MAX_HIDDEN_VALIDATION_FAILURES = 2
-
-    // Whether the request failed in transit: the same request may succeed.
-    let failedInTransit = false
 
     try {
       // A conversation over its ceiling starts again from a summary, before
@@ -1164,7 +1147,6 @@ export class Session {
               )
               continue
             }
-            failedInTransit = inTransit
             failure = streamError
           }
         }
@@ -1231,11 +1213,7 @@ export class Session {
       ) {
         console.error('Agent loop error:', error)
         const classified = classifyError(error)
-        send(peer, {
-          type: 'error',
-          ...classified,
-          ...(failedInTransit ? { retryable: true } : {}),
-        })
+        send(peer, { type: 'error', ...classified })
       }
     } finally {
       if (this.stopRequested) {

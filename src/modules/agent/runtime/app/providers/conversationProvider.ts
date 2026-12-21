@@ -73,9 +73,7 @@ export type ConversationProvider = {
   pushServerTool: (
     item: Pick<ServerToolConversationItem, 'tool' | 'label'>,
   ) => void
-  pushError: (
-    item: Pick<ErrorConversationItem, 'errorType' | 'retryable'>,
-  ) => void
+  pushError: (item: Pick<ErrorConversationItem, 'errorType'>) => void
   pushUsage: (turn: UsageTurn) => void
   /**
    * The usage of a request to the model, as the server tells it: what the
@@ -243,15 +241,12 @@ export default function conversationProvider({
     })
   }
 
-  function pushError(
-    item: Pick<ErrorConversationItem, 'errorType' | 'retryable'>,
-  ): void {
+  function pushError(item: Pick<ErrorConversationItem, 'errorType'>): void {
     items.value.push({
       type: 'error',
       id: generateId(),
       timestamp: Date.now(),
       errorType: item.errorType,
-      ...(item.retryable ? { retryable: true } : {}),
     })
   }
 

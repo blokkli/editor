@@ -296,8 +296,8 @@ export default function agentProvider({
     // Skip auto-restore if a prompt is already queued — the panel was just
     // opened from a dropdown action and should start fresh. Also skip when
     // the session is mock-driven, unless its script asks for the restore:
-    // tests want a deterministic empty history (the mock provider derives its
-    // turn index from the assistant-message count), and the adapter's
+    // tests want a deterministic empty history (the mock provider's turn is
+    // the number of responses in the conversation), and the adapter's
     // `loadLatest` keys conversations by entity UUID, so multiple parallel
     // mock tests against the same page would otherwise restore each other's
     // state.
@@ -429,10 +429,7 @@ export default function agentProvider({
         if (data.detail) {
           console.warn(`[blokkli agent] ${data.errorType} error:`, data.detail)
         }
-        conversation.pushError({
-          errorType: data.errorType,
-          retryable: data.retryable,
-        })
+        conversation.pushError({ errorType: data.errorType })
         break
 
       case 'server_tool_result':

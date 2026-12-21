@@ -962,8 +962,6 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
     pageChanges: pageChangesSchema.optional(),
   }),
   z.object({ type: z.literal('cancel') }),
-  z.object({ type: z.literal('accept') }),
-  z.object({ type: z.literal('reject') }),
   z.object({ type: z.literal('get_transcript') }),
   z.object({ type: z.literal('new_conversation') }),
   z.object({
@@ -1021,7 +1019,6 @@ export type ServerMessage =
       errorType: AgentErrorType
       message: string
       detail?: string
-      retryable?: boolean
     }
   | { type: 'transcript'; transcript: Transcript }
   | {

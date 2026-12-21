@@ -33,19 +33,18 @@ Client                          Server
 
 ### Client Messages
 
-| Type                           | Description                                                                |
-| ------------------------------ | -------------------------------------------------------------------------- |
-| `authenticate`                 | Send auth token to validate the connection                                 |
-| `init`                         | Send the names of the editor's tools and the page context                  |
-| `start`                        | Send a user message to start a turn                                        |
-| `tool_result`                  | Return the result of a tool call                                           |
-| `cancel`                       | Stop the current turn                                                      |
-| `accept` / `reject`            | Not sent by the editor: a mutation's approval is part of its `tool_result` |
-| `plan_approve` / `plan_reject` | Approve or reject a proposed plan                                          |
-| `new_conversation`             | Reset the conversation                                                     |
-| `restore_conversation`         | Restore a persisted conversation                                           |
-| `get_transcript`               | Request the raw conversation transcript                                    |
-| `ping`                         | Keep-alive ping                                                            |
+| Type                           | Description                                               |
+| ------------------------------ | --------------------------------------------------------- |
+| `authenticate`                 | Send auth token to validate the connection                |
+| `init`                         | Send the names of the editor's tools and the page context |
+| `start`                        | Send a user message to start a turn                       |
+| `tool_result`                  | Return the result of a tool call                          |
+| `cancel`                       | Stop the current turn                                     |
+| `plan_approve` / `plan_reject` | Approve or reject a proposed plan                         |
+| `new_conversation`             | Reset the conversation                                    |
+| `restore_conversation`         | Restore a persisted conversation                          |
+| `get_transcript`               | Request the raw conversation transcript                   |
+| `ping`                         | Keep-alive ping                                           |
 
 `start` and `tool_result` carry `pageChanges` when the page changed without the
 agent (see "Changes of the Page").

@@ -12,7 +12,6 @@ const props = defineProps<{
   timestamp: number
   type: 'error'
   errorType: AgentErrorType
-  retryable?: boolean
 }>()
 
 defineEmits<{

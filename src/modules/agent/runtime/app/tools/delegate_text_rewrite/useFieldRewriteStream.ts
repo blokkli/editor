@@ -554,10 +554,9 @@ export function useFieldRewriteStream(options: {
    */
   async function readabilityRetryLoop(authToken: string) {
     for (let attempt = 0; attempt < MAX_READABILITY_RETRIES; attempt++) {
-      streamingTitle.value = $t(
-        'checkingReadability',
-        'Checking readability...',
-      )
+      streamingTitle.value = $t('checkingReadability', 'Checking readability', {
+        more: true,
+      })
 
       // Run readability analysis on proposed values.
       const analysis = await analyzeReadability()

@@ -1265,9 +1265,10 @@ describe('a response that ends early', () => {
     env.play([failing, failing])
     await env.prompt('Change the page.')
 
+    // Sent once more without a word, then reported.
     expect(env.transcript().requests).toHaveLength(2)
     expect(env.sent.filter((m) => m.type === 'error')).toEqual([
-      expect.objectContaining({ type: 'error', retryable: true }),
+      expect.objectContaining({ type: 'error', message: 'terminated' }),
     ])
     // What the user saw of the response that failed for good.
     expect(rows(env.stored())).toEqual([

@@ -77,8 +77,6 @@ export default defineWebSocketHandler({
       if (session.isProcessing) {
         switch (data.type) {
           case 'init':
-          case 'accept':
-          case 'reject':
           case 'restore_conversation':
             send(peer, {
               type: 'error',
@@ -139,14 +137,6 @@ export default defineWebSocketHandler({
 
         case 'cancel':
           session.cancel(peer)
-          break
-
-        case 'accept':
-          session.acceptChanges(peer, authSecret)
-          break
-
-        case 'reject':
-          session.rejectChanges(peer, authSecret)
           break
 
         case 'get_transcript':

@@ -292,9 +292,12 @@ export type McpToolDefinition<
   requiresApproval?: boolean
 
   /**
-   * If true, this tool is not sent to the LLM until activated via load_tools.
-   * Lazy tools are listed by name + description in the system prompt so the
-   * LLM knows they exist and can load them on demand.
+   * If true, the LLM loads this tool before it uses it, with `load_tools` (a
+   * skill or a prompt can load it too). The system prompt lists it by name
+   * and description. Like every tool it's declared with the conversation's
+   * first request, but deferred: its parameters stay out of the LLM's
+   * context until it's loaded. With a provider or model that can't defer
+   * tools, it's declared in full and this has no effect.
    */
   lazy?: boolean
 
@@ -578,7 +581,6 @@ const serverToolConversationItemSchema = conversationItemBase.extend({
 const errorConversationItemSchema = conversationItemBase.extend({
   type: z.literal('error'),
   errorType: agentErrorTypeSchema,
-  retryable: z.boolean().optional(),
 })
 
 /**

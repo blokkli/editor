@@ -60,8 +60,8 @@ export function readMockStream(): Omit<MockStreamEntry, 'type'> | undefined {
  * Whether the agent restores the entity's latest conversation when it
  * connects: always without a script, and with one only when it has a
  * `restore` entry. Tests otherwise start from an empty history: the mock
- * provider derives its turn from the assistant-message count, and parallel
- * tests on the same page would restore each other's conversations.
+ * provider's turn is the number of responses in the conversation, and
+ * parallel tests on the same page would restore each other's conversations.
  */
 export function restoresConversation(): boolean {
   const script = readMockScript()
