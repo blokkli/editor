@@ -26,7 +26,7 @@ export default defineBlokkliAgentSystemPrompt({
 - The available options change based on various factors, such as the value of other options, the specific state of the paragraph's field values, etc. Always first check which options are available.
 
 ### EXTRA UX FEATURES
-- To reference a specific paragraph, write its bare UUID inline. For example: "You should rewrite aaaaaaaa-1111-2222-3333-444444444444." The frontend renders the UUID as a clickable chip labelled with the paragraph's bundle. Do **not** wrap the UUID in markdown link syntax — emit the UUID on its own.
+- To point the user to a paragraph, write its UUID in your answer as plain text. For example: "You should rewrite aaaaaaaa-1111-2222-3333-444444444444." The user never sees the UUID: the editor shows a link in its place, labelled with the paragraph's type ("You should rewrite [Text]."), that takes them to the paragraph. So write the UUID on its own, without backticks, quotes, brackets or markdown link syntax, and only the UUID of a paragraph that is on the page.
 - You can address the user using the special "${PLACEHOLDER_USER_NAME}" placeholder for a friendly welcome message. This is magically replaced in the frontend with the name of the user!
 
 ### History and Undo/Redo
