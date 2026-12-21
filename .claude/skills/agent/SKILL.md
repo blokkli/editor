@@ -114,11 +114,11 @@ provider's cache reads it, and the model can rely on what it saw. The design:
 - **Notes** (`{ type: 'note', text, data? }`) are what the editor observed: the
   editor's state (`helpers/pageStateNote.ts`), the user's language
   (`helpers/language.ts`), the selection (`helpers/selectionNote.ts`), the
-  user's changes (`helpers/pageChangesNote.ts`), a stopped or cut-off response
-  (`helpers/notes.ts`). A provider sends a user message's notes as one system
-  message after it where the model takes one, else as `[text]` in the message.
-  `data: true` marks text from the page (the title): always text of the user
-  message.
+  user's changes (`helpers/pageChangesNote.ts`), a response that was stopped or
+  cut off and a turn that the server ended (`helpers/notes.ts`). A provider
+  sends a user message's notes as one system message after it where the model
+  takes one, else as `[text]` in the message. `data: true` marks text from the
+  page (the title): always text of the user message.
 - **The language the agent talks in is named, in a note**, never in the system
   prompt (which is the same for every conversation) and never left to the model
   to infer: it then follows the page's texts. The routing request
@@ -326,9 +326,14 @@ it:
   log keeps what the model wrote.
 - `helpers/prefixGuard.ts` compares every request with the one before it.
 - A `note` block is a fact the server tells the model (`helpers/notes.ts`): that
-  the user stopped a response, that it was cut off, that it failed. It's
-  appended where it was observed, as an entry of its own, and sent with the
-  message that follows it.
+  the user stopped a response, that it was cut off, that it failed, that the
+  server ended the turn. It's appended where it was observed, as an entry of its
+  own, and sent with the message that follows it.
+- The loop ends a turn whose responses get nowhere: two in a row cut off inside
+  a call (`MAX_CUT_OFF_CALLS`), or five in a row without a call that succeeded
+  (`MAX_FAILED_RESPONSES`, `Round.hasSuccess`). Nothing else ends such a turn
+  but the user: a new way for a response to fail has to leave an error result or
+  count here. There is no limit on the responses of a turn whose calls succeed.
 - A stop (`cancel`) doesn't end the tool calls: the client returns a result for
   every `tool_call` it got, and the loop records the response before it sends
   `done`. The client stays busy until then.

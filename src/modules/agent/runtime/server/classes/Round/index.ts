@@ -123,6 +123,11 @@ export class Round {
     return this.results.size > 0
   }
 
+  /** Whether a call of the response has a result that isn't an error. */
+  get hasSuccess(): boolean {
+    return [...this.results.values()].some((result) => !result.isErrorResult())
+  }
+
   /**
    * How many of the response's calls were refused with a handle for a retry
    * so far. The next one's handle is numbered after them.

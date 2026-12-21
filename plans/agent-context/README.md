@@ -676,15 +676,15 @@ the conversation's lifecycle" below.
   test's case 4 it named a new title, which the model then wrote without the
   approval that `update_text_fields` asks for: the user had approved the plan
   without seeing it. Maybe a feature: the plan shows the descriptions too.
-- **Nothing ends a turn that makes no progress.** Seen in unit probes on
-  2026-12-21, twelve responses each: cut off inside a tool call (the call gets
-  its note, the loop goes on), a call with malformed input, and the same call
-  again (from the third on it gets "stop repeating", and the loop goes on).
-  Twelve requests each time: only the user's stop ends it. A cut-off response
-  takes as many output tokens as the limit allows (64,000 on a current Claude
-  model, see "the output limit" below). Anthropic's docs say to limit the
-  retries of a loop. The panel doesn't say that a text reply was cut off. To be
-  decided: what ends such a turn, and what the user sees.
+- **A turn that the server ends doesn't say so in the panel**, and neither does
+  a text reply that was cut off: the agent just stops. The model is told (a
+  note). To be decided: what the user sees.
+- **Nothing limits a turn whose calls succeed.** The server ends a turn that
+  gets nowhere (below), but a model that makes successful calls without end goes
+  on until the user stops it. Not seen. Left without a limit on 2026-12-21: the
+  most responses in a turn of the model test were 11, a large page build can
+  take many times that, and a number picked without a measurement either fires
+  in the middle of a task or bounds nothing.
 - **A rewrite that is cut off looks complete.** Read from the code, not seen:
   the field edit stream (`server/stream.ts`) doesn't read why its response
   ended. At the output limit the last field's text ends where the limit cut it,
@@ -779,6 +779,28 @@ every tool and would have run it.
 Tests, each seen failing first: two in `Session/index.spec.ts` and
 `features/agent/unknown-tool.test.ts` (the second of its tests renames a call on
 its way to the editor, and failed with the server's check alone).
+
+### Done from this list: a turn that gets nowhere (2026-12-21)
+
+Seen in unit probes, twelve responses each: cut off inside a tool call, a call
+with a malformed input, and the same call again (from the third on it got "stop
+repeating"). Twelve requests each time: only the user's stop ended such a turn.
+Anthropic's docs: "limit how many retries your loop allows."
+
+Measured before the numbers were picked, in the 18 transcripts of the model test
+(37 turns, 161 responses, Claude Sonnet 5.5): 4 responses per turn in the middle
+and 11 at most; one response in a row at most whose calls all failed; none cut
+off, the longest 5,561 output tokens.
+
+- **Two responses in a row that are cut off inside a call end the turn.** The
+  first gets its note and another try, as before.
+- **Five responses in a row without a call that succeeded end the turn.** Only a
+  result that isn't an error counts as progress.
+- **The model is told** with a note, as after a stop.
+
+Tests in `Session/index.spec.ts` ("a turn that gets nowhere"): five seen failing
+first, two that pin what goes on (a response between two cut-off ones, a count
+that starts again after a success).
 
 ### Done from this list: the output limit (2026-12-21)
 

@@ -58,7 +58,12 @@ import type {
   ServerToolContext,
   ServerToolAnswer,
 } from '../../server-tools'
-import { cutOffNote, FAILED_NOTE, STOPPED_NOTE } from '../../helpers/notes'
+import {
+  cutOffNote,
+  FAILED_NOTE,
+  STOPPED_NOTE,
+  turnEndedNote,
+} from '../../helpers/notes'
 import {
   contextTokensOf,
   CONTINUE_AFTER_CUT,
@@ -132,6 +137,23 @@ type ClientToolResult = {
  * after the user stopped the response.
  */
 const STOP_TIMEOUT_MS = 30_000
+
+/**
+ * How many responses in a row may reach the output limit inside a tool call
+ * before the server ends the turn. The first is told what happened and gets
+ * another try. A response at its limit costs the most a response can.
+ */
+const MAX_CUT_OFF_CALLS = 2
+
+/**
+ * How many responses in a row may be without a call that succeeded before
+ * the server ends the turn: calls with a malformed input, calls that are
+ * refused, one call again and again, tools that keep failing. Real work had
+ * one such response in a row at most (the model test of 2026-12-21, 161
+ * responses of Claude Sonnet 5.5). Such a response is cheap and ending a
+ * turn interrupts the user's task, hence several.
+ */
+const MAX_FAILED_RESPONSES = 5
 
 /** The volatile subset of a page context, in the per-message wire shape. */
 function pageStateOfContext(ctx: PageContext): PageState {
@@ -761,6 +783,11 @@ export class Session {
     let streamRetryCount = 0
     const MAX_STREAM_RETRIES = 1
 
+    // The responses in a row that got nowhere: cut off inside a call, and
+    // without a call that succeeded.
+    let cutOffCalls = 0
+    let failedResponses = 0
+
     // Track consecutive identical tool calls to detect loops
     let lastToolCallKey = ''
     let consecutiveIdenticalCalls = 0
@@ -1227,6 +1254,32 @@ export class Session {
         this.record(round)
         if (cutOff) {
           this.appendNote(cutOffNote(this.outputLimit(head), cutOff.tool))
+        }
+
+        // A turn whose responses get nowhere is ended, since nothing else
+        // would end it but the user. Only a call that succeeded is
+        // progress: a text between two failed calls isn't.
+        cutOffCalls = cutOff?.tool ? cutOffCalls + 1 : 0
+        if (round.hasSuccess) {
+          failedResponses = 0
+        } else if (round.hasResults || cutOff?.tool) {
+          failedResponses++
+        }
+        if (
+          cutOffCalls >= MAX_CUT_OFF_CALLS ||
+          failedResponses >= MAX_FAILED_RESPONSES
+        ) {
+          // The model reads it with the user's next message.
+          this.appendNote(
+            cutOffCalls >= MAX_CUT_OFF_CALLS
+              ? turnEndedNote('cut_off', cutOffCalls)
+              : turnEndedNote('failed', failedResponses),
+          )
+          this.send(peer, {
+            type: 'done',
+            message: transformText(round.text) || undefined,
+          })
+          break
         }
 
         // The model goes on after its tools' results, and after a call that

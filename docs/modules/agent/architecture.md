@@ -257,6 +257,9 @@ for the model where it ended:
   that the model writes a shorter one.
 - **The request fails.** A failure in transit is sent once more, unless a tool
   has run. If it fails for good, the user's message stays in the conversation.
+- **The server ends the turn**, since its responses get nowhere (see the limits
+  below). The last response is recorded as it is, and the note says why the turn
+  ended.
 
 ### Limits of a Turn
 
@@ -265,6 +268,15 @@ for the model where it ended:
   other, or what the project set ([`maxOutputTokens`](./configuration#models)).
   The summary of a conversation and a rewrite's request have the same limit,
   each for its model.
+- Two responses in a row that reach the output limit inside a tool call end the
+  turn. The first one's note tells the model to write a shorter call, and it
+  gets another try.
+- Five responses in a row without a call that succeeded end the turn: calls with
+  a malformed input, calls that are refused, one call again and again, tools
+  that keep failing. Only a result that isn't an error counts as progress; a
+  text between two failed calls doesn't.
+- Nothing limits how many responses a turn has while its calls succeed: the
+  user's stop does.
 - A third call in a row of the same tool with the same input isn't made: its
   result tells the model to stop repeating it.
 - A call refused for the shape of its input isn't shown in the panel. After two

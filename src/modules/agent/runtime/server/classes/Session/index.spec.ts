@@ -1699,6 +1699,171 @@ describe('a response that ends early', () => {
   })
 })
 
+describe('a turn that gets nowhere', () => {
+  /** A response that reaches its output limit inside a call. */
+  const cut = (n: number): StreamEvent[] => [
+    { type: 'tool_use_start', id: `t${n}`, name: 'write_page' },
+    toolUseEvent(`t${n}`, 'write_page', '{"text":"A long te'),
+    { type: 'message_end', stop_reason: 'max_tokens' },
+  ]
+  /** A call of its own: not the one before it again. */
+  const write = (n: number): StreamEvent[] => [
+    toolUseEvent(`t${n}`, 'write_page', `{"text":"${n}"}`),
+    { type: 'message_end', stop_reason: 'tool_use' },
+  ]
+  const malformed = (n: number): StreamEvent[] => [
+    toolUseEvent(`t${n}`, 'write_page', '{"text": oops'),
+    { type: 'message_end', stop_reason: 'tool_use' },
+  ]
+  const madeUp = (n: number): StreamEvent[] => [
+    toolUseEvent(`t${n}`, `no_such_tool_${n}`, '{}'),
+    { type: 'message_end', stop_reason: 'tool_use' },
+  ]
+  const said = (text: string): StreamEvent[] => [
+    { type: 'block', block: { type: 'text', text } },
+    { type: 'message_end', stop_reason: 'end_turn' },
+  ]
+  const failing: Results = { write_page: () => ({ error: 'No.' }) }
+
+  const CUT_OFF = {
+    type: 'note',
+    text: 'The turn was ended at this point: 2 responses in a row reached the output limit inside a tool call.',
+  }
+  const FAILED = {
+    type: 'note',
+    text: 'The turn was ended at this point: 5 responses in a row had no tool call that succeeded.',
+  }
+  /** What the server noted for the model, without the notes of a cut-off. */
+  const ended = (env: ReturnType<typeof setup>) =>
+    rows(env.stored())
+      .filter((row) => row.harness)
+      .flatMap((row) => row.blocks)
+      .filter(
+        (block) =>
+          block.type === 'note' && block.text.startsWith('The turn was ended'),
+      )
+
+  it('ends after two responses in a row that were cut off in a call', async () => {
+    const env = setup([])
+    const made = env.play([cut(1), cut(2), cut(3), said('Never.')])
+    await env.prompt('Change the page.')
+
+    expect(made).toHaveLength(2)
+    expect(rows(env.stored()).at(-1)).toEqual({
+      kind: 'prompt',
+      harness: true,
+      blocks: [CUT_OFF],
+    })
+    // The turn ends as any other: the editor is free again.
+    expect(env.sent.findLast((m) => m.type === 'done')).toEqual({
+      type: 'done',
+    })
+  })
+
+  it('goes on when a response between them was not cut off', async () => {
+    const env = setup([], { write_page: () => ({ success: true }) })
+    const made = env.play([cut(1), write(2), cut(3), said('Shorter then.')])
+    await env.prompt('Change the page.')
+
+    expect(made).toHaveLength(4)
+    expect(ended(env)).toEqual([])
+  })
+
+  it('ends after five responses in a row without a call that succeeded', async () => {
+    const env = setup([], failing)
+    const made = env.play([1, 2, 3, 4, 5, 6, 7].map(write))
+    await env.prompt('Change the page.')
+
+    expect(made).toHaveLength(5)
+    expect(env.sent.filter((m) => m.type === 'tool_call')).toHaveLength(5)
+    expect(rows(env.stored()).at(-1)).toEqual({
+      kind: 'prompt',
+      harness: true,
+      blocks: [FAILED],
+    })
+    expect(env.sent.findLast((m) => m.type === 'done')).toEqual({
+      type: 'done',
+    })
+  })
+
+  it('counts from the last call that succeeded', async () => {
+    const env = setup([], {
+      write_page: ({ text }) =>
+        text === '5' ? { success: true } : { error: 'No.' },
+    })
+    const made = env.play([
+      ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(write),
+      said('Done.'),
+    ])
+    await env.prompt('Change the page.')
+
+    expect(made).toHaveLength(10)
+    expect(ended(env)).toEqual([])
+  })
+
+  it('counts the calls that the server answers itself', async () => {
+    const env = setup([])
+    const made = env.play([
+      malformed(1),
+      madeUp(2),
+      cut(3),
+      malformed(4),
+      madeUp(5),
+      said('Never.'),
+    ])
+    await env.prompt('Change the page.')
+
+    expect(made).toHaveLength(5)
+    expect(env.sent.some((m) => m.type === 'tool_call')).toBe(false)
+    expect(ended(env)).toEqual([FAILED])
+  })
+
+  it('ends a turn that makes one call again and again', async () => {
+    const env = setup([], { write_page: () => ({ success: true }) })
+    const same: StreamEvent[] = [
+      toolUseEvent('t', 'write_page', '{"text":"x"}'),
+      { type: 'message_end', stop_reason: 'tool_use' },
+    ]
+    const made = env.play(Array.from({ length: 12 }, () => same))
+    await env.prompt('Change the page.')
+
+    // Two are made, and each of the next five is told to stop repeating it.
+    expect(made).toHaveLength(7)
+    expect(env.sent.filter((m) => m.type === 'tool_call')).toHaveLength(2)
+    expect(ended(env)).toEqual([FAILED])
+  })
+
+  it('takes a text between them for no progress', async () => {
+    // While a plan's step is open, a response without a call is followed
+    // by another request.
+    const env = setup(
+      [
+        agent(
+          call('p1', 'create_plan', {
+            title: 'Two changes',
+            steps: [
+              { label: 'First', description: 'Write the first.' },
+              { label: 'Second', description: 'Write the second.' },
+            ],
+          }),
+        ),
+        agent(call('t1', 'write_page', { text: '1' })),
+        agent(call('t2', 'write_page', { text: '2' })),
+        agent('It did not work.'),
+        agent(call('t3', 'write_page', { text: '3' })),
+        agent(call('t4', 'write_page', { text: '4' })),
+        agent(call('t5', 'write_page', { text: '5' })),
+        agent('Never.'),
+      ],
+      failing,
+    )
+    await env.prompt('Change the page.')
+
+    expect(env.transcript().requests).toHaveLength(7)
+    expect(ended(env)).toEqual([FAILED])
+  })
+})
+
 describe('a message that replaces another', () => {
   it('removes the one it names and what followed it', async () => {
     const env = setup([agent('First.'), agent('Second.'), agent('Third.')])
