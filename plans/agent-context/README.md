@@ -5,7 +5,8 @@ after phase 4 of compositions, from what a session with the composition tools
 showed. The order was decided on 2026-12-18 (below), and every row is built or
 dropped since. How the agent handles a conversation now is in
 `docs/modules/agent/architecture.md`; why, and what the checks with the model
-showed, in `unchanged-history.md`.
+showed, in `unchanged-history.md`. What was found on the way and not changed is
+under "Left alone", at the end.
 
 The pruning dates from when the models had a context of 200K tokens. The current
 ones have 1M (Haiku 5.5, Sonnet 5.5, Opus 5.5), and a cached prefix costs a
@@ -657,3 +658,121 @@ Left as they are:
 
 Check the beta names and the models' support in the API's docs before using
 them: they change.
+
+## Left alone
+
+Found while the rows above were built (2026-12-18) and not changed: none of it
+was asked for. Nothing here is decided; each is a row for a later order. Paths
+under `src/modules/agent/runtime/` unless they say otherwise.
+
+### Can cost a user something
+
+- **A failed save is only logged.** `app/providers/conversationProvider.ts`
+  writes a `console.warn`; the user isn't told that the conversation wasn't
+  stored.
+- **A refused restore deletes the stored conversation.** The client deletes what
+  the server refuses, whatever the reason. `docs/modules/agent/adapter.md` says
+  so.
+- **After a refused restore, client and server disagree.** The client clears its
+  panel; the server keeps the conversation it had before, its log and its plan,
+  so the next prompt continues that one.
+- **A new conversation while a response runs.** The old loop's `finally`
+  (`runAgentLoop`, `server/classes/Session/index.ts`) sets `isProcessing` to
+  false and `abortController` to null and sends the conversation's state, also
+  when the new conversation's loop has started by then. Older than this plan.
+- **Nothing caps cut-off responses.** A response that is cut off inside a tool
+  call gets its note, and the loop goes on. A model that writes the same call
+  again does so until the user stops it: the check for three identical calls
+  doesn't see a call that was never recorded. Older than this plan.
+- **A made-up tool name reaches the editor.** The server refuses a call only for
+  a tool that a restored conversation names and the page no longer has (P5's
+  stubs). Any other unknown name goes to the client, which answers with its own
+  error.
+- **A text can vanish from the panel.** The client keeps a response's streamed
+  text when its `usage` arrives (`app/providers/agentProvider.ts`). With a
+  provider that reports none, the text of a text-only response that a plan
+  continuation follows is cleared by the next `thinking`. The log has it, the
+  panel doesn't.
+- **A rewrite can end with a line break.** When a fully rewritten field is
+  followed by another field, the value the editor keeps ends with a line break
+  (`FieldStreamParser` trims it only for itself). Whatever the model. Not
+  checked: whether Drupal stores it.
+- **`applyEdits` changes line endings.** `shared/textEdits.ts` turns `\r\n` and
+  `\r` into `\n` in the property it edits, for `retry_tool_call` and for
+  `edit_composition`.
+- **The cursor of the user's changes depends on the interface language.**
+  `computeHistorySignature` (`app/helpers/historySignature.ts`) includes the
+  mutation's translated label. After a change of language a stored cursor isn't
+  found, and the note says that the page's history no longer shows what changed.
+- **A change during a tool call counts as the call's own.** What the user
+  changes while a call that isn't a query runs is between the call's two
+  mutation indexes, so no note names it.
+
+### There, and unused or out of date
+
+- **`accept` and `reject`** are client messages (`shared/types.ts`) with
+  handlers (`server/agent.ts`, `Session.acceptChanges`, `rejectChanges`). No
+  client sends them: a mutation's approval is part of its `tool_result`.
+- **No built-in tool sets `requiresApproval`,** so every change of the agent
+  applies at once. The flag is read (`app/providers/toolsProvider.ts`), for a
+  project's own tools.
+- **An error's `retryable`** is sent and stored, and not read:
+  `app/components/Conversation/Item/Error` offers the retry for every error.
+- **A tool or skill whose name isn't a string literal** is still imported. The
+  generated types and the lists `toolNames` and `skillNames` lack it, and the
+  build warns. A comment in `build/AgentCollector.ts` calls it invisible to the
+  model; not checked which holds.
+- **`checkingReadability` has two source texts:** "Checking readability"
+  (`app/tools/check_readability_for_texts/index.ts`) and "Checking
+  readability..." (`app/tools/delegate_text_rewrite/useFieldRewriteStream.ts`).
+  `bun run texts` takes one or the other, and the msgid in the `.po` files
+  flips.
+- **The comments on `lazy`** in `app/types/index.ts` describe a list in the
+  system prompt and tools that `load_tools` adds. Since P3 a lazy tool is
+  declared from the first request, deferred, and a load refers to it.
+- **The mock playground's config** (`playground/nuxt.config.ts`) names
+  `claude-haiku-4-5` and `claude-sonnet-5`, the models from before row 0. Row 0
+  changed the sandbox's config only.
+
+### Tests
+
+- **`openAgentPanel`** (`test/e2e-drupal/support/agent.ts`) waits 3 s for the
+  button "new conversation" whenever there is nothing to clear, in every spec of
+  the agent. Its comment says the mock counts assistant messages; since P1 the
+  mock's turn is the log's.
+- **The spec of `retry_tool_call`** was written after the code and never seen
+  failing.
+
+### True in the code, in no doc
+
+- A report of the user's changes names 20 at most (`MAX_PAGE_CHANGES`,
+  `shared/types.ts`).
+- A stored state has 64,000,000 bytes at most (`MAX_STATE_BYTES`,
+  `server/helpers/storedState.ts`).
+- `web_fetch` follows 5 redirects at most (`server/fetch.ts`).
+- The client pings every 30 s and reconnects after 3 s, 10 times at most
+  (`app/providers/socketProvider.ts`).
+- A tool's `mockParams` and `mockParamsVariants`.
+- `_details` and `_skipLlmResponse` in the result of a tool with a component.
+
+### Not checked
+
+- **Stated from Anthropic's docs, not seen here:** that Sonnet 5.5 and Opus 5.5
+  refuse a forced tool call, which is why routing needs a `routing: true` model
+  ("Small fixes on the way").
+- **Stated from nuxt-security's docs, not from its code:** the 2 MB default for
+  a request's body, behind the 413 of a long conversation's save (P2a).
+- **Whole conversations with the real model:** by decision ("How we check",
+  point 4). In use, the guard's verdicts in the transcript and the cache's share
+  in the usage panel show whether the history stays unchanged.
+- **Thinking (P6):** OpenAI's path (no key here), a response with an empty text
+  block before a thinking block, and `redacted_thinking` blocks.
+- **`retry_tool_call` as built (P7)** wasn't sent to the model. Check 2 tested
+  its wording (5 of 5); the built schema differs in a stripped
+  `additionalProperties`.
+- **What `retry_tool_call` doesn't do:** a property name with a "." has no path
+  (its parent is replaced as a whole), and no handle is given for a server
+  tool's refusal, for a call the user stopped or for one the mode refuses.
+
+The last three are in `unchanged-history.md` too, in the "As built" lists of
+their phases.
