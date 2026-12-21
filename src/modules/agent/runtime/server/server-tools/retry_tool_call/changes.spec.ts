@@ -113,6 +113,18 @@ describe('changedInput', () => {
       })
     })
 
+    it("refuses a path through a list's item that has no properties", () => {
+      expect(
+        changedInput(
+          { ...input(), tags: ['news'] },
+          { set: { 'tags.0.label': 'News' } },
+        ),
+      ).toEqual({
+        error:
+          'set "tags.0.label": "tags.0" of the refused input has no properties. Replace "tags.0" as a whole.',
+      })
+    })
+
     it('refuses an item that a list has no place for', () => {
       expect(
         changedInput(input(), { set: { 'paragraphs.first.bundle': 'video' } }),
@@ -123,6 +135,28 @@ describe('changedInput', () => {
       expect(changedInput(input(), { set: { 'paragraphs.3': {} } })).toEqual({
         error:
           'set "paragraphs.3": "paragraphs" of the refused input is a list of 1: give an item by its number, from 0.',
+      })
+    })
+
+    it('takes only digits as the number of an item', () => {
+      // Each of them is a number to JavaScript: 0, 1 and 0.
+      for (const name of ['0x0', '1e0', '0 ']) {
+        expect(
+          changedInput(input(), { set: { [`paragraphs.${name}`]: {} } }),
+        ).toEqual({
+          error: `set "paragraphs.${name}": "paragraphs" of the refused input is a list of 1: give an item by its number, from 0.`,
+        })
+      }
+    })
+
+    it('adds a property by a name that every object inherits', () => {
+      expect(
+        changedInput(input(), { set: { 'texts.toString.short': 'Trams' } }),
+      ).toEqual({
+        input: {
+          ...input(),
+          texts: { ...input().texts, toString: { short: 'Trams' } },
+        },
       })
     })
 
@@ -247,6 +281,37 @@ describe('changedInput', () => {
       ).toEqual({
         error:
           'Nothing was changed: old_string was not found. Copy the text exactly from the refused call, whitespace included.',
+      })
+    })
+
+    it('name those that do not apply in the order of the call', () => {
+      expect(
+        changedInput(input(), {
+          edits: [
+            { path: 'source', old_string: '<h3>', new_string: '<h2>' },
+            { path: 'texts.lead', old_string: 'five', new_string: 'ten' },
+            { path: 'source', old_string: '<h4>', new_string: '<h2>' },
+          ],
+        }),
+      ).toEqual({
+        error: [
+          "Nothing was changed: 3 of 3 edits don't apply. Fix them and send all the edits again.",
+          '- Edit 1: old_string was not found.',
+          '- Edit 2: old_string was not found.',
+          '- Edit 3: old_string was not found.',
+          'Not found: copy the text exactly from the refused call, whitespace included. The edits apply in order, so the text may be in a part that an edit before it changed.',
+        ].join('\n'),
+      })
+    })
+
+    it('find no text under a name that every object inherits', () => {
+      expect(
+        changedInput(input(), {
+          edits: [{ path: 'texts.toString', old_string: 'a', new_string: 'b' }],
+        }),
+      ).toEqual({
+        error:
+          'edits "texts.toString": the refused input has no "texts.toString". Add it with set.',
       })
     })
 
