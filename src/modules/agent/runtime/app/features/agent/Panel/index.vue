@@ -66,8 +66,8 @@
       <SidebarFloater>
         <AgentInput
           ref="inputEl"
-          v-model="inputValue"
-          v-model:attachments="attachments"
+          v-model="draft"
+          v-model:attachments="draftAttachments"
           :is-processing="isProcessing"
           :is-ready
           :has-pending-approval="!!(pendingMutation || pendingToolCall)"
@@ -173,7 +173,15 @@ const app = useBlokkli()
 const { $t } = app
 
 const agent = useAgent()
-const { isThinking, thinkingLabel, isProcessing, isReady, hasBeenReady } = agent
+const {
+  isThinking,
+  thinkingLabel,
+  isProcessing,
+  isReady,
+  hasBeenReady,
+  draft,
+  draftAttachments,
+} = agent
 const { isConnected } = agent.socket
 const {
   items: conversation,
@@ -211,8 +219,6 @@ const pendingToolComponent = computed(() => {
   return tool?.component || null
 })
 
-const inputValue = ref('')
-const attachments = ref<Attachment[]>([])
 const inputEl = useTemplateRef('inputEl')
 const scrollContainer = useTemplateRef('scrollContainer')
 
@@ -313,7 +319,7 @@ async function onWelcomePromptDefinition(prompt: AgentPromptDefinition) {
 }
 
 function onSubmit(submitAttachments: Attachment[]) {
-  const text = inputValue.value.trim()
+  const text = draft.value.trim()
   // Not while the agent can't take it: the text stays in the input.
   if (
     (!text && !submitAttachments.length) ||
@@ -325,7 +331,7 @@ function onSubmit(submitAttachments: Attachment[]) {
   const selectedBlocks = snapshotSelectedBlocks(app)
 
   if (!submitAttachments.length) {
-    agent.sendPrompt({ prompt: inputValue.value, selectedBlocks })
+    agent.sendPrompt({ prompt: draft.value, selectedBlocks })
   } else {
     const attachmentBlocks = submitAttachments
       .map(
@@ -344,13 +350,13 @@ function onSubmit(submitAttachments: Attachment[]) {
     })
   }
 
-  inputValue.value = ''
-  attachments.value = []
+  draft.value = ''
+  draftAttachments.value = []
   scrollToBottomOnSend()
 }
 
 function onFileDrop(dropped: Attachment[]) {
-  attachments.value.push(...dropped)
+  draftAttachments.value.push(...dropped)
   nextTick(() => inputEl.value?.focus())
 }
 

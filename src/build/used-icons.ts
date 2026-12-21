@@ -47,6 +47,7 @@ export const USED_MATERIAL_ICONS = [
   'bk_mdi_chevron_backward',
   'bk_mdi_chevron_forward',
   'bk_mdi_close',
+  'bk_mdi_cloud_off',
   'bk_mdi_code',
   'bk_mdi_collapse_all',
   'bk_mdi_comment',

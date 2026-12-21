@@ -550,6 +550,7 @@ export const serverToolNameSchema = z.enum([
   'complete_plan_step',
   'plan_completed',
   'conversation_summarised',
+  'connection_lost',
 ])
 
 export type ServerToolName = z.infer<typeof serverToolNameSchema>

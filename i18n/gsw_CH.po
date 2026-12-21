@@ -426,6 +426,16 @@ msgctxt "aiAgentConnecting"
 msgid "Connecting"
 msgstr "Verbinde..."
 
+msgctxt "aiAgentConnectionLost"
+msgid ""
+"The connection was lost. The conversation continues from where it was last "
+"saved."
+msgstr ""
+
+msgctxt "aiAgentConnectionLostNew"
+msgid "The connection was lost and the conversation couldn't be continued."
+msgstr ""
+
 msgctxt "aiAgentConversationNotOpened"
 msgid "This conversation can't be opened."
 msgstr ""

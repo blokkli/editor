@@ -3,6 +3,7 @@ import type {
   Attachment,
   PreSeededToolResult,
   AutoExecuteTool,
+  UserConversationItem,
 } from '#blokkli/agent/app/types'
 import type {
   ServerMessage,
@@ -25,6 +26,10 @@ import {
   restoresConversation,
 } from '#blokkli/agent/app/helpers/mockScript'
 import { isHistorySnapshotReachable } from '#blokkli/agent/app/helpers/historySignature'
+import {
+  lostMessages,
+  messageToReturn,
+} from '#blokkli/agent/app/helpers/lostMessage'
 import type { PageChangesTracker } from '#blokkli/agent/app/helpers/pageChanges'
 import type { SocketProvider } from './socketProvider'
 import type {
@@ -66,9 +71,12 @@ type StoredConversation = { uuid: string; parsed: ParsedConversation }
 
 /**
  * A stored conversation that the server is asked for: the one the panel
- * opens with (`open`), or one the user picks from the list (`switch`).
+ * opens with (`open`), one the user picks from the list (`switch`), or the
+ * one the panel shows, after the connection closed (`reconnect`).
  */
-type PendingRestore = StoredConversation & { origin: 'open' | 'switch' }
+type PendingRestore = StoredConversation & {
+  origin: 'open' | 'switch' | 'reconnect'
+}
 
 export type AgentOrchestrator = {
   /**
@@ -83,6 +91,13 @@ export type AgentOrchestrator = {
   isThinking: Ref<boolean>
   /** What the agent is doing while it thinks: a tool whose call it writes. */
   thinkingLabel: Ref<string | null>
+  /**
+   * What the user is writing in the panel's input, and what they attached
+   * to it. Here, so that a message which a closed connection lost can be
+   * given back.
+   */
+  draft: Ref<string>
+  draftAttachments: Ref<Attachment[]>
 
   connect: () => void
   disconnect: () => void
@@ -214,12 +229,20 @@ export default function agentProvider({
   const isProcessing = ref(false)
   const isThinking = ref(false)
   const thinkingLabel = ref<string | null>(null)
+  const draft = ref('')
+  const draftAttachments = ref<Attachment[]>([])
 
   let pendingPrompt: SendPromptOptions | null = null
   let pendingInit: PendingInit | null = null
   let sentToolNames: string[] = []
   /** The item of the user's message that the agent is working on. */
   let inFlight: string | null = null
+  /**
+   * The item of the message that the agent was working on when the
+   * connection closed. Kept over attempts to connect that fail, until the
+   * connection that is back has settled what the panel shows.
+   */
+  let interrupted: string | null = null
   /**
    * The user stopped the response, and the server hasn't confirmed it yet
    * (`done`): it records first what the response did, which can wait for a
@@ -269,6 +292,7 @@ export default function agentProvider({
     unansweredStarts = 0
     restoreTicket++
     pendingRestore = null
+    if (inFlight) interrupted = inFlight
     resetActivityFlags()
     ui.setTransform(null)
     tools.cancelPending()
@@ -337,6 +361,12 @@ export default function agentProvider({
     })
     isInitialised = true
 
+    // The connection is back: the server's session is a new one.
+    if (hasBeenReady.value) {
+      await resume()
+      return
+    }
+
     // Skip auto-restore if a prompt is already queued — the panel was just
     // opened from a dropdown action and should start fresh. Also skip when
     // the session is mock-driven, unless its script asks for the restore:
@@ -389,9 +419,13 @@ export default function agentProvider({
     if (ticket !== restoreTicket) return
 
     if (!stored) {
-      // Nothing is stored, or it couldn't be loaded. The user asked for
-      // the one they picked.
-      if (origin === 'switch') tellNotOpened()
+      // Nothing is stored, or it couldn't be loaded.
+      if (origin === 'reconnect') {
+        startOver()
+      } else if (origin === 'switch') {
+        // The user asked for the one they picked.
+        tellNotOpened()
+      }
       becomeReady()
       return
     }
@@ -408,11 +442,21 @@ export default function agentProvider({
     const restore = pendingRestore
     if (!restore) return
     pendingRestore = null
+    // What the panel showed and the stored conversation doesn't have.
+    const lost =
+      restore.origin === 'reconnect'
+        ? lostMessages(conversation.items.value, restore.parsed.conversation)
+        : []
     conversation.applyRestoredData(restore.parsed)
     conversation.activeConversationId.value = restore.uuid
     if (restore.origin === 'switch') {
       conversation.showConversationList.value = false
     }
+    if (lost.length) {
+      conversation.pushServerTool({ tool: 'connection_lost', label: '' })
+      giveBack(messageToReturn(lost, interrupted))
+    }
+    interrupted = null
     becomeReady()
   }
 
@@ -429,6 +473,10 @@ export default function agentProvider({
       conversation
         .deleteFromAdapter(restore.uuid)
         .then(conversation.refreshList)
+    }
+    if (restore.origin === 'reconnect') {
+      startOver()
+    } else if (reason === 'unreadable') {
       emitMessage(
         app.$t(
           'aiAgentConversationRemoved',
@@ -440,6 +488,64 @@ export default function agentProvider({
       tellNotOpened()
     }
     becomeReady()
+  }
+
+  // --------------------------------------------------------------------------
+  // After a closed connection
+  // --------------------------------------------------------------------------
+
+  /**
+   * The connection is back, with a new session on the server: it gets the
+   * conversation that the panel shows, as it was last stored. What the
+   * panel showed beyond that is lost with the connection.
+   */
+  async function resume(): Promise<void> {
+    const uuid = conversation.activeConversationId.value
+    if (!uuid) {
+      // No conversation: the panel and the server are both empty.
+      interrupted = null
+      becomeReady()
+      return
+    }
+
+    await restoreStored('reconnect', async () => {
+      // A turn that ended just before the connection closed is stored
+      // first: otherwise the conversation comes back without it.
+      await conversation.saved()
+      const parsed = await conversation.loadFromAdapter(uuid)
+      return parsed && { uuid, parsed }
+    })
+  }
+
+  /**
+   * The conversation that the panel shows can't be brought back: it was
+   * never stored, or the server refuses it. The server's session is empty,
+   * so the panel is too.
+   */
+  function startOver(): void {
+    const working = conversation.items.value.filter(
+      (item): item is UserConversationItem =>
+        item.type === 'user' && item.id === interrupted,
+    )
+    interrupted = null
+    conversation.clearAll()
+    plan.clear()
+    emitMessage(
+      app.$t(
+        'aiAgentConnectionLostNew',
+        "The connection was lost and the conversation couldn't be continued.",
+      ),
+      'error',
+    )
+    giveBack(messageToReturn(working, working[0]?.id ?? null))
+  }
+
+  /** Puts a message back into the input, unless the user wrote another. */
+  function giveBack(message: UserConversationItem | null): void {
+    if (!message) return
+    if (draft.value.trim() || draftAttachments.value.length) return
+    draft.value = message.content
+    draftAttachments.value = [...(message.attachments ?? [])]
   }
 
   function tellNotOpened(): void {
@@ -928,6 +1034,7 @@ export default function agentProvider({
     // its answer comes before the server's answer to this message.
     restoreTicket++
     pendingRestore = null
+    interrupted = null
     if (!isInitialised) return
     unansweredStarts++
     socket.send({ type: 'new_conversation' })
@@ -968,6 +1075,8 @@ export default function agentProvider({
     isProcessing,
     isThinking,
     thinkingLabel,
+    draft,
+    draftAttachments,
 
     connect,
     disconnect,

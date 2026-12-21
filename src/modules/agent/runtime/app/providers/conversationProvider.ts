@@ -104,6 +104,8 @@ export type ConversationProvider = {
 
   // Adapter-backed persistence
   saveToAdapter: (serverState: ConversationStateSnapshot) => Promise<void>
+  /** Resolves when no save is under way: what is stored is then the latest. */
+  saved: () => Promise<void>
   loadFromAdapter: (uuid: string) => Promise<ParsedConversation | null>
   loadLatestFromAdapter: () => Promise<{
     parsed: ParsedConversation
@@ -324,9 +326,24 @@ export default function conversationProvider({
     pageChanges.resume(parsed.pageCursor)
   }
 
-  async function saveToAdapter(
+  /** The saves that are under way. None of them rejects. */
+  const saves = new Set<Promise<void>>()
+
+  function saveToAdapter(
     serverState: ConversationStateSnapshot,
   ): Promise<void> {
+    const save = store(serverState).finally(() => saves.delete(save))
+    saves.add(save)
+    return save
+  }
+
+  async function saved(): Promise<void> {
+    while (saves.size) {
+      await Promise.all(saves)
+    }
+  }
+
+  async function store(serverState: ConversationStateSnapshot): Promise<void> {
     if (!adapter.agentConversations) return
     if (!items.value.length) return
 
@@ -453,6 +470,7 @@ export default function conversationProvider({
     parseFromAdapter,
 
     saveToAdapter,
+    saved,
     loadFromAdapter,
     loadLatestFromAdapter,
     deleteFromAdapter,
