@@ -4,6 +4,7 @@ import { splitIntoSegments } from '#blokkli/editor/helpers/diff'
 import type { ApprovalItem } from '#blokkli/editor/components/DiffApproval/types'
 import {
   decideFieldUpdates,
+  fieldUpdateFailure,
   rejectedWithoutReasonMessage,
 } from './fieldDiffApproval'
 
@@ -160,5 +161,29 @@ describe('decideFieldUpdates with atomic items', () => {
     )
     expect(result.updates[0]!.fieldValue).toBe('Von Hand geschrieben')
     expect(result.editedFields).toHaveLength(1)
+  })
+})
+
+describe('fieldUpdateFailure', () => {
+  it('says that nothing was written when the backend refused the values', () => {
+    const failure = fieldUpdateFailure({
+      success: false,
+      state: null,
+      errors: ['Too long.'],
+    })
+    expect(failure).toContain('- Too long.')
+    expect(failure).toContain('None of the values were written.')
+  })
+
+  it("doesn't say so when the request itself failed", () => {
+    const failure = fieldUpdateFailure({
+      success: false,
+      state: null,
+      requestFailed: 'Failed to fetch',
+    })
+    expect(failure).toContain('Failed to fetch')
+    expect(failure).toContain("It isn't known whether the change was saved.")
+    expect(failure).not.toContain('None of the values')
+    expect(failure).not.toContain('rejected')
   })
 })

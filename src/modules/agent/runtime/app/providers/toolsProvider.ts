@@ -1,5 +1,6 @@
 import { ref, shallowRef, readonly, type Ref } from '#imports'
 import type {
+  AppliedMutation,
   McpToolContext,
   McpToolDefinition,
   MutationAction,
@@ -89,6 +90,11 @@ export type ToolsProvider = {
    */
   cancelPending: () => void
   /**
+   * The user stops the response: `cancelPending`, but a change that is being
+   * saved can't be taken back. Its call returns what came of it.
+   */
+  stop: () => Promise<void>
+  /**
    * Answers a call that arrives after the user stopped the response: it
    * doesn't run, and the agent is told so.
    */
@@ -117,6 +123,26 @@ export default function toolsProvider({
 
   let toolMap: Record<string, McpToolDefinition> = {}
   let pendingToolCallResolve: ((result: unknown) => void) | null = null
+  /** The change of a tool that is being saved. Never rejects. */
+  let saving: Promise<unknown> | null = null
+
+  /** Saves a change of a tool. A request that fails is a result, too. */
+  async function save(
+    callback: Parameters<McpToolContext['applyMutation']>[0],
+    isOwn: boolean,
+  ): Promise<AppliedMutation | undefined> {
+    const apply = () => state.applyMutationSilently(callback)
+    try {
+      return await (isOwn ? pageChanges.own(apply) : apply())
+    } catch (error) {
+      console.error(error)
+      return {
+        success: false,
+        state: null,
+        requestFailed: error instanceof Error ? error.message : String(error),
+      }
+    }
+  }
 
   /**
    * @param isGone - Whether the conversation that made the call is gone. A
@@ -129,9 +155,12 @@ export default function toolsProvider({
       adapter,
       pageContext: pageContext.value,
       reportUsage: conversation.pushUsage,
-      applyMutation: (callback) => {
-        const save = () => state.applyMutationSilently(callback)
-        return isGone?.() ? save() : pageChanges.own(save)
+      applyMutation: async (callback) => {
+        const saved = save(callback, !isGone?.())
+        saving = saved
+        const response = await saved
+        if (saving === saved) saving = null
+        return response
       },
     }
   }
@@ -499,6 +528,17 @@ export default function toolsProvider({
     pendingToolCall.value = null
   }
 
+  async function stop(): Promise<void> {
+    const waiting = pendingToolCallResolve
+    while (saving) {
+      await saving
+      // The component ends the call with what came of the change.
+      await new Promise((resolve) => setTimeout(resolve))
+    }
+    // Unless it did, and another call waits by now.
+    if (pendingToolCallResolve === waiting) cancelPending()
+  }
+
   function refuse(callId: string): void {
     socket.send({
       type: 'tool_result',
@@ -525,6 +565,7 @@ export default function toolsProvider({
     setAutoApprove,
     onComponentDone,
     cancelPending,
+    stop,
     refuse,
   }
 }

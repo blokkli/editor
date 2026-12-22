@@ -273,13 +273,19 @@ const response = await props.context.applyMutation(() =>
   props.context.adapter.updateFieldValueBatched({ items, entityItems: [] }),
 )
 if (!response?.success) {
-  // Nothing was saved: tell the model with `emit('done', { error: '…' })`.
+  // Tell the model with `emit('done', { error: '…' })`.
 }
 ```
 
+It never throws: a response without `success` says what the backend objected to
+(`errors`, `violations`), or that the request itself failed (`requestFailed`).
+In that case it isn't known whether the change was saved, so don't tell the
+model that it wasn't.
+
 It locks the editor while the change is saved, and the change counts as the
-agent's. The model is told what the user changes while a tool runs (see
-[Changes of the Page](/modules/agent/architecture#changes-of-the-page)): a
+agent's. If the user stops the response meanwhile, the call still ends with what
+the component emits. The model is told what the user changes while a tool runs
+(see [Changes of the Page](/modules/agent/architecture#changes-of-the-page)): a
 change that's saved another way, for example with
 `state.mutateWithLoadingState`, is reported to it as the user's. A tool without
 a component returns its change from `execute` instead, and needs none of this.

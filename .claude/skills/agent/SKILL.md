@@ -393,7 +393,13 @@ it:
   styles before the editor's reset, which then wins in the panel as well.
 - A stop (`cancel`) doesn't end the tool calls: the client returns a result for
   every `tool_call` it got, and the loop records the response before it sends
-  `done`. The client stays busy until then.
+  `done`. The client stays busy until then. A change that is being saved is
+  waited for (`tools.stop()`): the call returns what came of it, not that the
+  user stopped before answering.
+- A change whose request fails (no connection, an error of the server) is a
+  result too (`AppliedMutation.requestFailed`): the model is told that nobody
+  knows whether it was saved. A component's handler that throws would bring up
+  the editor's fatal error page and leave the call open.
 - The editor only gets calls of tools that the conversation can call
   (`Session.uncallable`, read from the head with `callableTools`): one that is
   gone, one that the page didn't name and one that doesn't exist are refused

@@ -1024,7 +1024,7 @@ export default function agentProvider({
     isThinking.value = false
     thinkingLabel.value = null
     // What waits for the user ends: its call returns that the user stopped.
-    tools.cancelPending()
+    tools.stop()
     socket.send({ type: 'cancel' })
   }
 

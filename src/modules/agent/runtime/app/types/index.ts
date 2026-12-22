@@ -163,6 +163,15 @@ export type MutationAction<
  * Context provided to tool execute functions.
  * The adapter type has required methods marked as non-optional.
  */
+/** What comes of a change that a tool saves (`applyMutation`). */
+export type AppliedMutation = MutationResponseLike<any> & {
+  /**
+   * Why the request itself failed: the connection broke, or the server had an
+   * error. Whether the change was saved isn't known then.
+   */
+  requestFailed?: string
+}
+
 export type McpToolContext<
   Methods extends readonly AdapterMethods[] = readonly [],
 > = {
@@ -191,12 +200,12 @@ export type McpToolContext<
    * Save a change that the tool makes itself (a tool with a component). The
    * editor is locked meanwhile and gets the new state, and the change counts as
    * the agent's: one that is saved another way is reported to the model as the
-   * user's. A failure shows no message: the response says what the backend
-   * objected to.
+   * user's. It never throws and shows no message: the response says what the
+   * backend objected to, or that the request failed.
    */
   applyMutation: (
     callback: () => Promise<MutationResponseLike<any>> | undefined,
-  ) => Promise<MutationResponseLike<any> | undefined>
+  ) => Promise<AppliedMutation | undefined>
 }
 
 /**

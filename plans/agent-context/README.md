@@ -732,6 +732,25 @@ files, 108 tests) passed after it.
   redirects for `web_fetch`, the ping every 30 s and the reconnect after 3 s, 10
   times; and what `_details` and `_skipLlmResponse` in a component's result do.
 
+### Done: what the review of these commits found (2026-12-22)
+
+The `code-review` skill went over the seven commits from "the response's text in
+the panel" to "a name that isn't a string literal". Two findings, one of them
+real, and one more found while it was reproduced:
+
+- **A stop while a change was being saved.** The change was made, the model was
+  told that the user stopped before answering, and since `own()` nothing told it
+  otherwise. The call now waits for the save and returns what came of it, as the
+  tools without an approval always did.
+- **A save whose request fails** (no connection, a 500) threw in the component
+  of the approval: the editor's fatal error page came up and the call never
+  ended. `applyMutation` now returns it as a failure. The model is told that it
+  isn't known whether the change was saved, and not to repeat it. Older than
+  these commits.
+- Not changed: conversations stored with the history's old signature lose
+  "Retry" and "Edit" for the messages they have. Those of a release can't be
+  restored anyway (another format).
+
 ### Done from this list: a name that isn't a string literal (2026-12-22)
 
 A comment in `build/AgentCollector.ts` called such a tool or skill invisible to

@@ -1,8 +1,7 @@
-import type { MutationResponseLike } from '#blokkli/editor/adapter'
 import type { ApprovalItem } from '#blokkli/editor/components/DiffApproval/types'
 import { flattenSegments, reassembleValue } from '#blokkli/editor/helpers/diff'
 import { formatMutationFailure } from '../helpers/mutationResult'
-import type { McpToolContext } from '../types'
+import type { AppliedMutation, McpToolContext } from '../types'
 
 export type RejectedSegment = {
   tag: string
@@ -336,8 +335,11 @@ export type FieldDiffApplyResult = FieldDecisionResult & {
  * different adapter method.
  */
 export function fieldUpdateFailure(
-  response: MutationResponseLike<any> | undefined,
+  response: AppliedMutation | undefined,
 ): string {
+  if (response?.requestFailed !== undefined) {
+    return formatMutationFailure(response)
+  }
   return `${formatMutationFailure(response)}\nNone of the values were written. Correct the rejected values and call the tool again.`
 }
 

@@ -7,11 +7,19 @@ import {
   expectAgentTokenUsage,
   getAgentTranscript,
   submitAgentPrompt,
+  transcriptNotes,
   waitForAgentReply,
 } from '../../support/agent'
-import { resetSandbox, sandboxHost, workerSandbox } from '../../support/sandbox'
+import { applyDiff } from '../../support/diff'
+import {
+  resetSandbox,
+  sandboxHost,
+  seedUuid,
+  workerSandbox,
+} from '../../support/sandbox'
 import { openSidebar } from '../../support/sidebar'
 import { editorPath, openEditor } from '../../support/session'
+import { blockHost, waitForEditableText } from '../../support/editable'
 
 const PATH = editorPath('/en/empty', 'empty')
 
@@ -207,5 +215,80 @@ describe('agent: a stopped response', async () => {
         row.seen.some((block) => block.type === 'note'),
       ),
     ).toHaveLength(1)
+  })
+
+  // A save that runs can't be taken back: what the agent is told is what came
+  // of it.
+  it('waits for a change that is being saved', async () => {
+    const title = seedUuid('paragraph', 'reading-title')
+    page = await openEditor(
+      sandbox,
+      'Anna Keller',
+      editorPath('/en/reading', 'reading'),
+      {
+        mockScript: [
+          {
+            type: 'agent',
+            content: [
+              {
+                type: 'tool_use',
+                id: 'tu_update',
+                name: 'update_text_fields',
+                input: {
+                  updates: [
+                    {
+                      uuid: title,
+                      fieldName: 'field_title',
+                      value: 'A new title',
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+          { type: 'agent', content: [{ type: 'text', text: 'All right.' }] },
+        ],
+      },
+    )
+    const SAVE = '**/mutation/pbBulkUpdateFieldValues*'
+    let save = () => {}
+    const mayBeSaved = new Promise<void>((resolve) => {
+      save = resolve
+    })
+    const requested = page.waitForRequest(SAVE)
+    await page.route(SAVE, async (route) => {
+      await mayBeSaved
+      await route.continue()
+    })
+    await openSidebar(page, 'agent')
+    await submitAgentPrompt(page, 'Change the title.')
+    await applyDiff(page)
+    await requested
+
+    const stop = page.locator('[data-test="agent-cancel"]')
+    await stop.click()
+    save()
+    await stop.waitFor({ state: 'detached' })
+    await waitForEditableText(
+      page,
+      'field_title',
+      await blockHost(page, title),
+      'A new title',
+    )
+
+    await submitAgentPrompt(page, 'Go on.')
+    await waitForAgentReply(page, 'All right.')
+    const rows = afterOpening(await getAgentTranscript(page))
+    expect(rows[2]!.seen).toEqual([
+      {
+        type: 'tool_result',
+        tool_use_id: 'tu_update',
+        content: expect.stringContaining('"acceptedCount":1'),
+      },
+    ])
+    // The change is the agent's own: only the stop is noted.
+    expect(rows.flatMap(transcriptNotes)).toEqual([
+      'The user stopped your response at this point.',
+    ])
   })
 })
