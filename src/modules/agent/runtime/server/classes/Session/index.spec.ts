@@ -1684,6 +1684,78 @@ describe('a response that ends early', () => {
     ])
   })
 
+  /** What the editor is told of a turn's responses, in its order. */
+  const told = (sent: ServerMessage[]) =>
+    sent.flatMap((m) =>
+      m.type === 'text_delta'
+        ? [m.content]
+        : m.type === 'thinking' ||
+            m.type === 'tool_start' ||
+            m.type === 'response_discarded' ||
+            m.type === 'error' ||
+            m.type === 'done'
+          ? [m.type]
+          : [],
+    )
+
+  it('tells the editor to forget a response whose request is sent again', async () => {
+    const env = setup([])
+    env.play([
+      [
+        { type: 'text_delta', text: 'Let me write.' },
+        { type: 'block', block: { type: 'text', text: 'Let me write.' } },
+        { type: 'tool_use_start', id: 't1', name: 'write_page' },
+        { type: 'error', error: new Error('terminated') },
+      ],
+      [
+        { type: 'text_delta', text: 'I write.' },
+        { type: 'block', block: { type: 'text', text: 'I write.' } },
+        { type: 'message_end', stop_reason: 'end_turn' },
+      ],
+    ])
+    await env.prompt('Change the page.')
+
+    // Before the next request begins: what the editor shows from then on is
+    // the next response's.
+    expect(told(env.sent)).toEqual([
+      'thinking',
+      'Let me write.',
+      'tool_start',
+      'response_discarded',
+      'thinking',
+      'I write.',
+      'done',
+    ])
+    // The conversation doesn't have it either.
+    expect(rows(env.stored())).toEqual([
+      {
+        kind: 'prompt',
+        blocks: [{ type: 'text', text: 'Change the page.' }],
+      },
+      { kind: 'response', blocks: [{ type: 'text', text: 'I write.' }] },
+    ])
+  })
+
+  it('has the editor keep a response that failed for good', async () => {
+    const env = setup([])
+    const failing = (text: string): StreamEvent[] => [
+      { type: 'text_delta', text },
+      { type: 'error', error: new Error('terminated') },
+    ]
+    env.play([failing('Wri'), failing('Writ')])
+    await env.prompt('Change the page.')
+
+    // The second one is recorded, so its text stays.
+    expect(told(env.sent)).toEqual([
+      'thinking',
+      'Wri',
+      'response_discarded',
+      'thinking',
+      'Writ',
+      'error',
+    ])
+  })
+
   it('records the tools that ran before a response failed', async () => {
     const env = setup([], { write_page: () => ({ success: true }) })
     env.play([
@@ -4074,6 +4146,9 @@ describe("the model's reasoning", () => {
 
       expect(requests.map(reasoningOf)).toEqual([[], ['s1'], [], ['s2']])
       expect(env.sent.filter((m) => m.type === 'error')).toEqual([])
+      expect(
+        env.sent.filter((m) => m.type === 'response_discarded'),
+      ).toHaveLength(1)
       expect(env.transcript().requests.map((r) => r.verdict)).toEqual([
         { unchanged: true, baseline: 'new', changes: [] },
         { unchanged: true, changes: [] },

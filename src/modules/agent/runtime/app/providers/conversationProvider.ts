@@ -68,6 +68,13 @@ export type ConversationProvider = {
   appendToActive: (text: string) => void
   setActive: (item: ActiveItem | null) => void
   finalizeActive: () => void
+  /**
+   * A request to the model begins: the texts from here on are its
+   * response's. What the response before it said stays.
+   */
+  beginResponse: () => void
+  /** Removes the texts of the response: the server doesn't keep it. */
+  discardResponse: () => void
   pushAssistant: (content: string) => void
   pushAssistantUnlessDuplicate: (content: string) => void
   pushTool: (item: ToolConversationItem) => void
@@ -228,8 +235,25 @@ export default function conversationProvider({
         timestamp: item.timestamp,
       }
       items.value.push(finalized)
+      responseTexts.add(finalized.id)
     }
     activeItem.value = null
+  }
+
+  // The items of the current response's texts. A text before a tool call is
+  // an item as soon as the model writes the call, when the request can still
+  // fail.
+  const responseTexts = new Set<string>()
+
+  function beginResponse(): void {
+    finalizeActive()
+    responseTexts.clear()
+  }
+
+  function discardResponse(): void {
+    activeItem.value = null
+    items.value = items.value.filter((item) => !responseTexts.has(item.id))
+    responseTexts.clear()
   }
 
   function pushAssistant(content: string): void {
@@ -470,6 +494,8 @@ export default function conversationProvider({
     appendToActive,
     setActive,
     finalizeActive,
+    beginResponse,
+    discardResponse,
     pushAssistant,
     pushAssistantUnlessDuplicate,
     pushTool,

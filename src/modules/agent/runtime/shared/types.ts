@@ -1046,6 +1046,13 @@ export type ServerMessage =
   | { type: 'tool_start'; tool: string }
   | { type: 'text_delta'; content: string }
   /**
+   * The request failed and is sent again: the response so far isn't part of
+   * the conversation, and the next one takes its place. The client removes
+   * its text. A response that isn't discarded is recorded, so its text stays,
+   * also when it failed or was stopped.
+   */
+  | { type: 'response_discarded' }
+  /**
    * The user's message of the `start` is in the conversation, under this id.
    * A later `start` names it to replace the message (`replaces`).
    */

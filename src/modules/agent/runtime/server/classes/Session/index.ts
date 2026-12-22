@@ -1233,6 +1233,7 @@ export class Session {
               streamError instanceof RefusedReasoningError &&
               this.dropReasoning(streamError)
             ) {
+              this.send(peer, { type: 'response_discarded' })
               continue
             }
             // An error of the API has an HTTP `status`: the same request
@@ -1251,6 +1252,7 @@ export class Session {
                 `[blokkli agent] Transient stream error, retrying (attempt ${streamRetryCount}/${MAX_STREAM_RETRIES}):`,
                 streamError,
               )
+              this.send(peer, { type: 'response_discarded' })
               continue
             }
             failure = streamError

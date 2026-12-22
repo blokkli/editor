@@ -56,6 +56,7 @@ agent (see "Changes of the Page").
 | `authenticated`               | Auth token accepted                          |
 | `thinking`                    | A request to the model begins                |
 | `text_delta`                  | Streaming text chunk                         |
+| `response_discarded`          | The request is sent again: its text goes     |
 | `tool_start`                  | The LLM started a tool call (input streams)  |
 | `tool_call`                   | Request tool execution from the client       |
 | `prompt_recorded`             | The id the user's message is recorded under  |
@@ -257,7 +258,10 @@ for the model where it ended:
   that the model writes a shorter one. A reply that ends there ends the turn:
   the user reads a text that isn't complete.
 - **The request fails.** A failure in transit is sent once more, unless a tool
-  has run. If it fails for good, the user's message stays in the conversation.
+  has run. The response so far is then no part of the conversation:
+  `response_discarded` tells the panel to remove its text, and the next response
+  takes its place. If it fails for good, the user's message stays in the
+  conversation, with what the response had written.
 - **The server ends the turn**, since its responses get nowhere (see the limits
   below). The last response is recorded as it is, and the note says why the turn
   ended.

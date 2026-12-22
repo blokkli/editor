@@ -669,8 +669,9 @@ passing), committed at once and moved to a "Done from this list" section below.
 What stands before those sections is open and not decided. Paths under
 `src/modules/agent/runtime/` unless they say otherwise.
 
-**Next:** "A text can vanish from the panel", proposed and waiting for the
-decision. Everything about the rewrites (`delegate_text_rewrite`) is done.
+**Next:** not picked. The first entry below, "A plan shows its steps' labels
+only", isn't proposed yet. Everything about the rewrites
+(`delegate_text_rewrite`) and about a response's text in the panel is done.
 
 ### Can cost a user something
 
@@ -691,24 +692,6 @@ the conversation's lifecycle" below.
   most responses in a turn of the model test were 11, a large page build can
   take many times that, and a number picked without a measurement either fires
   in the middle of a task or bounds nothing.
-- **A text can vanish from the panel.** Proposed 2026-12-21, waiting for the
-  decision. Read from the code, not seen yet.
-  - The client keeps a response's streamed text when its `usage` arrives
-    (`finalizeActive()` in `app/providers/agentProvider.ts`). The server sends
-    `usage` only when the provider reported input and output tokens
-    (`Session.requestEnded`, `createUsageTurn`).
-  - Without it, the text of a text-only response that another request of the
-    turn follows (a plan that continues) is cleared by that request's
-    `thinking`, which discards the active text as that of a failed attempt. The
-    log has it, the panel doesn't.
-  - Anthropic reports the tokens, OpenAI where its response has a usage. So it's
-    for a provider that reports none, and for the mock, whose entries have a
-    usage only when a script gives one.
-  - Proposed: the server says when a response is complete, with or without token
-    counts, and the panel keeps the text from then on. A text is discarded only
-    when its response didn't complete and the request is sent again. Staged
-    first with the mock: a plan's step that ends with a text-only response,
-    followed by the next step.
 - **`applyEdits` changes line endings.** `shared/textEdits.ts` turns `\r\n` and
   `\r` into `\n` in the property it edits, for `retry_tool_call` and for
   `edit_composition`.
@@ -769,6 +752,36 @@ files, 108 tests) passed after it.
   undone in a report of the user's changes, a stored state of up to 64 MB, 5
   redirects for `web_fetch`, the ping every 30 s and the reconnect after 3 s, 10
   times; and what `_details` and `_skipLlmResponse` in a component's result do.
+
+### Done from this list: a text that vanished from the panel (2026-12-22)
+
+The list said, from the code, that a text can vanish from the panel. Staged with
+the mock, it did, and so did the opposite:
+
+| Case                                                               | Panel | Log             |
+| ------------------------------------------------------------------ | ----- | --------------- |
+| A plan's step with three text-only responses, no tokens reported   | Three | One, Two, Three |
+| The request fails while the model writes a call, and is sent again | twice | once            |
+
+Both came from the panel inferring whether a response was complete: from
+`usage`, which a provider may not send, and from `tool_start`, after which the
+request can still fail. The second can happen with every provider.
+
+- **The server says when it throws a response away** (`response_discarded`),
+  before it sends the same request again: after a failure in transit, and when
+  the provider refused the reasoning. The panel removes the texts of that
+  response, also one from before a call.
+- **`thinking` keeps the text** that it discarded before, and `usage` only
+  counts tokens.
+- Decided against a message at each response's end (the first proposal): one
+  more message per response, it leaves the text that shows twice, and where it
+  is missing a text is lost instead of shown twice.
+
+Tests, seen failing first: `Session/index.spec.ts` (the messages' order, a
+response that fails for good, refused reasoning),
+`features/agent/response-text.test.ts` (both cases above). Its third test, a
+request that fails after a text, passed before; it fails when the panel ignores
+the message.
 
 ### Done from this list: a call for a tool that can't be called (2026-12-21)
 

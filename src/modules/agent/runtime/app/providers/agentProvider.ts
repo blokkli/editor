@@ -609,10 +609,9 @@ export default function agentProvider({
         break
 
       case 'thinking':
+        // Also after a stop: a text that still arrives is this response's.
+        conversation.beginResponse()
         if (isStopping) break
-        // Discard any partial streaming text from a failed stream attempt —
-        // do not finalize, the partial text is incomplete.
-        conversation.setActive(null)
         isThinking.value = true
         thinkingLabel.value = null
         break
@@ -622,6 +621,11 @@ export default function agentProvider({
         isThinking.value = false
         thinkingLabel.value = null
         conversation.appendToActive(data.content)
+        break
+
+      case 'response_discarded':
+        // Also after a stop: the server doesn't record it.
+        conversation.discardResponse()
         break
 
       case 'tool_start':
@@ -646,20 +650,9 @@ export default function agentProvider({
         break
 
       case 'usage':
-        // What the request took, told when the response begins: nothing
-        // of the response is there yet, and it may still fail.
-        if (data.partial) {
-          conversation.pushRequestUsage(data.usage, true)
-          break
-        }
-        // `usage` is sent at message_end — i.e. the assistant turn completed
-        // successfully. Commit its streamed text now, decoupled from whether a
-        // `tool_call` follows. Without this, a turn whose tool call is not sent
-        // to the client (e.g. rejected by server-side validation) would have its
-        // text discarded by the next turn's `thinking` (which clears partial
-        // text from *failed* streams — those never emit a final `usage`).
-        conversation.finalizeActive()
-        conversation.pushRequestUsage(data.usage, false)
+        // Partial: what the request took, told when the response begins,
+        // which may still fail.
+        conversation.pushRequestUsage(data.usage, data.partial === true)
         break
 
       case 'done': {

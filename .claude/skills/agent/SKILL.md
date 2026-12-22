@@ -373,6 +373,13 @@ it:
   conversation and a lost connection. What the panel tells the user about the
   conversation itself is a notice, never an assistant message or a server tool's
   row.
+- The panel keeps a response's text unless the server says that it threw the
+  response away: `response_discarded`, sent before the same request goes out
+  again. The client then removes every text since the last `thinking`
+  (`conversation.discardResponse`), also one that a `tool_start` had made an
+  item. Never infer from another message (`usage`, `thinking`) that a response
+  is complete or lost: a provider may report no tokens. A new place in the loop
+  that drops a response without recording it has to send it.
 - The panel's items can be seen and restyled without a conversation: the
   styleguide's entry "Conversation" (`Conversation/story.ts`, mock items for
   every kind; the sandbox skill, "The styleguide"). A new kind of item gets a

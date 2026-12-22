@@ -263,10 +263,12 @@ recorded, and the next request would play the same entry again.
 server ends with it.
 
 `error: '<message>'` on an `agent` entry ends the response with the provider's
-`error` event after the entry's content, in place of its end. No spec of the
-conversation uses it yet: the loop sends a request that failed in transit again,
-and the mock fails it the same way. The loop's unit spec covers a failed
-response.
+`error` event after the entry's content, in place of its end. The loop sends a
+request that failed in transit again, and the mock fails it the same way: the
+panel gets both responses, then the error. With `cutOff: true` as well, the
+request fails while the model writes the entry's last tool call, so no tool has
+run. `features/agent/response-text.test.ts` uses both; the loop's unit spec
+covers a request that succeeds the second time.
 
 ### Optional `restore` entry — restore the latest conversation
 
