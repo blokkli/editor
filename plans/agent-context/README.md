@@ -662,8 +662,15 @@ them: they change.
 ## Left alone
 
 Found while the rows above were built (2026-12-18) and not changed: none of it
-was asked for. Nothing here is decided; each is a row for a later order. Paths
-under `src/modules/agent/runtime/` unless they say otherwise.
+was asked for. Since 2026-12-21 the list is worked through like the table above:
+one entry at a time, proposed with a recommendation, decided by the user, then
+built (its tests seen failing first, `bun run verify` and the agent's E2E specs
+passing), committed at once and moved to a "Done from this list" section below.
+What stands before those sections is open and not decided. Paths under
+`src/modules/agent/runtime/` unless they say otherwise.
+
+**Next:** "A text can vanish from the panel", proposed and waiting for the
+decision. Everything about the rewrites (`delegate_text_rewrite`) is done.
 
 ### Can cost a user something
 
@@ -684,11 +691,24 @@ the conversation's lifecycle" below.
   most responses in a turn of the model test were 11, a large page build can
   take many times that, and a number picked without a measurement either fires
   in the middle of a task or bounds nothing.
-- **A text can vanish from the panel.** The client keeps a response's streamed
-  text when its `usage` arrives (`app/providers/agentProvider.ts`). With a
-  provider that reports none, the text of a text-only response that a plan
-  continuation follows is cleared by the next `thinking`. The log has it, the
-  panel doesn't.
+- **A text can vanish from the panel.** Proposed 2026-12-21, waiting for the
+  decision. Read from the code, not seen yet.
+  - The client keeps a response's streamed text when its `usage` arrives
+    (`finalizeActive()` in `app/providers/agentProvider.ts`). The server sends
+    `usage` only when the provider reported input and output tokens
+    (`Session.requestEnded`, `createUsageTurn`).
+  - Without it, the text of a text-only response that another request of the
+    turn follows (a plan that continues) is cleared by that request's
+    `thinking`, which discards the active text as that of a failed attempt. The
+    log has it, the panel doesn't.
+  - Anthropic reports the tokens, OpenAI where its response has a usage. So it's
+    for a provider that reports none, and for the mock, whose entries have a
+    usage only when a script gives one.
+  - Proposed: the server says when a response is complete, with or without token
+    counts, and the panel keeps the text from then on. A text is discarded only
+    when its response didn't complete and the request is sent again. Staged
+    first with the mock: a plan's step that ends with a text-only response,
+    followed by the next step.
 - **`applyEdits` changes line endings.** `shared/textEdits.ts` turns `\r\n` and
   `\r` into `\n` in the property it edits, for `retry_tool_call` and for
   `edit_composition`.
