@@ -671,7 +671,8 @@ What stands before those sections is open and not decided. Paths under
 
 **Next:** not picked. Everything about the rewrites (`delegate_text_rewrite`),
 about a response's text in the panel, about what a plan shows, about the line
-after a stop and about the page's language is done.
+after a stop, about the page's language and about changes during a tool call is
+done.
 
 ### Can cost a user something
 
@@ -688,9 +689,6 @@ the conversation's lifecycle" below.
 - **`applyEdits` changes line endings.** `shared/textEdits.ts` turns `\r\n` and
   `\r` into `\n` in the property it edits, for `retry_tool_call` and for
   `edit_composition`.
-- **A change during a tool call counts as the call's own.** What the user
-  changes while a call that isn't a query runs is between the call's two
-  mutation indexes, so no note names it.
 
 ### There, and unused or out of date
 
@@ -741,6 +739,38 @@ files, 108 tests) passed after it.
   undone in a report of the user's changes, a stored state of up to 64 MB, 5
   redirects for `web_fetch`, the ping every 30 s and the reconnect after 3 s, 10
   times; and what `_details` and `_skipLlmResponse` in a component's result do.
+
+### Done from this list: a change during a tool call counted as the call's own (2026-12-22)
+
+Everything that changed between the start and the end of a call that isn't a
+query was taken for the call's own, so the model wasn't told of it. Tried in the
+editor:
+
+- **While a rewrite was written,** before its approval appears, the user could
+  edit, and the model wasn't told. When it was the same text, the approval
+  compared with the user's new version, so nothing was overwritten unseen.
+- **While the approval was open,** the mouse was locked, but Ctrl+Z undid a
+  change, and the model wasn't told.
+- Read in the code, not tried: the same gap while a translation is fetched and
+  while a composition is compiled.
+
+Decided: tell the model what the user changed (not lock the editor while such a
+tool runs, or for the whole turn).
+
+- **The agent saves through `applyMutation` of the tool context.** The tracker's
+  `own()` leaves out what is saved there, and only that. It isn't in the
+  editor's `applyMutationSilently`, as first planned: the editor's translation
+  dialogs save with it too, and theirs are the user's changes.
+- **A call's report is taken when the call ends.** What the user changes while a
+  question waits for its answer now comes with the answer; before, it came with
+  the next call or message.
+- **Undo and redo do nothing while an approval is open:** the buttons, the keys
+  and the mouse's buttons.
+- **A project's own tool with a component** that saves another way has its
+  change reported as the user's. The docs say how to save (`custom-tools.md`).
+
+Each new test was seen failing: five unit and two E2E tests before the change,
+the one for translations with the split taken out.
 
 ### Done from this list: the page's language made the history look rewritten (2026-12-22)
 

@@ -162,17 +162,69 @@ describe('the changes of the page', () => {
     expect(tracker.take()).toMatchObject({ rewritten: true })
   })
 
-  it("doesn't report the changes of the agent's own call", () => {
+  it("doesn't report the agent's own changes", async () => {
     const { tracker, add } = setup()
     tracker.take()
-    add('Edit', 'user')
-    // Before the call: the user's. After it: the call's own.
+    const saved = await tracker.own(async () => {
+      add('Add', 'agent')
+      add('Edit', 'agent')
+      return 'saved'
+    })
+    expect(saved).toBe('saved')
+    expect(tracker.take()).toBeUndefined()
+  })
+
+  it("reports the user's changes on both sides of the agent's own", async () => {
+    const { tracker, add } = setup()
+    tracker.take()
+    // While a tool works, before and after it saves.
+    add('Edit', 'before')
+    await tracker.own(async () => add('Add', 'agent'))
+    add('Move', 'after')
+    expect(tracker.take()).toEqual({
+      by: 'user',
+      made: [
+        { label: 'Edit', kind: 'edit', uuid: 'before' },
+        { label: 'Move', kind: 'move', uuid: 'after' },
+      ],
+      undone: [],
+    })
+    expect(tracker.take()).toBeUndefined()
+  })
+
+  it("reports the agent's own change when the user undoes it", async () => {
+    const { tracker, add, undo } = setup()
+    tracker.take()
+    await tracker.own(async () => add('Add', 'agent'))
+    undo()
+    expect(tracker.take()).toEqual({
+      by: 'user',
+      made: [],
+      undone: [{ label: 'Add', kind: 'add', uuid: 'agent' }],
+    })
+  })
+
+  it('reports what came before a change that the backend refused', async () => {
+    const { tracker, add } = setup()
+    tracker.take()
+    add('Edit', 'p1')
+    await expect(
+      tracker.own(() => Promise.reject(new Error('Refused'))),
+    ).rejects.toThrow('Refused')
     expect(tracker.take()?.made).toEqual([
-      { label: 'Edit', kind: 'edit', uuid: 'user' },
+      { label: 'Edit', kind: 'edit', uuid: 'p1' },
     ])
-    add('Add', 'agent')
-    add('Edit', 'agent')
-    tracker.skip()
+  })
+
+  it('has nothing for a conversation that began while the agent saved', async () => {
+    const { tracker, add } = setup()
+    tracker.take()
+    add('Edit', 'p1')
+    await tracker.own(async () => {
+      add('Add', 'agent')
+      tracker.reset()
+    })
+    expect(tracker.cursor()).toBeNull()
     expect(tracker.take()).toBeUndefined()
   })
 

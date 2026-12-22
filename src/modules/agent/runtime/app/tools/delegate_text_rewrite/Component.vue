@@ -344,8 +344,7 @@ async function applySelected(data: DiffApplyPayload) {
     editedFields,
     failure,
   } = await applyFieldDiffs(
-    blokkli,
-    props.context.adapter,
+    props.context,
     completedItems.value,
     selected,
     reasons,

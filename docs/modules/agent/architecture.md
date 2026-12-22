@@ -383,15 +383,19 @@ the model wrote it.
 
 ### Changes of the Page
 
-The editor isn't locked while the agent works, and the user edits the page
-between two messages. The model's earlier reads stay in the conversation as they
-were, so the editor tells the server what changed without the agent, and the
-model gets it as a note:
+The editor isn't locked while the agent works (only while suggested texts wait
+for approval and while a change is saved), and the user edits the page between
+two messages. The model's earlier reads stay in the conversation as they were,
+so the editor tells the server what changed without the agent, and the model
+gets it as a note:
 
 - With every `start` and every `tool_result`, the client sends `pageChanges`:
   what was done and what was undone since its last report, read from the
   editor's history. Per change the history's label and the paragraph, where the
-  history knows one. The entries that the agent's own tool calls make aren't
+  history knows one. A `tool_result` has what changed until the call ended, so
+  also what the user did while a text was written or a question waited for its
+  answer. What the agent saves itself (`ctx.applyMutation`, see
+  [Custom Tools](/modules/agent/custom-tools#interactive-component-tools)) isn't
   reported. A report names 20 changes that were made and 20 that were undone at
   most. The note says how many more there were ("and 7 more changes"), and then
   that what was read of the page may be outdated.

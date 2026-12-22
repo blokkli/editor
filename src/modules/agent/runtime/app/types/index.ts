@@ -186,6 +186,17 @@ export type McpToolContext<
    * the tool ends afterwards, they were spent.
    */
   reportUsage: (usage: UsageTurn) => void
+
+  /**
+   * Save a change that the tool makes itself (a tool with a component). The
+   * editor is locked meanwhile and gets the new state, and the change counts as
+   * the agent's: one that is saved another way is reported to the model as the
+   * user's. A failure shows no message: the response says what the backend
+   * objected to.
+   */
+  applyMutation: (
+    callback: () => Promise<MutationResponseLike<any>> | undefined,
+  ) => Promise<MutationResponseLike<any> | undefined>
 }
 
 /**

@@ -406,10 +406,13 @@ it:
   client's tracker (`app/helpers/pageChanges.ts`, created in `Container.vue`)
   reads the editor's history and sends `pageChanges` with `start` and
   `tool_result`; the server words the note
-  (`server/helpers/pageChangesNote.ts`). `toolsProvider.dispatch` skips the
-  entries a call makes itself. The tracker's place is `pageCursor` in the stored
-  `clientState`. A new path that runs a mutation for the agent outside
-  `dispatch` has to skip its entries too, or they're reported as the user's.
+  (`server/helpers/pageChangesNote.ts`). The tracker's place is `pageCursor` in
+  the stored `clientState`.
+- **The agent saves only through `applyMutation` of the tool context** (the
+  tracker's `own()`): what is saved another way is reported to the model as the
+  user's. Not in the editor's `state.applyMutationSilently`: the editor's own
+  dialogs save with it too. A call's report is taken when the call ends, so what
+  the user changes while it runs comes with its result.
 
 ## Adapter Extensions
 

@@ -222,6 +222,7 @@ The `ctx` parameter provides:
 | `ctx.itemEntityType` | `string`         | The item entity type from module config                  |
 | `ctx.pageContext`    | `PageContext`    | The page context sent when the agent connected, or null  |
 | `ctx.reportUsage`    | `function`       | Counts the tokens of a model call the tool makes itself  |
+| `ctx.applyMutation`  | `function`       | Saves a change that a tool with a component makes itself |
 
 ## Required Adapter Methods
 
@@ -264,6 +265,24 @@ The component receives `{ context, params }` props, where `params` is what
 `execute` returned (not the model's input), and must emit a `'done'` event with
 the final result matching `resultSchema`. The component is responsible for
 rendering the UI, applying changes, and emitting the result.
+
+Apply a change with `context.applyMutation()`:
+
+```ts
+const response = await props.context.applyMutation(() =>
+  props.context.adapter.updateFieldValueBatched({ items, entityItems: [] }),
+)
+if (!response?.success) {
+  // Nothing was saved: tell the model with `emit('done', { error: '…' })`.
+}
+```
+
+It locks the editor while the change is saved, and the change counts as the
+agent's. The model is told what the user changes while a tool runs (see
+[Changes of the Page](/modules/agent/architecture#changes-of-the-page)): a
+change that's saved another way, for example with
+`state.mutateWithLoadingState`, is reported to it as the user's. A tool without
+a component returns its change from `execute` instead, and needs none of this.
 
 A component that calls a model itself counts the tokens in the conversation's
 usage with `context.reportUsage(usage)`, as soon as the call reports them: the

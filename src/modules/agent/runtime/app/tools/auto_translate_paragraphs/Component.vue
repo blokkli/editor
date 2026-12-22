@@ -245,7 +245,7 @@ async function onApply(data: DiffApplyPayload) {
   if (updates.length) {
     // Without the editor's own error message: the conversation shows that the
     // tool failed, and the agent gets what the backend said.
-    const response = await state.applyMutationSilently(() =>
+    const response = await props.context.applyMutation(() =>
       adapter.importTranslationsBatched!({
         items: updates.map((u) => ({
           langcode: targetLanguage,

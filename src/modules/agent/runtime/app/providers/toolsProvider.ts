@@ -118,13 +118,21 @@ export default function toolsProvider({
   let toolMap: Record<string, McpToolDefinition> = {}
   let pendingToolCallResolve: ((result: unknown) => void) | null = null
 
-  function createToolContext(): McpToolContext {
+  /**
+   * @param isGone - Whether the conversation that made the call is gone. A
+   *   change that is saved then isn't the current conversation's own.
+   */
+  function createToolContext(isGone?: () => boolean): McpToolContext {
     return {
       app,
       itemEntityType,
       adapter,
       pageContext: pageContext.value,
       reportUsage: conversation.pushUsage,
+      applyMutation: (callback) => {
+        const save = () => state.applyMutationSilently(callback)
+        return isGone?.() ? save() : pageChanges.own(save)
+      },
     }
   }
 
@@ -217,6 +225,7 @@ export default function toolsProvider({
   async function executeMutationTool(
     result: unknown,
     toolDef: McpToolDefinition,
+    ctx: McpToolContext,
     setLabel?: (label: string) => void,
   ): Promise<ToolOutcome> {
     if (!isMutationAction(result)) {
@@ -233,9 +242,7 @@ export default function toolsProvider({
     // editor toast would be redundant.
     async function applyMutation(): Promise<ToolOutcome> {
       const uuidsBefore = state.getAllUuids()
-      const response = await state.applyMutationSilently(() =>
-        action.apply(adapter),
-      )
+      const response = await ctx.applyMutation(() => action.apply(adapter))
 
       if (!response || !response.success) {
         return { ok: false, error: formatMutationFailure(response) }
@@ -290,9 +297,10 @@ export default function toolsProvider({
   async function executeLocally(
     toolName: string,
     params: Record<string, unknown>,
+    isGone: () => boolean,
     setLabel?: (label: string) => void,
   ): Promise<ToolOutcome> {
-    const ctx = createToolContext()
+    const ctx = createToolContext(isGone)
     const toolDef = getToolDefinition(toolMap, toolName)
 
     if (toolDef.component) {
@@ -308,7 +316,7 @@ export default function toolsProvider({
       return executeQueryTool(result, setLabel)
     }
 
-    return executeMutationTool(result, toolDef, setLabel)
+    return executeMutationTool(result, toolDef, ctx, setLabel)
   }
 
   function getToolLabel(tool: string): string | null {
@@ -365,13 +373,6 @@ export default function toolsProvider({
       conversation.setActive(null)
     }
 
-    // What the user changed on the page up to this call goes with its
-    // result. What the call itself changes isn't the user's: the report
-    // continues after it. A query changes nothing, so what changes while it
-    // runs (a question waits for its answer) is the user's.
-    const changes = pageChanges.take()
-    const isQuery = toolDef.category === 'query'
-
     // The conversation that made the call. If the panel shows another one
     // when the tool ends (the user began a new one, a stored one was
     // restored), the call ends without a trace: its row, its result and its
@@ -380,7 +381,7 @@ export default function toolsProvider({
     const isGone = () => conversation.generation() !== made
 
     try {
-      const outcome = await executeLocally(tool, params, (label) => {
+      const outcome = await executeLocally(tool, params, isGone, (label) => {
         currentLabel = label
         const active = conversation.activeItem.value
         if (active?.type === 'tool' && active.callId === callId) {
@@ -388,7 +389,6 @@ export default function toolsProvider({
         }
       })
       if (isGone()) return
-      if (!isQuery) pageChanges.skip()
 
       if (!outcome.ok) {
         finishItem('error')
@@ -397,7 +397,7 @@ export default function toolsProvider({
           callId,
           result: null,
           error: outcome.error,
-          pageChanges: changes,
+          pageChanges: pageChanges.take(),
         })
         return
       }
@@ -421,18 +421,19 @@ export default function toolsProvider({
         callId,
         result: outcome.result,
         skipLlmResponse: outcome.meta.skipLlmResponse,
-        pageChanges: changes,
+        // What the user changed until now: before the call, and while it ran
+        // (a text was written, a question waited for its answer).
+        pageChanges: pageChanges.take(),
       })
     } catch (error) {
       if (isGone()) return
-      if (!isQuery) pageChanges.skip()
       finishItem('error')
       socket.send({
         type: 'tool_result',
         callId,
         result: null,
         error: (error as Error).message,
-        pageChanges: changes,
+        pageChanges: pageChanges.take(),
       })
     }
   }

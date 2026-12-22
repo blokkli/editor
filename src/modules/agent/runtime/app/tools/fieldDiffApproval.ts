@@ -1,11 +1,8 @@
-import type { BlokkliApp } from '#blokkli/editor/types/app'
-import type {
-  FullBlokkliAdapter,
-  MutationResponseLike,
-} from '#blokkli/editor/adapter'
+import type { MutationResponseLike } from '#blokkli/editor/adapter'
 import type { ApprovalItem } from '#blokkli/editor/components/DiffApproval/types'
 import { flattenSegments, reassembleValue } from '#blokkli/editor/helpers/diff'
 import { formatMutationFailure } from '../helpers/mutationResult'
+import type { McpToolContext } from '../types'
 
 export type RejectedSegment = {
   tag: string
@@ -351,15 +348,15 @@ export function fieldUpdateFailure(
  * directly because it imports through a different adapter method.
  */
 export async function applyFieldDiffs(
-  app: BlokkliApp,
-  adapter: FullBlokkliAdapter<any>,
+  toolContext: McpToolContext,
   items: ApprovalItem[],
   selected: Record<string, boolean>,
   reasons: Record<string, string>,
   edited: Record<string, string> = {},
   atomicItemIds: number[] = [],
 ): Promise<FieldDiffApplyResult> {
-  const { $t, state, context } = app
+  const { app, adapter } = toolContext
+  const { $t, context } = app
   const entityUuid = context.value.entityUuid
 
   const decision = decideFieldUpdates(
@@ -396,7 +393,7 @@ export async function applyFieldDiffs(
 
   // Without the editor's own error message: the conversation shows that the
   // tool failed, and the agent gets what the backend said.
-  const response = await state.applyMutationSilently(() =>
+  const response = await toolContext.applyMutation(() =>
     adapter.updateFieldValueBatched!({ items: batchItems, entityItems }),
   )
   if (!response?.success) {

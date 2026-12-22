@@ -76,6 +76,7 @@ const ctx: McpToolContext = {
   adapter: blokkli.adapter,
   pageContext: null,
   reportUsage: () => {},
+  applyMutation: blokkli.state.applyMutationSilently,
 }
 
 const lastResult = ref<string | null>(null)

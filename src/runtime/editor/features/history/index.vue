@@ -82,13 +82,18 @@ const { mutations, currentMutationIndex, mutateWithLoadingState } = state
 
 const mutationsCount = computed(() => mutations.value.length)
 const useMouseForHistory = computed(() => settings.value.useMouseButtons)
+// Not while suggested texts wait for the user's approval: they were made for
+// the page as it is.
+const canChangeHistory = computed(
+  () => state.canEdit.value && !ui.isApproving.value,
+)
 const canUndo = computed(
-  () => currentMutationIndex.value >= 0 && state.canEdit.value,
+  () => currentMutationIndex.value >= 0 && canChangeHistory.value,
 )
 const canRedo = computed(
   () =>
     currentMutationIndex.value < mutationsCount.value - 1 &&
-    state.canEdit.value,
+    canChangeHistory.value,
 )
 
 const selectionAtHistoryIndex = new Map<number, string[]>()

@@ -10,6 +10,7 @@ import {
   waitForAgentReply,
 } from '../../support/agent'
 import { addBlock, blockCount } from '../../support/blocks'
+import { applyDiff } from '../../support/diff'
 import { nextMutation } from '../../support/mutations'
 import {
   resetSandbox,
@@ -158,6 +159,112 @@ describe('agent: changes of the page', async () => {
         /^The user changed the page since your last response: undone: ".+" \(which paragraph isn't known\)\. What you read of the page before may be outdated\.$/,
       ),
     ])
+  })
+
+  it('made while a text is rewritten come with its result', async () => {
+    const page = await openEditor(
+      sandbox,
+      'Anna Keller',
+      editorPath('/en/reading', 'reading'),
+      {
+        mockScript: [
+          { type: 'routing', tools: ['delegate_text_rewrite'] },
+          {
+            type: 'agent',
+            content: [
+              {
+                type: 'tool_use',
+                id: 'tu_rewrite',
+                name: 'delegate_text_rewrite',
+                input: {
+                  request: { template: 'rewrite', instruction: 'Rewrite it.' },
+                  fields: [
+                    {
+                      uuid: seedUuid('paragraph', 'reading-title'),
+                      fieldName: 'field_title',
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+          { type: 'stream', content: '[[[FIELD:0]]]\n[[[FULL]]]\nRewritten.' },
+          reply('One.'),
+          reply('Two.'),
+        ],
+      },
+    )
+    pages.push(page)
+    // The time in which the model writes the text.
+    let write = () => {}
+    const written = new Promise<void>((resolve) => {
+      write = resolve
+    })
+    const requested = page.waitForRequest('**/api/blokkli/agent/stream')
+    await page.route('**/api/blokkli/agent/stream', async (route) => {
+      await written
+      await route.continue()
+    })
+    await openSidebar(page, 'agent')
+    await submitAgentPrompt(page, 'Rewrite the title.')
+    await requested
+
+    const uuid = await addBlock(page, { bundle: 'text' })
+    write()
+    await applyDiff(page)
+    await waitForAgentReply(page, 'One.')
+
+    // The user's change, and not the rewrite.
+    const told = [
+      expect.stringMatching(
+        new RegExp(
+          `^While you were working, the user changed the page: ".+" on paragraph ${uuid}\\. What you read of this paragraph before is outdated\\.$`,
+        ),
+      ),
+    ]
+    expect(notes(await getAgentTranscript(page))).toEqual(told)
+    // Once.
+    await submitAgentPrompt(page, 'Anything else?')
+    await waitForAgentReply(page, 'Two.')
+    expect(notes(await getAgentTranscript(page))).toEqual(told)
+  })
+
+  it('leave out a translation of the agent', async () => {
+    const page = await openEditor(
+      sandbox,
+      'Anna Keller',
+      editorPath('/de/mitteilungen', 'notices'),
+      {
+        mockScript: [
+          { type: 'routing', tools: ['auto_translate_paragraphs'] },
+          {
+            type: 'agent',
+            content: [
+              {
+                type: 'tool_use',
+                id: 'tu_translate',
+                name: 'auto_translate_paragraphs',
+                input: {
+                  uuids: [seedUuid('paragraph', 'notices-first-title')],
+                },
+              },
+            ],
+          },
+          reply('Translated.'),
+          reply('Nothing new.'),
+        ],
+      },
+    )
+    pages.push(page)
+    await openSidebar(page, 'agent')
+    await submitAgentPrompt(page, 'Translate the title.')
+    const stored = nextMutation(page, 'pbBulkTranslateFieldValues')
+    await applyDiff(page)
+    await stored
+    await waitForAgentReply(page, 'Translated.')
+    await submitAgentPrompt(page, 'Anything else?')
+    await waitForAgentReply(page, 'Nothing new.')
+    expect(notes(await getAgentTranscript(page))).toEqual([])
   })
 
   it('made since a conversation was saved come when it goes on', async () => {
