@@ -670,8 +670,8 @@ What stands before those sections is open and not decided. Paths under
 `src/modules/agent/runtime/` unless they say otherwise.
 
 **Next:** not picked. Everything about the rewrites (`delegate_text_rewrite`),
-about a response's text in the panel, about what a plan shows and about the line
-after a stop is done.
+about a response's text in the panel, about what a plan shows, about the line
+after a stop and about the page's language is done.
 
 ### Can cost a user something
 
@@ -688,10 +688,6 @@ the conversation's lifecycle" below.
 - **`applyEdits` changes line endings.** `shared/textEdits.ts` turns `\r\n` and
   `\r` into `\n` in the property it edits, for `retry_tool_call` and for
   `edit_composition`.
-- **The cursor of the user's changes depends on the interface language.**
-  `computeHistorySignature` (`app/helpers/historySignature.ts`) includes the
-  mutation's translated label. After a change of language a stored cursor isn't
-  found, and the note says that the page's history no longer shows what changed.
 - **A change during a tool call counts as the call's own.** What the user
   changes while a call that isn't a query runs is between the call's two
   mutation indexes, so no note names it.
@@ -745,6 +741,29 @@ files, 108 tests) passed after it.
   undone in a report of the user's changes, a stored state of up to 64 MB, 5
   redirects for `web_fetch`, the ping every 30 s and the reconnect after 3 s, 10
   times; and what `_details` and `_skipLlmResponse` in a component's result do.
+
+### Done from this list: the page's language made the history look rewritten (2026-12-22)
+
+The place in the editor's history is an index and a signature of the entry there
+(`app/helpers/historySignature.ts`). The signature had the mutation's label,
+which Drupal translates: "Add Title" on the English page is "Add Titel" on the
+German one. After a switch of the page's language, a click in the toolbar,
+
+- every message sent after the page's first change lost "Retry" and "Edit";
+- the model was told that the page was changed in a way the conversation doesn't
+  show, though nothing was. A change that the user did make wasn't named.
+
+The entry said "interface language". It's the language of the request to Drupal:
+the page's, in the sandbox. `forceDefaultLanguage` doesn't change that (read in
+the code, not tried): only the editor's own texts follow it.
+
+- **The signature has the affected paragraph's UUID in place of the label.** It
+  also tells two entries of one kind and second apart.
+- **Conversations stored before** have the old signatures: once more the note,
+  and no "Retry" on their messages.
+
+Tests, seen failing first: `app/helpers/pageChanges.spec.ts` (two),
+`features/agent/page-changes.test.ts` (the toolbar's switch to German).
 
 ### Done from this list: "Cancelled" was an assistant message (2026-12-22)
 

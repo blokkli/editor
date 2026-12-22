@@ -138,6 +138,30 @@ describe('the changes of the page', () => {
     expect(tracker.take()?.rewritten).toBe(true)
   })
 
+  it('knows an entry again in another language', () => {
+    // The backend translates the labels: they change with the page's language.
+    const added = (label: string): MutationItem => ({
+      ...entry(0),
+      pluginId: 'add',
+      plugin: { label, affectedItemUuid: 'p1' },
+    })
+    const history = { mutations: [added('Add Title')], index: 0 }
+    const tracker = createPageChangesTracker(() => history)
+    tracker.take()
+
+    history.mutations = [added('Add Titel')]
+    expect(tracker.take()).toBeUndefined()
+  })
+
+  it('tells entries of the same second apart by their paragraph', () => {
+    const history = { mutations: [entry(0, 'Edit', 'p1')], index: 0 }
+    const tracker = createPageChangesTracker(() => history)
+    tracker.take()
+
+    history.mutations = [entry(0, 'Edit', 'p2')]
+    expect(tracker.take()).toMatchObject({ rewritten: true })
+  })
+
   it("doesn't report the changes of the agent's own call", () => {
     const { tracker, add } = setup()
     tracker.take()

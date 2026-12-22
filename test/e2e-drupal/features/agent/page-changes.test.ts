@@ -18,8 +18,9 @@ import {
   workerSandbox,
 } from '../../support/sandbox'
 import { openSidebar } from '../../support/sidebar'
-import { editorPath, openEditor } from '../../support/session'
+import { editorPath, openEditor, withApp } from '../../support/session'
 import { undo } from '../../support/toolbar'
+import { switchLanguage } from '../../support/translations'
 
 const PATH = editorPath('/en/empty', 'empty')
 
@@ -185,6 +186,59 @@ describe('agent: changes of the page', async () => {
           `^The page has a change that this conversation doesn't show: ".+" on paragraph ${uuid}\\. What you read of this paragraph before is outdated\\.$`,
         ),
       ),
+    ])
+  })
+
+  // The edit state is the same in every language, but Drupal translates its
+  // labels: "Add Title" is "Add Titel" on the German page.
+  it("are none when only the page's language changes", async () => {
+    const page = await openEditor(
+      sandbox,
+      'Anna Keller',
+      editorPath('/en/library', 'translated'),
+      {
+        // The German page restores the conversation.
+        mockScript: [
+          { type: 'restore' },
+          reply('One.'),
+          reply('Two.'),
+          reply('Three.'),
+        ],
+      },
+    )
+    pages.push(page)
+    const lastLabel = () =>
+      withApp(page, (app) => app.state.mutations.value.at(-1)?.plugin?.label)
+
+    await addBlock(page, { bundle: 'title' })
+    await openSidebar(page, 'agent')
+    const saved = nextMutation(page, 'pbAgentConversationUpsert', (variables) =>
+      variables.dataUser.includes('One.'),
+    )
+    await submitAgentPrompt(page, 'first')
+    await waitForAgentReply(page, 'One.')
+    await saved
+    expect(await lastLabel()).toBe('Add Title')
+
+    await switchLanguage(page, 'de')
+    await openSidebar(page, 'agent')
+    await waitForAgentReply(page, 'One.')
+    expect(await lastLabel()).toBe('Add Titel')
+
+    // The message can still be sent again: the page can go back to it.
+    expect(
+      await page.locator('[data-test="agent-message-retry"]').count(),
+    ).toBe(1)
+    await submitAgentPrompt(page, 'second')
+    await waitForAgentReply(page, 'Two.')
+    expect(notes(await getAgentTranscript(page))).toEqual([])
+
+    // A change of the user is still told.
+    const uuid = await addBlock(page, { bundle: 'text' })
+    await submitAgentPrompt(page, 'third')
+    await waitForAgentReply(page, 'Three.')
+    expect(notes(await getAgentTranscript(page))).toEqual([
+      expect.stringContaining(`on paragraph ${uuid}`),
     ])
   })
 })
