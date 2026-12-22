@@ -117,55 +117,57 @@ msgstr ""
 
 msgctxt "agentConversations"
 msgid "Agent conversations"
-msgstr ""
+msgstr "Conversazioni con l'assistente IA"
 
 msgctxt "agentConversationsBackendMissing"
 msgid "This backend does not expose the admin conversation list."
 msgstr ""
+"Questo backend non fornisce l'elenco delle conversazioni per "
+"l'amministrazione."
 
 msgctxt "agentConversationsDeleteConfirm"
 msgid "Delete this conversation? This cannot be undone."
-msgstr ""
+msgstr "Eliminare questa conversazione? Questa azione non può essere annullata."
 
 msgctxt "agentConversationsDetailError"
 msgid "Failed to load conversation."
-msgstr ""
+msgstr "Impossibile caricare la conversazione."
 
 msgctxt "agentConversationsDetailMissing"
 msgid "Conversation could not be loaded."
-msgstr ""
+msgstr "Non è stato possibile caricare la conversazione."
 
 msgctxt "agentConversationsDetailUnparseable"
 msgid "Conversation data is malformed."
-msgstr ""
+msgstr "I dati della conversazione non sono validi."
 
 msgctxt "agentConversationsListEmpty"
 msgid "No agent conversations yet."
-msgstr ""
+msgstr "Nessuna conversazione con l'assistente IA."
 
 msgctxt "agentConversationsListError"
 msgid "Failed to load conversations."
-msgstr ""
+msgstr "Impossibile caricare le conversazioni."
 
 msgctxt "agentConversationsMenuDescription"
 msgid "Browse and manage all agent conversations."
-msgstr ""
+msgstr "Visualizza e gestisci tutte le conversazioni con l'assistente IA."
 
 msgctxt "agentConversationsSelectPrompt"
 msgid "Select a conversation from the list to view it."
-msgstr ""
+msgstr "Selezionare una conversazione dall'elenco per visualizzarla."
 
 msgctxt "agentConversationsTabConversations"
 msgid "Conversations"
-msgstr ""
+msgstr "Conversazioni"
 
 msgctxt "agentConversationsTabRatings"
 msgid "Ratings"
-msgstr ""
+msgstr "Valutazioni"
 
 msgctxt "agentConversationsUntitled"
 msgid "Untitled"
-msgstr ""
+msgstr "Senza titolo"
 
 msgctxt "agentPromptReadabilityPrompt"
 msgid ""
@@ -173,94 +175,99 @@ msgid ""
 "applied. Do not call any more tools. Just very briefly confirm that you are "
 "done."
 msgstr ""
+"I problemi di leggibilità sono già stati analizzati e la correzione è stata "
+"applicata. Non usare altri strumenti. Conferma soltanto, molto brevemente, "
+"di aver finito."
 
 msgctxt "agentPromptReadabilityUserPrompt"
 msgid "Fix the readability of the selected paragraphs."
-msgstr ""
+msgstr "Migliora la leggibilità dei blocchi selezionati."
 
 msgctxt "agentPromptReadabilityUserPromptPage"
 msgid "Fix the readability of the page."
-msgstr ""
+msgstr "Migliora la leggibilità della pagina."
 
 msgctxt "agentRatingsBackendMissing"
 msgid "This backend does not expose the ratings list."
-msgstr ""
+msgstr "Questo backend non fornisce l'elenco delle valutazioni."
 
 msgctxt "agentRatingsEmpty"
 msgid "No ratings yet."
-msgstr ""
+msgstr "Nessuna valutazione."
 
 msgctxt "agentRatingsListError"
 msgid "Failed to load ratings."
-msgstr ""
+msgstr "Impossibile caricare le valutazioni."
 
 msgctxt "agentRatingsNoComment"
 msgid "No comment"
-msgstr ""
+msgstr "Nessun commento"
 
 msgctxt "agentRatingsSelectPrompt"
 msgid "Select a rating to view the conversation it was given on."
 msgstr ""
+"Selezionare una valutazione per visualizzare la conversazione "
+"corrispondente."
 
 msgctxt "agentSidebarTooltipLabel"
 msgid "@name (AI-Assistant)"
-msgstr ""
+msgstr "@name (assistente IA)"
 
 msgctxt "aiAgentAddBlockDone"
 msgid "Added @bundle"
-msgstr ""
+msgstr "Blocco «@bundle» aggiunto"
 
 msgctxt "aiAgentAddBlocksDone"
 msgid "Added @count blocks"
-msgstr ""
+msgstr "@count blocchi aggiunti"
 
 msgctxt "aiAgentAddBlocksRunning"
 msgid "Adding blocks"
-msgstr ""
+msgstr "Aggiunta di blocchi"
 
 msgctxt "aiAgentAddContentSearchBlockDone"
 msgid "Added @bundle with content ID @id"
-msgstr ""
+msgstr "Blocco «@bundle» aggiunto con l'ID contenuto @id"
 
 msgctxt "aiAgentAddContentSearchBlockRunning"
 msgid "Adding content paragraph"
-msgstr ""
+msgstr "Aggiunta di un blocco di contenuto"
 
 msgctxt "aiAgentAddFragmentDone"
 msgid "Added fragment \"@label\""
-msgstr ""
+msgstr "Frammento «@label» aggiunto"
 
 msgctxt "aiAgentAddFragmentRunning"
 msgid "Adding fragment"
-msgstr ""
+msgstr "Aggiunta di un frammento"
 
 msgctxt "aiAgentAddLibraryItemDone"
 msgid "Added reusable block"
-msgstr ""
+msgstr "Blocco riutilizzabile aggiunto"
 
 msgctxt "aiAgentAddLibraryItemRunning"
 msgid "Adding reusable block"
-msgstr ""
+msgstr "Aggiunta di un blocco riutilizzabile"
 
 msgctxt "aiAgentAddMediaBlockDone"
 msgid "Added @bundle with media ID @id"
-msgstr ""
+msgstr "Blocco «@bundle» aggiunto con l'ID media @id"
 
 msgctxt "aiAgentAddMediaBlockRunning"
 msgid "Adding media block"
-msgstr ""
+msgstr "Aggiunta di un blocco media"
 
 msgctxt "aiAgentAddTemplateDone"
 msgid "Added template"
-msgstr ""
+msgstr "Modello aggiunto"
 
 msgctxt "aiAgentAddTemplateRunning"
 msgid "Adding template"
-msgstr ""
+msgstr "Aggiunta di un modello"
 
 msgctxt "aiAgentAlwaysApprove"
 msgid "Always"
-msgstr ""
+msgstr "Sempre"
 
 msgctxt "aiAgentAnalyzeContentDone"
 msgid "Analyzed @count results"
@@ -268,15 +275,15 @@ msgstr "@count risultati analizzati"
 
 msgctxt "aiAgentAnalyzeContentRunning"
 msgid "Analyzing content"
-msgstr "Analisi del contenuto..."
+msgstr "Analisi del contenuto"
 
 msgctxt "aiAgentApprovalAccept"
 msgid "Accept"
-msgstr ""
+msgstr "Accetta"
 
 msgctxt "aiAgentApprovalAccepted"
 msgid "Accepted"
-msgstr ""
+msgstr "Accettata"
 
 msgctxt "aiAgentApprovalEdit"
 msgid "Edit"
@@ -295,90 +302,92 @@ msgid ""
 "Review changes and accept or reject them individually. Tab/Arrow keys: "
 "navigate, Space/Enter: accept/reject."
 msgstr ""
+"Controllare le modifiche e accettarle o rifiutarle singolarmente. "
+"Tab/frecce: navigare, barra spaziatrice/Invio: accettare/rifiutare."
 
 msgctxt "aiAgentApprovalNextChange"
 msgid "Next change"
-msgstr ""
+msgstr "Modifica successiva"
 
 msgctxt "aiAgentApprovalPrevChange"
 msgid "Previous change"
-msgstr ""
+msgstr "Modifica precedente"
 
 msgctxt "aiAgentApprovalRejected"
 msgid "Rejected"
-msgstr ""
+msgstr "Rifiutata"
 
 msgctxt "aiAgentApprovalToggle"
 msgid "Toggle approval"
-msgstr ""
+msgstr "Accetta/rifiuta la modifica"
 
 msgctxt "aiAgentApprove"
 msgid "Approve"
-msgstr ""
+msgstr "Approva"
 
 msgctxt "aiAgentApprovePlan"
 msgid "Accept plan"
-msgstr ""
+msgstr "Accetta il piano"
 
 msgctxt "aiAgentAskQuestionOther"
 msgid "None of the above"
-msgstr ""
+msgstr "Nessuna di queste opzioni"
 
 msgctxt "aiAgentAskQuestionOtherPlaceholder"
 msgid "Type your answer"
-msgstr ""
+msgstr "Inserire la risposta"
 
 msgctxt "aiAgentAskQuestionRunning"
 msgid "Waiting for answer"
-msgstr ""
+msgstr "In attesa di una risposta"
 
 msgctxt "aiAgentAutoTranslateAllApplied"
 msgid "All @count translations applied"
-msgstr ""
+msgstr "Tutte le traduzioni applicate (@count)"
 
 msgctxt "aiAgentAutoTranslateAllRejected"
 msgid "All translations rejected"
-msgstr ""
+msgstr "Tutte le traduzioni rifiutate"
 
 msgctxt "aiAgentAutoTranslateFailed"
 msgid "Translation request failed"
-msgstr ""
+msgstr "La richiesta di traduzione non è riuscita"
 
 msgctxt "aiAgentAutoTranslateNoFields"
 msgid "No text fields to translate"
-msgstr ""
+msgstr "Nessun campo di testo da tradurre"
 
 msgctxt "aiAgentAutoTranslateNoSource"
 msgid "No source language available"
-msgstr ""
+msgstr "Nessuna lingua di origine disponibile"
 
 msgctxt "aiAgentAutoTranslateRunning"
 msgid "Auto-translating"
-msgstr ""
+msgstr "Traduzione automatica"
 
 msgctxt "aiAgentAutoTranslateSomeApplied"
 msgid "@applied of @total translations applied"
-msgstr ""
+msgstr "Traduzioni applicate: @applied di @total"
 
 msgctxt "aiAgentAutoTranslateUpToDate"
 msgid "Every text is translated and up to date"
-msgstr ""
+msgstr "Tutti i testi sono tradotti e aggiornati"
 
 msgctxt "aiAgentAwaitingApproval"
 msgid "Awaiting your approval"
-msgstr ""
+msgstr "In attesa di approvazione"
 
 msgctxt "aiAgentBatchRewriteAllApplied"
 msgid "All @count changes applied"
-msgstr ""
+msgstr "Tutte le modifiche applicate (@count)"
 
 msgctxt "aiAgentBatchRewriteAllRejected"
 msgid "All changes rejected"
-msgstr ""
+msgstr "Tutte le modifiche rifiutate"
 
 msgctxt "aiAgentBatchRewriteApply"
 msgid "Apply @count of @total"
-msgstr ""
+msgstr "Applica @count di @total"
 
 msgctxt "aiAgentBatchRewriteNoChanges"
 msgid "No changes detected"
@@ -386,39 +395,39 @@ msgstr "Nessuna modifica rilevata"
 
 msgctxt "aiAgentBatchRewriteReasonPlaceholder"
 msgid "Reason for rejection (optional)"
-msgstr ""
+msgstr "Motivo del rifiuto (facoltativo)"
 
 msgctxt "aiAgentBatchRewriteSomeApplied"
 msgid "@applied of @total changes applied"
-msgstr ""
+msgstr "Modifiche applicate: @applied di @total"
 
 msgctxt "aiAgentBatchRewriteTextRunning"
 msgid "Rewriting multiple texts"
-msgstr ""
+msgstr "Riscrittura di testi"
 
 msgctxt "aiAgentBlockNotFound"
 msgid "Block not found"
-msgstr ""
+msgstr "Blocco non trovato"
 
 msgctxt "aiAgentCancelled"
 msgid "Cancelled"
-msgstr ""
+msgstr "Annullato"
 
 msgctxt "aiAgentCheckReadabilityDone"
 msgid "Checked readability for @count texts"
-msgstr ""
+msgstr "Leggibilità dei testi verificata (@count)"
 
 msgctxt "aiAgentCompletePlanStep"
 msgid "Completed: @label"
-msgstr ""
+msgstr "Completato: @label"
 
 msgctxt "aiAgentConfirm"
 msgid "Confirm"
-msgstr ""
+msgstr "Conferma"
 
 msgctxt "aiAgentConnecting"
 msgid "Connecting"
-msgstr ""
+msgstr "Connessione in corso"
 
 msgctxt "aiAgentConnectionLost"
 msgid ""
@@ -451,22 +460,25 @@ msgid ""
 "The conversation got long, so the assistant continues from a summary of it. "
 "Messages above this line can no longer be retried or edited."
 msgstr ""
+"La conversazione è diventata lunga: l'assistente prosegue a partire da un "
+"riassunto. I messaggi sopra questa riga non possono più essere inviati di "
+"nuovo né modificati."
 
 msgctxt "aiAgentCreateAdvancedChartDone"
 msgid "Added advanced chart"
-msgstr ""
+msgstr "Grafico avanzato aggiunto"
 
 msgctxt "aiAgentCreateAdvancedChartRunning"
 msgid "Creating advanced chart"
-msgstr ""
+msgstr "Creazione del grafico avanzato"
 
 msgctxt "aiAgentCreateChartDone"
 msgid "Added chart"
-msgstr ""
+msgstr "Grafico aggiunto"
 
 msgctxt "aiAgentCreateChartRunning"
 msgid "Creating chart"
-msgstr ""
+msgstr "Creazione del grafico"
 
 msgctxt "aiAgentCreateCompositionDone"
 msgid "Added composition"
@@ -478,15 +490,15 @@ msgstr "Creazione della composizione"
 
 msgctxt "aiAgentCreatePlan"
 msgid "Plan: @label"
-msgstr ""
+msgstr "Piano: @label"
 
 msgctxt "aiAgentDelegateRewriteAllRejected"
 msgid "All changes rejected"
-msgstr ""
+msgstr "Tutte le modifiche rifiutate"
 
 msgctxt "aiAgentDelegateRewriteCancelled"
 msgid "Rewriting cancelled"
-msgstr ""
+msgstr "Riscrittura annullata"
 
 msgctxt "aiAgentDelegateRewriteCutOff"
 msgid ""
@@ -502,71 +514,71 @@ msgstr "Campi non riscritti: @count di @total. La richiesta non è riuscita."
 
 msgctxt "aiAgentDelegateRewriteNoChanges"
 msgid "No changes detected"
-msgstr ""
+msgstr "Nessuna modifica rilevata"
 
 msgctxt "aiAgentDelegateRewriteRetrying"
 msgid "Retrying @count fields (attempt @attempt)"
-msgstr ""
+msgstr "Nuova riscrittura di campi (@count), tentativo @attempt"
 
 msgctxt "aiAgentDelegateRewriteRunning"
 msgid "Rewriting texts"
-msgstr ""
+msgstr "Riscrittura dei testi"
 
 msgctxt "aiAgentDelegateRewriteStreaming"
 msgid "Rewriting @count fields"
-msgstr ""
+msgstr "Riscrittura di campi (@count)"
 
 msgctxt "aiAgentDeleteBlockDone"
 msgid "Deleted @bundle"
-msgstr ""
+msgstr "Blocco «@bundle» eliminato"
 
 msgctxt "aiAgentDeleteBlocksDone"
 msgid "Deleted @count blocks"
-msgstr ""
+msgstr "@count blocchi eliminati"
 
 msgctxt "aiAgentDeleteBlocksRunning"
 msgid "Deleting blocks"
-msgstr ""
+msgstr "Eliminazione di blocchi"
 
 msgctxt "aiAgentDetachLibraryBlockDone"
 msgid "Detached library block"
-msgstr ""
+msgstr "Blocco scollegato dalla biblioteca"
 
 msgctxt "aiAgentDetachLibraryBlockRunning"
 msgid "Detaching library block"
-msgstr ""
+msgstr "Scollegamento di un blocco dalla biblioteca"
 
 msgctxt "aiAgentDetachLibraryBlocksDone"
 msgid "Detached @count library blocks"
-msgstr ""
+msgstr "@count blocchi scollegati dalla biblioteca"
 
 msgctxt "aiAgentDisconnected"
 msgid "Connection lost. Reconnecting"
-msgstr ""
+msgstr "Connessione interrotta. Riconnessione in corso"
 
 msgctxt "aiAgentDropFiles"
 msgid "Drop files to attach"
-msgstr ""
+msgstr "Rilasciare i file per allegarli"
 
 msgctxt "aiAgentDuplicateBlockDone"
 msgid "Duplicated @bundle"
-msgstr ""
+msgstr "Blocco «@bundle» duplicato"
 
 msgctxt "aiAgentDuplicateBlockToFieldDone"
 msgid "Duplicated @bundle to @field"
-msgstr ""
+msgstr "Blocco «@bundle» duplicato in «@field»"
 
 msgctxt "aiAgentDuplicateBlocksDone"
 msgid "Duplicated @count blocks"
-msgstr ""
+msgstr "@count blocchi duplicati"
 
 msgctxt "aiAgentDuplicateBlocksRunning"
 msgid "Duplicating blocks"
-msgstr ""
+msgstr "Duplicazione di blocchi"
 
 msgctxt "aiAgentDuplicateBlocksToFieldDone"
 msgid "Duplicated @count blocks to @field"
-msgstr ""
+msgstr "@count blocchi duplicati in «@field»"
 
 msgctxt "aiAgentEditCompositionDone"
 msgid "Edited composition"
@@ -578,159 +590,165 @@ msgstr "Modifica della composizione"
 
 msgctxt "aiAgentErrorAuthentication"
 msgid "API authentication failed. Please check your API key."
-msgstr ""
+msgstr "L'autenticazione presso l'API non è riuscita. Verificare la chiave API."
 
 msgctxt "aiAgentErrorBadRequest"
 msgid "The request to the AI service was invalid."
-msgstr ""
+msgstr "La richiesta inviata al servizio di IA non era valida."
 
 msgctxt "aiAgentErrorConnection"
 msgid "Could not connect to the AI service. Please check your network connection."
 msgstr ""
+"Impossibile connettersi al servizio di IA. Verificare la connessione di "
+"rete."
 
 msgctxt "aiAgentErrorNotFound"
 msgid "The configured AI model was not found. Please check the configuration."
 msgstr ""
+"Il modello di IA configurato non è stato trovato. Verificare la "
+"configurazione."
 
 msgctxt "aiAgentErrorOverloaded"
 msgid "The AI service is currently overloaded. Please try again in a moment."
-msgstr ""
+msgstr "Il servizio di IA è attualmente sovraccarico. Riprovare tra qualche istante."
 
 msgctxt "aiAgentErrorRateLimit"
 msgid "Rate limit exceeded. Please wait a moment before trying again."
 msgstr ""
+"È stato raggiunto il numero massimo di richieste. Attendere un momento "
+"prima di riprovare."
 
 msgctxt "aiAgentErrorUnauthorized"
 msgid "Authentication failed. Please reload the page and try again."
-msgstr ""
+msgstr "L'autenticazione non è riuscita. Ricaricare la pagina e riprovare."
 
 msgctxt "aiAgentErrorUnknown"
 msgid "An unexpected error occurred."
-msgstr ""
+msgstr "Si è verificato un errore imprevisto."
 
 msgctxt "aiAgentExpandButton"
 msgid "Show more"
-msgstr ""
+msgstr "Mostra altro"
 
 msgctxt "aiAgentFeedbackBad"
 msgid "Bad"
-msgstr ""
+msgstr "Scarsa"
 
 msgctxt "aiAgentFeedbackFine"
 msgid "Fine"
-msgstr ""
+msgstr "Discreta"
 
 msgctxt "aiAgentFeedbackGood"
 msgid "Good"
-msgstr ""
+msgstr "Buona"
 
 msgctxt "aiAgentFeedbackPlaceholder"
 msgid "Tell us more (optional)"
-msgstr ""
+msgstr "Aggiungere dettagli (facoltativo)"
 
 msgctxt "aiAgentFeedbackPrompt"
 msgid "How was this response?"
-msgstr ""
+msgstr "Com'era questa risposta?"
 
 msgctxt "aiAgentFeedbackSubmit"
 msgid "Submit"
-msgstr ""
+msgstr "Invia"
 
 msgctxt "aiAgentFeedbackThanks"
 msgid "Thanks for your feedback!"
-msgstr ""
+msgstr "Grazie per il feedback!"
 
 msgctxt "aiAgentFindBlocksDone"
 msgid "Found @count blocks"
-msgstr ""
+msgstr "Blocchi trovati: @count"
 
 msgctxt "aiAgentFindBlocksRunning"
 msgid "Finding blocks"
-msgstr ""
+msgstr "Ricerca di blocchi"
 
 msgctxt "aiAgentGetAdvancedChartConfigDone"
 msgid "Got advanced chart config"
-msgstr ""
+msgstr "Configurazione del grafico avanzato letta"
 
 msgctxt "aiAgentGetAdvancedChartConfigRunning"
 msgid "Getting advanced chart config"
-msgstr ""
+msgstr "Lettura della configurazione del grafico avanzato"
 
 msgctxt "aiAgentGetAllFragments"
 msgid "Get all fragments"
-msgstr ""
+msgstr "Lettura di tutti i frammenti"
 
 msgctxt "aiAgentGetAllFragmentsDone"
 msgid "Got all fragments"
-msgstr ""
+msgstr "Tutti i frammenti letti"
 
 msgctxt "aiAgentGetAllPageContentDone"
 msgid "Got content from @count blocks"
-msgstr ""
+msgstr "Contenuto della pagina letto (blocchi: @count)"
 
 msgctxt "aiAgentGetAllPageContentRunning"
 msgid "Getting all page content"
-msgstr ""
+msgstr "Lettura di tutto il contenuto della pagina"
 
 msgctxt "aiAgentGetBlockContextDone"
 msgid "Got context for @bundle"
-msgstr ""
+msgstr "Contesto del blocco «@bundle» letto"
 
 msgctxt "aiAgentGetBlockContextRunning"
 msgid "Getting block context"
-msgstr ""
+msgstr "Lettura del contesto del blocco"
 
 msgctxt "aiAgentGetBlockOptionsDone"
 msgid "Got options of @bundle"
-msgstr ""
+msgstr "Opzioni del blocco «@bundle» lette"
 
 msgctxt "aiAgentGetBlockOptionsMultipleDone"
 msgid "Got options of @count blocks"
-msgstr ""
+msgstr "Opzioni di @count blocchi lette"
 
 msgctxt "aiAgentGetBlockOptionsRunning"
 msgid "Getting block options"
-msgstr ""
+msgstr "Lettura delle opzioni dei blocchi"
 
 msgctxt "aiAgentGetBlocksInViewportDone"
 msgid "Got @count blocks in viewport"
-msgstr ""
+msgstr "Blocchi visibili sullo schermo: @count"
 
 msgctxt "aiAgentGetBlocksInViewportRunning"
 msgid "Getting blocks in viewport"
-msgstr ""
+msgstr "Lettura dei blocchi visibili sullo schermo"
 
 msgctxt "aiAgentGetBundleInfoDone"
 msgid "Got bundle info for @field"
-msgstr ""
+msgstr "Tipi di blocco del campo «@field» letti"
 
 msgctxt "aiAgentGetBundleInfoRunning"
 msgid "Getting bundle info"
-msgstr ""
+msgstr "Lettura dei tipi di blocco"
 
 msgctxt "aiAgentGetChartDataDone"
 msgid "Got chart data"
-msgstr ""
+msgstr "Dati del grafico caricati"
 
 msgctxt "aiAgentGetChartDataRunning"
 msgid "Getting chart data"
-msgstr ""
+msgstr "Caricamento dei dati del grafico"
 
 msgctxt "aiAgentGetChartTypeOptionsRunning"
 msgid "Getting chart options"
-msgstr ""
+msgstr "Caricamento delle opzioni del grafico"
 
 msgctxt "aiAgentGetChildBlocks"
 msgid "Get child blocks"
-msgstr ""
+msgstr "Lettura dei blocchi figli"
 
 msgctxt "aiAgentGetChildBlocksDone"
 msgid "Got children of @bundle"
-msgstr ""
+msgstr "Blocchi figli di «@bundle» letti"
 
 msgctxt "aiAgentGetChildBlocksNone"
 msgid "@bundle has no child fields"
-msgstr ""
+msgstr "«@bundle» non ha campi per blocchi figli"
 
 msgctxt "aiAgentGetCompositionDone"
 msgid "Read the composition"
@@ -758,105 +776,107 @@ msgstr "Lettura della composizione"
 
 msgctxt "aiAgentGetContentFieldsDone"
 msgid "Got content fields of @bundle block"
-msgstr ""
+msgstr "Campi di contenuto del blocco «@bundle» letti"
 
 msgctxt "aiAgentGetContentFieldsMultipleDone"
 msgid "Got content fields of @count blocks"
-msgstr ""
+msgstr "Campi di contenuto di @count blocchi letti"
 
 msgctxt "aiAgentGetContentFieldsRunning"
 msgid "Getting content fields"
-msgstr ""
+msgstr "Lettura dei campi di contenuto"
 
 msgctxt "aiAgentGetEntityContentFieldsDone"
 msgid "Got content fields of page entity"
-msgstr ""
+msgstr "Campi di contenuto della pagina letti"
 
 msgctxt "aiAgentGetMutationHistoryDone"
 msgid "Got mutation history"
-msgstr ""
+msgstr "Cronologia delle modifiche letta"
 
 msgctxt "aiAgentGetMutationHistoryRunning"
 msgid "Getting mutation history"
-msgstr ""
+msgstr "Lettura della cronologia delle modifiche"
 
 msgctxt "aiAgentGetPageStructureDone"
 msgid "Got page structure (@count paragraphs)"
-msgstr ""
+msgstr "Struttura della pagina letta (blocchi: @count)"
 
 msgctxt "aiAgentGetPageStructureRunning"
 msgid "Getting page structure"
-msgstr ""
+msgstr "Lettura della struttura della pagina"
 
 msgctxt "aiAgentGetPageTextDone"
 msgid "Read page content"
-msgstr ""
+msgstr "Testo della pagina letto"
 
 msgctxt "aiAgentGetPageTextRunning"
 msgid "Reading page content"
-msgstr ""
+msgstr "Lettura del testo della pagina"
 
 msgctxt "aiAgentGetReferencedEntitiesDone"
 msgid "Resolved @count referenced entities"
-msgstr ""
+msgstr "Contenuti collegati caricati: @count"
 
 msgctxt "aiAgentGetReferencedEntitiesRunning"
 msgid "Resolving references"
-msgstr ""
+msgstr "Caricamento dei contenuti collegati"
 
 msgctxt "aiAgentGetSelectedBlocksDone"
 msgid "@count block(s) selected"
-msgstr ""
+msgstr "Blocchi selezionati: @count"
 
 msgctxt "aiAgentGetSelectedBlocksNone"
 msgid "No blocks selected"
-msgstr ""
+msgstr "Nessun blocco selezionato"
 
 msgctxt "aiAgentGetSelectedBlocksRunning"
 msgid "Getting selected blocks"
-msgstr ""
+msgstr "Lettura dei blocchi selezionati"
 
 msgctxt "aiAgentGoToHistoryIndexRunning"
 msgid "Navigating history"
-msgstr ""
+msgstr "Navigazione nella cronologia"
 
 msgctxt "aiAgentIntroPopup"
 msgid ""
 "Need help editing? @name is your AI assistant — it can add, move, and "
 "update blocks and much more. Give it a try!"
 msgstr ""
+"Serve aiuto con le modifiche? @name è l'assistente IA: può aggiungere, "
+"spostare e modificare blocchi, e molto altro ancora. Lo provi!"
 
 msgctxt "aiAgentIntroPopupCta"
 msgid "Get started"
-msgstr ""
+msgstr "Inizia"
 
 msgctxt "aiAgentLoadSkill"
 msgid "Using skill \"@label\""
-msgstr ""
+msgstr "Uso della competenza «@label»"
 
 msgctxt "aiAgentLoadTools"
 msgid "@count tools loaded"
-msgstr ""
+msgstr "Strumenti caricati: @count"
 
 msgctxt "aiAgentMoveBlockDone"
 msgid "Moved @bundle"
-msgstr ""
+msgstr "Blocco «@bundle» spostato"
 
 msgctxt "aiAgentMoveBlocksDone"
 msgid "Moved @count blocks"
-msgstr ""
+msgstr "@count blocchi spostati"
 
 msgctxt "aiAgentMoveBlocksRunning"
 msgid "Moving blocks"
-msgstr ""
+msgstr "Spostamento di blocchi"
 
 msgctxt "aiAgentNewConversation"
 msgid "Start new conversation"
-msgstr ""
+msgstr "Nuova conversazione"
 
 msgctxt "aiAgentNoConversations"
 msgid "No past conversations."
-msgstr ""
+msgstr "Nessuna conversazione precedente."
 
 msgctxt "aiAgentNoticeCallsCutOff"
 msgid ""
@@ -876,11 +896,11 @@ msgstr "Questa risposta è stata troncata: ha raggiunto la lunghezza massima."
 
 msgctxt "aiAgentNoticeStopped"
 msgid "You stopped the response."
-msgstr "Hai interrotto la risposta."
+msgstr "La risposta è stata interrotta."
 
 msgctxt "aiAgentPastConversations"
 msgid "Past conversations"
-msgstr ""
+msgstr "Conversazioni precedenti"
 
 msgctxt "aiAgentPastedText"
 msgid "Pasted text"
@@ -888,35 +908,35 @@ msgstr "Testo incollato"
 
 msgctxt "aiAgentPlaceholder"
 msgid "What should we work on?"
-msgstr ""
+msgstr "Su cosa lavoriamo?"
 
 msgctxt "aiAgentPlanCompleted"
 msgid "Plan completed: @label"
-msgstr ""
+msgstr "Piano completato: @label"
 
 msgctxt "aiAgentPopupTitle"
 msgid "AI-Assistant"
-msgstr ""
+msgstr "Assistente IA"
 
 msgctxt "aiAgentProcessing"
 msgid "Processing"
-msgstr ""
+msgstr "Elaborazione in corso"
 
 msgctxt "aiAgentRearrangeBlocksDone"
 msgid "Rearranged @count blocks"
-msgstr ""
+msgstr "@count blocchi riordinati"
 
 msgctxt "aiAgentRearrangeBlocksRunning"
 msgid "Rearranging blocks"
-msgstr ""
+msgstr "Riordino dei blocchi"
 
 msgctxt "aiAgentRedoDone"
 msgid "Redid @count changes"
-msgstr ""
+msgstr "Modifiche ripristinate: @count"
 
 msgctxt "aiAgentReject"
 msgid "Reject"
-msgstr ""
+msgstr "Rifiuta"
 
 msgctxt "aiAgentRemoveAttachment"
 msgid "Remove attachment"
@@ -924,99 +944,99 @@ msgstr "Rimuovi allegato"
 
 msgctxt "aiAgentReplaceContentSearchItemDone"
 msgid "Replaced content reference on @field"
-msgstr ""
+msgstr "Riferimento al contenuto sostituito in «@field»"
 
 msgctxt "aiAgentReplaceContentSearchItemRunning"
 msgid "Replacing content reference"
-msgstr ""
+msgstr "Sostituzione del riferimento al contenuto"
 
 msgctxt "aiAgentReplaceMediaDone"
 msgid "Replaced media on @field"
-msgstr ""
+msgstr "Media sostituito in «@field»"
 
 msgctxt "aiAgentReplaceMediaRunning"
 msgid "Replacing media"
-msgstr ""
+msgstr "Sostituzione del media"
 
 msgctxt "aiAgentRetry"
 msgid "Retry"
-msgstr ""
+msgstr "Riprova"
 
 msgctxt "aiAgentSearchContentRunning"
 msgid "Searching content"
-msgstr ""
+msgstr "Ricerca di contenuti"
 
 msgctxt "aiAgentSearchLibraryDone"
 msgid "Searched library"
-msgstr ""
+msgstr "Ricerca nella biblioteca completata"
 
 msgctxt "aiAgentSearchLibraryRunning"
 msgid "Searching reusable blocks"
-msgstr ""
+msgstr "Ricerca di blocchi riutilizzabili"
 
 msgctxt "aiAgentSearchMediaAllDone"
 msgid "Searched all media"
-msgstr ""
+msgstr "Ricerca in tutti i media completata"
 
 msgctxt "aiAgentSearchMediaDone"
 msgid "Searched media for '@query'"
-msgstr ""
+msgstr "Ricerca di media per «@query» completata"
 
 msgctxt "aiAgentSearchMediaRunning"
 msgid "Searching media"
-msgstr ""
+msgstr "Ricerca di media"
 
 msgctxt "aiAgentSearchTemplatesAllDone"
 msgid "Searched all templates"
-msgstr ""
+msgstr "Ricerca in tutti i modelli completata"
 
 msgctxt "aiAgentSearchTemplatesDone"
 msgid "Searched templates for '@query'"
-msgstr ""
+msgstr "Ricerca di modelli per «@query» completata"
 
 msgctxt "aiAgentSearchTemplatesRunning"
 msgid "Searching templates"
-msgstr ""
+msgstr "Ricerca di modelli"
 
 msgctxt "aiAgentSearchTextDone"
 msgid "Found @count blocks matching '@query'"
-msgstr ""
+msgstr "Blocchi trovati per «@query»: @count"
 
 msgctxt "aiAgentSearchTextError"
 msgid "Invalid regex pattern"
-msgstr ""
+msgstr "Espressione regolare non valida"
 
 msgctxt "aiAgentSearchTextRunning"
 msgid "Searching text"
-msgstr ""
+msgstr "Ricerca nel testo"
 
 msgctxt "aiAgentSelectMediaRunning"
 msgid "Selecting media"
-msgstr ""
+msgstr "Selezione di media"
 
 msgctxt "aiAgentSetBlockOptionsRunning"
 msgid "Setting block options"
-msgstr ""
+msgstr "Modifica delle opzioni dei blocchi"
 
 msgctxt "aiAgentShowTranscript"
 msgid "Show transcript"
-msgstr ""
+msgstr "Mostra trascrizione"
 
 msgctxt "aiAgentSummarising"
 msgid "Summarising the conversation"
-msgstr ""
+msgstr "Creazione del riassunto della conversazione"
 
 msgctxt "aiAgentSwapBlocksDone"
 msgid "Swapped @bundleA and @bundleB"
-msgstr ""
+msgstr "Blocchi «@bundleA» e «@bundleB» scambiati"
 
 msgctxt "aiAgentSwapBlocksRunning"
 msgid "Swapping blocks"
-msgstr ""
+msgstr "Scambio di blocchi"
 
 msgctxt "aiAgentThinking"
 msgid "Thinking"
-msgstr ""
+msgstr "Riflessione in corso"
 
 msgctxt "aiAgentTokensCached"
 msgid "Reused input tokens (cheaper)"
@@ -1052,31 +1072,31 @@ msgstr "Output"
 
 msgctxt "aiAgentTourText"
 msgid "Chat with an AI assistant to edit page content."
-msgstr ""
+msgstr "Chattare con un assistente IA per modificare i contenuti della pagina."
 
 msgctxt "aiAgentUndoDone"
 msgid "Undid @count changes"
-msgstr ""
+msgstr "Modifiche annullate: @count"
 
 msgctxt "aiAgentUnknownMessage"
 msgid "Unknown message type"
-msgstr ""
+msgstr "Tipo di messaggio sconosciuto"
 
 msgctxt "aiAgentUpdateAdvancedChartDone"
 msgid "Updated advanced chart"
-msgstr ""
+msgstr "Grafico avanzato aggiornato"
 
 msgctxt "aiAgentUpdateAdvancedChartRunning"
 msgid "Updating advanced chart"
-msgstr ""
+msgstr "Aggiornamento del grafico avanzato"
 
 msgctxt "aiAgentUpdateChartDone"
 msgid "Updated chart"
-msgstr ""
+msgstr "Grafico aggiornato"
 
 msgctxt "aiAgentUpdateChartRunning"
 msgid "Updating chart"
-msgstr ""
+msgstr "Aggiornamento del grafico"
 
 msgctxt "aiAgentUpdateCompositionDone"
 msgid "Updated composition"
@@ -1088,29 +1108,31 @@ msgstr "Aggiornamento della composizione"
 
 msgctxt "aiAgentUpdateOptionsOnBlockDone"
 msgid "Updated @count option(s) on block"
-msgstr ""
+msgstr "Opzioni del blocco modificate: @count"
 
 msgctxt "aiAgentUpdateOptionsOnBlocksDone"
 msgid "Updated @count option(s) on @blockCount blocks"
-msgstr ""
+msgstr "Opzioni modificate su @blockCount blocchi: @count"
 
 msgctxt "aiAgentViewAttachment"
 msgid "View attachment"
-msgstr ""
+msgstr "Mostra allegato"
 
 msgctxt "aiAgentWebFetchDone"
 msgid "Fetched '@title'"
-msgstr ""
+msgstr "Pagina consultata: «@title»"
 
 msgctxt "aiAgentWebFetchRunning"
 msgid "Fetching web page"
-msgstr ""
+msgstr "Consultazione della pagina web"
 
 msgctxt "aiAgentWelcomeDisclaimer"
 msgid ""
 "@agent can make mistakes! Always check the output. <strong>Do not enter "
 "sensitive information.</strong>"
 msgstr ""
+"@agent può commettere errori! Verificare sempre i risultati. <strong>Non "
+"inserire informazioni riservate.</strong>"
 
 msgctxt "all"
 msgid "All"
@@ -1711,7 +1733,7 @@ msgstr ""
 
 msgctxt "cancel"
 msgid "Cancel"
-msgstr ""
+msgstr "Annulla"
 
 msgctxt "cancelSelection"
 msgid "Cancel selection"
@@ -2238,7 +2260,7 @@ msgstr "Inizio asse Y"
 
 msgctxt "checkingReadability"
 msgid "Checking readability"
-msgstr ""
+msgstr "Verifica della leggibilità"
 
 msgctxt "clearInput"
 msgid "Clear input"
@@ -2633,7 +2655,7 @@ msgstr ""
 
 msgctxt "copy"
 msgid "Copy"
-msgstr ""
+msgstr "Copia"
 
 msgctxt "createTemplate"
 msgid "Create template"
@@ -2657,11 +2679,11 @@ msgstr ""
 
 msgctxt "delete"
 msgid "Delete"
-msgstr ""
+msgstr "Elimina"
 
 msgctxt "deleteConversation"
 msgid "Delete conversation"
-msgstr ""
+msgstr "Elimina conversazione"
 
 msgctxt "deleteError"
 msgid "The block could not be deleted."
@@ -3054,7 +3076,7 @@ msgstr ""
 
 msgctxt "fixReadability"
 msgid "Fix readability"
-msgstr ""
+msgstr "Migliora la leggibilità"
 
 msgctxt "footnotes"
 msgid "Footnotes"
@@ -3370,11 +3392,11 @@ msgstr ""
 
 msgctxt "mediaSelectConfirm"
 msgid "Use selected"
-msgstr ""
+msgstr "Usa selezione"
 
 msgctxt "mediaSelectTitle"
 msgid "Select a media item"
-msgstr ""
+msgstr "Seleziona un media"
 
 msgctxt "multipleItemsLabel"
 msgid "Items"
@@ -3816,7 +3838,7 @@ msgstr "proprio ora"
 
 msgctxt "remove"
 msgid "Remove"
-msgstr ""
+msgstr "Rimuovi"
 
 msgctxt "replaceField"
 msgid "Replace @field"
@@ -3824,7 +3846,7 @@ msgstr ""
 
 msgctxt "reply"
 msgid "Reply"
-msgstr ""
+msgstr "Rispondi"
 
 msgctxt "responsivePreviewCustomViewport"
 msgid "Custom"
@@ -3879,7 +3901,7 @@ msgstr "Tutte le modifiche sono state scartate."
 
 msgctxt "rewritingFailed"
 msgid "Rewriting failed"
-msgstr ""
+msgstr "La riscrittura non è riuscita"
 
 msgctxt "richTextAddLink"
 msgid "Add link"
@@ -3891,7 +3913,7 @@ msgstr ""
 
 msgctxt "save"
 msgid "Save"
-msgstr ""
+msgstr "Salva"
 
 msgctxt "scheduleEnable"
 msgid "Enable schedule"
@@ -4220,7 +4242,7 @@ msgstr ""
 
 msgctxt "textareaNewLineHint"
 msgid "Shift + Enter for new line"
-msgstr ""
+msgstr "Maiusc + Invio per andare a capo"
 
 msgctxt "theme"
 msgid "Theme"

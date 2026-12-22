@@ -36,6 +36,8 @@
 import { computed, useBlokkli } from '#imports'
 import welcomeMdEn from './en.md?raw'
 import welcomeMdDe from './de.md?raw'
+import welcomeMdFr from './fr.md?raw'
+import welcomeMdIt from './it.md?raw'
 import { defaultPrompts } from '#blokkli-build/agent-client'
 import { InfoBox } from '#blokkli/editor/components'
 import { escapeHtml } from '#blokkli/editor/helpers/string'
@@ -61,8 +63,12 @@ const { $t, ui } = app
 // Computed because prompt factories resolve based on reactive editor state.
 const promptDefinitions = computed(() => resolveAgentPrompts(app, 'welcome'))
 
-const welcomeMd =
-  ui.interfaceLanguage.value === 'de' ? welcomeMdDe : welcomeMdEn
+const translated: Record<string, string> = {
+  de: welcomeMdDe,
+  fr: welcomeMdFr,
+  it: welcomeMdIt,
+}
+const welcomeMd = translated[ui.interfaceLanguage.value] ?? welcomeMdEn
 
 const welcomeContent = welcomeMd.replaceAll('@agent-name', props.agentName)
 

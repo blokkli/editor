@@ -33,7 +33,6 @@ left as it is:
   nothing of the page. As `static`, about 350 more tokens would be shared
   between pages, but the sections' order would change, which the language rule
   was checked in.
-- **French and Italian** have few of the agent's texts.
 
 Never tried, only read in the docs or covered by unit specs: reasoning sent back
 to OpenAI (no key here), a response with an empty text block before a reasoning
