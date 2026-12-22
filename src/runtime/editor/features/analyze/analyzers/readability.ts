@@ -157,6 +157,10 @@ export default defineAnalyzer(() => {
     label: (langcode) => {
       if (langcode === 'de') {
         return 'Lesbarkeit'
+      } else if (langcode === 'fr') {
+        return 'Lisibilité'
+      } else if (langcode === 'it') {
+        return 'Leggibilità'
       }
       return 'Readability'
     },
