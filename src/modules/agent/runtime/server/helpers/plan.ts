@@ -1,8 +1,8 @@
 import { z } from 'zod'
 
 /**
- * A plan as the server keeps it: its steps with the model's own notes on
- * each (the user sees the labels), and how far it is.
+ * A plan as the server keeps it: its steps as the model wrote them, and how
+ * far it is.
  *
  * It's recorded with the conversation (an entry of the log has the plan as
  * it was after it), so that it's restored with it, and is what it was when

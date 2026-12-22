@@ -669,9 +669,8 @@ passing), committed at once and moved to a "Done from this list" section below.
 What stands before those sections is open and not decided. Paths under
 `src/modules/agent/runtime/` unless they say otherwise.
 
-**Next:** not picked. The first entry below, "A plan shows its steps' labels
-only", isn't proposed yet. Everything about the rewrites
-(`delegate_text_rewrite`) and about a response's text in the panel is done.
+**Next:** not picked. Everything about the rewrites (`delegate_text_rewrite`),
+about a response's text in the panel and about what a plan shows is done.
 
 ### Can cost a user something
 
@@ -679,11 +678,6 @@ The four on saving, restoring and a new conversation, with a fifth (a connection
 that closes), are built: [lifecycle.md](lifecycle.md), and "Done from this list:
 the conversation's lifecycle" below.
 
-- **A plan shows its steps' labels only.** A step's description, where the model
-  notes what it will do, isn't sent to the client (`create_plan`). In the model
-  test's case 4 it named a new title, which the model then wrote without the
-  approval that `update_text_fields` asks for: the user had approved the plan
-  without seeing it. Maybe a feature: the plan shows the descriptions too.
 - **"Cancelled" after a stop is an assistant message.** It's the panel's own
   line too, so it would be a notice. Not asked for yet.
 - **Nothing limits a turn whose calls succeed.** The server ends a turn that
@@ -752,6 +746,34 @@ files, 108 tests) passed after it.
   undone in a report of the user's changes, a stored state of up to 64 MB, 5
   redirects for `web_fetch`, the ping every 30 s and the reconnect after 3 s, 10
   times; and what `_details` and `_skipLlmResponse` in a component's result do.
+
+### Done from this list: a plan showed its steps' labels only (2026-12-22)
+
+In the model test's case 4 the user approved a plan without seeing that a step
+would rename a section: the title was in the step's description, which the
+server kept for itself as the model's note.
+
+- **The plan shows the descriptions.** All of them while it waits for its
+  approval; while it runs, each opens on a click, all closed at first. Decided
+  in the styleguide, which has the plan now ("Plan").
+- **A description is written for the user:** `create_plan` and the system
+  prompt's `workflow` section asked for "detailed instructions for yourself".
+  They now ask for what changes and where, in the user's language, with new
+  titles word for word and without UUIDs or tool names.
+- **A long plan scrolls in itself** (from 60% of the window's height, 40% while
+  it runs): the panel's footer sticks to the bottom, so the top of a taller plan
+  couldn't be reached.
+- **The Swiss spelling** ("ss" for "ß") in the plan's texts too.
+
+Checked with the model (Claude Sonnet 5.5, 18 requests, about 22 cents): a plan
+in English and one asked for in German on an English page. Both plans as asked,
+the German one in German with the page's titles in English, no UUID and no tool.
+The English plan was run: its three changes as described, "Opening hours" for
+the renamed section as the plan had quoted it, no call that failed, every
+verdict unchanged. So the model doesn't need notes of its own.
+
+Tests, seen failing first: `Session/index.spec.ts` (what the client gets, and
+the spelling), `features/agent/plan.test.ts` (in view, closed, opened).
 
 ### Done from this list: a text that vanished from the panel (2026-12-22)
 

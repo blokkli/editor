@@ -433,34 +433,36 @@ whole structure the agent built.
 
 Add new ones following `data-test="agent-<thing>"`:
 
-| Selector                                   | Element                                                                                                             |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| `[data-test="agent-input"]`                | Input wrapper (use `... textarea` to reach the textarea).                                                           |
-| `[data-test="agent-submit"]`               | The send button.                                                                                                    |
-| `[data-test="agent-new-conversation"]`     | "Start new conversation" button — only visible with a conversation and an empty input.                              |
-| `[data-test="agent-assistant-message"]`    | Each assistant message bubble. Use `.last()` to grab the most recent.                                               |
-| `[data-test="agent-user-message"]`         | Each user message bubble.                                                                                           |
-| `[data-test="agent-ask-question"]`         | The `ask_question` tool card wrapper. Wait for it to know the UI rendered.                                          |
-| `[data-test="agent-ask-question-confirm"]` | The Confirm button inside the `ask_question` card.                                                                  |
-| `[data-test="agent-cancel"]`               | The stop button, shown while the agent works: also after a stop, until the server has recorded the response.        |
-| `[data-test="agent-message-retry"]`        | The retry action of a user message (hover the message first).                                                       |
-| `[data-test="agent-message-edit"]`         | Its edit action; then `agent-message-edit-input` and `agent-message-edit-save`.                                     |
-| `[data-test="agent-more"]`                 | The toggle of the menu "Show more".                                                                                 |
-| `[data-test="agent-token-usage"]`          | The token counts in that menu: `data-test-input-tokens`, `-output-tokens`.                                          |
-| `[data-test="agent-show-conversations"]`   | "Past conversations" in that menu: opens the list.                                                                  |
-| `[data-test="agent-conversation"]`         | A stored conversation in the list: `data-test-uuid` is its id. A click opens it.                                    |
-| `[data-test="agent-conversation-delete"]`  | Its delete action. The list's sheet closes with `panel-sheet-close`.                                                |
-| `[data-test="agent-welcome"]`              | The welcome screen: the panel has no conversation.                                                                  |
-| `[data-test="agent-attachment"]`           | An attachment: in the input (scope it with `agent-input`), and in a message.                                        |
-| `[data-test="agent-error"]`                | An error's row in the conversation.                                                                                 |
-| `[data-test-server-tool="<name>"]`         | A line of a server tool (`load_skills`, `create_plan`, …).                                                          |
-| `[data-test="agent-notice"]`               | A notice, the panel's own line; `data-test-notice` names it (`conversation_summarised`, `reply_cut_off`, …).        |
-| `[data-test="agent-rewrite-cut-off"]`      | The rewrite's approval offers fewer fields than were asked for: `data-test-count` is how many it leaves out.        |
-| `[data-test="agent-rewrite-failed"]`       | The same, since the rewrite's request failed.                                                                       |
-| `[data-test="agent-tool"]`                 | A line of one of the page's tools: `data-test-tool` is its name, `data-test-status` `active`, `success` or `error`. |
-| `[data-test="agent-plan"]`                 | The plan above the input, while one runs or waits for its approval.                                                 |
-| `[data-test="agent-plan-step"]`            | A step of it: `data-test-status` is `pending`, `in_progress` or `completed`.                                        |
-| `[data-test="agent-plan-approve"]`         | "Accept plan", while the plan waits for its approval.                                                               |
+| Selector                                    | Element                                                                                                             |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `[data-test="agent-input"]`                 | Input wrapper (use `... textarea` to reach the textarea).                                                           |
+| `[data-test="agent-submit"]`                | The send button.                                                                                                    |
+| `[data-test="agent-new-conversation"]`      | "Start new conversation" button — only visible with a conversation and an empty input.                              |
+| `[data-test="agent-assistant-message"]`     | Each assistant message bubble. Use `.last()` to grab the most recent.                                               |
+| `[data-test="agent-user-message"]`          | Each user message bubble.                                                                                           |
+| `[data-test="agent-ask-question"]`          | The `ask_question` tool card wrapper. Wait for it to know the UI rendered.                                          |
+| `[data-test="agent-ask-question-confirm"]`  | The Confirm button inside the `ask_question` card.                                                                  |
+| `[data-test="agent-cancel"]`                | The stop button, shown while the agent works: also after a stop, until the server has recorded the response.        |
+| `[data-test="agent-message-retry"]`         | The retry action of a user message (hover the message first).                                                       |
+| `[data-test="agent-message-edit"]`          | Its edit action; then `agent-message-edit-input` and `agent-message-edit-save`.                                     |
+| `[data-test="agent-more"]`                  | The toggle of the menu "Show more".                                                                                 |
+| `[data-test="agent-token-usage"]`           | The token counts in that menu: `data-test-input-tokens`, `-output-tokens`.                                          |
+| `[data-test="agent-show-conversations"]`    | "Past conversations" in that menu: opens the list.                                                                  |
+| `[data-test="agent-conversation"]`          | A stored conversation in the list: `data-test-uuid` is its id. A click opens it.                                    |
+| `[data-test="agent-conversation-delete"]`   | Its delete action. The list's sheet closes with `panel-sheet-close`.                                                |
+| `[data-test="agent-welcome"]`               | The welcome screen: the panel has no conversation.                                                                  |
+| `[data-test="agent-attachment"]`            | An attachment: in the input (scope it with `agent-input`), and in a message.                                        |
+| `[data-test="agent-error"]`                 | An error's row in the conversation.                                                                                 |
+| `[data-test-server-tool="<name>"]`          | A line of a server tool (`load_skills`, `create_plan`, …).                                                          |
+| `[data-test="agent-notice"]`                | A notice, the panel's own line; `data-test-notice` names it (`conversation_summarised`, `reply_cut_off`, …).        |
+| `[data-test="agent-rewrite-cut-off"]`       | The rewrite's approval offers fewer fields than were asked for: `data-test-count` is how many it leaves out.        |
+| `[data-test="agent-rewrite-failed"]`        | The same, since the rewrite's request failed.                                                                       |
+| `[data-test="agent-tool"]`                  | A line of one of the page's tools: `data-test-tool` is its name, `data-test-status` `active`, `success` or `error`. |
+| `[data-test="agent-plan"]`                  | The plan above the input, while one runs or waits for its approval.                                                 |
+| `[data-test="agent-plan-step"]`             | A step of it: `data-test-status` is `pending`, `in_progress` or `completed`.                                        |
+| `[data-test="agent-plan-step-toggle"]`      | Opens and closes a step's description while the plan runs (`aria-expanded`); none while it waits for its approval.  |
+| `[data-test="agent-plan-step-description"]` | The description, only while it's shown.                                                                             |
+| `[data-test="agent-plan-approve"]`          | "Accept plan", while the plan waits for its approval.                                                               |
 
 ## Common patterns
 

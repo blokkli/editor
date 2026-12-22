@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { defineServerSideTool } from '..'
 import type { ServerPlanStep } from '../../helpers/plan'
+import { transformText } from '../../helpers/text'
 import { ToolResult } from '../../../shared/toolResult'
 
 const schema = z.object({
@@ -8,13 +9,11 @@ const schema = z.object({
   steps: z
     .array(
       z.object({
-        label: z
-          .string()
-          .describe('Short label shown to the user (e.g. "Add hero section")'),
+        label: z.string().describe('Short label (e.g. "Add hero section")'),
         description: z
           .string()
           .describe(
-            'Detailed instructions for yourself on what to do in this step',
+            'What you will do in this step, for the user, who approves the plan by it: one to three sentences or a short list, as markdown, in the language you talk to them in. Say what changes and where, and quote every new title or label word for word. Name paragraphs by what they are ("the text below the intro"), never by UUID, and name no tools or fields.',
           ),
       }),
     )
@@ -25,7 +24,7 @@ const schema = z.object({
 export default defineServerSideTool({
   name: 'create_plan',
   description:
-    'Create a step-by-step plan for a complex task. The user will review and approve the plan before you proceed. Each step needs a short label (shown to the user) and a detailed description (your notes on what to do). Do NOT create plans for simple tasks. Only one plan runs at a time.',
+    'Create a step-by-step plan for a complex task. The user reads the plan and approves it before you proceed. Each step needs a short label and a description of what you will do in it: the user sees both. Do NOT create plans for simple tasks. Only one plan runs at a time.',
 
   inputSchema() {
     return schema
@@ -53,7 +52,7 @@ export default defineServerSideTool({
     // before isn't its work.
     ctx.setPlan({ title, steps, stepHasWork: false })
 
-    // Send plan to client (labels only)
+    // Send plan to client
     ctx.send({
       type: 'plan_update',
       plan: ctx.toClientPlan()!,
@@ -63,7 +62,7 @@ export default defineServerSideTool({
     ctx.send({
       type: 'server_tool_result',
       tool: 'create_plan',
-      label: title,
+      label: transformText(title),
     })
 
     // The call's result is the user's answer: it's recorded once, when

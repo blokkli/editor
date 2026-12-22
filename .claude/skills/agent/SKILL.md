@@ -245,8 +245,11 @@ Built-in tools are in `runtime/app/tools/`. Projects can add custom tools in
 ## Plan System
 
 For complex tasks, the agent creates multi-step plans with labeled steps. The
-user approves or rejects the plan before execution. State is managed in
-`server/classes/Session/index.ts` and shown via the Plan UI component. The
+user approves or rejects the plan before execution. A step's description is what
+the user approves, not a note of the model to itself: `create_plan`'s schema and
+the `workflow` section of the system prompt say so, in words that were checked
+with the model. State is managed in `server/classes/Session/index.ts` and shown
+via the Plan UI component (`Panel/Plan`; the styleguide's entry "Plan"). The
 plan's tools are always declared and refuse a call that doesn't fit (a second
 plan, no open step); the model reads the plan's progress from their results, not
 from the system prompt.
@@ -383,7 +386,10 @@ it:
 - The panel's items can be seen and restyled without a conversation: the
   styleguide's entry "Conversation" (`Conversation/story.ts`, mock items for
   every kind; the sandbox skill, "The styleguide"). A new kind of item gets a
-  variant there.
+  variant there. A story of a component that the panel loads lazily has to load
+  it with `defineAsyncComponent` too (`Panel/Plan/story.ts`): the styleguide's
+  registry is part of the editor, and a static import puts the component's
+  styles before the editor's reset, which then wins in the panel as well.
 - A stop (`cancel`) doesn't end the tool calls: the client returns a result for
   every `tool_call` it got, and the loop records the response before it sends
   `done`. The client stays busy until then.

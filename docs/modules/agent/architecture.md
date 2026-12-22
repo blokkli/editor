@@ -132,8 +132,9 @@ only when the server has it: until then the agent takes no message.
 
 For complex tasks, the LLM can create a multi-step plan:
 
-1. The LLM calls `create_plan` with a title and steps
-2. The client shows the plan for user approval
+1. The LLM calls `create_plan` with a title and steps, each with a label and a
+   description of what it will do
+2. The client shows the plan for user approval, with every description in view
 3. On approval, the tool's result names the first step
 4. After each step, the LLM calls `complete_plan_step`, whose result names the
    next step; after the last one, the plan is done
@@ -152,7 +153,10 @@ message, and a summary keeps it. The server sends a `plan_update` in the first
 two cases, since the editor may show another plan.
 
 Plans give users visibility into what the agent intends to do and let them
-approve or reject the overall approach before any changes are made.
+approve or reject the overall approach before any changes are made. So a step's
+description is written for the user: in their language, with every new title
+word for word, without UUIDs or the names of tools. While the plan runs, the
+panel shows the labels, and a description opens on a click.
 
 ## The Conversation's History
 

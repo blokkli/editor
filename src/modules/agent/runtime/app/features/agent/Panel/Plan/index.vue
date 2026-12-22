@@ -7,28 +7,18 @@
     data-test="agent-plan"
     @cancel="$emit('reject')"
   >
-    <div class="flex flex-col gap-10 px-10 text-sm py-8">
-      <div
+    <!-- The panel's footer can't be scrolled: a long plan scrolls in itself. -->
+    <div
+      class="flex flex-col gap-10 px-10 text-sm py-8 overflow-y-auto bk-scrollbar-light"
+      :class="pendingApproval ? 'max-h-[60vh]' : 'max-h-[40vh]'"
+    >
+      <PlanStep
         v-for="(step, index) in plan.steps"
         :key="index"
-        class="flex items-center gap-8"
-        data-test="agent-plan-step"
-        :data-test-status="step.status"
-      >
-        <StatusIcon
-          :status="planStepToStatus(step.status)"
-          :bullet-text="index + 1"
-        />
-        <span
-          :class="{
-            'text-mono-500 line-through': step.status === 'completed',
-            'font-medium': step.status === 'in_progress',
-            'text-mono-600': step.status === 'pending',
-          }"
-        >
-          {{ step.label }}
-        </span>
-      </div>
+        v-bind="step"
+        :number="index + 1"
+        :pending-approval
+      />
     </div>
 
     <template v-if="pendingApproval" #actions>
@@ -46,9 +36,10 @@
 
 <script lang="ts" setup>
 import { useBlokkli } from '#imports'
-import { Icon, StatusIcon } from '#blokkli/editor/components'
+import { Icon } from '#blokkli/editor/components'
 import type { ClientPlanState } from '#blokkli/agent/shared/types'
 import ToolCard from '../ToolCard/index.vue'
+import PlanStep from './Step/index.vue'
 
 defineProps<{
   plan: ClientPlanState
@@ -61,12 +52,4 @@ defineEmits<{
 }>()
 
 const { $t } = useBlokkli()
-
-function planStepToStatus(
-  stepStatus: 'pending' | 'in_progress' | 'completed',
-): 'pending' | 'active' | 'success' {
-  if (stepStatus === 'completed') return 'success'
-  if (stepStatus === 'in_progress') return 'active'
-  return 'pending'
-}
 </script>

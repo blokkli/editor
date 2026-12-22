@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { defineServerSideTool } from '..'
+import { transformText } from '../../helpers/text'
 import { ToolResult } from '../../../shared/toolResult'
 
 const schema = z.object({})
@@ -50,7 +51,7 @@ export default defineServerSideTool({
     ctx.send({
       type: 'server_tool_result',
       tool: 'complete_plan_step',
-      label: currentStep.label,
+      label: transformText(currentStep.label),
     })
 
     // Send updated plan to client

@@ -336,16 +336,17 @@ export type AgentErrorType = z.infer<typeof agentErrorTypeSchema>
 // ============================================================================
 
 /**
- * A single step in a plan as seen by the client (no description — that stays server-side).
+ * A step of a plan as the user sees it.
  */
 export type ClientPlanStep = {
   label: string
+  /** What the agent will do in it, as markdown: the user approves it. */
+  description: string
   status: 'pending' | 'in_progress' | 'completed'
 }
 
 /**
- * Plan state sent to the client. Contains only labels and statuses,
- * not the detailed descriptions that the LLM uses internally.
+ * Plan state sent to the client.
  */
 export type ClientPlanState = {
   title: string

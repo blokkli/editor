@@ -1961,6 +1961,75 @@ describe('a turn that gets nowhere', () => {
   })
 })
 
+describe('a plan', () => {
+  it('is shown to the user with what each step will do', async () => {
+    const env = setup(
+      [
+        agent(
+          call('p1', 'create_plan', {
+            title: 'Grüße',
+            steps: [
+              { label: 'Begrüßung', description: 'Neuer Titel: «Grüße».' },
+              { label: 'Second', description: 'Write the second.' },
+            ],
+          }),
+        ),
+        agent(call('t1', 'write_page', { text: 'Grüße' })),
+        agent(call('c1', 'complete_plan_step')),
+      ],
+      { write_page: () => ({ success: true }) },
+    )
+    await env.prompt('Change the page.')
+
+    const second = { label: 'Second', description: 'Write the second.' }
+    // The user reads the Swiss spelling, here as in the replies.
+    const first = {
+      label: 'Begrüssung',
+      description: 'Neuer Titel: «Grüsse».',
+    }
+    expect(
+      env.sent.flatMap((m) => (m.type === 'plan_update' ? [m.plan] : [])),
+    ).toEqual([
+      // It waits for the approval.
+      {
+        title: 'Grüsse',
+        steps: [
+          { ...first, status: 'pending' },
+          { ...second, status: 'pending' },
+        ],
+      },
+      {
+        title: 'Grüsse',
+        steps: [
+          { ...first, status: 'in_progress' },
+          { ...second, status: 'pending' },
+        ],
+      },
+      {
+        title: 'Grüsse',
+        steps: [
+          { ...first, status: 'completed' },
+          { ...second, status: 'in_progress' },
+        ],
+      },
+    ])
+    expect(
+      env.sent.flatMap((m) =>
+        m.type === 'server_tool_result' ? [m.label] : [],
+      ),
+    ).toEqual(['Grüsse', 'Begrüssung'])
+    // The model reads what it wrote.
+    expect(
+      JSON.parse(toolResults(env.stored().map((e) => e.blocks)).p1!),
+    ).toMatchObject({
+      current_step: {
+        label: 'Begrüßung',
+        description: 'Neuer Titel: «Grüße».',
+      },
+    })
+  })
+})
+
 describe('a message that replaces another', () => {
   it('removes the one it names and what followed it', async () => {
     const env = setup([agent('First.'), agent('Second.'), agent('Third.')])
@@ -2078,8 +2147,16 @@ describe('a message that replaces another', () => {
       plan: {
         title: 'Two changes',
         steps: [
-          { label: 'First', status: 'in_progress' },
-          { label: 'Second', status: 'pending' },
+          {
+            label: 'First',
+            description: 'Write the first.',
+            status: 'in_progress',
+          },
+          {
+            label: 'Second',
+            description: 'Write the second.',
+            status: 'pending',
+          },
         ],
       },
     })
@@ -3818,8 +3895,16 @@ describe('a restored conversation', () => {
       plan: {
         title: 'Two changes',
         steps: [
-          { label: 'First', status: 'in_progress' },
-          { label: 'Second', status: 'pending' },
+          {
+            label: 'First',
+            description: 'Write the first.',
+            status: 'in_progress',
+          },
+          {
+            label: 'Second',
+            description: 'Write the second.',
+            status: 'pending',
+          },
         ],
       },
     })

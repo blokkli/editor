@@ -599,15 +599,16 @@ export class Session {
   // --------------------------------------------------------------------------
 
   /**
-   * Convert the server plan to a client-facing plan (strips descriptions).
+   * The plan as the user reads it: in the Swiss spelling, as the replies.
    */
   private toClientPlan(): ClientPlanState | null {
     if (!this.plan) return null
     return {
-      title: this.plan.title,
+      title: transformText(this.plan.title),
       steps: this.plan.steps.map(
         (s): ClientPlanStep => ({
-          label: s.label,
+          label: transformText(s.label),
+          description: transformText(s.description),
           status: s.status,
         }),
       ),
