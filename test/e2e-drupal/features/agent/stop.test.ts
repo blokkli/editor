@@ -114,6 +114,33 @@ describe('agent: a stopped response', async () => {
     expect(transcript.requests.map((r) => r.messages)).toEqual([1, 3])
   })
 
+  it('is a line of the panel, not a reply', async () => {
+    page = await openEditor(sandbox, 'Anna Keller', PATH, {
+      mockScript: script,
+    })
+    await openSidebar(page, 'agent')
+    await submitAgentPrompt(page, 'Add a title.')
+    await page
+      .locator('[data-test="agent-ask-question"]')
+      .waitFor({ state: 'visible' })
+    const stop = page.locator('[data-test="agent-cancel"]')
+    await stop.click()
+    await stop.waitFor({ state: 'detached' })
+
+    const replies = page.locator('[data-test="agent-assistant-message"]')
+    expect(await replies.allInnerTexts()).toEqual(['Which title fits best?'])
+    expect(
+      await page.locator('[data-test-notice="stopped"]').allInnerTexts(),
+    ).toEqual(['You stopped the response.'])
+    // "How was this response?" is asked about a reply only.
+    const feedback = page.locator('[data-test="agent-feedback"]')
+    expect(await feedback.count()).toBe(0)
+
+    await submitAgentPrompt(page, 'Leave it.')
+    await waitForAgentReply(page, 'Then no title.')
+    await feedback.waitFor({ state: 'visible' })
+  })
+
   // A response's usage comes at its end, which a stopped one doesn't
   // reach. What its request took is told when the response begins.
   it('keeps what its request took', async () => {

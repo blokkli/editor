@@ -75,7 +75,6 @@ export type ConversationProvider = {
   beginResponse: () => void
   /** Removes the texts of the response: the server doesn't keep it. */
   discardResponse: () => void
-  pushAssistant: (content: string) => void
   pushAssistantUnlessDuplicate: (content: string) => void
   pushTool: (item: ToolConversationItem) => void
   pushServerTool: (
@@ -256,19 +255,15 @@ export default function conversationProvider({
     responseTexts.clear()
   }
 
-  function pushAssistant(content: string): void {
+  function pushAssistantUnlessDuplicate(content: string): void {
+    const last = items.value[items.value.length - 1]
+    if (last?.type === 'assistant' && last.content === content) return
     items.value.push({
       type: 'assistant',
       id: generateId(),
       content,
       timestamp: Date.now(),
     })
-  }
-
-  function pushAssistantUnlessDuplicate(content: string): void {
-    const last = items.value[items.value.length - 1]
-    if (last?.type === 'assistant' && last.content === content) return
-    pushAssistant(content)
   }
 
   function pushTool(item: ToolConversationItem): void {
@@ -496,7 +491,6 @@ export default function conversationProvider({
     finalizeActive,
     beginResponse,
     discardResponse,
-    pushAssistant,
     pushAssistantUnlessDuplicate,
     pushTool,
     pushServerTool,

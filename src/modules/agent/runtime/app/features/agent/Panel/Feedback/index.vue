@@ -1,5 +1,8 @@
 <template>
-  <div class="mt-10 p-10 border border-mono-300 rounded-xl">
+  <div
+    class="mt-10 p-10 border border-mono-300 rounded-xl"
+    data-test="agent-feedback"
+  >
     <div class="flex items-center justify-between gap-8">
       <span class="text-sm font-semibold">
         {{

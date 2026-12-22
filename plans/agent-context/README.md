@@ -670,7 +670,8 @@ What stands before those sections is open and not decided. Paths under
 `src/modules/agent/runtime/` unless they say otherwise.
 
 **Next:** not picked. Everything about the rewrites (`delegate_text_rewrite`),
-about a response's text in the panel and about what a plan shows is done.
+about a response's text in the panel, about what a plan shows and about the line
+after a stop is done.
 
 ### Can cost a user something
 
@@ -678,8 +679,6 @@ The four on saving, restoring and a new conversation, with a fifth (a connection
 that closes), are built: [lifecycle.md](lifecycle.md), and "Done from this list:
 the conversation's lifecycle" below.
 
-- **"Cancelled" after a stop is an assistant message.** It's the panel's own
-  line too, so it would be a notice. Not asked for yet.
 - **Nothing limits a turn whose calls succeed.** The server ends a turn that
   gets nowhere (below), but a model that makes successful calls without end goes
   on until the user stops it. Not seen. Left without a limit on 2026-12-21: the
@@ -746,6 +745,25 @@ files, 108 tests) passed after it.
   undone in a report of the user's changes, a stored state of up to 64 MB, 5
   redirects for `web_fetch`, the ping every 30 s and the reconnect after 3 s, 10
   times; and what `_details` and `_skipLlmResponse` in a component's result do.
+
+### Done from this list: "Cancelled" was an assistant message (2026-12-22)
+
+After a stop the panel added "Cancelled" as a message of the assistant: stored
+in the interface's language of that moment, and followed by "How was this
+response?", whose rating was then stored for that line.
+
+- **It's a notice now** (`stopped`), "You stopped the response.", translated
+  when it's shown.
+- **It looks like a tool's row** at the response's end. Decided in the
+  styleguide, against the yellow box (a warning about what the user did on
+  purpose) and the rule (which marks that the messages above it can't be
+  retried).
+- **No feedback form after a stop,** as after the other notices. So a response
+  that was stopped because it was bad can't be rated.
+- **Stored conversations keep their "Cancelled"** message.
+
+Test, seen failing first: `features/agent/stop.test.ts` ("is a line of the
+panel, not a reply").
 
 ### Done from this list: a plan showed its steps' labels only (2026-12-22)
 

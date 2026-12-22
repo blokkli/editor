@@ -198,9 +198,28 @@ export default defineEditorSnippet({
       }),
     },
     {
+      label: 'Notice: the user stopped the response',
+      description:
+        'A row at the response’s end: after a text, after its tools, and before the response had anything to show.',
+      render: stage({
+        history: [
+          user('Translate the page into French.'),
+          assistant('I’ll start with the titles, then the longer'),
+          notice('stopped'),
+          user('Only the titles, please.'),
+          assistant('Just the titles, then.'),
+          tool('Read the page text'),
+          tool('Updated 2 paragraphs'),
+          notice('stopped'),
+          user('And the leads.'),
+          notice('stopped'),
+        ],
+      }),
+    },
+    {
       label: 'Errors',
       description:
-        'A request that failed (with “Retry”), a stopped response, and an item of a stored conversation that the panel can’t read.',
+        'A request that failed (with “Retry”), and an item of a stored conversation that the panel can’t read.',
       render: stage({
         history: [
           user('Translate the page into French.'),
@@ -208,7 +227,6 @@ export default defineEditorSnippet({
           error('overloaded'),
           user('Translate the page into French.'),
           assistant('I’ll start with the titles.'),
-          assistant('Cancelled'),
           { ...base(), type: 'unknown' },
         ],
       }),
@@ -230,6 +248,9 @@ export default defineEditorSnippet({
           notice('calls_failed'),
           notice('calls_cut_off'),
           notice('connection_lost'),
+          user('Translate the page into French.'),
+          assistant('I’ll start with the titles, then the longer'),
+          notice('stopped'),
         ],
       }),
     },

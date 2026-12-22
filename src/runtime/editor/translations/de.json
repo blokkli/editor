@@ -209,6 +209,7 @@
   "aiAgentNoticeCallsCutOff": "Der Assistent hat angehalten: Seine Antwort war zweimal hintereinander zu lang. Kleinere Schritte zu verlangen, kann helfen.",
   "aiAgentNoticeCallsFailed": "Der Assistent hat angehalten: Mehrere Versuche hintereinander sind fehlgeschlagen.",
   "aiAgentNoticeReplyCutOff": "Diese Antwort wurde abgeschnitten: Sie hat die maximale Länge erreicht.",
+  "aiAgentNoticeStopped": "Sie haben die Antwort abgebrochen.",
   "aiAgentPastConversations": "Frühere Konversationen",
   "aiAgentPastedText": "Eingefügter Text",
   "aiAgentPlaceholder": "Woran sollen wir arbeiten?",

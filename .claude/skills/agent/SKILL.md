@@ -373,9 +373,10 @@ it:
   `reply_cut_off`). The panel then adds a **notice**: an item of its own
   (`type: 'notice'`, `conversationNoticeSchema` in `app/types`,
   `conversation.pushNotice`, `Conversation/Item/Notice`), as for a summarised
-  conversation and a lost connection. What the panel tells the user about the
-  conversation itself is a notice, never an assistant message or a server tool's
-  row.
+  conversation, a lost connection and a stop by the user (`stopped`, which looks
+  like a tool's row since the user did it themselves). What the panel tells the
+  user about the conversation itself is a notice, never an assistant message or
+  a server tool's row.
 - The panel keeps a response's text unless the server says that it threw the
   response away: `response_discarded`, sent before the same request goes out
   again. The client then removes every text since the last `thinking`

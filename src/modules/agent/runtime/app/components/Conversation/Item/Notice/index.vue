@@ -15,6 +15,16 @@
     <p class="mt-5 px-10 text-center text-pretty">{{ text }}</p>
   </div>
 
+  <!-- What the user did: a row of the response, as its tools'. -->
+  <BubbleTool
+    v-else-if="notice === 'stopped'"
+    :text
+    :icon
+    role="note"
+    data-test="agent-notice"
+    :data-test-notice="notice"
+  />
+
   <!-- What interrupted the user's task: a box that stands out. -->
   <NoticeBubble
     v-else
@@ -30,13 +40,15 @@ import { computed, useBlokkli } from '#imports'
 import type { BlokkliIcon } from '#blokkli-build/icons'
 import type { ConversationNotice } from '#blokkli/agent/app/types'
 import { Icon } from '#blokkli/editor/components'
+import BubbleTool from '../Bubble/Tool/index.vue'
 import NoticeBubble from '../NoticeBubble/index.vue'
 
 /**
  * A line of the panel's own: neither the user's nor the assistant's. One
  * that marks a place in the conversation (where it was summarised) is a
  * rule across it. One that says why the user's task was interrupted is a
- * box that stands out.
+ * box that stands out. That the user stopped the response themselves is a
+ * quiet row at the response's end.
  */
 const props = defineProps<{
   id: string
@@ -61,6 +73,8 @@ const text = computed(() => {
         'aiAgentConnectionLost',
         'The connection was lost. The conversation continues from where it was last saved.',
       )
+    case 'stopped':
+      return $t('aiAgentNoticeStopped', 'You stopped the response.')
     case 'calls_cut_off':
       return $t(
         'aiAgentNoticeCallsCutOff',

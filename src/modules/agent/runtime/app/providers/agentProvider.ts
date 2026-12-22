@@ -661,12 +661,12 @@ export default function agentProvider({
         const stopped = isStopping
         resetActivityFlags()
         if (stopped) {
-          conversation.pushAssistant(app.$t('aiAgentCancelled', 'Cancelled'))
+          conversation.pushNotice('stopped')
         } else if (data.message) {
           conversation.pushAssistantUnlessDuplicate(data.message)
         }
         // The turn didn't end with a reply that the model finished: a line
-        // after it says how. Not after a stop, which is the user's own.
+        // after it says how. A stop has its own.
         if (data.ended && !stopped) {
           conversation.pushNotice(data.ended)
         }

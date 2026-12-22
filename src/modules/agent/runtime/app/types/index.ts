@@ -569,11 +569,13 @@ const serverToolConversationItemSchema = conversationItemBase.extend({
  *   a summary of it;
  * - `connection_lost`: the connection was lost, and the conversation is back
  *   at its last saved state;
+ * - `stopped`: the user stopped the response;
  * - how a turn ended, if not with a reply that the model finished (`TurnEnd`).
  */
 export const conversationNoticeSchema = z.enum([
   'conversation_summarised',
   'connection_lost',
+  'stopped',
   ...turnEndSchema.options,
 ])
 

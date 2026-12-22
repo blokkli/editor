@@ -209,6 +209,7 @@
   "aiAgentNoticeCallsCutOff": "Dr Assischtänt het aaghalte: Sini Antwort isch zwöimol hinderenand z lang gsi. Chlineri Schritt z verlange cha hälfe.",
   "aiAgentNoticeCallsFailed": "Dr Assischtänt het aaghalte: Mehreri Versuech hinderenand sind fählgschlage.",
   "aiAgentNoticeReplyCutOff": "Die Antwort isch abgschnitte worde: Si het di maximali Längi erreicht.",
+  "aiAgentNoticeStopped": "Sie hei d'Antwort abbroche.",
   "aiAgentPastConversations": "Vergangeni Konversatione",
   "aiAgentPastedText": "Iigfüegter Teggscht",
   "aiAgentPlaceholder": "Woran sölle mer schaffe?",

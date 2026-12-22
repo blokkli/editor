@@ -887,6 +887,10 @@ msgctxt "aiAgentNoticeReplyCutOff"
 msgid "This reply was cut off: it reached the length limit."
 msgstr "Die Antwort isch abgschnitte worde: Si het di maximali Längi erreicht."
 
+msgctxt "aiAgentNoticeStopped"
+msgid "You stopped the response."
+msgstr "Sie hei d'Antwort abbroche."
+
 msgctxt "aiAgentPastConversations"
 msgid "Past conversations"
 msgstr "Vergangeni Konversatione"

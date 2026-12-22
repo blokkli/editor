@@ -37,6 +37,7 @@
   "aiAgentNoticeCallsCutOff": "L'assistente si è fermato: la sua risposta era troppo lunga per due volte di seguito. Chiedere passaggi più piccoli può aiutare.",
   "aiAgentNoticeCallsFailed": "L'assistente si è fermato: diversi tentativi di seguito sono falliti.",
   "aiAgentNoticeReplyCutOff": "Questa risposta è stata troncata: ha raggiunto la lunghezza massima.",
+  "aiAgentNoticeStopped": "Hai interrotto la risposta.",
   "aiAgentPastedText": "Testo incollato",
   "aiAgentRemoveAttachment": "Rimuovi allegato",
   "aiAgentTokensCached": "Token di input riutilizzati (più economici)",

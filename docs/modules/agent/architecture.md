@@ -281,9 +281,11 @@ the reply.
 | `calls_failed`  | by the server: responses without a call that succeeded |
 
 A notice is an item of the panel's own, neither the user's nor the assistant's,
-and it's stored with the conversation. The panel has two more: where a
-conversation was summarised, and that a lost connection brought it back to its
-last saved state. After a stop there is none: the user did that.
+and it's stored with the conversation. The panel has three more: where a
+conversation was summarised, that a lost connection brought it back to its last
+saved state, and that the user stopped the response. The last one is a quiet row
+at the response's end: the user did that. The panel asks for feedback on replies
+only, so not after a notice.
 
 ### A Rewrite That Ends Early
 
