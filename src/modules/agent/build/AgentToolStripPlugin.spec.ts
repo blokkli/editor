@@ -1,5 +1,9 @@
+import { fileURLToPath } from 'node:url'
 import { describe, it, expect } from 'vitest'
-import { transformToolSource } from './AgentToolStripPlugin'
+import {
+  agentToolStripPlugin,
+  transformToolSource,
+} from './AgentToolStripPlugin'
 
 // Helper: simulate esbuild output for a tool source.
 // esbuild converts `export default X` → `var stdin_default = X; export { stdin_default as default }`
@@ -57,6 +61,7 @@ var stdin_default = defineBlokkliAgentTool({
   name: "test",
   description: "test",
   category: "query",
+  modes: ["editing"],
   paramsSchema
 });
 `)
@@ -75,6 +80,7 @@ var stdin_default = defineBlokkliAgentTool({
   name: "test",
   description: "test",
   category: "query",
+  modes: ["editing"],
   paramsSchema
 });
 `)
@@ -92,6 +98,7 @@ var stdin_default = defineBlokkliAgentTool({
   name: "test",
   description: "test",
   category: "query",
+  modes: ["editing"],
   paramsSchema
 });
 `)
@@ -112,6 +119,7 @@ var stdin_default = defineBlokkliAgentTool({
   name: "test",
   description: "test",
   category: "query",
+  modes: ["editing"],
   paramsSchema,
   execute() { resolvePosition(); useSomething(); uuid(); }
 });
@@ -133,6 +141,7 @@ var stdin_default = defineBlokkliAgentTool({
   name: "test",
   description: "test",
   category: "query",
+  modes: ["editing"],
   paramsSchema,
   component: Component
 });
@@ -152,6 +161,7 @@ var stdin_default = defineBlokkliAgentTool({
   name: "test",
   description: "test",
   category: "query",
+  modes: ["editing"],
   paramsSchema,
   execute() { something(); }
 });
@@ -171,6 +181,7 @@ var stdin_default = defineBlokkliAgentTool({
   name: "test",
   description: "test",
   category: "query",
+  modes: ["editing"],
   paramsSchema
 });
 `)
@@ -193,6 +204,7 @@ var stdin_default = defineBlokkliAgentTool({
   name: "test",
   description: "test",
   category: "mutation",
+  modes: ["editing"],
   paramsSchema,
   execute(ctx, params) { validateTree(ctx); buildBlocks(ctx); }
 });
@@ -221,6 +233,7 @@ var stdin_default = defineBlokkliAgentTool({
   name: "test",
   description: "test",
   category: "query",
+  modes: ["editing"],
   paramsSchema
 });
 `)
@@ -244,6 +257,7 @@ var stdin_default = defineBlokkliAgentTool({
   name: "test",
   description: "test",
   category: "query",
+  modes: ["editing"],
   paramsSchema
 });
 `)
@@ -263,6 +277,7 @@ export default defineBlokkliAgentTool({
   name: "test",
   description: "test",
   category: "query",
+  modes: ["editing"],
   paramsSchema
 });
 `
@@ -289,6 +304,36 @@ var stdin_default = defineBlokkliAgentTool({
     expect(() => transformToolSource(input)).toThrow(
       'missing required properties',
     )
+  })
+
+  // Without them every conversation would hang, with the tool or without it.
+  it('throws when a tool has no modes', () => {
+    const input = esbuildStyle(`
+import { z } from "zod";
+var stdin_default = defineBlokkliAgentTool({
+  name: "test",
+  description: "test",
+  category: "query",
+  paramsSchema: z.object({})
+});
+`)
+    expect(() => transformToolSource(input)).toThrow(
+      'missing required properties: modes',
+    )
+  })
+
+  it("doesn't miss what a tool may get from a spread object", () => {
+    const input = esbuildStyle(`
+import { z } from "zod";
+import { shared } from "./shared";
+var stdin_default = defineBlokkliAgentTool({
+  ...shared,
+  name: "test",
+  description: "test",
+  paramsSchema: z.object({})
+});
+`)
+    expect(transformToolSource(input)).toContain('...shared')
   })
 
   it('includes file path in error when provided', () => {
@@ -319,6 +364,7 @@ var stdin_default = defineBlokkliAgentTool({
   name: "test",
   description: "test",
   category: "query",
+  modes: ["editing"],
   paramsSchema,
   resultSchema,
   label() { return "Running..."; },
@@ -363,5 +409,21 @@ var stdin_default = defineBlokkliAgentTool({
     const result = transformToolSource(input)
     expect(result).toContain('modes')
     expect(result).toContain('lazy')
+  })
+})
+
+describe('agentToolStripPlugin', () => {
+  it("watches the tool's file, which its id alone doesn't name", () => {
+    const file = fileURLToPath(
+      new URL('../runtime/app/tools/get_page_text/index.ts', import.meta.url),
+    )
+    const watched: string[] = []
+
+    const code = (agentToolStripPlugin().load as any).call(
+      { addWatchFile: (path: string) => watched.push(path) },
+      `${file}?blokkliAgentTool`,
+    )
+    expect(code).toContain('"get_page_text"')
+    expect(watched).toEqual([file])
   })
 })

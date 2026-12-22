@@ -83,6 +83,10 @@ export function agentToolStripPlugin(): Plugin {
       if (!id.includes(QUERY)) return null
 
       const filePath = id.replace(QUERY, '')
+      // Rollup watches the id, which isn't a file's path: without this, the dev
+      // server would declare a changed tool as it was.
+      this.addWatchFile(filePath)
+
       let rawSource: string
       try {
         rawSource = fs.readFileSync(filePath, 'utf-8')
@@ -165,6 +169,7 @@ const REQUIRED_PROPERTIES = new Set([
   'name',
   'description',
   'category',
+  'modes',
   'paramsSchema',
 ])
 
@@ -222,7 +227,8 @@ function validateTransformedOutput(
 
   const foundProps = new Set<string>()
   for (const prop of (exportedObject as ObjectExpression).properties) {
-    if (prop.type !== 'Property') continue
+    // What a spread object adds can't be read here: nothing is known to miss.
+    if (prop.type === 'SpreadElement') return null
     const key = prop.key
     if (key.type === 'Identifier') {
       foundProps.add(key.name)

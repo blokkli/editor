@@ -670,7 +670,7 @@ What stands before those sections is open and not decided. Paths under
 `src/modules/agent/runtime/` unless they say otherwise.
 
 **Next:** not picked. Of what can cost a user something, only the limit of a
-turn is left, on purpose. Open are the three under "There, and unused or out of
+turn is left, on purpose. Open are the two under "There, and unused or out of
 date".
 
 ### Can cost a user something
@@ -691,10 +691,6 @@ the conversation's lifecycle" below.
 - **No built-in tool sets `requiresApproval`,** so every change of the agent
   applies at once. The flag is read (`app/providers/toolsProvider.ts`), for a
   project's own tools.
-- **A tool or skill whose name isn't a string literal** is still imported. The
-  generated types and the lists `toolNames` and `skillNames` lack it, and the
-  build warns. A comment in `build/AgentCollector.ts` calls it invisible to the
-  model; not checked which holds.
 - **The `interaction` section of the system prompt** is `per-page` and reads
   nothing of the page since `c16b64ec6`. As `static` it would stand between
   `workflow` and `important-rules` instead of after `plan-mode`: the order the
@@ -735,6 +731,30 @@ files, 108 tests) passed after it.
   undone in a report of the user's changes, a stored state of up to 64 MB, 5
   redirects for `web_fetch`, the ping every 30 s and the reconnect after 3 s, 10
   times; and what `_details` and `_skipLlmResponse` in a component's result do.
+
+### Done from this list: a name that isn't a string literal (2026-12-22)
+
+A comment in `build/AgentCollector.ts` called such a tool or skill invisible to
+the model. Tried in the editor with one of each: both are listed, loaded and
+used like any other. Only the generated types don't have the name, so a prompt
+can't name it typed.
+
+- **The comments, the build's warning and the `blokkli-setup-agent` skill** say
+  so now.
+- **The lists `toolNames` and `skillNames`** are gone from the generated client
+  code: nothing read them.
+
+Found on the way:
+
+- **The dev server didn't notice a changed tool file.** The server's copy of a
+  tool is imported with a query (`?blokkliAgentTool`), so nothing watched the
+  file: the model got the old description, parameters and modes until a restart
+  or a change of another server file. `AgentToolStripPlugin` watches it now.
+- **A tool without `modes`** made every conversation hang at "Thinking…", used
+  or not. TypeScript reports it, but neither the dev server nor a build did. It
+  now stops the build like a missing `description`, with the file's name. A tool
+  that spreads another object into its definition isn't checked for what it
+  lacks.
 
 ### Done from this list: line endings (2026-12-22)
 

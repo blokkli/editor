@@ -349,9 +349,11 @@ export default defineBlokkliAgentPrompt({
 - **A typed message fails, and only scripts work:** no API key (section 2).
 - **A skill, tool or prompt is missing:**
   - It's in `app/blokkli/` instead of `blokkli/` (section 4).
-  - Its name isn't a string literal (section 4): the generated types and name
-    lists don't have it.
   - The dev server hasn't picked up a new file: restart it.
+- **TypeScript refuses a tool's or skill's name in a prompt:** the name isn't a
+  string literal (section 4). The agent can use it all the same.
+- **The build stops with "missing required properties":** a tool lacks its
+  `name`, `description`, `category`, `modes` or `paramsSchema`.
 - **The agent answers in English after a prompt:** the prompt's text is English
   (section 4).
 - **`web_fetch` fails:** no `allowedFetchOrigins` (section 2).

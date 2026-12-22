@@ -23,9 +23,9 @@ export type AgentCollectorOptions = {
   dirs: string[]
   /**
    * Whether the definition is identified by a static string `name`. Only tools
-   * and skills are (their `name` feeds the generated `load_tools`/`load_skills`
-   * enums); a missing/non-literal `name` is then warned about. Prompts and
-   * system prompts are identified by `id`/weight, so they leave this false.
+   * and skills are (their `name` is in the generated types); a
+   * missing/non-literal `name` is then warned about. Prompts and system prompts
+   * are identified by `id`/weight, so they leave this false.
    */
   requiresName?: boolean
 }
@@ -79,12 +79,12 @@ class CollectedAgentFile extends CollectedFile {
     )
 
     // The file calls the composable but no static string `name` could be
-    // extracted — it's a variable, template literal, or concatenation. Such a
-    // definition is silently excluded from the generated tool/skill enums (and
-    // thus invisible to the LLM), so warn loudly instead of dropping it quietly.
+    // extracted: it's a variable, template literal, or concatenation. The
+    // definition is imported all the same and the model can use it, but the
+    // generated types don't have its name.
     if (this.requiresName && !name) {
       console.warn(
-        `[blokkli agent] ${this.filePath}: \`${this.composable}\` definition has no static string \`name\`. It will be excluded from the generated definitions. Use a string literal for \`name\`.`,
+        `[blokkli agent] ${this.filePath}: \`${this.composable}\` definition has no static string \`name\`. The agent can use it, but the generated types don't have it, so a prompt can't name it. Use a string literal for \`name\`.`,
       )
     }
 
