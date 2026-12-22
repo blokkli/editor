@@ -23,7 +23,7 @@ decision) · `done <commit>` · `dropped` (with the reason).
 
 | #        | What                                                                                                                                                                                                                                            | Status                                                                                                                          |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| F36      | Agent: after any mutation every earlier volatile read becomes `{"stale":true,"summary":…}`, unexplained (`ConversationHistory.computeStaleToolUseIds`). The model thinks it never read the page; in one run it deleted 7 blocks.                | decided: nothing here; it is idea 2 of `agent-context/README.md` (evidence added there)                                         |
+| F36      | Agent: after any mutation every earlier volatile read becomes `{"stale":true,"summary":…}`, unexplained (`ConversationHistory.computeStaleToolUseIds`). The model thinks it never read the page; in one run it deleted 7 blocks.                | done 2026-12-18, for every tool: the agent's history is no longer rewritten                                                     |
 | F35      | Tabs guide `<template #trigger>Monday</template>`, Countdown guide "`#ended` text only": the compiler wants a text in an element of its own. 4 of 9 first compiles refused.                                                                     | done `8f1d84b3c` (A)                                                                                                            |
 | F14      | The guide promises "the image covers it, cropped around the focal point" (`agent/guide.ts:123`); nothing sets `object-fit`, nor the docs' image example.                                                                                        | done `2d8d36814` (A)                                                                                                            |
 | F8       | `turndown` is an optional peer (`3aacd25ed`), but the agent's `server/fetch.ts` imports it statically: every server route 500 in dev without it.                                                                                                | done `29f0b5e3a` (B)                                                                                                            |
@@ -95,7 +95,7 @@ Not findings of the trial; proposed or deferred in chat.
   beside the source, texts and `paragraphs`, and the check reads them.
 - **The composition tools in the agent's context** (2026-12-18): several edits
   in one call, an edit's result that shows the change, and a refused write that
-  is kept. Tracked in `agent-context/README.md` ("The order": 1a, 1b, 1c, 4).
+  is kept (`retry_tool_call`). Built 2026-12-18.
 
 ## For the release notes
 

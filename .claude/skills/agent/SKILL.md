@@ -96,8 +96,8 @@ A conversation has a **head** (the system prompt and the tools,
 `server/classes/ConversationLog/`). The head is built once, with the
 conversation's first message and after a restore; the log only grows. A request
 sends both as they are, so each request begins with the one before it: the
-provider's cache reads it, and the model can rely on what it saw. The design:
-`plans/agent-context/unchanged-history.md`.
+provider's cache reads it, and the model can rely on what it saw. The whole of
+it: `docs/modules/agent/architecture.md`, "The Conversation's History".
 
 - **Never write something that changes into the head.** The context of a system
   prompt section and of a skill's `getContents` is `StablePageContext` (no
@@ -127,8 +127,8 @@ provider's cache reads it, and the model can rely on what it saw. The design:
   with the editor's state (`settledLanguage`: that one, or the settled one, or
   the interface's). `LogEntry.language` records it; `log.language` is the last
   one told. The section `interaction` says to keep to it. Its words and the
-  note's are the ones the model was checked with
-  (`plans/agent-context/model-test.md`).
+  note's are the ones the model was checked with: change them only with a new
+  check ("The Model Test", below).
 - **The prefix guard** (`helpers/prefixGuard.ts`) compares each request with the
   one before it. With `enableMock` (the dev server, E2E builds, the unit spec) a
   rewrite throws; elsewhere it's logged. `Session/index.spec.ts` runs the loop
@@ -312,8 +312,8 @@ restore.
   no longer fits the schema is `unreadable` (deleted). So is one that a newer
   build wrote in the same version, after a deploy was rolled back: the two can't
   be told apart. From the release on, every change of the format raises
-  `STATE_VERSION` (a spec that pins the schema to the version enforces it), and
-  an older version is either converted or `unreadable`.
+  `STATE_VERSION`, and an older version is either converted or `unreadable`. No
+  spec enforces that yet: it comes with the release.
 
 ## A Conversation's Lifecycle
 
@@ -434,6 +434,13 @@ The feature needs `updateFieldValue`, `addNewBlock`, `deleteBlocks` and
 
 Its token comes from blökkli's own adapter method `getAuthToken(purpose)`, with
 the purpose `agent`.
+
+## The Model Test
+
+`model-test/`, next to this skill: eight conversations with the real model, how
+to run them and what counts as a finding. The user runs them by hand; run the
+ones that fit after a change to what the model reads (the system prompt, the
+notes, the summary, the load tools, `retry_tool_call`).
 
 ## E2E Testing
 

@@ -14,8 +14,7 @@ import { changedInput } from './changes'
  * call of the tool that it is.
  *
  * The description and the parameters are the ones the model was checked
- * with (the plan `plans/agent-context`, check 2): change them only with a
- * new check.
+ * with: change them only with a new check.
  */
 export default defineServerSideTool({
   name: 'retry_tool_call',
