@@ -31,10 +31,10 @@ function occurrences(haystack: string, needle: string): number[] {
 }
 
 /**
- * Texts are compared with `\n` for a line's end (a composition's compiler
- * stores that): an edit's strings must mean the same.
+ * A text with `\n` for every line's end. Texts are compared that way (a
+ * composition's compiler stores it): an edit's strings must mean the same.
  */
-function unixLines(text: string): string {
+export function unixLines(text: string): string {
   return text.replace(/\r\n?/g, '\n')
 }
 

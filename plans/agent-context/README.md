@@ -669,10 +669,9 @@ passing), committed at once and moved to a "Done from this list" section below.
 What stands before those sections is open and not decided. Paths under
 `src/modules/agent/runtime/` unless they say otherwise.
 
-**Next:** not picked. Everything about the rewrites (`delegate_text_rewrite`),
-about a response's text in the panel, about what a plan shows, about the line
-after a stop, about the page's language and about changes during a tool call is
-done.
+**Next:** not picked. Of what can cost a user something, only the limit of a
+turn is left, on purpose. Open are the three under "There, and unused or out of
+date".
 
 ### Can cost a user something
 
@@ -686,9 +685,6 @@ the conversation's lifecycle" below.
   most responses in a turn of the model test were 11, a large page build can
   take many times that, and a number picked without a measurement either fires
   in the middle of a task or bounds nothing.
-- **`applyEdits` changes line endings.** `shared/textEdits.ts` turns `\r\n` and
-  `\r` into `\n` in the property it edits, for `retry_tool_call` and for
-  `edit_composition`.
 
 ### There, and unused or out of date
 
@@ -739,6 +735,28 @@ files, 108 tests) passed after it.
   undone in a report of the user's changes, a stored state of up to 64 MB, 5
   redirects for `web_fetch`, the ping every 30 s and the reconnect after 3 s, 10
   times; and what `_details` and `_skipLlmResponse` in a component's result do.
+
+### Done from this list: line endings (2026-12-22)
+
+The entry was that `applyEdits` (`shared/textEdits.ts`) turns `\r\n` into `\n`
+in the text it edits. That stays, since nobody sees it: a composition's compiler
+does the same before anything is stored (`compiler/parse.ts`), and
+`retry_tool_call` changes a text that the model wrote itself.
+
+Next to it was a real one. A text that is stored with `\r\n`, as forms save it,
+didn't take the model's patches (`operations` of `update_text_fields`, and those
+of a rewrite) as it should:
+
+- **A `search` that ends with a line break** matched only by the fallback that
+  ignores whitespace, which leaves the break: a removed line left a blank one.
+- **A CSS selector of an element with line breaks in it** (a list, a table)
+  changed nothing, and nobody was told: the HTML parser gives `\n`, which isn't
+  in the text.
+
+`applyOperations` (`app/tools/helpers.ts`) now applies a patch to the text with
+`\n` and gives the result the text's own line endings. A text that has both
+kinds is patched as before. How many texts of real projects have `\r\n` isn't
+known: the sandbox has none.
 
 ### Done from this list: a change during a tool call counted as the call's own (2026-12-22)
 

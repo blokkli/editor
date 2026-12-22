@@ -25,6 +25,7 @@ import { BLOCKS_EDITOR_PATH, openEditor } from '../../../support/session'
 // The title of the page "Blocks" (content/nodes/blocks.yml): a plain field, so
 // the plaintext editor opens.
 const TITLE = seedUuid('paragraph', 'first-title')
+const TEXT = seedUuid('paragraph', 'first-text')
 
 /**
  * E2E for the `update_text_fields` component tool driven through its real
@@ -39,8 +40,8 @@ const TITLE = seedUuid('paragraph', 'first-title')
  * editor then renders what Drupal returns.
  *
  * Page lifecycle: one editor page with the `test-cases` sidebar open. The
- * tests change the same title, each to its own value; the last one is
- * rejected and changes nothing.
+ * tests change the same title, each to its own value, except the last one,
+ * which has a text of its own.
  */
 describe('agent: update_text_fields', async () => {
   const sandbox = workerSandbox()
@@ -175,5 +176,42 @@ describe('agent: update_text_fields', async () => {
     // conversation shows the error.
     await waitForEditableText(page, 'field_title', host, before)
     expect(await messageTexts(page)).toEqual([])
+  })
+
+  test('a text with Windows line endings keeps them', async () => {
+    const run = async (params: Record<string, unknown>) => {
+      const stored = nextMutation(page, 'pbBulkUpdateFieldValues')
+      const done = runComponentTool<BatchRewriteResult>(
+        page,
+        'update_text_fields',
+        params,
+      )
+      await applyDiff(page)
+      expect((await done).acceptedCount).toBeGreaterThan(0)
+      return (await stored).items
+    }
+    const field = { uuid: TEXT, fieldName: 'field_text' }
+
+    // As Drupal's forms save it.
+    await run({
+      updates: [
+        {
+          ...field,
+          value: '<ul>\r\n<li>One</li>\r\n<li>Two</li>\r\n</ul>',
+        },
+      ],
+    })
+    // The model writes line feeds.
+    expect(
+      await run({
+        operations: [{ ...field, search: '<li>Two</li>\n', replace: '' }],
+      }),
+    ).toEqual([
+      {
+        uuid: TEXT,
+        name: 'field_text',
+        value: '<ul>\r\n<li>One</li>\r\n</ul>',
+      },
+    ])
   })
 })

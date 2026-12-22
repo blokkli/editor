@@ -7,6 +7,7 @@ import { getRuntimeOptionValue } from '#blokkli/runtime-helpers'
 import { parseHtmlDocument, setInertHtml } from '#blokkli/editor/helpers/html'
 import type { BlokkliApp } from '#blokkli/editor/types/app'
 import { itemEntityType } from '#blokkli-build/config'
+import { unixLines } from '../../shared/textEdits'
 import type { BlockOptionsMap } from './schemas'
 import type { FieldValueType } from '#blokkli/editor/providers/fieldValue'
 
@@ -210,16 +211,48 @@ export function getParagraphChildren(
   return result
 }
 
+type TextOperation = { search: string; replace: string; selector?: boolean }
+
 /**
  * Apply completed search/replace operations to an original value.
  * For each operation, tries exact match first, then whitespace-normalized.
  * When `selector` is true, uses CSS selector matching on parsed HTML.
+ *
+ * The result has the value's line endings. A text that a form saved has
+ * `\r\n`, while the model and the HTML parser write `\n`: the operations are
+ * applied to the text with `\n`.
  */
 export function applyOperations(
   originalValue: string,
-  operations: Array<{ search: string; replace: string; selector?: boolean }>,
+  operations: TextOperation[],
 ): string {
-  let result = originalValue
+  const value = unixLines(originalValue)
+  const isWindows =
+    value !== originalValue && windowsLines(value) === originalValue
+  // With both line endings in one text, the untouched lines couldn't get
+  // theirs back.
+  if (value !== originalValue && !isWindows) {
+    return applyInOrder(originalValue, operations)
+  }
+
+  const result = applyInOrder(
+    value,
+    operations.map((op) => ({
+      ...op,
+      search: unixLines(op.search),
+      replace: unixLines(op.replace),
+    })),
+  )
+  return isWindows ? windowsLines(result) : result
+}
+
+/** A text that has `\n` for every line's end, with `\r\n` instead. */
+function windowsLines(text: string): string {
+  return text.replace(/\n/g, '\r\n')
+}
+
+function applyInOrder(value: string, operations: TextOperation[]): string {
+  let result = value
   for (const op of operations) {
     if (op.selector) {
       result = applySelectorOperation(result, op.search, op.replace)

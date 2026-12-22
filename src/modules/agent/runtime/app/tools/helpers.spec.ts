@@ -84,4 +84,53 @@ describe('applyOperations', () => {
       ]),
     ).toBe('<p>Preis 10 &mdash; neu</p>')
   })
+
+  // Forms save a text with `\r\n`. The model writes `\n`, and so does the HTML
+  // parser.
+  describe('on a text with Windows line endings', () => {
+    it('removes a line with its line break', () => {
+      expect(
+        applyOperations('A\r\nTwo.\r\nC', [{ search: 'Two.\n', replace: '' }]),
+      ).toBe('A\r\nC')
+    })
+
+    it('gives the replacement the same line endings', () => {
+      expect(
+        applyOperations('<p>A</p>\r\n\r\n<p>B</p>\r\n', [
+          { search: '<p>A</p>\n\n', replace: '<p>1</p>\n<p>2</p>\n\n' },
+        ]),
+      ).toBe('<p>1</p>\r\n<p>2</p>\r\n\r\n<p>B</p>\r\n')
+    })
+
+    it('finds an element with line breaks by its selector', () => {
+      expect(
+        applyOperations('<p>A</p>\r\n<ul>\r\n<li>B</li>\r\n</ul>', [
+          { search: 'ul', replace: '\n<li>C</li>\n', selector: true },
+        ]),
+      ).toBe('<p>A</p>\r\n<ul>\r\n<li>C</li>\r\n</ul>')
+    })
+
+    it('leaves it as it is when nothing is found', () => {
+      const stored = '<p>A</p>\r\n<p>B</p>'
+      expect(applyOperations(stored, [{ search: 'C\n', replace: 'D\n' }])).toBe(
+        stored,
+      )
+    })
+  })
+
+  it("takes an operation's Windows line endings as line feeds", () => {
+    expect(
+      applyOperations('A\nTwo.\nC', [
+        { search: 'Two.\r\n', replace: '2.\r\n' },
+      ]),
+    ).toBe('A\n2.\nC')
+  })
+
+  it('changes no other line of a text with both line endings', () => {
+    expect(
+      applyOperations('A\r\nTwo.\nC\r\nD', [
+        { search: 'Two.\n', replace: '2.\n' },
+      ]),
+    ).toBe('A\r\n2.\nC\r\nD')
+  })
 })
