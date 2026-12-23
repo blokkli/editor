@@ -55,10 +55,12 @@ export default defineBlokkliAgentTool({
     const validated = validateAdvancedConfig(params.config)
     if ('error' in validated) return validated
 
+    const { $t } = ctx.app
+
     // Start from a structured default so required fields (categories, series,
     // categoryColors) are present — they're ignored at render for advanced
     // charts but the type requires them.
-    const base = getDefaultChartData(ctx.app.config.colorOptions.value)
+    const base = getDefaultChartData(ctx.app.config.colorOptions.value, $t)
     const chartData: BlokkliChartData = {
       ...base,
       type: 'advanced',
@@ -73,7 +75,6 @@ export default defineBlokkliAgentTool({
     )
     if ('error' in resolved) return resolved
 
-    const { $t } = ctx.app
     const blockUuid = crypto.randomUUID()
 
     return {

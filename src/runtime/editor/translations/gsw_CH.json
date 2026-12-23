@@ -477,6 +477,7 @@
   "chartsCategoryAxisTitle": "Titel vo dr Kategorie-Achse",
   "chartsCategoryFilter": "Filterbari Kategorie-Achse",
   "chartsCategoryFilterLabel": "Filter-Bezeichnig",
+  "chartsCategoryNumber": "Kategorie @number",
   "chartsCsvAddFilter": "Filter zuefüege",
   "chartsCsvCategoryColumn": "Kategorie-Spalte",
   "chartsCsvCategoryColumnDescription": "D'verschiedene Wärt vo derre Spalte wärde zu de Kategorie vom Diagramm.",

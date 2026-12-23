@@ -6,7 +6,8 @@ import type {
   ChartType,
 } from '../../../types'
 import type { ColorOption } from '#blokkli/types/colors'
-import { getColorIdAtIndex } from '../../../helpers'
+import type { TextProvider } from '#blokkli/editor/providers/texts'
+import { defaultSeriesName, getColorIdAtIndex } from '../../../helpers'
 import { nextCategoryValue } from '../../../helpers/nextCategoryValue'
 import { getDefaultTypeOptions } from '../../../chart-types'
 
@@ -19,6 +20,7 @@ function clone(v: BlokkliChartData): BlokkliChartData {
 export function useChartEditorState(
   initial: BlokkliChartData,
   options: ColorOption[],
+  $t: TextProvider,
 ) {
   const data = ref<BlokkliChartData>(clone(initial))
   const stack = ref<BlokkliChartData[]>([clone(initial)])
@@ -72,7 +74,7 @@ export function useChartEditorState(
   }
 
   function addRow() {
-    data.value.categories.push(nextCategoryValue(data.value.categories))
+    data.value.categories.push(nextCategoryValue(data.value.categories, $t))
     for (const s of data.value.series) {
       s.data.push(0)
     }
@@ -86,7 +88,7 @@ export function useChartEditorState(
 
   function addSeries() {
     data.value.series.push({
-      name: `Series ${data.value.series.length + 1}`,
+      name: defaultSeriesName($t, data.value.series.length + 1),
       color: getColorIdAtIndex(data.value.series.length, options),
       data: Array.from<number>({ length: data.value.categories.length }).fill(
         0,

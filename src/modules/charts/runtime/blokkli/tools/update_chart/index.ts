@@ -88,7 +88,7 @@ export default defineBlokkliAgentTool({
   resultSchema: mutationResultSchema,
   requiredAdapterMethods: ['updateOptions'],
   execute(ctx, params) {
-    const { state } = ctx.app
+    const { state, $t } = ctx.app
     const options = ctx.app.config.colorOptions.value
 
     // Find the chart option key on this block.
@@ -105,10 +105,10 @@ export default defineBlokkliAgentTool({
       try {
         current = JSON.parse(rawData)
       } catch {
-        current = getDefaultChartData(options)
+        current = getDefaultChartData(options, $t)
       }
     } else {
-      current = getDefaultChartData(options)
+      current = getDefaultChartData(options, $t)
     }
 
     // Charts with a dynamic data source ignore inline categories/series at
@@ -167,8 +167,6 @@ export default defineBlokkliAgentTool({
     // Validate and normalize.
     const result = validateChartData(merged, options)
     if ('error' in result) return result
-
-    const { $t } = ctx.app
 
     return {
       type: 'options' as const,

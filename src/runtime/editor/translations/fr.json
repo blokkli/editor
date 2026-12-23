@@ -477,6 +477,7 @@
   "chartsCategoryAxisTitle": "Titre de l'axe des catégories",
   "chartsCategoryFilter": "Axe de catégories filtrable",
   "chartsCategoryFilterLabel": "Libellé du filtre",
+  "chartsCategoryNumber": "Catégorie @number",
   "chartsCsvAddFilter": "Ajouter un filtre",
   "chartsCsvCategoryColumn": "Colonne des catégories",
   "chartsCsvCategoryColumnDescription": "Les valeurs distinctes de cette colonne deviennent les catégories du graphique.",

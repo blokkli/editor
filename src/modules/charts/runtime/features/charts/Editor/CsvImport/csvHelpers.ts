@@ -1,7 +1,11 @@
 import type { TextProvider } from '#blokkli/editor/providers/texts'
 import type { ColorOption } from '#blokkli/types/colors'
 import type { ChartSeries } from '../../../../types'
-import { getColorIdAtIndex, parseNumericInput } from '../../../../helpers'
+import {
+  defaultSeriesName,
+  getColorIdAtIndex,
+  parseNumericInput,
+} from '../../../../helpers'
 
 export type CsvGrid = string[][]
 
@@ -543,11 +547,7 @@ export function gridToImportPayload(
     // Wide mode: each `series` column is a series, header is its name.
     for (const sCol of seriesCols) {
       registerSeries(
-        header[sCol] ||
-          $t('chartsSeriesNumber', 'Series @number').replace(
-            '@number',
-            String(seriesOrder.length + 1),
-          ),
+        header[sCol] || defaultSeriesName($t, seriesOrder.length + 1),
       )
     }
     for (const row of kept) {

@@ -477,6 +477,7 @@
   "chartsCategoryAxisTitle": "Titel der Kategorienachse",
   "chartsCategoryFilter": "Filterbare Kategorienachse",
   "chartsCategoryFilterLabel": "Filter-Bezeichnung",
+  "chartsCategoryNumber": "Kategorie @number",
   "chartsCsvAddFilter": "Filter hinzufügen",
   "chartsCsvCategoryColumn": "Kategorie-Spalte",
   "chartsCsvCategoryColumnDescription": "Die unterschiedlichen Werte dieser Spalte werden zu den Kategorien des Diagramms.",

@@ -32,7 +32,7 @@ export default defineBlokkliAgentTool({
   resultSchema: mutationResultSchema,
   requiredAdapterMethods: ['updateOptions'],
   execute(ctx, params) {
-    const { state } = ctx.app
+    const { state, $t } = ctx.app
     const options = ctx.app.config.colorOptions.value
 
     const chartOption = findChartOptionKey(ctx, params.uuid)
@@ -47,10 +47,10 @@ export default defineBlokkliAgentTool({
       try {
         current = JSON.parse(rawData)
       } catch {
-        current = getDefaultChartData(options)
+        current = getDefaultChartData(options, $t)
       }
     } else {
-      current = getDefaultChartData(options)
+      current = getDefaultChartData(options, $t)
     }
 
     if (current.type !== 'advanced') {
@@ -68,8 +68,6 @@ export default defineBlokkliAgentTool({
       ...current,
       advancedConfig: { parsed: validated.value },
     }
-
-    const { $t } = ctx.app
 
     return {
       type: 'options' as const,

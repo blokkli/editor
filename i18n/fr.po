@@ -2069,6 +2069,10 @@ msgctxt "chartsCategoryFilterLabel"
 msgid "Filter label"
 msgstr "Libellé du filtre"
 
+msgctxt "chartsCategoryNumber"
+msgid "Category @number"
+msgstr "Catégorie @number"
+
 msgctxt "chartsCsvAddFilter"
 msgid "Add filter"
 msgstr "Ajouter un filtre"

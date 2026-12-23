@@ -76,10 +76,10 @@ export default defineBlokkliAgentTool({
       try {
         data = JSON.parse(rawData)
       } catch {
-        data = getDefaultChartData(options)
+        data = getDefaultChartData(options, $t)
       }
     } else {
-      data = getDefaultChartData(options)
+      data = getDefaultChartData(options, $t)
     }
 
     // The `advanced` chart type stores raw ECharts config with no structured

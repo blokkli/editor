@@ -48,10 +48,10 @@ export default defineBlokkliAgentTool({
       try {
         current = JSON.parse(rawData)
       } catch {
-        current = getDefaultChartData(options)
+        current = getDefaultChartData(options, $t)
       }
     } else {
-      current = getDefaultChartData(options)
+      current = getDefaultChartData(options, $t)
     }
 
     if (current.type !== 'advanced') {

@@ -1,5 +1,6 @@
 import type { BlokkliChartData } from '../types'
 import type { ColorOption } from '#blokkli/types/colors'
+import type { TextProvider } from '#blokkli/editor/providers/texts'
 import { canonicalColorId } from '#blokkli/helpers/colors'
 import { detectDateFormat } from './dateFormat'
 
@@ -46,14 +47,33 @@ export function getColorIdAtIndex(
   return canonicalColorId(option)
 }
 
-export function getDefaultChartData(options: ColorOption[]): BlokkliChartData {
+/** The name of a category that the user hasn't named, in their language. */
+export function defaultCategoryName($t: TextProvider, number: number): string {
+  return $t('chartsCategoryNumber', 'Category @number').replace(
+    '@number',
+    String(number),
+  )
+}
+
+/** The name of a series that the user hasn't named, in their language. */
+export function defaultSeriesName($t: TextProvider, number: number): string {
+  return $t('chartsSeriesNumber', 'Series @number').replace(
+    '@number',
+    String(number),
+  )
+}
+
+export function getDefaultChartData(
+  options: ColorOption[],
+  $t: TextProvider,
+): BlokkliChartData {
   return {
     title: '',
     type: 'bar',
-    categories: ['Category 1', 'Category 2', 'Category 3'],
+    categories: [1, 2, 3].map((number) => defaultCategoryName($t, number)),
     series: [
       {
-        name: 'Series 1',
+        name: defaultSeriesName($t, 1),
         color: getColorIdAtIndex(0, options),
         data: [30, 40, 35],
       },
