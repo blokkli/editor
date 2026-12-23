@@ -242,6 +242,49 @@ describe('The dialog of a field with several items', async () => {
     expect(await listedIds(page)).toEqual([guide, plan, map])
   })
 
+  test('the mouse wheel scrolls a long list, not the page, also while a media is dragged over it', async () => {
+    await open()
+    await dropBelowFirst('The plan')
+    await dropBelowFirst('The plan')
+    await expect
+      .poll(() => listedIds(page))
+      .toEqual([guide, plan, plan, plan, map])
+
+    const list = droppableList(page)
+    const scrollTop = () => list.evaluate((el) => el.scrollTop)
+    const pageOffset = () =>
+      withApp(page, (app) => ({ ...app.ui.artboardOffset.value }))
+    const { x, y } = await middle(list)
+    await page.mouse.move(x, y)
+    const before = await pageOffset()
+
+    await page.mouse.wheel(0, 40)
+    await expect.poll(scrollTop).toBe(40)
+
+    // The button is pressed outside the list, as in the library.
+    const box = (await list.boundingBox())!
+    await page.mouse.move(x, box.y + box.height + 15)
+    await page.mouse.down()
+    await startDrag(page, await mediaLibraryItem(page, 'The guide'))
+    await page.mouse.move(x, y, { steps: 5 })
+    await page.mouse.wheel(0, 1000)
+    await expect
+      .poll(() =>
+        list.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop),
+      )
+      .toBeLessThan(1)
+    expect(await pageOffset()).toEqual(before)
+
+    // The end of the list is a place to drop it now.
+    const last = (await handle(page, 4).boundingBox())!
+    await page.mouse.move(x, last.y + last.height - 2, { steps: 5 })
+    await nextFrames(page)
+    await page.mouse.up()
+    await expect
+      .poll(() => listedIds(page))
+      .toEqual([guide, plan, plan, plan, map, guide])
+  })
+
   /** Hold the first item outside the list until it's a drag to the page. */
   async function dragOut(): Promise<void> {
     const from = await middle(handle(page, 0))
