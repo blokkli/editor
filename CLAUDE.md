@@ -115,12 +115,13 @@ bun run styles:watch           # Watch and rebuild styles
 individual gates by hand.**
 
 ```bash
-bun run verify                 # format:fix, lint:fix, all 5 typechecks,
+bun run verify                 # format:fix, lint:fix, untranslated texts,
+                               # all 6 typechecks,
                                # phpcs and phpstan (Drupal's custom modules),
                                # unit tests. Does NOT run e2e (and says so).
 bun run verify -- e2e-drupal   # E2E against Drupal sandboxes (host, ddev running)
-bun run verify -- <gate>       # One gate only: format, lint, typecheck,
-                               # typecheck:runtime (etc.), php, unit,
+bun run verify -- <gate>       # One gate only: format, lint, texts,
+                               # typecheck, typecheck:runtime (etc.), php, unit,
                                # e2e-drupal
 bun run verify -- ci           # What GitHub runs (.github/workflows/ci.yml):
                                # checks instead of fixes, fails instead of

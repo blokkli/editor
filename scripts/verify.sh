@@ -15,6 +15,7 @@
 # Gates:
 #   format      format:fix (oxfmt + prettier, writes fixes)
 #   lint        lint:fix (oxlint + eslint, writes fixes)
+#   texts       texts the user sees that aren't translated (scripts/texts)
 #   typecheck   all six typecheck targets
 #   typecheck:build | typecheck:runtime | typecheck:server | typecheck:playground
 #   typecheck:sandbox-frontend | typecheck:sandbox-control (need the .nuxt of
@@ -144,6 +145,7 @@ case "$GATE" in
   '')
     gate_format
     run_gate "lint:fix" bun run lint:fix
+    run_gate "texts" bun run texts -- check
     run_gate "typecheck:build" bun run typecheck:build
     run_gate "typecheck:runtime" bun run typecheck:runtime
     run_gate "typecheck:server" bun run typecheck:server
@@ -158,6 +160,7 @@ case "$GATE" in
     STRICT=1
     run_gate "format" bun run format
     run_gate "lint" bun run lint
+    run_gate "texts" bun run texts -- check
     run_gate "typecheck:build" bun run typecheck:build
     run_gate "typecheck:runtime" bun run typecheck:runtime
     run_gate "typecheck:server" bun run typecheck:server
@@ -172,6 +175,9 @@ case "$GATE" in
     ;;
   lint | lint:fix)
     run_gate "lint:fix" bun run lint:fix
+    ;;
+  texts)
+    run_gate "texts" bun run texts -- check
     ;;
   typecheck)
     run_gate "typecheck:build" bun run typecheck:build
@@ -198,7 +204,7 @@ case "$GATE" in
     ;;
   *)
     printf 'Unknown gate: %s\n' "$GATE" >&2
-    printf 'Valid gates: format, lint, typecheck, typecheck:build,\n' >&2
+    printf 'Valid gates: format, lint, texts, typecheck, typecheck:build,\n' >&2
     printf 'typecheck:runtime, typecheck:server, typecheck:playground,\n' >&2
     printf 'typecheck:sandbox-frontend, typecheck:sandbox-control,\n' >&2
     printf 'php, unit, e2e-drupal, ci\n' >&2
