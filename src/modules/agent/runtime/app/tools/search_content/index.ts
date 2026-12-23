@@ -53,8 +53,11 @@ export default defineBlokkliAgentTool({
       params.tab,
       params.query,
     )
+    const { $t } = ctx.app
     return {
-      label: `Searched ${tab.title} for "${params.query}"`,
+      label: $t('aiAgentSearchContentDone', "Searched @tab for '@query'")
+        .replace('@tab', tab.title)
+        .replace('@query', params.query),
       result: items.map((item) => ({
         id: item.id,
         title: item.title,

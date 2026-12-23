@@ -170,7 +170,7 @@ defineCommands(() => {
     group: 'misc',
     label: $t('editFormEntityEdit', 'Edit @label').replace(
       '@label',
-      entity.value.label || 'Page',
+      entity.value.label || $t('entityTitleTourTitle', 'Page'),
     ),
     callback: onEditEntity,
     icon: 'bk_mdi_edit',

@@ -19,7 +19,11 @@
         <Icon name="bk_mdi_close" class="size-15" />
       </button>
     </div>
-    <FormTextDark ref="inputEl" v-model="text" :placeholder />
+    <FormTextDark
+      ref="inputEl"
+      v-model="text"
+      :placeholder="placeholder || $t('search', 'Search', { more: true })"
+    />
     <div
       class="relative"
       :class="{
@@ -82,7 +86,6 @@ const props = withDefaults(
     visibleItems?: number
   }>(),
   {
-    placeholder: 'Search...',
     itemHeight: 46,
     visibleItems: 10,
   },

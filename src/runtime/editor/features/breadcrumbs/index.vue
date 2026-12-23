@@ -83,7 +83,7 @@ defineBlokkliFeature({
   viewports: ['desktop'],
 })
 
-const { ui, selection, state, types, definitions, eventBus, context } =
+const { ui, selection, state, types, definitions, eventBus, context, $t } =
   useBlokkli()
 
 // Cache stores the full chain including field crumbs.
@@ -110,7 +110,10 @@ function getBlockLabel(bundle: string, props?: Record<string, any>): string {
 }
 
 const hostLabel = computed(
-  () => state.entity.value.bundleLabel || state.entity.value.label || 'Host',
+  () =>
+    state.entity.value.bundleLabel ||
+    state.entity.value.label ||
+    $t('entityTitleTourTitle', 'Page'),
 )
 
 function getFieldLabel(

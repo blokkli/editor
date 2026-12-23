@@ -766,6 +766,10 @@ msgctxt "aiAgentGetChartDataRunning"
 msgid "Getting chart data"
 msgstr "Chargement des données du graphique"
 
+msgctxt "aiAgentGetChartTypeOptionsDone"
+msgid "Got the options of the chart type '@type'"
+msgstr "Options du type de graphique «@type» lues"
+
 msgctxt "aiAgentGetChartTypeOptionsRunning"
 msgid "Getting chart options"
 msgstr "Chargement des options du graphique"
@@ -1013,6 +1017,10 @@ msgstr "Remplacement du média"
 msgctxt "aiAgentRetry"
 msgid "Retry"
 msgstr "Réessayer"
+
+msgctxt "aiAgentSearchContentDone"
+msgid "Searched @tab for '@query'"
+msgstr "Recherche dans «@tab» pour «@query» terminée"
 
 msgctxt "aiAgentSearchContentRunning"
 msgid "Searching content"
@@ -1359,6 +1367,10 @@ msgstr "@count images ont un texte alternatif."
 msgctxt "analyzeAltTextValidDescriptionOne"
 msgid "One image has an alt text."
 msgstr "Une image a un texte alternatif."
+
+msgctxt "analyzeAxeLabel"
+msgid "Axe (accessibility check)"
+msgstr "Axe (accessibilité)"
 
 msgctxt "analyzeButtonLabel"
 msgid "Analyze Page"
@@ -4662,9 +4674,17 @@ msgctxt "tourNext"
 msgid "Next"
 msgstr "Suivant"
 
+msgctxt "tourNextStep"
+msgid "Next tour step"
+msgstr "Étape suivante de la visite"
+
 msgctxt "tourPrev"
 msgid "Previous"
 msgstr "Précédent"
+
+msgctxt "tourPrevStep"
+msgid "Previous tour step"
+msgstr "Étape précédente de la visite"
 
 msgctxt "tourStartButton"
 msgid "Start the tour"
@@ -4701,6 +4721,10 @@ msgstr "La traduction est marquée comme obsolète."
 msgctxt "translations"
 msgid "Translations"
 msgstr "Traductions"
+
+msgctxt "translationsApplyError"
+msgid "Failed to apply translations."
+msgstr "Échec de l'application des traductions."
 
 msgctxt "translationsAutoTranslate"
 msgid "Auto-translate"
@@ -4829,6 +4853,10 @@ msgstr "Abandonner la traduction manuelle"
 msgctxt "translationsEditedManually"
 msgid "Manually edited"
 msgstr "Modifié manuellement"
+
+msgctxt "translationsLoadTextsError"
+msgid "Failed to load texts."
+msgstr "Échec du chargement des textes."
 
 msgctxt "translationsMarkUpToDate"
 msgid "Mark as up-to-date"

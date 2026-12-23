@@ -763,6 +763,10 @@ msgctxt "aiAgentGetChartDataRunning"
 msgid "Getting chart data"
 msgstr "Diagramm-Date wärde gholt"
 
+msgctxt "aiAgentGetChartTypeOptionsDone"
+msgid "Got the options of the chart type '@type'"
+msgstr "Optione vom Diagrammtyp «@type» gholt"
+
 msgctxt "aiAgentGetChartTypeOptionsRunning"
 msgid "Getting chart options"
 msgstr "Diagramm-Optione wärde gholt"
@@ -1010,6 +1014,10 @@ msgstr "Medie würd ersetzt"
 msgctxt "aiAgentRetry"
 msgid "Retry"
 msgstr "Nämol probiere"
+
+msgctxt "aiAgentSearchContentDone"
+msgid "Searched @tab for '@query'"
+msgstr "«@tab» nach «@query» duregsuecht"
 
 msgctxt "aiAgentSearchContentRunning"
 msgid "Searching content"
@@ -1356,6 +1364,10 @@ msgstr "@count Bilder hän e Alt-Teggscht."
 msgctxt "analyzeAltTextValidDescriptionOne"
 msgid "One image has an alt text."
 msgstr "Es Bild het e Alt-Teggscht."
+
+msgctxt "analyzeAxeLabel"
+msgid "Axe (accessibility check)"
+msgstr "Axe (Barrierefreiheit)"
 
 msgctxt "analyzeButtonLabel"
 msgid "Analyze Page"
@@ -4600,9 +4612,17 @@ msgctxt "tourNext"
 msgid "Next"
 msgstr "Neggscht"
 
+msgctxt "tourNextStep"
+msgid "Next tour step"
+msgstr "Nöchschte Schritt vo de Tour"
+
 msgctxt "tourPrev"
 msgid "Previous"
 msgstr "Zrugg"
+
+msgctxt "tourPrevStep"
+msgid "Previous tour step"
+msgstr "Vorherige Schritt vo de Tour"
 
 msgctxt "tourStartButton"
 msgid "Start the tour"
@@ -4639,6 +4659,10 @@ msgstr ""
 msgctxt "translations"
 msgid "Translations"
 msgstr ""
+
+msgctxt "translationsApplyError"
+msgid "Failed to apply translations."
+msgstr "Übersetzige hend nöd chönne aagwändet wärde."
 
 msgctxt "translationsAutoTranslate"
 msgid "Auto-translate"
@@ -4770,6 +4794,10 @@ msgstr "Manuelli Apassig verwerfe"
 msgctxt "translationsEditedManually"
 msgid "Manually edited"
 msgstr "Vo Hand agpasst"
+
+msgctxt "translationsLoadTextsError"
+msgid "Failed to load texts."
+msgstr "Text hend nöd chönne glade wärde."
 
 msgctxt "translationsMarkUpToDate"
 msgid "Mark as up-to-date"

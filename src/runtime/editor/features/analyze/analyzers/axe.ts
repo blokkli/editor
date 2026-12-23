@@ -130,7 +130,8 @@ export default defineAnalyzer<{
 
   return {
     id: 'axe',
-    label: 'Axe (Accessibility Check)',
+    label: (_langcode, $t) =>
+      $t('analyzeAxeLabel', 'Axe (accessibility check)'),
     requireRawPage: true,
     run: async function (ctx) {
       if (!axe) {

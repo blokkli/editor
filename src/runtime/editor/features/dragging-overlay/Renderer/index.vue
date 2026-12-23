@@ -70,6 +70,7 @@ const {
   permissions,
   selection,
   adapter,
+  $t,
 } = useBlokkli()
 
 const FIELD_MIN_DRAW_SIZE = 6
@@ -722,7 +723,9 @@ function getFieldTrail(field: BlokkliFieldElement): DropTargetLabelPart[] {
 
   // Start with the host entity.
   const hostLabel =
-    state.entity.value.bundleLabel || state.entity.value.label || 'Host'
+    state.entity.value.bundleLabel ||
+    state.entity.value.label ||
+    $t('entityTitleTourTitle', 'Page')
   parts.push({ type: 'host', text: hostLabel })
 
   // If this field is on a block (not the root entity), build the parent chain.

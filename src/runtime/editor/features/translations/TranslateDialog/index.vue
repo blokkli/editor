@@ -536,7 +536,8 @@ async function loadTexts() {
       selected.value[item.key] = translationState(item) !== 'translated'
     }
   } catch (e: any) {
-    errorMessage.value = e?.message || 'Failed to load texts.'
+    errorMessage.value =
+      e?.message || $t('translationsLoadTextsError', 'Failed to load texts.')
   } finally {
     isLoading.value = false
   }
@@ -638,7 +639,9 @@ async function applyTranslations() {
     }
     emit('close')
   } catch (e: any) {
-    errorMessage.value = e?.message || 'Failed to apply translations.'
+    errorMessage.value =
+      e?.message ||
+      $t('translationsApplyError', 'Failed to apply translations.')
   } finally {
     isApplying.value = false
   }

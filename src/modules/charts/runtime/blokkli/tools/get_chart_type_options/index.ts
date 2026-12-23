@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
 import { blockOptionsMapSchema } from '#blokkli/agent/app/tools/schemas'
 import { buildBlockOptionsMapFromDefinitions } from '#blokkli/agent/app/tools/helpers'
-import { getChartTypeRuntime } from '../../../chart-types'
+import { getChartType, getChartTypeRuntime } from '../../../chart-types'
 import { chartTypeEnum } from '../chart_schemas'
 
 const paramsSchema = z.object({
@@ -28,18 +28,25 @@ export default defineBlokkliAgentTool({
   },
   paramsSchema,
   resultSchema,
-  execute(_ctx, params) {
+  execute(ctx, params) {
     const def = getChartTypeRuntime(params.type)
     if (!def) {
       return { error: `Unknown chart type: ${params.type}` }
     }
+
+    // The model reads the options in English, the user their own language.
+    const { $t } = ctx.app
+    const typeLabel = getChartType(params.type, $t)?.editor.label
 
     return {
       result: {
         type: params.type,
         options: buildBlockOptionsMapFromDefinitions(def.editor.options),
       },
-      label: `Chart options for "${def.editor.label}"`,
+      label: $t(
+        'aiAgentGetChartTypeOptionsDone',
+        "Got the options of the chart type '@type'",
+      ).replace('@type', typeLabel ?? params.type),
     }
   },
 })
