@@ -137,6 +137,19 @@ export class ConversationLog {
     return this.list.length
   }
 
+  /**
+   * How long everything is that the entries hold, in characters: those before
+   * the given one, or all of them.
+   */
+  charactersBefore(id?: string): number {
+    const end = this.list.findIndex((entry) => entry.id === id)
+    const entries = end < 0 ? this.list : this.list.slice(0, end)
+    return entries.reduce(
+      (total, entry) => total + JSON.stringify(entry).length,
+      0,
+    )
+  }
+
   get last(): LogEntry | undefined {
     return this.list.at(-1)
   }

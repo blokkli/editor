@@ -218,6 +218,7 @@
   "aiAgentLoadSkill": "Skill «@label» lesen",
   "aiAgentLoadTools": "@count Tools geladen",
   "aiAgentLoadToolsOne": "1 Tool geladen",
+  "aiAgentMessageTooLong": "Die Nachricht ist zu lang. Kürzen Sie den Text oder hängen Sie weniger an.",
   "aiAgentMoveBlockDone": "@bundle verschoben",
   "aiAgentMoveBlocksDone": "@count Blöcke verschoben",
   "aiAgentMoveBlocksRunning": "Blöcke verschieben",

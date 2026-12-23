@@ -1,4 +1,8 @@
 import { createHash } from 'node:crypto'
+import {
+  MAX_CONVERSATION_IMAGE_DATA,
+  MAX_KEPT_IMAGES,
+} from '../../../shared/types'
 import type { ImageUpload } from '../../../shared/types'
 
 /**
@@ -9,22 +13,32 @@ import type { ImageUpload } from '../../../shared/types'
  */
 export class ImageStore {
   private images = new Map<string, string>()
+  private length = 0
 
   /**
-   * Keeps the bytes of an image. Returns whether the image is there now: not
-   * when the client has no bytes for it, or others.
+   * Keeps the bytes that a client sent for an image. Returns whether the
+   * image is there now: not when they are another's, or when there would be
+   * more than a conversation may have.
    */
   add({ id, data }: ImageUpload): boolean {
     if (this.images.has(id)) return true
-    if (!data) return false
+    if (
+      this.images.size >= MAX_KEPT_IMAGES ||
+      this.length + data.length > MAX_CONVERSATION_IMAGE_DATA
+    ) {
+      return false
+    }
     const bytes = Buffer.from(data, 'base64')
     if (createHash('sha256').update(bytes).digest('hex') !== id) return false
-    this.images.set(id, bytes.toString('base64'))
+    this.keep(id, bytes.toString('base64'))
     return true
   }
 
-  get size(): number {
-    return this.images.size
+  /** Keeps the bytes of an image that another store has checked. */
+  keep(id: string, data: string): void {
+    if (this.images.has(id)) return
+    this.images.set(id, data)
+    this.length += data.length
   }
 
   /** The bytes of an image, base64-encoded. */
@@ -34,8 +48,10 @@ export class ImageStore {
 
   /** Forgets every image but these. */
   retain(ids: Set<string>): void {
-    for (const id of this.images.keys()) {
-      if (!ids.has(id)) this.images.delete(id)
+    for (const [id, data] of this.images) {
+      if (ids.has(id)) continue
+      this.images.delete(id)
+      this.length -= data.length
     }
   }
 }

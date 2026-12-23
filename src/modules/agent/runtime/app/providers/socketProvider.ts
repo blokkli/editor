@@ -1,4 +1,5 @@
 import { ref, readonly, type Ref } from '#imports'
+import { protocolsFor, TOKEN_HEADER } from '#blokkli/agent/shared/connection'
 import type { ClientMessage, ServerMessage } from '#blokkli/agent/shared/types'
 import { routeAgent } from '#blokkli-build/agent-client'
 
@@ -11,10 +12,14 @@ export type SocketLifecycleHandlers = {
   onClose?: () => void
   onError?: (e: Event) => void
   onMaxReconnects?: () => void
+  /** The user gets no token, or the server refuses it: it doesn't try again. */
+  onUnauthorized?: () => void
 }
 
 export type SocketProvider = {
   isConnected: Readonly<Ref<boolean>>
+  /** It connects, or will try again. False when it has given up. */
+  isConnecting: Readonly<Ref<boolean>>
   send: (msg: ClientMessage) => void
   connect: () => void
   disconnect: () => void
@@ -22,13 +27,28 @@ export type SocketProvider = {
   setLifecycleHandlers: (handlers: SocketLifecycleHandlers) => void
 }
 
-export default function socketProvider(): SocketProvider {
+/**
+ * The connection to the agent's server. Each one needs a new token, which
+ * `getToken` asks the backend for: null when the user may not use the agent.
+ */
+export default function socketProvider(
+  getToken: () => Promise<string | null>,
+): SocketProvider {
   let ws: WebSocket | null = null
+  /** The token of the connection that is being opened. */
+  let openingWith: string | null = null
+  /**
+   * Counts the attempts to connect, and what ends one: one that finds
+   * another count when it has its token goes no further.
+   */
+  let attempt = 0
+  let isStarting = false
   let pingInterval: number | null = null
   let reconnectTimeout: number | null = null
   let reconnectAttempts = 0
 
   const isConnected = ref(false)
+  const isConnecting = ref(false)
 
   let messageHandler: ((data: ServerMessage) => void) | null = null
   let lifecycle: SocketLifecycleHandlers = {}
@@ -67,6 +87,8 @@ export default function socketProvider(): SocketProvider {
 
   function onWebSocketOpen(): void {
     isConnected.value = true
+    isConnecting.value = false
+    openingWith = null
     reconnectAttempts = 0
     pingInterval = window.setInterval(() => {
       send({ type: 'ping' })
@@ -80,10 +102,46 @@ export default function socketProvider(): SocketProvider {
       pingInterval = null
     }
     isConnected.value = false
+    isConnecting.value = true
     lifecycle.onClose?.()
 
+    const refused = openingWith
+    openingWith = null
+    if (refused) {
+      reconnectUnlessRefused(refused)
+    } else {
+      reconnect()
+    }
+  }
+
+  /**
+   * A connection that didn't open: the browser doesn't say why. A token that
+   * the server refuses will be refused the next time too, since the backend
+   * signs all of them with the same secret.
+   */
+  async function reconnectUnlessRefused(token: string): Promise<void> {
+    const current = attempt
+    const status = await fetch(routeAgent, {
+      headers: { [TOKEN_HEADER]: protocolsFor(token).join(', ') },
+    }).then(
+      (response) => response.status,
+      () => null,
+    )
+    if (current !== attempt) return
+    if (status === 401) {
+      isConnecting.value = false
+      lifecycle.onUnauthorized?.()
+    } else {
+      reconnect()
+    }
+  }
+
+  function reconnect(): void {
     reconnectAttempts++
     if (reconnectAttempts > MAX_RECONNECT_ATTEMPTS) {
+      // The user can ask for more.
+      reconnectAttempts = 0
+      isConnecting.value = false
       lifecycle.onMaxReconnects?.()
       return
     }
@@ -107,12 +165,34 @@ export default function socketProvider(): SocketProvider {
     }
   }
 
-  function connect(): void {
+  async function connect(): Promise<void> {
     if (
-      ws &&
-      (ws.readyState === WebSocket.OPEN ||
-        ws.readyState === WebSocket.CONNECTING)
+      isStarting ||
+      (ws &&
+        (ws.readyState === WebSocket.OPEN ||
+          ws.readyState === WebSocket.CONNECTING))
     ) {
+      return
+    }
+
+    const current = ++attempt
+    isStarting = true
+    isConnecting.value = true
+    let token: string | null
+    try {
+      token = await getToken()
+    } catch (error) {
+      console.error('Failed to obtain agent auth token:', error)
+      if (current !== attempt) return
+      isStarting = false
+      reconnect()
+      return
+    }
+    if (current !== attempt) return
+    isStarting = false
+    if (!token) {
+      isConnecting.value = false
+      lifecycle.onUnauthorized?.()
       return
     }
 
@@ -124,7 +204,8 @@ export default function socketProvider(): SocketProvider {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
     const url = `${protocol}//${window.location.host}${routeAgent}`
 
-    ws = new WebSocket(url)
+    openingWith = token
+    ws = new WebSocket(url, protocolsFor(token))
     ws.addEventListener('open', onWebSocketOpen)
     ws.addEventListener('close', onWebSocketClose)
     ws.addEventListener('error', onWebSocketError)
@@ -134,6 +215,9 @@ export default function socketProvider(): SocketProvider {
   // Detach listeners before close() so onWebSocketClose does not fire and
   // schedule a reconnect for an intentional teardown.
   function disconnect(): void {
+    attempt++
+    isStarting = false
+    openingWith = null
     clearTimers()
     if (ws) {
       detachListeners(ws)
@@ -141,10 +225,12 @@ export default function socketProvider(): SocketProvider {
       ws = null
     }
     isConnected.value = false
+    isConnecting.value = false
   }
 
   return {
     isConnected: readonly(isConnected),
+    isConnecting: readonly(isConnecting),
     send,
     connect,
     disconnect,

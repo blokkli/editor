@@ -7,6 +7,7 @@ import type {
   ClientPlanState,
   ClientPlanStep,
   ConversationStateSnapshot,
+  ImageRef,
   ImageUpload,
   MockScript,
   PageState,
@@ -21,8 +22,10 @@ import type {
   TurnEnd,
 } from '../../../shared/types'
 import {
+  MAX_CONVERSATION_IMAGE_DATA,
   MAX_CONVERSATION_IMAGES,
-  MAX_RESTORED_IMAGES,
+  MAX_CONVERSATION_LENGTH,
+  MAX_KEPT_IMAGES,
 } from '../../../shared/types'
 import { getDefaultModel, takesImages } from '../../../shared/models'
 import { coerceStringifiedParams } from '../../../shared/toolParams'
@@ -97,11 +100,16 @@ const serverTools: ServerSideTool[] = [
   retryToolCallTool,
 ]
 
+function sum(numbers: number[]): number {
+  return numbers.reduce((total, number) => total + number, 0)
+}
+
 /** All inputs of a `start` message, minus the peer. */
 export type SessionStartOptions = {
   /** The user's text. Empty when the message is only images. */
   prompt: string
-  images?: ImageUpload[]
+  /** Its images. Their bytes came before it ({@link Session.receiveImage}). */
+  images?: ImageRef[]
   apiKey: string
   authSecret: string
   selectedBlocks?: SelectedBlock[]
@@ -191,7 +199,7 @@ export class Session {
   /** The bytes of the images that the log names. */
   private images = new ImageStore()
 
-  /** Those of the conversation that the client is about to restore. */
+  /** Those that came for the message, or the restore, that follows them. */
   private receivedImages = new ImageStore()
   pendingToolCalls = new Map<
     string,
@@ -377,6 +385,7 @@ export class Session {
   }
 
   start(peer: Peer, options: SessionStartOptions): void {
+    const received = this.takeReceivedImages()
     if (this.isProcessing) {
       this.send(peer, {
         type: 'error',
@@ -392,6 +401,16 @@ export class Session {
         type: 'error',
         errorType: 'bad_request',
         message: 'The message is empty',
+      })
+      return
+    }
+    // What the message replaces doesn't count: shortening it helps.
+    const length = this.log.charactersBefore(options.replaces)
+    if (length > MAX_CONVERSATION_LENGTH) {
+      this.send(peer, {
+        type: 'error',
+        errorType: 'bad_request',
+        message: 'The conversation is too long',
       })
       return
     }
@@ -420,7 +439,7 @@ export class Session {
     this.stopRequested = false
     this.reportedChanges = []
 
-    this.runAgentLoop(peer, options)
+    this.runAgentLoop(peer, options, received)
   }
 
   /**
@@ -516,13 +535,18 @@ export class Session {
   }
 
   /**
-   * An image of the conversation that the client restores next. Over the
-   * limit it's not taken: the model is then told that there was one.
+   * An image of the message, or of the stored conversation, that comes next.
+   * Over the limit it's not taken: the model is then told that there was one.
    */
   receiveImage(image: ImageUpload): void {
-    if (this.receivedImages.size < MAX_RESTORED_IMAGES) {
-      this.receivedImages.add(image)
-    }
+    this.receivedImages.add(image)
+  }
+
+  /** The images that came since the last message or restore. */
+  private takeReceivedImages(): ImageStore {
+    const images = this.receivedImages
+    this.receivedImages = new ImageStore()
+    return images
   }
 
   /**
@@ -533,15 +557,13 @@ export class Session {
    * Not while the agent works: the conversation that is open isn't left for
    * another one in the middle of a response.
    *
-   * Its images are those received since the last restore
-   * ({@link receiveImage}).
+   * Its images are those that came before it ({@link receiveImage}).
    */
   successorFrom(
     snapshot: ConversationStateSnapshot,
     authSecret: string,
   ): Session | RestoreRefusal {
-    const images = this.receivedImages
-    this.receivedImages = new ImageStore()
+    const images = this.takeReceivedImages()
     if (this.isProcessing) return 'busy'
 
     const state = unpackState(snapshot, authSecret)
@@ -800,6 +822,7 @@ export class Session {
   private async runAgentLoop(
     peer: Peer,
     options: SessionStartOptions,
+    received: ImageStore,
   ): Promise<void> {
     const {
       prompt,
@@ -874,7 +897,11 @@ export class Session {
       // name it, and the failure is reported after that.
       let summarised = false
       let summaryFailure: unknown = null
-      if (this.overCeiling(images.length)) {
+      // One that was sent before may come without its bytes.
+      const bytesOf = ({ id }: ImageRef) =>
+        received.get(id) ?? this.images.get(id)
+      const incoming = images.map((image) => bytesOf(image)?.length ?? 0)
+      if (this.overCeiling(incoming)) {
         try {
           summarised = await this.summarise({
             peer,
@@ -946,9 +973,24 @@ export class Session {
 
       // The selection belongs to the message: a retry sends its own.
       const selection = selectionNote(selectedBlocks)
-      const lostImages = images.flatMap((image) =>
-        takesImages(models) && this.images.add(image) ? [] : [image.id],
-      )
+      // Usually there is room for all of them: a summary makes it. One that
+      // failed doesn't.
+      const room = this.imageRoom()
+      const lostImages = images.flatMap((image) => {
+        const data = bytesOf(image)
+        if (
+          !takesImages(models) ||
+          !data ||
+          !room.images ||
+          data.length > room.data
+        ) {
+          return [image.id]
+        }
+        room.images--
+        room.data -= data.length
+        this.images.keep(image.id, data)
+        return []
+      })
       const userPrompt = this.log.append({
         kind: 'prompt',
         ...(lostImages.length ? { lostImages } : {}),
@@ -1424,15 +1466,31 @@ export class Session {
    * (a long system prompt, a pasted document, a ceiling set too low) would
    * otherwise ask for a summary with every request, and gain nothing.
    *
-   * Or it has more images than a request may have, with the `incoming` ones
-   * of the user's next message.
+   * Or it has more images than a request may have, or larger ones, with the
+   * `incoming` ones of the user's next message (the length of each).
    */
-  private overCeiling(incoming = 0): boolean {
+  private overCeiling(incoming: number[] = []): boolean {
     const { contextTokens, floorTokens, images } = this.log
     return (
-      images.length + incoming > MAX_CONVERSATION_IMAGES ||
+      images.length + incoming.length > MAX_CONVERSATION_IMAGES ||
+      sum(incoming) > this.imageRoom().data ||
       contextTokens > Math.max(this.contextCeiling, 2 * floorTokens)
     )
+  }
+
+  /**
+   * How many more images the conversation can have, and how long their bytes
+   * can be. Counted as a request sends them: an image that two messages have
+   * is sent twice.
+   */
+  private imageRoom(): { images: number; data: number } {
+    const lengths = this.log.images.map(
+      ({ id }) => this.images.get(id)?.length ?? 0,
+    )
+    return {
+      images: Math.max(0, MAX_KEPT_IMAGES - lengths.length),
+      data: MAX_CONVERSATION_IMAGE_DATA - sum(lengths),
+    }
   }
 
   /**

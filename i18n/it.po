@@ -931,6 +931,10 @@ msgctxt "aiAgentLoadToolsOne"
 msgid "1 tool loaded"
 msgstr "1 strumento caricato"
 
+msgctxt "aiAgentMessageTooLong"
+msgid "The message is too long. Shorten it, or attach less text."
+msgstr "Il messaggio è troppo lungo. Accorcialo o allega meno testo."
+
 msgctxt "aiAgentMoveBlockDone"
 msgid "Moved @bundle"
 msgstr "Blocco «@bundle» spostato"

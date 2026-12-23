@@ -94,6 +94,7 @@ import InlineActions from '#blokkli/editor/components/InlineActions/index.vue'
 import InlineActionsButton from '#blokkli/editor/components/InlineActions/Button/index.vue'
 import { FlexTextarea } from '#blokkli/editor/components'
 import { useAgent } from '#blokkli/agent/app/composables/useAgent'
+import { promptWithAttachments } from '#blokkli/agent/app/helpers/attachments'
 import { isHistorySnapshotReachable } from '#blokkli/agent/app/helpers/historySignature'
 
 const props = defineProps<{
@@ -156,6 +157,8 @@ function submitEdit(): void {
     cancelEdit()
     return
   }
+  // What the user wrote stays when it's too long.
+  if (!agent.checkLength(promptWithAttachments(next, props.attachments))) return
   isEditing.value = false
   agent.rollbackAndSend(props.id, next)
 }

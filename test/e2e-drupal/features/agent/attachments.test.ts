@@ -1,6 +1,7 @@
 import { setup } from '@nuxt/test-utils/e2e'
 import type { Page } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { MAX_PROMPT_LENGTH } from '../../../../src/modules/agent/runtime/shared/types'
 import type { MockScript } from '#blokkli/agent/shared/types'
 import {
   attachText,
@@ -11,6 +12,7 @@ import {
   waitForAgentReply,
   withoutNoteRows,
 } from '../../support/agent'
+import { dismissMessages, shownMessages } from '../../support/overlays'
 import { resetSandbox, sandboxHost, workerSandbox } from '../../support/sandbox'
 import { editorPath, openEditor } from '../../support/session'
 
@@ -77,5 +79,36 @@ describe('agent: the attachments of a message', async () => {
         await message.locator('[data-test="agent-attachment"]').count(),
       ).toBe(1)
     }
+  })
+
+  it('leave no room for an edit that is too long', async () => {
+    const message = page.locator('[data-test="agent-user-message"]').last()
+    const tooLong = 'y'.repeat(MAX_PROMPT_LENGTH)
+    await message.hover()
+    await message.locator('[data-test="agent-message-edit"]').click()
+    const input = page.locator('[data-test="agent-message-edit-input"]')
+    await input.fill(tooLong)
+    await page.locator('[data-test="agent-message-edit-save"]').click()
+
+    await expect.poll(() => shownMessages(page)).toHaveLength(1)
+    // What the user wrote is still there, to be shortened.
+    expect((await input.inputValue()).length).toBe(tooLong.length)
+    await input.press('Escape')
+    await dismissMessages(page)
+  })
+
+  it('stay in the input when they are too long to send', async () => {
+    const messages = page.locator('[data-test="agent-user-message"]')
+    const before = await messages.count()
+    await attachText(page, 'x'.repeat(MAX_PROMPT_LENGTH))
+    await submitAgentPrompt(page, 'Summarise this')
+
+    await expect.poll(() => shownMessages(page)).toHaveLength(1)
+    expect(await messages.count()).toBe(before)
+    const input = page.locator('[data-test="agent-input"]')
+    expect(await input.locator('textarea').inputValue()).toBe('Summarise this')
+    expect(await input.locator('[data-test="agent-attachment"]').count()).toBe(
+      1,
+    )
   })
 })

@@ -714,17 +714,51 @@ export const MAX_MESSAGE_IMAGES = 10
 export const MAX_CONVERSATION_IMAGES = 90
 
 /**
- * How many images the server takes for a restore. A conversation can have
- * more than {@link MAX_CONVERSATION_IMAGES}, since its summary may fail.
+ * The most images that a conversation ever has, and that the server takes
+ * for a restore: more than {@link MAX_CONVERSATION_IMAGES}, since its
+ * summary may fail.
  */
-export const MAX_RESTORED_IMAGES = MAX_CONVERSATION_IMAGES + MAX_MESSAGE_IMAGES
+export const MAX_KEPT_IMAGES = MAX_CONVERSATION_IMAGES + MAX_MESSAGE_IMAGES
 
 /**
- * How long the bytes of an image may be, base64-encoded. A message of the
- * WebSocket with {@link MAX_MESSAGE_IMAGES} of them has to stay below 16 MB,
- * the most that Bun's server takes.
+ * How long the bytes of an image may be, base64-encoded: 2.4 MB of them. The
+ * editor scales an image to what the models look at, so a photo with a lot
+ * of detail stays below it.
  */
-export const MAX_IMAGE_DATA = 1_100_000
+export const MAX_IMAGE_DATA = 3_200_000
+
+/**
+ * How long the bytes of a conversation's images may be together,
+ * base64-encoded. The server has them in memory, and sends all of them with
+ * every request. Over it, the conversation starts again from a summary. A
+ * message always fits.
+ */
+export const MAX_CONVERSATION_IMAGE_DATA = MAX_MESSAGE_IMAGES * MAX_IMAGE_DATA
+
+/**
+ * How long a message of the user may be, with the texts attached to it, in
+ * characters. The models with the largest context don't take much more.
+ */
+export const MAX_PROMPT_LENGTH = 1_000_000
+
+/**
+ * How long everything a conversation holds may be, in characters, for it to
+ * take another message. That is more than the models with the largest
+ * context take, and its summary comes long before: this is for one whose
+ * messages never reach the model.
+ *
+ * With one more message, it still fits into {@link MAX_SOCKET_MESSAGE} when
+ * it's stored, at 3.1 bytes per character at most: a conversation that
+ * doesn't fit can't be opened again.
+ */
+export const MAX_CONVERSATION_LENGTH = 4_000_000
+
+/**
+ * How large a message of the WebSocket may be, in bytes. The server refuses
+ * a larger one before it has it in memory, and closes the connection. The
+ * largest that the editor sends is a stored conversation.
+ */
+export const MAX_SOCKET_MESSAGE = 16_000_000
 
 const imageFields = {
   id: z.string().regex(/^[0-9a-f]{64}$/),
@@ -732,13 +766,15 @@ const imageFields = {
   height: z.number().int().positive(),
 }
 
-/**
- * An image as the editor sends it: the fields of its block and its bytes,
- * base64-encoded. Without them, the browser no longer has it.
- */
+/** An image of a message, as the editor names it: the fields of its block. */
+const imageRefSchema = z.object(imageFields)
+
+export type ImageRef = z.infer<typeof imageRefSchema>
+
+/** The bytes of an image, base64-encoded. */
 const imageUploadSchema = z.object({
-  ...imageFields,
-  data: z.string().max(MAX_IMAGE_DATA).optional(),
+  id: imageFields.id,
+  data: z.string().max(MAX_IMAGE_DATA),
 })
 
 export type ImageUpload = z.infer<typeof imageUploadSchema>
@@ -1007,7 +1043,6 @@ export const pageChangesSchema = z.object({
 export type PageChanges = z.infer<typeof pageChangesSchema>
 
 export const clientMessageSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('authenticate'), authToken: z.string() }),
   z.object({
     type: z.literal('init'),
     toolNames: z.array(z.string()),
@@ -1021,8 +1056,12 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('start'),
     /** Empty for a message that is only images. */
-    prompt: z.string(),
-    images: z.array(imageUploadSchema).max(MAX_MESSAGE_IMAGES).optional(),
+    prompt: z.string().max(MAX_PROMPT_LENGTH),
+    /**
+     * The message's images. The bytes of each came before it (`image`), or
+     * the browser no longer has them.
+     */
+    images: z.array(imageRefSchema).max(MAX_MESSAGE_IMAGES).optional(),
     selectedBlocks: z.array(selectedBlockSchema).optional(),
     /**
      * Live editor state at the moment the user sent this message. Always a
@@ -1078,14 +1117,11 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('get_transcript') }),
   z.object({ type: z.literal('new_conversation') }),
   /**
-   * One of the images that the stored conversation needs, ahead of the
-   * `restore_conversation` that brings it back. Each comes on its own: all of
-   * them can be more than a message may hold.
+   * An image of what follows: of the user's message (`start`), or of the
+   * stored conversation (`restore_conversation`). Each comes on its own: all
+   * of them can be more than a message may hold.
    */
-  z.object({
-    type: z.literal('restore_image'),
-    image: imageUploadSchema,
-  }),
+  z.object({ type: z.literal('image'), image: imageUploadSchema }),
   z.object({
     type: z.literal('restore_conversation'),
     state: conversationStateSnapshotSchema,
@@ -1104,7 +1140,6 @@ export type ClientMessage = z.infer<typeof clientMessageSchema>
  * Messages sent from server to client over WebSocket.
  */
 export type ServerMessage =
-  | { type: 'authenticated' }
   | {
       type: 'tool_call'
       callId: string

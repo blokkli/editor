@@ -87,7 +87,8 @@
         >
           <TransitionHeight opacity :duration="300">
             <div
-              v-if="!isConnected && hasBeenReady"
+              v-if="isConnecting"
+              data-test="agent-reconnecting"
               class="border-b border-b-mono-300 border-dashed flex items-center gap-8 text-sm bg-red-light font-medium text-red-normal p-10"
             >
               <Icon name="loader" class="size-18" />
@@ -125,10 +126,10 @@
       </PanelSheet>
     </BlokkliTransition>
   </DropHandler>
-  <div
-    v-else-if="!hasBeenReady"
-    class="flex items-center justify-center gap-8 p-20 text-mono-500"
-  >
+  <div v-else-if="connectionError" class="bk p-10">
+    <ConversationError v-bind="connectionError" @retry="connect" />
+  </div>
+  <div v-else class="flex items-center justify-center gap-8 p-20 text-mono-500">
     <Icon name="loader" />
     <span>{{ $t('aiAgentConnecting', 'Connecting', { more: true }) }}</span>
   </div>
@@ -150,6 +151,7 @@ import {
   BlokkliTransition,
 } from '#blokkli/editor/components'
 import Conversation from '#blokkli/agent/app/components/Conversation/index.vue'
+import ConversationError from '#blokkli/agent/app/components/Conversation/Item/Error/index.vue'
 import PendingMutation from './PendingMutation/index.vue'
 import Welcome from './Welcome/index.vue'
 import AgentInput from './Input/index.vue'
@@ -189,7 +191,7 @@ const {
   draftAttachments,
   isAttaching,
 } = agent
-const { isConnected } = agent.socket
+const { isConnecting } = agent.socket
 const {
   items: conversation,
   activeItem,
@@ -206,12 +208,25 @@ const supportsFeedback = computed(
   () => !!app.adapter.agentConversations?.submitFeedback,
 )
 
+// Why the agent was never ready: the conversation, which has the errors
+// afterwards, isn't shown before.
+const connectionError = computed(() =>
+  hasBeenReady.value
+    ? undefined
+    : conversation.value.findLast((item) => item.type === 'error'),
+)
+
+function connect() {
+  if (connectionError.value) agent.conversation.clearAll()
+  agent.connect()
+}
+
 // Connect when sidebar first becomes visible (provider guards against duplicate calls)
 watch(
   () => props.isShown,
   (isShown) => {
     if (isShown) {
-      agent.connect()
+      connect()
     }
   },
   { immediate: true },
@@ -335,13 +350,16 @@ function onSubmit(submitAttachments: Attachment[]) {
   )
     return
 
+  const prompt = promptWithAttachments(text, submitAttachments)
+  if (!agent.checkLength(prompt)) return
+
   const selectedBlocks = snapshotSelectedBlocks(app)
 
   if (!submitAttachments.length) {
     agent.sendPrompt({ prompt: draft.value, selectedBlocks })
   } else {
     agent.sendPrompt({
-      prompt: promptWithAttachments(text, submitAttachments),
+      prompt,
       displayPrompt: text,
       attachments: submitAttachments,
       selectedBlocks,

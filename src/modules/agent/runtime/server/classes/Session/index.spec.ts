@@ -2,10 +2,16 @@ import { createHash } from 'node:crypto'
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import { z } from 'zod'
 import type { Peer } from 'crossws'
+import {
+  MAX_CONVERSATION_LENGTH,
+  MAX_IMAGE_DATA,
+  MAX_PROMPT_LENGTH,
+  MAX_SOCKET_MESSAGE,
+} from '../../../shared/types'
 import type {
   ConversationStateSnapshot,
   GenericContentBlock,
-  ImageUpload,
+  ImageRef,
   MockScript,
   PageChanges,
   PageContext,
@@ -174,6 +180,16 @@ function isOpening(blocks: GenericContentBlock[]): boolean {
   return first?.type === 'note' && first.text.startsWith('Editor state: ')
 }
 
+/** An image as the editor has it: without its bytes when they are gone. */
+type Picture = ImageRef & { data?: string }
+
+/** Sends the bytes of images, ahead of the message that names them. */
+function sendImages(session: Session, images: Picture[] = []): void {
+  for (const { id, data } of images) {
+    if (data) session.receiveImage({ id, data })
+  }
+}
+
 type SetupOptions = {
   /**
    * Sees every message the session sends. `true` means that the message is
@@ -197,6 +213,7 @@ function setup(
   let turnEnded: (() => void) | null = null
 
   const peer = {
+    websocket: {},
     send(data: string) {
       const message = JSON.parse(data) as ServerMessage
       sent.push(message)
@@ -249,11 +266,21 @@ function setup(
     },
     sent,
     /** Sends a prompt and waits for the turn to end. */
-    prompt(prompt: string, options: Partial<SessionStartOptions> = {}) {
+    prompt(
+      prompt: string,
+      {
+        images,
+        ...options
+      }: Omit<Partial<SessionStartOptions>, 'images'> & {
+        images?: Picture[]
+      } = {},
+    ) {
       return new Promise<void>((resolve) => {
         turnEnded = resolve
+        sendImages(session, images)
         session.start(peer, {
           prompt,
+          images: images?.map(({ data: _data, ...image }) => image),
           apiKey: '',
           authSecret: SECRET,
           ...options,
@@ -273,9 +300,9 @@ function setup(
     restore(
       state: ConversationStateSnapshot,
       secret = SECRET,
-      images: ImageUpload[] = [],
+      images: Picture[] = [],
     ): RestoreRefusal | null {
-      for (const image of images) session.receiveImage(image)
+      sendImages(session, images)
       const restored = session.successorFrom(state, secret)
       if (typeof restored === 'string') return restored
       session.detach()
@@ -4661,8 +4688,8 @@ describe('a refused call', () => {
 })
 
 describe('the images of a message', () => {
-  /** An image as the editor sends it. Its bytes are only compared. */
-  const picture = (content: string): Required<ImageUpload> => {
+  /** An image as the editor has it. Its bytes are only compared. */
+  const picture = (content: string | Buffer): Required<Picture> => {
     const bytes = Buffer.from(content)
     return {
       id: createHash('sha256').update(bytes).digest('hex'),
@@ -4672,9 +4699,16 @@ describe('the images of a message', () => {
     }
   }
   /** The same image, of which the editor no longer has the bytes. */
-  const gone = ({ data: _data, ...upload }: Required<ImageUpload>) => upload
+  const gone = ({ data: _data, ...image }: Picture): Picture => image
 
-  const block = ({ id, width, height }: ImageUpload) => ({
+  /** An image of the size that one can have at most. */
+  const large = (name: number) => {
+    const bytes = Buffer.alloc((MAX_IMAGE_DATA / 4) * 3)
+    bytes.writeInt32BE(name)
+    return picture(bytes)
+  }
+
+  const block = ({ id, width, height }: ImageRef) => ({
     type: 'image' as const,
     id,
     width,
@@ -4842,14 +4876,14 @@ describe('the images of a message', () => {
       const failing = new Error('Overloaded')
       env.play([...many.slice(0, 9).map(() => []), failing, failing])
       for (const images of many) await env.prompt('Look.', { images })
-      expect(needed(env)).toHaveLength(110)
+      // A hundred, which is as many as it can have.
+      const lost = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10]
+      expect(sent(env).map((row) => row.filter(isLost).length)).toEqual(lost)
+      expect(needed(env)).toHaveLength(100)
 
       const later = setup([])
-      later.restore(env.state(), SECRET, many.flat().reverse())
-      // The latest hundred.
-      expect(sent(later).map((row) => row.filter(isLost).length)).toEqual([
-        10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-      ])
+      later.restore(env.state(), SECRET, many.flat())
+      expect(sent(later).map((row) => row.filter(isLost).length)).toEqual(lost)
     })
 
     it.each([
@@ -4888,6 +4922,10 @@ describe('the images of a message', () => {
     const over = { inputTokens: 1100, outputTokens: 10 }
     const summaries = (env: ReturnType<typeof setup>) =>
       env.transcript().requests.map((r) => r.purpose ?? 'turn')
+    const summary: StreamEvent[] = [
+      { type: 'block', block: text('They looked at images.') },
+      { type: 'message_end', stop_reason: 'end_turn' },
+    ]
 
     it('go, but for those of the message that comes next', async () => {
       const env = setup([
@@ -4957,5 +4995,128 @@ describe('the images of a message', () => {
       expect(summaries(env).slice(-3)).toEqual(['summary', 'turn', 'turn'])
       expect(errors(env)).toEqual([])
     })
+
+    it('are a reason for the summary when they are too large together', async () => {
+      const env = setup([])
+      const made = env.play([[], [], summary])
+      const ten = Array.from({ length: 10 }, (_, i) => large(i))
+      await env.prompt('Look.', { images: ten })
+      await env.prompt('Go on.')
+      expect(summaries(env)).toEqual(['turn', 'turn'])
+
+      const next = large(10)
+      await env.prompt('And this?', { images: [next] })
+      expect(summaries(env)).toEqual(['turn', 'turn', 'summary', 'turn'])
+      expect(sent(env)).toEqual([[block(next), text('And this?')]])
+      expect(errors(env)).toEqual([])
+      // The server has forgotten the others.
+      const { images } = made.at(-1)!
+      expect(ten.map(({ id }) => images?.(id))).toEqual(
+        ten.map(() => undefined),
+      )
+      expect(images?.(next.id)).toBe(next.data)
+    })
+
+    it('count for each message that has them', async () => {
+      const env = setup([])
+      const same = large(0)
+      env.play([...Array.from({ length: 10 }, () => []), summary])
+      for (let i = 0; i < 10; i++) await env.prompt('Look.', { images: [same] })
+      expect(summaries(env)).not.toContain('summary')
+      await env.prompt('Look.', { images: [same] })
+      expect(summaries(env).slice(-2)).toEqual(['summary', 'turn'])
+    })
+
+    it('are lost rather than too large when there is no summary', async () => {
+      const env = setup([])
+      env.play([[], new Error('Overloaded'), summary])
+      const ten = Array.from({ length: 10 }, (_, i) => large(i))
+      await env.prompt('Look.', { images: ten })
+      await env.prompt('And this?', { images: [large(10)] })
+      expect(sent(env)).toEqual([
+        [...ten.map(block), text('Look.')],
+        [LOST, text('And this?')],
+      ])
+      // A retry has another summary, which makes room for it.
+      await env.prompt('And this?', {
+        images: [large(10)],
+        replaces: env.recorded()[1],
+      })
+      expect(sent(env)).toEqual([[block(large(10)), text('And this?')]])
+    })
+  })
+
+  it('are not kept when more come than a message can have', async () => {
+    const env = setup(replies)
+    const eleven = Array.from({ length: 11 }, (_, i) => large(i))
+    for (const { id, data } of eleven) env.session.receiveImage({ id, data })
+    env.session.start(env.peer, {
+      prompt: 'Look.',
+      images: [gone(eleven[0]!), gone(eleven[10]!)] as ImageRef[],
+      apiKey: '',
+      authSecret: SECRET,
+    })
+    await expect
+      .poll(() => sent(env))
+      .toEqual([[block(eleven[0]!), LOST, text('Look.')]])
+  })
+})
+
+describe('a conversation that never reaches the model', () => {
+  const FULL = MAX_CONVERSATION_LENGTH / MAX_PROMPT_LENGTH
+
+  /** A conversation that has as many of the longest messages. */
+  async function withMessages(count: number, text: () => string) {
+    const env = setup([])
+    // Every request fails, so nothing counts its tokens.
+    env.play(Array.from({ length: count + 2 }, () => new Error('Too long')))
+    for (let i = 0; i < count; i++) await env.prompt(text())
+    expect(env.recorded()).toHaveLength(count)
+    return env
+  }
+
+  const plain = () => 'x'.repeat(MAX_PROMPT_LENGTH)
+
+  it('can be made shorter by a message that replaces one', async () => {
+    const env = await withMessages(FULL, plain)
+    await env.prompt('Short.', { replaces: env.recorded()[1] })
+    expect(env.recorded()).toHaveLength(FULL + 1)
+    expect(env.stored().map((entry) => entry.kind)).toEqual([
+      'prompt',
+      'prompt',
+    ])
+  })
+
+  it('can always be opened again', async () => {
+    // Text that hardly gets smaller when it's packed.
+    const dense = () =>
+      Array.from({ length: MAX_PROMPT_LENGTH - 1000 }, () =>
+        String.fromCharCode(0x100 + Math.random() * 0xd600),
+      ).join('')
+    const env = await withMessages(FULL, dense)
+    // Just below the limit, so it takes one more.
+    await env.prompt(dense())
+    expect(env.recorded()).toHaveLength(FULL + 1)
+    const restore = { type: 'restore_conversation', state: env.state() }
+    expect(Buffer.byteLength(JSON.stringify(restore))).toBeLessThan(
+      MAX_SOCKET_MESSAGE,
+    )
+  })
+
+  it('takes no more messages when it is too long', async () => {
+    const env = await withMessages(FULL, plain)
+
+    env.session.start(env.peer, {
+      prompt: 'One more.',
+      apiKey: '',
+      authSecret: SECRET,
+    })
+    expect(env.sent.at(-1)).toMatchObject({
+      type: 'error',
+      errorType: 'bad_request',
+      message: 'The conversation is too long',
+    })
+    expect(env.recorded()).toHaveLength(FULL)
+    expect(env.session.isProcessing).toBe(false)
   })
 })

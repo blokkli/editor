@@ -218,6 +218,7 @@
   "aiAgentLoadSkill": "Uso della competenza «@label»",
   "aiAgentLoadTools": "Strumenti caricati: @count",
   "aiAgentLoadToolsOne": "1 strumento caricato",
+  "aiAgentMessageTooLong": "Il messaggio è troppo lungo. Accorcialo o allega meno testo.",
   "aiAgentMoveBlockDone": "Blocco «@bundle» spostato",
   "aiAgentMoveBlocksDone": "@count blocchi spostati",
   "aiAgentMoveBlocksRunning": "Spostamento di blocchi",

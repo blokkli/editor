@@ -26,8 +26,8 @@ export type ImagesProvider = {
   /** Where a component finds an image. Null when it's no longer there. */
   url: (id: string) => string | null
   /**
-   * The images as the server gets them. One that is no longer there comes
-   * without its bytes: the model is then told that there was one.
+   * The bytes of the images, as the server gets them. One that is no longer
+   * there is left out: the model is then told that there was one.
    */
   uploads: (images: ImageAttachment[]) => Promise<ImageUpload[]>
   /** Keeps the images of a conversation, for the next time it's opened. */
@@ -66,15 +66,16 @@ export default function imagesProvider(): ImagesProvider {
     }
   }
 
-  function uploads(images: ImageAttachment[]): Promise<ImageUpload[]> {
-    return Promise.all(
-      images.map(async ({ id, width, height }) => {
+  async function uploads(images: ImageAttachment[]): Promise<ImageUpload[]> {
+    const all = await Promise.all(
+      images.map(async ({ id }) => {
         const blob = blobs.get(id)
         // The browser can have deleted what is behind a stored blob.
         const data = blob && (await toBase64(blob).catch(() => undefined))
-        return { id, width, height, data }
+        return data ? { id, data } : []
       }),
     )
+    return all.flat()
   }
 
   async function keep(

@@ -6,13 +6,17 @@ import type {
   UserConversationItem,
 } from '#blokkli/agent/app/types'
 import type {
+  ImageUpload,
   ServerMessage,
   PageContext,
   RestoreRefusal,
   RoutingResponse,
   SelectedBlock,
 } from '#blokkli/agent/shared/types'
-import { MAX_MESSAGE_IMAGES } from '#blokkli/agent/shared/types'
+import {
+  MAX_MESSAGE_IMAGES,
+  MAX_PROMPT_LENGTH,
+} from '#blokkli/agent/shared/types'
 import type { BlokkliApp } from '#blokkli/editor/types/app'
 import { emitMessage } from '#blokkli/editor/events'
 import type { FullBlokkliAdapter } from '#blokkli/editor/adapter'
@@ -69,11 +73,6 @@ export type SendPromptOptions = {
   promptId?: string
 }
 
-type PendingInit = {
-  toolNames: string[]
-  pageContext: PageContext
-}
-
 /** A conversation as the adapter has it stored. */
 type StoredConversation = { uuid: string; parsed: ParsedConversation }
 
@@ -113,6 +112,11 @@ export type AgentOrchestrator = {
   attachImages: (files: File[]) => Promise<void>
   /** Images are being attached: the message isn't complete without them. */
   isAttaching: ComputedRef<boolean>
+  /**
+   * Whether a message isn't longer than the server takes, as the model gets
+   * it. Tells the user when it is.
+   */
+  checkLength: (prompt: string) => boolean
 
   connect: () => void
   disconnect: () => void
@@ -252,7 +256,6 @@ export default function agentProvider({
   const isAttaching = computed(() => attaching.value > 0)
 
   let pendingPrompt: SendPromptOptions | null = null
-  let pendingInit: PendingInit | null = null
   let sentToolNames: string[] = []
   /** The item of the user's message that the agent is working on. */
   let inFlight: string | null = null
@@ -274,6 +277,11 @@ export default function agentProvider({
    * the server knew of the new one.
    */
   let unansweredStarts = 0
+  /**
+   * How many connections have closed. What begins with a connection and finds
+   * another count when it goes on belongs to an earlier one.
+   */
+  let closedConnections = 0
   /** The server has this connection's session: `init` was sent. */
   let isInitialised = false
   /**
@@ -304,6 +312,7 @@ export default function agentProvider({
 
   // Cleanup applied on both intentional disconnect and unexpected close.
   function teardown(): void {
+    closedConnections++
     isReady.value = false
     isInitialised = false
     // The next connection's session knows of no earlier conversation, and
@@ -331,6 +340,7 @@ export default function agentProvider({
   // --------------------------------------------------------------------------
 
   async function onSocketOpen(): Promise<void> {
+    const connection = closedConnections
     const { toolNames } = await tools.init()
     sentToolNames = toolNames
 
@@ -343,27 +353,8 @@ export default function agentProvider({
       }
     }
 
-    if (adapter.getAuthToken) {
-      try {
-        const authToken = await adapter.getAuthToken('agent')
-        if (!authToken) {
-          conversation.pushError({ errorType: 'unauthorized' })
-          disconnect()
-          return
-        }
-        // Build pageContext before sending authenticate so pendingInit is
-        // ready when the 'authenticated' response arrives.
-        const pageContext = await buildPageContext(app, contentSearchTabs)
-        tools.setPageContext(pageContext)
-        pendingInit = { toolNames, pageContext }
-        socket.send({ type: 'authenticate', authToken })
-        return
-      } catch (e) {
-        console.error('Failed to obtain agent auth token:', e)
-      }
-    }
-
     const pageContext = await buildPageContext(app, contentSearchTabs)
+    if (connection !== closedConnections) return
     tools.setPageContext(pageContext)
     sendInit(toolNames, pageContext)
   }
@@ -462,15 +453,16 @@ export default function agentProvider({
     if (ticket !== restoreTicket) return
 
     pendingRestore = { ...stored, origin }
-    // The latest first: the server takes a limited number.
-    for (const image of uploads.reverse()) {
-      // One without its bytes is gone, as is one that isn't sent.
-      if (image.data) socket.send({ type: 'restore_image', image })
-    }
+    sendImages(uploads)
     socket.send({
       type: 'restore_conversation',
       state: stored.parsed.serverState,
     })
+  }
+
+  /** Sends the bytes of images, ahead of the message that needs them. */
+  function sendImages(uploads: ImageUpload[]): void {
+    for (const image of uploads) socket.send({ type: 'image', image })
   }
 
   /** The server has the stored conversation: the panel shows it. */
@@ -610,22 +602,11 @@ export default function agentProvider({
     // A message of a conversation that the user has left: the panel shows
     // the new one. The socket keeps the order, so everything after the
     // server's answer is the new conversation's.
-    if (
-      unansweredStarts > 0 &&
-      data.type !== 'authenticated' &&
-      data.type !== 'transcript'
-    ) {
+    if (unansweredStarts > 0 && data.type !== 'transcript') {
       return
     }
 
     switch (data.type) {
-      case 'authenticated':
-        if (pendingInit) {
-          sendInit(pendingInit.toolNames, pendingInit.pageContext)
-          pendingInit = null
-        }
-        break
-
       case 'prompt_recorded':
         if (inFlight) conversation.setUserEntryId(inFlight, data.entryId)
         break
@@ -779,6 +760,10 @@ export default function agentProvider({
     onMaxReconnects: () => {
       conversation.pushError({ errorType: 'connection' })
     },
+    onUnauthorized: () => {
+      conversation.pushError({ errorType: 'unauthorized' })
+      disconnect()
+    },
   })
 
   // --------------------------------------------------------------------------
@@ -829,6 +814,18 @@ export default function agentProvider({
         'error',
       )
     }
+  }
+
+  function checkLength(prompt: string): boolean {
+    if (prompt.length <= MAX_PROMPT_LENGTH) return true
+    emitMessage(
+      app.$t(
+        'aiAgentMessageTooLong',
+        'The message is too long. Shorten it, or attach less text.',
+      ),
+      'error',
+    )
+    return false
   }
 
   async function sendPrompt(options: SendPromptOptions): Promise<void> {
@@ -946,10 +943,13 @@ export default function agentProvider({
     // nothing.)
     if (inFlight !== itemId || isStopping) return
 
+    sendImages(uploads)
     socket.send({
       type: 'start',
       prompt,
-      images: uploads.length ? uploads : undefined,
+      images: attached.length
+        ? attached.map(({ id, width, height }) => ({ id, width, height }))
+        : undefined,
       selectedBlocks: selectedBlocks?.length ? selectedBlocks : undefined,
       // Always live — page state describes the editor NOW, so even a
       // retried/edited message must not replay an old snapshot.
@@ -1086,6 +1086,15 @@ export default function agentProvider({
    * what came after it (the error too) removed, so it's never there twice.
    */
   function retry(targetItemId?: string): void {
+    if (!socket.isConnected.value && !socket.isConnecting.value) {
+      // The error says that there is no connection. The conversation goes on
+      // with the next one, and the message it interrupted is in the input.
+      conversation.items.value = conversation.items.value.filter(
+        (item) => item.type !== 'error',
+      )
+      connect()
+      return
+    }
     if (isProcessing.value || !isReady.value) return
 
     const items = conversation.items.value
@@ -1185,6 +1194,7 @@ export default function agentProvider({
     draftAttachments,
     attachImages,
     isAttaching,
+    checkLength,
 
     connect,
     disconnect,

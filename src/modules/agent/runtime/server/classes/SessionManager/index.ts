@@ -61,8 +61,8 @@ export class SessionManager {
    * Validate an auth token for the agent and consume it so it cannot be reused.
    * Returns true only if the token is valid, not expired, and not previously used.
    */
-  authenticate(token: string | undefined, authSecret: string): boolean {
-    if (!token || !validateAuthToken(token, authSecret, 'agent')) return false
+  authenticate(token: string, authSecret: string): boolean {
+    if (!validateAuthToken(token, authSecret, 'agent')) return false
 
     // Reject reused tokens (replay protection layered on the shared validator).
     this.pruneTokens()

@@ -10,6 +10,7 @@
     <button
       v-if="retryable"
       class="text-red-dark font-bold underline cursor-pointer ml-auto"
+      data-test="agent-error-retry"
       @click.prevent="$emit('retry')"
     >
       {{ $t('aiAgentRetry', 'Retry') }}

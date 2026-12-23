@@ -24,6 +24,7 @@ function connection(id = 'a') {
   const close = vi.fn()
   const peer = {
     id,
+    websocket: {},
     send: (data: string) => sent.push(JSON.parse(data) as ServerMessage),
     close,
   } as unknown as Peer

@@ -218,6 +218,7 @@
   "aiAgentLoadSkill": "Utilisation de la compétence «@label»",
   "aiAgentLoadTools": "Outils chargés : @count",
   "aiAgentLoadToolsOne": "1 outil chargé",
+  "aiAgentMessageTooLong": "Le message est trop long. Raccourcissez-le ou joignez moins de texte.",
   "aiAgentMoveBlockDone": "Bloc «@bundle» déplacé",
   "aiAgentMoveBlocksDone": "@count blocs déplacés",
   "aiAgentMoveBlocksRunning": "Déplacement de blocs",

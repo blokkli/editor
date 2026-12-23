@@ -9,6 +9,7 @@ import {
   expect,
   it,
 } from 'vitest'
+import { MAX_SOCKET_MESSAGE } from '../../../../src/modules/agent/runtime/shared/types'
 import type { ClientMessage, MockScript } from '#blokkli/agent/shared/types'
 import {
   getAgentTranscript,
@@ -286,11 +287,31 @@ describe('agent: images in the conversation', async () => {
     })
     const conversation = await send('And this?', 'Reply one.')
 
-    expect(await seen()).toEqual([['image 2000 × 1000', 'And this?']])
+    expect(await seen()).toEqual([['image 2576 × 1288', 'And this?']])
     const kept = await page.evaluate(database, undefined)
     expect(kept.filter((image) => image.conversation === conversation)).toEqual(
-      [{ conversation, type: 'image/jpeg', width: 2000, height: 1000 }],
+      [{ conversation, type: 'image/jpeg', width: 2576, height: 1288 }],
     )
+  })
+
+  it('can be more together than a message of the WebSocket', async () => {
+    const size = { width: 2200, height: 1300 }
+    await attach(
+      Array.from({ length: 6 }, () => ({
+        color: 'white',
+        noise: true,
+        ...size,
+      })),
+    )
+    await send('Compare them', 'Reply one.')
+
+    expect(await seen()).toEqual([
+      [...Array.from({ length: 6 }, () => 'image 2200 × 1300'), 'Compare them'],
+    ])
+    const lengths = sent.flatMap((message) =>
+      message.type === 'image' ? message.image.data.length : [],
+    )
+    expect(lengths.reduce((a, b) => a + b)).toBeGreaterThan(MAX_SOCKET_MESSAGE)
   })
 
   it('count only where the clipboard has no text beside them', async () => {
@@ -372,8 +393,8 @@ describe('agent: images in the conversation', async () => {
     // The server has no earlier session: it gets the bytes before the
     // restore, each in a message of its own.
     expect(
-      sent.flatMap(({ type }) => (type.startsWith('restore_') ? [type] : [])),
-    ).toEqual(['restore_image', 'restore_conversation'])
+      sent.map(({ type }) => type).filter((type) => type !== 'ping'),
+    ).toEqual(['init', 'image', 'restore_conversation'])
     await send('And its colour?', 'Reply two.')
     expect(await seen()).toEqual([
       ['image 40 × 30', 'What is this?'],
@@ -570,10 +591,11 @@ describe('agent: images from before a summary', async () => {
         reply('Reply three.'),
       ] as MockScript,
     })
+    let isReloaded = false
     const restores: ClientMessage[] = []
     await interceptAgentSocket(page, {
       fromEditor(message) {
-        if (message.type.startsWith('restore_')) restores.push(message)
+        if (isReloaded && message.type !== 'ping') restores.push(message)
       },
     })
     await openAgentPanel(page)
@@ -594,11 +616,13 @@ describe('agent: images from before a summary', async () => {
     await waitForAgentReply(page, 'Reply three.')
     await stored
 
+    isReloaded = true
     await page.reload()
     await waitForEditorReady(page)
     await openSidebar(page, 'agent')
     await image.waitFor()
     expect(restores.map((message) => message.type)).toEqual([
+      'init',
       'restore_conversation',
     ])
     await page.close()

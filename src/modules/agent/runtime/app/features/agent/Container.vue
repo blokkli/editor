@@ -68,7 +68,9 @@ const emit = defineEmits<{
 const blokkli = useBlokkli()
 const { ui, $t } = blokkli
 
-const socket = socketProvider()
+const socket = socketProvider(
+  async () => (await props.adapter.getAuthToken?.('agent')) ?? null,
+)
 // What changed on the page between two reports to the server, read from
 // the editor's history.
 const pageChanges = createPageChangesTracker(() => ({

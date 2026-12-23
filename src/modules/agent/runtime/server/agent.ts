@@ -1,9 +1,11 @@
-import type { Peer, Message } from 'crossws'
-import { defineWebSocketHandler } from 'h3'
+import type { Hooks, Message, Peer } from 'crossws'
+import { createError, defineEventHandler, getHeader } from 'h3'
 import { useRuntimeConfig } from '#imports'
+import { TOKEN_HEADER, tokenIn } from '../shared/connection'
 import { clientMessageSchema } from '../shared/types'
 import { SessionManager } from './classes/SessionManager'
 import { send } from './helpers/socket'
+import { validateAuthToken } from '#blokkli/server/helpers/authToken'
 import { enableMock, toolDefinitions } from '#blokkli-build/agent-server'
 
 const sessionManager = new SessionManager(toolDefinitions)
@@ -12,8 +14,20 @@ const config = useRuntimeConfig()
 const authSecret = config.blokkli?.authSecret || ''
 const apiKey = config.blokkli?.agent?.apiKey || ''
 
-export default defineWebSocketHandler({
-  open(_peer: Peer) {},
+const websocket: Partial<Hooks> = {
+  /**
+   * The connection opens only with a token: without one, the request ends
+   * here, and the server never reads a message.
+   */
+  upgrade(request) {
+    const token = tokenIn(request.headers.get('sec-websocket-protocol'))
+    if (token && sessionManager.authenticate(token, authSecret)) return
+    return new Response('Unauthorized', { status: 401 })
+  },
+
+  open(peer: Peer) {
+    sessionManager.create(peer)
+  },
 
   async message(peer: Peer, message: Message) {
     try {
@@ -28,40 +42,9 @@ export default defineWebSocketHandler({
       }
       const data = parsed.data
 
-      // Handle authentication before any other message.
-      if (data.type === 'authenticate') {
-        if (
-          !authSecret ||
-          !sessionManager.authenticate(data.authToken, authSecret)
-        ) {
-          send(peer, {
-            type: 'error',
-            errorType: 'unauthorized',
-            message: 'Authentication required.',
-          })
-          peer.close()
-          return
-        }
-        // Cleanup existing session if re-authenticating.
-        if (sessionManager.get(peer.id)) {
-          sessionManager.cleanup(peer.id)
-        }
-        sessionManager.create(peer)
-        send(peer, { type: 'authenticated' })
-        return
-      }
-
-      // Reject all other messages if no session exists (not authenticated).
+      // The connection is being closed, since it was idle for too long.
       const session = sessionManager.get(peer.id)
-      if (!session) {
-        send(peer, {
-          type: 'error',
-          errorType: 'unauthorized',
-          message: 'Authentication required.',
-        })
-        peer.close()
-        return
-      }
+      if (!session) return
 
       // Update activity timestamp for idle timeout.
       sessionManager.touch(peer.id)
@@ -148,7 +131,7 @@ export default defineWebSocketHandler({
           send(peer, { type: 'conversation_started' })
           break
 
-        case 'restore_image':
+        case 'image':
           session.receiveImage(data.image)
           break
 
@@ -198,4 +181,19 @@ export default defineWebSocketHandler({
     console.error(`[WebSocket] Error for ${peer.id}:`, error)
     sessionManager.cleanup(peer.id)
   },
+}
+
+export default defineEventHandler({
+  /**
+   * The answer to a request that isn't for a WebSocket. A browser doesn't
+   * tell a page why a connection was refused, so the editor asks here
+   * whether it was for its token.
+   */
+  handler(event) {
+    const token = tokenIn(getHeader(event, TOKEN_HEADER))
+    throw validateAuthToken(token, authSecret, 'agent')
+      ? createError({ statusCode: 426, statusMessage: 'Upgrade Required' })
+      : createError({ statusCode: 401, statusMessage: 'Unauthorized' })
+  },
+  websocket,
 })

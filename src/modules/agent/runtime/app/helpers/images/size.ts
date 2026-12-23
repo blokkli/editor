@@ -1,9 +1,9 @@
 /**
- * The longest edge of an image that the agent gets, in pixels. The models
- * scale down what is larger, and those with the smallest limits refuse it
- * in a conversation of many images.
+ * The longest edge of an image that the agent gets, in pixels: what the
+ * models with the best sight look at. They scale down what is larger, and
+ * refuse more than 3,000 in a conversation of many images.
  */
-export const MAX_EDGE = 2000
+export const MAX_EDGE = 2576
 
 export type Size = { width: number; height: number }
 

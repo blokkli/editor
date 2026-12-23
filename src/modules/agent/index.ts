@@ -1,4 +1,9 @@
-import { addPlugin, addServerHandler, createResolver } from '@nuxt/kit'
+import {
+  addPlugin,
+  addServerHandler,
+  addServerPlugin,
+  createResolver,
+} from '@nuxt/kit'
 import { fileURLToPath } from 'node:url'
 import * as path from 'node:path'
 import { defineBlokkliModule } from '../defineBlokkliModule'
@@ -235,6 +240,11 @@ export default defineNuxtConfig({
       handler: moduleResolver.resolve('./runtime/server/agent'),
       lazy: true,
     })
+
+    // Limit how large a message of the WebSocket can be
+    addServerPlugin(
+      moduleResolver.resolve('./runtime/server/plugins/socketLimit'),
+    )
 
     // Add server handler for web fetch
     addServerHandler({

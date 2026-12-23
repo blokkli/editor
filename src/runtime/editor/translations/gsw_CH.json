@@ -218,6 +218,7 @@
   "aiAgentLoadSkill": "Skill «@label» würd bruucht",
   "aiAgentLoadTools": "@count Tools glade",
   "aiAgentLoadToolsOne": "1 Tool glade",
+  "aiAgentMessageTooLong": "D'Nachricht isch z'lang. Chürze Sie dr Text oder hänke Sie weniger aa.",
   "aiAgentMoveBlockDone": "@bundle verschobe",
   "aiAgentMoveBlocksDone": "@count Blöck verschobe",
   "aiAgentMoveBlocksRunning": "Blöck wärde verschobe",

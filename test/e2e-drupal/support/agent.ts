@@ -105,6 +105,8 @@ export type TestImage = {
   name?: string
   /** Its bytes are no image, as those of a format the browser can't read. */
   broken?: boolean
+  /** Every pixel has a colour of its own: nothing makes it a small file. */
+  noise?: boolean
 }
 
 /**
@@ -122,13 +124,20 @@ export function provideImages(
       const data = new DataTransfer()
       if (html) data.setData('text/html', html)
       for (const image of images) {
-        const { color, width = 40, height = 30, broken } = image
+        const { color, width = 40, height = 30, broken, noise } = image
         const canvas = document.createElement('canvas')
         canvas.width = width
         canvas.height = height
         const context = canvas.getContext('2d')!
         context.fillStyle = color
         context.fillRect(0, 0, width, height)
+        if (noise) {
+          const pixels = context.getImageData(0, 0, width, height)
+          for (let i = 0; i < pixels.data.length; i++) {
+            if (i % 4 !== 3) pixels.data[i] = Math.random() * 256
+          }
+          context.putImageData(pixels, 0, 0)
+        }
         const blob = broken
           ? new Blob([new Uint8Array(64)])
           : await new Promise<Blob>((resolve) =>
