@@ -2235,6 +2235,10 @@ msgstr ""
 "Datenreihe zu verwenden. Wählen Sie eine einzige, um die Zeilen über "
 "«Datenreihen gruppieren nach» in Datenreihen aufzuteilen."
 
+msgctxt "chartsCsvValueSeries"
+msgid "Value"
+msgstr "Wert"
+
 msgctxt "chartsDataLabels"
 msgid "Data labels"
 msgstr "Datenbeschriftungen"
@@ -2385,6 +2389,10 @@ msgstr "Vorschau aktualisieren"
 msgctxt "chartsReverseRows"
 msgid "Reverse rows"
 msgstr "Zeilen umkehren"
+
+msgctxt "chartsSeriesNumber"
+msgid "Series @number"
+msgstr "Datenreihe @number"
 
 msgctxt "chartsTranslationsSeries"
 msgid "Series"

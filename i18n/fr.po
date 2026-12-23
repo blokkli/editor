@@ -2218,6 +2218,10 @@ msgstr ""
 "chacune une série. Choisissez-en une seule pour répartir les lignes en "
 "séries avec «Regrouper les séries par»."
 
+msgctxt "chartsCsvValueSeries"
+msgid "Value"
+msgstr "Valeur"
+
 msgctxt "chartsDataLabels"
 msgid "Data labels"
 msgstr "Étiquettes de données"
@@ -2368,6 +2372,10 @@ msgstr "Actualiser l'aperçu"
 msgctxt "chartsReverseRows"
 msgid "Reverse rows"
 msgstr "Inverser les lignes"
+
+msgctxt "chartsSeriesNumber"
+msgid "Series @number"
+msgstr "Série @number"
 
 msgctxt "chartsTranslationsSeries"
 msgid "Series"

@@ -328,6 +328,7 @@ const outputPayload = computed<CsvImportPayload>(() =>
     orientedGrid.value,
     importConfig.value,
     config.colorOptions.value,
+    $t,
   ),
 )
 

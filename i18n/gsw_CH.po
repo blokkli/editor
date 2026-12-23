@@ -2192,6 +2192,10 @@ msgstr ""
 "Datereihe wird. Wähle Sie eini, damit d'Zeile über «Datereihe gruppiere "
 "nach» in Datereihene ufteilt wärde."
 
+msgctxt "chartsCsvValueSeries"
+msgid "Value"
+msgstr "Wärt"
+
 msgctxt "chartsDataLabels"
 msgid "Data labels"
 msgstr "Datebeschriftige"
@@ -2337,6 +2341,10 @@ msgstr "Vorschau aktualisiere"
 msgctxt "chartsReverseRows"
 msgid "Reverse rows"
 msgstr ""
+
+msgctxt "chartsSeriesNumber"
+msgid "Series @number"
+msgstr "Datereihe @number"
 
 msgctxt "chartsTranslationsSeries"
 msgid "Series"

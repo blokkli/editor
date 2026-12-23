@@ -2224,6 +2224,10 @@ msgstr ""
 "come serie a sé. Sceglierne una sola per suddividere le righe in serie con "
 "«Raggruppa le serie per»."
 
+msgctxt "chartsCsvValueSeries"
+msgid "Value"
+msgstr "Valore"
+
 msgctxt "chartsDataLabels"
 msgid "Data labels"
 msgstr "Etichette dati"
@@ -2374,6 +2378,10 @@ msgstr "Aggiorna anteprima"
 msgctxt "chartsReverseRows"
 msgid "Reverse rows"
 msgstr "Inverti le righe"
+
+msgctxt "chartsSeriesNumber"
+msgid "Series @number"
+msgstr "Serie @number"
 
 msgctxt "chartsTranslationsSeries"
 msgid "Series"
