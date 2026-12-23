@@ -360,6 +360,7 @@ function setOptionValue(key: string, value: unknown) {
       state.mutatedOptions.HOST = {}
     }
     state.mutatedOptions.HOST[key] = storable
+    eventBus.emit('option:update', { uuid: 'HOST', key, value: storable })
   }
 }
 

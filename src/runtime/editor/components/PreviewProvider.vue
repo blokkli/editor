@@ -7,11 +7,13 @@ import {
   ref,
   reactive,
   computed,
+  inject,
   provide,
   onMounted,
   onBeforeUnmount,
   useRouter,
   useAsyncData,
+  useState,
 } from '#imports'
 import type { MutatedOptions } from '#blokkli/editor/types/state'
 import '#blokkli-build/styles.css'
@@ -20,6 +22,7 @@ import {
   INJECT_EDIT_CONTEXT,
   INJECT_IS_PREVIEW,
   INJECT_MUTATED_FIELDS_MAP,
+  INJECT_PROVIDER_KEY,
 } from '#blokkli/helpers/injections'
 import broadcastProvider from '#blokkli/editor/providers/broadcast'
 import { getFieldKey } from '#blokkli/helpers'
@@ -63,6 +66,15 @@ const context = computed<AdapterContext>(() => {
   }
 })
 const interfaceLanguage = computed(() => context.value.language)
+
+/**
+ * The changed options of the page itself. The page reads them from this state
+ * (`defineBlokkliProvider`), in place of its published ones.
+ */
+const overrideHostOptions = useState<Record<string, string> | null>(
+  'options:' + inject(INJECT_PROVIDER_KEY, ''),
+)
+
 const adapter = await getAdapter(context)
 const fieldConfig = await adapter.getFieldConfig()
 const router = useRouter()
@@ -113,6 +125,7 @@ function onUpdatePreviewState(e: UpdatePreviewStateEvent) {
     }
   }
 
+  overrideHostOptions.value = e.mutatedHostOptions
   mutatedEntityFromState.value = e.mutatedEntity
 }
 
@@ -120,6 +133,7 @@ const updateState = () => {
   onUpdatePreviewState({
     fields: data.value?.mutatedState?.fields || [],
     mutatedOptions: data.value?.mutatedState?.mutatedOptions || {},
+    mutatedHostOptions: data.value?.mutatedState?.mutatedHostOptions || {},
     mutatedEntity: data.value?.mutatedEntity || {},
   })
 }
@@ -233,6 +247,11 @@ const onFocusItem = (uuid: string) => {
 const onUpdateOption = (option: UpdateBlockOptionEvent) => {
   const { uuid, key, value } = option
 
+  if (uuid === 'HOST') {
+    overrideHostOptions.value = { ...overrideHostOptions.value, [key]: value }
+    return
+  }
+
   if (!mutatedOptions[uuid]) {
     mutatedOptions[uuid] = {}
   }
@@ -267,6 +286,9 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   clearTimeout(timeout)
+  // The state outlives the preview: without this, the next page of the same
+  // bundle, opened within the app, would take these options too.
+  overrideHostOptions.value = null
   window.removeEventListener('wheel', onWheel)
   window.removeEventListener('message', onMessage)
   document.documentElement.removeEventListener('mousedown', onMouseDown)

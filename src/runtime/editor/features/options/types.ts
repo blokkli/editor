@@ -1,4 +1,5 @@
 export type UpdateBlockOptionEvent = {
+  /** The block's UUID, or 'HOST' for an option of the page itself. */
   uuid: string
   key: string
   value: string

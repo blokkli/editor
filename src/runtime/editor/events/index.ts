@@ -188,6 +188,8 @@ export type UpdatePreviewStateEvent = {
   fields: MutatedField[]
   /** The options of every block, by UUID. */
   mutatedOptions: MutatedOptions
+  /** The options of the page itself. */
+  mutatedHostOptions: Record<string, string>
   mutatedEntity: Record<any, any>
 }
 
