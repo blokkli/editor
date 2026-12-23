@@ -31,6 +31,7 @@ export const USED_MATERIAL_ICONS = [
   'bk_mdi_bakery_dining',
   'bk_mdi_bar_chart',
   'bk_mdi_book_2',
+  'bk_mdi_broken_image',
   'bk_mdi_bug_report',
   'bk_mdi_build-fill',
   'bk_mdi_calendar_clock',

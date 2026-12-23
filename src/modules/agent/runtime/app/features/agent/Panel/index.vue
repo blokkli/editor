@@ -2,12 +2,14 @@
   <DropHandler
     v-if="hasBeenReady"
     class="bk flex flex-col h-full min-h-[200px] select-text relative bk-agent-panel"
+    :takes-images="agent.images.isAvailable"
     @mousedown.capture.stop
     @pointerdown.capture.stop
     @pointerup.capture.stop
     @mouseup.capture.stop
     @contextmenu.capture.stop
     @drop="onFileDrop"
+    @drop-images="onImageDrop"
   >
     <div
       ref="scrollContainer"
@@ -70,11 +72,14 @@
           v-model:attachments="draftAttachments"
           :is-processing="isProcessing"
           :is-ready
+          :is-attaching
+          :takes-images="agent.images.isAvailable"
           :has-pending-approval="!!(pendingMutation || pendingToolCall)"
           :has-conversation="conversation.length > 0"
           :usage-turns
           :has-active-plan="!!plan"
           @submit="onSubmit"
+          @attach-images="agent.attachImages"
           @cancel="agent.cancel"
           @new-conversation="onNewConversation"
           @show-transcript="agent.getTranscript"
@@ -182,6 +187,7 @@ const {
   hasBeenReady,
   draft,
   draftAttachments,
+  isAttaching,
 } = agent
 const { isConnected } = agent.socket
 const {
@@ -349,6 +355,11 @@ function onSubmit(submitAttachments: Attachment[]) {
 
 function onFileDrop(dropped: Attachment[]) {
   draftAttachments.value.push(...dropped)
+  nextTick(() => inputEl.value?.focus())
+}
+
+function onImageDrop(files: File[]) {
+  agent.attachImages(files)
   nextTick(() => inputEl.value?.focus())
 }
 

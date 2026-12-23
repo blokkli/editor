@@ -29,6 +29,8 @@ export type ParsedConversation = {
    * changes. Null if the conversation was stored without one.
    */
   pageCursor: HistoryCursor | null
+  /** The ids of the images that the server needs to restore it. */
+  images: string[]
   serverState: ConversationStateSnapshot
   feedbackItemIds: string[]
   feedback: AgentConversationFeedbackItem[]
@@ -59,6 +61,7 @@ export function parseConversationData(
       conversation?: unknown[]
       usageTurns?: UsageTurn[]
       pageCursor?: unknown
+      images?: string[]
     } = JSON.parse(data.clientState)
 
     if (!parsed.conversation?.length) return null
@@ -88,6 +91,7 @@ export function parseConversationData(
       conversation: clientConversation,
       usageTurns: parsed.usageTurns ?? [],
       pageCursor: readCursor(parsed.pageCursor),
+      images: parsed.images ?? [],
       feedbackItemIds: data.feedbackItemIds ?? [],
       feedback: data.feedback ?? [],
       serverState: { state: data.serverState, hash: data.hash },

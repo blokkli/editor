@@ -96,6 +96,61 @@ export async function attachText(page: Page, content: string): Promise<void> {
     .waitFor()
 }
 
+/** A picture that a test pastes or drops. */
+export type TestImage = {
+  /** Pictures of another colour have other bytes, and so another id. */
+  color: string
+  width?: number
+  height?: number
+  name?: string
+  /** Its bytes are no image, as those of a format the browser can't read. */
+  broken?: boolean
+}
+
+/**
+ * Pastes images into the agent's input, or drops them onto its panel. `html`
+ * is what the clipboard has beside them. Waits for nothing: an image is
+ * attached when its chip is there.
+ */
+export function provideImages(
+  page: Page,
+  images: TestImage[],
+  options: { as?: 'paste' | 'drop'; html?: string } = {},
+): Promise<void> {
+  return page.locator('[data-test="agent-input"] textarea').evaluate(
+    async (element, { images, as, html }) => {
+      const data = new DataTransfer()
+      if (html) data.setData('text/html', html)
+      for (const image of images) {
+        const { color, width = 40, height = 30, broken } = image
+        const canvas = document.createElement('canvas')
+        canvas.width = width
+        canvas.height = height
+        const context = canvas.getContext('2d')!
+        context.fillStyle = color
+        context.fillRect(0, 0, width, height)
+        const blob = broken
+          ? new Blob([new Uint8Array(64)])
+          : await new Promise<Blob>((resolve) =>
+              canvas.toBlob((value) => resolve(value!), 'image/png'),
+            )
+        const name = image.name ?? 'image.png'
+        data.items.add(new File([blob], name, { type: 'image/png' }))
+      }
+      element.dispatchEvent(
+        as === 'drop'
+          ? new DragEvent('drop', { dataTransfer: data, bubbles: true })
+          : new ClipboardEvent('paste', {
+              clipboardData: data,
+              bubbles: true,
+              cancelable: true,
+            }),
+      )
+    },
+    { images, ...options },
+  )
+}
+
 /** Type a prompt into the agent input and click submit. */
 export async function submitAgentPrompt(
   page: Page,

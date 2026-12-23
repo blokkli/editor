@@ -121,6 +121,7 @@ export type AgentApp = {
   conversation: import('../providers/conversationProvider').ConversationProvider
   plan: import('../providers/planProvider').PlanProvider
   tools: import('../providers/toolsProvider').ToolsProvider
+  images: import('../providers/imagesProvider').ImagesProvider
 } & import('../providers/agentProvider').AgentOrchestrator
 
 /**
@@ -476,12 +477,21 @@ const userConversationItemSchema = conversationItemBase.extend({
   summarised: z.boolean().optional(),
   attachments: z
     .array(
-      z.object({
-        type: z.literal('text'),
-        id: z.string(),
-        content: z.string(),
-        format: z.enum(['plaintext', 'markdown', 'html', 'csv', 'code']),
-      }),
+      z.discriminatedUnion('type', [
+        z.object({
+          type: z.literal('text'),
+          id: z.string(),
+          content: z.string(),
+          format: z.enum(['plaintext', 'markdown', 'html', 'csv', 'code']),
+        }),
+        z.object({
+          type: z.literal('image'),
+          id: z.string(),
+          width: z.number(),
+          height: z.number(),
+          name: z.string().optional(),
+        }),
+      ]),
     )
     .optional(),
   /**
@@ -684,4 +694,18 @@ export type TextAttachment = {
   format: AttachmentFormat
 }
 
-export type Attachment = TextAttachment
+/**
+ * An image the user attached. Only its name: `agent.images` has its bytes,
+ * for as long as the browser keeps them.
+ */
+export type ImageAttachment = {
+  type: 'image'
+  /** The SHA-256 of its bytes. */
+  id: string
+  width: number
+  height: number
+  /** The file's name. */
+  name?: string
+}
+
+export type Attachment = TextAttachment | ImageAttachment

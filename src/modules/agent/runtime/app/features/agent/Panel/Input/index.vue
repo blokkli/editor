@@ -70,6 +70,9 @@ const props = defineProps<{
   isProcessing: boolean
   /** The agent takes messages (`AgentOrchestrator.isReady`). */
   isReady: boolean
+  /** Images are being attached: the message waits for them. */
+  isAttaching: boolean
+  takesImages: boolean
   hasPendingApproval: boolean
   hasConversation: boolean
   hasActivePlan: boolean
@@ -95,6 +98,7 @@ const placeholder = computed(() => {
 
 const emit = defineEmits<{
   (e: 'submit', attachments: Attachment[]): void
+  (e: 'attach-images', files: File[]): void
   (
     e: 'cancel' | 'new-conversation' | 'show-transcript' | 'show-conversations',
   ): void
@@ -104,11 +108,18 @@ const model = defineModel<string>({ required: true })
 const attachments = defineModel<Attachment[]>('attachments', { required: true })
 
 function onPaste(data: ClipboardData): boolean {
+  const images = props.takesImages ? data.images() : []
+  if (images.length) {
+    emit('attach-images', images)
+    return true
+  }
   const content = data.toMarkdown()
   if (!content || content.length < ATTACHMENT_THRESHOLD) {
     return false
   }
-  if (attachments.value.some((a) => a.content === content)) {
+  if (
+    attachments.value.some((a) => a.type === 'text' && a.content === content)
+  ) {
     return true
   }
   attachments.value.push({
@@ -130,6 +141,7 @@ const canSubmit = computed<boolean>(() => {
   return (
     (hasText.value || attachments.value.length > 0) &&
     !props.isProcessing &&
+    !props.isAttaching &&
     props.isReady
   )
 })

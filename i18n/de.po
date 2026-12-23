@@ -898,6 +898,18 @@ msgctxt "aiAgentGoToHistoryIndexRunning"
 msgid "Navigating history"
 msgstr "Im Verlauf navigieren"
 
+msgctxt "aiAgentImage"
+msgid "Image"
+msgstr "Bild"
+
+msgctxt "aiAgentImageMissing"
+msgid "Image no longer available"
+msgstr "Bild nicht mehr verfügbar"
+
+msgctxt "aiAgentImageUnreadable"
+msgid "The browser can't read this as an image: @name"
+msgstr "Der Browser kann dies nicht als Bild lesen: @name"
+
 msgctxt "aiAgentIntroPopup"
 msgid ""
 "Need help editing? @name is your AI assistant — it can add, move, and "
@@ -1148,6 +1160,10 @@ msgctxt "aiAgentTokensOutputLabel"
 msgid "Output"
 msgstr "Ausgabe"
 
+msgctxt "aiAgentTooManyImages"
+msgid "A message can have @max images at most."
+msgstr "Eine Nachricht kann höchstens @max Bilder enthalten."
+
 msgctxt "aiAgentTourText"
 msgid "Chat with an AI assistant to edit page content."
 msgstr "Chatten Sie mit einem KI-Assistenten, um Seiteninhalte zu bearbeiten."
@@ -1171,6 +1187,10 @@ msgstr "JSON kopieren"
 msgctxt "aiAgentTranscriptHarness"
 msgid "written by the server"
 msgstr "vom Server geschrieben"
+
+msgctxt "aiAgentTranscriptImage"
+msgid "Image (@width × @height)"
+msgstr "Bild (@width × @height)"
 
 msgctxt "aiAgentTranscriptLastRequest"
 msgid "Last Request"

@@ -1,36 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { AgentModelDefinition } from '../../shared/types'
-import {
-  getDefaultModel,
-  getStreamModel,
-  createUsageTurn,
-  outputLimit,
-} from './models'
-
-// ============================================================================
-// getDefaultModel
-// ============================================================================
-
-describe('getDefaultModel', () => {
-  const model = (
-    name: string,
-    extra: Partial<AgentModelDefinition> = {},
-  ): AgentModelDefinition => ({ name, label: name, ...extra })
-
-  it('returns the model flagged isDefault', () => {
-    const models = [model('a'), model('b', { isDefault: true }), model('c')]
-    expect(getDefaultModel(models)?.name).toBe('b')
-  })
-
-  it('falls back to the first model when none is flagged', () => {
-    const models = [model('a'), model('b')]
-    expect(getDefaultModel(models)?.name).toBe('a')
-  })
-
-  it('returns undefined for an empty list', () => {
-    expect(getDefaultModel([])).toBeUndefined()
-  })
-})
+import { getStreamModel, createUsageTurn, outputLimit } from './models'
 
 // ============================================================================
 // getStreamModel

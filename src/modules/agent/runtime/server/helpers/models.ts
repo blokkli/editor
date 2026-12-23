@@ -6,16 +6,6 @@ import type { ProviderCapabilities } from '../providers/types'
  */
 
 /**
- * The model used for the main agent loop: the one flagged `isDefault`, or the
- * first configured model as a fallback.
- */
-export function getDefaultModel(
-  models: AgentModelDefinition[],
-): AgentModelDefinition | undefined {
-  return models.find((m) => m.isDefault) || models[0]
-}
-
-/**
  * The model of a field edit stream (rewrites and translations): the first
  * configured model, whichever is the default. Next to a larger default model,
  * a project lists a small one first.

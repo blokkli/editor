@@ -21,6 +21,7 @@ import type {
   TurnEnd,
 } from '../../../shared/types'
 import { MAX_CONVERSATION_IMAGES } from '../../../shared/types'
+import { getDefaultModel, takesImages } from '../../../shared/models'
 import { coerceStringifiedParams } from '../../../shared/toolParams'
 import { ToolResult } from '../../../shared/toolResult'
 import {
@@ -51,11 +52,7 @@ import { languageNote, settledLanguage } from '../../helpers/language'
 import { PrefixGuard } from '../../helpers/prefixGuard'
 import { buildHead, callableTools } from '../../helpers/requestHead'
 import type { RequestHead } from '../../helpers/requestHead'
-import {
-  getDefaultModel,
-  createUsageTurn,
-  outputLimit,
-} from '../../helpers/models'
+import { createUsageTurn, outputLimit } from '../../helpers/models'
 import type {
   PlanAnswer,
   ServerSideTool,
@@ -160,11 +157,6 @@ const MAX_CUT_OFF_CALLS = 2
  * turn interrupts the user's task, hence several.
  */
 const MAX_FAILED_RESPONSES = 5
-
-/** Whether the model that the conversations run with takes images. */
-function takesImages(): boolean {
-  return getDefaultModel(models)?.images !== false
-}
 
 /** The volatile subset of a page context, in the per-message wire shape. */
 function pageStateOfContext(ctx: PageContext): PageState {
@@ -548,7 +540,7 @@ export class Session {
     const next = this.successor()
     next.log = log
     for (const image of images) next.images.add(image)
-    log.loseImages((id) => !takesImages() || !next.images.get(id))
+    log.loseImages((id) => !takesImages(models) || !next.images.get(id))
     // The system prompt and the tools are built anew, with the next
     // message: what is loaded is in the log, as the results that loaded
     // it. The hash says then whether they are still the same.
@@ -937,7 +929,7 @@ export class Session {
       // The selection belongs to the message: a retry sends its own.
       const selection = selectionNote(selectedBlocks)
       const lostImages = images.flatMap((image) =>
-        takesImages() && this.images.add(image) ? [] : [image.id],
+        takesImages(models) && this.images.add(image) ? [] : [image.id],
       )
       const userPrompt = this.log.append({
         kind: 'prompt',

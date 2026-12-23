@@ -5,9 +5,6 @@ import type { CountExceptions, TextExceptions } from './untranslated'
  * its reason: "it isn't translated" is none, the text then belongs in a `$t()`.
  */
 export const TEXT_EXCEPTIONS: TextExceptions = {
-  'src/modules/agent/runtime/app/features/agent/Panel/index.vue': {
-    '<attachment type="…">\n…\n</attachment>': 'Part of the prompt.',
-  },
   'src/modules/agent/runtime/app/helpers/pageChanges.ts': {
     Change: 'A change of the user that the model is told about.',
   },

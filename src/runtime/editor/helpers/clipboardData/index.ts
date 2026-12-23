@@ -133,10 +133,12 @@ function htmlToMarkdown(html: string): string {
 export class ClipboardData {
   private html: string
   private text: string
+  private files: File[]
 
   constructor(data: DataTransfer) {
     this.html = data.getData('text/html')
     this.text = data.getData('text/plain')
+    this.files = Array.from(data.files)
   }
 
   hasHtml(): boolean {
@@ -153,6 +155,16 @@ export class ClipboardData {
       return htmlToMarkdown(this.html)
     }
     return this.text
+  }
+
+  /**
+   * Returns the images that were copied. None when the clipboard's HTML has
+   * text: Word and Excel put a picture of the text they copy beside it. Plain
+   * text beside an image is no such text, but the name of its file.
+   */
+  images(): File[] {
+    if (this.html && htmlToMarkdown(this.html)) return []
+    return this.files.filter((file) => file.type.startsWith('image/'))
   }
 
   /** Returns the raw plain text. */

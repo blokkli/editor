@@ -1,4 +1,4 @@
-import { ref, watch, type Ref } from '#imports'
+import { computed, ref, watch, type ComputedRef, type Ref } from '#imports'
 import type {
   Attachment,
   PreSeededToolResult,
@@ -12,11 +12,17 @@ import type {
   RoutingResponse,
   SelectedBlock,
 } from '#blokkli/agent/shared/types'
+import { MAX_MESSAGE_IMAGES } from '#blokkli/agent/shared/types'
 import type { BlokkliApp } from '#blokkli/editor/types/app'
 import { emitMessage } from '#blokkli/editor/events'
 import type { FullBlokkliAdapter } from '#blokkli/editor/adapter'
 import { enableMock, mcpTools, routeRoute } from '#blokkli-build/agent-client'
-import { promptWithAttachments } from '#blokkli/agent/app/helpers/attachments'
+import {
+  attachedImages,
+  conversationImages,
+  hasWords,
+  promptWithAttachments,
+} from '#blokkli/agent/app/helpers/attachments'
 import { buildPageContext } from '#blokkli/agent/app/helpers/buildPageContext'
 import { snapshotSelectedBlocks } from '#blokkli/agent/app/helpers/snapshotSelectedBlocks'
 import { snapshotPageState } from '#blokkli/agent/app/helpers/snapshotPageState'
@@ -37,6 +43,7 @@ import type {
   ConversationProvider,
   ParsedConversation,
 } from './conversationProvider'
+import type { ImagesProvider } from './imagesProvider'
 import type { PlanProvider } from './planProvider'
 import type { ToolsProvider } from './toolsProvider'
 
@@ -99,6 +106,13 @@ export type AgentOrchestrator = {
    */
   draft: Ref<string>
   draftAttachments: Ref<Attachment[]>
+  /**
+   * Attaches images to what the user is writing. Tells the user about a file
+   * that isn't an image to the browser, and when there are too many.
+   */
+  attachImages: (files: File[]) => Promise<void>
+  /** Images are being attached: the message isn't complete without them. */
+  isAttaching: ComputedRef<boolean>
 
   connect: () => void
   disconnect: () => void
@@ -212,6 +226,7 @@ export default function agentProvider({
   conversation,
   plan,
   tools,
+  images,
   pageChanges,
 }: {
   app: BlokkliApp
@@ -221,6 +236,7 @@ export default function agentProvider({
   conversation: ConversationProvider
   plan: PlanProvider
   tools: ToolsProvider
+  images: ImagesProvider
   pageChanges: PageChangesTracker
 }): AgentOrchestrator {
   const { ui } = app
@@ -232,6 +248,8 @@ export default function agentProvider({
   const thinkingLabel = ref<string | null>(null)
   const draft = ref('')
   const draftAttachments = ref<Attachment[]>([])
+  const attaching = ref(0)
+  const isAttaching = computed(() => attaching.value > 0)
 
   let pendingPrompt: SendPromptOptions | null = null
   let pendingInit: PendingInit | null = null
@@ -431,10 +449,23 @@ export default function agentProvider({
       return
     }
 
+    // The panel shows all of its images. The server needs those it named:
+    // the others are in what it replaced by a summary.
+    const attached = conversationImages(stored.parsed.conversation)
+    await images.load(stored.uuid, attached)
+    const named = new Map(
+      attached
+        .filter((image) => stored.parsed.images.includes(image.id))
+        .map((image) => [image.id, image]),
+    )
+    const uploads = await images.uploads([...named.values()])
+    if (ticket !== restoreTicket) return
+
     pendingRestore = { ...stored, origin }
     socket.send({
       type: 'restore_conversation',
       state: stored.parsed.serverState,
+      images: uploads.length ? uploads : undefined,
     })
   }
 
@@ -471,9 +502,7 @@ export default function agentProvider({
     if (!restore) return
     pendingRestore = null
     if (reason === 'unreadable') {
-      conversation
-        .deleteFromAdapter(restore.uuid)
-        .then(conversation.refreshList)
+      deleteStored(restore.uuid)
     }
     if (restore.origin === 'reconnect') {
       startOver()
@@ -547,6 +576,15 @@ export default function agentProvider({
     if (draft.value.trim() || draftAttachments.value.length) return
     draft.value = message.content
     draftAttachments.value = [...(message.attachments ?? [])]
+  }
+
+  /** Deletes a stored conversation, with its images. */
+  async function deleteStored(uuid: string): Promise<void> {
+    await Promise.all([
+      conversation.deleteFromAdapter(uuid),
+      images.remove(uuid),
+    ])
+    await conversation.refreshList()
   }
 
   function tellNotOpened(): void {
@@ -704,7 +742,7 @@ export default function agentProvider({
 
       case 'conversation_state':
         // No retry: the next turn's end stores all of it again.
-        conversation.saveToAdapter(data.state).then((isStored) => {
+        conversation.saveToAdapter(data.state, data.images).then((isStored) => {
           if (isStored) return
           emitMessage(
             app.$t(
@@ -746,6 +784,48 @@ export default function agentProvider({
   // User actions
   // --------------------------------------------------------------------------
 
+  async function attachImages(files: File[]): Promise<void> {
+    const unreadable: string[] = []
+    attaching.value++
+    try {
+      for (const file of files) {
+        if (
+          attachedImages(draftAttachments.value).length >= MAX_MESSAGE_IMAGES
+        ) {
+          emitMessage(
+            app
+              .$t(
+                'aiAgentTooManyImages',
+                'A message can have @max images at most.',
+              )
+              .replace('@max', String(MAX_MESSAGE_IMAGES)),
+            'error',
+          )
+          break
+        }
+        const image = await images.attach(file)
+        if (!image) {
+          unreadable.push(file.name)
+        } else if (!draftAttachments.value.some((a) => a.id === image.id)) {
+          draftAttachments.value.push(image)
+        }
+      }
+    } finally {
+      attaching.value--
+    }
+    if (unreadable.length) {
+      emitMessage(
+        app
+          .$t(
+            'aiAgentImageUnreadable',
+            "The browser can't read this as an image: @name",
+          )
+          .replace('@name', unreadable.join(', ')),
+        'error',
+      )
+    }
+  }
+
   async function sendPrompt(options: SendPromptOptions): Promise<void> {
     const {
       prompt,
@@ -759,7 +839,8 @@ export default function agentProvider({
       replaces,
     } = options
 
-    if (!prompt.trim() || isProcessing.value) return
+    const attached = attachedImages(attachments)
+    if ((!prompt.trim() && !attached.length) || isProcessing.value) return
 
     if (!isReady.value) {
       pendingPrompt = options
@@ -767,7 +848,10 @@ export default function agentProvider({
     }
 
     isProcessing.value = true
-    conversation.ensureConversationId()
+    const conversationId = conversation.ensureConversationId()
+    // Kept where the conversation is: without a stored one, nothing asks
+    // for them again.
+    if (adapter.agentConversations) images.keep(conversationId, attached)
 
     // Where the editor's history is now, and what changed on the page since
     // the last report. The message keeps the place, so that a retry or an
@@ -788,8 +872,12 @@ export default function agentProvider({
     inFlight = itemId
     isThinking.value = true
 
+    // The first one with words: of an image alone, the routing learns
+    // neither the task nor the user's language.
     const isFirstMessage =
-      conversation.items.value.filter((v) => v.type === 'user').length === 1
+      !!prompt.trim() &&
+      conversation.items.value.filter((v) => v.type === 'user' && hasWords(v))
+        .length === 1
     const hasClientDirectives = !!(
       autoLoadTools?.length || autoLoadSkills?.length
     )
@@ -823,9 +911,6 @@ export default function agentProvider({
       if (routingResult.usage && conversation.generation() === asked) {
         conversation.pushUsage(routingResult.usage)
       }
-      // The user stopped while the tools were picked: the message isn't
-      // sent. (A retry of it then replaces nothing.)
-      if (inFlight !== itemId) return
       userLanguage = routingResult.language ?? undefined
       if (routingResult.tools.length) {
         resolvedAutoLoadTools = [
@@ -849,9 +934,17 @@ export default function agentProvider({
         }))
       : undefined
 
+    const uploads = await images.uploads(attached)
+
+    // The user stopped while the message was made ready, or left the
+    // conversation: the message isn't sent. (A retry of it then replaces
+    // nothing.)
+    if (inFlight !== itemId || isStopping) return
+
     socket.send({
       type: 'start',
       prompt,
+      images: uploads.length ? uploads : undefined,
       selectedBlocks: selectedBlocks?.length ? selectedBlocks : undefined,
       // Always live — page state describes the editor NOW, so even a
       // retried/edited message must not replay an old snapshot.
@@ -1074,8 +1167,7 @@ export default function agentProvider({
       newConversation()
     }
 
-    await conversation.deleteFromAdapter(id)
-    await conversation.refreshList()
+    await deleteStored(id)
   }
 
   return {
@@ -1086,6 +1178,8 @@ export default function agentProvider({
     thinkingLabel,
     draft,
     draftAttachments,
+    attachImages,
+    isAttaching,
 
     connect,
     disconnect,

@@ -12,6 +12,8 @@
       is-ready
       has-conversation
       has-active-plan
+      :is-attaching="false"
+      :takes-images="false"
       :has-pending-approval="false"
       :usage-turns="[]"
     >

@@ -38,6 +38,7 @@ import {
 import { DialogModal, BlokkliTransition } from '#blokkli/editor/components'
 import socketProvider from '#blokkli/agent/app/providers/socketProvider'
 import conversationProvider from '#blokkli/agent/app/providers/conversationProvider'
+import imagesProvider from '#blokkli/agent/app/providers/imagesProvider'
 import planProvider from '#blokkli/agent/app/providers/planProvider'
 import toolsProvider from '#blokkli/agent/app/providers/toolsProvider'
 import agentProvider from '#blokkli/agent/app/providers/agentProvider'
@@ -74,7 +75,9 @@ const pageChanges = createPageChangesTracker(() => ({
   mutations: blokkli.state.mutations.value,
   index: blokkli.state.currentMutationIndex.value,
 }))
+const images = imagesProvider()
 const conversation = conversationProvider({
+  $t,
   adapter: props.adapter,
   pageChanges,
 })
@@ -94,6 +97,7 @@ const agent = agentProvider({
   conversation,
   plan,
   tools,
+  images,
   pageChanges,
 })
 
@@ -102,6 +106,7 @@ const agentApp: AgentApp = {
   conversation,
   plan,
   tools,
+  images,
   ...agent,
 }
 provide(INJECT_AGENT_APP, agentApp)
@@ -146,6 +151,7 @@ onBeforeUnmount(() => {
     uninstallAgentTestSeam()
   }
   agent.disconnect()
+  images.dispose()
 })
 </script>
 

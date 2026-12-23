@@ -20,6 +20,7 @@ import type {
   AgentConversationItemSummary,
 } from '#blokkli/agent/app/features/agent/types'
 import type { FullBlokkliAdapter } from '#blokkli/editor/adapter'
+import type { BlokkliApp } from '#blokkli/editor/types/app'
 import { generateUUID } from '#blokkli/editor/helpers/uuid'
 import type { PageChangesTracker } from '#blokkli/agent/app/helpers/pageChanges'
 import { generateId } from '#blokkli/agent/app/helpers/id'
@@ -114,9 +115,13 @@ export type ConversationProvider = {
   // Adapter-backed persistence
   /**
    * Stores the conversation. Resolves with whether it's stored: false when
-   * the adapter fails or says that it stored nothing.
+   * the adapter fails or says that it stored nothing. `images` are the ids
+   * of the images that the server needs when the conversation is restored.
    */
-  saveToAdapter: (serverState: ConversationStateSnapshot) => Promise<boolean>
+  saveToAdapter: (
+    serverState: ConversationStateSnapshot,
+    images: string[],
+  ) => Promise<boolean>
   /** Resolves when no save is under way: what is stored is then the latest. */
   saved: () => Promise<void>
   loadFromAdapter: (uuid: string) => Promise<ParsedConversation | null>
@@ -129,9 +134,11 @@ export type ConversationProvider = {
 }
 
 export default function conversationProvider({
+  $t,
   adapter,
   pageChanges,
 }: {
+  $t: BlokkliApp['$t']
   adapter: FullBlokkliAdapter<any>
   pageChanges: PageChangesTracker
 }): ConversationProvider {
@@ -365,8 +372,9 @@ export default function conversationProvider({
 
   function saveToAdapter(
     serverState: ConversationStateSnapshot,
+    images: string[],
   ): Promise<boolean> {
-    const save = store(serverState).finally(() => saves.delete(save))
+    const save = store(serverState, images).finally(() => saves.delete(save))
     saves.add(save)
     return save
   }
@@ -377,8 +385,21 @@ export default function conversationProvider({
     }
   }
 
+  /** The user's first words, or what they attached when there are none. */
+  function titleOf(all: ConversationItem[]): string {
+    const messages = all.filter((item) => item.type === 'user')
+    const words = messages.find((message) => message.content.trim())
+    if (words) return words.content
+    const attachment = messages[0]?.attachments?.[0]
+    if (!attachment) return ''
+    return attachment.type === 'image'
+      ? $t('aiAgentImage', 'Image')
+      : $t('aiAgentPastedText', 'Pasted text')
+  }
+
   async function store(
     serverState: ConversationStateSnapshot,
+    images: string[],
   ): Promise<boolean> {
     // Nothing to store, or nowhere to: not a save that failed.
     if (!adapter.agentConversations) return true
@@ -386,9 +407,7 @@ export default function conversationProvider({
 
     const id = ensureConversationId()
 
-    const firstUser = items.value.find((item) => item.type === 'user')
-    const titleText =
-      firstUser && 'content' in firstUser ? firstUser.content : ''
+    const titleText = titleOf(items.value)
     const title =
       titleText.length > 80 ? titleText.slice(0, 80) + '…' : titleText
 
@@ -401,6 +420,7 @@ export default function conversationProvider({
           usageTurns: usageTurns.value,
           // Up to where the server has the page's changes.
           pageCursor: pageChanges.cursor(),
+          images,
         }),
         // The server's own string and its signature, stored as they are:
         // only the server reads them.

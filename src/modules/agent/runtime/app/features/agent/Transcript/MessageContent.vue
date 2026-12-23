@@ -8,6 +8,16 @@
         <template v-if="block.type === 'text'">
           <pre class="bk-agent-transcript-block">{{ block.text }}</pre>
         </template>
+        <div
+          v-else-if="block.type === 'image'"
+          class="text-teal-dark text-xs font-sans"
+        >
+          {{
+            $t('aiAgentTranscriptImage', 'Image (@width × @height)')
+              .replace('@width', String(block.width))
+              .replace('@height', String(block.height))
+          }}
+        </div>
         <template v-else-if="block.type === 'skill'">
           <div class="text-teal-dark text-xs font-sans">
             {{
