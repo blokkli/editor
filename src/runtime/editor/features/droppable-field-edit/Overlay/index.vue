@@ -36,6 +36,7 @@
           <div
             class="flex items-center gap-5 px-8 py-5 cursor-grab touch-none active:cursor-grabbing bg-white"
             :class="{ 'opacity-30': dragIndex === i }"
+            data-test="droppable-field-edit-handle"
             @pointerdown="onPointerDown($event, i)"
           >
             <div
@@ -52,6 +53,7 @@
             icon="bk_mdi_close"
             class="mr-10 relative"
             :label="$t('remove', 'Remove')"
+            data-test="droppable-field-edit-remove"
             @click.stop.prevent="removeItem(i)"
           />
           <div
@@ -94,12 +96,14 @@
       <button
         class="bk-artboard-tooltip-info-button bk-scheme-red"
         :disabled="!hasChanged"
+        data-test="droppable-field-edit-discard"
         @click.prevent="discard"
       >
         {{ $t('editableFieldDiscard', 'Discard') }}
       </button>
       <button
         :disabled="!undoStack.length"
+        data-test="droppable-field-edit-undo"
         class="bk-artboard-tooltip-info-button bk-scheme-mono relative group/tooltip"
         @click.prevent="undo"
       >
@@ -107,6 +111,7 @@
       </button>
       <button
         :disabled="!redoStack.length"
+        data-test="droppable-field-edit-redo"
         class="bk-artboard-tooltip-info-button bk-scheme-mono relative group/tooltip"
         @click.prevent="redo"
       >
@@ -136,6 +141,7 @@
         v-if="canAddMore"
         class="bk-artboard-tooltip-info-button bk-scheme-mono relative group/tooltip"
         :disabled="ui.hasSidebarLeft.value"
+        data-test="droppable-field-edit-library"
         @click.prevent="onAddClick"
       >
         <Icon name="bk_mdi_image" />
