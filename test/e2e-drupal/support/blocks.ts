@@ -531,3 +531,9 @@ export async function pointAt(
   const box = (await target.boundingBox())!
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }
+
+/** Double-click the middle of an element with the real pointer. */
+export async function doubleClick(page: Page, target: Locator): Promise<void> {
+  const { x, y } = await pointAt(page, target)
+  await page.mouse.dblclick(x, y)
+}

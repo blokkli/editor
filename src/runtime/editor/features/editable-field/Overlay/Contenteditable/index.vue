@@ -4,6 +4,7 @@
     <div
       ref="input"
       contenteditable
+      data-test="editable-contenteditable"
       @keydown.stop.capture="onKeyDown"
       @input="onInput"
       v-html="original"

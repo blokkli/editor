@@ -11,6 +11,8 @@
         class="bk-readability-chunk-rect"
         :class="'bk-is-' + chunk.band"
         :style="chunk.style"
+        data-test="editable-readability-chunk"
+        :data-test-band="chunk.band"
       >
         <span class="bk-readability-chunk-badge">
           {{ scoreLabel }} {{ formatScore(chunk.score) }}

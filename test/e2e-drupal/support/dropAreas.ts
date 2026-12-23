@@ -37,6 +37,15 @@ export function mediaLibraryItem(page: Page, name: string): Promise<DragItem> {
   }, name)
 }
 
+/** The ID of a media of the library, found by its name. */
+export async function mediaId(page: Page, name: string): Promise<string> {
+  const item = await mediaLibraryItem(page, name)
+  if (item.itemType !== 'media_library') {
+    throw new Error(`${name} is no media.`)
+  }
+  return item.mediaId
+}
+
 /** A search result of the content search, found by its title. */
 export function searchContentItem(
   page: Page,

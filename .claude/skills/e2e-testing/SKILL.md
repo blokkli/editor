@@ -19,7 +19,7 @@ frame-timed drop logic, DOM lifecycle.
   `diff`, `events`, `toolbar`, `menu`, `sidebar`, `overlays`, `options`,
   `preview`, `schedule`, `publish`, `selection`, `clipboard`, `bundleSelector`,
   `history`, `itemActions`, `keyboard`, `translations`, `agent`, `charts`,
-  `complexOptions`, `dropAreas`, `library`, `drupal`.
+  `complexOptions`, `commands`, `dropAreas`, `droppable`, `library`, `drupal`.
 - Fixtures: `test/e2e-drupal/content` (see "Fixtures" below).
 
 For the agent's tests (`features/agent/`) see `/agent-e2e-testing` — covers the
@@ -347,6 +347,11 @@ Where a helper takes a field, it defaults to `field_paragraphs`.
   documents in the links, so a dropped document can also become a widget). Only
   E2E sandboxes allow it, on pages. Seeded ones are on `nodes/widgets.yml`;
   `setupWidget(page)` adds one. A new option type goes here first.
+- **The page of the editable fields** (`nodes/editables.yml`,
+  `/en/editable-fields`): two titles, a text and a widget with three documents,
+  for what the pointer does with a field (`features/editable-field/open`,
+  `features/droppable-field-edit/overlay`). The fragment `editable_component`
+  (`nodes/editable-component.yml`) shows its texts with `<BlokkliEditable>`.
 - **The hydration page** (`nodes/hydration.yml`, `/en/hydration`): the test
   fragments `hydrate_default` (no `hydrate`), `hydrate_never`, `hydrate_idle`
   and, below the fold, `hydrate_visible`
@@ -369,6 +374,10 @@ Where a helper takes a field, it defaults to `field_paragraphs`.
   moves it whenever the layout under it changes, so a drag can end where an
   earlier click left the pointer (the toolbar). `support/dropAreas.ts` puts it
   in the middle first (`startDrag`, `pointerToCenter`); drop with `dropOnArea`.
+  For a drop with the real pointer, press the button before `startDrag`, beside
+  what can be dragged itself: pressed on an item of a list, it moves that item.
+- **Two double clicks on the same text** need more than 400 ms between them: the
+  editor counts the click before, also after the text was closed.
 - **Drop logic without a canvas drop:**
   `app.dragdrop.getDropHandler('<itemType>')` returns the handler; you can
   `await handler.execute({ items, host, afterUuid, field, bundle })` in

@@ -495,6 +495,7 @@ export default defineNuxtConfig({
       ? []
       : [
           'blokkli/features/test-cases',
+          'app/components/Paragraph/BlokkliFragment/EditableComponent',
           'app/components/Paragraph/BlokkliFragment/Hydration',
           'app/components/Paragraph/BlokkliFragment/Texts',
         ]),

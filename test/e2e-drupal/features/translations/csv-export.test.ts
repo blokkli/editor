@@ -106,3 +106,52 @@ describe('Translations CSV/PO export', async () => {
     expect([SOURCE_TITLE, '']).toContain(row?.translation)
   })
 })
+
+/**
+ * The export lists a paragraph's texts in the order of the page, whatever the
+ * order they are stored in: translators read them in their context. The
+ * composition of the page "Texts composition"
+ * (content/nodes/texts-composition.yml) shows its texts in another order than
+ * it lists them.
+ *
+ * Page lifecycle: one editor page, opened directly in /de.
+ */
+describe("The order of a paragraph's texts in the export", async () => {
+  const sandbox = workerSandbox()
+  await setup({ host: sandboxHost(sandbox) })
+
+  let page: Page
+
+  beforeAll(async () => {
+    resetSandbox(sandbox)
+    page = await openEditor(
+      sandbox,
+      'Anna Keller',
+      editorPath('/de/texte-komposition', 'texts-composition'),
+    )
+  })
+
+  afterAll(async () => {
+    await page.close()
+  })
+
+  test('is the one of the page', async () => {
+    const uuid = seedUuid('paragraph', 'texts-composition')
+    const shown = await page
+      .locator(`[data-bk-uuid="${uuid}"] [data-blokkli-editable-field]`)
+      .evaluateAll((elements) =>
+        elements.map((el) => el.getAttribute('data-blokkli-editable-field')),
+      )
+    expect(shown).toHaveLength(4)
+
+    await openCsvExportDialog(page)
+    const download = await captureDownload(page, () =>
+      page.locator('[data-test="translations-csv-export-csv"]').click(),
+    )
+    const exported = parseCsv(download.content)
+      .rows.map((row) => row.key)
+      .filter((key) => key.startsWith(`${uuid}:`))
+      .map((key) => key.slice(uuid.length + 1))
+    expect(exported.filter((name) => shown.includes(name))).toEqual(shown)
+  })
+})
