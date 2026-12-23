@@ -385,7 +385,7 @@ describe('Opening a field', async () => {
       )
   })
 
-  test('in a read-only editor, a double click opens no field', async () => {
+  test('in a read-only editor, no field is highlighted, and a double click opens none', async () => {
     const lea = await openEditor(sandbox, 'Lea Steiner', PATH)
     try {
       expect(await withApp(lea, (app) => app.state.canEdit.value)).toBe(false)
@@ -402,6 +402,16 @@ describe('Opening a field', async () => {
         editableElement(lea, LAST, 'field_title'),
         documents(lea),
       ]
+      // The pointer marks none of them either.
+      for (const target of targets) {
+        const { x, y } = await pointAt(lea, target)
+        await lea.mouse.move(1, 1)
+        await nextFrames(lea)
+        const plain = await inside(lea, target)
+        await lea.mouse.move(x, y)
+        await nextFrames(lea)
+        expect((await inside(lea, target)) === plain).toBe(true)
+      }
       for (const [i, target] of targets.entries()) {
         await doubleClick(lea, target)
         await expect
