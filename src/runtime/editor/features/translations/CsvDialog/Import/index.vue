@@ -49,9 +49,15 @@
         v-else-if="changes && changes.length"
         data-test="translations-csv-import-changes"
         :title="
-          $t(
-            'translationsCsvChangesTitle',
-            '@count/@total fields will be updated',
+          (changes.length === 1
+            ? $t(
+                'translationsCsvChangesTitleOne',
+                '@count/@total field will be updated',
+              )
+            : $t(
+                'translationsCsvChangesTitle',
+                '@count/@total fields will be updated',
+              )
           )
             .replace('@count', selectedCount.toString())
             .replace('@total', changes.length.toString())
@@ -165,10 +171,12 @@
             icon="bk_mdi_check"
             :disabled="!selectedCount"
             :title="
-              $t('translationsCsvApply', 'Import @count translations').replace(
-                '@count',
-                selectedCount.toString(),
-              )
+              selectedCount === 1
+                ? $t('translationsCsvApplyOne', 'Import 1 translation')
+                : $t(
+                    'translationsCsvApply',
+                    'Import @count translations',
+                  ).replace('@count', selectedCount.toString())
             "
             @click="applyImport"
           />

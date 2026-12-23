@@ -69,10 +69,13 @@ export default defineBlokkliAgentTool({
     }
 
     return {
-      label: $t('aiAgentAnalyzeContentDone', 'Analyzed @count results').replace(
-        '@count',
-        String(issueCount),
-      ),
+      label:
+        issueCount === 1
+          ? $t('aiAgentAnalyzeContentDoneOne', 'Analyzed 1 result')
+          : $t('aiAgentAnalyzeContentDone', 'Analyzed @count results').replace(
+              '@count',
+              String(issueCount),
+            ),
       result,
     }
   },

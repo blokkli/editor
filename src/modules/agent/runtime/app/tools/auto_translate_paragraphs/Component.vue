@@ -263,10 +263,12 @@ async function onApply(data: DiffApplyPayload) {
 
   const label =
     acceptedCount === totalCount
-      ? $t(
-          'aiAgentAutoTranslateAllApplied',
-          'All @count translations applied',
-        ).replace('@count', String(acceptedCount))
+      ? totalCount === 1
+        ? $t('aiAgentAutoTranslateAllAppliedOne', 'Translation applied')
+        : $t(
+            'aiAgentAutoTranslateAllApplied',
+            'All @count translations applied',
+          ).replace('@count', String(acceptedCount))
       : $t(
           'aiAgentAutoTranslateSomeApplied',
           '@applied of @total translations applied',

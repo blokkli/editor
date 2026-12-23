@@ -1,5 +1,9 @@
 import { describe, test, expect } from 'vitest'
-import { inferSmartConfig, type CsvGrid } from './csvHelpers'
+import {
+  columnLabelWithSample,
+  inferSmartConfig,
+  type CsvGrid,
+} from './csvHelpers'
 
 // Header for the Winterthur age-pyramid dataset (KTZH_00002605_00005330).
 // Columns: jahr, stichtag, gemeinde_bfs_nr, gemeinde, altersklasse, heimat,
@@ -35,6 +39,24 @@ function ageRow(
     'False',
   ]
 }
+
+describe('columnLabelWithSample', () => {
+  const grid: CsvGrid = [
+    ['year', ''],
+    ['2024', 'a'],
+    ['2025', 'b'],
+  ]
+  const $t = (key: string) =>
+    key === 'chartsCsvColumnNumber' ? 'Spalte @number' : key
+
+  test('names a column by its header', () => {
+    expect(columnLabelWithSample(grid, 0, $t)).toBe('year (2024, 2025)')
+  })
+
+  test('names a column without a header by its number, translated', () => {
+    expect(columnLabelWithSample(grid, 1, $t)).toBe('Spalte 2 (a, b)')
+  })
+})
 
 describe('inferSmartConfig', () => {
   test('age-pyramid CSV: picks altersklasse, anzahl, [heimat, geschlecht], jahr=latest', () => {

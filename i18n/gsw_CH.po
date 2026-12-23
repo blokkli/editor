@@ -37,11 +37,11 @@ msgstr "«@block» in «@field» drzuefüege"
 
 msgctxt "addButtonAfterBundle"
 msgid "Add after"
-msgstr "Noch däm drzuefüege..."
+msgstr "Noch däm drzuefüege"
 
 msgctxt "addButtonBeforeBundle"
 msgid "Add before"
-msgstr "Vorhär drzuefüege..."
+msgstr "Vorhär drzuefüege"
 
 msgctxt "addButtonBundleAfter"
 msgid "Add \"@bundle\" after"
@@ -61,11 +61,11 @@ msgstr "«@bundle» in @fieldLabel drzuefüege"
 
 msgctxt "addButtonInsideField"
 msgid "Add inside @parentBundle » @fieldLabel"
-msgstr "In @parentBundle » @fieldLabel drzuefüege..."
+msgstr "In @parentBundle » @fieldLabel drzuefüege"
 
 msgctxt "addButtonToField"
 msgid "Add to @fieldLabel"
-msgstr "In @fieldLabel drzuefüege..."
+msgstr "In @fieldLabel drzuefüege"
 
 msgctxt "addComment"
 msgid "Add Comment"
@@ -222,7 +222,7 @@ msgstr "@count Blöck drzuegfüegt"
 
 msgctxt "aiAgentAddBlocksRunning"
 msgid "Adding blocks"
-msgstr "Blöck wärde drzuegfüegt..."
+msgstr "Blöck wärde drzuegfüegt"
 
 msgctxt "aiAgentAddContentSearchBlockDone"
 msgid "Added @bundle with content ID @id"
@@ -230,7 +230,7 @@ msgstr "@bundle mit Inhalts-ID @id drzuegfüegt"
 
 msgctxt "aiAgentAddContentSearchBlockRunning"
 msgid "Adding content paragraph"
-msgstr "Inhaltsblock würd drzuegfüegt..."
+msgstr "Inhaltsblock würd drzuegfüegt"
 
 msgctxt "aiAgentAddFragmentDone"
 msgid "Added fragment \"@label\""
@@ -238,7 +238,7 @@ msgstr "Fragmänt «@label» drzuegfüegt"
 
 msgctxt "aiAgentAddFragmentRunning"
 msgid "Adding fragment"
-msgstr "Fragmänt würd drzuegfüegt..."
+msgstr "Fragmänt würd drzuegfüegt"
 
 msgctxt "aiAgentAddLibraryItemDone"
 msgid "Added reusable block"
@@ -246,7 +246,7 @@ msgstr "Wiederverwändbare Block drzuegfüegt"
 
 msgctxt "aiAgentAddLibraryItemRunning"
 msgid "Adding reusable block"
-msgstr "Wiederverwändbare Block würd drzuegfüegt..."
+msgstr "Wiederverwändbare Block würd drzuegfüegt"
 
 msgctxt "aiAgentAddMediaBlockDone"
 msgid "Added @bundle with media ID @id"
@@ -254,7 +254,7 @@ msgstr "@bundle mit Medie-ID @id drzuegfüegt"
 
 msgctxt "aiAgentAddMediaBlockRunning"
 msgid "Adding media block"
-msgstr "Medieblock würd drzuegfüegt..."
+msgstr "Medieblock würd drzuegfüegt"
 
 msgctxt "aiAgentAddTemplateDone"
 msgid "Added template"
@@ -262,7 +262,7 @@ msgstr "Vorlag drzuegfüegt"
 
 msgctxt "aiAgentAddTemplateRunning"
 msgid "Adding template"
-msgstr "Vorlag würd drzuegfüegt..."
+msgstr "Vorlag würd drzuegfüegt"
 
 msgctxt "aiAgentAlwaysApprove"
 msgid "Always"
@@ -272,9 +272,13 @@ msgctxt "aiAgentAnalyzeContentDone"
 msgid "Analyzed @count results"
 msgstr "@count Ergebnis analysiert"
 
+msgctxt "aiAgentAnalyzeContentDoneOne"
+msgid "Analyzed 1 result"
+msgstr "1 Ergebnis analysiert"
+
 msgctxt "aiAgentAnalyzeContentRunning"
 msgid "Analyzing content"
-msgstr "Inhalt würd analysiert..."
+msgstr "Inhalt würd analysiert"
 
 msgctxt "aiAgentApprovalAccept"
 msgid "Accept"
@@ -332,15 +336,19 @@ msgstr "Käis vo dene"
 
 msgctxt "aiAgentAskQuestionOtherPlaceholder"
 msgid "Type your answer"
-msgstr "Schriib dini Antwort..."
+msgstr "Schriib dini Antwort"
 
 msgctxt "aiAgentAskQuestionRunning"
 msgid "Waiting for answer"
-msgstr "Wartet uf Antwort..."
+msgstr "Wartet uf Antwort"
 
 msgctxt "aiAgentAutoTranslateAllApplied"
 msgid "All @count translations applied"
 msgstr ""
+
+msgctxt "aiAgentAutoTranslateAllAppliedOne"
+msgid "Translation applied"
+msgstr "Übersetzig aagwändet"
 
 msgctxt "aiAgentAutoTranslateAllRejected"
 msgid "All translations rejected"
@@ -372,11 +380,15 @@ msgstr ""
 
 msgctxt "aiAgentAwaitingApproval"
 msgid "Awaiting your approval"
-msgstr "Wartet uf dini Bestätigung..."
+msgstr "Wartet uf dini Bestätigung"
 
 msgctxt "aiAgentBatchRewriteAllApplied"
 msgid "All @count changes applied"
 msgstr "Alli @count Änderige aagwändet"
+
+msgctxt "aiAgentBatchRewriteAllAppliedOne"
+msgid "Change applied"
+msgstr "Änderig aagwändet"
 
 msgctxt "aiAgentBatchRewriteAllRejected"
 msgid "All changes rejected"
@@ -400,7 +412,7 @@ msgstr "@applied vo @total Änderige aagwändet"
 
 msgctxt "aiAgentBatchRewriteTextRunning"
 msgid "Rewriting multiple texts"
-msgstr "Mehreri Teggscht wärde umgschriibe..."
+msgstr "Mehreri Teggscht wärde umgschriibe"
 
 msgctxt "aiAgentBlockNotFound"
 msgid "Block not found"
@@ -414,6 +426,10 @@ msgctxt "aiAgentCheckReadabilityDone"
 msgid "Checked readability for @count texts"
 msgstr "Läsbarkäit vo @count Teggscht überprüeft"
 
+msgctxt "aiAgentCheckReadabilityDoneOne"
+msgid "Checked readability for 1 text"
+msgstr "Läsbarkäit vo 1 Teggscht überprüeft"
+
 msgctxt "aiAgentCompletePlanStep"
 msgid "Completed: @label"
 msgstr "Abgschlosse: @label"
@@ -424,7 +440,7 @@ msgstr "Bestätige"
 
 msgctxt "aiAgentConnecting"
 msgid "Connecting"
-msgstr "Verbinde..."
+msgstr "Verbinde"
 
 msgctxt "aiAgentConnectionLost"
 msgid ""
@@ -475,7 +491,7 @@ msgstr "Diagramm drzuegfüegt"
 
 msgctxt "aiAgentCreateChartRunning"
 msgid "Creating chart"
-msgstr "Diagramm würd erstellt..."
+msgstr "Diagramm würd erstellt"
 
 msgctxt "aiAgentCreateCompositionDone"
 msgid "Added composition"
@@ -483,7 +499,7 @@ msgstr "Komposition drzuegfüegt"
 
 msgctxt "aiAgentCreateCompositionRunning"
 msgid "Creating composition"
-msgstr "Komposition würd erstellt..."
+msgstr "Komposition würd erstellt"
 
 msgctxt "aiAgentCreatePlan"
 msgid "Plan: @label"
@@ -515,15 +531,23 @@ msgstr "Käi Änderige erkannt"
 
 msgctxt "aiAgentDelegateRewriteRetrying"
 msgid "Retrying @count fields (attempt @attempt)"
-msgstr "@count Fälder wärde nämol probiert (Versuech @attempt)..."
+msgstr "@count Fälder wärde nämol probiert (Versuech @attempt)"
+
+msgctxt "aiAgentDelegateRewriteRetryingOne"
+msgid "Retrying 1 field (attempt @attempt)"
+msgstr "1 Fäld würd nämol probiert (Versuech @attempt)"
 
 msgctxt "aiAgentDelegateRewriteRunning"
 msgid "Rewriting texts"
-msgstr "Teggscht wärde umgschriibe..."
+msgstr "Teggscht wärde umgschriibe"
 
 msgctxt "aiAgentDelegateRewriteStreaming"
 msgid "Rewriting @count fields"
-msgstr "@count Fälder wärde umgschriibe..."
+msgstr "@count Fälder wärde umgschriibe"
+
+msgctxt "aiAgentDelegateRewriteStreamingOne"
+msgid "Rewriting 1 field"
+msgstr "1 Fäld würd umgschriibe"
 
 msgctxt "aiAgentDeleteBlockDone"
 msgid "Deleted @bundle"
@@ -535,7 +559,7 @@ msgstr "@count Blöck glöscht"
 
 msgctxt "aiAgentDeleteBlocksRunning"
 msgid "Deleting blocks"
-msgstr "Blöck wärde glöscht..."
+msgstr "Blöck wärde glöscht"
 
 msgctxt "aiAgentDetachLibraryBlockDone"
 msgid "Detached library block"
@@ -543,7 +567,7 @@ msgstr "Bibliotheksblock losglöst"
 
 msgctxt "aiAgentDetachLibraryBlockRunning"
 msgid "Detaching library block"
-msgstr "Bibliotheksblock würd losglöst..."
+msgstr "Bibliotheksblock würd losglöst"
 
 msgctxt "aiAgentDetachLibraryBlocksDone"
 msgid "Detached @count library blocks"
@@ -551,7 +575,7 @@ msgstr "@count Bibliotheksblöck losglöst"
 
 msgctxt "aiAgentDisconnected"
 msgid "Connection lost. Reconnecting"
-msgstr "Verbindig verlore. Würd nöi verbunde..."
+msgstr "Verbindig verlore. Würd nöi verbunde"
 
 msgctxt "aiAgentDropFiles"
 msgid "Drop files to attach"
@@ -571,7 +595,7 @@ msgstr "@count Blöck dupliziert"
 
 msgctxt "aiAgentDuplicateBlocksRunning"
 msgid "Duplicating blocks"
-msgstr "Blöck wärde dupliziert..."
+msgstr "Blöck wärde dupliziert"
 
 msgctxt "aiAgentDuplicateBlocksToFieldDone"
 msgid "Duplicated @count blocks to @field"
@@ -583,7 +607,7 @@ msgstr "Komposition bearbeitet"
 
 msgctxt "aiAgentEditCompositionRunning"
 msgid "Editing composition"
-msgstr "Komposition würd bearbeitet..."
+msgstr "Komposition würd bearbeitet"
 
 msgctxt "aiAgentErrorAuthentication"
 msgid "API authentication failed. Please check your API key."
@@ -655,9 +679,13 @@ msgctxt "aiAgentFindBlocksDone"
 msgid "Found @count blocks"
 msgstr "@count Blöck gfunde"
 
+msgctxt "aiAgentFindBlocksDoneOne"
+msgid "Found 1 block"
+msgstr "1 Block gfunde"
+
 msgctxt "aiAgentFindBlocksRunning"
 msgid "Finding blocks"
-msgstr "Blöck wärde gsuecht..."
+msgstr "Blöck wärde gsuecht"
 
 msgctxt "aiAgentGetAdvancedChartConfigDone"
 msgid "Got advanced chart config"
@@ -679,9 +707,13 @@ msgctxt "aiAgentGetAllPageContentDone"
 msgid "Got content from @count blocks"
 msgstr "Inhalt vo @count Blöck gholt"
 
+msgctxt "aiAgentGetAllPageContentDoneOne"
+msgid "Got content from 1 block"
+msgstr "Inhalt vo 1 Block gholt"
+
 msgctxt "aiAgentGetAllPageContentRunning"
 msgid "Getting all page content"
-msgstr "Gsamte Sitteinhalt würd gholt..."
+msgstr "Gsamte Sitteinhalt würd gholt"
 
 msgctxt "aiAgentGetBlockContextDone"
 msgid "Got context for @bundle"
@@ -689,7 +721,7 @@ msgstr "Kontäxt vo @bundle gholt"
 
 msgctxt "aiAgentGetBlockContextRunning"
 msgid "Getting block context"
-msgstr "Block-Kontäxt würd gholt..."
+msgstr "Block-Kontäxt würd gholt"
 
 msgctxt "aiAgentGetBlockOptionsDone"
 msgid "Got options of @bundle"
@@ -701,15 +733,19 @@ msgstr "Optione vo @count Blöck gholt"
 
 msgctxt "aiAgentGetBlockOptionsRunning"
 msgid "Getting block options"
-msgstr "Block-Optione wärde gholt..."
+msgstr "Block-Optione wärde gholt"
 
 msgctxt "aiAgentGetBlocksInViewportDone"
 msgid "Got @count blocks in viewport"
 msgstr "@count Blöck im sichtbare Bereich gfunde"
 
+msgctxt "aiAgentGetBlocksInViewportDoneOne"
+msgid "Got 1 block in viewport"
+msgstr "1 Block im sichtbare Bereich gfunde"
+
 msgctxt "aiAgentGetBlocksInViewportRunning"
 msgid "Getting blocks in viewport"
-msgstr "Blöck im sichtbare Bereich wärde gholt..."
+msgstr "Blöck im sichtbare Bereich wärde gholt"
 
 msgctxt "aiAgentGetBundleInfoDone"
 msgid "Got bundle info for @field"
@@ -717,7 +753,7 @@ msgstr "Typ-Info für @field gholt"
 
 msgctxt "aiAgentGetBundleInfoRunning"
 msgid "Getting bundle info"
-msgstr "Typ-Info würd gholt..."
+msgstr "Typ-Info würd gholt"
 
 msgctxt "aiAgentGetChartDataDone"
 msgid "Got chart data"
@@ -725,11 +761,11 @@ msgstr "Diagramm-Date gholt"
 
 msgctxt "aiAgentGetChartDataRunning"
 msgid "Getting chart data"
-msgstr "Diagramm-Date wärde gholt..."
+msgstr "Diagramm-Date wärde gholt"
 
 msgctxt "aiAgentGetChartTypeOptionsRunning"
 msgid "Getting chart options"
-msgstr "Diagramm-Optione wärde gholt..."
+msgstr "Diagramm-Optione wärde gholt"
 
 msgctxt "aiAgentGetChildBlocks"
 msgid "Get child blocks"
@@ -753,7 +789,7 @@ msgstr "Styleguide gläse"
 
 msgctxt "aiAgentGetCompositionGuideRunning"
 msgid "Reading the style guide"
-msgstr "Styleguide würd gläse..."
+msgstr "Styleguide würd gläse"
 
 msgctxt "aiAgentGetCompositionHtmlDone"
 msgid "Read the composition's markup"
@@ -761,11 +797,11 @@ msgstr "Markup vo dr Komposition gläse"
 
 msgctxt "aiAgentGetCompositionHtmlRunning"
 msgid "Reading the composition's markup"
-msgstr "Markup vo dr Komposition würd gläse..."
+msgstr "Markup vo dr Komposition würd gläse"
 
 msgctxt "aiAgentGetCompositionRunning"
 msgid "Reading the composition"
-msgstr "Komposition würd gläse..."
+msgstr "Komposition würd gläse"
 
 msgctxt "aiAgentGetContentFieldsDone"
 msgid "Got content fields of @bundle block"
@@ -777,7 +813,7 @@ msgstr "Inhaltsfälder vo @count Blöck gholt"
 
 msgctxt "aiAgentGetContentFieldsRunning"
 msgid "Getting content fields"
-msgstr "Inhaltsfälder wärde gholt..."
+msgstr "Inhaltsfälder wärde gholt"
 
 msgctxt "aiAgentGetEntityContentFieldsDone"
 msgid "Got content fields of page entity"
@@ -789,15 +825,19 @@ msgstr "Änderigsverlauf gholt"
 
 msgctxt "aiAgentGetMutationHistoryRunning"
 msgid "Getting mutation history"
-msgstr "Änderigsverlauf würd gholt..."
+msgstr "Änderigsverlauf würd gholt"
 
 msgctxt "aiAgentGetPageStructureDone"
 msgid "Got page structure (@count paragraphs)"
 msgstr "Sittestruktur gholt (@count Blöck)"
 
+msgctxt "aiAgentGetPageStructureDoneOne"
+msgid "Got page structure (1 paragraph)"
+msgstr "Sittestruktur gholt (1 Block)"
+
 msgctxt "aiAgentGetPageStructureRunning"
 msgid "Getting page structure"
-msgstr "Sittestruktur würd gholt..."
+msgstr "Sittestruktur würd gholt"
 
 msgctxt "aiAgentGetPageTextDone"
 msgid "Read page content"
@@ -805,19 +845,27 @@ msgstr "Sittetext gläse"
 
 msgctxt "aiAgentGetPageTextRunning"
 msgid "Reading page content"
-msgstr "Sittetext würd gläse..."
+msgstr "Sittetext würd gläse"
 
 msgctxt "aiAgentGetReferencedEntitiesDone"
 msgid "Resolved @count referenced entities"
 msgstr "@count verwandti Inhalt glade"
 
+msgctxt "aiAgentGetReferencedEntitiesDoneOne"
+msgid "Resolved 1 referenced entity"
+msgstr "1 verwandte Inhalt glade"
+
 msgctxt "aiAgentGetReferencedEntitiesRunning"
 msgid "Resolving references"
-msgstr "Verwandti Inhalt wärde glade..."
+msgstr "Verwandti Inhalt wärde glade"
 
 msgctxt "aiAgentGetSelectedBlocksDone"
-msgid "@count block(s) selected"
-msgstr "@count Block/Blöck usgwählt"
+msgid "@count blocks selected"
+msgstr "@count Blöck usgwählt"
+
+msgctxt "aiAgentGetSelectedBlocksDoneOne"
+msgid "1 block selected"
+msgstr "1 Block usgwählt"
 
 msgctxt "aiAgentGetSelectedBlocksNone"
 msgid "No blocks selected"
@@ -825,11 +873,11 @@ msgstr "Käi Blöck usgwählt"
 
 msgctxt "aiAgentGetSelectedBlocksRunning"
 msgid "Getting selected blocks"
-msgstr "Usgwählti Blöck wärde gholt..."
+msgstr "Usgwählti Blöck wärde gholt"
 
 msgctxt "aiAgentGoToHistoryIndexRunning"
 msgid "Navigating history"
-msgstr "Im Verlauf würd navigiert..."
+msgstr "Im Verlauf würd navigiert"
 
 msgctxt "aiAgentIntroPopup"
 msgid ""
@@ -851,6 +899,10 @@ msgctxt "aiAgentLoadTools"
 msgid "@count tools loaded"
 msgstr "@count Tools glade"
 
+msgctxt "aiAgentLoadToolsOne"
+msgid "1 tool loaded"
+msgstr "1 Tool glade"
+
 msgctxt "aiAgentMoveBlockDone"
 msgid "Moved @bundle"
 msgstr "@bundle verschobe"
@@ -861,7 +913,7 @@ msgstr "@count Blöck verschobe"
 
 msgctxt "aiAgentMoveBlocksRunning"
 msgid "Moving blocks"
-msgstr "Blöck wärde verschobe..."
+msgstr "Blöck wärde verschobe"
 
 msgctxt "aiAgentNewConversation"
 msgid "Start new conversation"
@@ -913,7 +965,7 @@ msgstr "KI-Assischtänt"
 
 msgctxt "aiAgentProcessing"
 msgid "Processing"
-msgstr "Würd verarbeitet..."
+msgstr "Würd verarbeitet"
 
 msgctxt "aiAgentRearrangeBlocksDone"
 msgid "Rearranged @count blocks"
@@ -921,11 +973,15 @@ msgstr "@count Blöck nöi aagordnet"
 
 msgctxt "aiAgentRearrangeBlocksRunning"
 msgid "Rearranging blocks"
-msgstr "Blöck wärde nöi aagordnet..."
+msgstr "Blöck wärde nöi aagordnet"
 
 msgctxt "aiAgentRedoDone"
 msgid "Redid @count changes"
 msgstr "@count Änderige widerholt"
+
+msgctxt "aiAgentRedoDoneOne"
+msgid "Redid 1 change"
+msgstr "1 Änderig widerholt"
 
 msgctxt "aiAgentReject"
 msgid "Reject"
@@ -941,7 +997,7 @@ msgstr "Inhaltsreferänz uf @field ersetzt"
 
 msgctxt "aiAgentReplaceContentSearchItemRunning"
 msgid "Replacing content reference"
-msgstr "Inhaltsreferänz würd ersetzt..."
+msgstr "Inhaltsreferänz würd ersetzt"
 
 msgctxt "aiAgentReplaceMediaDone"
 msgid "Replaced media on @field"
@@ -949,7 +1005,7 @@ msgstr "Medie uf @field ersetzt"
 
 msgctxt "aiAgentReplaceMediaRunning"
 msgid "Replacing media"
-msgstr "Medie würd ersetzt..."
+msgstr "Medie würd ersetzt"
 
 msgctxt "aiAgentRetry"
 msgid "Retry"
@@ -957,7 +1013,7 @@ msgstr "Nämol probiere"
 
 msgctxt "aiAgentSearchContentRunning"
 msgid "Searching content"
-msgstr "Inhalt würd gsuecht..."
+msgstr "Inhalt würd gsuecht"
 
 msgctxt "aiAgentSearchLibraryDone"
 msgid "Searched library"
@@ -965,7 +1021,7 @@ msgstr "Bibliothek duregsuecht"
 
 msgctxt "aiAgentSearchLibraryRunning"
 msgid "Searching reusable blocks"
-msgstr "Wiederverwändbari Blöck wärde gsuecht..."
+msgstr "Wiederverwändbari Blöck wärde gsuecht"
 
 msgctxt "aiAgentSearchMediaAllDone"
 msgid "Searched all media"
@@ -977,7 +1033,7 @@ msgstr "Medie für «@query» duregsuecht"
 
 msgctxt "aiAgentSearchMediaRunning"
 msgid "Searching media"
-msgstr "Medie wärde gsuecht..."
+msgstr "Medie wärde gsuecht"
 
 msgctxt "aiAgentSearchTemplatesAllDone"
 msgid "Searched all templates"
@@ -989,11 +1045,15 @@ msgstr "Vorlage für «@query» duregsuecht"
 
 msgctxt "aiAgentSearchTemplatesRunning"
 msgid "Searching templates"
-msgstr "Vorlage wärde gsuecht..."
+msgstr "Vorlage wärde gsuecht"
 
 msgctxt "aiAgentSearchTextDone"
 msgid "Found @count blocks matching '@query'"
 msgstr "@count Blöck für «@query» gfunde"
+
+msgctxt "aiAgentSearchTextDoneOne"
+msgid "Found 1 block matching '@query'"
+msgstr "1 Block für «@query» gfunde"
 
 msgctxt "aiAgentSearchTextError"
 msgid "Invalid regex pattern"
@@ -1001,19 +1061,19 @@ msgstr "Ungültigs Regex-Muschter"
 
 msgctxt "aiAgentSearchTextRunning"
 msgid "Searching text"
-msgstr "Teggscht würd gsuecht..."
+msgstr "Teggscht würd gsuecht"
 
 msgctxt "aiAgentSelectMediaRunning"
 msgid "Selecting media"
-msgstr "Medie würd usgwählt..."
+msgstr "Medie würd usgwählt"
 
 msgctxt "aiAgentSetBlockOptionsRunning"
 msgid "Setting block options"
-msgstr "Block-Optione wärde gsetzt..."
+msgstr "Block-Optione wärde gsetzt"
 
 msgctxt "aiAgentShowTranscript"
 msgid "Show transcript"
-msgstr "Transkript aazeige..."
+msgstr "Transkript aazeige"
 
 msgctxt "aiAgentSummarising"
 msgid "Summarising the conversation"
@@ -1025,11 +1085,11 @@ msgstr "@bundleA und @bundleB tuscht"
 
 msgctxt "aiAgentSwapBlocksRunning"
 msgid "Swapping blocks"
-msgstr "Blöck wärde tuscht..."
+msgstr "Blöck wärde tuscht"
 
 msgctxt "aiAgentThinking"
 msgid "Thinking"
-msgstr "Am Überlegge..."
+msgstr "Am Überlegge"
 
 msgctxt "aiAgentTokensCached"
 msgid "Reused input tokens (cheaper)"
@@ -1189,6 +1249,10 @@ msgctxt "aiAgentUndoDone"
 msgid "Undid @count changes"
 msgstr "@count Änderige rückgängig gmacht"
 
+msgctxt "aiAgentUndoDoneOne"
+msgid "Undid 1 change"
+msgstr "1 Änderig rückgängig gmacht"
+
 msgctxt "aiAgentUnknownMessage"
 msgid "Unknown message type"
 msgstr "Unbekannte Nachrichtetyp"
@@ -1207,7 +1271,7 @@ msgstr "Diagramm aktualisiert"
 
 msgctxt "aiAgentUpdateChartRunning"
 msgid "Updating chart"
-msgstr "Diagramm würd aktualisiert..."
+msgstr "Diagramm würd aktualisiert"
 
 msgctxt "aiAgentUpdateCompositionDone"
 msgid "Updated composition"
@@ -1215,7 +1279,7 @@ msgstr "Komposition aktualisiert"
 
 msgctxt "aiAgentUpdateCompositionRunning"
 msgid "Updating composition"
-msgstr "Komposition würd aktualisiert..."
+msgstr "Komposition würd aktualisiert"
 
 msgctxt "aiAgentUpdateOptionsOnBlockDone"
 msgid "Updated @count option(s) on block"
@@ -1235,7 +1299,7 @@ msgstr "«@title» abgruefe"
 
 msgctxt "aiAgentWebFetchRunning"
 msgid "Fetching web page"
-msgstr "Websitte würd abgruefe..."
+msgstr "Websitte würd abgruefe"
 
 msgctxt "aiAgentWelcomeDisclaimer"
 msgid ""
@@ -1813,6 +1877,10 @@ msgctxt "blockTransferReferencesByUuid"
 msgid "@count references resolved exactly."
 msgstr ""
 
+msgctxt "blockTransferReferencesByUuidOne"
+msgid "1 reference resolved exactly."
+msgstr "1 Referenz exakt aufgelöst."
+
 msgctxt "blockTransferReferencesUnresolved"
 msgid "Unresolved references"
 msgstr ""
@@ -1852,6 +1920,10 @@ msgstr ""
 msgctxt "blocksImported"
 msgid "@count blocks imported."
 msgstr ""
+
+msgctxt "blocksImportedOne"
+msgid "1 block imported."
+msgstr "1 Block importiert."
 
 msgctxt "bold"
 msgid "Bold"
@@ -1987,6 +2059,10 @@ msgctxt "chartsCsvCategoryColumnDescription"
 msgid "Distinct values in this column become the categories of the chart."
 msgstr "D'verschiedene Wärt vo derre Spalte wärde zu de Kategorie vom Diagramm."
 
+msgctxt "chartsCsvColumnNumber"
+msgid "Column @number"
+msgstr "Spalte @number"
+
 msgctxt "chartsCsvEmptyOutput"
 msgid "No data after filtering — adjust filter selections."
 msgstr "Kei Date nach em Filter — Filterauswahl apasse."
@@ -2042,6 +2118,10 @@ msgstr "Aaornig"
 msgctxt "chartsCsvMoreRows"
 msgid "+ @count more rows"
 msgstr "+ @count witeri Zeile"
+
+msgctxt "chartsCsvMoreRowsOne"
+msgid "+ 1 more row"
+msgstr "+ 1 witeri Zeile"
 
 msgctxt "chartsCsvNoCategories"
 msgid "No categories produced — check the Category column and filters."
@@ -2506,7 +2586,7 @@ msgstr "Oberflächi"
 
 msgctxt "commandPalette.inputPlaceholder"
 msgid "Search commands"
-msgstr "Aktione durchsueche..."
+msgstr "Aktione durchsueche"
 
 msgctxt "commandPaletteOpen"
 msgid "Open Command Palette"
@@ -2948,6 +3028,10 @@ msgctxt "droppableFieldItemCount"
 msgid "@count items"
 msgstr ""
 
+msgctxt "droppableFieldItemCountOne"
+msgid "1 item"
+msgstr "1 Eintrag"
+
 msgctxt "droppableFieldRemaining"
 msgid "@count remaining"
 msgstr ""
@@ -3116,7 +3200,7 @@ msgstr "D'Aktion «@name» het nid chönne usgfüert wärde."
 
 msgctxt "fatalErrorButton"
 msgid "Continue anyway"
-msgstr "Trotzdem wiiterfahre..."
+msgstr "Trotzdem wiiterfahre"
 
 msgctxt "fatalErrorText"
 msgid ""
@@ -3530,7 +3614,7 @@ msgstr ""
 
 msgctxt "manageSchedule"
 msgid "Manage schedule"
-msgstr "Planung verwalte..."
+msgstr "Planung verwalte"
 
 msgctxt "manageScheduling"
 msgid "Manage scheduling"
@@ -4358,7 +4442,7 @@ msgstr "Nur einzelni Blöck chönne als Standard definiert wärde."
 
 msgctxt "templatesCreate"
 msgid "Create template"
-msgstr "Vorlag erstelle..."
+msgstr "Vorlag erstelle"
 
 msgctxt "templatesCreateDialogDefaultDescription"
 msgid ""
@@ -4595,9 +4679,17 @@ msgctxt "translationsCsvApply"
 msgid "Import @count translations"
 msgstr ""
 
+msgctxt "translationsCsvApplyOne"
+msgid "Import 1 translation"
+msgstr "1 Übersetzung importieren"
+
 msgctxt "translationsCsvChangesTitle"
 msgid "@count/@total fields will be updated"
 msgstr ""
+
+msgctxt "translationsCsvChangesTitleOne"
+msgid "@count/@total field will be updated"
+msgstr "@count/@total Feld wird aktualisiert"
 
 msgctxt "translationsCsvDialogTitle"
 msgid "Import/Export Translations"
@@ -4610,6 +4702,10 @@ msgstr ""
 msgctxt "translationsCsvExportFieldsTitle"
 msgid "@count fields"
 msgstr ""
+
+msgctxt "translationsCsvExportFieldsTitleOne"
+msgid "1 field"
+msgstr "1 Feld"
 
 msgctxt "translationsCsvImport"
 msgid "Import"
@@ -4720,6 +4816,10 @@ msgstr "Texte übersetze"
 msgctxt "translationsTranslateFieldsLabel"
 msgid "fields selected"
 msgstr ""
+
+msgctxt "translationsTranslateFieldsLabelOne"
+msgid "field selected"
+msgstr "Feld ausgewählt"
 
 msgctxt "translationsTranslateLoading"
 msgid "Translating"

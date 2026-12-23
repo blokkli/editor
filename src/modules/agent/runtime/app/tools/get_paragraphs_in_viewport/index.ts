@@ -288,10 +288,13 @@ export default defineBlokkliAgentTool({
     blockTrees.sort((a, b) => b.visibilityPercent - a.visibilityPercent)
 
     return {
-      label: $t(
-        'aiAgentGetBlocksInViewportDone',
-        'Got @count blocks in viewport',
-      ).replace('@count', String(blockTrees.length)),
+      label:
+        blockTrees.length === 1
+          ? $t('aiAgentGetBlocksInViewportDoneOne', 'Got 1 block in viewport')
+          : $t(
+              'aiAgentGetBlocksInViewportDone',
+              'Got @count blocks in viewport',
+            ).replace('@count', String(blockTrees.length)),
       result: {
         paragraphs: blockTrees,
       },

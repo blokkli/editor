@@ -202,13 +202,16 @@ export default defineBlokkliAgentTool({
     // Only select the block if exactly one match was found
     const affectedUuids = matches.length === 1 ? [matches[0]!.uuid] : undefined
 
+    const label =
+      matches.length === 1
+        ? $t('aiAgentSearchTextDoneOne', "Found 1 block matching '@query'")
+        : $t(
+            'aiAgentSearchTextDone',
+            "Found @count blocks matching '@query'",
+          ).replace('@count', String(matches.length))
+
     return {
-      label: $t(
-        'aiAgentSearchTextDone',
-        "Found @count blocks matching '@query'",
-      )
-        .replace('@count', String(matches.length))
-        .replace('@query', params.query),
+      label: label.replace('@query', params.query),
       result: {
         matches: limitedMatches,
         totalMatches: matches.length,

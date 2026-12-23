@@ -60,10 +60,16 @@ export default defineBlokkliAgentTool({
     }
 
     return {
-      label: $t(
-        'aiAgentCheckReadabilityDone',
-        'Checked readability for @count texts',
-      ).replace('@count', String(results.length)),
+      label:
+        results.length === 1
+          ? $t(
+              'aiAgentCheckReadabilityDoneOne',
+              'Checked readability for 1 text',
+            )
+          : $t(
+              'aiAgentCheckReadabilityDone',
+              'Checked readability for @count texts',
+            ).replace('@count', String(results.length)),
       result: { results },
     }
   },

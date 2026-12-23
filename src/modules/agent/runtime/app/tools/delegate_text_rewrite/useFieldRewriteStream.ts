@@ -89,9 +89,13 @@ export function useFieldRewriteStream(options: {
   const isFixReadability = params.template === 'fix_readability'
   const retryAttempt = ref(0)
   const streamingTitle = ref(
-    $t('aiAgentDelegateRewriteStreaming', 'Rewriting @count fields', {
-      more: true,
-    }).replace('@count', String(params.fields.length)),
+    params.fields.length === 1
+      ? $t('aiAgentDelegateRewriteStreamingOne', 'Rewriting 1 field', {
+          more: true,
+        })
+      : $t('aiAgentDelegateRewriteStreaming', 'Rewriting @count fields', {
+          more: true,
+        }).replace('@count', String(params.fields.length)),
   )
 
   function resolveHost(uuid: string): EntityContext | null {
@@ -795,13 +799,22 @@ export function useFieldRewriteStream(options: {
         }
       }
 
-      streamingTitle.value = $t(
-        'aiAgentDelegateRewriteRetrying',
-        'Retrying @count fields (attempt @attempt)',
-        { more: true },
+      const retrying =
+        failing.length === 1
+          ? $t(
+              'aiAgentDelegateRewriteRetryingOne',
+              'Retrying 1 field (attempt @attempt)',
+              { more: true },
+            )
+          : $t(
+              'aiAgentDelegateRewriteRetrying',
+              'Retrying @count fields (attempt @attempt)',
+              { more: true },
+            ).replace('@count', String(failing.length))
+      streamingTitle.value = retrying.replace(
+        '@attempt',
+        String(retryAttempt.value + 1),
       )
-        .replace('@count', String(failing.length))
-        .replace('@attempt', String(retryAttempt.value + 1))
 
       // Get a fresh auth token for the retry.
       let retryToken = authToken

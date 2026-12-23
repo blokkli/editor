@@ -7,6 +7,7 @@ import {
 } from '#blokkli/agent/app/helpers/pageStructure'
 import type { PageStructureBlock } from '#blokkli/agent/shared/types'
 import { getAvailableOptions } from '#blokkli/editor/helpers/options'
+import type { TextProvider } from '#blokkli/editor/providers/texts'
 import type { BlokkliApp } from '#blokkli/editor/types/app'
 import { buildBlockOptionsMap } from '../helpers'
 
@@ -122,6 +123,19 @@ function formatBlock(block: PageStructureBlock, indent: string): string {
   return lines.join('\n')
 }
 
+function doneLabel($t: TextProvider, count: number): string {
+  if (count === 1) {
+    return $t(
+      'aiAgentGetPageStructureDoneOne',
+      'Got page structure (1 paragraph)',
+    )
+  }
+  return $t(
+    'aiAgentGetPageStructureDone',
+    'Got page structure (@count paragraphs)',
+  ).replace('@count', String(count))
+}
+
 export default defineBlokkliAgentTool({
   name: 'get_page_structure',
   description:
@@ -145,12 +159,7 @@ export default defineBlokkliAgentTool({
       const paragraph = buildBlock(ctx.app, params.uuid, block.bundle)
       const total = countBlocks(paragraph)
       return {
-        label: ctx.app
-          .$t(
-            'aiAgentGetPageStructureDone',
-            'Got page structure (@count paragraphs)',
-          )
-          .replace('@count', String(total)),
+        label: doneLabel(ctx.app.$t, total),
         result: {
           totalParagraphs: total,
           structure: formatBlock(paragraph, ''),
@@ -187,12 +196,7 @@ export default defineBlokkliAgentTool({
     lines.push(`</Page>`)
 
     return {
-      label: ctx.app
-        .$t(
-          'aiAgentGetPageStructureDone',
-          'Got page structure (@count paragraphs)',
-        )
-        .replace('@count', String(ps.totalParagraphs)),
+      label: doneLabel(ctx.app.$t, ps.totalParagraphs),
       result: {
         totalParagraphs: ps.totalParagraphs,
         structure: lines.join('\n'),

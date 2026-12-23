@@ -11,7 +11,7 @@
     <PanelItem
       v-for="col in modelValue"
       :key="col"
-      :title="headerCells[col] || `Column ${col + 1}`"
+      :title="columnLabel(headerCells[col], col, $t)"
       icon="bk_mdi_stack_group"
     >
       <template #actions>
@@ -61,7 +61,7 @@ import ButtonAction from '#blokkli/editor/components/ButtonAction/index.vue'
 import PanelSection from '#blokkli/editor/components/Panel/Section/index.vue'
 import PanelItem from '#blokkli/editor/components/Panel/Item/index.vue'
 import PanelAddButton from '#blokkli/editor/components/Panel/AddButton/index.vue'
-import { type CsvGrid, columnLabelWithSample } from '../csvHelpers'
+import { type CsvGrid, columnLabel, columnLabelWithSample } from '../csvHelpers'
 
 const props = defineProps<{
   modelValue: number[]
@@ -83,7 +83,7 @@ const addOptions = computed(() => [
   { value: '', label: $t('pickColumn', 'Pick a column…') },
   ...props.availableColumns.map((i) => ({
     value: String(i),
-    label: columnLabelWithSample(props.grid, i),
+    label: columnLabelWithSample(props.grid, i, $t),
   })),
 ])
 

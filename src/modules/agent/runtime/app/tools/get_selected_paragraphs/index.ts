@@ -42,12 +42,15 @@ export default defineBlokkliAgentTool({
     })
 
     const count = paragraphs.length
-    const label = count
-      ? $t('aiAgentGetSelectedBlocksDone', '@count block(s) selected').replace(
-          '@count',
-          String(count),
-        )
-      : $t('aiAgentGetSelectedBlocksNone', 'No blocks selected')
+    const label =
+      count === 0
+        ? $t('aiAgentGetSelectedBlocksNone', 'No blocks selected')
+        : count === 1
+          ? $t('aiAgentGetSelectedBlocksDoneOne', '1 block selected')
+          : $t(
+              'aiAgentGetSelectedBlocksDone',
+              '@count blocks selected',
+            ).replace('@count', String(count))
 
     return {
       label,

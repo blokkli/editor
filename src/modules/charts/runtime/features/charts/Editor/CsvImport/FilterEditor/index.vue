@@ -80,7 +80,7 @@ const columnOptions = computed(() => [
   { value: '', label: $t('pickColumn', 'Pick a column…') },
   ...props.availableColumns.map((i) => ({
     value: String(i),
-    label: columnLabelWithSample(props.grid, i),
+    label: columnLabelWithSample(props.grid, i, $t),
   })),
 ])
 

@@ -5,10 +5,12 @@
         <Icon name="bk_mdi_upload" />
         <span>
           {{
-            $t('blocksCount', '@count blocks').replace(
-              '@count',
-              String(pendingDrag?.count ?? 0),
-            )
+            pendingDrag?.count === 1
+              ? $t('commentBlocksCountOne', '1 block')
+              : $t('blocksCount', '@count blocks').replace(
+                  '@count',
+                  String(pendingDrag?.count ?? 0),
+                )
           }}
         </span>
       </div>
@@ -159,10 +161,12 @@ async function runImport(
           summary.value = result.importSummary
         } else {
           emitMessage(
-            $t('blocksImported', '@count blocks imported.').replace(
-              '@count',
-              String(result.importSummary.paragraphsImported),
-            ),
+            result.importSummary.paragraphsImported === 1
+              ? $t('blocksImportedOne', '1 block imported.')
+              : $t('blocksImported', '@count blocks imported.').replace(
+                  '@count',
+                  String(result.importSummary.paragraphsImported),
+                ),
             'success',
           )
         }

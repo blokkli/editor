@@ -1,3 +1,4 @@
+import type { TextProvider } from '#blokkli/editor/providers/texts'
 import type { ColorOption } from '#blokkli/types/colors'
 import type { ChartSeries } from '../../../../types'
 import { getColorIdAtIndex, parseNumericInput } from '../../../../helpers'
@@ -365,6 +366,21 @@ export function inferSmartConfig(grid: CsvGrid): {
   return { category, values, groupBy, filters }
 }
 
+/** A column's header, or its number when it has none. */
+export function columnLabel(
+  header: string | undefined,
+  colIdx: number,
+  $t: TextProvider,
+): string {
+  return (
+    header ||
+    $t('chartsCsvColumnNumber', 'Column @number').replace(
+      '@number',
+      String(colIdx + 1),
+    )
+  )
+}
+
 /**
  * Build a "header (val1, val2, val3)" label for a column. Used in
  * select/checkbox option labels so the user can tell columns apart even
@@ -373,10 +389,11 @@ export function inferSmartConfig(grid: CsvGrid): {
 export function columnLabelWithSample(
   grid: CsvGrid,
   colIdx: number,
+  $t: TextProvider,
   maxValues = 3,
   maxValueLen = 24,
 ): string {
-  const name = grid[0]?.[colIdx] || `Column ${colIdx + 1}`
+  const name = columnLabel(grid[0]?.[colIdx], colIdx, $t)
   const distinct = distinctColumnValues(grid, colIdx)
   if (distinct.length === 0) return name
   const sample = distinct

@@ -32,10 +32,12 @@
       data-test="translations-csv-export-loaded"
       sticky-actions
       :title="
-        $t('translationsCsvExportFieldsTitle', '@count fields').replace(
-          '@count',
-          filteredRows.length.toString(),
-        )
+        filteredRows.length === 1
+          ? $t('translationsCsvExportFieldsTitleOne', '1 field')
+          : $t('translationsCsvExportFieldsTitle', '@count fields').replace(
+              '@count',
+              filteredRows.length.toString(),
+            )
       "
     >
       <SelectionTable :total-count="filteredRows.length">

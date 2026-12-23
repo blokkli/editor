@@ -55,15 +55,14 @@ export default defineBlokkliAgentTool({
     const isUndo = params.index < currentIndex
     const steps = Math.abs(currentIndex - params.index)
 
-    const label = isUndo
-      ? $t('aiAgentUndoDone', 'Undid @count changes').replace(
-          '@count',
-          String(steps),
-        )
-      : $t('aiAgentRedoDone', 'Redid @count changes').replace(
-          '@count',
-          String(steps),
-        )
+    const template = isUndo
+      ? steps === 1
+        ? $t('aiAgentUndoDoneOne', 'Undid 1 change')
+        : $t('aiAgentUndoDone', 'Undid @count changes')
+      : steps === 1
+        ? $t('aiAgentRedoDoneOne', 'Redid 1 change')
+        : $t('aiAgentRedoDone', 'Redid @count changes')
+    const label = template.replace('@count', String(steps))
 
     return {
       type: 'move' as const,

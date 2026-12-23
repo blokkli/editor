@@ -371,7 +371,9 @@ const selectedCount = computed(
 const fieldsTitle = computed(
   () =>
     `${selectedCount.value}/${filteredValues.value.length} ` +
-    $t('translationsTranslateFieldsLabel', 'fields selected'),
+    (filteredValues.value.length === 1
+      ? $t('translationsTranslateFieldsLabelOne', 'field selected')
+      : $t('translationsTranslateFieldsLabel', 'fields selected')),
 )
 
 /**

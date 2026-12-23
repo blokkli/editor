@@ -123,10 +123,12 @@
         </template>
         <template v-else>
           {{
-            $t('droppableFieldItemCount', '@count items').replace(
-              '@count',
-              String(localItems.length),
-            )
+            localItems.length === 1
+              ? $t('droppableFieldItemCountOne', '1 item')
+              : $t('droppableFieldItemCount', '@count items').replace(
+                  '@count',
+                  String(localItems.length),
+                )
           }}
         </template>
       </div>

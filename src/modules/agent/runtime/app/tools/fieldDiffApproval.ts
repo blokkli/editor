@@ -409,10 +409,12 @@ export async function applyFieldDiffs(
 
   const label =
     decision.acceptedCount === decision.totalCount
-      ? $t(
-          'aiAgentBatchRewriteAllApplied',
-          'All @count changes applied',
-        ).replace('@count', String(decision.acceptedCount))
+      ? decision.totalCount === 1
+        ? $t('aiAgentBatchRewriteAllAppliedOne', 'Change applied')
+        : $t(
+            'aiAgentBatchRewriteAllApplied',
+            'All @count changes applied',
+          ).replace('@count', String(decision.acceptedCount))
       : $t(
           'aiAgentBatchRewriteSomeApplied',
           '@applied of @total changes applied',

@@ -107,10 +107,13 @@ export default defineBlokkliAgentTool({
     }
 
     return {
-      label: $t(
-        'aiAgentGetAllPageContentDone',
-        'Got content from @count blocks',
-      ).replace('@count', String(content.length)),
+      label:
+        content.length === 1
+          ? $t('aiAgentGetAllPageContentDoneOne', 'Got content from 1 block')
+          : $t(
+              'aiAgentGetAllPageContentDone',
+              'Got content from @count blocks',
+            ).replace('@count', String(content.length)),
       result: {
         content,
       },

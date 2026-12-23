@@ -251,10 +251,13 @@ export default defineBlokkliAgentTool({
     }
 
     return {
-      label: $t('aiAgentFindBlocksDone', 'Found @count blocks').replace(
-        '@count',
-        String(total),
-      ),
+      label:
+        total === 1
+          ? $t('aiAgentFindBlocksDoneOne', 'Found 1 block')
+          : $t('aiAgentFindBlocksDone', 'Found @count blocks').replace(
+              '@count',
+              String(total),
+            ),
       result: {
         paragraphs: resultBlocks,
         total,

@@ -3,7 +3,7 @@
     <PanelItem
       v-for="(f, fi) in modelValue"
       :key="fi"
-      :title="headerCells[f.column] || `Column ${f.column + 1}`"
+      :title="columnLabel(headerCells[f.column], f.column, $t)"
       :description="summariseFilterValues(f.values)"
       icon="bk_mdi_tune"
       :active="editing === fi"
@@ -60,7 +60,7 @@ import PanelItem from '#blokkli/editor/components/Panel/Item/index.vue'
 import PanelAddButton from '#blokkli/editor/components/Panel/AddButton/index.vue'
 import TransitionCollapse from '#blokkli/editor/components/Transition/Collapse/index.vue'
 import FilterEditor from '../FilterEditor/index.vue'
-import type { CsvGrid, CsvImportFilter } from '../csvHelpers'
+import { type CsvGrid, type CsvImportFilter, columnLabel } from '../csvHelpers'
 
 const SUMMARY_LIMIT = 3
 
