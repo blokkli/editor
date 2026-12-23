@@ -338,13 +338,6 @@ async function autoTranslate() {
 }
 
 /**
- * Restore the original state when discarding changes.
- */
-function restoreOriginalState() {
-  override.restore()
-}
-
-/**
  * Persist the changed value via the adapter, then hand the field back to its
  * component, which renders what is stored now.
  */
@@ -377,17 +370,9 @@ function discard() {
   }
   isClosing.value = true
 
-  if (props.controlled) {
-    // The live preview showed the seed, not the field's current value, so the
-    // override must be restored even when the user didn't change anything.
-    override.restore()
-    emit('close')
-    return
-  }
-
-  if (hasChanged.value) {
-    restoreOriginalState()
-  }
+  // Also when the user didn't change anything: the preview showed the text from
+  // the start, and it isn't what the component rendered.
+  override.restore()
   emit('close')
 }
 
@@ -409,13 +394,11 @@ async function save() {
     return
   }
 
-  if (hasChanged.value) {
-    if (errorText.value) {
-      // Validation error: restore original state instead of saving.
-      restoreOriginalState()
-    } else {
-      await persistValue()
-    }
+  if (hasChanged.value && !errorText.value) {
+    await persistValue()
+  } else {
+    // Nothing to store, or nothing that can be: back to the stored text.
+    override.restore()
   }
   emit('close')
 }
@@ -529,6 +512,8 @@ onBeforeUnmount(async () => {
   // Default to save behavior.
   if (hasChanged.value && !errorText.value) {
     await persistValue()
+  } else {
+    override.restore()
   }
 })
 </script>
