@@ -1,5 +1,6 @@
 import type {
   GenericContentBlock,
+  GenericImageBlock,
   GenericMessage,
   GenericNoteBlock,
   UsageTurn,
@@ -43,7 +44,7 @@ Write down what you need to go on as if nothing were missing:
 3. What you learned and still need: the page's structure as far as it matters, UUIDs, what the user prefers and what they corrected, what was decided.
 4. What is open: the work you are in the middle of, and its next step.
 
-The results of your tool calls will be gone too: what you read of the page, and any guide. Write down the facts from them that you still need, not that you read them: what you need whole after the summary (a guide, a paragraph's text or source), you will have to read again.
+The results of your tool calls will be gone too: what you read of the page, and any guide. Write down the facts from them that you still need, not that you read them: what you need whole after the summary (a guide, a paragraph's text or source), you will have to read again. So will the images the user sent, and you can't look at them again: write down what they show that you still need.
 
 Leave out what is no longer needed. Don't address the user: they don't see this text.]`
 
@@ -114,6 +115,8 @@ export function cutBlocks(input: {
   plan: ServerPlan | null
   /** The user's message the model is working on, in the middle of a turn. */
   openPrompt: string | null
+  /** The images of that message. */
+  openImages?: GenericImageBlock[]
   /**
    * The editor's state, in the form of a conversation's first message, and
    * the user's language.
@@ -121,18 +124,23 @@ export function cutBlocks(input: {
   stateNotes: GenericNoteBlock[]
 }): GenericContentBlock[] {
   const progress = input.plan ? planProgress(input.plan) : null
+  const images = input.openImages ?? []
+  const label = images.length
+    ? "[The user's last message, which you were working on. Its images follow:]"
+    : "[The user's last message, which you were working on:]"
   return [
     {
       type: 'text',
       text: `[This conversation grew too long to go on as it was. Its messages up to here were replaced by the summary below, which you wrote. The results of your tool calls are gone with them: what you had read of the page, and any guide. Read again what you need before you rely on it or write to it.]\n\n${input.summary.trim()}`,
     },
     ...(progress ? [{ type: 'text' as const, text: `[${progress}]` }] : []),
-    ...(input.openPrompt
+    ...(input.openPrompt || images.length
       ? [
           {
             type: 'text' as const,
-            text: `[The user's last message, which you were working on:]\n\n${input.openPrompt}`,
+            text: [label, input.openPrompt].filter(Boolean).join('\n\n'),
           },
+          ...images,
         ]
       : []),
     ...input.stateNotes,

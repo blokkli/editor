@@ -3,6 +3,7 @@ import { isRecord } from '../../../shared/isRecord'
 import { genericContentBlockSchema } from '../../../shared/types'
 import type {
   GenericContentBlock,
+  GenericImageBlock,
   GenericMessage,
   GenericSkillBlock,
   GenericTextBlock,
@@ -10,6 +11,7 @@ import type {
   ToolCall,
 } from '../../../shared/types'
 import type { ToolResult } from '../../../shared/toolResult'
+import { LOST_IMAGE } from '../../helpers/images'
 import { planSchema } from '../../helpers/plan'
 import type { ServerPlan } from '../../helpers/plan'
 
@@ -48,6 +50,11 @@ export type LogEntry = {
    * a message that brings another one, and on a summary's entry.
    */
   language?: string
+  /**
+   * The ids of the entry's images that the model can't get: a sentence is
+   * sent in their place, from here on.
+   */
+  lostImages?: string[]
   blocks: GenericContentBlock[]
 }
 
@@ -58,6 +65,7 @@ export const logEntrySchema = z.object({
   contextTokens: z.number().int().nonnegative().optional(),
   plan: planSchema.nullable().optional(),
   language: z.string().optional(),
+  lostImages: z.array(z.string()).optional(),
   blocks: z.array(genericContentBlockSchema),
 })
 
@@ -99,8 +107,9 @@ function numberOf(entry: LogEntry): number {
  * {@link cut}: a conversation that grew too long starts again from a summary
  * of itself.
  *
- * One thing of an entry can be left out of what is sent: the model's
- * reasoning, once it's no longer valid ({@link forgetReasoning}).
+ * Two things of an entry can be left out of what is sent: the model's
+ * reasoning, once it's no longer valid ({@link forgetReasoning}), and an
+ * image whose bytes are gone ({@link loseImages}).
  */
 export class ConversationLog {
   private list: LogEntry[] = []
@@ -159,6 +168,13 @@ export class ConversationLog {
   /** The user's own messages, in order. */
   get userPrompts(): LogEntry[] {
     return this.list.filter((e) => e.kind === 'prompt' && !e.harness)
+  }
+
+  /** The images that a request sends, in order. */
+  get images(): GenericImageBlock[] {
+    return this.list.flatMap((entry) =>
+      this.sentBlocks(entry).filter((block) => block.type === 'image'),
+    )
   }
 
   /** The skills whose text the conversation holds, by name. */
@@ -367,6 +383,31 @@ export class ConversationLog {
     this.reasoningFrom = this.lastId + 1
   }
 
+  /**
+   * The images that `isLost` names can't be sent anymore: their entries send
+   * a sentence in their place from now on, also when the bytes are found
+   * again. The model was told so by then.
+   *
+   * What the model reasoned so far was reasoned after the images, so it's
+   * forgotten with them. Returns whether there was any.
+   */
+  loseImages(isLost: (id: string) => boolean): boolean {
+    const lost = new Set(
+      this.images.map((image) => image.id).filter((id) => isLost(id)),
+    )
+    if (!lost.size) return false
+    this.list = this.list.map((entry) => {
+      const ids = entry.blocks.flatMap((block) =>
+        block.type === 'image' && lost.has(block.id) ? [block.id] : [],
+      )
+      return ids.length
+        ? { ...entry, lostImages: [...(entry.lostImages ?? []), ...ids] }
+        : entry
+    })
+    this.forgetReasoning()
+    return true
+  }
+
   clear(): void {
     this.list = []
     this.lastId = 0
@@ -395,12 +436,20 @@ export class ConversationLog {
 
   /**
    * The blocks of an entry as a request sends them: all of them, but for
-   * reasoning that was forgotten.
+   * reasoning that was forgotten and images that were lost.
    */
   sentBlocks(entry: LogEntry): GenericContentBlock[] {
-    return numberOf(entry) < this.reasoningFrom
-      ? entry.blocks.filter((block) => block.type !== 'reasoning')
-      : entry.blocks
+    const blocks =
+      numberOf(entry) < this.reasoningFrom
+        ? entry.blocks.filter((block) => block.type !== 'reasoning')
+        : entry.blocks
+    const { lostImages } = entry
+    if (!lostImages) return blocks
+    return blocks.map((block) =>
+      block.type === 'image' && lostImages.includes(block.id)
+        ? { type: 'text', text: LOST_IMAGE }
+        : block,
+    )
   }
 
   /**

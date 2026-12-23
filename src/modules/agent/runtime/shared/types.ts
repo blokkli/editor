@@ -34,6 +34,12 @@ export type AgentModelDefinition = {
    * 16,384 for any other. A limit above the model's own fails every request.
    */
   maxOutputTokens?: number
+  /**
+   * Whether the model takes images. Without it, it does. With `false`, the
+   * agent's input takes none, and the model is told of the images that a
+   * conversation has from before that they aren't available.
+   */
+  images?: boolean
 }
 
 // ============================================================================
@@ -73,6 +79,19 @@ export type GenericNoteBlock = {
   type: 'note'
   text: string
   data?: true
+}
+
+/**
+ * An image in a message, always a JPEG. The conversation only names it: its
+ * bytes are kept beside it, in the open session on the server and in the
+ * user's browser, so that they aren't saved with every turn.
+ */
+export type GenericImageBlock = {
+  type: 'image'
+  /** The SHA-256 of the bytes, in hex. */
+  id: string
+  width: number
+  height: number
 }
 
 /**
@@ -150,6 +169,7 @@ export type GenericContentBlock =
   | GenericTextBlock
   | GenericSkillBlock
   | GenericNoteBlock
+  | GenericImageBlock
   | GenericToolUseBlock
   | GenericToolResultBlock
   | GenericReasoningBlock
@@ -683,6 +703,40 @@ export const selectedBlockSchema = z.object({
   label: z.string(),
 })
 
+/** How many images a message of the user may have. */
+export const MAX_MESSAGE_IMAGES = 10
+
+/**
+ * How many images a conversation may have in a request. With more, it starts
+ * again from a summary. The models with the smallest context take 100 in a
+ * request.
+ */
+export const MAX_CONVERSATION_IMAGES = 90
+
+/**
+ * How long the bytes of an image may be, base64-encoded. All images of a
+ * conversation are sent in one message when it's restored, and the
+ * WebSocket takes 100 MB.
+ */
+export const MAX_IMAGE_DATA = 1_100_000
+
+const imageFields = {
+  id: z.string().regex(/^[0-9a-f]{64}$/),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+}
+
+/**
+ * An image as the editor sends it: the fields of its block and its bytes,
+ * base64-encoded. Without them, the browser no longer has it.
+ */
+const imageUploadSchema = z.object({
+  ...imageFields,
+  data: z.string().max(MAX_IMAGE_DATA).optional(),
+})
+
+export type ImageUpload = z.infer<typeof imageUploadSchema>
+
 export const genericContentBlockSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), text: z.string() }),
   z.object({ type: z.literal('skill'), name: z.string(), text: z.string() }),
@@ -691,6 +745,7 @@ export const genericContentBlockSchema = z.discriminatedUnion('type', [
     text: z.string(),
     data: z.literal(true).optional(),
   }),
+  z.object({ type: z.literal('image'), ...imageFields }),
   z.object({
     type: z.literal('tool_use'),
     id: z.string(),
@@ -959,7 +1014,9 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('start'),
+    /** Empty for a message that is only images. */
     prompt: z.string(),
+    images: z.array(imageUploadSchema).max(MAX_MESSAGE_IMAGES).optional(),
     selectedBlocks: z.array(selectedBlockSchema).optional(),
     /**
      * Live editor state at the moment the user sent this message. Always a
@@ -1017,6 +1074,8 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('restore_conversation'),
     state: conversationStateSnapshotSchema,
+    /** The images that the state's `conversation_state` named. */
+    images: z.array(imageUploadSchema).max(MAX_CONVERSATION_IMAGES).optional(),
   }),
   z.object({ type: z.literal('plan_approve') }),
   z.object({ type: z.literal('plan_reject') }),
@@ -1088,7 +1147,15 @@ export type ServerMessage =
       label: string
     }
   | { type: 'plan_update'; plan: ClientPlanState | null }
-  | { type: 'conversation_state'; state: ConversationStateSnapshot }
+  /**
+   * The conversation to store. `images` are the ids of the images it has:
+   * the client sends their bytes along when it's restored.
+   */
+  | {
+      type: 'conversation_state'
+      state: ConversationStateSnapshot
+      images: string[]
+    }
   | {
       type: 'usage'
       usage: UsageTurn

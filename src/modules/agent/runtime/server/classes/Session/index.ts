@@ -7,6 +7,7 @@ import type {
   ClientPlanState,
   ClientPlanStep,
   ConversationStateSnapshot,
+  ImageUpload,
   MockScript,
   PageState,
   SelectedBlock,
@@ -19,6 +20,7 @@ import type {
   TranscriptRequest,
   TurnEnd,
 } from '../../../shared/types'
+import { MAX_CONVERSATION_IMAGES } from '../../../shared/types'
 import { coerceStringifiedParams } from '../../../shared/toolParams'
 import { ToolResult } from '../../../shared/toolResult'
 import {
@@ -36,6 +38,7 @@ import type {
 } from '../../providers/types'
 import { send as sendToPeer } from '../../helpers/socket'
 import { ConversationLog } from '../ConversationLog'
+import { ImageStore } from '../ImageStore'
 import { Round } from '../Round'
 import { classifyError } from '../../helpers/errors'
 import type { ServerPlan } from '../../helpers/plan'
@@ -96,7 +99,9 @@ const serverTools: ServerSideTool[] = [
 
 /** All inputs of a `start` message, minus the peer. */
 export type SessionStartOptions = {
+  /** The user's text. Empty when the message is only images. */
   prompt: string
+  images?: ImageUpload[]
   apiKey: string
   authSecret: string
   selectedBlocks?: SelectedBlock[]
@@ -156,6 +161,11 @@ const MAX_CUT_OFF_CALLS = 2
  */
 const MAX_FAILED_RESPONSES = 5
 
+/** Whether the model that the conversations run with takes images. */
+function takesImages(): boolean {
+  return getDefaultModel(models)?.images !== false
+}
+
 /** The volatile subset of a page context, in the per-message wire shape. */
 function pageStateOfContext(ctx: PageContext): PageState {
   return {
@@ -183,6 +193,8 @@ function pageStateOfContext(ctx: PageContext): PageState {
 export class Session {
   /** The conversation: every message, as it was sent or received. */
   private log = new ConversationLog()
+  /** The bytes of the images that the log names. */
+  private images = new ImageStore()
   pendingToolCalls = new Map<
     string,
     {
@@ -376,6 +388,16 @@ export class Session {
       return
     }
 
+    // Before anything is removed for it.
+    if (!options.prompt.trim() && !options.images?.length) {
+      this.send(peer, {
+        type: 'error',
+        errorType: 'bad_request',
+        message: 'The message is empty',
+      })
+      return
+    }
+
     if (options.replaces !== undefined) {
       try {
         this.removeFrom(options.replaces)
@@ -502,10 +524,13 @@ export class Session {
    *
    * Not while the agent works: the conversation that is open isn't left for
    * another one in the middle of a response.
+   *
+   * `images` are the conversation's, as far as the client still has them.
    */
   successorFrom(
     snapshot: ConversationStateSnapshot,
     authSecret: string,
+    images: ImageUpload[] = [],
   ): Session | RestoreRefusal {
     if (this.isProcessing) return 'busy'
 
@@ -522,6 +547,8 @@ export class Session {
 
     const next = this.successor()
     next.log = log
+    for (const image of images) next.images.add(image)
+    log.loseImages((id) => !takesImages() || !next.images.get(id))
     // The system prompt and the tools are built anew, with the next
     // message: what is loaded is in the log, as the results that loaded
     // it. The hash says then whether they are still the same.
@@ -567,7 +594,8 @@ export class Session {
     // Nothing of a conversation that has ended is stored.
     if (this.detached) return
     const state = this.getConversationStateForPersistence(authSecret)
-    this.send(peer, { type: 'conversation_state', state })
+    const images = [...new Set(this.log.images.map((image) => image.id))]
+    this.send(peer, { type: 'conversation_state', state, images })
   }
 
   /**
@@ -765,6 +793,7 @@ export class Session {
   ): Promise<void> {
     const {
       prompt,
+      images = [],
       apiKey,
       authSecret,
       selectedBlocks,
@@ -835,7 +864,7 @@ export class Session {
       // name it, and the failure is reported after that.
       let summarised = false
       let summaryFailure: unknown = null
-      if (this.overCeiling) {
+      if (this.overCeiling(images.length)) {
         try {
           summarised = await this.summarise({
             peer,
@@ -907,13 +936,28 @@ export class Session {
 
       // The selection belongs to the message: a retry sends its own.
       const selection = selectionNote(selectedBlocks)
+      const lostImages = images.flatMap((image) =>
+        takesImages() && this.images.add(image) ? [] : [image.id],
+      )
       const userPrompt = this.log.append({
         kind: 'prompt',
+        ...(lostImages.length ? { lostImages } : {}),
         blocks: [
           ...(selection ? [{ type: 'note' as const, text: selection }] : []),
-          { type: 'text', text: prompt },
+          // Before the text: the model reads a question about an image
+          // better after it.
+          ...images.map(({ id, width, height }) => ({
+            type: 'image' as const,
+            id,
+            width,
+            height,
+          })),
+          // The API takes no empty text.
+          ...(prompt.trim() ? [{ type: 'text' as const, text: prompt }] : []),
         ],
       })
+      // Those of a replaced message and from before a summary are gone.
+      this.images.retain(new Set(this.log.images.map((image) => image.id)))
       // The client names it to replace the message later (a retry, an edit).
       this.send(peer, { type: 'prompt_recorded', entryId: userPrompt.id })
 
@@ -955,7 +999,7 @@ export class Session {
         // starts again from a summary, and the model goes on from it. The
         // response before is recorded with its results, so no call is cut
         // from its result.
-        if (this.overCeiling) {
+        if (this.overCeiling()) {
           const summarised = await this.summarise({
             peer,
             head,
@@ -1005,6 +1049,7 @@ export class Session {
           {
             systemPrompt: head.systemPrompt,
             messages,
+            images: (id) => this.images.get(id),
             tools: head.tools,
             maxTokens: this.outputLimit(head),
             signal,
@@ -1368,10 +1413,16 @@ export class Session {
    * the last summary: a conversation that begins near or over the ceiling
    * (a long system prompt, a pasted document, a ceiling set too low) would
    * otherwise ask for a summary with every request, and gain nothing.
+   *
+   * Or it has more images than a request may have, with the `incoming` ones
+   * of the user's next message.
    */
-  private get overCeiling(): boolean {
-    const { contextTokens, floorTokens } = this.log
-    return contextTokens > Math.max(this.contextCeiling, 2 * floorTokens)
+  private overCeiling(incoming = 0): boolean {
+    const { contextTokens, floorTokens, images } = this.log
+    return (
+      images.length + incoming > MAX_CONVERSATION_IMAGES ||
+      contextTokens > Math.max(this.contextCeiling, 2 * floorTokens)
+    )
   }
 
   /**
@@ -1465,6 +1516,7 @@ export class Session {
         {
           systemPrompt: head.systemPrompt,
           messages,
+          images: (id) => this.images.get(id),
           tools: head.tools,
           maxTokens: this.outputLimit(head),
           signal,
@@ -1518,17 +1570,18 @@ export class Session {
     const skills = [...this.log.loadedSkills]
     const tools = [...this.log.referencedTools]
     const language = this.log.language
-    const openPrompt = midTurn
-      ? (this.log.userPrompts.at(-1)?.blocks ?? [])
-          .flatMap((block) => (block.type === 'text' ? [block.text] : []))
-          .join('\n')
-      : ''
+    const open = midTurn ? this.log.userPrompts.at(-1) : undefined
+    const openBlocks = open ? this.log.sentBlocks(open) : []
+    const openPrompt = openBlocks
+      .flatMap((block) => (block.type === 'text' ? [block.text] : []))
+      .join('\n')
 
     this.log.cut(
       cutBlocks({
         summary,
         plan: this.plan,
         openPrompt: openPrompt || null,
+        openImages: openBlocks.filter((block) => block.type === 'image'),
         stateNotes: [
           ...pageStateNotes(undefined, state, 'full'),
           // Settled with the first message, which is gone now.

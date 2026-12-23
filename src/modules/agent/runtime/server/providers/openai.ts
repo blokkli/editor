@@ -1,5 +1,6 @@
 import OpenAI from 'openai'
 import type {
+  ResponseInputContent,
   ResponseInputItem,
   ResponseReasoningItem,
   Tool as ResponseTool,
@@ -15,10 +16,24 @@ import type {
 import type { ClientToolDefinition } from '../../shared/types'
 import type { ResponseCreateAndStreamParams } from 'openai/lib/responses/ResponseStream.mjs'
 import { toolUseEvent } from './toolUse'
+import { hiddenBytes, IMAGE_MEDIA_TYPE, LOST_IMAGE } from '../helpers/images'
+import type { ImageSource } from '../helpers/images'
 import { noteAsText } from '../helpers/notes'
 
 /** The name reasoning blocks of this provider are recorded under. */
 const PROVIDER = 'openai'
+
+/**
+ * The content of a user's message: one text, or a list where it has images.
+ */
+function userContent(
+  parts: ResponseInputContent[],
+): string | ResponseInputContent[] {
+  const texts = parts.flatMap((part) =>
+    part.type === 'input_text' ? [part.text] : [],
+  )
+  return texts.length === parts.length ? texts.join('\n') : parts
+}
 
 /**
  * Convert generic messages to OpenAI Responses API input items.
@@ -27,7 +42,10 @@ const PROVIDER = 'openai'
  * messages. Assistant text → EasyInputMessage, tool calls → function_call items,
  * tool results → function_call_output items.
  */
-function convertMessages(messages: GenericMessage[]): ResponseInputItem[] {
+export function convertMessages(
+  messages: GenericMessage[],
+  images?: ImageSource,
+): ResponseInputItem[] {
   const result: ResponseInputItem[] = []
 
   for (const msg of messages) {
@@ -85,19 +103,33 @@ function convertMessages(messages: GenericMessage[]): ResponseInputItem[] {
         })
       }
     } else if (msg.role === 'user') {
-      const textParts: string[] = []
+      let parts: ResponseInputContent[] = []
+      const addText = (text: string) => parts.push({ type: 'input_text', text })
+      const flush = () => {
+        if (!parts.length) return
+        result.push({ role: 'user', content: userContent(parts) })
+        parts = []
+      }
 
       for (const block of msg.content) {
         if (block.type === 'text' || block.type === 'skill') {
-          textParts.push(block.text)
+          addText(block.text)
         } else if (block.type === 'note') {
-          textParts.push(noteAsText(block))
-        } else if (block.type === 'tool_result') {
-          // Flush text before the tool result
-          if (textParts.length > 0) {
-            result.push({ role: 'user', content: textParts.join('\n') })
-            textParts.length = 0
+          addText(noteAsText(block))
+        } else if (block.type === 'image') {
+          const data = images?.(block.id)
+          if (data) {
+            parts.push({
+              type: 'input_image',
+              image_url: `data:${IMAGE_MEDIA_TYPE};base64,${data}`,
+              detail: 'auto',
+            })
+          } else {
+            addText(LOST_IMAGE)
           }
+        } else if (block.type === 'tool_result') {
+          // What comes before the tool result
+          flush()
           result.push({
             type: 'function_call_output',
             call_id: block.tool_use_id,
@@ -106,9 +138,7 @@ function convertMessages(messages: GenericMessage[]): ResponseInputItem[] {
         }
       }
 
-      if (textParts.length > 0) {
-        result.push({ role: 'user', content: textParts.join('\n') })
-      }
+      flush()
     }
   }
 
@@ -150,7 +180,7 @@ export class OpenAIProvider implements AIProvider {
   ): AsyncIterable<StreamEvent> {
     const client = new OpenAI({ apiKey: config.apiKey })
 
-    const input = convertMessages(options.messages)
+    const input = convertMessages(options.messages, options.images)
     const tools = convertTools(options.tools)
     const instructions = options.systemPrompt.map((b) => b.text).join('\n\n')
 
@@ -170,7 +200,14 @@ export class OpenAIProvider implements AIProvider {
     }
 
     if (import.meta.dev) {
-      yield { type: 'debug_request', payload: requestParams }
+      // Without the images' bytes.
+      yield {
+        type: 'debug_request',
+        payload: {
+          ...requestParams,
+          input: convertMessages(options.messages, hiddenBytes),
+        },
+      }
     }
 
     try {

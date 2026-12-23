@@ -5,6 +5,7 @@ import type {
   GenericTextBlock,
   GenericToolUseBlock,
 } from '../../shared/types'
+import type { ImageSource } from '../helpers/images'
 import type { SystemPromptBlock } from '../system-prompts/types'
 
 // Re-export generic message types from shared (moved there for client access)
@@ -95,6 +96,8 @@ export type StreamOptions = {
   systemPrompt: SystemPromptBlock[]
   /** Conversation messages */
   messages: GenericMessage[]
+  /** The bytes of the images that the messages have. */
+  images?: ImageSource
   /** Available tools */
   tools: ClientToolDefinition[]
   /** Maximum tokens to generate */

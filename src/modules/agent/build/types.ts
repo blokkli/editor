@@ -15,6 +15,7 @@ export type AgentModelDefinition = {
     output: number
   }
   maxOutputTokens?: number
+  images?: boolean
 }
 
 export type AgentModuleOptionsRoutes = {

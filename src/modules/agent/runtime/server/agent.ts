@@ -108,6 +108,7 @@ export default defineWebSocketHandler({
           }
           session.start(peer, {
             prompt: data.prompt,
+            images: data.images,
             apiKey,
             authSecret,
             selectedBlocks: data.selectedBlocks,
@@ -150,7 +151,11 @@ export default defineWebSocketHandler({
         case 'restore_conversation': {
           // The stored conversation gets a session of its own, or the
           // connection keeps the one it has.
-          const restored = session.successorFrom(data.state, authSecret)
+          const restored = session.successorFrom(
+            data.state,
+            authSecret,
+            data.images,
+          )
           if (typeof restored === 'string') {
             send(peer, {
               type: 'conversation_restore_failed',

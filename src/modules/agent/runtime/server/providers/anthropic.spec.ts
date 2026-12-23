@@ -7,6 +7,7 @@ import {
   buildRequest,
   convertMessages,
   convertTools,
+  debugPayload,
   streamEvents,
   streamError,
 } from './anthropic'
@@ -361,6 +362,53 @@ describe('convertMessages', () => {
       'user',
       'system',
     ])
+  })
+})
+
+describe('an image', () => {
+  const image = (id: string) =>
+    ({ type: 'image', id, width: 40, height: 30 }) as const
+  const messages: GenericMessage[] = [
+    { role: 'user', content: [note('Selected: p1.'), image('a'), text('Hi')] },
+  ]
+  const images = (id: string) => (id === 'a' ? 'Ynl0ZXM=' : undefined)
+  const source = { type: 'base64', media_type: 'image/jpeg', data: 'Ynl0ZXM=' }
+
+  it('is sent with its bytes, in its place', () => {
+    expect(convertMessages(messages, all, images)).toEqual([
+      { role: 'user', content: [{ type: 'image', source }, text('Hi')] },
+      { role: 'system', content: [text('Selected: p1.')] },
+    ])
+    expect(convertMessages(messages, none, images)).toEqual([
+      {
+        role: 'user',
+        content: [
+          text('[Selected: p1.]'),
+          { type: 'image', source },
+          text('Hi'),
+        ],
+      },
+    ])
+  })
+
+  it('is a sentence when there are no bytes', () => {
+    expect(
+      convertMessages([{ role: 'user', content: [image('b')] }], all, images),
+    ).toEqual([
+      {
+        role: 'user',
+        content: [text("[An image was here. It's no longer available.]")],
+      },
+    ])
+  })
+
+  it('has no bytes in the request that the transcript shows', () => {
+    const config = { apiKey: 'key', model: 'claude-sonnet-5-6' }
+    const options = { systemPrompt: [], tools: [], messages, images }
+    expect(JSON.stringify(buildRequest(config, options))).toContain('Ynl0ZXM=')
+    const shown = JSON.stringify(debugPayload(config, options))
+    expect(shown).not.toContain('Ynl0ZXM=')
+    expect(shown).toContain('"type":"image"')
   })
 })
 

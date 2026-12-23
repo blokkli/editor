@@ -21,6 +21,8 @@ import type { ClientToolDefinition } from '../../shared/types'
 import type { SystemPromptBlock } from '../system-prompts/types'
 import type { MessageStreamParams } from '@anthropic-ai/sdk/resources'
 import { toolUseEvent } from './toolUse'
+import { hiddenBytes, IMAGE_MEDIA_TYPE, LOST_IMAGE } from '../helpers/images'
+import type { ImageSource } from '../helpers/images'
 import { noteAsText } from '../helpers/notes'
 
 /**
@@ -97,6 +99,7 @@ function reasoningBlock(block: ContentBlock): GenericReasoningBlock | null {
 function convertBlock(
   block: GenericContentBlock,
   capabilities: ProviderCapabilities,
+  images?: ImageSource,
 ): BlockParam {
   switch (block.type) {
     case 'text':
@@ -107,6 +110,15 @@ function convertBlock(
       return block.block as unknown as BlockParam
     case 'note':
       return { type: 'text', text: noteAsText(block) }
+    case 'image': {
+      const data = images?.(block.id)
+      return data
+        ? {
+            type: 'image',
+            source: { type: 'base64', media_type: IMAGE_MEDIA_TYPE, data },
+          }
+        : { type: 'text', text: LOST_IMAGE }
+    }
     case 'tool_use':
       return {
         type: 'tool_use',
@@ -150,6 +162,7 @@ function convertBlock(
 export function convertMessages(
   messages: GenericMessage[],
   capabilities: ProviderCapabilities,
+  images?: ImageSource,
 ): MessageParam[] {
   const result: MessageParam[] = []
 
@@ -173,7 +186,7 @@ export function convertMessages(
       role: message.role,
       content: blocks
         .filter((block) => block.type !== 'note' || !apart.includes(block))
-        .map((block) => convertBlock(block, capabilities)),
+        .map((block) => convertBlock(block, capabilities, images)),
     })
     if (apart.length) {
       result.push({
@@ -279,7 +292,11 @@ export function buildRequest(
     max_tokens: options.maxTokens ?? 4096,
     system: convertSystemPrompt(options.systemPrompt),
     messages: withCacheBreakpoint(
-      convertMessages(options.messages, anthropicCapabilities(config.model)),
+      convertMessages(
+        options.messages,
+        anthropicCapabilities(config.model),
+        options.images,
+      ),
     ),
     tools: convertTools(options.tools),
     ...(options.toolChoice === 'any'
@@ -299,6 +316,14 @@ export function buildRequest(
       : {}),
   }
   return { params, betas: strict ? [BINDING_BETA] : [] }
+}
+
+/** The request as the transcript shows it: without the images' bytes. */
+export function debugPayload(
+  config: ProviderConfig,
+  options: StreamOptions,
+): RequestParams {
+  return buildRequest(config, { ...options, images: hiddenBytes }).params
 }
 
 /**
@@ -480,7 +505,10 @@ export class AnthropicProvider implements AIProvider {
     const { params, betas } = buildRequest(config, options)
 
     if (import.meta.dev) {
-      yield { type: 'debug_request', payload: params }
+      yield {
+        type: 'debug_request',
+        payload: debugPayload(config, options),
+      }
     }
 
     // Pass the abort signal into the SDK so cancellation tears down the

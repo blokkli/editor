@@ -112,6 +112,21 @@ function* began(usage: MockUsage | undefined): Iterable<StreamEvent> {
   }
 }
 
+/**
+ * An image without its bytes is an error of the server: it either has them,
+ * or says in the image's place that it's gone.
+ */
+function assertImages({ messages, images }: StreamOptions): void {
+  for (const { content } of messages) {
+    if (typeof content === 'string') continue
+    for (const block of content) {
+      if (block.type === 'image' && !images?.(block.id)) {
+        throw new Error(`The request has no bytes of the image "${block.id}".`)
+      }
+    }
+  }
+}
+
 export function createMockProvider(script: MockScript): AIProvider {
   const agentTurns = normaliseScript(script)
   const summary = script.find((entry) => entry.type === 'summary')
@@ -129,6 +144,7 @@ export function createMockProvider(script: MockScript): AIProvider {
       options: StreamOptions,
     ): AsyncIterable<StreamEvent> {
       if (options.signal?.aborted) return
+      assertImages(options)
 
       if (options.purpose === 'summary') {
         yield* began(summary?.usage)

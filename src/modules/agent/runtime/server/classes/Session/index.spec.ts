@@ -1,9 +1,11 @@
+import { createHash } from 'node:crypto'
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import { z } from 'zod'
 import type { Peer } from 'crossws'
 import type {
   ConversationStateSnapshot,
   GenericContentBlock,
+  ImageUpload,
   MockScript,
   PageChanges,
   PageContext,
@@ -36,11 +38,15 @@ import type { SessionStartOptions } from '.'
  * plays a script, and a peer that answers the tool calls as the editor would.
  */
 
-/** What a test changes of the build: whether it's one that tests run in. */
-const build = vi.hoisted(() => ({ enableMock: true }))
+/**
+ * What a test changes of the build: whether it's one that tests run in, and
+ * whether its model takes images.
+ */
+const build = vi.hoisted(() => ({ enableMock: true, images: true }))
 
 afterEach(() => {
   build.enableMock = true
+  build.images = true
 })
 
 vi.mock('#blokkli-build/agent-server', async () => {
@@ -65,7 +71,16 @@ vi.mock('#blokkli-build/agent-server', async () => {
         throw new Error('The test has no provider but the mock.')
       },
     },
-    models: [{ name: 'test-model', label: 'Test', isDefault: true }],
+    get models() {
+      return [
+        {
+          name: 'test-model',
+          label: 'Test',
+          isDefault: true,
+          ...(build.images ? {} : { images: false }),
+        },
+      ]
+    },
     skills: [
       {
         name: 'searching',
@@ -258,8 +273,9 @@ function setup(
     restore(
       state: ConversationStateSnapshot,
       secret = SECRET,
+      images: ImageUpload[] = [],
     ): RestoreRefusal | null {
-      const restored = session.successorFrom(state, secret)
+      const restored = session.successorFrom(state, secret, images)
       if (typeof restored === 'string') return restored
       session.detach()
       session = restored
@@ -4640,5 +4656,276 @@ describe('a refused call', () => {
     expect(ran(second)).toEqual([['write_page', { text: LONG + B }]])
     // The handles go on where the stored conversation's ended.
     expect(errors(second).t2).toBe('The text uses url().' + hint('r2'))
+  })
+})
+
+describe('the images of a message', () => {
+  /** An image as the editor sends it. Its bytes are only compared. */
+  const picture = (content: string): Required<ImageUpload> => {
+    const bytes = Buffer.from(content)
+    return {
+      id: createHash('sha256').update(bytes).digest('hex'),
+      width: 40,
+      height: 30,
+      data: bytes.toString('base64'),
+    }
+  }
+  /** The same image, of which the editor no longer has the bytes. */
+  const gone = ({ data: _data, ...upload }: Required<ImageUpload>) => upload
+
+  const block = ({ id, width, height }: ImageUpload) => ({
+    type: 'image' as const,
+    id,
+    width,
+    height,
+  })
+  const text = (value: string) => ({ type: 'text' as const, text: value })
+  const LOST = text("[An image was here. It's no longer available.]")
+
+  const cat = picture('a cat')
+  const dog = picture('a dog')
+
+  /** What the model gets of the user's messages, and nothing else. */
+  const sent = (env: ReturnType<typeof setup>) =>
+    env
+      .transcript()
+      .messages.filter((row) => row.type === 'user' && !row.harness)
+      .map((row) => row.seen)
+
+  const errors = (env: ReturnType<typeof setup>) =>
+    env.sent.filter((m) => m.type === 'error')
+
+  /** The images that the editor has to keep for a restore. */
+  const needed = (env: ReturnType<typeof setup>) => {
+    const message = env.sent.findLast((m) => m.type === 'conversation_state')
+    return message?.type === 'conversation_state' ? message.images : null
+  }
+
+  const replies = [agent('One.'), agent('Two.'), agent('Three.')]
+
+  it('come before its text, and stay as they were sent', async () => {
+    const env = setup([])
+    const made = env.play([])
+    await env.prompt('What is this?', {
+      images: [cat, dog],
+      selectedBlocks: [{ uuid: 'p1', bundle: 'text', label: 'Text' }],
+    })
+    await env.prompt('And now?')
+
+    expect(sent(env)).toEqual([
+      [
+        {
+          type: 'note',
+          text: 'Selected in the editor when the user sent their message: text (p1).',
+        },
+        block(cat),
+        block(dog),
+        text('What is this?'),
+      ],
+      [text('And now?')],
+    ])
+    expect(changes(env.transcript())).toEqual([[], []])
+    // The bytes are beside the messages, for every request.
+    expect(
+      made.map(({ images }) => [images?.(cat.id), images?.(dog.id)]),
+    ).toEqual([
+      [cat.data, dog.data],
+      [cat.data, dog.data],
+    ])
+    expect(JSON.stringify(unpacked(env.state()))).not.toContain(cat.data)
+    expect(needed(env)).toEqual([cat.id, dog.id])
+  })
+
+  it('can be all of it', async () => {
+    const env = setup(replies)
+    await env.prompt('', { images: [cat] })
+    expect(sent(env)).toEqual([[block(cat)]])
+    expect(errors(env)).toEqual([])
+  })
+
+  it('leave the conversation alone when there are neither they nor text', async () => {
+    const env = setup(replies)
+    await env.prompt('Hello.')
+    env.session.start(env.peer, {
+      prompt: ' ',
+      apiKey: '',
+      authSecret: SECRET,
+      replaces: env.recorded()[0],
+    })
+    expect(errors(env)).toMatchObject([{ errorType: 'bad_request' }])
+    expect(sent(env)).toEqual([[text('Hello.')]])
+  })
+
+  it('are replaced by a sentence when their bytes are missing or others', async () => {
+    const env = setup(replies)
+    await env.prompt('Compare.', {
+      images: [gone(cat), { ...dog, data: cat.data }],
+    })
+    expect(sent(env)).toEqual([[LOST, LOST, text('Compare.')]])
+    expect(errors(env)).toEqual([])
+    expect(needed(env)).toEqual([])
+  })
+
+  it('go with a message that is replaced', async () => {
+    const env = setup(replies)
+    await env.prompt('What is this?', { images: [cat] })
+    await env.prompt('Hello.', { replaces: env.recorded()[0] })
+    expect(sent(env)).toEqual([[text('Hello.')]])
+    expect(needed(env)).toEqual([])
+  })
+
+  it('are told as lost when the model takes none', async () => {
+    build.images = false
+    const env = setup(replies)
+    await env.prompt('What is this?', { images: [cat] })
+    expect(sent(env)).toEqual([[LOST, text('What is this?')]])
+
+    build.images = true
+    const before = setup(replies)
+    await before.prompt('What is this?', { images: [cat] })
+    build.images = false
+    const after = setup(replies)
+    after.restore(before.state(), SECRET, [cat])
+    expect(sent(after)).toEqual([[LOST, text('What is this?')]])
+  })
+
+  describe('after a restore', () => {
+    async function stored() {
+      const env = setup([])
+      env.play([
+        [
+          {
+            type: 'block',
+            block: { type: 'reasoning', provider: 'events', block: { n: 1 } },
+          },
+          { type: 'block', block: text('One.') },
+          { type: 'message_end', stop_reason: 'end_turn' },
+        ],
+      ])
+      await env.prompt('What is this?', { images: [cat] })
+      return env.state()
+    }
+
+    const hasReasoning = (env: ReturnType<typeof setup>) =>
+      env
+        .transcript()
+        .messages.some((row) => row.seen.some((b) => b.type === 'reasoning'))
+
+    it('are there with the bytes that the editor sends', async () => {
+      const env = setup(replies)
+      env.restore(await stored(), SECRET, [cat, dog])
+      expect(sent(env)).toEqual([[block(cat), text('What is this?')]])
+      expect(hasReasoning(env)).toBe(true)
+
+      await env.prompt('And now?')
+      expect(errors(env)).toEqual([])
+      expect(needed(env)).toEqual([cat.id])
+    })
+
+    it.each([
+      ['none', []],
+      ['no bytes', [gone(cat)]],
+      ['other bytes', [{ ...cat, data: dog.data }]],
+    ])('are lost with %s, and stay lost', async (_name, images) => {
+      const env = setup(replies)
+      env.restore(await stored(), SECRET, images)
+      expect(sent(env)).toEqual([[LOST, text('What is this?')]])
+      // It was produced after a message that had the image.
+      expect(hasReasoning(env)).toBe(false)
+      await env.prompt('And now?')
+      expect(errors(env)).toEqual([])
+      expect(needed(env)).toEqual([])
+
+      // Another browser has it: what the model was told since stays.
+      const later = setup(replies)
+      later.restore(env.state(), SECRET, [cat])
+      expect(sent(later)[0]).toEqual([LOST, text('What is this?')])
+
+      // Sent again, it's a new message that has it.
+      await later.prompt('What is this?', { images: [cat] })
+      expect(sent(later)).toEqual([
+        [LOST, text('What is this?')],
+        [text('And now?')],
+        [block(cat), text('What is this?')],
+      ])
+      expect(errors(later)).toEqual([])
+    })
+  })
+
+  describe('of a conversation that is summarised', () => {
+    const ceiling = { type: 'ceiling' as const, tokens: 1000 }
+    const small = { inputTokens: 300, outputTokens: 10 }
+    const over = { inputTokens: 1100, outputTokens: 10 }
+    const summaries = (env: ReturnType<typeof setup>) =>
+      env.transcript().requests.map((r) => r.purpose ?? 'turn')
+
+    it('go, but for those of the message that comes next', async () => {
+      const env = setup([
+        ceiling,
+        { ...agent('One.'), usage: small },
+        { ...agent('Two.'), usage: over },
+        agent('Three.'),
+      ])
+      await env.prompt('What is this?', { images: [cat] })
+      await env.prompt('And now?')
+      await env.prompt('And this?', { images: [dog] })
+      expect(summaries(env)).toEqual(['turn', 'turn', 'summary', 'turn'])
+      expect(errors(env)).toEqual([])
+      expect(sent(env)).toEqual([[block(dog), text('And this?')]])
+      expect(needed(env)).toEqual([dog.id])
+    })
+
+    it('stay with the message that the model is working on', async () => {
+      const env = setup(
+        [
+          ceiling,
+          { ...agent('One.'), usage: small },
+          { ...agent(call('t1', 'read_page')), usage: small },
+          { ...agent(call('t2', 'read_page', { again: true })), usage: over },
+          agent('Done.'),
+        ],
+        { read_page: () => ({ text: 'Old' }) },
+      )
+      await env.prompt('Look.', { images: [cat] })
+      await env.prompt('', { images: [dog, gone(cat)] })
+      expect(summaries(env)).toEqual([
+        'turn',
+        'turn',
+        'turn',
+        'summary',
+        'turn',
+      ])
+      expect(errors(env)).toEqual([])
+      expect(env.stored()[0]!.blocks.slice(1, 4)).toEqual([
+        text(
+          "[The user's last message, which you were working on. Its images follow:]",
+        ),
+        block(dog),
+        block(cat),
+      ])
+      expect(needed(env)).toEqual([dog.id, cat.id])
+    })
+
+    it('are a reason for the summary when there are too many', async () => {
+      const env = setup(
+        Array.from({ length: 12 }, (_, i) => agent(`Reply ${i}.`)),
+      )
+      const ten = (round: number) =>
+        Array.from({ length: 10 }, (_, i) => picture(`${round}-${i}`))
+      for (let round = 0; round < 8; round++) {
+        await env.prompt('Look.', { images: ten(round) })
+      }
+      await env.prompt('Look.', { images: ten(8).slice(0, 5) })
+      expect(summaries(env)).not.toContain('summary')
+
+      // 85 and 10: before the message, so that it stays as it was sent.
+      await env.prompt('And these?', { images: ten(9) })
+      expect(summaries(env).slice(-3)).toEqual(['turn', 'summary', 'turn'])
+      expect(sent(env)).toEqual([[...ten(9).map(block), text('And these?')]])
+
+      await env.prompt('Go on.')
+      expect(summaries(env).slice(-3)).toEqual(['summary', 'turn', 'turn'])
+      expect(errors(env)).toEqual([])
+    })
   })
 })
