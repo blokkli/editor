@@ -3045,7 +3045,7 @@ msgid "Edit field \"@name\""
 msgstr ""
 
 msgctxt "droppableFieldDropHint"
-msgid "Drop image here"
+msgid "Drop media here"
 msgstr ""
 
 msgctxt "droppableFieldItemCount"

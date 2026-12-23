@@ -697,7 +697,7 @@
   "droppableFieldAdd": "Aggiungi a «@field»",
   "droppableFieldAddFailed": "Non è stato possibile aggiungere l'elemento.",
   "droppableFieldCommandEdit": "Modifica campo «@name»",
-  "droppableFieldDropHint": "Rilascia qui l'immagine",
+  "droppableFieldDropHint": "Rilascia qui il media",
   "droppableFieldItemCount": "Elementi: @count",
   "droppableFieldItemCountOne": "Elemento: 1",
   "droppableFieldRemaining": "Rimanenti: @count",

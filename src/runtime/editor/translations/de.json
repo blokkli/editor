@@ -697,7 +697,7 @@
   "droppableFieldAdd": "Zu @field hinzufügen",
   "droppableFieldAddFailed": "Eintrag konnte nicht hinzugefügt werden.",
   "droppableFieldCommandEdit": "Feld \"@name\" bearbeiten",
-  "droppableFieldDropHint": "Bild hierhin ziehen",
+  "droppableFieldDropHint": "Medium hierhin ziehen",
   "droppableFieldItemCount": "@count Einträge",
   "droppableFieldItemCountOne": "1 Eintrag",
   "droppableFieldRemaining": "@count verbleibend",

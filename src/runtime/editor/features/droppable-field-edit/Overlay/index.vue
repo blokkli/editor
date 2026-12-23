@@ -74,7 +74,7 @@
           class="flex items-center gap-5 p-8 text-sm text-mono-400 [&_svg]:size-18 [&_svg]:fill-current [&_svg]:shrink-0"
         >
           <Icon name="bk_mdi_image" />
-          {{ $t('droppableFieldDropHint', 'Drop image here') }}
+          {{ $t('droppableFieldDropHint', 'Drop media here') }}
         </div>
 
         <div
