@@ -92,15 +92,7 @@ describe('Editable field — the paragraphs of a rich text', async () => {
     await openEditableField(page, 'field_text', TEXT)
     await editableFrame(page)
     await setFrameValue(page, `<p>${EASY}</p><p>${HARD}</p>`)
-    // The page shows the text once Drupal has formatted it. The marks are of
-    // the paragraphs that the page has when the text changes: the next change
-    // marks both.
-    await expect
-      .poll(() =>
-        editableElement(page, TEXT, 'field_text').locator('p').count(),
-      )
-      .toBe(2)
-    await setFrameValue(page, `<p>${EASY}</p><p>${HARD} Indeed.</p>`)
+    // The page has the second paragraph once Drupal has formatted the text.
     await expect.poll(() => bands(page)).toEqual(['easy', 'hard'])
     await expect.poll(() => marksLieOnParagraphs(page)).toBe(true)
 

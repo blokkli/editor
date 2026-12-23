@@ -131,6 +131,7 @@
     <ChunkOverlay
       v-if="isReadabilityField && isMarkup"
       :text="modelValue"
+      :formatted-text="formattedValue"
       :field-type="readabilityFieldType"
       :element="element"
     />

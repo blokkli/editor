@@ -37,6 +37,9 @@ import type { ReadabilityBand } from '../../../analyze/readability/types'
 
 const props = defineProps<{
   text: string
+
+  /** The text as the backend formats it, for a field that shows that. */
+  formattedText?: string | null
   fieldType: 'plain' | 'markup'
   element: HTMLElement
 }>()
@@ -151,6 +154,13 @@ watch(
       analyze(newText)
     }, 500)
   },
+)
+
+// The marks lie on the paragraphs that the page shows, and those of a formatted
+// text only come once the backend has answered: later than the analysis above.
+watch(
+  () => props.formattedText,
+  () => analyze(props.text),
 )
 
 onBlokkliEvent('animationFrame', (ctx) => {
