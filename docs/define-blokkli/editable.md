@@ -94,3 +94,8 @@ defineProps<{
 }>()
 </script>
 ```
+
+A field that is shown in several places, for example an image for small screens
+and one for large ones, can have the directive on each of them. Editors can drop
+on any place that is displayed, and it changes the field once. A double click on
+a field with several values opens its dialog at the place that was clicked.

@@ -7,6 +7,7 @@ import { droppableList, listedIds } from '../../support/droppable'
 import { emitEvent } from '../../support/events'
 import { countMutations, nextMutation } from '../../support/mutations'
 import { dismissMessages } from '../../support/overlays'
+import { settled } from '../../support/pointer'
 import {
   resetSandbox,
   sandboxHost,
@@ -42,19 +43,6 @@ function shownIds(page: Page): Promise<(string | null)[]> {
 async function middle(target: Locator): Promise<{ x: number; y: number }> {
   const box = (await target.boundingBox())!
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-}
-
-/** Wait until an element has stopped moving: the same place twice. */
-async function settled(target: Locator): Promise<void> {
-  let last = ''
-  await expect
-    .poll(async () => {
-      const box = JSON.stringify(await target.boundingBox())
-      const isSame = box === last
-      last = box
-      return isSame
-    })
-    .toBe(true)
 }
 
 /**

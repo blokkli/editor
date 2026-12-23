@@ -346,9 +346,11 @@ Where a helper takes a field, it defaults to `field_paragraphs`.
   that is only prop-mapped, a `field_link` with a title (`field_link.title`),
   and documents and links that take several values (`field_media_items`,
   `field_link_items`; an entity mapping allows documents in the links, so a
-  dropped document can also become a widget). Only E2E sandboxes allow it, on
-  pages. Seeded ones are on `nodes/widgets.yml`; `setupWidget(page)` adds one. A
-  new option type goes here first.
+  dropped document can also become a widget). Its documents are shown in three
+  places: a hidden one, the main one (`widget-media-items`) and one below the
+  options (`widget-media-again`), for `features/droppable-field-edit/places`.
+  Only E2E sandboxes allow it, on pages. Seeded ones are on `nodes/widgets.yml`;
+  `setupWidget(page)` adds one. A new option type goes here first.
 - **The page of the editable fields** (`nodes/editables.yml`,
   `/en/editable-fields`): two titles, a text and a widget with three documents,
   for what the pointer does with a field (`features/editable-field/open`,

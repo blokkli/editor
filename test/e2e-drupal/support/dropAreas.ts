@@ -5,7 +5,8 @@ import type { DraggableSearchContentItem } from '../../../src/runtime/editor/fea
 
 // Drops onto drop areas: the fields whose value a dragged media, search result
 // or file replaces. The canvas draws the areas, so a drop goes through the
-// event bus, as the dragging overlay's pointer hit-test sends it.
+// event bus, as the dragging overlay's pointer hit-test sends it. A drop with
+// the real pointer: features/droppable-field-edit/places.
 
 /** A media from the library or a search result, as a drag carries it. */
 export type DragItem =

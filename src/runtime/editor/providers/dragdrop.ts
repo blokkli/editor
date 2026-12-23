@@ -77,6 +77,10 @@ export type DragDropProvider = {
 
   /**
    * Get all drop areas from all registered providers.
+   *
+   * Each has an ID of its own: of several areas with the same one, such as
+   * those of a field that is shown in several places, the first keeps it and
+   * the others get a number (`#2`).
    */
   getDropAreas: (items: DraggableItem[]) => DropArea[]
 }
@@ -115,8 +119,9 @@ export default function (): DragDropProvider {
     dropAreaFunctions = dropAreaFunctions.filter((v) => v !== fn)
   }
 
-  const getDropAreas = (items: DraggableItem[]) =>
-    dropAreaFunctions
+  const getDropAreas = (items: DraggableItem[]) => {
+    const counts = new Map<string, number>()
+    return dropAreaFunctions
       .flatMap((fn) => {
         const v = fn(items)
         if (v) {
@@ -125,6 +130,12 @@ export default function (): DragDropProvider {
         return null
       })
       .filter(falsy)
+      .map((area) => {
+        const count = (counts.get(area.id) ?? 0) + 1
+        counts.set(area.id, count)
+        return count === 1 ? area : { ...area, id: `${area.id}#${count}` }
+      })
+  }
 
   return {
     registerDropHandler,

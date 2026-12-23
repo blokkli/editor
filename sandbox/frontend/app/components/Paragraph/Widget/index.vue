@@ -16,6 +16,11 @@
         }}</span>
       </a>
       <p v-if="link?.uri" v-blokkli-editable:field_title>{{ title }}</p>
+      <ul v-blokkli-droppable:field_media_items class="hidden">
+        <li v-for="media in mediaItems" :key="media?.id ?? ''">
+          {{ media?.label }}
+        </li>
+      </ul>
       <ul v-blokkli-droppable:field_media_items data-test="widget-media-items">
         <li
           v-for="media in mediaItems"
@@ -41,6 +46,15 @@
           </tr>
         </tbody>
       </table>
+      <ul
+        v-blokkli-droppable:field_media_items
+        class="min-h-12"
+        data-test="widget-media-again"
+      >
+        <li v-for="media in mediaItems" :key="media?.id ?? ''">
+          {{ media?.label }}
+        </li>
+      </ul>
     </div>
   </div>
 </template>
@@ -62,6 +76,10 @@ import type { ParagraphWidgetFragment } from '#graphql-operations'
 // The media and the links take several values. In E2E sandboxes an entity
 // mapping allows documents in the links too, but the editor only adds media to
 // a reference field.
+//
+// The media are shown in three places: a list that isn't displayed, as for
+// another width of the window, the main one, and one far below it. Only the
+// main one is `widget-media-items`.
 defineProps<ParagraphWidgetFragment>()
 
 const block = defineBlokkli({

@@ -108,6 +108,8 @@ type InteractedElement = {
   /** The place of the editable: a field can be shown in several. */
   editableElement?: HTMLElement
   droppableFieldName?: string
+  /** The place of the droppable: a field can be shown in several. */
+  droppableElement?: HTMLElement
   droppableEntityType?: string
   droppableEntityUuid?: string
   timestamp: number
@@ -225,6 +227,7 @@ function getInteractedElement(
       if (!droppableUuid || droppableUuid === deepestUuid) {
         return {
           droppableFieldName: droppableField.fieldName,
+          droppableElement: droppableField.element,
           droppableEntityType: droppableField.type,
           droppableEntityUuid: droppableField.uuid,
           uuid: droppableUuid,
@@ -536,6 +539,7 @@ function onPointerUp(e: PointerEvent) {
           fieldName: clicked.droppableFieldName,
           uuid: clicked.droppableEntityUuid,
           entityType: clicked.droppableEntityType,
+          element: clicked.droppableElement,
         })
         return
       }

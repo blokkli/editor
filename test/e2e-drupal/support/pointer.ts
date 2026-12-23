@@ -1,3 +1,4 @@
+import { expect } from 'vitest'
 import type { Locator, Page } from 'playwright-core'
 import { withApp } from './session'
 
@@ -28,4 +29,17 @@ export async function inside(page: Page, target: Locator): Promise<string> {
     },
   })
   return image.toString('base64')
+}
+
+/** Wait until an element has stopped moving: the same place twice. */
+export async function settled(target: Locator): Promise<void> {
+  let last = ''
+  await expect
+    .poll(async () => {
+      const box = JSON.stringify(await target.boundingBox())
+      const isSame = box === last
+      last = box
+      return isSame
+    })
+    .toBe(true)
 }

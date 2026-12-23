@@ -165,6 +165,14 @@ export type DirectiveProvider = {
   getDroppableElements: () => FieldPlace[]
 
   /**
+   * Get every place of all droppable fields: a field that is shown in several
+   * places takes drops on each of them.
+   *
+   * @returns Array of places, those of a field in the order of the document
+   */
+  getDroppablePlaces: () => FieldPlace[]
+
+  /**
    * Find the HTML element for an editable field: its main place.
    *
    * @param fieldName - The field name
@@ -502,12 +510,13 @@ export default function (
     return places.find((place) => place.element.checkVisibility()) ?? places[0]
   }
 
+  function getKeys(prefix: string): string[] {
+    return [...fields.keys()].filter((key) => key.startsWith(prefix))
+  }
+
   /** The main place of every field whose key begins with the prefix. */
   function getMainPlaces(prefix: string): FieldPlace[] {
-    return [...fields.keys()]
-      .filter((key) => key.startsWith(prefix))
-      .map(getMainPlace)
-      .filter(falsy)
+    return getKeys(prefix).map(getMainPlace).filter(falsy)
   }
 
   function getEditablesForBlock(uuid: string): FieldPlace[] {
@@ -560,6 +569,7 @@ export default function (
     findEditableElement: (fieldName, host) =>
       findEditable(fieldName, host)?.element,
     getDroppableElements: () => getMainPlaces('droppable:'),
+    getDroppablePlaces: () => getKeys('droppable:').flatMap(getPlaces),
     registerValueElement,
     unregisterValueElement,
     getValueElement,

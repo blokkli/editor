@@ -72,6 +72,12 @@ export type DroppableFieldOpenEvent = {
   fieldName: string
   uuid: string
   entityType: string
+
+  /**
+   * The element to open the field at, if it's shown in several places. Default:
+   * the first one that is displayed.
+   */
+  element?: HTMLElement
 }
 
 export type EditableFieldUpdateEvent = {

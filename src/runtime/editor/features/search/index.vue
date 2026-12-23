@@ -92,7 +92,7 @@ defineDropAreas((dragItems) => {
   const searchItem = item.searchItem
 
   return directive
-    .getDroppableElements()
+    .getDroppablePlaces()
     .map<DropArea | undefined>((field) => {
       if (field.type !== itemEntityType) {
         return
