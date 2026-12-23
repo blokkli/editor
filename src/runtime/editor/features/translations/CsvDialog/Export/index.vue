@@ -40,7 +40,7 @@
     >
       <SelectionTable :total-count="filteredRows.length">
         <template #header>
-          <th>Key</th>
+          <th>{{ $t('translationsCsvKey', 'Key') }}</th>
           <th>{{ sourceLangName }}</th>
           <th v-for="lang in activeLanguages" :key="lang.id">
             {{ lang.name }}

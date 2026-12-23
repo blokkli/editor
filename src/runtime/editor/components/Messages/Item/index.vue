@@ -31,7 +31,7 @@
         @click.prevent="showDetails = true"
       >
         <Icon name="bk_mdi_bug_report" />
-        Details
+        {{ $t('messageDetails', 'Details') }}
       </button>
     </div>
     <Teleport
@@ -40,7 +40,7 @@
     >
       <DialogModal
         id="messages-error-details"
-        title="Error Details"
+        :title="$t('messageDetailsTitle', 'Error Details')"
         hide-buttons
         width="100%"
         @cancel="showDetails = false"
@@ -75,7 +75,7 @@ const props = defineProps<{
   additional?: string | Error | unknown
 }>()
 
-const { ui } = useBlokkli()
+const { ui, $t } = useBlokkli()
 
 const emit = defineEmits(['close'])
 const hasTimer = ref(true)

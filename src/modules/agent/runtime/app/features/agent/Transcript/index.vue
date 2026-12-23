@@ -1,6 +1,6 @@
 <template>
   <div class="select-text">
-    <PanelSection title="System Prompts">
+    <PanelSection :title="$t('aiAgentTranscriptSystem', 'System Prompts')">
       <template #post-title>
         <Pill :text="transcript.system.length" />
       </template>
@@ -16,7 +16,7 @@
       </PanelDetails>
     </PanelSection>
 
-    <PanelSection title="Tools">
+    <PanelSection :title="$t('aiAgentTranscriptTools', 'Tools')">
       <template #post-title>
         <Pill :text="transcript.tools.length" />
       </template>
@@ -24,7 +24,7 @@
         <PanelDetails
           v-for="tool in transcript.tools"
           :key="tool.name"
-          :title="tool.deferred ? `${tool.name} (loaded on demand)` : tool.name"
+          :title="toolTitle(tool)"
           :description="tool.description"
         >
           <pre class="bk-agent-transcript-block">{{
@@ -32,17 +32,24 @@
           }}</pre>
         </PanelDetails>
       </template>
-      <div v-else class="p-panel-gap">No tools.</div>
+      <div v-else class="p-panel-gap">
+        {{ $t('aiAgentTranscriptNoTools', 'No tools.') }}
+      </div>
     </PanelSection>
 
-    <PanelSection title="Messages">
+    <PanelSection :title="$t('aiAgentTranscriptMessages', 'Messages')">
       <template #post-title>
         <Pill :text="transcript.messages.length" />
       </template>
       <template #actions>
         <PanelAction
           :title="
-            copiedKey === 'conversation' ? 'Copied!' : 'Copy conversation JSON'
+            copiedKey === 'conversation'
+              ? $t('aiAgentTranscriptCopied', 'Copied!')
+              : $t(
+                  'aiAgentTranscriptCopyConversation',
+                  'Copy conversation JSON',
+                )
           "
           icon="bk_mdi_content_copy"
           @click="copyConversation"
@@ -57,9 +64,13 @@
           <div
             class="text-accent-700 font-bold text-xs uppercase tracking-wider mb-10"
           >
-            {{ message.type === 'agent' ? 'AGENT' : 'USER' }}
+            {{
+              message.type === 'agent'
+                ? $t('aiAgentTranscriptAgent', 'Agent')
+                : $t('aiAgentTranscriptUser', 'User')
+            }}
             <span v-if="message.harness" class="text-mono-600 font-normal">
-              written by the server
+              {{ $t('aiAgentTranscriptHarness', 'written by the server') }}
             </span>
           </div>
           <MessageContent :content="message.seen" />
@@ -67,13 +78,17 @@
       </div>
     </PanelSection>
 
-    <PanelSection title="Requests">
+    <PanelSection :title="$t('aiAgentTranscriptRequests', 'Requests')">
       <template #post-title>
         <Pill :text="transcript.requests.length" />
       </template>
       <div v-if="transcript.refusedForShape" class="p-panel-gap">
-        Tool calls refused for the shape of their input:
-        {{ transcript.refusedForShape }}
+        {{
+          $t(
+            'aiAgentTranscriptRefused',
+            'Tool calls refused for the shape of their input: @count',
+          ).replace('@count', String(transcript.refusedForShape))
+        }}
       </div>
       <TranscriptRequest
         v-for="(request, i) in transcript.requests"
@@ -82,17 +97,30 @@
         :index="i"
       />
       <div v-if="!transcript.requests.length" class="p-panel-gap">
-        No requests since this conversation was opened.
+        {{
+          $t(
+            'aiAgentTranscriptNoRequests',
+            'No requests since this conversation was opened.',
+          )
+        }}
       </div>
     </PanelSection>
 
-    <PanelSection v-if="transcript.lastRequest" title="Last Request" padded>
+    <PanelSection
+      v-if="transcript.lastRequest"
+      :title="$t('aiAgentTranscriptLastRequest', 'Last Request')"
+      padded
+    >
       <pre class="bk-agent-transcript-block">{{
         JSON.stringify(transcript.lastRequest, null, 2)
       }}</pre>
       <template #actions>
         <PanelAction
-          :title="copiedKey === 'request' ? 'Copied!' : 'Copy JSON'"
+          :title="
+            copiedKey === 'request'
+              ? $t('aiAgentTranscriptCopied', 'Copied!')
+              : $t('aiAgentTranscriptCopyJson', 'Copy JSON')
+          "
           icon="bk_mdi_content_copy"
           @click="copyLastRequest"
         />
@@ -102,8 +130,11 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, onBeforeUnmount } from '#imports'
-import type { Transcript } from '#blokkli/agent/shared/types'
+import { ref, onBeforeUnmount, useBlokkli } from '#imports'
+import type {
+  Transcript,
+  TranscriptToolDefinition,
+} from '#blokkli/agent/shared/types'
 import PanelSection from '#blokkli/editor/components/Panel/Section/index.vue'
 import PanelDetails from '#blokkli/editor/components/Panel/Details/index.vue'
 import PanelAction from '#blokkli/editor/components/Panel/Action/index.vue'
@@ -112,6 +143,8 @@ import TranscriptRequest from './Request/index.vue'
 import { Pill } from '#blokkli/editor/components'
 
 const props = defineProps<{ transcript: Transcript }>()
+
+const { $t } = useBlokkli()
 
 type CopyKey = 'request' | 'conversation'
 
@@ -123,6 +156,14 @@ onBeforeUnmount(() => {
     clearTimeout(copiedTimeout)
   }
 })
+
+function toolTitle(tool: TranscriptToolDefinition): string {
+  if (!tool.deferred) return tool.name
+  return $t(
+    'aiAgentTranscriptToolDeferred',
+    '@name (loaded on demand)',
+  ).replace('@name', tool.name)
+}
 
 function flashCopied(key: CopyKey) {
   copiedKey.value = key

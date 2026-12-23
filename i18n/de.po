@@ -609,7 +609,7 @@ msgstr "Fehler beim Verbinden mit dem KI-Dienst."
 msgctxt "aiAgentErrorNotFound"
 msgid "The configured AI model was not found. Please check the configuration."
 msgstr ""
-"Das konfigurierte KI-Model konnte nicht gefunden werden. Bitte "
+"Das konfigurierte KI-Modell konnte nicht gefunden werden. Bitte "
 "Konfiguration überprüfen."
 
 msgctxt "aiAgentErrorOverloaded"
@@ -1084,6 +1084,124 @@ msgctxt "aiAgentTourText"
 msgid "Chat with an AI assistant to edit page content."
 msgstr "Chatten Sie mit einem KI-Assistenten, um Seiteninhalte zu bearbeiten."
 
+msgctxt "aiAgentTranscriptAgent"
+msgid "Agent"
+msgstr "Agent"
+
+msgctxt "aiAgentTranscriptCopied"
+msgid "Copied!"
+msgstr "Kopiert!"
+
+msgctxt "aiAgentTranscriptCopyConversation"
+msgid "Copy conversation JSON"
+msgstr "Konversation als JSON kopieren"
+
+msgctxt "aiAgentTranscriptCopyJson"
+msgid "Copy JSON"
+msgstr "JSON kopieren"
+
+msgctxt "aiAgentTranscriptHarness"
+msgid "written by the server"
+msgstr "vom Server geschrieben"
+
+msgctxt "aiAgentTranscriptLastRequest"
+msgid "Last Request"
+msgstr "Letzte Anfrage"
+
+msgctxt "aiAgentTranscriptLoads"
+msgid "loads @names"
+msgstr "lädt @names"
+
+msgctxt "aiAgentTranscriptMessageCount"
+msgid "Messages: @count"
+msgstr "Nachrichten: @count"
+
+msgctxt "aiAgentTranscriptMessages"
+msgid "Messages"
+msgstr "Nachrichten"
+
+msgctxt "aiAgentTranscriptNoRequests"
+msgid "No requests since this conversation was opened."
+msgstr "Keine Anfragen, seit diese Konversation geöffnet wurde."
+
+msgctxt "aiAgentTranscriptNoResponse"
+msgid "no response"
+msgstr "keine Antwort"
+
+msgctxt "aiAgentTranscriptNoTools"
+msgid "No tools."
+msgstr "Keine Tools."
+
+msgctxt "aiAgentTranscriptNote"
+msgid "Note"
+msgstr "Hinweis"
+
+msgctxt "aiAgentTranscriptNoteData"
+msgid "Note (text from the page)"
+msgstr "Hinweis (Text aus der Seite)"
+
+msgctxt "aiAgentTranscriptReasoning"
+msgid "Reasoning (@provider)"
+msgstr "Überlegungen (@provider)"
+
+msgctxt "aiAgentTranscriptRefused"
+msgid "Tool calls refused for the shape of their input: @count"
+msgstr "Wegen der Form ihrer Eingabe abgelehnte Tool-Aufrufe: @count"
+
+msgctxt "aiAgentTranscriptRequest"
+msgid "Request @number"
+msgstr "Anfrage @number"
+
+msgctxt "aiAgentTranscriptRequests"
+msgid "Requests"
+msgstr "Anfragen"
+
+msgctxt "aiAgentTranscriptSkill"
+msgid "Skill: @name"
+msgstr "Skill: @name"
+
+msgctxt "aiAgentTranscriptSystem"
+msgid "System Prompts"
+msgstr "System-Prompts"
+
+msgctxt "aiAgentTranscriptTitle"
+msgid "Agent Transcript"
+msgstr "Transkript des Agenten"
+
+msgctxt "aiAgentTranscriptToolDeferred"
+msgid "@name (loaded on demand)"
+msgstr "@name (wird bei Bedarf geladen)"
+
+msgctxt "aiAgentTranscriptToolError"
+msgid "Error"
+msgstr "Fehler"
+
+msgctxt "aiAgentTranscriptToolResult"
+msgid "Tool Result (@id)"
+msgstr "Tool-Ergebnis (@id)"
+
+msgctxt "aiAgentTranscriptToolUse"
+msgid "Tool Use: @name (@id)"
+msgstr "Tool-Aufruf: @name (@id)"
+
+msgctxt "aiAgentTranscriptTools"
+msgid "Tools"
+msgstr "Tools"
+
+msgctxt "aiAgentTranscriptUnchanged"
+msgid "Begins with the request before."
+msgstr "Beginnt mit der vorherigen Anfrage."
+
+msgctxt "aiAgentTranscriptUsage"
+msgid "in @input, cache write @cacheWrite, cache read @cacheRead, out @output"
+msgstr ""
+"Eingabe @input, Cache geschrieben @cacheWrite, Cache gelesen @cacheRead, "
+"Ausgabe @output"
+
+msgctxt "aiAgentTranscriptUser"
+msgid "User"
+msgstr "Benutzer"
+
 msgctxt "aiAgentUndoDone"
 msgid "Undid @count changes"
 msgstr "@count Änderungen rückgängig gemacht"
@@ -1368,6 +1486,10 @@ msgctxt "analyzeStatusPass"
 msgid "Pass"
 msgstr "Bestanden"
 
+msgctxt "analyzeStatusProblems"
+msgid "Problems"
+msgstr "Probleme"
+
 msgctxt "analyzeStatusStale"
 msgid "Stale"
 msgstr "Veraltet"
@@ -1458,11 +1580,11 @@ msgstr "runterscrollen"
 
 msgctxt "artboardScrollOnePageDown"
 msgid "Scroll one page down"
-msgstr "Eine Seite hochscrollen"
+msgstr "Eine Seite runterscrollen"
 
 msgctxt "artboardScrollOnePageUp"
 msgid "Scroll one page up"
-msgstr "Eine Seite runterscrollen"
+msgstr "Eine Seite hochscrollen"
 
 msgctxt "artboardScrollToEnd"
 msgid "Scroll to end"
@@ -3258,12 +3380,12 @@ msgid "Current revision"
 msgstr "Aktuelle Revision"
 
 msgctxt "historyEmpty"
-msgid "There are now changes yet."
+msgid "There are no changes yet."
 msgstr "Es gibt noch keine Änderungen."
 
 msgctxt "historyRedoTourText"
 msgid "Redo the previous change."
-msgstr "Machen Sie die vorherige Änderung rückgängig."
+msgstr "Letzte rückgängig gemachte Änderung wiederherstellen."
 
 msgctxt "historyShowMore"
 msgid "Show @count more"
@@ -3514,6 +3636,14 @@ msgstr "Auswahl verwenden"
 msgctxt "mediaSelectTitle"
 msgid "Select a media item"
 msgstr "Medium auswählen"
+
+msgctxt "messageDetails"
+msgid "Details"
+msgstr "Details"
+
+msgctxt "messageDetailsTitle"
+msgid "Error Details"
+msgstr "Fehlerdetails"
 
 msgctxt "multipleItemsLabel"
 msgid "Items"
@@ -4047,6 +4177,10 @@ msgctxt "richTextEditLink"
 msgid "Edit link"
 msgstr "Link bearbeiten"
 
+msgctxt "richTextNoMatches"
+msgid "No matches"
+msgstr "Keine Ergebnisse"
+
 msgctxt "save"
 msgid "Save"
 msgstr "Speichern"
@@ -4557,6 +4691,10 @@ msgctxt "translationsCsvImportFileTitle"
 msgid "File"
 msgstr "Datei"
 
+msgctxt "translationsCsvKey"
+msgid "Key"
+msgstr "Schlüssel"
+
 msgctxt "translationsCsvLanguages"
 msgid "Languages"
 msgstr "Sprachen"
@@ -4639,6 +4777,10 @@ msgstr ""
 msgctxt "translationsTranslateButton"
 msgid "Auto-translate @count fields"
 msgstr "@count Felder automatisch übersetzen"
+
+msgctxt "translationsTranslateButtonOne"
+msgid "Auto-translate 1 field"
+msgstr "1 Feld automatisch übersetzen"
 
 msgctxt "translationsTranslateCurrentColumn"
 msgid "Current translation (@language)"

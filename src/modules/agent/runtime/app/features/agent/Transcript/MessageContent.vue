@@ -10,19 +10,32 @@
         </template>
         <template v-else-if="block.type === 'skill'">
           <div class="text-teal-dark text-xs font-sans">
-            Skill: {{ block.name }}
+            {{
+              $t('aiAgentTranscriptSkill', 'Skill: @name').replace(
+                '@name',
+                block.name,
+              )
+            }}
           </div>
           <pre class="bk-agent-transcript-block">{{ block.text }}</pre>
         </template>
         <template v-else-if="block.type === 'note'">
           <div class="text-teal-dark text-xs font-sans">
-            {{ block.data ? 'Note (text from the page)' : 'Note' }}
+            {{
+              block.data
+                ? $t('aiAgentTranscriptNoteData', 'Note (text from the page)')
+                : $t('aiAgentTranscriptNote', 'Note')
+            }}
           </div>
           <pre class="bk-agent-transcript-block">{{ block.text }}</pre>
         </template>
         <template v-else-if="block.type === 'tool_use'">
           <div class="text-teal-dark text-xs font-sans">
-            Tool Use: {{ block.name }} ({{ block.id }})
+            {{
+              $t('aiAgentTranscriptToolUse', 'Tool Use: @name (@id)')
+                .replace('@name', block.name)
+                .replace('@id', block.id)
+            }}
           </div>
           <pre class="bk-agent-transcript-block">{{
             JSON.stringify(block.input, null, 2)
@@ -30,10 +43,22 @@
         </template>
         <template v-else-if="block.type === 'tool_result'">
           <div class="text-teal-dark text-xs font-sans">
-            Tool Result ({{ block.tool_use_id }})
-            <span v-if="block.is_error" class="text-red-dark ml-5">ERROR</span>
+            {{
+              $t('aiAgentTranscriptToolResult', 'Tool Result (@id)').replace(
+                '@id',
+                block.tool_use_id,
+              )
+            }}
+            <span v-if="block.is_error" class="uppercase text-red-dark ml-5">
+              {{ $t('aiAgentTranscriptToolError', 'Error') }}
+            </span>
             <span v-if="block.references?.length" class="ml-5">
-              loads {{ block.references.join(', ') }}
+              {{
+                $t('aiAgentTranscriptLoads', 'loads @names').replace(
+                  '@names',
+                  block.references.join(', '),
+                )
+              }}
             </span>
           </div>
           <pre class="bk-agent-transcript-block">{{
@@ -42,7 +67,12 @@
         </template>
         <template v-else-if="block.type === 'reasoning'">
           <div class="text-teal-dark text-xs font-sans">
-            Reasoning ({{ block.provider }})
+            {{
+              $t('aiAgentTranscriptReasoning', 'Reasoning (@provider)').replace(
+                '@provider',
+                block.provider,
+              )
+            }}
           </div>
           <pre v-if="reasoningText(block)" class="bk-agent-transcript-block">{{
             reasoningText(block)
@@ -54,6 +84,7 @@
 </template>
 
 <script lang="ts" setup>
+import { useBlokkli } from '#imports'
 import type {
   GenericContentBlock,
   GenericReasoningBlock,
@@ -62,6 +93,8 @@ import type {
 defineProps<{
   content: string | GenericContentBlock[]
 }>()
+
+const { $t } = useBlokkli()
 
 /**
  * What a provider returned of the model's reasoning as text: its summary,

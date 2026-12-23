@@ -388,6 +388,9 @@ const requestButtonLabel = computed(() => {
   if (isTranslating.value) {
     return $t('translationsTranslateLoading', 'Translating', { more: true })
   }
+  if (selectedCount.value === 1) {
+    return $t('translationsTranslateButtonOne', 'Auto-translate 1 field')
+  }
   return $t(
     'translationsTranslateButton',
     'Auto-translate @count fields',

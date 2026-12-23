@@ -18,19 +18,21 @@
       <slot name="item" :item="item" />
     </button>
     <div v-if="!items.length" class="px-10 py-5 text-sm text-mono-500 italic">
-      No matches
+      {{ $t('richTextNoMatches', 'No matches') }}
     </div>
   </div>
 </template>
 
 <script lang="ts" setup generic="T, P">
-import { ref, watch } from '#imports'
+import { ref, watch, useBlokkli } from '#imports'
 
 const props = defineProps<{
   items: T[]
   command: (payload: P) => void
   getPayload: (item: T) => P
 }>()
+
+const { $t } = useBlokkli()
 
 const selectedIndex = ref(0)
 

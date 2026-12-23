@@ -6,7 +6,7 @@
       <DialogModal
         v-if="conversation.showTranscript.value"
         id="agent-transcript"
-        title="Agent Transcript"
+        :title="$t('aiAgentTranscriptTitle', 'Agent Transcript')"
         :width="1200"
         hide-buttons
         mono
@@ -65,7 +65,7 @@ const emit = defineEmits<{
 }>()
 
 const blokkli = useBlokkli()
-const { ui } = blokkli
+const { ui, $t } = blokkli
 
 const socket = socketProvider()
 // What changed on the page between two reports to the server, read from

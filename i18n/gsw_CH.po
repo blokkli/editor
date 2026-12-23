@@ -1067,6 +1067,124 @@ msgctxt "aiAgentTourText"
 msgid "Chat with an AI assistant to edit page content."
 msgstr "Mitem KI-Assischtänt chatte zum Sitteinhalt z'bearbeite."
 
+msgctxt "aiAgentTranscriptAgent"
+msgid "Agent"
+msgstr "Agent"
+
+msgctxt "aiAgentTranscriptCopied"
+msgid "Copied!"
+msgstr "Kopiert!"
+
+msgctxt "aiAgentTranscriptCopyConversation"
+msgid "Copy conversation JSON"
+msgstr "Konversation als JSON kopiere"
+
+msgctxt "aiAgentTranscriptCopyJson"
+msgid "Copy JSON"
+msgstr "JSON kopiere"
+
+msgctxt "aiAgentTranscriptHarness"
+msgid "written by the server"
+msgstr "vom Server gschriibe"
+
+msgctxt "aiAgentTranscriptLastRequest"
+msgid "Last Request"
+msgstr "Letschti Aafrog"
+
+msgctxt "aiAgentTranscriptLoads"
+msgid "loads @names"
+msgstr "ladet @names"
+
+msgctxt "aiAgentTranscriptMessageCount"
+msgid "Messages: @count"
+msgstr "Nachrichte: @count"
+
+msgctxt "aiAgentTranscriptMessages"
+msgid "Messages"
+msgstr "Nachrichte"
+
+msgctxt "aiAgentTranscriptNoRequests"
+msgid "No requests since this conversation was opened."
+msgstr "Käi Aafroge, sit die Konversation ufgmacht worde isch."
+
+msgctxt "aiAgentTranscriptNoResponse"
+msgid "no response"
+msgstr "käi Antwort"
+
+msgctxt "aiAgentTranscriptNoTools"
+msgid "No tools."
+msgstr "Käi Tools."
+
+msgctxt "aiAgentTranscriptNote"
+msgid "Note"
+msgstr "Hiiwis"
+
+msgctxt "aiAgentTranscriptNoteData"
+msgid "Note (text from the page)"
+msgstr "Hiiwis (Teggscht us dr Sitte)"
+
+msgctxt "aiAgentTranscriptReasoning"
+msgid "Reasoning (@provider)"
+msgstr "Überlegige (@provider)"
+
+msgctxt "aiAgentTranscriptRefused"
+msgid "Tool calls refused for the shape of their input: @count"
+msgstr "Wäge dr Form vo dr Iigab abglehnti Tool-Ufrüef: @count"
+
+msgctxt "aiAgentTranscriptRequest"
+msgid "Request @number"
+msgstr "Aafrog @number"
+
+msgctxt "aiAgentTranscriptRequests"
+msgid "Requests"
+msgstr "Aafroge"
+
+msgctxt "aiAgentTranscriptSkill"
+msgid "Skill: @name"
+msgstr "Skill: @name"
+
+msgctxt "aiAgentTranscriptSystem"
+msgid "System Prompts"
+msgstr "System-Prompts"
+
+msgctxt "aiAgentTranscriptTitle"
+msgid "Agent Transcript"
+msgstr "Transkript vom Agent"
+
+msgctxt "aiAgentTranscriptToolDeferred"
+msgid "@name (loaded on demand)"
+msgstr "@name (würd bi Bedarf glade)"
+
+msgctxt "aiAgentTranscriptToolError"
+msgid "Error"
+msgstr "Fähler"
+
+msgctxt "aiAgentTranscriptToolResult"
+msgid "Tool Result (@id)"
+msgstr "Tool-Ergebnis (@id)"
+
+msgctxt "aiAgentTranscriptToolUse"
+msgid "Tool Use: @name (@id)"
+msgstr "Tool-Ufruef: @name (@id)"
+
+msgctxt "aiAgentTranscriptTools"
+msgid "Tools"
+msgstr "Tools"
+
+msgctxt "aiAgentTranscriptUnchanged"
+msgid "Begins with the request before."
+msgstr "Fangt mit dr vorherige Aafrog aa."
+
+msgctxt "aiAgentTranscriptUsage"
+msgid "in @input, cache write @cacheWrite, cache read @cacheRead, out @output"
+msgstr ""
+"Iigabe @input, Cache gschriibe @cacheWrite, Cache gläse @cacheRead, Usgabe "
+"@output"
+
+msgctxt "aiAgentTranscriptUser"
+msgid "User"
+msgstr "Benutzer"
+
 msgctxt "aiAgentUndoDone"
 msgid "Undid @count changes"
 msgstr "@count Änderige rückgängig gmacht"
@@ -1350,6 +1468,10 @@ msgstr "Unvollständig"
 msgctxt "analyzeStatusPass"
 msgid "Pass"
 msgstr "I Ornig"
+
+msgctxt "analyzeStatusProblems"
+msgid "Problems"
+msgstr "Problem"
 
 msgctxt "analyzeStatusStale"
 msgid "Stale"
@@ -3191,7 +3313,7 @@ msgid "Current revision"
 msgstr "Aktuelli Revision"
 
 msgctxt "historyEmpty"
-msgid "There are now changes yet."
+msgid "There are no changes yet."
 msgstr "S'git no keini Änderige."
 
 msgctxt "historyRedoTourText"
@@ -3447,6 +3569,14 @@ msgstr "Uswahl verwände"
 msgctxt "mediaSelectTitle"
 msgid "Select a media item"
 msgstr "Medium uswähle"
+
+msgctxt "messageDetails"
+msgid "Details"
+msgstr "Details"
+
+msgctxt "messageDetailsTitle"
+msgid "Error Details"
+msgstr "Fählerdetails"
 
 msgctxt "multipleItemsLabel"
 msgid "Items"
@@ -3972,6 +4102,10 @@ msgctxt "richTextEditLink"
 msgid "Edit link"
 msgstr ""
 
+msgctxt "richTextNoMatches"
+msgid "No matches"
+msgstr "Käi Ergebnis"
+
 msgctxt "save"
 msgid "Save"
 msgstr ""
@@ -4485,6 +4619,10 @@ msgctxt "translationsCsvImportFileTitle"
 msgid "File"
 msgstr ""
 
+msgctxt "translationsCsvKey"
+msgid "Key"
+msgstr "Schlüssel"
+
 msgctxt "translationsCsvLanguages"
 msgid "Languages"
 msgstr ""
@@ -4566,6 +4704,10 @@ msgstr ""
 msgctxt "translationsTranslateButton"
 msgid "Auto-translate @count fields"
 msgstr "@count Fälder automatisch übersetze"
+
+msgctxt "translationsTranslateButtonOne"
+msgid "Auto-translate 1 field"
+msgstr "1 Fäld automatisch übersetze"
 
 msgctxt "translationsTranslateCurrentColumn"
 msgid "Current translation (@language)"
