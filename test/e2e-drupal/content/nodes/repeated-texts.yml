@@ -1,0 +1,15 @@
+# A fragment that shows each of its texts in several places, at
+# /en/repeated-texts (features/editable-field/places): the test fragment
+# `repeated_texts`
+# (sandbox/frontend/app/components/Paragraph/BlokkliFragment/RepeatedTexts).
+# Only editorial and office nodes allow fragments.
+key: repeated-texts
+type: editorial
+title: Repeated texts
+field_paragraphs:
+  - type: blokkli_fragment
+    key: repeated-texts
+    field_blokkli_fragment_name: repeated_texts
+    field_blokkli_fragment_texts:
+      title: A stored title
+      intro: '<p>A <strong>stored</strong> intro</p>'

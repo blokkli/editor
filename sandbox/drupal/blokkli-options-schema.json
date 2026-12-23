@@ -1576,6 +1576,24 @@
     "quick_links": {
       "texts": {}
     },
+    "repeated_texts": {
+      "texts": {
+        "title": {
+          "role": "plain",
+          "label": {
+            "en": "Title"
+          },
+          "default": "The default title"
+        },
+        "intro": {
+          "role": "markup",
+          "label": {
+            "en": "Intro"
+          },
+          "default": "<p>The default intro</p>"
+        }
+      }
+    },
     "texts_test": {
       "texts": {
         "title": {

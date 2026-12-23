@@ -13,6 +13,7 @@ import {
   useDelayedIntersectionObserver,
 } from '#blokkli/editor/composables'
 import { itemEntityType } from '#blokkli-build/config'
+import { isInsideRect } from '#blokkli/editor/helpers/geometry'
 import type { DebugProvider } from './debug'
 import type { Rectangle } from '../types/geometry'
 import type { BlokkliDirectiveType } from '#blokkli/types/directives'
@@ -33,11 +34,23 @@ type EditableFieldData = EntityContext & {
   getValue?: () => string
 }
 
-type DroppableFieldElementData = EditableFieldData & {
+/**
+ * One element that shows a field. A field can be shown in several places: the
+ * same text as a heading and in a table of contents.
+ */
+export type FieldPlace = EditableFieldData & {
   element: HTMLElement
 }
 
 type EditableRectangle = Rectangle & { key: string }
+
+type RegisteredPlace = {
+  data: FieldPlace
+  /** Where it lies on the artboard, once measured. */
+  rect: EditableRectangle | null
+  /** Whether it's in the viewport or close to it. */
+  isVisible: boolean
+}
 
 export type DirectiveProvider = {
   /**
@@ -51,7 +64,7 @@ export type DirectiveProvider = {
    * Register a directive element for tracking.
    *
    * Starts observing the element with IntersectionObserver to track visibility and position.
-   * For 'editable' directives on blocks, also indexes by UUID for quick lookup.
+   * Several elements can show the same field: each is a place of its own.
    *
    * @param el - The HTML element with the directive
    * @param fieldName - The field name
@@ -72,7 +85,7 @@ export type DirectiveProvider = {
   /**
    * Unregister a directive element from tracking.
    *
-   * Stops observing the element and removes it from all tracking maps.
+   * Stops observing the element and forgets it. The field's other places stay.
    *
    * @param el - The HTML element to unregister
    * @param fieldName - The field name
@@ -89,7 +102,8 @@ export type DirectiveProvider = {
   /**
    * Get rectangles for all visible directives of a specific type.
    *
-   * Only includes directives currently in the viewport.
+   * Only includes directives currently in the viewport. A field that is shown in
+   * several places has a rectangle for each, all with the field's key.
    *
    * @param directiveType - The directive type to filter by
    * @returns Array of rectangles for visible directives
@@ -104,9 +118,9 @@ export type DirectiveProvider = {
    *
    * @param x - Screen X coordinate
    * @param y - Screen Y coordinate
-   * @returns The editable field data at that point, or undefined
+   * @returns The place of the editable field at that point, or undefined
    */
-  getEditableAtPoint: (x: number, y: number) => EditableFieldData | undefined
+  getEditableAtPoint: (x: number, y: number) => FieldPlace | undefined
 
   /**
    * Find the droppable field at a specific screen coordinate.
@@ -116,40 +130,42 @@ export type DirectiveProvider = {
    *
    * @param x - Screen X coordinate
    * @param y - Screen Y coordinate
-   * @returns The droppable field data at that point, or undefined
+   * @returns The place of the droppable field at that point, or undefined
    */
-  getDroppableAtPoint: (x: number, y: number) => EditableFieldData | undefined
+  getDroppableAtPoint: (x: number, y: number) => FieldPlace | undefined
 
   /**
    * Get all editable fields for a specific block.
    *
-   * Only returns 'editable' type directives on block entities.
+   * Only returns 'editable' type directives on block entities. Each field once,
+   * with its main place, in the order of the document.
    *
    * @param uuid - The block UUID
    * @returns Array of editable fields for the block
    */
-  getEditablesForBlock: (uuid: string) => EditableFieldData[]
+  getEditablesForBlock: (uuid: string) => FieldPlace[]
 
   /**
    * Get all currently registered editable fields, across both the host entity
    * and all blocks. Intended for debug/test tooling that needs to enumerate
-   * every editable on the page.
+   * every editable on the page. Each field once, with its main place.
    *
    * @returns Array of all 'editable' type directive fields
    */
-  getAllEditables: () => EditableFieldData[]
+  getAllEditables: () => FieldPlace[]
 
   /**
    * Get all droppable field elements.
    *
-   * Returns fields with the 'droppable' directive type along with their HTML elements.
+   * Returns fields with the 'droppable' directive type along with their HTML
+   * elements. Each field once, with its main place.
    *
    * @returns Array of droppable field data with elements
    */
-  getDroppableElements: () => DroppableFieldElementData[]
+  getDroppableElements: () => FieldPlace[]
 
   /**
-   * Find the HTML element for an editable field.
+   * Find the HTML element for an editable field: its main place.
    *
    * @param fieldName - The field name
    * @param host - The host entity context
@@ -161,16 +177,26 @@ export type DirectiveProvider = {
   ) => HTMLElement | undefined
 
   /**
-   * Find the editable field data.
+   * Find the main place of an editable field: the first one in the document that
+   * is displayed, or else the first one.
    *
    * @param fieldName - The field name
    * @param host - The host entity context
-   * @returns The editable field data, or undefined if not found
+   * @returns The place, or undefined if the field isn't shown
    */
   findEditable: (
     fieldName: string,
     host: EntityContext,
-  ) => EditableFieldData | undefined
+  ) => FieldPlace | undefined
+
+  /**
+   * Find every place of an editable field.
+   *
+   * @param fieldName - The field name
+   * @param host - The host entity context
+   * @returns The places, in the order of the document
+   */
+  findEditablePlaces: (fieldName: string, host: EntityContext) => FieldPlace[]
 
   /**
    * Register a value element for a block.
@@ -222,15 +248,9 @@ export default function (
   let initTimeout: null | number = null
   const isInitalizing = ref(true)
   let stateReloadTimeout: number | null = null
-  const elementMap: WeakMap<HTMLElement, EditableFieldData> = new WeakMap()
-  const elements: Map<string, HTMLElement> = new Map()
-  const fieldData: Map<string, EditableFieldData> = new Map()
-  const rects: Record<string, EditableRectangle | undefined> = {}
-  const visible: Set<string> = new Set()
-  const editablesByUuid: Record<
-    string,
-    Record<string, EditableFieldData | undefined>
-  > = {}
+
+  /** The places of each field, by its key. */
+  const fields: Map<string, RegisteredPlace[]> = new Map()
 
   const valueElements = new Map<string, ValueElementEntry>()
 
@@ -286,57 +306,66 @@ export default function (
     }, 50)
   }
 
-  function getVisible(directiveType: BlokkliDirectiveType) {
-    return [...visible.keys()]
-      .map((key) => {
-        if (key.startsWith(directiveType)) {
-          return rects[key]
-        }
-      })
+  function getAllPlaces(): RegisteredPlace[] {
+    return [...fields.values()].flat()
+  }
+
+  function getVisiblePlaces(
+    directiveType: BlokkliDirectiveType,
+  ): RegisteredPlace[] {
+    return getAllPlaces().filter(
+      (place) => place.isVisible && place.data.directiveType === directiveType,
+    )
+  }
+
+  function getVisible(directiveType: BlokkliDirectiveType): Rectangle[] {
+    return getVisiblePlaces(directiveType)
+      .map((place) => place.rect)
       .filter(falsy)
   }
 
   function getEditableKey(
     fieldName: string,
-    entity: EntityContext,
+    entity: Pick<EntityContext, 'type' | 'uuid'>,
     directiveType: BlokkliDirectiveType,
   ): string {
     return `${directiveType}:${entity.type}:${entity.uuid}:${fieldName}`
   }
 
+  /** Measure a place, which keeps its rectangle's object. */
+  function updateRect(
+    place: RegisteredPlace,
+    scale: number,
+    offset: { x: number; y: number },
+  ) {
+    const { x, y, width, height } = ui.getAbsoluteElementRect(
+      place.data.element.getBoundingClientRect(),
+      scale,
+      offset,
+    )
+    place.rect = Object.assign(place.rect ?? {}, {
+      x,
+      y,
+      width,
+      height,
+      key: place.data.key,
+    })
+  }
+
   function intersectionCallback(entries: IntersectionObserverEntry[]) {
     const scale = ui.artboardScale.value
     const offset = ui.artboardOffset.value
+    const intersecting = new Map(
+      entries.map((entry) => [entry.target, entry.isIntersecting]),
+    )
 
-    for (const entry of entries) {
-      if (entry.target instanceof HTMLElement) {
-        const data = elementMap.get(entry.target)
-        if (!data) {
-          continue
-        }
-
-        const key = getEditableKey(data.fieldName, data, data.directiveType)
-        const domRect = entry.target.getBoundingClientRect()
-        rects[key] ||= {
-          width: 0,
-          height: 0,
-          x: 0,
-          y: 0,
-          key,
-        }
-
-        const newRect = ui.getAbsoluteElementRect(domRect, scale, offset)
-        rects[key].width = newRect.width
-        rects[key].height = newRect.height
-        rects[key].x = newRect.x
-        rects[key].y = newRect.y
-
-        if (entry.isIntersecting) {
-          visible.add(key)
-        } else {
-          visible.delete(key)
-        }
+    for (const place of getAllPlaces()) {
+      const isIntersecting = intersecting.get(place.data.element)
+      if (isIntersecting === undefined) {
+        continue
       }
+      updateRect(place, scale, offset)
+      place.isVisible = isIntersecting
     }
   }
 
@@ -356,22 +385,22 @@ export default function (
     getValue?: () => string,
   ) {
     const key = getEditableKey(fieldName, entity, directiveType)
-    const data: EditableFieldData = {
+    const data: FieldPlace = {
       ...entity,
       fieldName,
       directiveType,
       key,
       isComponent,
       getValue,
+      element: el,
     }
-    elementMap.set(el, data)
-    fieldData.set(key, data)
+    const others = (fields.get(key) ?? []).filter(
+      (place) => place.data.element !== el,
+    )
+    fields.set(key, [...others, { data, rect: null, isVisible: false }])
+    // An element that is observed already is only reported if it's observed anew.
+    intersectionObserver.unobserve(el)
     intersectionObserver.observe(el)
-    elements.set(key, el)
-    if (directiveType === 'editable' && entity.type === itemEntityType) {
-      editablesByUuid[entity.uuid] ||= {}
-      editablesByUuid[entity.uuid]![fieldName] = data
-    }
 
     logger.log('Registered directive element', data)
 
@@ -387,18 +416,17 @@ export default function (
   ) {
     const key = getEditableKey(fieldName, entity, directiveType)
     logger.log('Unregistered directive element', key)
-    intersectionObserver.unobserve(el)
-    elementMap.delete(el)
-    fieldData.delete(key)
-
-    rects[key] = undefined
-    visible.delete(key)
-    elements.delete(key)
-
-    if (directiveType === 'editable' && entity.type === itemEntityType) {
-      if (editablesByUuid[entity.uuid]) {
-        editablesByUuid[entity.uuid]![fieldName] = undefined
-      }
+    const others = (fields.get(key) ?? []).filter(
+      (place) => place.data.element !== el,
+    )
+    if (others.length) {
+      fields.set(key, others)
+    } else {
+      fields.delete(key)
+    }
+    // The element can still show another field: a text and a link's target.
+    if (!getAllPlaces().some((place) => place.data.element === el)) {
+      intersectionObserver.unobserve(el)
     }
 
     doSettleTimeout()
@@ -408,10 +436,11 @@ export default function (
     intersectionObserver.init()
   }
 
-  function getEditableAtPoint(
+  function getPlaceAtPoint(
+    directiveType: BlokkliDirectiveType,
     x: number,
     y: number,
-  ): EditableFieldData | undefined {
+  ): FieldPlace | undefined {
     const scale = ui.artboardScale.value
     const offset = ui.artboardOffset.value
 
@@ -419,87 +448,20 @@ export default function (
     const artboardX = x / scale - offset.x / scale
     const artboardY = y / scale - offset.y / scale
 
-    // Check visible editable fields
-    for (const key of visible) {
-      if (!key.startsWith('editable:')) continue
-
-      const rect = rects[key]
-      if (!rect) continue
-
-      // Check if point is inside this rect
-      if (
-        artboardX >= rect.x &&
-        artboardX <= rect.x + rect.width &&
-        artboardY >= rect.y &&
-        artboardY <= rect.y + rect.height
-      ) {
-        return fieldData.get(key)
-      }
-    }
-
-    return undefined
-  }
-
-  function getDroppableAtPoint(
-    x: number,
-    y: number,
-  ): EditableFieldData | undefined {
-    const scale = ui.artboardScale.value
-    const offset = ui.artboardOffset.value
-
-    const artboardX = x / scale - offset.x / scale
-    const artboardY = y / scale - offset.y / scale
-
-    for (const key of visible) {
-      if (!key.startsWith('droppable:')) continue
-
-      const rect = rects[key]
-      if (!rect) continue
-
-      if (
-        artboardX >= rect.x &&
-        artboardX <= rect.x + rect.width &&
-        artboardY >= rect.y &&
-        artboardY <= rect.y + rect.height
-      ) {
-        return fieldData.get(key)
-      }
-    }
-
-    return undefined
+    return getVisiblePlaces(directiveType).find(
+      ({ rect }) => rect && isInsideRect(artboardX, artboardY, rect),
+    )?.data
   }
 
   function updateRects() {
     const scale = ui.artboardScale.value
     const offset = ui.artboardOffset.value
 
-    // Get keys to update: either all fields or just visible ones
-    const keysToUpdate =
-      elements.size < 150 ? Array.from(elements.keys()) : Array.from(visible)
-
-    // Update rectangles for selected editable fields
-    for (let i = 0; i < keysToUpdate.length; i++) {
-      const key = keysToUpdate[i]!
-      const el = elements.get(key)
-      if (!el) continue
-
-      const domRect = el.getBoundingClientRect()
-      const newRect = ui.getAbsoluteElementRect(domRect, scale, offset)
-
-      // Update existing rect or create new one
-      if (rects[key]) {
-        rects[key].width = newRect.width
-        rects[key].height = newRect.height
-        rects[key].x = newRect.x
-        rects[key].y = newRect.y
-      } else {
-        rects[key] = {
-          width: newRect.width,
-          height: newRect.height,
-          x: newRect.x,
-          y: newRect.y,
-          key,
-        }
+    // Either all places or just the visible ones.
+    const places = getAllPlaces()
+    for (const place of places) {
+      if (places.length < 150 || place.isVisible) {
+        updateRect(place, scale, offset)
       }
     }
   }
@@ -508,64 +470,57 @@ export default function (
     if (stateReloadTimeout) {
       window.clearTimeout(stateReloadTimeout)
     }
-    if (visible.size < 150) {
+    if (getAllPlaces().filter((place) => place.isVisible).length < 150) {
       updateRects()
     }
 
     stateReloadTimeout = window.setTimeout(updateRects, 300)
   }
 
-  function getEditablesForBlock(uuid: string): EditableFieldData[] {
-    const editables = editablesByUuid[uuid]
-    if (!editables) {
-      return []
+  /** Sorts places by the order of the document. */
+  function byPosition(a: FieldPlace, b: FieldPlace): number {
+    return a.element.compareDocumentPosition(b.element) &
+      Node.DOCUMENT_POSITION_FOLLOWING
+      ? -1
+      : 1
+  }
+
+  /** The places of a field, in the order of the document. */
+  function getPlaces(key: string): FieldPlace[] {
+    return (fields.get(key) ?? []).map((place) => place.data).sort(byPosition)
+  }
+
+  /**
+   * The place that stands for the field: the first one that is displayed. A
+   * place for another width of the window isn't.
+   */
+  function getMainPlace(key: string): FieldPlace | undefined {
+    const places = getPlaces(key)
+    if (places.length < 2) {
+      return places[0]
     }
-
-    return Object.values(editables).filter(falsy)
+    return places.find((place) => place.element.checkVisibility()) ?? places[0]
   }
 
-  function getAllEditables(): EditableFieldData[] {
-    return [...fieldData.values()].filter(
-      (item) => item.directiveType === 'editable',
-    )
+  /** The main place of every field whose key begins with the prefix. */
+  function getMainPlaces(prefix: string): FieldPlace[] {
+    return [...fields.keys()]
+      .filter((key) => key.startsWith(prefix))
+      .map(getMainPlace)
+      .filter(falsy)
   }
 
-  function getDroppableElements(): DroppableFieldElementData[] {
-    const droppableElements: DroppableFieldElementData[] = []
-
-    for (const item of fieldData.values()) {
-      if (item.directiveType !== 'droppable') {
-        continue
-      }
-
-      const element = elements.get(item.key)
-      if (!element) {
-        continue
-      }
-
-      droppableElements.push({
-        ...item,
-        element,
-      })
-    }
-
-    return droppableElements
-  }
-
-  function findEditableElement(
-    fieldName: string,
-    host: EntityContext,
-  ): HTMLElement | undefined {
-    const key = getEditableKey(fieldName, host, 'editable')
-    return elements.get(key)
+  function getEditablesForBlock(uuid: string): FieldPlace[] {
+    return getMainPlaces(
+      getEditableKey('', { type: itemEntityType, uuid }, 'editable'),
+    ).sort(byPosition)
   }
 
   function findEditable(
     fieldName: string,
     host: EntityContext,
-  ): EditableFieldData | undefined {
-    const key = getEditableKey(fieldName, host, 'editable')
-    return fieldData.get(key)
+  ): FieldPlace | undefined {
+    return getMainPlace(getEditableKey(fieldName, host, 'editable'))
   }
 
   onBlokkliEvent('state:reloaded', () => {
@@ -595,13 +550,16 @@ export default function (
     unregisterDirectiveElement,
     init,
     getVisible,
-    getEditableAtPoint,
-    getDroppableAtPoint,
+    getEditableAtPoint: (x, y) => getPlaceAtPoint('editable', x, y),
+    getDroppableAtPoint: (x, y) => getPlaceAtPoint('droppable', x, y),
     findEditable,
+    findEditablePlaces: (fieldName, host) =>
+      getPlaces(getEditableKey(fieldName, host, 'editable')),
     getEditablesForBlock,
-    getAllEditables,
-    findEditableElement,
-    getDroppableElements,
+    getAllEditables: () => getMainPlaces('editable:'),
+    findEditableElement: (fieldName, host) =>
+      findEditable(fieldName, host)?.element,
+    getDroppableElements: () => getMainPlaces('droppable:'),
     registerValueElement,
     unregisterValueElement,
     getValueElement,

@@ -15,6 +15,7 @@
           link.title
         }}</span>
       </a>
+      <p v-if="link?.uri" v-blokkli-editable:field_title>{{ title }}</p>
       <ul v-blokkli-droppable:field_media_items data-test="widget-media-items">
         <li
           v-for="media in mediaItems"
@@ -52,10 +53,11 @@ import type { ParagraphWidgetFragment } from '#graphql-operations'
 // has no use for. No field of the site allows it; a test module allows it on
 // detail pages in E2E sandboxes.
 //
-// The title is bound to an element. The text isn't, on purpose: it's only
-// mapped through `propsFieldMapping`. The link's title is addressed by its
-// property path; the dotted name can't go through the directive's `:arg`
-// shorthand (Vue reads `field_link.title` as an arg with a modifier).
+// The title is bound to an element, and to a second one where there's a link.
+// The text isn't, on purpose: it's only mapped through `propsFieldMapping`. The
+// link's title is addressed by its property path; the dotted name can't go
+// through the directive's `:arg` shorthand (Vue reads `field_link.title` as an
+// arg with a modifier).
 //
 // The media and the links take several values. In E2E sandboxes an entity
 // mapping allows documents in the links too, but the editor only adds media to

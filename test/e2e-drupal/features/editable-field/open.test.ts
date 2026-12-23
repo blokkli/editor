@@ -27,6 +27,7 @@ import {
 import { emitEvent, nextEvent } from '../../support/events'
 import { countMutations, nextMutation } from '../../support/mutations'
 import { closeFormOverlay, formOverlay } from '../../support/overlays'
+import { afterDoubleClickTime, cursor, inside } from '../../support/pointer'
 import {
   resetSandbox,
   sandboxHost,
@@ -56,11 +57,6 @@ function documents(page: Page): Locator {
   return page.locator('[data-test="widget-media-items"]')
 }
 
-/** What the pointer looks like over the page. */
-function cursor(page: Page): Promise<string> {
-  return withApp(page, (app) => app.animation.cursor.value)
-}
-
 /** Leave the editor of a plain text with Escape, once it has the focus. */
 async function escape(page: Page): Promise<void> {
   await expect
@@ -70,28 +66,6 @@ async function escape(page: Page): Promise<void> {
     .toBe(true)
   await page.keyboard.press('Escape')
   await editableOverlay(page).waitFor({ state: 'detached' })
-}
-
-/**
- * Longer than the editor waits for the second click of a double click (400 ms):
- * the next click on the same text is its own.
- */
-function afterDoubleClickTime(page: Page): Promise<void> {
-  return page.waitForTimeout(450)
-}
-
-/** A picture of the inside of an element, without its edges. */
-async function inside(page: Page, target: Locator): Promise<string> {
-  const box = (await target.boundingBox())!
-  const image = await page.screenshot({
-    clip: {
-      x: box.x + 6,
-      y: box.y + 6,
-      width: Math.min(box.width, 400) - 12,
-      height: Math.min(box.height, 100) - 12,
-    },
-  })
-  return image.toString('base64')
 }
 
 /**

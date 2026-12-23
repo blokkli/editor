@@ -46,6 +46,26 @@ fragment's texts are such objects:
 
 See [Fragments](/define-blokkli/fragments#texts-that-editors-change).
 
+### The Same Field in Several Places
+
+A block can show a field more than once, for example a title in the heading and
+in a table of contents, or in a version for small screens and one for large
+ones. Use the directive (or [`<BlokkliEditable>`](/components/BlokkliEditable))
+on every element that shows it:
+
+```vue
+<h2 v-blokkli-editable:field_title class="hidden md:block">{{ title }}</h2>
+<h3 v-blokkli-editable:field_title class="md:hidden">{{ title }}</h3>
+```
+
+Editors can click any of them. While they type, every place shows the change,
+and a suggestion of the agent is marked in all of them. When the field is opened
+in another way, for example with a command, the editor appears at the first
+place that is displayed.
+
+Every place shows the field's full text while it's edited, also one that
+otherwise shows a part of it.
+
 ## Droppable Fields
 
 Using the `v-blokkli-droppable` directive you can annotate a DOM element to be a

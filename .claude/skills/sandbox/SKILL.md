@@ -621,7 +621,7 @@ host, with ddev running: `bun run test:e2e-drupal` or
   `office_pages` on offices. `Paragraph/BlokkliFragment/Hydration` has the E2E
   tests' fragments, one per value of `hydrate` and one without it, only where
   the Test Cases sidebar is (Nuxt's `ignore`); the same goes for the tests'
-  `Texts` and `EditableComponent`.
+  `Texts`, `EditableComponent` and `RepeatedTexts`.
 - **`hydrate`** (on pages rendered on the server, see "Requests"): `never` for
   the static paragraphs (Title in both variants, Text, Table, Image, Video),
   `visible` for Chart and Accordion. The paragraphs with a `SiteLink` and the

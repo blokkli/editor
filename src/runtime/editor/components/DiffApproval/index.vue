@@ -501,23 +501,23 @@ function onApply() {
 function scrollToStop(stop: ApprovalStop) {
   const unit = stop.units[0]
   if (!unit) return
-  const host = resolveHost(unit.item.uuid)
-  if (host) {
-    const fieldEl = directive.findEditableElement(unit.item.fieldName, host)
-    if (fieldEl) {
-      // For chunk stops, scroll the specific chunk element into view via the
-      // data-chunk-index marker rendered by `renderSegmentDiff`. Falls back to
-      // the field root when the marker isn't there yet (preview still pending).
-      let target: HTMLElement = fieldEl
-      if (unit.kind === 'segment') {
-        const segEl = fieldEl.querySelector<HTMLElement>(
-          `[data-chunk-index="${CSS.escape(unit.segment.id)}"]`,
-        )
-        if (segEl) target = segEl
-      }
-      eventBus.emit('scrollIntoView', { element: target, immediate: false })
-      return
+  // The field's own element, the one that its highlight is drawn on: a field
+  // that is shown in several places has one highlight.
+  const fieldEl =
+    stop.kind === 'group' ? null : overrides.anchorElement(unit.item.id)
+  if (fieldEl) {
+    // For chunk stops, scroll the specific chunk element into view via the
+    // data-chunk-index marker rendered by `renderSegmentDiff`. Falls back to
+    // the field root when the marker isn't there yet (preview still pending).
+    let target: HTMLElement = fieldEl
+    if (unit.kind === 'segment') {
+      const segEl = fieldEl.querySelector<HTMLElement>(
+        `[data-chunk-index="${CSS.escape(unit.segment.id)}"]`,
+      )
+      if (segEl) target = segEl
     }
+    eventBus.emit('scrollIntoView', { element: target, immediate: false })
+    return
   }
   eventBus.emit('scrollIntoView', { uuid: unit.item.uuid, immediate: false })
 }

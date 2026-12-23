@@ -19,7 +19,8 @@ frame-timed drop logic, DOM lifecycle.
   `diff`, `events`, `toolbar`, `menu`, `sidebar`, `overlays`, `options`,
   `preview`, `schedule`, `publish`, `selection`, `clipboard`, `bundleSelector`,
   `history`, `itemActions`, `keyboard`, `translations`, `agent`, `charts`,
-  `complexOptions`, `commands`, `dropAreas`, `droppable`, `library`, `drupal`.
+  `complexOptions`, `commands`, `dropAreas`, `droppable`, `library`, `drupal`,
+  `pointer`.
 - Fixtures: `test/e2e-drupal/content` (see "Fixtures" below).
 
 For the agent's tests (`features/agent/`) see `/agent-e2e-testing` — covers the
@@ -341,17 +342,20 @@ Where a helper takes a field, it defaults to `field_paragraphs`.
 - **The widget** (`sandbox/frontend/app/components/Paragraph/Widget`): a
   paragraph type for the tests only. It has an option of every type, each value
   in a cell of its own (`data-test="widget-option-<key>"`), a `field_title`
-  bound to an element, a `field_lead` that is only prop-mapped, a `field_link`
-  with a title (`field_link.title`), and documents and links that take several
-  values (`field_media_items`, `field_link_items`; an entity mapping allows
-  documents in the links, so a dropped document can also become a widget). Only
-  E2E sandboxes allow it, on pages. Seeded ones are on `nodes/widgets.yml`;
-  `setupWidget(page)` adds one. A new option type goes here first.
+  bound to an element (to a second one when the link has a URI), a `field_lead`
+  that is only prop-mapped, a `field_link` with a title (`field_link.title`),
+  and documents and links that take several values (`field_media_items`,
+  `field_link_items`; an entity mapping allows documents in the links, so a
+  dropped document can also become a widget). Only E2E sandboxes allow it, on
+  pages. Seeded ones are on `nodes/widgets.yml`; `setupWidget(page)` adds one. A
+  new option type goes here first.
 - **The page of the editable fields** (`nodes/editables.yml`,
   `/en/editable-fields`): two titles, a text and a widget with three documents,
   for what the pointer does with a field (`features/editable-field/open`,
   `features/droppable-field-edit/overlay`). The fragment `editable_component`
-  (`nodes/editable-component.yml`) shows its texts with `<BlokkliEditable>`.
+  (`nodes/editable-component.yml`) shows its texts with `<BlokkliEditable>`. The
+  fragment `repeated_texts` (`nodes/repeated-texts.yml`, `/en/repeated-texts`)
+  shows each of its texts in several places (`features/editable-field/places`).
 - **The hydration page** (`nodes/hydration.yml`, `/en/hydration`): the test
   fragments `hydrate_default` (no `hydrate`), `hydrate_never`, `hydrate_idle`
   and, below the fold, `hydrate_visible`

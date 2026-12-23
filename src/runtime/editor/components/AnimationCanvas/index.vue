@@ -105,6 +105,8 @@ type InteractedElement = {
   kept?: boolean
   uuid?: string
   editableFieldName?: string
+  /** The place of the editable: a field can be shown in several. */
+  editableElement?: HTMLElement
   droppableFieldName?: string
   droppableEntityType?: string
   droppableEntityUuid?: string
@@ -194,6 +196,7 @@ function getInteractedElement(
     if (canEdit && (!editableUuid || editableUuid === deepestUuid)) {
       return {
         editableFieldName: editableField.fieldName,
+        editableElement: editableField.element,
         uuid: editableUuid,
         timestamp: Date.now(),
         x,
@@ -519,6 +522,7 @@ function onPointerUp(e: PointerEvent) {
         eventBus.emit('editable:open', {
           fieldName: clicked.editableFieldName,
           uuid: clicked.uuid,
+          element: clicked.editableElement,
         })
         return
       }

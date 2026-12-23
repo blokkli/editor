@@ -57,9 +57,15 @@ export type PluginUnmountEvent = {
   id: string
 }
 
-export type EditableFieldFocusEvent = {
+export type EditableFieldOpenEvent = {
   fieldName: string
   uuid?: string
+
+  /**
+   * The element to open the field at, if it's shown in several places. Default:
+   * the first one that is displayed.
+   */
+  element?: HTMLElement
 }
 
 export type DroppableFieldOpenEvent = {
@@ -315,7 +321,7 @@ export interface EventbusEvents {
   'plugin:mount': PluginMountEvent
   'plugin:unmount': PluginUnmountEvent
 
-  'editable:open': EditableFieldFocusEvent
+  'editable:open': EditableFieldOpenEvent
   'editable:update': EditableFieldUpdateEvent
   'editable:save': undefined
 

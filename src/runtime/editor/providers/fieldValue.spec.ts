@@ -26,7 +26,7 @@ function createProvider(options: {
 
   const directive = {
     findEditableElement: () => element,
-    findEditable: () => undefined,
+    findEditable: () => ({ element, isComponent: false }),
   }
   const state = {
     stateAvailable: { value: true },

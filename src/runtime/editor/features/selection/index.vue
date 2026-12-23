@@ -112,7 +112,7 @@ function clickableAt(x: number, y: number): HTMLElement | null {
   return null
 }
 
-/** The text of a block under the point that the user may edit, and its element. */
+/** The text of a block under the point that the user may edit, at its place. */
 function editableAt(x: number, y: number) {
   const field = directive.getEditableAtPoint(x, y)
   if (
@@ -122,8 +122,7 @@ function editableAt(x: number, y: number) {
   ) {
     return null
   }
-  const element = directive.findEditableElement(field.fieldName, field)
-  return element ? { field, element } : null
+  return field
 }
 
 /**
@@ -165,7 +164,7 @@ void defineRenderer('clickables', {
     const click = { x: mouse.x, y: mouse.y, time: Date.now() }
     const previous = lastTextClick
     const editable = editableAt(mouse.x, mouse.y)
-    lastTextClick = editable ? { ...click, key: editable.field.key } : null
+    lastTextClick = editable ? { ...click, key: editable.key } : null
     const clickable = clickableAt(mouse.x, mouse.y)
     if (!clickable) return false
     // A double click on a text in it edits the text. The first click selects
@@ -174,13 +173,14 @@ void defineRenderer('clickables', {
     if (
       editable &&
       clickable.contains(editable.element) &&
-      previous?.key === editable.field.key &&
+      previous?.key === editable.key &&
       isDoubleClick(previous, click)
     ) {
       lastTextClick = null
       eventBus.emit('editable:open', {
-        fieldName: editable.field.fieldName,
-        uuid: editable.field.uuid,
+        fieldName: editable.fieldName,
+        uuid: editable.uuid,
+        element: editable.element,
       })
       return true
     }

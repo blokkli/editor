@@ -271,22 +271,20 @@ export default function fieldValueProvider(
 
     // No propsFieldMapping — fall back to reading from the directive-bound
     // DOM element (or its component getter).
-    const element = directive.findEditableElement(fieldName, host)
-    if (!element) {
+    const place = directive.findEditable(fieldName, host)
+    if (!place) {
       return null
     }
 
-    const editableData = directive.findEditable(fieldName, host)
     const isMarkup = cfg.type !== 'plain'
-    const isComponent = !!editableData?.isComponent
 
     let value: string
-    if (isComponent && editableData?.getValue) {
-      value = editableData.getValue()
+    if (place.isComponent && place.getValue) {
+      value = place.getValue()
     } else if (isMarkup) {
-      value = element.innerHTML
+      value = place.element.innerHTML
     } else {
-      value = element.textContent || ''
+      value = place.element.textContent || ''
     }
 
     return { value, fieldType }
