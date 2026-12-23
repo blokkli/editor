@@ -195,8 +195,9 @@ export function buildTree(
   }
 
   /**
-   * A text's key, used once: each text has one place, which editors edit.
-   * False after an error.
+   * A text's key. A text can have several places, and editors edit it in each
+   * of them; it's plain in all of them, or markup in all. False after an
+   * error.
    */
   function useTextKey(
     key: string,
@@ -210,9 +211,10 @@ export function buildTree(
       )
       return false
     }
-    if (texts.has(key)) {
+    const earlier = texts.get(key)
+    if (earlier && earlier !== role) {
       messages.error(
-        `${TEXTS}.${key} is used twice: each text has one place. Give the other one a key of its own.`,
+        `${TEXTS}.${key} is a ${earlier} text in an earlier place, and a ${role} text here: a text is one or the other. Give this one a key of its own.`,
         at,
       )
       return false

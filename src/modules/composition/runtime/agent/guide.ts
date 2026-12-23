@@ -268,14 +268,23 @@ function describeTexts(
     is refused. ${plain}
   - \`title\` and \`aria-label\` take one (\`:title="texts.hint"\`), and so do the
     components' text props (\`:label="texts.tab_news"\`).
-  - A key starts with a lowercase letter, then letters, digits and \`_\`. Each
-    is referred to once. Labels that repeat (a price per card: "Adults",
-    "Children") need a key each: a \`<table>\` with row and column heads
+  - A key starts with a lowercase letter, then letters, digits and \`_\`.
+  - **A text that appears in several places** has one key, which each place
+    refers to: a slide's \`label\` and its heading, a dialog's button and its
+    title. Editors and translators then write it once. Words that are only
+    equal by chance (two events at 10:00) are texts of their own.
+  - **One markup for every width,** never a second copy of the content for
+    another one. The one exception is a tab's head above its column (see
+    \`<Tabs>\`), which refers to the tab's text.
+  - Labels that repeat in rows and columns (prices for "Adults" and "Children"
+    in three zones): a \`<table>\` with row and column heads
     (\`<th scope="row">\`) names each once, and is the better markup for them.
   - Literal text in the markup is never translated: write it only for what
     isn't words (\`→\`).
   - To change only a wording, write it with update_text_fields
-    (\`${textsField.name}:<key>\`).${textsField.markup ? describeMarkupTexts(hasSiteClasses) : ''}`
+    (\`${textsField.name}:<key>\`): it changes in every place that refers to it.
+    To change it in one place only, give that place a key of its own, with its
+    text; it then has no translation yet.${textsField.markup ? describeMarkupTexts(hasSiteClasses) : ''}`
 }
 
 function describeElements(

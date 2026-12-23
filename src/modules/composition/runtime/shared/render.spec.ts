@@ -659,6 +659,17 @@ describe('collectTexts', () => {
       { key: 'body', role: 'markup', required: false },
     ])
   })
+
+  it('lists a text in several places once, where it comes first, required if one of them requires it', () => {
+    const { tree } = compile(
+      '<h2>{{ texts.year }}</h2><p :title="texts.note">{{ texts.note }}</p><Range :label="texts.year"><p>{{ texts.last }}</p></Range><p>{{ texts.year }}</p>',
+    )
+    expect(collectTexts(tree, components)).toEqual([
+      { key: 'year', role: 'plain', required: true },
+      { key: 'note', role: 'plain', required: false },
+      { key: 'last', role: 'plain', required: false },
+    ])
+  })
 })
 
 describe('the round trip', () => {

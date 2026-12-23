@@ -466,6 +466,12 @@ describe('writeGuide', () => {
     expect(guide).toContain('`<h2>{{ texts.title }}</h2>`')
     expect(guide).toContain('update_text_fields\n    (`field_texts:<key>`)')
     expect(guide).not.toContain('They are not\n  translated.')
+    // A text shown twice has one key; content isn't written twice.
+    const words = guide.replace(/\s+/g, ' ')
+    expect(words).toContain('has one key, which each place refers to')
+    expect(words).toContain('give that place a key of its own')
+    expect(words).toContain('never a second copy of the content')
+    expect(words).not.toContain('is referred to once')
     expect(guide).toContain('`<div class="intro" v-html="texts.intro" />`')
     expect(guide).toContain('running text with them is a markup text')
     expect(guide).toContain(

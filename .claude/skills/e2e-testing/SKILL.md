@@ -357,7 +357,9 @@ Where a helper takes a field, it defaults to `field_paragraphs`.
   `features/droppable-field-edit/overlay`). The fragment `editable_component`
   (`nodes/editable-component.yml`) shows its texts with `<BlokkliEditable>`. The
   fragment `repeated_texts` (`nodes/repeated-texts.yml`, `/en/repeated-texts`)
-  shows each of its texts in several places (`features/editable-field/places`).
+  shows each of its texts in several places (`features/editable-field/places`);
+  the composition below it does too (`compositions/repeated.composition`,
+  `features/composition/repeated`).
 - **The hydration page** (`nodes/hydration.yml`, `/en/hydration`): the test
   fragments `hydrate_default` (no `hydrate`), `hydrate_never`, `hydrate_idle`
   and, below the fold, `hydrate_visible`

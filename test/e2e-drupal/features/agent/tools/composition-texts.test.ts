@@ -59,13 +59,16 @@ function errorOf(result: unknown): string {
  * with this key opens. Found by its words, since the field name that the
  * element is marked with is what's being tested.
  */
-async function opensText(page: Page, words: string, key: string) {
+async function opensText(
+  page: Page,
+  words: string,
+  key: string,
+  uuid = COMPOSITION,
+) {
   const opened = nextEditableOpen(page)
   await doubleClick(
     page,
-    page
-      .locator(`[data-bk-uuid="${COMPOSITION}"]`)
-      .getByText(words, { exact: true }),
+    page.locator(`[data-bk-uuid="${uuid}"]`).getByText(words, { exact: true }),
   )
   expect(await opened).toBe(compositionText(key))
   await plaintextEditor(page).waitFor({ state: 'visible' })
@@ -233,6 +236,55 @@ describe('agent: the texts of compositions', async () => {
       .poll(() => body.innerHTML())
       .toContain('<strong>in markup</strong>')
     expect(await body.innerHTML()).not.toContain('<script')
+  })
+
+  test('writes a text in several places once, and gives one of them a key of its own', async () => {
+    const parent = await withApp(page, (app) => ({
+      type: app.context.value.entityType,
+      uuid: app.context.value.entityUuid,
+      field: 'field_paragraphs',
+    }))
+    const created = nextMutation(page, 'pbAddComposition')
+    expect(
+      await runAgentTool(page, 'create_composition', {
+        parent,
+        position: 'end',
+        source:
+          '<Tabs default="fri"><Tab value="fri" :label="texts.friday"><h3>{{ texts.friday }}</h3><p>{{ texts.hours }}</p></Tab></Tabs>',
+        texts: { friday: 'Friday', hours: 'Until late' },
+      }),
+    ).toMatchObject({ success: true })
+    expect(await created).toMatchObject({
+      textKeys: '{"friday":"plain","hours":"plain"}',
+      texts: '{"friday":"Friday","hours":"Until late"}',
+    })
+    const composition = page.locator('[data-bk-uuid]:has(> [data-bkc])').last()
+    await expect
+      .poll(() => composition.getByText('Friday', { exact: true }).count())
+      .toBe(2)
+    const uuid = (await composition.getAttribute('data-bk-uuid'))!
+
+    // Only the tab gets other words: the heading keeps the text.
+    const edited = nextMutation(page, 'pbUpdateComposition')
+    const result = await runAgentTool(page, 'edit_composition', {
+      uuid,
+      edits: [
+        {
+          old_string: ':label="texts.friday"',
+          new_string: ':label="texts.friday_tab"',
+        },
+      ],
+      texts: { friday_tab: 'Fr' },
+    })
+    expect(result).toMatchObject({ success: true })
+    expect(JSON.stringify(result)).not.toContain('is deleted')
+    expect(JSON.parse((await edited).texts!)).toEqual({ friday_tab: 'Fr' })
+    expect(
+      (await runAgentTool(page, 'get_composition', { uuid })).texts,
+    ).toEqual({ friday_tab: 'Fr', friday: 'Friday', hours: 'Until late' })
+
+    await opensText(page, 'Fr', 'friday_tab', uuid)
+    await opensText(page, 'Friday', 'friday', uuid)
   })
 
   test('writes a new text, and deletes a dropped one in every language', async () => {

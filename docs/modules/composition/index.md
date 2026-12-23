@@ -9,14 +9,14 @@ anywhere else on the page.
 
 ## Who does what
 
-| Who                     | What                                                                                                                                                                                                     |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The agent               | Writes the composition's **source**: markup, a `<style>`, and <span v-pre>`{{ texts.key }}`</span> where words go. It reads the site's guide first: its tokens, classes, components and placeable types. |
-| Nuxt's server           | Compiles the source, refuses what isn't allowed (with the line), and signs the **output**.                                                                                                               |
-| The backend             | Stores the output as a block option, the texts in a translatable field, and the placed blocks in a field of their own. It never parses the output.                                                       |
-| The page                | Verifies the signature, checks the tree again, and renders it.                                                                                                                                           |
-| Editors and translators | Edit the texts and the placed blocks in place. The structure and the CSS change only through the agent.                                                                                                  |
-| Your project (optional) | Defines the tokens, the site's guide, icons, the look of the controls, and components of its own.                                                                                                        |
+| Who                     | What                                                                                                                                                                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The agent               | Writes the composition's **source**: markup, a `<style>`, and <span v-pre>`{{ texts.key }}`</span> where words go. It reads the site's guide first: its tokens, classes, components and placeable types.                        |
+| Nuxt's server           | Compiles the source, refuses what isn't allowed (with the line), and signs the **output**.                                                                                                                                      |
+| The backend             | Stores the output as a block option, the texts in a translatable field, and the placed blocks in a field of their own. It never parses the output.                                                                              |
+| The page                | Verifies the signature, checks the tree again, and renders it.                                                                                                                                                                  |
+| Editors and translators | Edit the texts and the placed blocks in place. A text shown in several places (a tab's label that is also its column's heading) is one text: an edit changes them all. The structure and the CSS change only through the agent. |
+| Your project (optional) | Defines the tokens, the site's guide, icons, the look of the controls, and components of its own.                                                                                                                               |
 
 ## The security model
 

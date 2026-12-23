@@ -27,8 +27,17 @@ appear one after another (`brief-chronik.md`).
 4. **Read the sources** against their briefs: tokens rather than raw values, the
    site's classes, the right mechanic, every word in `texts`, the placed
    paragraphs' tags and their values (every key, the fields by their names, the
-   values' shapes). A mistake that two agents make is a gap in the guide: fix
-   the guide, never the brief.
+   values' shapes). A text that appears twice has one key (a day's tab and its
+   column's head in the programme), words that are only equal by chance have
+   their own (its two events at 14.00), and no content is written twice for
+   another width. A mistake that two agents make is a gap in the guide: fix the
+   guide, never the brief.
+5. **Changes,** when what the agent reads about them changed: give an agent the
+   guide, the skill, a finished programme with its texts, and the definitions of
+   `edit_composition` and `update_text_fields`, and ask for the calls it would
+   make. "Only in the tab, Friday should read «Fr»" is an edit that gives the
+   tab a key of its own; "Rename «Eröffnung» to «Auftakt»" is one
+   `update_text_fields`.
 
 **Done when** all four compile with `--strict` without warnings, and no mistake
 recurs across the briefs.

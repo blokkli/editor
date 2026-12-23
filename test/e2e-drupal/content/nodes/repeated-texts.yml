@@ -1,7 +1,10 @@
-# A fragment that shows each of its texts in several places, at
-# /en/repeated-texts (features/editable-field/places): the test fragment
-# `repeated_texts`
-# (sandbox/frontend/app/components/Paragraph/BlokkliFragment/RepeatedTexts).
+# Texts that are shown in several places, at /en/repeated-texts: in the test
+# fragment `repeated_texts` (features/editable-field/places,
+# sandbox/frontend/app/components/Paragraph/BlokkliFragment/RepeatedTexts), and
+# in a composition (features/composition/repeated,
+# compositions/repeated.composition): a tab's label is also the heading of its
+# panel, once with both displayed and once as columns without the tab list, and
+# a markup text comes twice.
 # Only editorial and office nodes allow fragments.
 key: repeated-texts
 type: editorial
@@ -13,3 +16,13 @@ field_paragraphs:
     field_blokkli_fragment_texts:
       title: A stored title
       intro: '<p>A <strong>stored</strong> intro</p>'
+  - type: blokkli_composition
+    key: repeated-composition
+    composition: repeated
+    options: { width: wide }
+    field_blokkli_composition_texts:
+      plan: Plan your visit
+      mon: Monday
+      tue: Tuesday
+      hours: Open from 9 to 5
+      notice: '<p>A <strong>stored</strong> notice</p>'

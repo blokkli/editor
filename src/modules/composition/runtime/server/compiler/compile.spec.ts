@@ -533,6 +533,45 @@ describe('texts of the paragraph', () => {
     ).toEqual([expect.stringContaining('not both')])
   })
 
+  it('takes a text in several places, and lists it once', () => {
+    const result = compile(
+      `<Tabs><Tab value="mon" :label="texts.mon"><h3>{{ texts.mon }}</h3><p>{{ texts.hours }}</p></Tab></Tabs>
+<h2>{{ texts.hours }}</h2>
+<p :title="texts.note">{{ texts.note }}</p>`,
+    )
+    if (!result.success) throw new Error(JSON.stringify(result.errors))
+    expect(result.texts).toEqual({
+      mon: 'plain',
+      hours: 'plain',
+      note: 'plain',
+    })
+    const [tabs, heading, note] = result.compiled.tree.filter(
+      (node) => node.kind !== 'text',
+    )
+    expect(tabs).toMatchObject({
+      slots: {
+        default: [
+          {
+            texts: { label: 'mon' },
+            slots: {
+              default: [
+                { tag: 'h3', children: [{ kind: 'reference', key: 'mon' }] },
+                { tag: 'p', children: [{ kind: 'reference', key: 'hours' }] },
+              ],
+            },
+          },
+        ],
+      },
+    })
+    expect(heading).toMatchObject({
+      children: [{ kind: 'reference', key: 'hours' }],
+    })
+    expect(note).toMatchObject({
+      texts: { title: 'note' },
+      children: [{ kind: 'reference', key: 'note' }],
+    })
+  })
+
   it('allows any identifier as a key', () => {
     expect(errorsOf('<p>{{ texts.constructor }}</p>')).toEqual([])
   })
@@ -570,8 +609,6 @@ describe('texts of the paragraph', () => {
     ['<p>{{ texts.lead.short }}</p>', 'texts.<key>', 1],
     ['<p>{{ texts }}</p>', 'texts.<key>', 1],
     ['<p>{{ texts.Title }}</p>', 'a key starts with a lowercase letter', 1],
-    ['<p>{{ texts.a }}</p>\n<h2>{{ texts.a }}</h2>', 'used twice', 2],
-    ['<p :title="texts.a">{{ texts.a }}</p>', 'used twice', 1],
     [
       "<script setup>\nconst texts = { a: 'b' }\n</script>",
       'taken by the paragraph',
@@ -641,6 +678,14 @@ describe('markup texts of the paragraph', () => {
     )
   })
 
+  it('takes one in several places, and lists it once', () => {
+    const result = compile(
+      '<div v-html="texts.intro" /><section v-html="texts.intro" />',
+    )
+    if (!result.success) throw new Error(JSON.stringify(result.errors))
+    expect(result.texts).toEqual({ intro: 'markup' })
+  })
+
   it('lists markup and plain texts with their roles', () => {
     const result = compile(
       '<h2>{{ texts.title }}</h2><section v-html="texts.body" />',
@@ -682,7 +727,16 @@ describe('markup texts of the paragraph', () => {
     ['<div v-html="x" />', 'only takes a markup text', 1],
     ['<div v-html="texts.a.b" />', 'texts.<key>', 1],
     ['<div v-html="texts.Intro" />', 'a key starts with a lowercase letter', 1],
-    ['<p>{{ texts.intro }}</p><div v-html="texts.intro" />', 'used twice', 1],
+    [
+      '<p>{{ texts.intro }}</p>\n<div v-html="texts.intro" />',
+      'texts.intro is a plain text in an earlier place, and a markup text here',
+      2,
+    ],
+    [
+      '<div v-html="texts.intro" />\n<Range :label="texts.intro"><p>x</p></Range>',
+      'texts.intro is a markup text in an earlier place, and a plain text here',
+      2,
+    ],
     [
       '<ParagraphImage key="a" v-html="texts.intro" />',
       'a markup text goes on a container element',

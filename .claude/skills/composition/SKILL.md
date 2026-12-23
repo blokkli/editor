@@ -174,6 +174,11 @@ into the docs and `skills/blokkli-setup-compositions/` too.
 - `collectTexts()` (`runtime/shared/texts.ts`) finds a tree's texts: references,
   `v-html`, text attributes (`title`, `aria-label`), and text props. A required
   `text` prop makes its text required.
+- A text can have several places, all of them plain or all markup: `texts.fri`
+  as a tab's label and as its column's heading. It has one key, one row in the
+  overlay and one translation, and editors edit it in each place. The Vue `key`
+  of an element that shows a text is the text's name: the directive reads the
+  name only when the element is created.
 - The editor edits each as `<field>:<key>`; `runtime/editor/texts.ts` registers
   the resolver (`types.addBlockTextsResolver`), and a markup text opens in a
   frame.
