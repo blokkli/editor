@@ -4,7 +4,9 @@ The agent designs a composition blind: it reads the rendered HTML
 (`get_composition_html`), never the picture. The goal: it sees a composition as
 a visitor does, after its own unpublished edits.
 
-- **Status:** investigated on 2026-12-23, feasible; not designed or built yet.
+- **Status:** investigated on 2026-12-23, feasible. Images in the conversation
+  are built (the user can paste and drop them); the agent's own pictures aren't
+  designed yet.
 - **Next:** the design (below, "To decide"), reviewed by a second agent, then
   the build.
 - This replaces the note in `plans/features/` from 2026-12-14.
@@ -120,29 +122,37 @@ it with `'drawElementImage' in CanvasRenderingContext2D.prototype` and
 
 - **The preview follows changed options:** done on 2026-12-23, both a block's (a
   composition is one) and the page's own ("Header: None").
-- **Pictures in tool results.** The largest part. A result's `content` is a
+- **Images in the conversation:** done on 2026-12-23, for the user's own
+  ("Images" in `docs/modules/agent/architecture.md`): references in the
+  conversation, the bytes in the browser and in the open session, both
+  providers, the summary, the panel.
+- **Images in tool results** are what's left of it. A result's `content` is a
   string everywhere: `GenericToolResultBlock` (`shared/types.ts`), `ToolResult`
-  (`shared/toolResult.ts`), the cap (`shared/resultCap.ts`), the log, the
-  transcript, both providers. Anthropic's `tool_result` and OpenAI's
-  `function_call_output` take images (checked in the installed SDKs' types).
+  (`shared/toolResult.ts`), the cap (`shared/resultCap.ts`), the log, both
+  providers. Anthropic's `tool_result` and OpenAI's `function_call_output` take
+  images (checked in the installed SDKs' types). A result could have `images`
+  beside its text, as a message does.
 - **Limits of Anthropic's API** (its docs, 2026-12-23): 10 MB per image; above
   20 images in a request, none may exceed 3,000 px. Images of earlier turns
   count.
 
 ## To decide
 
-- **How long a picture stays in the conversation.** The history is append-only,
-  so every later request sends it again, and it's stored with the conversation
-  (16 MB per request in the sandbox). Candidates: keep them all with a limit per
-  conversation; a reference to a file at the provider; leave them out when a
-  conversation is stored or summarised.
+How long a picture stays is settled: until the conversation is summarised, as
+the user's own. The rest is open, each with what was proposed on 2026-12-23:
+
 - **When the agent looks:** a tool it calls, or a picture with each result of
-  `create_composition` and `edit_composition`.
+  `create_composition` and `edit_composition`. Proposed: a tool, so that a write
+  doesn't wait for a picture.
 - **What it can look at:** compositions only, or any paragraph and the page.
-- **Which widths:** the agent's choice, or a fixed pair (desktop and phone).
+  Proposed: compositions, since only they have a version that proves the picture
+  is current.
+- **Which widths:** the agent's choice, or a fixed pair. Proposed: 1280 and 390
+  px in one call, about 1,550 tokens together.
 - **What the user sees:** the picture in the tool's line, or only that the agent
-  looked.
+  looked. Proposed: the picture.
 - **In a background tab:** wait for the user, or answer that it can't look now.
+  Proposed: answer.
 - **Measurements as well** (the user's idea, 2026-12-12): boxes, computed
   colours, contrast, as text. They would work in every browser and for models
   without vision.

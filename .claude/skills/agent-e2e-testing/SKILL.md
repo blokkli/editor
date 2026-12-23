@@ -422,6 +422,7 @@ retry, the checks a retried call gets) are in the `Session` spec.
 | `transcriptText(message)`                  | The text of a transcript's row (`seen` is always a list of blocks): the user's words or a reply, without notes.                                                                                                       |
 | `transcriptNotes(message)`                 | The texts of a row's `note` blocks: what the editor told the model.                                                                                                                                                   |
 | `afterOpening(transcript)`                 | The rows after the editor's state that the first message comes with.                                                                                                                                                  |
+| `provideImages(page, images, options?)`    | Pastes or drops images that it draws in the page (`{ color, width?, height? }`; `as: 'drop'`), with `html` beside them if given. Waits for nothing.                                                                   |
 | `withoutNoteRows(transcript)`              | The rows without those that hold only notes: what the user, the model and the tools said.                                                                                                                             |
 
 To assert the post-mutation page state, prefer `pageStructure(page)` (from
@@ -454,6 +455,9 @@ Add new ones following `data-test="agent-<thing>"`:
 | `[data-test="agent-conversation-delete"]`   | Its delete action. The list's sheet closes with `panel-sheet-close`.                                                |
 | `[data-test="agent-welcome"]`               | The welcome screen: the panel has no conversation.                                                                  |
 | `[data-test="agent-attachment"]`            | An attachment: in the input (scope it with `agent-input`), and in a message.                                        |
+| `[data-test="agent-attachment-remove"]`     | The button that removes it from the input.                                                                          |
+| `[data-test="agent-image"]`                 | The image of an attachment; a click opens it large.                                                                 |
+| `[data-test="agent-image-missing"]`         | An image whose bytes are no longer there.                                                                           |
 | `[data-test="agent-error"]`                 | An error's row in the conversation.                                                                                 |
 | `[data-test-server-tool="<name>"]`          | A line of a server tool (`load_skills`, `create_plan`, …).                                                          |
 | `[data-test="agent-feedback"]`              | "How was this response?", after a finished reply.                                                                   |
@@ -521,6 +525,23 @@ a load that takes its time (`connection-loss.test.ts`,
 The plan, the attachments of the input and the conversations' list leave with a
 transition of up to 600 ms: wait for them to be detached before counting what
 the panel shows.
+
+### Images
+
+`features/agent/images.test.ts` pastes and drops images, reloads the page and
+empties the browser's database. The mock fails a request that names an image
+whose bytes it didn't get, so every reply after an image also says that the
+bytes arrived: an explicit check is only needed for what the transcript shows
+(`seen` has the `image` block, or the sentence that takes a lost one's place).
+
+- Two conversations that a reload has to tell apart must be saved in different
+  seconds: Drupal stores the time of a change in whole ones.
+- A browser context starts with an empty database. To have none at all, refuse
+  `indexedDB.open` in an init script, so that it also holds after a reload.
+- Whether a model reads the image can only be checked with the real one.
+
+The conversations admin needs a permission that no role has: open the editor as
+`'admin'`, Drupal's administrator (`images.test.ts`).
 
 ### Authenticated state in mock mode
 

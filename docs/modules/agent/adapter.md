@@ -234,6 +234,9 @@ nuxt-security's request size limiter (2 MB by default, see
 [Security](/security#nuxt-security)) and the backend's own (PHP's
 `post_max_size`).
 
+The images that a user attached aren't part of it: they stay in the user's
+browser (see [Images](/modules/agent/architecture#images)).
+
 The backend is responsible for managing `createdAt` and `updatedAt` timestamps.
 The `hash` field ensures conversation integrity — the server generates it and
 validates it when restoring. It covers the server state only, which is what the

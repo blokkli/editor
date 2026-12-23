@@ -11,6 +11,8 @@ edit, move, and delete blocks — all through natural language.
 - **Edit content** — batch rewrite text across multiple blocks at once
 - **Move & rearrange** — move, swap, and reorder blocks
 - **Delete blocks** — remove one or many blocks
+- **Look at images** — the user pastes a screenshot or drops a photo into the
+  conversation, and the agent looks at it
 - **Plans** — break complex tasks into multi-step plans with user approval
 - **Skills** — load domain-specific knowledge on demand (style guides, brand
   rules, etc.)

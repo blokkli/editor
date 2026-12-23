@@ -16,7 +16,7 @@ compatibility: >-
   the web server's config.
 metadata:
   author: blokkli
-  version: '1.0.2'
+  version: '1.0.3'
   targets: '@blokkli/editor 2.x, paragraphs_blokkli 2.x'
   docs: https://docs.blokk.li/modules/agent/overview
 ---
@@ -137,6 +137,10 @@ export default defineNuxtConfig({
     16,384 on any other model. `maxOutputTokens` on a model changes that: set it
     for a model of another provider that allows more, never above what the model
     allows.
+  - Users can paste or drop images into the conversation; they go to the
+    provider with it, and are kept in the user's browser. `images: false` on the
+    default model turns that off: for a model that can't look at images, or a
+    project that doesn't want them sent.
 - **The environment:**
 
   ```bash

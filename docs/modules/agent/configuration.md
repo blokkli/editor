@@ -69,6 +69,7 @@ Each model has:
 | `routing`         | `boolean?` | The model for routing (see below). Defaults to the default model.                |
 | `pricing`         | `object?`  | Per-million-token costs. When set, the UI shows a conversation's estimated cost. |
 | `maxOutputTokens` | `number?`  | The most output tokens a response may have (see below).                          |
+| `images`          | `boolean?` | Whether the model can look at images. Defaults to `true` (see below).            |
 
 **Routing:** before the first message of a conversation, the routing model reads
 the prompt and picks the skills and lazy tools to load, so the main model starts
@@ -91,6 +92,12 @@ blökkli doesn't know what that model allows. Set it for such a model, or to
 lower the limit: only generated tokens are billed, so the limit is what one
 response that runs away can cost. A limit above the model's own fails every
 request.
+
+**Images:** the user can paste or drop images into the conversation, and the
+default model looks at them (see [Images](/modules/agent/architecture#images)).
+Set `images: false` on a model that can't, since its provider refuses a request
+with an image: the panel then takes none. It also turns images off for a project
+that doesn't want them sent to the provider.
 
 The `pricing` object:
 

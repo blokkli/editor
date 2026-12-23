@@ -149,9 +149,9 @@ What the editor needs:
 - **`style-src`:** the editor's stylesheet loads from your app. The styles it
   sets at runtime go through the CSSOM, which the policy doesn't restrict, so it
   needs no `'unsafe-inline'`. Nuxt's own style elements need the nonce.
-- **`img-src`:** `blob:` for the previews of uploads and pasted images.
-  `https://i.ytimg.com` for the thumbnail of a pasted YouTube link; without it,
-  the item shows the provider's icon instead.
+- **`img-src`:** `blob:` for the previews of uploads and pasted images, also in
+  the agent's conversation. `https://i.ytimg.com` for the thumbnail of a pasted
+  YouTube link; without it, the item shows the provider's icon instead.
 - **`connect-src`:** the editor's requests go to your Nuxt app. `'self'` covers
   the [agent's](/modules/agent/quick-start) WebSocket on the same origin.
 - **`frame-src`:** the editor frames the forms and the rich text editor of your

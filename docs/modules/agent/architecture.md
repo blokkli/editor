@@ -42,12 +42,14 @@ Client                          Server
 | `cancel`                       | Stop the current turn                                     |
 | `plan_approve` / `plan_reject` | Approve or reject a proposed plan                         |
 | `new_conversation`             | Begin a new conversation, also while a response runs      |
+| `restore_image`                | An image of the stored conversation, ahead of its restore |
 | `restore_conversation`         | Continue a stored conversation                            |
 | `get_transcript`               | Request the raw conversation transcript                   |
 | `ping`                         | Keep-alive ping, every 30 seconds                         |
 
 `start` and `tool_result` carry `pageChanges` when the page changed without the
-agent (see "Changes of the Page").
+agent (see "Changes of the Page"). `start` also carries the bytes of the
+message's images (see "Images").
 
 ### Server Messages
 
@@ -432,6 +434,41 @@ entry of it, and the page can't go back behind what the summary tells. The retry
 of an error sends such a message once more, as a new one, and takes nothing
 back.
 
+### Images
+
+The user can paste images into the input or drop them onto the panel, ten per
+message at most. The agent looks at them; it can't put them on the page.
+
+- **In the browser,** an image is scaled to 2,000 pixels on its longer side and
+  encoded as JPEG, whatever it was. That also removes a photo's metadata, such
+  as where it was taken. What the browser can't read (HEIC in most of them)
+  isn't attached, and a message says so.
+- **The conversation holds a reference,** never the image: a block with its
+  SHA-256 as the id, its width and its height. What is stored stays small.
+- **The bytes** go to the server with the message (`start`), and from there to
+  the model's provider with every request of the conversation. The server keeps
+  them in memory while the connection is open. It accepts only bytes that fit
+  their id.
+- **They are kept in the user's browser,** in a database (IndexedDB) of the
+  site, so that a stored conversation still has them after a reload: until the
+  user deletes the conversation there, and for 30 days at most. The backend
+  never gets them. They're only kept when the adapter implements
+  [`agentConversations`](/modules/agent/adapter#agentconversations).
+- **An image can be lost:** in another browser or on another device, after the
+  browser's data was cleared, or when the browser removes it (Safari does after
+  seven days without a visit). The panel says so in its place, and the model
+  reads that an image was there. An image that was lost once stays lost in its
+  message: the history isn't rewritten when it turns up again. A retry of the
+  message then shows it to the model again.
+- **A summary replaces images too:** the model describes what it still needs of
+  them (see [The Context Ceiling](#the-context-ceiling)). With more than 90
+  images, a conversation is summarised whatever its size: providers limit the
+  images of a request.
+
+A site on `http` (other than `localhost`) takes no images: the browser only
+computes the id on a secure origin. Neither does the panel when the default
+model has [`images: false`](/modules/agent/configuration#models).
+
 ### The Context Ceiling
 
 Since nothing is shortened along the way, a conversation only grows. When a
@@ -532,6 +569,9 @@ restored:
   covers it: it's what the user's editor saved, and a conversations admin that
   shows it shows the user's version. The editor renders it as text and sanitised
   markdown; don't derive anything from it
+- Nothing of what is stored has the conversation's images, only their ids: the
+  bytes stay in the user's browser, which sends them ahead of a restore (see
+  [Images](#images)). The conversations admin shows that an image was there
 - The whole conversation is stored, as it was sent to the model: a restored
   conversation goes on where it stopped, with the plan that ran. The server
   sends `conversation_restored` and a `plan_update`

@@ -32,6 +32,7 @@ src/modules/agent/
 │   │   ├── classes/Session/    # The agent loop, tool dispatch, the plan's flow
 │   │   ├── classes/ConversationLog/  # The messages: append-only entries
 │   │   ├── classes/Round/      # One response with its calls and results
+│   │   ├── classes/ImageStore/ # The bytes of the conversation's images, by id
 │   │   ├── classes/SessionManager/   # Per-peer session management, auth
 │   │   ├── classes/FieldStreamParser/  # The format of field edit streams
 │   │   ├── providers/          # LLM providers (anthropic, openai, mock)
@@ -55,7 +56,7 @@ blokkli: {
     agent({
       provider: 'anthropic' | 'openai',   // Required
       models: [                           // Required, at least one
-        { name, label, isDefault?, routing?, pricing?, maxOutputTokens? },
+        { name, label, isDefault?, routing?, pricing?, maxOutputTokens?, images? },
       ],
       allowedFetchOrigins?: string[],     // Whitelist for web_fetch tool
       debugPrompt?: boolean,              // Dev: allow asking about internals
@@ -194,6 +195,45 @@ it: `docs/modules/agent/architecture.md`, "The Conversation's History".
   request before the next), then loads again what the log had loaded. A failed
   or stopped summary leaves the log as it was. The client marks the messages
   before it (`summarised`): no retry or edit for them.
+
+## Images
+
+The conversation holds references, never bytes: an `image` block
+(`{ type: 'image', id, width, height }`), whose `id` is the SHA-256 of the JPEG.
+The behaviour, and where an image is lost: "Images" in
+`docs/modules/agent/architecture.md`.
+
+- **In the editor,** `agent.images` (`app/providers/imagesProvider.ts`) is the
+  only place that has bytes: `attach(file)` makes an attachment of a file
+  (`helpers/images/prepare.ts`: scaled, always encoded again), `url(id)` is what
+  a component shows (null: no longer there), `uploads()` what the server gets,
+  `keep()`/`load()`/`remove()` the browser's database
+  (`helpers/images/store.ts`; the conversations admin deletes from it too). A
+  new way to delete a conversation deletes its images, once the backend has
+  deleted it. Anything that goes wrong there counts as "not there", never as an
+  error of the conversation. The bytes are read before the message is sent, so
+  `runPrompt` checks after it whether the user stopped.
+- **On the server,** the session's `images` (`classes/ImageStore`) has the bytes
+  of what the log names. They join it when the message is recorded, not before:
+  a summary in between keeps only what the log needs. A successor starts empty,
+  a restored one with what came as `restore_image` before it
+  (`session.receiveImage`): one image per message, since a server may refuse a
+  large one (Bun's takes 16 MB).
+- **A provider** gets them as `StreamOptions.images` and puts them where the
+  block is; the mock throws when one is missing. Nothing that is logged, stored
+  or shown in the transcript has bytes: a new place that copies a request leaves
+  them out.
+- **A lost image** is recorded on its entry (`LogEntry.lostImages`), and
+  `sentBlocks()` sends a sentence in its place, for good. `log.loseImages()`
+  also forgets the reasoning so far. Only a restore calls it: within a session
+  the bytes don't go missing. A message that comes without the bytes (the retry
+  of an old one) is recorded with its images lost.
+- **`takesImages(models)`** (`shared/models.ts`, read by the editor and the
+  server) is whether the default model may get images (`images: false`).
+- `Attachment` (`app/types`) is a text or an image. A text attachment goes into
+  the message's words (`promptWithAttachments`), an image beside them.
+- Limits: `MAX_MESSAGE_IMAGES`, `MAX_CONVERSATION_IMAGES` (more ask for a
+  summary) and `MAX_IMAGE_DATA` in `shared/types.ts`.
 
 ## Field Edit Streams
 
