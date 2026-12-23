@@ -7,6 +7,8 @@ This guide walks you through the minimal setup to get the blökkli agent running
 - A Nuxt app with blökkli installed
 - An API key from [Anthropic](https://console.anthropic.com/) or
   [OpenAI](https://platform.openai.com/)
+- Nuxt's server running on Node.js or Bun. On others, such as Deno or
+  Cloudflare, the agent's WebSocket doesn't open.
 
 ## Step 1: Enable WebSocket Support
 
@@ -159,6 +161,9 @@ timeouts. A Content-Security-Policy needs the WebSocket in `connect-src`
 (`'self'` covers the same origin; see
 [Security](/security#content-security-policy)), and basic auth in front of the
 site must let these paths through.
+
+If people you don't know can use the agent, also limit the open connections (see
+[Security](/security#the-agent-s-server)).
 
 ## Step 6: Start Chatting
 

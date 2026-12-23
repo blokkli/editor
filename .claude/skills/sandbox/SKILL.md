@@ -90,7 +90,8 @@ Traefik sends every hostname to the web container's nginx on port 80.
     come with `/core`), and serves none of Drupal's source files (`.yml`,
     `.twig`, `.module`, `composer.json`, …).
   - Everything else goes to the frontend on `:3000`: pages, `/_nuxt/` (HMR) and
-    `/api/blokkli/agent` (the agent's WebSocket, 1-day timeouts).
+    `/api/blokkli/agent` (the agent's WebSocket, 1-day timeouts, at most 20 open
+    connections per host: each has its conversation in memory).
   - Canonical entity pages (`/node/1`) are Nuxt's. An alias that starts with one
     of Drupal's segments isn't: a page "Comments" at `/en/comments` shows
     Drupal's page, without the editor.

@@ -55,9 +55,10 @@ getAuthToken?: (purpose: string) => Promise<string | null>
 1. The client calls `getAuthToken('agent')` before connecting
 2. Your adapter fetches a token from an authenticated server endpoint, which
    makes one only if the user may use the agent (else `null`)
-3. The token is sent in the WebSocket `authenticate` message
-4. The server validates it using the shared `NUXT_BLOKKLI_AUTH_SECRET`, and only
-   for its purpose: a token for `composition` doesn't open the agent
+3. The client opens the WebSocket with the token
+4. Before the connection opens, the server validates it with the shared
+   `NUXT_BLOKKLI_AUTH_SECRET`, and only for its purpose: a token for
+   `composition` doesn't open the agent
 
 ### Token Format
 

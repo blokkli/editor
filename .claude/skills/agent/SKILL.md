@@ -72,10 +72,10 @@ blokkli: {
 
 ## Communication Flow
 
-1. Client opens WebSocket to `/api/blokkli/agent`
-2. Client authenticates with HMAC token (from the adapter's
-   `getAuthToken('agent')`, checked by `validateAuthToken` in
-   `src/runtime/server/helpers/authToken.ts` for that purpose only)
+1. Client gets an HMAC token from the adapter (`getAuthToken('agent')`)
+2. Client opens the WebSocket to `/api/blokkli/agent` with it. The server checks
+   it before the connection opens (`validateAuthToken` in
+   `src/runtime/server/helpers/authToken.ts`, for that purpose only)
 3. Client sends page context + the names of its tools. The list is
    capability-filtered (adapter methods, `isAvailable`) but NOT mode filtered —
    every tool is declared whatever the mode, and the server refuses out-of-mode
@@ -216,9 +216,12 @@ The behaviour, and where an image is lost: "Images" in
 - **On the server,** the session's `images` (`classes/ImageStore`) has the bytes
   of what the log names. They join it when the message is recorded, not before:
   a summary in between keeps only what the log needs. A successor starts empty,
-  a restored one with what came as `restore_image` before it
-  (`session.receiveImage`): one image per message, since a server may refuse a
-  large one (Bun's takes 16 MB).
+  a restored one with what came before it.
+- **On their way** they are messages of their own (`image`,
+  `session.receiveImage`), ahead of the `start` or the `restore_conversation`
+  that names them: together they can be more than a message may have
+  (`MAX_SOCKET_MESSAGE`). Both take what has come (`takeReceivedImages`), also
+  when they are refused.
 - **A provider** gets them as `StreamOptions.images` and puts them where the
   block is; the mock throws when one is missing. Nothing that is logged, stored
   or shown in the transcript has bytes: a new place that copies a request leaves
@@ -232,8 +235,39 @@ The behaviour, and where an image is lost: "Images" in
   server) is whether the default model may get images (`images: false`).
 - `Attachment` (`app/types`) is a text or an image. A text attachment goes into
   the message's words (`promptWithAttachments`), an image beside them.
-- Limits: `MAX_MESSAGE_IMAGES`, `MAX_CONVERSATION_IMAGES` (more ask for a
-  summary) and `MAX_IMAGE_DATA` in `shared/types.ts`.
+- Limits, in `shared/types.ts`: `MAX_MESSAGE_IMAGES`, `MAX_IMAGE_DATA`,
+  `MAX_CONVERSATION_IMAGES` and `MAX_CONVERSATION_IMAGE_DATA` (over these two,
+  the conversation asks for a summary). They are counted as a request sends the
+  images, so one that two messages have counts twice (`Session.imageRoom`). When
+  the summary fails, what is over the limit is lost: the server never has more.
+
+## What a Client Can Make the Server Hold
+
+Everybody who can reach the site can reach the WebSocket, and on a public
+sandbox everybody gets a token. So nothing a client sends may grow without a
+limit:
+
+- **No token, no connection:** `upgrade` in `server/agent.ts` answers 401.
+  `shared/connection.ts` has how the token travels. A browser doesn't tell a
+  page why a connection didn't open, so the client then asks the same route with
+  a plain request (`TOKEN_HEADER`: 401 or 426), and stops trying after a 401.
+- **A message:** `MAX_SOCKET_MESSAGE`, set in `server/plugins/socketLimit.ts`
+  for all of the app's WebSockets. The server refuses a larger one by its size,
+  before it reads it.
+- **A conversation:** its images (above), the user's text (`MAX_PROMPT_LENGTH`,
+  which the editor checks first) and all of it (`MAX_CONVERSATION_LENGTH`, for
+  one whose requests always fail and that so never reaches its ceiling). Its
+  stored state has to fit into one message, or it can't be opened again.
+- **What it doesn't read:** `send()` (`server/helpers/socket.ts`) ends a
+  connection that leaves more than 32 MB unread.
+- **The connections** are the web server's to limit (the sandbox: 20 WebSockets
+  per host, in `.ddev/nginx_full/nginx-site.conf`; the requests to the other
+  routes don't count).
+- **Node and Bun only:** the browser opens a connection only when the server
+  answers with one of its protocols. `ws` and Bun do that by themselves, Deno
+  doesn't.
+
+A new message or a new store in the session needs its own limit.
 
 ## Field Edit Streams
 

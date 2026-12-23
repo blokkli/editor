@@ -546,8 +546,9 @@ The conversations admin needs a permission that no role has: open the editor as
 ### Authenticated state in mock mode
 
 The mock-driven `start` path doesn't need a real API key. Tests run with
-`NUXT_BLOKKLI_AGENT_API_KEY` unset. The HMAC handshake on `authenticate` is
-still real, so auth code stays exercised in tests.
+`NUXT_BLOKKLI_AGENT_API_KEY` unset. The token that opens the WebSocket is still
+real, so auth code stays exercised in tests. `connection-access.test.ts` has who
+gets in: it opens connections of its own from the page, with `protocolsFor()`.
 
 ### What's intentionally out of scope (today)
 

@@ -16,7 +16,7 @@ compatibility: >-
   the web server's config.
 metadata:
   author: blokkli
-  version: '1.0.3'
+  version: '1.0.4'
   targets: '@blokkli/editor 2.x, paragraphs_blokkli 2.x'
   docs: https://docs.blokk.li/modules/agent/overview
 ---
@@ -190,6 +190,12 @@ paths below it (`/stream`, `/route`, `/fetch`).
 
   If Drupal answers other `/api` paths, this location must win (`^~`).
 
+- **When strangers can use the agent** (a public demo), limit the open
+  connections: each has its conversation in the memory of Nuxt's server. An open
+  panel is one. The nginx configuration is in blökkli's docs ("Security", "The
+  agent's server"). It counts only requests with an `Upgrade` header: a limit on
+  all of the location would also refuse the agent's other routes once enough
+  panels are open.
 - **Custom `routes`** fall out of this location: proxy them too.
 - **A Content-Security-Policy:** `connect-src 'self'` covers a same-origin
   WebSocket.
@@ -342,7 +348,7 @@ export default defineBlokkliAgentPrompt({
 
 - **No agent button:** the user lacks `use paragraphs blokkli agent`, the schema
   lacks the token mutation, or Drupal's secret is empty (section 1).
-- **"Unauthorized":**
+- **"Authentication failed" in the panel** (a 401 for the WebSocket):
   - The two secrets differ (sections 1, 2).
   - The clocks are more than 5 minutes apart: tokens expire after 300 seconds.
   - A token was used twice. With an older `paragraphs_blokkli`, two tokens made

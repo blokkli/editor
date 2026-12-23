@@ -113,6 +113,40 @@ loads nothing (`url()`, `@import`, `@font-face` are refused).
   (`v-html="texts.intro"`) as the HTML the backend filtered with its field's
   text format.
 
+## The agent's server
+
+The [agent](/modules/agent/overview)'s conversations are in the memory of Nuxt's
+server while their connection is open. What limits them:
+
+- **A connection opens only with a token** that your backend makes for a user
+  who may use the agent. Without one, the server answers 401 and reads nothing.
+- **A message has 16 MB at most** (this applies to every WebSocket of the app).
+- **A conversation has 32 MB of images at most,** and a message a million
+  characters.
+
+A user with a token can still open many connections. When you don't know your
+users (a public demo), limit the connections in the web server. In nginx, for 20
+of them per host:
+
+```nginx
+# Only the WebSockets count, not the requests to the agent's other routes.
+map $http_upgrade $blokkli_agent_socket {
+  default $host;
+  ''      '';
+}
+limit_conn_zone $blokkli_agent_socket zone=blokkli_agent:1m;
+
+location ^~ /api/blokkli/agent {
+  limit_conn blokkli_agent 20;
+  limit_conn_status 503;
+  # …
+}
+```
+
+An open agent panel is one connection. To limit them per visitor instead, use
+`$binary_remote_addr` in place of `$host`, if nginx sees the visitors' own
+addresses.
+
 ## Content-Security-Policy
 
 The editor works under a strict policy: scripts only with the page's nonce, no

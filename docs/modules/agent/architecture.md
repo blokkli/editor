@@ -14,8 +14,7 @@ objects with a `type` field.
 ```
 Client                          Server
   │                               │
-  │──── authenticate ────────────►│  Send HMAC token
-  │◄─── authenticated ───────────│  Token validated
+  │──── open the WebSocket ──────►│  With an HMAC token, or it's refused
   │                               │
   │──── init ────────────────────►│  Send tool names + page context
   │                               │
@@ -35,27 +34,31 @@ Client                          Server
 
 | Type                           | Description                                               |
 | ------------------------------ | --------------------------------------------------------- |
-| `authenticate`                 | Send auth token to validate the connection                |
 | `init`                         | Send the names of the editor's tools and the page context |
 | `start`                        | Send a user message to start a turn                       |
 | `tool_result`                  | Return the result of a tool call                          |
 | `cancel`                       | Stop the current turn                                     |
 | `plan_approve` / `plan_reject` | Approve or reject a proposed plan                         |
 | `new_conversation`             | Begin a new conversation, also while a response runs      |
-| `restore_image`                | An image of the stored conversation, ahead of its restore |
+| `image`                        | An image of the `start` or the restore that follows it    |
 | `restore_conversation`         | Continue a stored conversation                            |
 | `get_transcript`               | Request the raw conversation transcript                   |
 | `ping`                         | Keep-alive ping, every 30 seconds                         |
 
 `start` and `tool_result` carry `pageChanges` when the page changed without the
-agent (see "Changes of the Page"). `start` also carries the bytes of the
-message's images (see "Images").
+agent (see "Changes of the Page"). `start` also names the message's images (see
+"Images").
+
+A message can have 16 MB at most. The server refuses a larger one before it has
+it in memory, and closes the connection. Nitro has one such limit for all
+WebSockets of an app, so it applies to a project's own too. To set another one,
+add a [Nitro plugin](https://nitro.build/guide/plugins) that sets
+`nitroApp.h3App.options.websocket.serverOptions.maxPayload`.
 
 ### Server Messages
 
 | Type                          | Description                                  |
 | ----------------------------- | -------------------------------------------- |
-| `authenticated`               | Auth token accepted                          |
 | `thinking`                    | A request to the model begins                |
 | `text_delta`                  | Streaming text chunk                         |
 | `response_discarded`          | The request is sent again: its text goes     |
@@ -77,22 +80,25 @@ message's images (see "Images").
 
 ## Session Lifecycle
 
-1. **Connect** — client opens WebSocket to `/api/blokkli/agent`
-2. **Authenticate** — client sends HMAC token, server validates it
-3. **Initialize** — client sends the names of its tools and the page context.
+1. **Connect** — client gets an HMAC token from the adapter and opens the
+   WebSocket to `/api/blokkli/agent` with it. A browser can't set a header for
+   that, so the token is in the protocols (`Sec-WebSocket-Protocol`), beside the
+   agent's own. The server answers 401 to a request without a valid token: no
+   connection opens then, and the panel says that it was refused.
+2. **Initialize** — client sends the names of its tools and the page context.
    The list covers everything the client can structurally run (adapter methods
    present, availability checks pass) — it is not filtered by edit mode. The
    server has the definitions itself: every tool file is also built for it,
    reduced to what the model is told (name, description, parameters, modes).
-4. **Converse** — client sends messages, server streams responses. Each user
+3. **Converse** — client sends messages, server streams responses. Each user
    message carries the live page state (edit mode, content language, published
    state, title). The server tells the model with a note: all of it with the
    first message, what changed of it afterwards. A call that the current edit
    mode doesn't allow is refused. Taking ownership or moving to a translation
    mid-conversation therefore takes effect on the next message.
-5. **Idle timeout** — after 5 minutes without a message (the client pings every
+4. **Idle timeout** — after 5 minutes without a message (the client pings every
    30 seconds), the server ends the session and closes the connection
-6. **Disconnect** — client or server closes the connection. When it closes while
+5. **Disconnect** — client or server closes the connection. When it closes while
    the panel is open, the client connects again after 3 seconds. After 10
    attempts in a row that didn't connect, it stops and the panel shows a
    connection error.
@@ -439,16 +445,18 @@ back.
 The user can paste images into the input or drop them onto the panel, ten per
 message at most. The agent looks at them; it can't put them on the page.
 
-- **In the browser,** an image is scaled to 2,000 pixels on its longer side and
-  encoded as JPEG, whatever it was. That also removes a photo's metadata, such
-  as where it was taken. What the browser can't read (HEIC in most of them)
-  isn't attached, and a message says so.
+- **In the browser,** an image is scaled to 2,576 pixels on its longer side, the
+  most that current models look at, and encoded as JPEG, whatever it was: a
+  screenshot of a large screen has about 0.4 MB then, and no image more than 2.4
+  MB. That also removes a photo's metadata, such as where it was taken. What the
+  browser can't read (HEIC in most of them) isn't attached, and a message says
+  so.
 - **The conversation holds a reference,** never the image: a block with its
   SHA-256 as the id, its width and its height. What is stored stays small.
-- **The bytes** go to the server with the message (`start`), and from there to
-  the model's provider with every request of the conversation. The server keeps
-  them in memory while the connection is open. It accepts only bytes that fit
-  their id.
+- **The bytes** go to the server ahead of the message (`image`, then `start`),
+  and from there to the model's provider with every request of the conversation.
+  The server keeps them in memory while the connection is open. It accepts only
+  bytes that fit their id.
 - **They are kept in the user's browser,** in a database (IndexedDB) of the
   site, so that a stored conversation still has them after a reload: until the
   user deletes the conversation there, and for 30 days at most. The backend
@@ -462,8 +470,10 @@ message at most. The agent looks at them; it can't put them on the page.
   message then shows it to the model again.
 - **A summary replaces images too:** the model describes what it still needs of
   them (see [The Context Ceiling](#the-context-ceiling)). With more than 90
-  images, a conversation is summarised whatever its size: providers limit the
-  images of a request.
+  images, or more than 32 MB of them (as they are sent, base64-encoded), a
+  conversation is summarised whatever its size: providers limit the images of a
+  request, and the server has them in memory. If the summary fails, what is over
+  the limit is lost.
 
 A site on `http` (other than `localhost`) takes no images: the browser only
 computes the id on a secure origin. Neither does the panel when the default
@@ -735,5 +745,5 @@ A module adds its tools, skills, prompts and system prompt sections from a
 | `not_found`      | Invalid model or endpoint (404) |
 | `bad_request`    | Malformed request (400)         |
 | `connection`     | Network/connection failure      |
-| `unauthorized`   | Invalid WebSocket auth token    |
+| `unauthorized`   | No token, or a refused one      |
 | `unknown`        | Unclassified error              |

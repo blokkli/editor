@@ -13,11 +13,7 @@ left as it is:
 - **A turn that is summarised twice** loses the user's own message: the first
   summary keeps it beside itself (`helpers/cut.ts`), the second has it only as
   the summary retells it, and its images are gone.
-- **More than 100 images in a conversation,** when two summaries in a row fail
-  and each message has ten: a model with a context of 200,000 tokens then
-  refuses every request, until the page is reloaded (the restore takes the
-  latest 100).
-- **A whole page as one screenshot** (1440 × 8000 px) is scaled to 360 px in
+- **A whole page as one screenshot** (1440 × 8000 px) is scaled to 464 px in
   width and can't be read. Split into several images it could, at about 15,000
   tokens.
 - **Images come in by paste and drop only:** there's no button to choose a file,
@@ -30,7 +26,6 @@ left as it is:
 - **A turn that a closed connection cut off** isn't recovered. The user gets
   their message back in the input.
 - **A conversation that can't be continued** isn't shown read-only.
-- **An `unauthorized` error per attempt** while a reconnect can't authenticate.
 - **A stored user message that fails its schema** gets a new id when it's read
   (`app/helpers/parseConversationData.ts`) and would count as lost.
 - **A toast lies over the panel's buttons** for the six seconds it's shown.
