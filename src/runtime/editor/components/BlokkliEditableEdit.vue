@@ -49,9 +49,10 @@ const editContext = inject(INJECT_EDIT_CONTEXT, null)
 const app = inject(INJECT_APP, null)
 const isOutsideState = inject(INJECT_IS_OUTSIDE_STATE, false)
 
-const valueOverride = ref('')
+/** What an editor types, also an empty text. Null: the stored value shows. */
+const valueOverride = ref<string | null>(null)
 
-const renderedValue = computed(() => valueOverride.value || props.value || '')
+const renderedValue = computed(() => valueOverride.value ?? props.value ?? '')
 
 const onEditableUpdateValue = (e: EditableFieldUpdateEvent) => {
   if (e.name === props.name && e.entityUuid === entity?.uuid) {
@@ -64,7 +65,7 @@ function getValueCallback() {
 }
 
 function onStateReloaded() {
-  valueOverride.value = ''
+  valueOverride.value = null
 }
 
 function registerDirective(name: string | null | undefined) {

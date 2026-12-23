@@ -351,7 +351,7 @@ export function useEditableFieldOverride(
       eventBus.emit('editable:update', {
         name: fieldName,
         entityUuid: host.uuid,
-        value: originalValue,
+        value: null,
       })
     }
   }

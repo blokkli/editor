@@ -71,7 +71,9 @@ export type DroppableFieldOpenEvent = {
 export type EditableFieldUpdateEvent = {
   name: string
   entityUuid: string
-  value: string
+
+  /** The text to show, or null for the component's own value again. */
+  value: string | null
 }
 
 export type UiResizedEvent = {

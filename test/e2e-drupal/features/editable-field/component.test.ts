@@ -109,6 +109,15 @@ describe('A field shown with <BlokkliEditable>', async () => {
     expect(saves()).toBe(0)
   })
 
+  test('a text that an editor empties is empty on the page too', async () => {
+    await openEditableField(page, TITLE, FRAGMENT)
+    await plaintextEditor(page).fill('')
+    await expect.poll(() => rendered(page, 'title')).toBe('')
+    await discardEditable(page)
+    await editableOverlay(page).waitFor({ state: 'detached' })
+    await expect.poll(() => rendered(page, 'title')).toBe(STORED_TITLE)
+  })
+
   test('Drupal stores the text, and an undo brings the previous one back', async () => {
     await openEditableField(page, TITLE, FRAGMENT)
     await plaintextEditor(page).fill('A $changed$ title')
