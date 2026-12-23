@@ -6,13 +6,13 @@
     </header>
 
     <Slides class="cards">
-      <Slide class="card" :label="texts.help_label">
+      <Slide class="card" :label="texts.help_title">
         <ParagraphImage key="help-image" class="card-image" />
         <div class="card-body">
           <h3 class="card-title">{{ texts.help_title }}</h3>
           <p>{{ texts.help_text }}</p>
           <Dialog class="details" :label="texts.help_details">
-            <h3 class="dialog-title">{{ texts.help_details_title }}</h3>
+            <h3 class="dialog-title">{{ texts.help_details }}</h3>
             <ul class="facts">
               <li>{{ texts.help_fact_shifts }}</li>
               <li>{{ texts.help_fact_food }}</li>
@@ -26,7 +26,7 @@
         </div>
       </Slide>
 
-      <Slide class="card" :label="texts.parade_label">
+      <Slide class="card" :label="texts.parade_title">
         <ParagraphImage key="parade-image" class="card-image" />
         <div class="card-body">
           <h3 class="card-title">{{ texts.parade_title }}</h3>
@@ -35,7 +35,7 @@
         </div>
       </Slide>
 
-      <Slide class="card" :label="texts.memories_label">
+      <Slide class="card" :label="texts.memories_title">
         <ParagraphImage key="memories-image" class="card-image" />
         <div class="card-body">
           <h3 class="card-title">{{ texts.memories_title }}</h3>

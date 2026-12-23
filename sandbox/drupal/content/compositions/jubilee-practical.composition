@@ -10,7 +10,7 @@
         > <span>{{ texts.arrival_after }}</span>
       </p>
 
-      <Choice class="ways" :label="texts.ways_label" default="train">
+      <Choice class="ways" :label="texts.arrival_title" default="train">
         <Option value="train" :label="texts.train_label" class="way">
           <p class="way-lead">{{ texts.train_lead }}</p>
           <p>{{ texts.train_text }}</p>

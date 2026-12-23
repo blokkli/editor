@@ -9,7 +9,7 @@
       <Tab value="fri" class="day">
         <template #trigger>
           <span class="date">{{ texts.fri_tab_date }}</span
-          ><span class="motto">{{ texts.fri_tab_motto }}</span>
+          ><span class="motto">{{ texts.fri_motto }}</span>
         </template>
         <h3 class="day-head">
           <span class="date">{{ texts.fri_date }}</span
@@ -37,7 +37,7 @@
       <Tab value="sat" class="day">
         <template #trigger>
           <span class="date">{{ texts.sat_tab_date }}</span
-          ><span class="motto">{{ texts.sat_tab_motto }}</span>
+          ><span class="motto">{{ texts.sat_motto }}</span>
         </template>
         <h3 class="day-head">
           <span class="date">{{ texts.sat_date }}</span
@@ -72,7 +72,7 @@
       <Tab value="sun" class="day">
         <template #trigger>
           <span class="date">{{ texts.sun_tab_date }}</span
-          ><span class="motto">{{ texts.sun_tab_motto }}</span>
+          ><span class="motto">{{ texts.sun_motto }}</span>
         </template>
         <h3 class="day-head">
           <span class="date">{{ texts.sun_date }}</span
