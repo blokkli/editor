@@ -717,20 +717,6 @@ function onClick(e: MouseEvent) {
   e.preventDefault()
   e.stopImmediatePropagation()
   e.stopPropagation()
-  if (ui.isApproving.value) {
-    const { x, y } = getInteractionCoordinates(e)
-    const editableField = directive.getEditableAtPoint(x, y)
-    if (editableField) {
-      eventBus.emit('editable:focus', {
-        fieldName: editableField.fieldName,
-        uuid:
-          editableField.type === itemEntityType
-            ? editableField.uuid
-            : undefined,
-      })
-    }
-    return
-  }
   if (
     canvasEl.value &&
     !selection.activeFieldLabel.value &&

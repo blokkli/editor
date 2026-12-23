@@ -316,7 +316,6 @@ export interface EventbusEvents {
   'plugin:unmount': PluginUnmountEvent
 
   'editable:open': EditableFieldFocusEvent
-  'editable:focus': EditableFieldFocusEvent
   'editable:update': EditableFieldUpdateEvent
   'editable:save': undefined
 

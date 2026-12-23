@@ -556,24 +556,6 @@ onBlokkliEvent('keyPressed', (e) => {
   }
 })
 
-onBlokkliEvent('editable:focus', (e) => {
-  if (editing.value) return
-  // The event omits the uuid for host-entity fields, so fill it in or clicking
-  // the page's own title during approval would never match anything.
-  const uuid = e.uuid ?? context.value.entityUuid
-  // Jump to the first stop belonging to the focused field — for unsegmented
-  // items that's the field itself, for segmented items it's the first changed
-  // segment, which is the most useful entry point.
-  const idx = stops.value.findIndex((stop) =>
-    stop.units.some(
-      (unit) => unit.item.fieldName === e.fieldName && unit.item.uuid === uuid,
-    ),
-  )
-  if (idx !== -1) {
-    currentIndex.value = idx
-  }
-})
-
 onMounted(async () => {
   ui.setIsApproving(true)
   // Previews are applied here rather than during setup so the overrides capture
