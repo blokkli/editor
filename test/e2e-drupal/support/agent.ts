@@ -76,6 +76,26 @@ export async function breakStoredSignatures(page: Page): Promise<void> {
   )
 }
 
+/** Pastes a text that is long enough to become an attachment. */
+export async function attachText(page: Page, content: string): Promise<void> {
+  await page
+    .locator('[data-test="agent-input"] textarea')
+    .evaluate((element, content) => {
+      const data = new DataTransfer()
+      data.setData('text/plain', content)
+      element.dispatchEvent(
+        new ClipboardEvent('paste', {
+          clipboardData: data,
+          bubbles: true,
+          cancelable: true,
+        }),
+      )
+    }, content)
+  await page
+    .locator('[data-test="agent-input"] [data-test="agent-attachment"]')
+    .waitFor()
+}
+
 /** Type a prompt into the agent input and click submit. */
 export async function submitAgentPrompt(
   page: Page,

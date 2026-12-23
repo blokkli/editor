@@ -162,6 +162,7 @@ import { agentName } from '#blokkli-build/agent-prompts'
 import PanelSheet from '#blokkli/editor/components/Panel/Sheet/index.vue'
 import SidebarFloater from '#blokkli/editor/components/SidebarFloater/index.vue'
 import { useAgent } from '#blokkli/agent/app/composables/useAgent'
+import { promptWithAttachments } from '#blokkli/agent/app/helpers/attachments'
 import { snapshotSelectedBlocks } from '#blokkli/agent/app/helpers/snapshotSelectedBlocks'
 import { runAgentPrompt } from '#blokkli/agent/app/helpers/runAgentPrompt'
 
@@ -333,17 +334,8 @@ function onSubmit(submitAttachments: Attachment[]) {
   if (!submitAttachments.length) {
     agent.sendPrompt({ prompt: draft.value, selectedBlocks })
   } else {
-    const attachmentBlocks = submitAttachments
-      .map(
-        (att) =>
-          `<attachment type="${att.type}">\n${att.content}\n</attachment>`,
-      )
-      .join('\n\n')
-
-    const prompt = text ? `${text}\n\n${attachmentBlocks}` : attachmentBlocks
-
     agent.sendPrompt({
-      prompt,
+      prompt: promptWithAttachments(text, submitAttachments),
       displayPrompt: text,
       attachments: submitAttachments,
       selectedBlocks,

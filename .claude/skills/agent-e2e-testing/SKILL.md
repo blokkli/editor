@@ -414,6 +414,7 @@ retry, the checks a retried call gets) are in the `Session` spec.
 | `runAgentTool(page, name, params)`         | Invoke one tool client-side (no LLM). Returns the tool's `result`. Requires `openSidebar(page, 'test-cases')`.                                                                                                        |
 | `openAgentPanel(page)`                     | Open the agent sidebar and clear the conversation of an earlier test on the page. Idempotent.                                                                                                                         |
 | `submitAgentPrompt(page, prompt)`          | Fill the input and click submit.                                                                                                                                                                                      |
+| `attachText(page, content)`                | Paste a text into the input that is long enough (500 characters) to become an attachment.                                                                                                                             |
 | `answerAgentQuestion(page, value)`         | Pick a radio option in the `ask_question` tool UI by `value`, then click Confirm.                                                                                                                                     |
 | `waitForAgentReply(page, contains, opts?)` | Poll the most recent assistant bubble until its text contains `contains`. Default 10s timeout.                                                                                                                        |
 | `getAgentTranscript(page)`                 | Round-trip `get_transcript` and return the response; the transcript's dialog stays closed. Its rows are the log's entries: a `note` block is what the server told the model (`page-changes.test.ts`, `stop.test.ts`). |
@@ -440,6 +441,7 @@ Add new ones following `data-test="agent-<thing>"`:
 | `[data-test="agent-new-conversation"]`      | "Start new conversation" button — only visible with a conversation and an empty input.                              |
 | `[data-test="agent-assistant-message"]`     | Each assistant message bubble. Use `.last()` to grab the most recent.                                               |
 | `[data-test="agent-user-message"]`          | Each user message bubble.                                                                                           |
+| `[data-test="agent-message-text"]`          | The words of a user message, without its attachments and actions.                                                   |
 | `[data-test="agent-ask-question"]`          | The `ask_question` tool card wrapper. Wait for it to know the UI rendered.                                          |
 | `[data-test="agent-ask-question-confirm"]`  | The Confirm button inside the `ask_question` card.                                                                  |
 | `[data-test="agent-cancel"]`                | The stop button, shown while the agent works: also after a stop, until the server has recorded the response.        |

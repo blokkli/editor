@@ -5,6 +5,7 @@ import type { MockScript } from '#blokkli/agent/shared/types'
 import {
   afterOpening,
   answerAgentQuestion,
+  attachText,
   breakStoredSignatures,
   getAgentTranscript,
   openAgentPanel,
@@ -120,24 +121,6 @@ const LONG = 30_000
 const input = (page: Page) => page.locator('[data-test="agent-input"] textarea')
 
 const draft = (page: Page) => input(page).inputValue()
-
-/** Pastes a text that is long enough to become an attachment. */
-async function attach(page: Page, content: string) {
-  await input(page).evaluate((element, content) => {
-    const data = new DataTransfer()
-    data.setData('text/plain', content)
-    element.dispatchEvent(
-      new ClipboardEvent('paste', {
-        clipboardData: data,
-        bubbles: true,
-        cancelable: true,
-      }),
-    )
-  }, content)
-  await page
-    .locator('[data-test="agent-input"] [data-test="agent-attachment"]')
-    .waitFor()
-}
 
 /**
  * A connection that closes: a network that fails, a laptop that sleeps, a
@@ -266,7 +249,7 @@ describe('agent: a connection that closes', async () => {
       await firstTurn(page)
 
       // The second message has an attachment.
-      await attach(page, 'A long note. '.repeat(50))
+      await attachText(page, 'A long note. '.repeat(50))
       await submitAgentPrompt(page, 'Second, with a question')
       await page.locator('[data-test="agent-ask-question"]').waitFor()
       // The input is empty again: the attachment went with the message.

@@ -16,6 +16,7 @@ import type { BlokkliApp } from '#blokkli/editor/types/app'
 import { emitMessage } from '#blokkli/editor/events'
 import type { FullBlokkliAdapter } from '#blokkli/editor/adapter'
 import { enableMock, mcpTools, routeRoute } from '#blokkli-build/agent-client'
+import { promptWithAttachments } from '#blokkli/agent/app/helpers/attachments'
 import { buildPageContext } from '#blokkli/agent/app/helpers/buildPageContext'
 import { snapshotSelectedBlocks } from '#blokkli/agent/app/helpers/snapshotSelectedBlocks'
 import { snapshotPageState } from '#blokkli/agent/app/helpers/snapshotPageState'
@@ -948,15 +949,15 @@ export default function agentProvider({
     const displayedText = newPrompt ?? target.content
     // Retry: replay the original server prompt (which may differ from the
     // user-visible label) plus preSeeded/autoExecute results. Edit: the
-    // intent changed, so drop preSeeded/autoExecute and treat the new text
-    // as the prompt itself.
+    // intent changed, so drop preSeeded/autoExecute and send the new text,
+    // with what is attached to the message.
     const serverPrompt = isEdit
-      ? displayedText
+      ? promptWithAttachments(displayedText, target.attachments)
       : (ctx?.serverPrompt ?? displayedText)
 
     await sendPrompt({
       prompt: serverPrompt,
-      displayPrompt: isEdit ? undefined : displayedText,
+      displayPrompt: displayedText,
       attachments: target.attachments,
       replaces: replacesId,
       // Retry replays the message as originally sent, so the original

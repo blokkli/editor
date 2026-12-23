@@ -66,6 +66,7 @@
       <Markdown
         v-if="content"
         class="bk-agent-message-text"
+        data-test="agent-message-text"
         :content="content"
       />
       <div
