@@ -618,6 +618,7 @@ export default async function (
 
     eventBus.emit('updatePreviewState', {
       fields: newMutatedFields,
+      mutatedOptions: options,
       mutatedEntity: mutatedEntity.value,
     })
 

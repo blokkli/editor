@@ -1,7 +1,7 @@
 import mitt, { type Emitter } from 'mitt'
 import type { UpdateBlockOptionEvent } from '../features/options/types'
 import type { Coord, Rectangle, Size } from '../types/geometry'
-import type { MutatedField } from '../types/state'
+import type { MutatedField, MutatedOptions } from '../types/state'
 import type { DraggableExistingBlock, DraggableItem } from '../types/draggable'
 import type { InteractionMode, Message } from '../types/ui'
 import type {
@@ -186,6 +186,8 @@ export type AddNewBlocksEvent = {
 
 export type UpdatePreviewStateEvent = {
   fields: MutatedField[]
+  /** The options of every block, by UUID. */
+  mutatedOptions: MutatedOptions
   mutatedEntity: Record<any, any>
 }
 

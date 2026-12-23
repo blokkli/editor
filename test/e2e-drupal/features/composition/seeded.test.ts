@@ -11,6 +11,7 @@ import {
 import { recordHydrationMessages } from '../../support/hydration'
 import { clickItemAction } from '../../support/itemActions'
 import { nextMutation } from '../../support/mutations'
+import { getPreviewFrame } from '../../support/preview'
 import {
   resetSandbox,
   sandboxHost,
@@ -45,7 +46,7 @@ const CHILDREN = {
  * content files.
  *
  * Page lifecycle: an anonymous page for the server's HTML, then one editor
- * page for the other tests, which the last two change.
+ * page for the other tests, which the last three change.
  */
 describe('composition: seeded', async () => {
   const sandbox = workerSandbox()
@@ -217,5 +218,21 @@ describe('composition: seeded', async () => {
           .getAttribute('data-bk-uuid'),
       ).toBe(uuid)
     }
+  })
+
+  test('the responsive preview shows a changed source', async () => {
+    await openSidebar(page, 'mobile-preview')
+    const frame = await getPreviewFrame(page)
+    const title = () => frame.locator('[data-bkc] h2').textContent()
+    await expect.poll(title).toBe('A changed composition')
+
+    const result = await runAgentTool(page, 'edit_composition', {
+      uuid: seedUuid('paragraph', 'seeded-composition'),
+      edits: [
+        { old_string: 'A changed composition', new_string: 'Changed again' },
+      ],
+    })
+    expect(result).toMatchObject({ success: true })
+    await expect.poll(title).toBe('Changed again')
   })
 })

@@ -7,6 +7,8 @@ import { getPreviewFrame } from '../../support/preview'
 import { toggleCheckboxOption } from '../../support/options'
 import { clickItemAction } from '../../support/itemActions'
 import { emitEvent } from '../../support/events'
+import { runAgentTool } from '../../support/agent'
+import { undo } from '../../support/toolbar'
 import { nextMutation } from '../../support/mutations'
 import {
   resetSandbox,
@@ -21,7 +23,8 @@ import { editorPath, openEditor } from '../../support/session'
  * keeps it in sync via `PreviewProvider`. These exercise two slices of that
  * sync, end to end (editor → postMessage → iframe):
  *  - selecting a block scrolls it into view in the iframe;
- *  - changing a block option re-renders the block in the iframe.
+ *  - changing a block option re-renders the block in the iframe, whether the
+ *    options form, an undo or the agent changes it.
  *
  * Inside the iframe there is no `window.__BLOKKLI__` (preview mode); blocks are
  * identified by `[data-bk-uuid]` (the runtime's own block id, the same selector
@@ -143,6 +146,23 @@ describe('The responsive preview', async () => {
     await expect.poll(() => tableIsStriped(frame, uuid!)).toBe(true)
   })
 
+  test('follows an option that is undone', async () => {
+    const uuid = await addBlock(page, {
+      bundle: 'table',
+      fieldName: 'field_paragraphs',
+    })
+    await selectBlock(page, uuid!)
+    await toggleCheckboxOption(page, 'striped')
+    // Stored when the table is deselected: only then is it a step to undo.
+    const stored = nextMutation(page, 'pbUpdateParagraphOption')
+    await emitEvent(page, 'select:unselect')
+    await stored
+    await expect.poll(() => tableIsStriped(frame, uuid!)).toBe(true)
+
+    await undo(page)
+    await expect.poll(() => tableIsStriped(frame, uuid!)).toBe(false)
+  })
+
   test('renders a nested block added inside columns in the iframe', async () => {
     // Add columns to the page; they should render in the preview.
     const columnsUuid = await addBlock(page, {
@@ -175,5 +195,23 @@ describe('The responsive preview', async () => {
 
     // The deletion must propagate to the preview.
     await expect.poll(() => blockExists(frame, TITLE)).toBe(false)
+  })
+
+  test('follows an option that the agent changes', async () => {
+    const uuid = await addBlock(page, {
+      bundle: 'table',
+      fieldName: 'field_paragraphs',
+    })
+    await expect.poll(() => blockExists(frame, uuid!)).toBe(true)
+    expect(await tableIsStriped(frame, uuid!)).toBe(false)
+
+    // Its panel stays open and takes room from the block's toolbar, whose
+    // last actions then slide out of view: this test comes last.
+    await openSidebar(page, 'test-cases')
+    const result = await runAgentTool(page, 'set_paragraph_options', {
+      paragraphs: [{ uuid: uuid!, options: { striped: '1' } }],
+    })
+    expect(result).toMatchObject({ success: true })
+    await expect.poll(() => tableIsStriped(frame, uuid!)).toBe(true)
   })
 })

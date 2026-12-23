@@ -106,33 +106,22 @@ function onUpdatePreviewState(e: UpdatePreviewStateEvent) {
       mutatedFieldsMap[key] = undefined
     }
   }
+
+  for (const [uuid, options] of Object.entries(e.mutatedOptions)) {
+    if (JSON.stringify(mutatedOptions[uuid]) !== JSON.stringify(options)) {
+      mutatedOptions[uuid] = options
+    }
+  }
+
   mutatedEntityFromState.value = e.mutatedEntity
 }
 
 const updateState = () => {
-  const fields = data.value?.mutatedState?.fields || []
   onUpdatePreviewState({
-    fields,
+    fields: data.value?.mutatedState?.fields || [],
+    mutatedOptions: data.value?.mutatedState?.mutatedOptions || {},
     mutatedEntity: data.value?.mutatedEntity || {},
   })
-
-  const options =
-    mutatedOptions.value || data.value?.mutatedState?.mutatedOptions || {}
-  const optionKeys = Object.keys(options)
-
-  for (let i = 0; i < optionKeys.length; i++) {
-    const key = optionKeys[i]
-    if (key) {
-      const newOptions = options[key]
-      const existing = mutatedOptions[key]
-      if (
-        !existing ||
-        JSON.stringify(existing) !== JSON.stringify(newOptions)
-      ) {
-        mutatedOptions[key] = newOptions
-      }
-    }
-  }
 }
 
 updateState()
