@@ -118,11 +118,8 @@ it with `'drawElementImage' in CanvasRenderingContext2D.prototype` and
 
 ## What it needs
 
-- **The preview follows changed options:** done on 2026-12-23. A composition is
-  an option, and the preview only heard of options changed in the options form.
-- **The page's own options in the preview:** open. "Header: None" on an
-  editorial page never reaches it, not even when it's opened anew. It matters
-  only when the agent looks at more than a composition.
+- **The preview follows changed options:** done on 2026-12-23, both a block's (a
+  composition is one) and the page's own ("Header: None").
 - **Pictures in tool results.** The largest part. A result's `content` is a
   string everywhere: `GenericToolResultBlock` (`shared/types.ts`), `ToolResult`
   (`shared/toolResult.ts`), the cap (`shared/resultCap.ts`), the log, the
