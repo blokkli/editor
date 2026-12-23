@@ -3,10 +3,18 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import type { Page } from 'playwright-core'
 import { openSidebar } from '../../../support/sidebar'
 import { runAgentTool } from '../../../support/agent'
-import { storedFieldValue } from '../../../support/editable'
+import { doubleClick } from '../../../support/blocks'
+import {
+  editableOverlay,
+  nextEditableOpen,
+  plaintextEditor,
+  saveByClickAway,
+  storedFieldValue,
+} from '../../../support/editable'
 import { compositionText } from '../../../support/composition'
 import { currentMutationIndex } from '../../../support/history'
 import { countMutations, nextMutation } from '../../../support/mutations'
+import { afterDoubleClickTime } from '../../../support/pointer'
 import {
   resetSandbox,
   sandboxHost,
@@ -44,6 +52,28 @@ function textsIn(
 function errorOf(result: unknown): string {
   expect(result).toHaveProperty('error')
   return (result as { error: string }).error
+}
+
+/**
+ * Double-click the element of the composition that shows these words: the text
+ * with this key opens. Found by its words, since the field name that the
+ * element is marked with is what's being tested.
+ */
+async function opensText(page: Page, words: string, key: string) {
+  const opened = nextEditableOpen(page)
+  await doubleClick(
+    page,
+    page
+      .locator(`[data-bk-uuid="${COMPOSITION}"]`)
+      .getByText(words, { exact: true }),
+  )
+  expect(await opened).toBe(compositionText(key))
+  await plaintextEditor(page).waitFor({ state: 'visible' })
+  expect(await plaintextEditor(page).inputValue()).toBe(words)
+  // Unchanged: nothing is saved.
+  await saveByClickAway(page)
+  await editableOverlay(page).waitFor({ state: 'detached' })
+  await afterDoubleClickTime(page)
 }
 
 /**
@@ -126,6 +156,36 @@ describe('agent: the texts of compositions', async () => {
       ),
     ).toContain('The source refers to texts.note, which has no text')
     expect(sent()).toBe(0)
+  })
+
+  test('after an edit, and after its undo, each element opens the text that it shows', async () => {
+    const index = await currentMutationIndex(page)
+    const result = await runAgentTool(page, 'edit_composition', {
+      uuid: COMPOSITION,
+      edits: [
+        // A text before another: the elements after it show other texts.
+        {
+          old_string: '<p>{{ texts.note }}</p>',
+          new_string: '<p>{{ texts.lead }}</p>\n    <p>{{ texts.note }}</p>',
+        },
+        // Another key for a label, whose old one is gone.
+        {
+          old_string: ':label="texts.firstTab"',
+          new_string: ':label="texts.startTab"',
+        },
+      ],
+      texts: { lead: 'A lead', startTab: 'Start' },
+    })
+    expect(result).toMatchObject({ success: true })
+
+    await opensText(page, 'A lead', 'lead')
+    await opensText(page, 'Only in English', 'note')
+    await opensText(page, 'Start', 'startTab')
+
+    await undo(page)
+    await expect.poll(() => currentMutationIndex(page)).toBe(index)
+    await opensText(page, 'Only in English', 'note')
+    await opensText(page, 'First', 'firstTab')
   })
 
   test('creates a composition with its texts', async () => {

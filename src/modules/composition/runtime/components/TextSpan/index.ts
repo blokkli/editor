@@ -22,10 +22,12 @@ export default defineComponent({
     return () => {
       const text = props.text
       if (!text) return null
-      const span = h('span', text.value)
-      return editable && text.name
-        ? withDirectives(span, [[editable, { name: text.name }]])
-        : span
+      if (!editable || !text.name) return h('span', text.value)
+      // The directive reads the name once, when the element is created: with
+      // another text, it's another element.
+      return withDirectives(h('span', { key: text.name }, text.value), [
+        [editable, { name: text.name }],
+      ])
     }
   },
 })

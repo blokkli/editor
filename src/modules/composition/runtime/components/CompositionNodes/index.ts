@@ -11,6 +11,7 @@ import type { PropType, VNode, VNodeChild } from 'vue'
 import type {
   CompositionChildNode,
   CompositionComponentNode,
+  CompositionElementNode,
   CompositionNode,
   CompositionStyle,
 } from '../../shared/format'
@@ -155,17 +156,6 @@ export default defineComponent({
     }
 
     /**
-     * An element whose whole content is a text: marked, so editors edit it
-     * where it is.
-     */
-    function markText(vnode: VNode, children: CompositionNode[]): VNode {
-      const name = editable ? markedName(texts.value, children) : undefined
-      return editable && name
-        ? withDirectives(vnode, [[editable, { name }]])
-        : vnode
-    }
-
-    /**
      * Each item's index in its container (a `<Step>` in its `<Steps>`), set
      * when the container renders, before its slots do.
      */
@@ -297,6 +287,32 @@ export default defineComponent({
     }
 
     function render(nodes: CompositionNode[]): VNodeChild[] {
+      // How many of these nodes have shown each text so far.
+      const shown = new Map<string, number>()
+
+      /**
+       * An element whose whole content is a text: marked, so editors edit it
+       * where it is. The directive reads the text's name once, when the element
+       * is created. So its key has the name: when the composition changes, an
+       * element that shows another text is another element.
+       */
+      function textElement(
+        node: CompositionElementNode,
+        attrs: Record<string, unknown>,
+        content: VNodeChild[] | undefined,
+      ): VNode {
+        const name = editable
+          ? markedName(texts.value, node.children)
+          : undefined
+        if (!editable || !name) return h(node.tag, attrs, content)
+        const index = shown.get(name) ?? 0
+        shown.set(name, index + 1)
+        return withDirectives(
+          h(node.tag, { ...attrs, key: `${name}#${index}` }, content),
+          [[editable, { name }]],
+        )
+      }
+
       return nodes.map((node) => {
         if (node.kind === 'text') return node.text
         if (node.kind === 'reference') return texts.value.get(node.key)
@@ -324,15 +340,17 @@ export default defineComponent({
           // content. The tree check keeps it only there.
           const only = node.children[0]
           if (only?.kind === 'markup') {
-            return markText(
-              h(node.tag, { ...common, innerHTML: texts.value.html(only.key) }),
-              node.children,
+            return textElement(
+              node,
+              { ...common, innerHTML: texts.value.html(only.key) },
+              undefined,
             )
           }
           const children = render(node.children)
-          return markText(
-            h(node.tag, common, children.length ? children : undefined),
-            node.children,
+          return textElement(
+            node,
+            common,
+            children.length ? children : undefined,
           )
         }
         return renderComponent(node)
