@@ -142,6 +142,7 @@
           <input
             type="text"
             class="w-full h-30 px-10 rounded bg-mono-800 text-mono-100 text-sm border border-mono-600 outline-none placeholder:text-mono-500 focus:border-mono-400"
+            data-test="diff-approval-reason"
             :value="reason"
             :placeholder="
               $t(
