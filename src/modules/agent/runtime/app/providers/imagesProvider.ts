@@ -41,6 +41,8 @@ export type ImagesProvider = {
 
 export default function imagesProvider(): ImagesProvider {
   const store = createImageStore()
+  // Before anything is read, and also when nothing will be.
+  store.removeExpired()
 
   const blobs = new Map<string, Blob>()
   const urls: Map<string, string> = reactive(new Map())

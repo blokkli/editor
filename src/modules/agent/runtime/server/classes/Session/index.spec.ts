@@ -275,7 +275,8 @@ function setup(
       secret = SECRET,
       images: ImageUpload[] = [],
     ): RestoreRefusal | null {
-      const restored = session.successorFrom(state, secret, images)
+      for (const image of images) session.receiveImage(image)
+      const restored = session.successorFrom(state, secret)
       if (typeof restored === 'string') return restored
       session.detach()
       session = restored
@@ -4681,6 +4682,8 @@ describe('the images of a message', () => {
   })
   const text = (value: string) => ({ type: 'text' as const, text: value })
   const LOST = text("[An image was here. It's no longer available.]")
+  const isLost = (b: GenericContentBlock) =>
+    b.type === 'text' && b.text === LOST.text
 
   const cat = picture('a cat')
   const dog = picture('a dog')
@@ -4820,6 +4823,33 @@ describe('the images of a message', () => {
       await env.prompt('And now?')
       expect(errors(env)).toEqual([])
       expect(needed(env)).toEqual([cat.id])
+    })
+
+    it('are those of its own restore', async () => {
+      const env = setup(replies)
+      const state = await stored()
+      expect(env.restore(state, 'another secret', [cat])).toBe('signature')
+      env.restore(state)
+      expect(sent(env)).toEqual([[LOST, text('What is this?')]])
+    })
+
+    it('can be more than a conversation has before its summary', async () => {
+      const env = setup([])
+      const many = Array.from({ length: 11 }, (_, round) =>
+        Array.from({ length: 10 }, (_, i) => picture(`${round}-${i}`)),
+      )
+      // Every summary fails: the messages are recorded without one.
+      const failing = new Error('Overloaded')
+      env.play([...many.slice(0, 9).map(() => []), failing, failing])
+      for (const images of many) await env.prompt('Look.', { images })
+      expect(needed(env)).toHaveLength(110)
+
+      const later = setup([])
+      later.restore(env.state(), SECRET, many.flat().reverse())
+      // The latest hundred.
+      expect(sent(later).map((row) => row.filter(isLost).length)).toEqual([
+        10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      ])
     })
 
     it.each([

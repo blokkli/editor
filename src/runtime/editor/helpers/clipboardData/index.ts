@@ -130,6 +130,13 @@ function htmlToMarkdown(html: string): string {
     .trim()
 }
 
+/** Whether markup has words, and not only elements. */
+function hasWords(html: string): boolean {
+  const { body } = parseHtmlDocument(html)
+  for (const el of body.querySelectorAll('style, script')) el.remove()
+  return !!body.textContent?.trim()
+}
+
 export class ClipboardData {
   private html: string
   private text: string
@@ -163,7 +170,7 @@ export class ClipboardData {
    * text beside an image is no such text, but the name of its file.
    */
   images(): File[] {
-    if (this.html && htmlToMarkdown(this.html)) return []
+    if (this.html && hasWords(this.html)) return []
     return this.files.filter((file) => file.type.startsWith('image/'))
   }
 

@@ -714,9 +714,15 @@ export const MAX_MESSAGE_IMAGES = 10
 export const MAX_CONVERSATION_IMAGES = 90
 
 /**
- * How long the bytes of an image may be, base64-encoded. All images of a
- * conversation are sent in one message when it's restored, and the
- * WebSocket takes 100 MB.
+ * How many images the server takes for a restore. A conversation can have
+ * more than {@link MAX_CONVERSATION_IMAGES}, since its summary may fail.
+ */
+export const MAX_RESTORED_IMAGES = MAX_CONVERSATION_IMAGES + MAX_MESSAGE_IMAGES
+
+/**
+ * How long the bytes of an image may be, base64-encoded. A message of the
+ * WebSocket with {@link MAX_MESSAGE_IMAGES} of them has to stay below 16 MB,
+ * the most that Bun's server takes.
  */
 export const MAX_IMAGE_DATA = 1_100_000
 
@@ -1071,11 +1077,18 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('cancel') }),
   z.object({ type: z.literal('get_transcript') }),
   z.object({ type: z.literal('new_conversation') }),
+  /**
+   * One of the images that the stored conversation needs, ahead of the
+   * `restore_conversation` that brings it back. Each comes on its own: all of
+   * them can be more than a message may hold.
+   */
+  z.object({
+    type: z.literal('restore_image'),
+    image: imageUploadSchema,
+  }),
   z.object({
     type: z.literal('restore_conversation'),
     state: conversationStateSnapshotSchema,
-    /** The images that the state's `conversation_state` named. */
-    images: z.array(imageUploadSchema).max(MAX_CONVERSATION_IMAGES).optional(),
   }),
   z.object({ type: z.literal('plan_approve') }),
   z.object({ type: z.literal('plan_reject') }),

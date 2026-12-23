@@ -129,7 +129,8 @@ export type ConversationProvider = {
     parsed: ParsedConversation
     uuid: string
   } | null>
-  deleteFromAdapter: (uuid: string) => Promise<void>
+  /** Returns whether the conversation was deleted. */
+  deleteFromAdapter: (uuid: string) => Promise<boolean>
   refreshList: () => Promise<void>
 }
 
@@ -464,12 +465,13 @@ export default function conversationProvider({
     }
   }
 
-  async function deleteFromAdapter(uuid: string): Promise<void> {
-    if (!adapter.agentConversations) return
+  async function deleteFromAdapter(uuid: string): Promise<boolean> {
+    if (!adapter.agentConversations) return false
     try {
-      await adapter.agentConversations.delete(uuid)
+      return await adapter.agentConversations.delete(uuid)
     } catch (e) {
       console.warn('[blokkli agent] Failed to delete conversation:', e)
+      return false
     }
   }
 

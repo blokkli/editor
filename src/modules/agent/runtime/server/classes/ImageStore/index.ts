@@ -23,6 +23,10 @@ export class ImageStore {
     return true
   }
 
+  get size(): number {
+    return this.images.size
+  }
+
   /** The bytes of an image, base64-encoded. */
   get(id: string): string | undefined {
     return this.images.get(id)

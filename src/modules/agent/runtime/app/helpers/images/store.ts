@@ -30,6 +30,8 @@ export type ImageStore = {
   /** The images of these ids that are there. */
   get: (conversation: string, ids: string[]) => Promise<Map<string, Blob>>
   remove: (conversation: string) => Promise<void>
+  /** Deletes what is too old. */
+  removeExpired: () => Promise<void>
 }
 
 export function createImageStore(): ImageStore {
@@ -107,6 +109,18 @@ export function createImageStore(): ImageStore {
         // An array sorts after every string: all ids of the conversation.
         store.delete(IDBKeyRange.bound([conversation], [conversation, []]))
       }),
+
+    removeExpired: () =>
+      run('readwrite', undefined, (store) => {
+        const expired = IDBKeyRange.upperBound(Date.now() - MAX_AGE)
+        const request = store.index(STORED_AT).openCursor(expired)
+        request.onsuccess = () => {
+          const cursor = request.result
+          if (!cursor) return
+          cursor.delete()
+          cursor.continue()
+        }
+      }),
   }
 }
 
@@ -128,22 +142,8 @@ function open(onClose: () => void): Promise<IDBDatabase> {
         onClose()
       }
       resolve(db)
-      // Before the first read, which has to wait for the promise.
-      removeExpired(db)
     }
   })
-}
-
-function removeExpired(db: IDBDatabase): void {
-  const store = db.transaction(IMAGES, 'readwrite').objectStore(IMAGES)
-  const expired = IDBKeyRange.upperBound(Date.now() - MAX_AGE)
-  const request = store.index(STORED_AT).openCursor(expired)
-  request.onsuccess = () => {
-    const cursor = request.result
-    if (!cursor) return
-    cursor.delete()
-    cursor.continue()
-  }
 }
 
 function completed(transaction: IDBTransaction): Promise<void> {

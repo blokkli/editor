@@ -34,6 +34,10 @@ describe('the images of a paste', () => {
     for (const html of [
       '<meta charset="utf-8"><img src="https://example.com/a.png" alt="A">',
       '<html><head><style>p { color: red }</style></head><body><!--StartFragment--><p>&nbsp;<img src="file:///a.png"></p><!--EndFragment--></body></html>',
+      '<a href="https://example.com"><img src="a.png"></a>',
+      '<ul><li><b><img src="a.png"></b></li></ul>',
+      '<table><tr><td><img src="a.png"></td></tr></table>',
+      '<div><style>img { width: 10px }</style><img src="a.png"></div>',
     ]) {
       expect(names(pasted([png], { 'text/html': html }))).toEqual(['image.png'])
     }

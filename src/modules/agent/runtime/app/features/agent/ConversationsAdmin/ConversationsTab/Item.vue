@@ -30,6 +30,8 @@
       :label="$t('deleteConversation', 'Delete conversation')"
       icon="bk_mdi_delete"
       theme="danger"
+      data-test="agent-admin-conversation-delete"
+      :data-test-uuid="item.uuid"
       @click.stop="emit('delete')"
     />
   </div>

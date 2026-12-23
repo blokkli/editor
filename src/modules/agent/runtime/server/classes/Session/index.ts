@@ -20,7 +20,10 @@ import type {
   TranscriptRequest,
   TurnEnd,
 } from '../../../shared/types'
-import { MAX_CONVERSATION_IMAGES } from '../../../shared/types'
+import {
+  MAX_CONVERSATION_IMAGES,
+  MAX_RESTORED_IMAGES,
+} from '../../../shared/types'
 import { getDefaultModel, takesImages } from '../../../shared/models'
 import { coerceStringifiedParams } from '../../../shared/toolParams'
 import { ToolResult } from '../../../shared/toolResult'
@@ -187,6 +190,9 @@ export class Session {
   private log = new ConversationLog()
   /** The bytes of the images that the log names. */
   private images = new ImageStore()
+
+  /** Those of the conversation that the client is about to restore. */
+  private receivedImages = new ImageStore()
   pendingToolCalls = new Map<
     string,
     {
@@ -510,6 +516,16 @@ export class Session {
   }
 
   /**
+   * An image of the conversation that the client restores next. Over the
+   * limit it's not taken: the model is then told that there was one.
+   */
+  receiveImage(image: ImageUpload): void {
+    if (this.receivedImages.size < MAX_RESTORED_IMAGES) {
+      this.receivedImages.add(image)
+    }
+  }
+
+  /**
    * A session for the conversation that a client stored, on this
    * connection, or why there is none ({@link RestoreRefusal}). The stored
    * string is only read when its signature fits.
@@ -517,13 +533,15 @@ export class Session {
    * Not while the agent works: the conversation that is open isn't left for
    * another one in the middle of a response.
    *
-   * `images` are the conversation's, as far as the client still has them.
+   * Its images are those received since the last restore
+   * ({@link receiveImage}).
    */
   successorFrom(
     snapshot: ConversationStateSnapshot,
     authSecret: string,
-    images: ImageUpload[] = [],
   ): Session | RestoreRefusal {
+    const images = this.receivedImages
+    this.receivedImages = new ImageStore()
     if (this.isProcessing) return 'busy'
 
     const state = unpackState(snapshot, authSecret)
@@ -539,7 +557,7 @@ export class Session {
 
     const next = this.successor()
     next.log = log
-    for (const image of images) next.images.add(image)
+    next.images = images
     log.loseImages((id) => !takesImages(models) || !next.images.get(id))
     // The system prompt and the tools are built anew, with the next
     // message: what is loaded is in the log, as the results that loaded

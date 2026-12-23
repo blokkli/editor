@@ -29,6 +29,7 @@ import {
   editorPath,
   openEditor,
   waitForEditorReady,
+  withApp,
 } from '../../support/session'
 import { openSidebar } from '../../support/sidebar'
 
@@ -172,6 +173,30 @@ describe('agent: images in the conversation', async () => {
    */
   const nextSecond = () => page.waitForTimeout(1000 - (Date.now() % 1000))
 
+  /** Decoding an image waits from now on; the returned function ends that. */
+  async function holdDecoding(): Promise<() => Promise<void>> {
+    const release = await page.evaluateHandle(() => {
+      const decode = window.createImageBitmap
+      let go = () => {}
+      const held = new Promise<void>((resolve) => (go = resolve))
+      window.createImageBitmap = async (image: ImageBitmapSource) => {
+        await held
+        return decode(image)
+      }
+      return () => {
+        window.createImageBitmap = decode
+        go()
+      }
+    })
+    return () => release.evaluate((go) => go())
+  }
+
+  /** How many images the browser keeps for a conversation. */
+  const kept = async (conversation: string) =>
+    (await page.evaluate(database, undefined)).filter(
+      (image) => image.conversation === conversation,
+    ).length
+
   /** The page anew, with the conversation that it had. */
   async function reload(): Promise<void> {
     await page.reload()
@@ -293,6 +318,20 @@ describe('agent: images in the conversation', async () => {
       .toEqual([expect.stringContaining('10')])
   })
 
+  it('are ten at most also when they are pasted at the same time', async () => {
+    const colors = Array.from({ length: 11 }, (_, i) => `rgb(0 ${i * 20} 0)`)
+    await attach(colors.slice(0, 9).map((color) => ({ color })))
+    const release = await holdDecoding()
+    await provideImages(page, [{ color: colors[9]! }])
+    await provideImages(page, [{ color: colors[10]! }])
+    await release()
+
+    await expect
+      .poll(async () => (await shownMessages(page)).map(({ text }) => text))
+      .toEqual([expect.stringContaining('10')])
+    expect(await chips().count()).toBe(10)
+  })
+
   it('say so when the browser cannot read a file', async () => {
     await provideImages(
       page,
@@ -309,24 +348,14 @@ describe('agent: images in the conversation', async () => {
   })
 
   it('are waited for by the message', async () => {
-    const release = await page.evaluateHandle(() => {
-      const decode = window.createImageBitmap
-      let go = () => {}
-      const held = new Promise<void>((resolve) => (go = resolve))
-      window.createImageBitmap = async (image: ImageBitmapSource) => {
-        await held
-        window.createImageBitmap = decode
-        return decode(image)
-      }
-      return go
-    })
+    const release = await holdDecoding()
     const submit = page.locator('[data-test="agent-submit"]')
     await input().locator('textarea').fill('What is this?')
     expect(await submit.isEnabled()).toBe(true)
 
     await provideImages(page, [{ color: 'teal' }])
     await expect.poll(() => submit.isEnabled()).toBe(false)
-    await release.evaluate((go) => go())
+    await release()
     await expect.poll(() => submit.isEnabled()).toBe(true)
     expect(await chips().count()).toBe(1)
     await input().locator('textarea').fill('')
@@ -336,10 +365,15 @@ describe('agent: images in the conversation', async () => {
     await nextSecond()
     await attach([{ color: 'teal' }])
     await send('What is this?', 'Reply one.')
+    sent = []
     await reload()
 
     expect(await isDrawn()).toBe(true)
-    // The server has no earlier session: it gets the bytes with the restore.
+    // The server has no earlier session: it gets the bytes before the
+    // restore, each in a message of its own.
+    expect(
+      sent.flatMap(({ type }) => (type.startsWith('restore_') ? [type] : [])),
+    ).toEqual(['restore_image', 'restore_conversation'])
     await send('And its colour?', 'Reply two.')
     expect(await seen()).toEqual([
       ['image 40 × 30', 'What is this?'],
@@ -399,20 +433,46 @@ describe('agent: images in the conversation', async () => {
   it('are deleted with their conversation', async () => {
     await attach([{ color: 'teal' }])
     const conversation = await send('What is this?', 'Reply one.')
-    const kept = async () =>
-      (await page.evaluate(database, undefined)).filter(
-        (image) => image.conversation === conversation,
-      ).length
-    expect(await kept()).toBe(1)
+    expect(await kept(conversation)).toBe(1)
 
     await page.locator('[data-test="agent-more"]').click()
     await page.locator('[data-test="agent-show-conversations"]').click()
     const item = page.locator(`[data-test-uuid="${conversation}"]`)
-    await item.hover()
-    await item.locator('[data-test="agent-conversation-delete"]').click()
+    const deleteItem = async () => {
+      await item.hover()
+      await item.locator('[data-test="agent-conversation-delete"]').click()
+    }
+
+    // Drupal couldn't delete it: the conversation is still there, with them.
+    const DELETE = '**/mutation/pbAgentConversationDelete*'
+    await page.route(DELETE, (route) =>
+      route.fulfill({ json: { data: { result: { success: false } } } }),
+    )
+    const listed = page.waitForResponse(/query\/pbAgentConversations\b/)
+    await deleteItem()
+    await listed
+    await item.waitFor()
+    expect(await kept(conversation)).toBe(1)
+
+    await page.unroute(DELETE)
+    await deleteItem()
     await item.waitFor({ state: 'detached' })
     await page.locator('[data-test="panel-sheet-close"]').click()
-    await expect.poll(kept).toBe(0)
+    await expect.poll(() => kept(conversation)).toBe(0)
+  })
+
+  it('are deleted after a month, also when no image is needed', async () => {
+    await attach([{ color: 'teal' }])
+    const conversation = await send('What is this?', 'Reply one.')
+    await page.locator('[data-test="agent-new-conversation"]').click()
+    await nextSecond()
+    await send('Something else', 'Reply one.')
+    await page.evaluate(database, 'age' as const)
+    expect(await kept(conversation)).toBe(1)
+
+    await reload()
+    expect(await page.locator('[data-test="agent-image"]').count()).toBe(0)
+    await expect.poll(() => kept(conversation)).toBe(0)
   })
 
   describe('that are still being read', () => {
@@ -513,7 +573,7 @@ describe('agent: images from before a summary', async () => {
     const restores: ClientMessage[] = []
     await interceptAgentSocket(page, {
       fromEditor(message) {
-        if (message.type === 'restore_conversation') restores.push(message)
+        if (message.type.startsWith('restore_')) restores.push(message)
       },
     })
     await openAgentPanel(page)
@@ -538,8 +598,42 @@ describe('agent: images from before a summary', async () => {
     await waitForEditorReady(page)
     await openSidebar(page, 'agent')
     await image.waitFor()
-    expect(restores).toHaveLength(1)
-    expect(restores[0]).not.toHaveProperty('images')
+    expect(restores.map((message) => message.type)).toEqual([
+      'restore_conversation',
+    ])
+    await page.close()
+  })
+})
+
+/** The dialog of all conversations, for who may manage them. */
+describe('agent: images of a conversation deleted in the admin', async () => {
+  const sandbox = workerSandbox()
+  await setup({ host: sandboxHost(sandbox) })
+
+  it('are deleted from this browser', async () => {
+    resetSandbox(sandbox)
+    const page = await openEditor(sandbox, 'admin', PATH, {
+      mockScript: script,
+    })
+    await openAgentPanel(page)
+    await provideImages(page, [{ color: 'teal' }])
+    await page.locator('[data-test="agent-image"]').waitFor()
+    const stored = nextMutation(page, 'pbAgentConversationUpsert')
+    await submitAgentPrompt(page, 'What is this?')
+    await waitForAgentReply(page, 'Reply one.')
+    const { uuid } = await stored
+    expect(await page.evaluate(database, undefined)).toHaveLength(1)
+
+    page.on('dialog', (confirmation) => confirmation.accept())
+    await withApp(page, (app) =>
+      app.ui.openDialog({ id: 'agentConversations', alignment: 'center' }),
+    )
+    const remove = page.locator(
+      `[data-test="agent-admin-conversation-delete"][data-test-uuid="${uuid}"]`,
+    )
+    await remove.click()
+    await remove.waitFor({ state: 'detached' })
+    await expect.poll(() => page.evaluate(database, undefined)).toEqual([])
     await page.close()
   })
 })

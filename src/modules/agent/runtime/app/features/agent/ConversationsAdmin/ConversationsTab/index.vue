@@ -32,10 +32,13 @@
 import { ref, useBlokkli } from '#imports'
 import { useAgentPaginatedQuery } from '#blokkli/agent/app/composables'
 import type { AgentConversationItem } from '#blokkli/agent/app/features/agent/types'
+import { createImageStore } from '#blokkli/agent/app/helpers/images/store'
 import SplitView from '../SplitView/index.vue'
 import Item from './Item.vue'
 
 const { adapter, $t } = useBlokkli()
+
+const images = createImageStore()
 
 const selectedUuid = ref<string | null>(null)
 
@@ -68,7 +71,8 @@ async function onDelete(uuid: string): Promise<void> {
   )
   if (!confirmed) return
   try {
-    await adapter.agentConversations.delete(uuid)
+    // Its images are in the browser of the user who sent them: maybe this one.
+    if (await adapter.agentConversations.delete(uuid)) await images.remove(uuid)
   } catch (e) {
     console.warn('[blokkli agent] Failed to delete conversation:', e)
     return

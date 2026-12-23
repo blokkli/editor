@@ -462,10 +462,14 @@ export default function agentProvider({
     if (ticket !== restoreTicket) return
 
     pendingRestore = { ...stored, origin }
+    // The latest first: the server takes a limited number.
+    for (const image of uploads.reverse()) {
+      // One without its bytes is gone, as is one that isn't sent.
+      if (image.data) socket.send({ type: 'restore_image', image })
+    }
     socket.send({
       type: 'restore_conversation',
       state: stored.parsed.serverState,
-      images: uploads.length ? uploads : undefined,
     })
   }
 
@@ -578,12 +582,9 @@ export default function agentProvider({
     draftAttachments.value = [...(message.attachments ?? [])]
   }
 
-  /** Deletes a stored conversation, with its images. */
+  /** Deletes a stored conversation, and then its images. */
   async function deleteStored(uuid: string): Promise<void> {
-    await Promise.all([
-      conversation.deleteFromAdapter(uuid),
-      images.remove(uuid),
-    ])
+    if (await conversation.deleteFromAdapter(uuid)) await images.remove(uuid)
     await conversation.refreshList()
   }
 
@@ -786,32 +787,36 @@ export default function agentProvider({
 
   async function attachImages(files: File[]): Promise<void> {
     const unreadable: string[] = []
+    const isFull = () =>
+      attachedImages(draftAttachments.value).length >= MAX_MESSAGE_IMAGES
+    let isTooMany = false
     attaching.value++
     try {
       for (const file of files) {
-        if (
-          attachedImages(draftAttachments.value).length >= MAX_MESSAGE_IMAGES
-        ) {
-          emitMessage(
-            app
-              .$t(
-                'aiAgentTooManyImages',
-                'A message can have @max images at most.',
-              )
-              .replace('@max', String(MAX_MESSAGE_IMAGES)),
-            'error',
-          )
-          break
-        }
+        // Before it's read, which takes a moment, and after: the user may
+        // have pasted others meanwhile.
+        isTooMany = isFull()
+        if (isTooMany) break
         const image = await images.attach(file)
         if (!image) {
           unreadable.push(file.name)
-        } else if (!draftAttachments.value.some((a) => a.id === image.id)) {
-          draftAttachments.value.push(image)
+          continue
         }
+        if (draftAttachments.value.some((a) => a.id === image.id)) continue
+        isTooMany = isFull()
+        if (isTooMany) break
+        draftAttachments.value.push(image)
       }
     } finally {
       attaching.value--
+    }
+    if (isTooMany) {
+      emitMessage(
+        app
+          .$t('aiAgentTooManyImages', 'A message can have @max images at most.')
+          .replace('@max', String(MAX_MESSAGE_IMAGES)),
+        'error',
+      )
     }
     if (unreadable.length) {
       emitMessage(

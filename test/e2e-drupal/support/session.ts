@@ -6,8 +6,12 @@ import type { EntityContext } from '../../../src/runtime/types'
 import { installCspCheck } from './csp'
 import { loginPath, ROOT, sandboxHost, seedUuid } from './sandbox'
 
-/** The users of the fixtures (content/users.yml), one per role. */
+/**
+ * The users of the fixtures (content/users.yml), one per role, and Drupal's
+ * administrator, for what no role may do.
+ */
 export type TestUser =
+  | 'admin'
   | 'Anna Keller'
   | 'Lea Steiner'
   | 'Marc Brunner'
