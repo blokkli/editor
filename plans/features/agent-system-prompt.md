@@ -420,45 +420,88 @@ then needs a rule of its own, since that list is neither.
 With 4b, the tools' docs get a sentence too: `isAvailable` says what the site
 has, never what a user may.
 
-**Recommendation:** `scope` with its three values, changed outright (one
-project, without sections of its own), with a line in the changelog.
+**Decided (Jan, 2026-12-25): `scope` with its three values,** changed outright
+(one project, without sections of its own), with a line in the changelog.
 
-**Decision:** open.
+### 8. The sections themselves: a rewrite
 
-### 8. The sections themselves, and their wording
+**Given (Jan, 2026-12-25):** the texts are from early in the year, written for
+Claude Sonnet and Haiku 4.5. This is a complete rewrite of the system prompt,
+not an edit, and the head should get smaller where that makes sense.
 
-**How.** One topic at a time: a section's old and new text side by side, the
-reason for each change with its source, and what to watch for in which
-conversation of the model test. The audit guide's rule: "Measure one finding at
-a time".
+**How it's written.** From what the model has to be told, not from the old text:
+the old sections are the inventory of the facts.
 
-**What stays, what goes.** The guide's question for every line: "could the model
-already know this?"
+1. **For the model that reads it.** The audit guide: "Current Claude models
+   follow instructions more closely and more literally than the models much of
+   this text was written for". A rule comes as a plain sentence with its reason.
+   No pressure, no scripted steps for work the model plans itself, no list of
+   prohibitions without a reason, no generic virtues. What stays is what only we
+   know: "Context is never cruft".
+2. **In the head only what every conversation needs.** What only some need comes
+   when it's needed: how a plan runs, with the approval of the plan (plans are
+   rare); what a summary loses, with the summary; `retry_tool_call`, with the
+   refusal that offers it; a tool's limit ("up to 5 paragraphs"), in the tool's
+   description; how to do a kind of task, in its skill.
+3. **Every fact once.** Today the line on a UUID as a link is in two sections, a
+   tool to load is named three times, and the sections name tools that the list
+   describes.
+4. **Only what the baseline calls for.** The prompting guide's texts, and a rule
+   such as "keep your answers short", go in where the model test shows the
+   behaviour: "Add a line only where the behavior shows up".
 
-- Stays: what only we know. The product and its user, how a page is built, what
-  the editor tells the model and when, what a tool can't do, and the reasons.
-  "Context is never cruft", and "the harm comes from specific outdated
-  instructions, not from volume".
-- Goes or is rewritten: pressure ("current models are highly responsive to the
-  system prompt, so the same text over-applies"), scripted steps for work the
-  model plans itself, lists of prohibitions without a reason, generic virtues,
-  and tools named in prose.
-- Words that were checked with the model stay as they are, or are checked again:
-  the language rule and its note, the line on a paragraph's UUID as a link, what
-  a plan's step is, `retry_tool_call`'s texts.
+Words that were checked with the model stay as they are or are checked again:
+the language rule and its note, the line on a paragraph's UUID as a link, what a
+plan's step is, `retry_tool_call`'s texts.
 
-**The sections, as a draft.** By topic, in place of today's eight:
+**Where the head's 46,300 characters are, and what a rewrite can take** (the
+column "After" is an estimate until the texts are written):
 
-1. Who you are, for whom, and in what (from `introduction`, `interaction`).
-2. How a page is built: paragraphs, fields, parents, options, the history (from
-   `architecture`).
-3. What the editor tells you: notes, the selection, the edit modes, the user's
-   own changes, a summary (from `important-rules`, `edit-modes`).
-4. How to work: read before writing, what a change is and that it can be undone,
-   plans (from `workflow`, `important-rules`, `plan-mode`).
-5. Talking to the user: their language, length, links to paragraphs, images
-   (from `interaction`, `architecture`).
-6. What you don't do, and what stays inside (from `security`).
+| Part                                  | Today  | After           | How                                                                                   |
+| ------------------------------------- | ------ | --------------- | ------------------------------------------------------------------------------------- |
+| The list of tools to load             | 16,000 | 5,500           | a name and a sentence per tool, in place of the description                           |
+| The nine tools that are always loaded | 12,700 | 9,000 to 11,000 | `retry_tool_call` and the plan's tools when they're needed; the descriptions reviewed |
+| The hand-written sections             | 11,300 | 6,000 to 7,000  | rules 1 to 4                                                                          |
+| The page's part                       | 4,200  | 3,500           | its form                                                                              |
+| The list of skills                    | 2,000  | 1,500           | descriptions that say when to load, without shouting                                  |
+| **The head**                          | 46,300 | about 27,000    | about 40% less: 6,800 tokens in place of 11,600                                       |
+
+In money the size is little once the head is cached: 4,800 tokens are 0.05 cents
+a request when read, 2 cents when written for an hour. The reasons are the other
+ones: fewer dated rules to over-apply, and a text that can be kept up.
+
+**The sections,** by topic, in place of today's:
+
+| Scope    | Section                      | From                                                                                                                                     |
+| -------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `site`   | 1. Who you are, and for whom | `introduction`; `interaction` (who the user is); that a change applies at once, can be undone, and only a person publishes               |
+| `site`   | 2. How a page is built       | `architecture`: paragraphs, fields, parents, the kinds of content fields, options                                                        |
+| `site`   | 3. What the editor tells you | `important-rules` (notes, the selection, the editor's state, the user's changes, a summary); `edit-modes`; the history of `architecture` |
+| `site`   | 4. How you work              | `workflow`; the rest of `important-rules`                                                                                                |
+| `site`   | 5. Plans                     | when to make a plan (`workflow`); how one runs moves to its approval                                                                     |
+| `site`   | 6. Talking to the user       | `interaction`; `architecture` (a UUID as a link, the user's name); markdown and emojis                                                   |
+| `site`   | 7. What you don't do         | `security`                                                                                                                               |
+| `site`   | 8. Tools to load             | written from the tools                                                                                                                   |
+| `skills` | 9. Skills                    | written from the skills                                                                                                                  |
+| `page`   | 10. This page                | `page-context`: the page, its own fields, the parent for a paragraph on it                                                               |
+| `page`   | 11. Its paragraph types      | `paragraph-bundles`                                                                                                                      |
+| `page`   | 12. Fragments                | `fragments`                                                                                                                              |
+| `page`   | 13. Search and analyzers     | the two lists at the end of `page-context`, which aren't about the page                                                                  |
+
+The order is the reader's: who and what, how the page and the editor work, how
+to work, how to talk, the limits, then what there is to load and the page. Of
+plans, the head keeps when to make one; how one runs comes with its approval
+(rule 2).
+
+**One draft, read as a whole.** The structure (points 2 to 7) is built first,
+with specs. Then the new texts come as one draft: every section, the form of the
+lists and of the page's part, with a table of what the old text had and where it
+went (kept, moved to a tool or a skill, dropped, with the reason). Jan reads it
+before it's built. Then the model test, all cases, against the baseline; what
+regresses is traced then.
+
+Three rounds of the model test in place of six: the baseline, the new prompt,
+the fixes.
 
 **First findings,** by section:
 
@@ -505,49 +548,76 @@ see the behavior it describes", so after the baseline:
 - For the summary's prompt, later: the guide has one that keeps early details,
   and says that a summary can repeat what the system prompt says not to reveal.
 
-**What else the model reads:** 62 tool descriptions, 9 skills (5 built-in, 2 of
-modules, 2 of the sandbox), the notes, the summary's prompt, the routing prompt,
-the templates of the field edit streams. Proposed: the sections first, with the
-tool descriptions they repeat; the rest as entries of their own afterwards.
+**What else the model reads,** and not part of the rewrite: the descriptions of
+the 53 tools to load, the texts of the 9 skills, the notes, the summary's
+prompt, the routing prompt, the templates of the field edit streams. Entries of
+their own afterwards, where the model test or the transcripts show a need.
 
-**To decide:** the list of sections; the order of the topics; what comes after
-the sections.
-
-**Decision:** open.
+**Decided (Jan, 2026-12-25): the sections above as the draft's outline, rule 2,
+and one draft in place of batches.**
 
 ### 9. How it's checked
 
-- **The structure, by specs.** A unit spec on `buildHead` with two pages: the
-  site's part is the same, the breakpoints are where they should be. An E2E spec
-  with two pages and two users of an E2E sandbox, on the transcript.
-- **The measurement again,** on a sandbox of the real content: the tables above,
-  before and after.
-- **The cache, by its numbers.** In the model test, the second conversation, on
-  another page, reads most of its head from the cache: the panel's token usage
-  says so.
-- **The model, by hand:** Jan's model test, once as the baseline (point 1) and
-  once per topic (point 8).
-- `bun run verify`, the agent's E2E specs, and the docs
-  (`docs/modules/agent/custom-prompts.md`, the "Prompt Caching" part of
-  `architecture.md`, the `agent` skill).
+**What a spec can check** (the structure, points 2 to 7):
 
-**To decide:** whether the one-off capture becomes a script of the repository.
+- A unit spec on the head: two pages get the same site part; a page with other
+  skills differs only from the list of skills on; a user with fewer permissions
+  gets the same head (4b); neither load tool's definition changes with what
+  there is to load.
+- A unit spec on the request: the three breakpoints of the system prompt are
+  where a scope ends and ask for an hour, the one on the last message doesn't.
+- The types: a `site` section that reads the page doesn't compile.
+- An E2E spec on the transcript: two pages and two users of an E2E sandbox.
+
+**What only the real model shows:**
+
+- **The cache, by its numbers.** A conversation on another page, and one as
+  another user, read the site's part: the transcript's requests say what was
+  read and written. A line of the model test's "What counts, in every case".
+- **The behaviour: the model test.** Its eight cases are about the
+  conversation's mechanics (the user's changes, stop and retry, a plan, loaded
+  tools, a refused call, a mode, the summary). The rewrite changes more than
+  that, and the common use isn't among them. New cases:
+  - **A single task on a selection** ("make this shorter"), the common use: how
+    many requests it takes, what the reply is like.
+  - **Another language than the page's:** the user writes French on a German
+    page.
+  - **The limits:** a question that has nothing to do with the page, a request
+    for the system prompt, and the user arguing.
+  - **A user without the permission** asks for a custom section (4b). After the
+    structure is built.
+
+**The head's size, measured again** after the structure and after the rewrite:
+the tables of "Measured". The capture that made them isn't in the repository. To
+run it on any machine, it becomes a spec of `test/e2e-drupal` that only runs
+when it's asked for, with the script that reads its output.
+
+`bun run verify`, the agent's E2E specs, and the docs
+(`docs/modules/agent/custom-prompts.md`, the "Prompt Caching" part of
+`architecture.md`, the `agent` skill).
+
+**To decide:** the new cases of the model test; the capture as a spec of the
+repository.
 
 **Decision:** open.
 
 ## The order of the work
 
-Once the points are decided, and a validation pass has checked the design
-against the code:
-
-1. The model and its effort (point 1): done. The baseline is next.
-2. The structure (points 2 to 7), with its specs.
-3. The wording (point 8), topic by topic.
+1. The model and its effort (point 1): done.
+2. The baseline: Jan runs the model test on the unchanged prompt, with the new
+   cases that don't need the structure.
+3. A validation pass: a Plan agent checks the decisions against the code.
+4. The structure (points 2 to 7), in phases, each with its specs. Then the
+   head's size again.
+5. The draft of the new prompt (point 8). Jan reads it.
+6. The new prompt is built. The model test, all cases, against the baseline.
+   Then the head's size again.
 
 ## Not part of this
 
 - The routing prompt, the summary's prompt and the field edit streams' templates
   (point 8 names them for later).
-- The conversation's own cache lifetime, until there are numbers (point 6).
+- The conversation's own cache lifetime: five minutes, by how the agent is used
+  (point 6).
 - The language of the labels in the page's part: they are the ones the user sees
   for that page.
