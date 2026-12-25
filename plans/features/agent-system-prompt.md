@@ -874,9 +874,11 @@ kinds of page and two users with other permissions.
    - **E. The checks** (9): done. The E2E on the transcript (two kinds of page,
      two users), and the head's size again ("The head after the structure",
      above).
-5. The draft of the new prompt (point 8): the sections, the tools' summaries,
-   the skills' descriptions, the plan's text for the approval (V2), and the
-   texts that name a section. Jan reads it.
+5. The draft of the new prompt (point 8): written, in
+   `agent-system-prompt-draft.md`: the sections, the tools' summaries, the
+   skills' descriptions, the plan's text for the approval (V2), the texts that
+   name a section, where every old line went, and seven points to decide. Jan
+   reads it.
 6. The new prompt is built. The model test, all cases, against the baseline.
    Then the head's size again.
 
