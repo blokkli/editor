@@ -440,9 +440,10 @@ the old sections are the inventory of the facts.
    know: "Context is never cruft".
 2. **In the head only what every conversation needs.** What only some need comes
    when it's needed: how a plan runs, with the approval of the plan (plans are
-   rare); what a summary loses, with the summary; `retry_tool_call`, with the
-   refusal that offers it; a tool's limit ("up to 5 paragraphs"), in the tool's
-   description; how to do a kind of task, in its skill.
+   rare); what a summary loses, with the summary (it's there already); a tool's
+   limit ("up to 5 paragraphs"), in the tool's description; how to do a kind of
+   task, in its skill. The tools themselves stay declared: the plan's two and
+   `retry_tool_call` (V1 and V2 of the validation).
 3. **Every fact once.** Today the line on a UUID as a link is in two sections, a
    tool to load is named three times, and the sections name tools that the list
    describes.
@@ -457,14 +458,14 @@ plan's step is, `retry_tool_call`'s texts.
 **Where the head's 46,300 characters are, and what a rewrite can take** (the
 column "After" is an estimate until the texts are written):
 
-| Part                                  | Today  | After           | How                                                                                   |
-| ------------------------------------- | ------ | --------------- | ------------------------------------------------------------------------------------- |
-| The list of tools to load             | 16,000 | 5,500           | a name and a sentence per tool, in place of the description                           |
-| The nine tools that are always loaded | 12,700 | 9,000 to 11,000 | `retry_tool_call` and the plan's tools when they're needed; the descriptions reviewed |
-| The hand-written sections             | 11,300 | 6,000 to 7,000  | rules 1 to 4                                                                          |
-| The page's part                       | 4,200  | 3,500           | its form                                                                              |
-| The list of skills                    | 2,000  | 1,500           | descriptions that say when to load, without shouting                                  |
-| **The head**                          | 46,300 | about 27,000    | about 40% less: 6,800 tokens in place of 11,600                                       |
+| Part                                  | Today  | After            | How                                                         |
+| ------------------------------------- | ------ | ---------------- | ----------------------------------------------------------- |
+| The list of tools to load             | 16,000 | 5,500            | a name and a sentence per tool, in place of the description |
+| The nine tools that are always loaded | 12,700 | 10,500 to 11,500 | the load tools name nothing; the descriptions reviewed      |
+| The hand-written sections             | 11,300 | 6,000 to 7,000   | rules 1 to 4                                                |
+| The page's part                       | 4,200  | 3,500            | its form                                                    |
+| The list of skills                    | 2,000  | 1,500            | descriptions that say when to load, without shouting        |
+| **The head**                          | 46,300 | about 28,000     | about 40% less: 7,000 tokens in place of 11,600             |
 
 In money the size is little once the head is cached: 4,800 tokens are 0.05 cents
 a request when read, 2 cents when written for an hour. The reasons are the other
@@ -696,7 +697,7 @@ description's first sentence, cut by code. Recommended: (a). Cutting a sentence
 is fragile ("e.g. DeepL via Drupal"), and a project's tools keep working
 unchanged.
 
-**Decision:** open.
+**Decided (Jan, 2026-12-25): all five as recommended.**
 
 ## The order of the work
 
