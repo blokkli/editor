@@ -27,7 +27,7 @@ export default defineBlokkliAgentTool({
   paramsSchema,
   resultSchema,
   execute(ctx, params) {
-    const { blocks, state, selection, types, $t } = ctx.app
+    const { blocks, state, selection, types, definitions, $t } = ctx.app
 
     const result: z.infer<typeof resultSchema> = {}
     const affectedUuids: string[] = []
@@ -52,6 +52,7 @@ export default defineBlokkliAgentTool({
         availableOptions,
         state.mutatedOptions,
         uuid,
+        definitions.resolveDefinitionString,
       )
       affectedUuids.push(uuid)
     }

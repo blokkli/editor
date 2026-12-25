@@ -51,34 +51,23 @@ function formatPageOptions(app: BlokkliApp): string[] {
     definition.globalOptions as string[] | undefined,
     app.definitions.globalOptions.value as Record<string, any>,
   )
+  // In the user's interface language, as the options form shows them.
   const current = buildBlockOptionsMap(
     available,
     app.state.mutatedOptions,
     'HOST',
+    app.definitions.resolveDefinitionString,
   )
-  // A definition's labels may be one per language ({ en, de }).
-  const label = (value: unknown) =>
-    app.definitions.resolveDefinitionString(
-      value as Parameters<
-        BlokkliApp['definitions']['resolveDefinitionString']
-      >[0],
+  return available.flatMap(({ property }) => {
+    const option = current[property]
+    if (!option) return []
+    const choices = Object.entries(option.options ?? {}).map(
+      ([value, label]) => `${value}: ${label}`,
     )
-  return available.map(({ property, option }) => {
-    const choices =
-      'options' in option && option.options
-        ? Object.entries(option.options as Record<string, unknown>).map(
-            ([value, choice]) =>
-              `${value}: ${label(
-                choice && typeof choice === 'object' && 'label' in choice
-                  ? choice.label
-                  : choice,
-              )}`,
-          )
-        : []
     const values = choices.length
       ? ` values="${escapeXml(choices.join('; '))}"`
       : ''
-    return `  <PageOption name="${escapeXml(property)}" label="${escapeXml(label(option.label))}" value="${escapeXml(String(current[property]?.currentValue ?? ''))}"${values} />`
+    return `  <PageOption name="${escapeXml(property)}" label="${escapeXml(option.label)}" value="${escapeXml(String(option.currentValue))}"${values} />`
   })
 }
 

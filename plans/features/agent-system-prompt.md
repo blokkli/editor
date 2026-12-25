@@ -771,8 +771,9 @@ No request rewrote the history.
 
 **Not the model's:**
 
-- `get_paragraph_options` gives every option's label as `[object Object]`: the
-  model sets values by their keys alone.
+- `get_paragraph_options` gave every option's label as `[object Object]`: the
+  model set values by their keys alone. Fixed since, so case 5 of a later run
+  reads the labels.
 - The delegated rewrite of case 1 ended as "no changes" (once). It runs on the
   small model, which is new (Claude Haiku 5.5): to try again before it counts.
 - The page of case 10 has no text that the readability check flags, so the case

@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest'
-import { applyOperations, applySelectorOperation } from './helpers'
+import { resolveDefinitionString } from '#blokkli/editor/helpers/options'
+import {
+  applyOperations,
+  applySelectorOperation,
+  buildBlockOptionsMapFromDefinitions,
+  extractOptionLabels,
+  type LabelResolver,
+} from './helpers'
 
 /**
  * `applySelectorOperation` parses the whole field, replaces one element's
@@ -132,5 +139,72 @@ describe('applyOperations', () => {
         { search: 'Two.\n', replace: '2.\n' },
       ]),
     ).toBe('A\r\n2.\nC\r\nD')
+  })
+})
+
+/**
+ * A definition's labels are a text, or one per language (`{ en, de }`). The
+ * model gets the one of the user's interface language, as the options form
+ * shows it: never the object, and never "[object Object]".
+ */
+describe('the labels of options', () => {
+  const german: LabelResolver = (value) => resolveDefinitionString(value, 'de')
+
+  it("resolves a choice's label of every kind of choice", () => {
+    expect(
+      extractOptionLabels(
+        {
+          options: {
+            plain: 'Plain',
+            perLanguage: { en: 'Switzerland', de: 'Schweiz' },
+            withLabel: { label: 'One column', columns: [1] },
+            withLabelPerLanguage: {
+              label: { en: 'Two columns', de: 'Zwei Spalten' },
+              columns: [1, 1],
+            },
+          },
+        },
+        german,
+      ),
+    ).toEqual({
+      plain: 'Plain',
+      perLanguage: 'Schweiz',
+      withLabel: 'One column',
+      withLabelPerLanguage: 'Zwei Spalten',
+    })
+  })
+
+  it('has no choices for an option without them', () => {
+    expect(extractOptionLabels({ type: 'text' }, german)).toBeUndefined()
+  })
+
+  it("resolves an option's own label and description", () => {
+    expect(
+      buildBlockOptionsMapFromDefinitions(
+        {
+          columns: {
+            type: 'radios',
+            label: { en: 'Columns', de: 'Spalten' },
+            description: { en: 'How many', de: 'Wie viele' },
+            default: '2',
+            options: {
+              '2': { label: { en: 'Two', de: 'Zwei' } },
+              '3': { label: { en: 'Three', de: 'Drei' } },
+            },
+          },
+          rows: { type: 'number', label: 'Rows', default: 1, min: 0, max: 8 },
+        },
+        german,
+      ),
+    ).toEqual({
+      columns: {
+        type: 'radios',
+        label: 'Spalten',
+        description: 'Wie viele',
+        currentValue: '2',
+        options: { '2': 'Zwei', '3': 'Drei' },
+      },
+      rows: { type: 'number', label: 'Rows', currentValue: 1, min: 0, max: 8 },
+    })
   })
 })

@@ -12,11 +12,19 @@ import type { BlockOptionsMap } from './schemas'
 import type { FieldValueType } from '#blokkli/editor/providers/fieldValue'
 
 /**
- * Extract a simple key→label map from the various radios/checkboxes option formats.
- * Handles plain strings, icon objects, color objects, grid objects, etc.
+ * Resolves a text of a definition, which is one text or one per language
+ * (`{ en, de }`), to the text of the user's interface language: the editor's
+ * `definitions.resolveDefinitionString`.
+ */
+export type LabelResolver = BlokkliApp['definitions']['resolveDefinitionString']
+
+/**
+ * The choices of a radios or checkboxes option, as key → label. A choice is
+ * its label, or an object with a label (a column layout, a colour, an icon).
  */
 export function extractOptionLabels(
   option: Record<string, unknown>,
+  resolve: LabelResolver,
 ): Record<string, string> | undefined {
   if (!('options' in option) || !option.options) return undefined
 
@@ -24,17 +32,14 @@ export function extractOptionLabels(
   const labels: Record<string, string> = {}
 
   for (const [key, value] of Object.entries(raw)) {
-    if (typeof value === 'string') {
-      labels[key] = value
-    } else if (
-      typeof value === 'object' &&
-      value !== null &&
-      'label' in value
-    ) {
-      labels[key] = String((value as { label: string }).label)
-    } else {
-      labels[key] = key
-    }
+    const label =
+      typeof value === 'object' && value !== null && 'label' in value
+        ? value.label
+        : value
+    labels[key] =
+      typeof label === 'string' || (typeof label === 'object' && label !== null)
+        ? resolve(label as Parameters<LabelResolver>[0]) || key
+        : key
   }
 
   return labels
@@ -47,6 +52,7 @@ export function buildBlockOptionsMap(
   availableOptions: OptionItem[],
   mutatedOptions: Record<string, Record<string, string>>,
   uuid: string,
+  resolve: LabelResolver,
 ): BlockOptionsMap {
   const result: BlockOptionsMap = {}
 
@@ -59,7 +65,11 @@ export function buildBlockOptionsMap(
     )
     const currentValue = getRuntimeOptionValue(opt.option, rawValue) ?? ''
 
-    result[opt.property] = buildBlockOptionEntry(opt.option, currentValue)
+    result[opt.property] = buildBlockOptionEntry(
+      opt.option,
+      currentValue,
+      resolve,
+    )
   }
 
   return result
@@ -70,6 +80,7 @@ export function buildBlockOptionsMap(
  */
 export function buildBlockOptionsMapFromDefinitions(
   options: Record<string, Record<string, unknown>>,
+  resolve: LabelResolver,
 ): BlockOptionsMap {
   const result: BlockOptionsMap = {}
 
@@ -77,6 +88,7 @@ export function buildBlockOptionsMapFromDefinitions(
     result[key] = buildBlockOptionEntry(
       opt,
       opt.default as string | boolean | number | string[],
+      resolve,
     )
   }
 
@@ -84,23 +96,26 @@ export function buildBlockOptionsMapFromDefinitions(
 }
 
 /**
- * Build a single block option entry from an option definition and a current value.
+ * One option as the model gets it: its type, its label, description and
+ * choices in the user's interface language, and a value.
  */
-function buildBlockOptionEntry(
+export function buildBlockOptionEntry(
   opt: Record<string, unknown>,
   currentValue: string | boolean | number | string[],
+  resolve: LabelResolver,
 ): BlockOptionsMap[string] {
+  type Text = Parameters<LabelResolver>[0]
   const entry: BlockOptionsMap[string] = {
     type: opt.type as string,
-    label: opt.label as string,
+    label: resolve(opt.label as Text),
     currentValue,
   }
 
   if (opt.description) {
-    entry.description = opt.description as string
+    entry.description = resolve(opt.description as Text)
   }
 
-  const labels = extractOptionLabels(opt)
+  const labels = extractOptionLabels(opt, resolve)
   if (labels) {
     entry.options = labels
   }

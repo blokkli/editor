@@ -41,7 +41,10 @@ export default defineBlokkliAgentTool({
     return {
       result: {
         type: params.type,
-        options: buildBlockOptionsMapFromDefinitions(def.editor.options),
+        options: buildBlockOptionsMapFromDefinitions(
+          def.editor.options,
+          ctx.app.definitions.resolveDefinitionString,
+        ),
       },
       label: $t(
         'aiAgentGetChartTypeOptionsDone',

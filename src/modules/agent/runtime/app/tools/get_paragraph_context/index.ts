@@ -365,6 +365,7 @@ export default defineBlokkliAgentTool({
           availableOptions,
           state.mutatedOptions,
           params.uuid,
+          ctx.app.definitions.resolveDefinitionString,
         )
       }
     }
