@@ -594,15 +594,131 @@ the tables of "Measured", with the capture spec and its script.
 **Decided (Jan, 2026-12-25): the capture as a spec of the repository, and the
 model test as a test of the model's work, not of the server.**
 
+## The validation (2026-12-25)
+
+A Plan agent read the nine decisions against the code, without changing or
+running anything. Its main claims were checked again in the code.
+
+**What holds as decided:**
+
+- **The order.** After 4b the tools of the head are the site's: the names come
+  from the editor, filtered by the adapter's methods (made from the schema) and
+  `isAvailable`; sorting, modes and deferral don't depend on the page or the
+  user. A `gone` stub is always deferred, so outside what the cache reads. The
+  sections that move to the site's part read nothing of the page (`interaction`
+  reads no context, `security` only `isDebugMode`).
+- **The page's part in the system prompt.** The summary sends the same head, and
+  a restore builds it anew from the page's context.
+- **The breakpoints.** The SDK's types take `ttl: '1h'` on a text block. A hint
+  is part of neither the guard's fingerprint nor the head's hash. One hint on
+  the last block of each scope that has a section, and one on the last message:
+  four at most, the hour before the five minutes.
+- **`scope`.** No file of the sandbox, the playground or a module defines a
+  section, so the change breaks nothing here.
+
+**What the plan missed, settled without a question:**
+
+1. **`load_skills` is declared only on a page that has skills** (`isDeclared`).
+   A page without any would get other tools and share nothing. It's declared
+   always. An unknown name is already answered ("Skills not found"); the model
+   never reached that, since the enum refused first.
+2. **The `skills` scope would leak the page:** a resolved skill has its
+   `content` (written from the page) and a `label` in the user's interface
+   language. The scope gets skills as name, English label, description and tools
+   only.
+3. **A scope's context is an object of its own at run time,** not only a type:
+   today every section gets the same object.
+4. **4b is more than removing `isAvailable`:**
+   - the three write tools refuse late, after a compile attempt without a token
+     (`prepareWrite`); the three read tools have no check;
+   - the skill says "If the composition tools aren't available, the user may not
+     write compositions", which becomes false;
+   - a refused call with a long input gets the retry offer, also when no change
+     of the input can fix it: a refusal for a permission is marked, and gets
+     none;
+   - the routing preloads the skill and its tools for a user who may not use
+     them (accepted: the head no longer knows permissions, and the case is
+     rare).
+5. **Texts outside the sections name sections by their title:** "Additional
+   Tools" (`load_tools`), "Edit Modes" (the refusal of a call the mode doesn't
+   allow), "Content Search Tabs" (`search_content`). Specs name sections by id.
+   They change with the rewrite.
+6. **The transcript's sections have no scope.** They get one: the E2E spec and
+   the capture need it.
+7. **Every phase changes the head's hash,** so a stored conversation is restored
+   as `rebuilt` and loses its reasoning. As designed; nothing to migrate.
+8. **Two things only a sentence of the docs guards:** a project's `isAvailable`
+   can read anything of the editor, and `StablePageContext.interfaceLanguage` is
+   the user's. A tool or a `page` section that reads them ends what is shared.
+9. **More docs than the plan named:** `architecture.md` (the plan's tools, the
+   list of declared tools, "Prompt Caching"), `custom-tools.md`,
+   `custom-skills.md`, `configuration.md`, the skills `agent`, `composition` and
+   `agent-e2e-testing`, the JSDoc of `isAvailable` and of
+   `defineBlokkliAgentSystemPrompt`.
+
+**To decide:**
+
+**V1. `retry_tool_call` when it's needed (rule 2 of point 8).** It can't come
+with the refusal as things are: a result that refers to a tool is sent as the
+names alone ("The API adds the tools' definitions where the result names them,
+and takes no text beside the names", `anthropic.ts`), so the refusal's error and
+its hint would be lost. Every other way is a new mechanism, for Anthropic only
+(OpenAI and older models declare every tool in full), with a new check of the
+words the model was checked with. It saves 1,400 characters of a cached head.
+Recommended: it stays declared, and rule 2 loses that item.
+
+**V2. The plan's tools.** `create_plan` can't come with a result: nothing
+precedes the need, so it would be a tool to load, with a `load_tools` call
+before every plan. Recommended: both tools stay declared (1,300 characters), and
+only the text moves: how a plan runs comes with the approval's result, and with
+the summary of a conversation whose plan still runs. It moves with the rewrite,
+not before: one change of what the model reads about plans, tested once.
+
+**V3. Reading a composition without the permission.** Decided in point 4: the
+six tools check the permission. The backend lets whoever may edit the page read
+a composition's source; only writing needs the permission. Options: (a) all six
+refuse; (b) the guide and the three write tools refuse, `get_composition` and
+`get_composition_html` answer. Recommended: (b). Such a user can still ask what
+a section says, and the guide, which is only for writing, costs nothing.
+
+**V4. The cost the panel shows.** It multiplies the tokens written to the cache
+by one price (`pricing.cacheWrite`, 1.25 times the input's). An hour's write
+costs 2 times: the head's first write would be shown 37% too low. The API
+reports the tokens by lifetime. Options: (a) the provider passes the split, and
+a model's pricing gets a price for the hour's write (optional, default 1.6 times
+`cacheWrite`); (b) accept the figure. Recommended: (a), with the lifetimes.
+
+**V5. Where a tool's line in the list comes from.** The list has "a name and a
+sentence per tool", and a tool only has its description. Options: (a) an
+optional `summary` on `defineBlokkliAgentTool`: what the tool is for, in a
+sentence; a tool without one is listed with its description, as today; (b) the
+description's first sentence, cut by code. Recommended: (a). Cutting a sentence
+is fragile ("e.g. DeepL via Drupal"), and a project's tools keep working
+unchanged.
+
+**Decision:** open.
+
 ## The order of the work
 
 1. The model and its effort (point 1): done.
 2. The baseline: Jan runs the model test on the unchanged prompt.
-3. A validation pass: a Plan agent checked the decisions against the code ("The
-   validation").
-4. The structure (points 2 to 7), in phases, each with its specs. Then the
-   head's size again.
-5. The draft of the new prompt (point 8). Jan reads it.
+3. The validation: done; its five points are decided first.
+4. The structure, one commit each, the specs first and seen failing:
+   - **A. The permission when a tool runs** (4b, V3): the composition tools, the
+     marked refusal, the skill's sentence. A spec on the tools the editor names,
+     and an E2E as a user without the permission.
+   - **B. Load tools that name nothing** (5): both definitions the same whatever
+     there is to load; `load_skills` always declared; an unknown skill is an
+     error result, not a refused shape.
+   - **C. `scope` and the order** (2, 7): the types with a context per scope,
+     the thirteen sections, the scope in the transcript, a tool's `summary` (V5)
+     as a property that nothing writes yet.
+   - **D. The lifetimes** (6), and the cost by lifetime (V4).
+   - **E. The checks** (9): the E2E on the transcript (two pages, two users),
+     then the head's size again.
+5. The draft of the new prompt (point 8): the sections, the tools' summaries,
+   the skills' descriptions, the plan's text for the approval (V2), and the
+   texts that name a section. Jan reads it.
 6. The new prompt is built. The model test, all cases, against the baseline.
    Then the head's size again.
 
