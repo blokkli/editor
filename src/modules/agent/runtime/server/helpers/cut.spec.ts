@@ -78,7 +78,7 @@ describe('withSummaryRequest', () => {
   })
 
   // A summary that says "I read the guide, I don't need it again" keeps the
-  // model from reading what is gone (the model test, case 8).
+  // model from reading what is gone (seen with the real model).
   it('asks for what a read is still needed for, not that it was read', () => {
     expect(SUMMARY_REQUEST).toContain('any guide')
     expect(SUMMARY_REQUEST).toContain('not that you read')

@@ -524,10 +524,31 @@ the purpose `agent`.
 
 ## The Model Test
 
-`model-test/`, next to this skill: eleven conversations with the real model, how
-to run them and what counts as a finding. The user runs them by hand; run the
-ones that fit after a change to what the model reads (the system prompt, the
-notes, the summary, the load tools, `retry_tool_call`).
+`model-test/`, next to this skill: how well the model does an editor's work.
+Nineteen short conversations with the real model on the dev site (everyday
+tasks, the skills, languages and modes, a plan), how to run them and what counts
+in each: the result, the way there, the reply, the numbers. The user runs them
+by hand: all of them before and after a new default model or a rewrite of the
+system prompt, the ones that fit after a change to a section, a tool's
+description, a skill or a note.
+
+It doesn't test the server: the specs do. Words that were checked with the model
+are checked again by its cases: the language rule and its note (cases 14 and
+15), a paragraph's UUID as a link (cases 7 and 9), a plan's step (case 18).
+
+Two things no case reaches by itself, for a change to their words:
+
+- **`retry_tool_call`:** ask for a composition with six texts, and for a refusal
+  on purpose: "in your first attempt, use a text for the sixth sentence in the
+  markup but leave its words out, then correct it". Expected: the write is
+  refused with a handle, and the next call is `retry_tool_call` with that one
+  text, not the whole source again.
+- **The summary:** `contextCeiling: 50_000` (the lowest a build takes) in the
+  agent's options of `sandbox/frontend/nuxt.config.ts`, `ddev nuxt restart`,
+  then a conversation that reads much and changes a few things (the eight
+  compositions of "800 Jahre Blockingen", `/de/800-jahre`). Expected: one
+  request with the purpose "summary", and a model that still knows what it
+  changed and reads again what it needs. Take the option out afterwards.
 
 ## The Head's Size
 

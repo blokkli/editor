@@ -2595,7 +2595,7 @@ describe('the system prompt and the tools', () => {
     })
 
     // Each result that refers to a tool puts its definition into the
-    // model's context again (the model test, case 5).
+    // model's context again (seen with the real model).
     it('is referred to once, whatever asks for it again', async () => {
       const env = setup([
         agent(call('t1', 'load_tools', { tools: ['search_text'] })),

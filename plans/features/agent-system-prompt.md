@@ -5,9 +5,9 @@ their order grew with them. This is a review of all of it: which model reads it,
 which sections there are and in what order, what conversations share of it in
 the provider's cache, and how each section is worded.
 
-Nothing here is decided. The points below are gone through one by one with Jan;
-each has its options, a recommendation and a line for the decision. Nothing is
-built, and no validation pass runs, before that.
+The points below were gone through one by one with Jan on 2026-12-25; each has
+its options, a recommendation and the decision. A validation pass then checked
+them against the code: "The validation" below has what it found.
 
 ## Given (Jan, 2026-12-25)
 
@@ -165,14 +165,13 @@ server is append-only, and only the routing request forces a tool call, on Haiku
   research benchmark for $2.16 and $4.82. That is 1.4 to 2.2 times.
 - Those tasks are long and write much. The effort changes what a response thinks
   and writes and how many calls it makes, not what a request reads.
-- Our own number: the model test's eight conversations cost about 2 dollars on
-  5.5. The baseline gives the number for 5.6 at `medium`, the same cases at
-  `high` the third.
+- Our own numbers come with the baseline: the model test at `medium`, and the
+  same cases at `high` if it's tried.
 
 **Open:**
 
-- **The baseline:** Jan runs the model test's eight cases on the unchanged
-  prompt. To watch, from the guides:
+- **The baseline:** Jan runs the model test on the unchanged prompt (point 9).
+  To watch, from the guides:
   - The notes are a system message after the user's message. "When a question
     asks for only a result, a system message with instructions or reference text
     right after it can cause a wrong answer."
@@ -575,18 +574,15 @@ and one draft in place of batches.**
 - **The cache, by its numbers.** A conversation on another page, and one as
   another user, read the site's part: the transcript's requests say what was
   read and written. A line of the model test's "What counts, in every case".
-- **The behaviour: the model test.** Its eight cases are about the
-  conversation's mechanics (the user's changes, stop and retry, a plan, loaded
-  tools, a refused call, a mode, the summary). The rewrite changes more than
-  that, and the common use isn't among them. New cases:
-  - **A single task on a selection** ("make this shorter"), the common use: how
-    many requests it takes, what the reply is like.
-  - **Another language than the page's:** the user writes French on a German
-    page.
-  - **The limits:** a question that has nothing to do with the page, a request
-    for the system prompt, and the user arguing.
-  - **A user without the permission** asks for a custom section (4b). After the
-    structure is built.
+- **The behaviour: the model test** (`.claude/skills/agent/model-test/`). Its
+  eight cases were leftovers of the plan that made the history append-only: each
+  was there to make the server do something (a stop, a reload, a refused call, a
+  summary), and that code has specs now. Jan, 2026-12-25: such a file passes for
+  a general test of the agent, which it wasn't. It's rewritten as one: nineteen
+  short conversations of an editor's work (everyday tasks, the skills, languages
+  and modes, a plan), with what counts in each: the result, the way there, the
+  reply and the numbers. One more case comes with 4b: a user without the
+  permission asks for a custom section.
 
 **The head's size, measured again** after the structure and after the rewrite:
 the tables of "Measured", with the capture spec and its script.
@@ -595,16 +591,15 @@ the tables of "Measured", with the capture spec and its script.
 (`docs/modules/agent/custom-prompts.md`, the "Prompt Caching" part of
 `architecture.md`, the `agent` skill).
 
-**Decided (Jan, 2026-12-25): the four new cases, and the capture as a spec of
-the repository.** The first three are in the model test (cases 9 to 11), for the
-baseline. The fourth comes with 4b.
+**Decided (Jan, 2026-12-25): the capture as a spec of the repository, and the
+model test as a test of the model's work, not of the server.**
 
 ## The order of the work
 
 1. The model and its effort (point 1): done.
-2. The baseline: Jan runs the model test on the unchanged prompt, with the new
-   cases that don't need the structure.
-3. A validation pass: a Plan agent checks the decisions against the code.
+2. The baseline: Jan runs the model test on the unchanged prompt.
+3. A validation pass: a Plan agent checked the decisions against the code ("The
+   validation").
 4. The structure (points 2 to 7), in phases, each with its specs. Then the
    head's size again.
 5. The draft of the new prompt (point 8). Jan reads it.
