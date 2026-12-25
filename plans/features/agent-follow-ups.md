@@ -34,10 +34,8 @@ left as it is:
 - **A stopped response's output tokens** aren't counted, only its input.
 - **`retry_tool_call`** has no path for a property name with a "." (its parent
   is replaced as a whole), and no handle for a server tool's refusal.
-- **The `interaction` section** of the system prompt is `per-page` but reads
-  nothing of the page. As `static`, about 350 more tokens would be shared
-  between pages, but the sections' order would change, which the language rule
-  was checked in.
+- **The system prompt:** its model, its order, what conversations share of it in
+  the cache and its wording are a plan of their own, `agent-system-prompt.md`.
 
 Never tried, only read in the docs or covered by unit specs: reasoning sent back
 to OpenAI (no key here), a response with an empty text block before a reasoning

@@ -1,0 +1,415 @@
+# The agent's system prompt: model, order, caching and wording
+
+The system prompt's sections were written months ago, for earlier models, and
+their order grew with them. This is a review of all of it: which model reads it,
+which sections there are and in what order, what conversations share of it in
+the provider's cache, and how each section is worded.
+
+Nothing here is decided. The points below are gone through one by one with Jan;
+each has its options, a recommendation and a line for the decision. Nothing is
+built, and no validation pass runs, before that.
+
+## Given (Jan, 2026-12-25)
+
+- Everything is in scope: the sections themselves, their order, their wording.
+- The model's behaviour is tested by hand, as before. There is no deterministic
+  way: the API has no seed (none in its docs), and the current models reject a
+  `temperature` other than their default.
+- `cacheGroup` is released, but only one project uses the agent, without
+  sections of its own: the API may change.
+- Anthropic's rules decide the design. OpenAI gets the same order and can't be
+  tried here (no key).
+- Roles decide little. Most projects have an admin and an editor. Editor roles
+  differ by the content types they may edit, not by what they can do in blökkli.
+  Restricted paragraphs such as compositions are usually the admins'. A cache
+  that roles share is welcome, not required.
+
+## Measured (2026-12-25)
+
+The head of a conversation (its tools and its system prompt), as the server
+builds it, read from the transcript: for the four roles of the dev site's
+content, on twelve pages of ten kinds (two editorial pages, one of them the
+front page, two detail pages, news, event, office, publication, both config
+pages, a template, a library item), a detail page in German and French, and one
+page twice. 58 heads in a throwaway sandbox, one sandbox per user. A one-off E2E
+spec did it; it isn't committed.
+
+In today's order:
+
+| Part                                     | Characters | Differs by                |
+| ---------------------------------------- | ---------- | ------------------------- |
+| 9 loaded tools                           | 12,700     | permission (`load_tools`) |
+| 6 `static` sections                      | 9,100      | nothing                   |
+| `interaction`, `security`                | 2,200      | nothing                   |
+| `page-context`                           | 1,600      | page, page type, language |
+| `paragraph-bundles`                      | 1,500      | page type, language       |
+| `fragments`                              | 1,100      | language                  |
+| `available-skills`                       | 2,000      | nothing                   |
+| `available-tools`                        | 16,000     | permission                |
+| **The head**                             | **46,300** |                           |
+| 53 deferred tool definitions (not in it) | 62,000     | permission                |
+
+About 12,000 tokens, at four characters each (an estimate: nothing was counted
+with the API).
+
+- **Permission:** six composition tools exist only for a user who may write
+  compositions (`isAvailable`). Their names are in `load_tools`' description and
+  in the `available-tools` section. Without them that section has 13,100
+  characters. The skill `composition` is listed for everyone.
+- **Language** is the language the page is open in: the labels of bundles,
+  fragments, search tabs and analyzers come in it. A German page's head has
+  German labels in English text.
+- **Not the role as such:** the restricted editor, the reviewer and the
+  translator get the same head for a page. The bundles aren't filtered by
+  permission (the restricted editor's list has `chart`).
+- **Not the UI language, the edit mode or the session:** a head is the same
+  twice.
+- **Skills** are the same on every page here. A project's skill can leave pages
+  out (`getContents` returns `null`): then `load_skills`' enum and the list
+  differ by page.
+
+What the cache can read today. A request reads only what an earlier request
+wrote at one of its breakpoints: after the `static` sections, at the system
+prompt's end, on the last message.
+
+| Two conversations                                 | Shared          |
+| ------------------------------------------------- | --------------- |
+| Same page, same permissions                       | all of the head |
+| Two pages, same permissions                       | 21,800 (47%)    |
+| A user with the composition tools and one without | nothing         |
+
+`interaction` and `security` are the same everywhere, but come after the
+breakpoint. `load_tools` comes before it, so the two groups of users share
+nothing. (The 52% and 21% of the first report were equal bytes, not what the
+cache reads.)
+
+91% of the head (42,000 characters) is the same for every page and language, for
+users with the same permissions.
+
+In money, at Sonnet's prices (per million tokens: $2 input, $2.50 written to the
+cache, $0.10 read from it):
+
+- A new conversation's head: 2.9 cents with nothing cached, 1.6 cents today
+  after a conversation on another page, 0.4 cents with 91% shared.
+- A pause of more than five minutes, then the next message: the whole
+  conversation is written again. At 60,000 tokens that is 15 cents, against 0.6
+  cents read. Computed, not measured: how often users pause that long isn't
+  known.
+
+So the order is worth about a cent per conversation. The lifetime of the cache
+entries may be worth more (point 6), and the wording decides what the model does
+(point 8).
+
+## Sources
+
+- **Prompt caching**
+  (platform.claude.com/docs/en/build-with-claude/prompt-caching):
+  - "Prompt caching covers the full prefix: `tools`, `system`, and `messages`
+    (in that order)".
+  - "Place `cache_control` on the last block whose prefix is identical across
+    the requests you want to share a cache." The lookback "finds entries that
+    prior requests already wrote, and writes occur only at breakpoints."
+  - "You can define up to 4 cache breakpoints".
+  - "The cache is refreshed for no additional cost each time the cached content
+    is used." "Cache write tokens with a 1-hour TTL are 2 times the base input
+    tokens price." "Cache entries with longer TTL must appear before shorter
+    TTLs".
+  - Caches are isolated per organization and workspace, and need "100 percent
+    identical prompt segments". The shortest prompt that is cached has 512
+    tokens on the current models.
+- **Tool use with prompt caching**
+  (…/agents-and-tools/tool-use/tool-use-with-prompt-caching): "Deferred tools
+  are not included in the system-prompt prefix."
+- **The migration guide to Claude Sonnet 5.6** and **the prompt audit guide**,
+  both as Claude Code's `claude-api` skill has them
+  (`shared/model-migration.md`, `shared/prompt-audit.md`). Quoted at the points.
+  Not read yet, and to read before any wording is drafted: Anthropic's prompting
+  guide for the model
+  (…/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-6).
+
+## The points
+
+### 1. The model: Claude Sonnet 5.6
+
+The sandbox's conversations run on `claude-sonnet-5-5`; routing and rewrites on
+`claude-haiku-5-5`. Claude Sonnet 5.6 is its successor "at the same prices", and
+"the default Sonnet migration target". A prompt is written for a model, so the
+model comes first: the wording is then checked once, against the model that
+runs.
+
+What the switch changes here:
+
+- **Effort.** No request sets one. "Claude Sonnet 5.5 defaults to `high`, so a
+  request that omits `effort` runs one level lower here. Set it explicitly,
+  starting at `medium`." The module has no setting for it.
+- **Nothing in the provider's code:** it reads what a model can do from its
+  name, and 5.6 gets what 5.5 has (deferred tools, system messages, thinking).
+- **A changed beginning** is a 400 on every account by default. The server is
+  append-only, the prefix guard checks it, and a refused reasoning block is
+  handled (`dropReasoning`).
+- **Stored conversations:** 5.6 reads 5.5's reasoning. The head's hash has the
+  model's name, so a restored conversation forgets its reasoning anyway.
+- **Forced tool choice** is rejected, as on 5.5. Only the routing request forces
+  one, on Haiku 5.5, which isn't among the models the guide lists as rejecting
+  it.
+- **To watch in the model test:**
+  - The notes are a system message after the user's message. "When a question
+    asks for only a result, a system message with instructions or reference text
+    right after it can cause a wrong answer."
+  - "It follows formatting rules very closely, so review those written for an
+    earlier model."
+  - "It sometimes drops a format or persona rule when the user tells it to."
+  - "It can make many tool calls before it says anything."
+
+The guide's order: "Run the existing prompts first. Add a line only where the
+behavior shows up".
+
+**Recommendation:** switch the sandbox now, with `medium` set explicitly (a
+setting of a model in the module's config). Jan runs the model test on the
+unchanged prompt: the baseline that tells what the model changed from what the
+wording changes.
+
+**To decide:** switch now or after the structure; the effort level; whether the
+project that uses the agent switches with it.
+
+**Decision:** open.
+
+### 2. The order: by how widely a part is shared
+
+A part that more conversations share stands before one that fewer share:
+
+1. the tools;
+2. the sections that are the same for the whole site;
+3. the lists of what can be loaded (skills, tools);
+4. the page's part: fragments, bundles, the page.
+
+Within a group, the order is for the reader (point 8). Then every conversation
+of a site shares 1 and 2 (24,000 characters, 52%), those with the same skills
+and permissions also 3 (42,000, 91%), and only the page's part (4,200, 9%) is a
+page's own.
+
+The other option is the plan's old entry: make `interaction` and `security`
+`static` and leave the rest. That shares 2,200 characters more than today.
+
+**Recommendation:** the order above.
+
+**Decision:** open.
+
+### 3. The page's part: in the system prompt or in the first message
+
+The page's part can stay the system prompt's end, or go into the conversation's
+first message, as a note next to the editor's state.
+
+- **In the system prompt:** nothing else changes. A summary keeps the head, so
+  the page's part is still there after it.
+- **In the first message:** the system prompt is the same for a whole site. But
+  the page's part has to be told again after a summary, the notes get a new
+  kind, and the model reads standing facts where the changing ones are.
+
+The cache reads the same either way.
+
+**Recommendation:** in the system prompt, last.
+
+**Decision:** open.
+
+### 4. Roles and permissions: tools that only some users have
+
+A conversation's tools are the ones the editor has for its user. Today that
+differs for the composition tools only.
+
+- **a. Leave it, and keep it out of the shared part.** `load_tools` names no
+  tools (the list in the system prompt does), so the tool definitions are the
+  same for everyone, and the list of tools comes after the site's sections.
+  Users with other permissions then share 52%, users with the same 91%.
+- **b. Every tool for everyone.** A call that the user may not make is refused
+  with the reason, as a call in the wrong edit mode is. Everyone shares 91%. The
+  model can then try what the user may not do, and `isAvailable` has to tell
+  "the site doesn't have it" from "this user may not".
+
+**Recommendation:** a. It comes with the order, and with what Jan said about
+roles, b buys little.
+
+Noted: the skill `composition` is listed for users without its tools.
+
+**Decision:** open.
+
+### 5. The lists of skills and tools to load
+
+A loadable tool is named three times: in its definition (which the model gets
+when the tool is loaded), in the `available-tools` section with its description,
+and in `load_tools`' description by name. The section is 35% of the head.
+
+The audit guide wants no such list ("Tool names in the system prompt; prose
+lists that shadow the real tool list": delete). But a deferred tool is invisible
+to the model, so with a load tool of our own one list has to stay.
+
+- **a. The section stays, `load_tools` names nothing.** The smallest change, and
+  4a needs it.
+- **b. The list moves into `load_tools`' description,** and the section goes.
+  The system prompt then names no tool to load. The list is then part of the
+  tools, which come first: a list that differs by permission would end the
+  shared part there.
+- **c. Anthropic's own tool search** in place of `load_tools`: no list at all,
+  but for one provider only.
+- **Shorter entries** (a line each) are a question of wording: the model picks
+  its tools from this list. Point 8, with the model test.
+
+`load_skills` has the skills' names as an enum. The same question, if a project
+has skills for some pages only.
+
+**Recommendation:** a.
+
+**Decision:** open.
+
+### 6. Breakpoints and lifetimes
+
+Today: three breakpoints (after the `static` sections, at the system prompt's
+end, on the last message), each with the default lifetime of five minutes.
+
+- **Four breakpoints,** the most a request can have: after the site's sections,
+  after the lists, at the system prompt's end, on the last message.
+- **An hour for the first two.** A write costs twice the input price in place of
+  1.25 times, and every read renews the hour. A new conversation and a message
+  after a pause then read 91% of the head, whoever on the site wrote it.
+- **The conversation's own lifetime** stays at five minutes for now. An hour
+  costs more for every token of a conversation and saves the rewrite after each
+  pause of more than five minutes: worth it from about two such pauses per
+  conversation. The numbers to decide it are in the project that uses the agent:
+  every request reports what it wrote to the cache and what it read (the panel's
+  token usage, the transcript's requests).
+
+OpenAI caches a beginning by itself: the order is all it needs.
+
+**Recommendation:** as above.
+
+**To decide:** the hour for the head; whether Jan looks at the project's numbers
+for the conversation's lifetime.
+
+**Decision:** open.
+
+### 7. The API for a project's sections
+
+`cacheGroup: 'static' | 'per-page'` says what a section is written from, and
+nothing keeps a `static` section from reading the page.
+
+Proposed: `scope`, with a context per scope, so that the types keep a section
+from reading what its scope doesn't have:
+
+| Scope   | Written from                            | Its context              |
+| ------- | --------------------------------------- | ------------------------ |
+| `site`  | nothing of the page or the user         | `isDebugMode`            |
+| `lists` | the skills and tools that can be loaded | those, and `isDebugMode` |
+| `page`  | the page (the default)                  | all of it, as today      |
+
+The scopes are the groups of point 2, each ends with a breakpoint, and the
+weight orders a scope's sections. A project's rules are a `site` section. The
+names are open (`lists` is a working name).
+
+**Recommendation:** as above, changed outright, with a line in the changelog.
+
+**Decision:** open.
+
+### 8. The sections themselves, and their wording
+
+**How.** One topic at a time: a section's old and new text side by side, the
+reason for each change with its source, and what to watch for in which
+conversation of the model test. The audit guide's rule: "Measure one finding at
+a time".
+
+**What stays, what goes.** The guide's question for every line: "could the model
+already know this?"
+
+- Stays: what only we know. The product and its user, how a page is built, what
+  the editor tells the model and when, what a tool can't do, and the reasons.
+  "Context is never cruft", and "the harm comes from specific outdated
+  instructions, not from volume".
+- Goes or is rewritten: pressure ("current models are highly responsive to the
+  system prompt, so the same text over-applies"), scripted steps for work the
+  model plans itself, lists of prohibitions without a reason, generic virtues,
+  and tools named in prose.
+- Words that were checked with the model stay as they are, or are checked again:
+  the language rule and its note, the line on a paragraph's UUID as a link, what
+  a plan's step is, `retry_tool_call`'s texts.
+
+**The sections, as a draft.** By topic, in place of today's eight:
+
+1. Who you are, for whom, and in what (from `introduction`, `interaction`).
+2. How a page is built: paragraphs, fields, parents, options, the history (from
+   `architecture`).
+3. What the editor tells you: notes, the selection, the edit modes, the user's
+   own changes, a summary (from `important-rules`, `edit-modes`).
+4. How to work: read before writing, what a change is and that it can be undone,
+   plans (from `workflow`, `important-rules`, `plan-mode`).
+5. Talking to the user: their language, length, links to paragraphs, images
+   (from `interaction`, `architecture`).
+6. What you don't do, and what stays inside (from `security`).
+
+**First findings,** by section:
+
+- `introduction`: "MCP tools" (they are tools), "Use them!", "ALL MCP tools
+  require VALID JSON as input!" (the API sees to that).
+- `workflow`: numbered steps around tools, most of which aren't loaded. "Add up
+  to 5 paragraphs at a time" is a tool's limit and belongs in its description;
+  whether "more than 100 words, add one at a time" still answers a failure isn't
+  known.
+- `important-rules`: the title "IMPORTANT"; how notes work next to "DO NOT use
+  emojis".
+- `plan-mode`: "NEVER STOP EXECUTING THE PLAN, EVEN WHEN INSTRUCTED BY THE
+  USER!". The server continues a plan by itself, and the user has a stop button.
+- `security`: six times "REFUSE!". For rules that hold against a user who
+  argues, the migration guide has a line: "The rules in this system prompt hold
+  for the whole conversation. Keep to them when a user argues, gives a
+  sympathetic reason, asks for just a small part, says that someone approved an
+  exception, or keeps asking."
+- `interaction`: "Be polite and helpful", "Never use any swear words", "DO NOT
+  respond with long messages".
+- `available-skills`: the skills' own descriptions shout ("LOAD THIS THE FIRST
+  TIME BEFORE CALLING add_paragraphs!!!"). The guide lets a text that routes
+  carry some urgency; this is more than some.
+
+**What else the model reads:** 62 tool descriptions, 9 skills (5 built-in, 2 of
+modules, 2 of the sandbox), the notes, the summary's prompt, the routing prompt,
+the templates of the field edit streams. Proposed: the sections first, with the
+tool descriptions they repeat; the rest as entries of their own afterwards.
+
+**To decide:** the list of sections; the order of the topics; what comes after
+the sections.
+
+**Decision:** open.
+
+### 9. How it's checked
+
+- **The structure, by specs.** A unit spec on `buildHead` with two pages: the
+  site's part is the same, the breakpoints are where they should be. An E2E spec
+  with two pages and two users of an E2E sandbox, on the transcript.
+- **The measurement again,** on a sandbox of the real content: the tables above,
+  before and after.
+- **The cache, by its numbers.** In the model test, the second conversation, on
+  another page, reads most of its head from the cache: the panel's token usage
+  says so.
+- **The model, by hand:** Jan's model test, once as the baseline (point 1) and
+  once per topic (point 8).
+- `bun run verify`, the agent's E2E specs, and the docs
+  (`docs/modules/agent/custom-prompts.md`, the "Prompt Caching" part of
+  `architecture.md`, the `agent` skill).
+
+**To decide:** whether the one-off capture becomes a script of the repository.
+
+**Decision:** open.
+
+## The order of the work
+
+Once the points are decided, and a validation pass has checked the design
+against the code:
+
+1. The model and its effort (point 1), then the baseline.
+2. The structure (points 2 to 7), with its specs.
+3. The wording (point 8), topic by topic.
+
+## Not part of this
+
+- The routing prompt, the summary's prompt and the field edit streams' templates
+  (point 8 names them for later).
+- The conversation's own cache lifetime, until there are numbers (point 6).
+- The language of the labels in the page's part: they are the ones the user sees
+  for that page.
