@@ -123,7 +123,9 @@ so reorder-by-mistake doesn't break it.
 
 ## Test seams: `window.__BLOKKLI__`
 
-- **`.app`** — full `BlokkliApp` from `useBlokkli()`. Drive and assert.
+- **`.app`** — full `BlokkliApp` from `useBlokkli()`. Drive and assert. It's
+  there while an editor is open: an editor that closes takes it away, also when
+  the page stays (another tab took the editor over).
 - **`.test`** — the API of the `test-cases` feature (below). Each case is a
   component inside the feature's `PluginSidebar`, so its API only registers once
   you `openSidebar(page, 'test-cases')`. `.test` is `{}` before that.
@@ -222,6 +224,11 @@ matches either; assert exact: `getAttribute === 'true'`.
   image host (the clipboard's thumbnails) with an image of the fixtures. It and
   `openPage` turn Nuxt DevTools off: its panel can throw, and Nuxt's dev error
   layer then takes the clicks.
+- `openTab(page, address?)` — another tab of the page's browser, with its
+  session, storage and locks: every other page of the tests is a browser of its
+  own. The page has to come from `openEditor` with `tabs: true`, and its browser
+  is closed with `page.context().close()`. It doesn't wait for the editor: a
+  second tab on the same page shows a notice instead (`features/edit-lock`).
 - `openPage(sandbox, user, path)` — logs the user in and opens the path outside
   the editor, e.g. to check what visitors see.
 - `openAnonymousPage(sandbox, { public?, viewport? })` — a page without a

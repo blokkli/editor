@@ -27,27 +27,33 @@
             :is-preview="isPreviewing"
           />
         </PreviewProvider>
-        <EditProvider
+        <EditLock
           v-else-if="isEditing && shouldRender && providerEl"
-          v-slot="{ mutatedEntity }"
-          :provider-el
-          :entity
           :entity-type
           :entity-uuid
-          :entity-bundle
           :language
-          :isolate
-          :permissions
-          :provider-type
-          @ready="isReady = true"
         >
-          <slot
-            :is-editing
-            :can-edit
-            :is-preview="isPreviewing"
-            :entity="mutatedEntity"
-          />
-        </EditProvider>
+          <EditProvider
+            v-slot="{ mutatedEntity }"
+            :provider-el
+            :entity
+            :entity-type
+            :entity-uuid
+            :entity-bundle
+            :language
+            :isolate
+            :permissions
+            :provider-type
+            @ready="isReady = true"
+          >
+            <slot
+              :is-editing
+              :can-edit
+              :is-preview="isPreviewing"
+              :entity="mutatedEntity"
+            />
+          </EditProvider>
+        </EditLock>
       </BlokkliRootErrorBoundary>
       <div v-if="!isReady" style="height: 100vh" />
     </ClientOnly>
@@ -109,6 +115,7 @@ import type {
 import type { ValidProviderTypes } from '#blokkli-build/generated-types'
 import type PreviewProviderSFC from './../editor/components/PreviewProvider.vue'
 import type EditProviderSFC from './../editor/components/EditProvider.vue'
+import type EditLockSFC from './../editor/components/EditLock/index.vue'
 import type BlokkliRootErrorBoundarySFC from './../editor/components/BlokkliRootErrorBoundary.vue'
 import type EditIndicatorSFC from './../editor/components/EditIndicator.vue'
 import type MeasureProviderSFC from './../editor/components/MeasureProvider.vue'
@@ -235,6 +242,16 @@ const EditProvider = (
       )
     : null
 ) as typeof EditProviderSFC
+
+// One editor per page and browser: the editor renders in the tab that has
+// the page's lock.
+const EditLock = (
+  import.meta.client
+    ? defineAsyncComponent(
+        () => import('./../editor/components/EditLock/index.vue'),
+      )
+    : null
+) as typeof EditLockSFC
 
 const BlokkliRootErrorBoundary = (
   import.meta.client

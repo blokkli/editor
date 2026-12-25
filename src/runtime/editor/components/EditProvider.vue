@@ -466,6 +466,8 @@ provide(INJECT_APP, app)
 // from `src/`, so the seam survives there and E2E runs against it.
 // blokkli-test-only:start
 useGlobalBlokkliObject().setApp(app)
+// An editor can close while its page stays (another tab takes it over).
+onUnmounted(() => useGlobalBlokkliObject().unsetApp(app))
 // blokkli-test-only:end
 
 function textWithHighlight(title: string, text: string): string {

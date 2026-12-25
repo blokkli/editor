@@ -3198,6 +3198,28 @@ msgctxt "editLibraryNotAvailable"
 msgid "This reusable block cannot be edited right now."
 msgstr "Dieser wiederverwendbare Block kann momentan nicht bearbeitet werden."
 
+msgctxt "editLockClose"
+msgid "Close editor"
+msgstr "Editor schliessen"
+
+msgctxt "editLockTake"
+msgid "Edit here"
+msgstr "Hier bearbeiten"
+
+msgctxt "editLockText"
+msgid ""
+"The editor can only be open in one tab at a time. When you edit here, it "
+"closes in the other tab, and what is still open there, such as a form, "
+"isn't saved."
+msgstr ""
+"Der Editor kann nur in einem Tab gleichzeitig geöffnet sein. Wenn Sie hier "
+"bearbeiten, wird er im anderen Tab geschlossen. Was dort noch offen ist, "
+"etwa ein Formular, wird nicht gespeichert."
+
+msgctxt "editLockTitle"
+msgid "This page is being edited in another tab"
+msgstr "Diese Seite wird in einem anderen Tab bearbeitet"
+
 msgctxt "editNoLibraryPermission"
 msgid "You do not have permission to edit library items."
 msgstr "Bearbeiten aufgrund fehlender Berechtigung nicht möglich."

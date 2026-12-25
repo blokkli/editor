@@ -3146,6 +3146,28 @@ msgctxt "editLibraryNotAvailable"
 msgid "This reusable block cannot be edited right now."
 msgstr "De wiederverwendbar Block cha momentan nid bearbeitet wärde."
 
+msgctxt "editLockClose"
+msgid "Close editor"
+msgstr "Editor zuemache"
+
+msgctxt "editLockTake"
+msgid "Edit here"
+msgstr "Do bearbeite"
+
+msgctxt "editLockText"
+msgid ""
+"The editor can only be open in one tab at a time. When you edit here, it "
+"closes in the other tab, and what is still open there, such as a form, "
+"isn't saved."
+msgstr ""
+"Dr Editor cha nur in eim Tab uffs Mol offe sii. Wenn Si do bearbeite, würd "
+"er im andere Tab zuegmacht. Was dört no offe isch, zem Bispiil e Formular, "
+"würd nid gspeicheret."
+
+msgctxt "editLockTitle"
+msgid "This page is being edited in another tab"
+msgstr "Die Siite würd inemne andere Tab bearbeitet"
+
 msgctxt "editNoLibraryPermission"
 msgid "You do not have permission to edit library items."
 msgstr "Bearbeite ufgrund fählender Berächtigung nid möglich."

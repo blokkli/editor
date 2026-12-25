@@ -1,4 +1,9 @@
-import { createPage, url, type NuxtPage } from '@nuxt/test-utils/e2e'
+import {
+  createPage,
+  getBrowser,
+  url,
+  type NuxtPage,
+} from '@nuxt/test-utils/e2e'
 import type { JSHandle, Page } from 'playwright-core'
 import type { MockScript } from '#blokkli/agent/shared/types'
 import type { BlokkliApp } from '../../../src/runtime/editor/types/app'
@@ -50,6 +55,13 @@ export type OpenEditorOptions = {
    * once at init (e.g. the open sidebar, `blokkli:sidebar:active:right`).
    */
   localStorage?: Record<string, string>
+
+  /**
+   * The page's browser can have more tabs (`openTab`). Without it, the page
+   * is the only one of its browser, and closing it closes the browser. With
+   * it, close the browser at the end: `page.context().close()`.
+   */
+  tabs?: boolean
 }
 
 /**
@@ -64,21 +76,13 @@ async function disableDevtools(page: Page): Promise<void> {
 }
 
 /**
- * Logs the user into the sandbox, then opens the path in the editor.
- *
- * The agent always has a mock script, so no spec reaches the model. DeepL
- * can't be reached from an E2E sandbox at all (settings.php).
+ * What a page needs before the editor loads in it: the checks, the agent's
+ * mock script and the popups that would lie over the editor.
  */
-export async function openEditor(
-  sandbox: string,
-  user: TestUser,
-  path: string,
-  opts: OpenEditorOptions = {},
-): Promise<Page> {
-  const page = await createPage(undefined, {
-    ignoreHTTPSErrors: true,
-    timezoneId: opts.timezoneId,
-  })
+async function prepareEditorPage(
+  page: Page,
+  opts: OpenEditorOptions,
+): Promise<void> {
   await installCspCheck(page)
   await disableDevtools(page)
   // The clipboard's YouTube thumbnails (DropElement/Video.vue): an image of the
@@ -97,9 +101,46 @@ export async function openEditor(
     },
     { script: opts.mockScript ?? [], entries: opts.localStorage ?? {} },
   )
+}
+
+/**
+ * Logs the user into the sandbox, then opens the path in the editor.
+ *
+ * The agent always has a mock script, so no spec reaches the model. DeepL
+ * can't be reached from an E2E sandbox at all (settings.php).
+ */
+export async function openEditor(
+  sandbox: string,
+  user: TestUser,
+  path: string,
+  opts: OpenEditorOptions = {},
+): Promise<Page> {
+  const browser = { ignoreHTTPSErrors: true, timezoneId: opts.timezoneId }
+  const page = opts.tabs
+    ? await (await (await getBrowser()).newContext(browser)).newPage()
+    : await createPage(undefined, browser)
+  await prepareEditorPage(page, opts)
   await page.goto(url(loginPath(sandbox, user, path)))
   await waitForEditorReady(page)
   return page
+}
+
+/**
+ * Another tab of the page's browser: the same session, storage and locks.
+ * The page has to come from `openEditor` with `tabs`: every other page of the
+ * tests is a browser of its own. It opens the address of `page`, unless
+ * another is given, and doesn't wait for the editor: a second tab on the same
+ * page gets none (`features/edit-lock`).
+ */
+export async function openTab(
+  page: Page,
+  address: string = page.url(),
+  opts: OpenEditorOptions = {},
+): Promise<Page> {
+  const tab = await page.context().newPage()
+  await prepareEditorPage(tab, opts)
+  await tab.goto(address)
+  return tab
 }
 
 export type OpenAnonymousPageOptions = {

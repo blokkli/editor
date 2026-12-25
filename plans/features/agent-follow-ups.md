@@ -17,7 +17,6 @@ left as it is:
   and none can be added while a sent message is edited.
 - **The agent can't put an attached image on the page.** That needs an upload to
   the media library.
-- **Two tabs on one conversation:** the last save wins.
 - **A conversation deleted in the conversations admin** while a panel shows it:
   the panel isn't told, and its next save stores it again.
 - **A turn that a closed connection cut off** isn't recovered. The user gets

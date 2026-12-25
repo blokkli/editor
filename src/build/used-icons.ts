@@ -140,6 +140,7 @@ export const USED_MATERIAL_ICONS = [
   'bk_mdi_select',
   'bk_mdi_select_all',
   'bk_mdi_select_check_box',
+  'bk_mdi_select_window',
   'bk_mdi_sentiment_dissatisfied',
   'bk_mdi_sentiment_worried',
   'bk_mdi_settings',
