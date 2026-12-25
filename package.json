@@ -128,6 +128,7 @@
     "dev:minimal": "nuxi dev playground-minimal --host",
     "drupal:schema": "sandbox/drupal/vendor/bin/drush cr && sandbox/drupal/vendor/bin/drush blokkli-playground:schema \"$PWD/build/drupal-schema.graphql\"",
     "sandbox:block-images": "bun scripts/block-images/index.ts",
+    "agent:head-map": "bun scripts/agent-head-map/index.ts",
     "sandbox:build": "bun run sandbox:prepare && nuxi build sandbox/frontend && nuxi build sandbox/control",
     "sandbox:prepare": "bun run changelog && bun run styles:build && PLAYGROUND_MODULE_BUILD=true nuxt-module-build prepare && NODE_ENV=development nuxi prepare sandbox/frontend --envName development && NODE_ENV=development nuxi prepare sandbox/control --envName development",
     "styles:build": "postcss ./css/index.css -o ./src/runtime/editor/css/output.css",

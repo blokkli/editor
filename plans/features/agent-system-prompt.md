@@ -35,8 +35,9 @@ builds it, read from the transcript: for the four roles of the dev site's
 content, on twelve pages of ten kinds (two editorial pages, one of them the
 front page, two detail pages, news, event, office, publication, both config
 pages, a template, a library item), a detail page in German and French, and one
-page twice. 58 heads in a throwaway sandbox, one sandbox per user. A one-off E2E
-spec did it; it isn't committed.
+page twice. 58 heads in a throwaway sandbox, one sandbox per user. The spec that
+captures them is `test/e2e-drupal/head-map.test.ts`, which only runs when it's
+asked for, and `bun run agent:head-map` reads its output.
 
 In today's order:
 
@@ -588,18 +589,15 @@ and one draft in place of batches.**
     structure is built.
 
 **The head's size, measured again** after the structure and after the rewrite:
-the tables of "Measured". The capture that made them isn't in the repository. To
-run it on any machine, it becomes a spec of `test/e2e-drupal` that only runs
-when it's asked for, with the script that reads its output.
+the tables of "Measured", with the capture spec and its script.
 
 `bun run verify`, the agent's E2E specs, and the docs
 (`docs/modules/agent/custom-prompts.md`, the "Prompt Caching" part of
 `architecture.md`, the `agent` skill).
 
-**To decide:** the new cases of the model test; the capture as a spec of the
-repository.
-
-**Decision:** open.
+**Decided (Jan, 2026-12-25): the four new cases, and the capture as a spec of
+the repository.** The first three are in the model test (cases 9 to 11), for the
+baseline. The fourth comes with 4b.
 
 ## The order of the work
 

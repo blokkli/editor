@@ -524,10 +524,21 @@ the purpose `agent`.
 
 ## The Model Test
 
-`model-test/`, next to this skill: eight conversations with the real model, how
+`model-test/`, next to this skill: eleven conversations with the real model, how
 to run them and what counts as a finding. The user runs them by hand; run the
 ones that fit after a change to what the model reads (the system prompt, the
 notes, the summary, the load tools, `retry_tool_call`).
+
+## The Head's Size
+
+How large the head is, what each of its parts differs by (the user, the page,
+its language) and how much of it two conversations share is measured, not
+estimated: `test/e2e-drupal/head-map.test.ts` captures the heads of the dev
+site's roles and kinds of page, and `bun run agent:head-map <file>` reads them.
+The spec is skipped unless `HEAD_MAP_OUT` names a file (its comment has the
+commands); it needs the English template (`ddev bake`). Run it before and after
+a change to the system prompt's sections, the tools' descriptions or the order
+of the head.
 
 ## E2E Testing
 
