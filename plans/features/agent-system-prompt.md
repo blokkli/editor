@@ -789,6 +789,57 @@ No request rewrote the history.
 - A rejected plan has no reason: the server tells the model to ask. Case 20's
   steps said otherwise, and are corrected.
 
+## The head after the structure (2026-12-25)
+
+The same capture again, after the phases A to C: 58 heads, the four roles on
+twelve pages. (The reviewer and the translator can't open a template's editor:
+two targets have no head.) The script now also says what a request reads from
+the cache: up to the last breakpoint before the first difference. The figures
+are the front page's; a detail page's list of paragraph types is 600 characters
+shorter.
+
+| Part                                     | Characters | Differs by                | Scope    |
+| ---------------------------------------- | ---------- | ------------------------- | -------- |
+| 9 loaded tools                           | 11,000     | nothing                   |          |
+| 8 hand-written sections                  | 11,300     | nothing                   | `site`   |
+| `available-tools`                        | 16,000     | nothing                   | `site`   |
+| `available-skills`                       | 2,000      | nothing                   | `skills` |
+| `page-context`                           | 1,600      | page, page type, language | `page`   |
+| `paragraph-bundles`                      | 2,100      | page type, language       | `page`   |
+| `fragments`                              | 1,100      | language                  | `page`   |
+| **The head**                             | **45,200** |                           |          |
+| 53 deferred tool definitions (not in it) | 59,500     | nothing                   |          |
+
+- **No part differs by the user any more.** 14 different heads among 58: one per
+  page and language. The four roles get the same head for a page, the roles
+  without the permission to write compositions too.
+- **The tools are 1,300 characters smaller:** neither load tool names what there
+  is to load (`load_tools` 1,500 to 400, `load_skills` 700 to 500). Nothing else
+  of the head changed its size: the sections have the texts they had.
+- **Only the three sections of the page differ** between any two heads.
+
+What the cache reads, with a breakpoint where each scope ends:
+
+| Two conversations                         | Before          | Now             |
+| ----------------------------------------- | --------------- | --------------- |
+| Same page, any two users                  | all, or nothing | all of the head |
+| Two pages with the same skills, any users | 21,800 (47%)    | 40,300 (89%)    |
+| Two pages with other skills               | 21,800 (47%)    | 38,250 (85%)    |
+
+"All, or nothing": nothing for a user with the composition tools and one
+without. On a detail page the 89% are 90%. The plan's estimate was 91% and 86%:
+it took the page's part of a detail page, and a head of 46,300.
+
+At Sonnet's prices, a new conversation's head on another page than the last
+one's costs 0.6 cents (10,070 tokens read, 1,220 written for an hour at 2 times
+the input's price). In the old order it was 1.6 cents with a write for five
+minutes, and would be 2.5 with the hour's. Computed from the capture: that the
+API reads what the capture says is equal shows only with the real model (the
+transcript's requests, point 9).
+
+An E2E spec holds it: `test/e2e-drupal/features/agent/shared-head.test.ts`, two
+kinds of page and two users with other permissions.
+
 ## The order of the work
 
 1. The model and its effort (point 1): done.
@@ -820,8 +871,9 @@ No request rewrote the history.
      the baseline. On today's two groups; C adds the third breakpoint. No
      request with `ttl: '1h'` has gone to the API yet: the first real
      conversation's transcript shows what was written for an hour.
-   - **E. The checks** (9): the E2E on the transcript (two pages, two users),
-     then the head's size again.
+   - **E. The checks** (9): done. The E2E on the transcript (two kinds of page,
+     two users), and the head's size again ("The head after the structure",
+     above).
 5. The draft of the new prompt (point 8): the sections, the tools' summaries,
    the skills' descriptions, the plan's text for the approval (V2), and the
    texts that name a section. Jan reads it.

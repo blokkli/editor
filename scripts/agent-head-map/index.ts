@@ -3,13 +3,18 @@ import { readFileSync } from 'node:fs'
 /**
  * Reads what `test/e2e-drupal/head-map.test.ts` captured: the head of a
  * conversation (its loaded tools and its system prompt) per user and page.
- * Says how large each part is, what it differs by, and how much of its
- * beginning two conversations have in common.
+ * Says how large each part is, what it differs by, how much of its beginning
+ * two conversations have in common, and how much of that a request reads from
+ * the provider's cache.
  *
  *   bun run agent:head-map <file> [--ref "<user>/<target>"] [--show <part>]
  *
  * A part is `tool:<name>` or `system:<section id>`. Tokens are an estimate:
  * four characters each.
+ *
+ * The cache reads a request's beginning up to a breakpoint, and the system
+ * prompt has one where each scope of its sections ends (`site`, `skills`,
+ * `page`). A capture from before the sections had a scope has none here.
  */
 
 type Tool = {
@@ -25,13 +30,14 @@ type Capture = {
   kind: string
   editMode?: string
   error?: string
-  system?: { id: string; name: string; content: string }[]
+  system?: { id: string; name: string; content: string; scope?: string }[]
   tools?: Tool[]
 }
 
 type Head = Capture & { system: NonNullable<Capture['system']>; tools: Tool[] }
 
-type Part = { name: string; text: string }
+/** A section's part has the section's scope. */
+type Part = { name: string; text: string; scope?: string }
 
 const args = process.argv.slice(2)
 const file = args.find((arg) => !arg.startsWith('--'))
@@ -71,8 +77,31 @@ function parts(head: Head): Part[] {
   const sections = head.system.map((section) => ({
     name: `system:${section.id}`,
     text: (section.name ? `## ${section.name}\n\n` : '') + section.content,
+    scope: section.scope,
   }))
   return [...tools, ...sections]
+}
+
+/**
+ * Where a head has its cache breakpoints, in characters from its beginning:
+ * after the last section of each scope.
+ */
+function breakpoints(list: Part[]): number[] {
+  const ends: number[] = []
+  let chars = 0
+  for (const [index, part] of list.entries()) {
+    chars += part.text.length
+    if (part.scope && list[index + 1]?.scope !== part.scope) ends.push(chars)
+  }
+  return ends
+}
+
+/**
+ * What a request reads from the cache when its head begins as an earlier
+ * one's for this many characters: up to the last breakpoint in them.
+ */
+function cached(ends: number[], chars: number): number {
+  return Math.max(0, ...ends.filter((end) => end <= chars))
 }
 
 /** The tools that are loaded on demand: declared, but not in the beginning. */
@@ -117,11 +146,12 @@ if (failed.length) {
 
 // 1. How large each part is.
 console.log(`SIZES of ${id(reference)} (characters, tokens at four each)`)
+const ends = breakpoints(parts(reference))
 let cumulative = 0
 for (const part of parts(reference)) {
   cumulative += part.text.length
   console.log(
-    `  ${pad(part.name, 34)} ${right(part.text.length, 7)} ${right(tokens(part.text.length), 6)}   up to here ${right(cumulative, 7)} ${right(tokens(cumulative), 6)}`,
+    `  ${pad(part.name, 34)} ${right(part.text.length, 7)} ${right(tokens(part.text.length), 6)}   up to here ${right(cumulative, 7)} ${right(tokens(cumulative), 6)}${part.scope ? `   ${part.scope}` : ''}${ends.includes(cumulative) ? ', a breakpoint' : ''}`,
   )
 }
 const later = deferred(reference)
@@ -236,12 +266,17 @@ const others = [
     (head) => head.target === reference.target && head.user !== reference.user,
   ),
 ]
+const percent = (chars: number) =>
+  `${right(Math.round((100 * chars) / total), 3)}%`
 for (const head of others) {
   const { chars, first } = shared(reference, head)
+  const read = cached(ends, chars)
   console.log(
-    `  ${pad(id(head), 34)} ${right(chars, 7)} of ${total} (${right(Math.round((100 * chars) / total), 3)}%)  ${first ? `differs from ${first}` : 'all of it'}`,
+    `  ${pad(id(head), 34)} ${right(chars, 7)} of ${total} (${percent(chars)})${ends.length ? `  reads ${right(read, 7)} (${percent(read)})` : ''}  ${first ? `differs from ${first}` : 'all of it'}`,
   )
 }
 console.log(
-  '  Equal characters. A request reads from the cache only up to the last breakpoint before the first difference.',
+  ends.length
+    ? '  Equal characters, and what a request reads of them from the cache: up to the last breakpoint before the first difference.'
+    : '  Equal characters. A request reads from the cache only up to the last breakpoint before the first difference, and this capture has no scopes to tell where they are.',
 )

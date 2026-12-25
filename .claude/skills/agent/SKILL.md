@@ -617,10 +617,13 @@ How large the head is, what each of its parts differs by (the user, the page,
 its language) and how much of it two conversations share is measured, not
 estimated: `test/e2e-drupal/head-map.test.ts` captures the heads of the dev
 site's roles and kinds of page, and `bun run agent:head-map <file>` reads them.
-The spec is skipped unless `HEAD_MAP_OUT` names a file (its comment has the
-commands); it needs the English template (`ddev bake`). Run it before and after
-a change to the system prompt's sections, the tools' descriptions or the order
-of the head.
+It also says what a request reads from the cache: up to the last breakpoint (the
+end of a scope) before the first difference. That two kinds of page and two
+users with other permissions share the tools and the site's part is a spec:
+`test/e2e-drupal/features/agent/shared-head.test.ts`. The spec is skipped unless
+`HEAD_MAP_OUT` names a file (its comment has the commands); it needs the English
+template (`ddev bake`). Run it before and after a change to the system prompt's
+sections, the tools' descriptions or the order of the head.
 
 ## E2E Testing
 
