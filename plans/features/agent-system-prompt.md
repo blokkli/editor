@@ -228,58 +228,103 @@ What the sources say:
   Sonnet 5) gets a note as text in the user's message: the page's part would be
   part of what the user said.
 
-**Recommendation:** in the system prompt, last.
-
-**Decision:** open.
+**Decided (Jan, 2026-12-25): in the system prompt, last.**
 
 ### 4. Roles and permissions: tools that only some users have
 
-A conversation's tools are the ones the editor has for its user. Today that
-differs for the composition tools only.
+The editor names its tools to the server, without those whose `isAvailable` says
+no. Two kinds of tools use that:
 
-- **a. Leave it, and keep it out of the shared part.** `load_tools` names no
-  tools (the list in the system prompt does), so the tool definitions are the
-  same for everyone, and the list of tools comes after the site's sections.
-  Users with other permissions then share 52%, users with the same 91%.
-- **b. Every tool for everyone.** A call that the user may not make is refused
-  with the reason, as a call in the wrong edit mode is. Everyone shares 91%. The
-  model can then try what the user may not do, and `isAvailable` has to tell
-  "the site doesn't have it" from "this user may not".
+- what the site has: the readability tools, the same for every user;
+- what the user may: the six composition tools (the permission
+  `write_compositions`).
 
-**Recommendation:** a. It comes with the order, and with what Jan said about
-roles, b buys little.
+Only the second differs between users. Everything else that a user may not do is
+refused when it's tried: a call in the wrong edit mode, and the restricted
+editor, who may not add charts, has the chart type in his list of paragraph
+types and all seven chart tools.
 
-Noted: the skill `composition` is listed for users without its tools.
+Today the two groups of users share nothing: the names of the tools to load are
+in `load_tools`' definition. The caching guide on a tool set that varies per
+user: "Tools render at position 0; nothing caches across users".
 
-**Decision:** open.
+- **a. Hide by permission, as today.** `load_tools` names no tools, so the tools
+  at the beginning are the same for everyone. The list of tools still differs:
+  the groups share about half of the head (24,000 to 26,000 characters). The
+  skill `composition` is listed for users without its tools. It would be hidden
+  too (a skill whose tools the conversation doesn't have isn't listed), and then
+  the skills differ by user as well (point 5).
+- **b. Check the permission when the tool runs.** `isAvailable` is for what the
+  site has. What the user may, a tool checks when it's called, and refuses with
+  the reason. Every user of a site then has the same head: 91% of it across
+  pages, all of it on the same page. The composition tools refuse from the first
+  call on (the guide, which the skill has the model call first).
+
+What differs for a user without the permission: under a, the agent doesn't know
+of compositions and builds with the paragraph types. Under b it does: asked for
+a custom section, it can load the skill (its text and eight tool definitions,
+about 4,000 tokens), be refused once, and say that the user may not.
+
+In money, b over a is about a cent for a conversation that starts after one of
+the other group.
+
+**Decided (Jan, 2026-12-25): b.** It's how the other restrictions work already,
+one rule in place of two, and no part of the head depends on the user. The model
+test gets a case for it: a user without the permission asks for a custom
+section.
 
 ### 5. The lists of skills and tools to load
 
-A loadable tool is named three times: in its definition (which the model gets
-when the tool is loaded), in the `available-tools` section with its description,
-and in `load_tools`' description by name. The section is 35% of the head.
+A tool to load is named three times: in its definition (which the model gets
+when the tool is loaded), in the `available-tools` section with its whole
+description, and in `load_tools`' definition by name. The section is 35% of the
+head: 53 entries, half of them over 240 characters.
 
-The audit guide wants no such list ("Tool names in the system prompt; prose
-lists that shadow the real tool list": delete). But a deferred tool is invisible
-to the model, so with a load tool of our own one list has to stay.
+The audit guide wants no list of tools in a system prompt ("prose lists that
+shadow the real tool list": delete). This one shadows nothing: a deferred tool
+is invisible to the model, and the section is written from the tools. Anthropic
+on its own tool search: "Add a system prompt section describing available tool
+categories".
 
-- **a. The section stays, `load_tools` names nothing.** The smallest change, and
-  4a needs it.
-- **b. The list moves into `load_tools`' description,** and the section goes.
-  The system prompt then names no tool to load. The list is then part of the
-  tools, which come first: a list that differs by permission would end the
-  shared part there.
-- **c. Anthropic's own tool search** in place of `load_tools`: no list at all,
-  but for one provider only.
-- **Shorter entries** (a line each) are a question of wording: the model picks
-  its tools from this list. Point 8, with the model test.
+**Where the lists are:**
 
-`load_skills` has the skills' names as an enum. The same question, if a project
-has skills for some pages only.
+- **a. Sections of the system prompt, as today.** Neither load tool names
+  anything in its definition: `load_tools` already takes any name and answers
+  for one it doesn't have, `load_skills` does the same in place of its enum.
+- **b. In the load tools' descriptions.** The system prompt then has no list.
+  But a tool's definition is at the beginning, and the skills may differ by
+  page: the docs have a skill "only for news pages" (`getContents` returns
+  `null`). Where they do, pages would share nothing.
 
-**Recommendation:** a.
+**Where in the order.** With 4b the list of tools is the site's, the same on
+every page. The list of skills is written from the page. So the group "lists" of
+point 2 comes apart:
 
-**Decision:** open.
+1. the tools;
+2. the site's part: its sections, then the list of tools;
+3. the page's part: the list of skills, then fragments, bundles and the page.
+
+All pages then share 86% of the head, also where skills differ by page, and 91%
+where they don't.
+
+**Anthropic's tool search in place of `load_tools`.** The list of tools would
+leave the head, for a few lines on what kinds of tools there are. Against it,
+now:
+
+- It's Anthropic's only: OpenAI keeps `load_tools`, so there would be two ways.
+- Its calls and results are block types of their own (`server_tool_use`,
+  `tool_search_tool_result`), to take through the provider, the log, the guard
+  and the transcript.
+- The model finds a tool by searching for it ("up to 5 by default") in place of
+  reading a list. Whether it then finds the right ones is a model test of its
+  own.
+
+**Shorter entries.** A name and one sentence per tool would be 5,400 characters
+in place of 16,000. That is wording, and the model picks its tools from this
+list: point 8, with the model test.
+
+**Decided (Jan, 2026-12-25): a, in the order above, with our own load tools.**
+Anthropic's tool search is an entry of `agent-follow-ups.md`, for later.
 
 ### 6. Breakpoints and lifetimes
 
