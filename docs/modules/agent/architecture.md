@@ -410,6 +410,10 @@ the model wrote it.
   kept with its result (and never sent), so that the next retry changes that.
 - Without `set` and `edits`, the call runs again as it was: for a refusal that
   wasn't about the input.
+- A call that a tool refuses since the user may not do what it asks
+  (`{ error, denied: true }`) gets no handle: no change of the call can make it
+  succeed, and the model would try. The editor sends `denied` with the call's
+  error, and the server records the error as it is.
 - A handle is good as long as the conversation has the call: not after a summary
   (see [The Context Ceiling](#the-context-ceiling)), and not for a call that a
   retry of the user's message removed. Handles are numbered through the whole
@@ -746,8 +750,10 @@ refuses a step that no tool has worked on.
 ## The Composition Module's Tools
 
 With the [composition module](/modules/composition/), the agent has the skill
-`composition` (bespoke sections no paragraph type offers) and six more tools,
-for users who may write compositions (the adapter's `write_compositions`):
+`composition` (bespoke sections no paragraph type offers) and six more tools.
+Every user has them. Without the permission to write compositions (the adapter's
+`write_compositions`), the guide and the three tools that write refuse the call
+and say so, and the two that read answer:
 
 | Tool                    | Description                                                                                                                |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------- |

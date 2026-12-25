@@ -1,11 +1,7 @@
 import { z } from 'zod'
 import { useRuntimeConfig } from '#imports'
 import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
-import {
-  canWriteCompositions,
-  findComposition,
-  readStored,
-} from '../../../agent/composition'
+import { findComposition, readStored } from '../../../agent/composition'
 import { readParagraphValues, readSource } from '../../../agent/source'
 import { contentFieldValueSchema } from '#blokkli/agent/app/tools/schemas'
 import { readOwnOption } from '../../../agent/options'
@@ -33,7 +29,6 @@ export default defineBlokkliAgentTool({
   category: 'query',
   lazy: true,
   modes: ['editing', 'readonly', 'translating', 'review'],
-  isAvailable: canWriteCompositions,
   requiredAdapterMethods: ['getCompositionSource'],
   label($t) {
     return $t('aiAgentGetCompositionRunning', 'Reading the composition', {

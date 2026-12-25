@@ -4,10 +4,7 @@ import {
   mutationResultSchema,
   optionValueSchema,
 } from '#blokkli/agent/app/tools/schemas'
-import {
-  canWriteCompositions,
-  findComposition,
-} from '../../../agent/composition'
+import { findComposition, writeDenied } from '../../../agent/composition'
 import { storedVersion } from '../../../agent/source'
 import { measureAt, prepareWrite } from '../../../agent/write'
 import { placeOf } from '../../../editor/measure'
@@ -21,7 +18,6 @@ export default defineBlokkliAgentTool({
   category: 'mutation',
   modes: ['editing'],
   lazy: true,
-  isAvailable: canWriteCompositions,
   label($t) {
     return $t('aiAgentUpdateCompositionRunning', 'Updating composition', {
       more: true,
@@ -53,6 +49,10 @@ export default defineBlokkliAgentTool({
   resultSchema: mutationResultSchema,
   requiredAdapterMethods: ['getAuthToken', 'updateComposition'],
   async execute(ctx, params) {
+    // Before anything is read or compiled for it.
+    const denied = writeDenied(ctx.app)
+    if (denied) return denied
+
     const target = findComposition(ctx.app, params.uuid)
     if ('error' in target) return target
     const own = resolveOwnOptions(ctx.app, target, params.options)

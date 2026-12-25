@@ -201,10 +201,16 @@ into the docs and `skills/blokkli-setup-compositions/` too.
 | `update_composition`    | `getAuthToken`, `updateComposition`                         |
 | `edit_composition`      | `getAuthToken`, `updateComposition`, `getCompositionSource` |
 
-- All need the permission `write_compositions` (`canWriteCompositions`);
-  `create_composition`, `update_composition` (the whole source) and
+- Every user has the six tools: a conversation's tools are the same for
+  everybody on a site (the agent skill, "Tool System"), so none has an
+  `isAvailable` for the permission. Without `write_compositions`,
+  `get_composition_guide` and the three tools that write refuse at the start of
+  `execute` (`writeDenied` in `runtime/agent/composition.ts`: an error with
+  `denied: true`, before a token is asked for or anything compiled), and
+  `get_composition` and `get_composition_html` answer. The skill says so too.
+- `create_composition`, `update_composition` (the whole source) and
   `edit_composition` (strings of it replaced) work in editing mode only. The
-  skill `runtime/blokkli/skills/composition.ts` loads them.
+  skill `runtime/blokkli/skills/composition.ts` loads the tools.
 - `edit_composition` takes its changes as a list (`edits`), applied in order,
   each to the source as the ones before it left it (`applyEdits` in the agent
   module's `runtime/shared/textEdits.ts`, which `retry_tool_call` uses too; the
@@ -249,9 +255,10 @@ into the docs and `skills/blokkli-setup-compositions/` too.
 - Tests: `runtime/agent/agent.spec.ts`, `runtime/agent/edits.spec.ts`,
   `runtime/agent/messages.spec.ts`,
   `test/e2e-drupal/features/agent/tools/composition.test.ts` and
-  `composition-texts.test.ts`, and `features/agent/composition-read.test.ts`
-  (what the model still sees of a read after an edit; the `agent-e2e-testing`
-  skill).
+  `composition-texts.test.ts`, `features/agent/composition-read.test.ts` (what
+  the model still sees of a read after an edit; the `agent-e2e-testing` skill)
+  and `features/agent/composition-permission.test.ts` (a user who may not write
+  compositions).
 
 ## Drupal
 

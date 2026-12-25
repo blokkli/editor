@@ -20,7 +20,7 @@ export default defineBlokkliAgentSkill({
 
 A composition is a paragraph that holds a bespoke section you design: markup that looks like a Vue single-file component, with a \`<style>\` block. Use it when the regular paragraph types can't express what the user wants; prefer them for ordinary content.
 
-If the composition tools aren't available, the user may not write compositions: say so, and offer the regular paragraph types.
+Writing a composition needs a permission that not every user has. Without it, get_composition_guide and the tools that write refuse and say so: tell the user, and offer the regular paragraph types. Reading one (get_composition, get_composition_html) works for everyone.
 
 ## Workflow
 

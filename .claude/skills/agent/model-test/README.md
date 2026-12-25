@@ -62,7 +62,7 @@ build doesn't) and the agent's panel below it:
    transcript doesn't have (an error, a wait, a text that disappeared, a diff
    that looked wrong, how the reply read), then "Store conversation".
 
-One conversation needs another user: it shows the command that logs them in.
+Two conversations need another user: each shows the command that logs them in.
 
 The prompts are German, as the pages are. The agent talks in the language of the
 conversation's first message.

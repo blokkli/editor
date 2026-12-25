@@ -146,5 +146,17 @@ describe('ToolResult', () => {
       const flagged = ToolResult.fromWire('not json', true)
       expect(flagged.refusedAs({ handle: 'r1' }, HINT)).toBe(flagged)
     })
+
+    it('leaves a denial as it is: no change of the call can fix it', () => {
+      const denied = ToolResult.denied('The user may not do this.')
+      expect(denied.isErrorResult()).toBe(true)
+      expect(denied.refusedAs({ handle: 'r1' }, HINT)).toBe(denied)
+      expect(denied.toBlock('t1')).toEqual({
+        type: 'tool_result',
+        tool_use_id: 't1',
+        content: '{"error":"The user may not do this."}',
+        is_error: true,
+      })
+    })
   })
 })

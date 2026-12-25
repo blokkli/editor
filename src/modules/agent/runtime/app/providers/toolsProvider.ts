@@ -4,6 +4,7 @@ import type {
   McpToolContext,
   McpToolDefinition,
   MutationAction,
+  ToolError,
   ToolOutcome,
 } from '#blokkli/agent/app/types'
 import type { PageContext } from '#blokkli/agent/shared/types'
@@ -193,6 +194,15 @@ export default function toolsProvider({
     })
   }
 
+  /** A tool's own error as the call's outcome, with whether it's a denial. */
+  function refusal(error: ToolError): ToolOutcome {
+    return {
+      ok: false,
+      error: error.error,
+      ...(error.denied ? { denied: true as const } : {}),
+    }
+  }
+
   /** Component-rendering tool: prepare params, await the component, split meta. */
   async function executeComponentTool(
     toolDef: McpToolDefinition,
@@ -203,7 +213,7 @@ export default function toolsProvider({
     const preparedParams = await executeTool(toolMap, toolDef.name, ctx, params)
 
     if (isToolError(preparedParams)) {
-      return { ok: false, error: preparedParams.error }
+      return refusal(preparedParams)
     }
 
     const raw = await waitForToolComponent(
@@ -339,7 +349,7 @@ export default function toolsProvider({
     const category = getToolCategory(toolMap, toolName)
     const result = await executeTool(toolMap, toolName, ctx, params)
 
-    if (isToolError(result)) return { ok: false, error: result.error }
+    if (isToolError(result)) return refusal(result)
 
     if (category === 'query') {
       return executeQueryTool(result, setLabel)
@@ -426,6 +436,7 @@ export default function toolsProvider({
           callId,
           result: null,
           error: outcome.error,
+          ...(outcome.denied ? { denied: true } : {}),
           pageChanges: pageChanges.take(),
         })
         return

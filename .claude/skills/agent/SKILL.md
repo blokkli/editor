@@ -79,11 +79,12 @@ blokkli: {
 3. Client sends page context + the names of its tools. The list is
    capability-filtered (adapter methods, `isAvailable`) but NOT mode filtered —
    every tool is declared whatever the mode, and the server refuses out-of-mode
-   calls at execution time. The server has the definitions itself: each tool
-   file is also built for Nitro, stripped to `name`, `description`, `category`,
-   `paramsSchema`, `modes`, `lazy` and `requiredAdapterMethods`
-   (`build/AgentToolStripPlugin.ts`); the JSON schemas are made there
-   (`server/helpers/requestHead.ts`)
+   calls at execution time. Nor is it filtered by what the user may do: a tool
+   that needs a permission checks it in `execute` (below, "Tool System"). The
+   server has the definitions itself: each tool file is also built for Nitro,
+   stripped to `name`, `description`, `category`, `paramsSchema`, `modes`,
+   `lazy` and `requiredAdapterMethods` (`build/AgentToolStripPlugin.ts`); the
+   JSON schemas are made there (`server/helpers/requestHead.ts`)
 4. User sends a message → server streams LLM response. Every user message
    carries the live page state (edit mode, language, published, title) plus the
    current selection; the server records them as notes (below)
@@ -185,7 +186,9 @@ it: `docs/modules/agent/architecture.md`, "The Conversation's History".
   `Session`): an error result of a call of one of the page's tools, with an
   input over 2,000 characters (`offer.ts`), gets a line that names a handle
   (`r<n>`), and its block keeps `refused: { handle, call? }`
-  (`ToolResult.refusedAs`). Never for a call that the user stopped.
+  (`ToolResult.refusedAs`). Never for a call that the user stopped, nor for one
+  that the tool denied (`ToolResult.denied`, from a tool's
+  `{ error, denied: true }`): no change of the call can fix that.
   - The tool answers with a call instead of a result
     (`ServerToolAnswer = ServerToolResult | { call }`): the loop then makes that
     call with every check a call of the model gets (mode, shape, approval). No
@@ -347,6 +350,14 @@ Tools use an MCP-inspired pattern with Zod schemas for parameters.
   keep context small; declared from the first request, deferred
 - **Interactive tools**: Render Vue components for user interaction (e.g., diff
   UI for batch rewrites)
+- **A permission is checked when the tool runs**, never with `isAvailable`
+  (which is for what the site has): the tools are the head's beginning, and a
+  list that differs by user is shared by nobody in the provider's cache. The
+  tool returns `{ error, denied: true }` (`ToolError`), first thing in
+  `execute`; the editor sends `denied` with the `tool_result`, and the server
+  records it without a retry offer. The composition tools are the example
+  (`writeDenied`); `app/helpers/index.spec.ts` has the rule for the tools the
+  editor names.
 
 Built-in tools are in `runtime/app/tools/`. Projects can add custom tools in
 `blokkli/tools/*.ts` using `defineBlokkliAgentTool()`.

@@ -5,9 +5,9 @@ import { reservedIds } from '#blokkli-build/composition-config'
 import { componentGuides, site } from '#blokkli-build/composition-guide'
 import { writeGuide } from '../../../agent/guide'
 import {
-  canWriteCompositions,
   findTextsField,
   getChildTypes,
+  writeDenied,
 } from '../../../agent/composition'
 
 export default defineBlokkliAgentTool({
@@ -17,7 +17,6 @@ export default defineBlokkliAgentTool({
   category: 'query',
   lazy: true,
   modes: ['editing', 'readonly', 'translating', 'review'],
-  isAvailable: canWriteCompositions,
   label($t) {
     return $t('aiAgentGetCompositionGuideRunning', 'Reading the style guide', {
       more: true,
@@ -26,6 +25,10 @@ export default defineBlokkliAgentTool({
   paramsSchema: z.object({}),
   resultSchema: z.object({ guide: z.string() }),
   execute(ctx) {
+    // The guide is only for writing.
+    const denied = writeDenied(ctx.app)
+    if (denied) return denied
+
     return {
       label: ctx.app.$t(
         'aiAgentGetCompositionGuideDone',

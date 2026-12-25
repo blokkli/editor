@@ -1,4 +1,4 @@
-import type { McpToolContext } from '#blokkli/agent/app/types'
+import type { McpToolContext, ToolError } from '#blokkli/agent/app/types'
 import type { AddNewBlocksEventBlock } from '#blokkli/editor/events'
 import type { BlokkliApp } from '#blokkli/editor/types/app'
 import type { FieldListItem } from '#blokkli/types'
@@ -21,6 +21,7 @@ import {
   getChildTypes,
   getCurrentChildren,
   readStored,
+  WRITE_DENIED,
   type ChildType,
   type CompositionTarget,
 } from './composition'
@@ -143,7 +144,7 @@ export async function prepareWrite(
   texts: Record<string, string>,
   paragraphs: PlacedParagraphValues,
   measureAt: MeasureAt | null,
-): Promise<PreparedWrite | { error: string }> {
+): Promise<PreparedWrite | ToolError> {
   if (!source.trim()) return { error: 'The source is empty.' }
   // A message that names a line shows it: the model can't count to it.
   const sourceLines = linesOf(source)
@@ -158,8 +159,10 @@ export async function prepareWrite(
         "The composition could not be compiled: the server didn't answer. Tell the user.",
     }
   }
+  // No token for compositions: the tools check the permission first, so
+  // this is a user who lost it since the editor opened.
   if (!response) {
-    return { error: 'The user may not write compositions.' }
+    return WRITE_DENIED
   }
   if (!response.success) {
     const refused = refuse(

@@ -1,10 +1,7 @@
 import { z } from 'zod'
 import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
 import { mutationResultSchema } from '#blokkli/agent/app/tools/schemas'
-import {
-  canWriteCompositions,
-  findComposition,
-} from '../../../agent/composition'
+import { findComposition, writeDenied } from '../../../agent/composition'
 import { readSource } from '../../../agent/source'
 import { measureAt, prepareWrite } from '../../../agent/write'
 import { placeOf } from '../../../editor/measure'
@@ -19,7 +16,6 @@ export default defineBlokkliAgentTool({
   category: 'mutation',
   modes: ['editing'],
   lazy: true,
-  isAvailable: canWriteCompositions,
   label($t) {
     return $t('aiAgentEditCompositionRunning', 'Editing composition', {
       more: true,
@@ -57,6 +53,10 @@ export default defineBlokkliAgentTool({
     'getCompositionSource',
   ],
   async execute(ctx, params) {
+    // Before anything is read or compiled for it.
+    const denied = writeDenied(ctx.app)
+    if (denied) return denied
+
     const target = findComposition(ctx.app, params.uuid)
     if ('error' in target) return target
     const edits = params.edits ?? []

@@ -101,7 +101,7 @@ describe.skipIf(!process.env.MODEL_TEST_PANEL)(
       ])
 
       await page.locator('[data-test="model-test-short"]').uncheck()
-      expect((await ids()).length).toBe(13)
+      expect((await ids()).length).toBe(14)
       await page.locator('[data-test="model-test-short"]').check()
     })
 

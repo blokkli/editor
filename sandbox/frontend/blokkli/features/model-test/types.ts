@@ -20,6 +20,7 @@ export type ModelTestPageKey =
   | 'news'
   | 'numbers'
   | 'sorting'
+  | 'jubilee'
 
 /**
  * What the tester does next: send a prompt as it is written, or do something

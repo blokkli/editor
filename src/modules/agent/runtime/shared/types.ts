@@ -1134,6 +1134,12 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
     callId: z.string(),
     result: z.unknown(),
     error: z.string().optional(),
+    /**
+     * The error is a denial: the user may not do what the call asks, and no
+     * change of its input can make it succeed. The model is offered no retry
+     * of the call.
+     */
+    denied: z.boolean().optional(),
     skipLlmResponse: z.boolean().optional(),
     /** What the user changed on the page up to this call. */
     pageChanges: pageChangesSchema.optional(),

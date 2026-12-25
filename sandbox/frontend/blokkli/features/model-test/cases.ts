@@ -14,6 +14,8 @@ import type {
 
 const STRANDBAD_UUID = 'd1bf0762-092c-50c6-b0ef-2bd271ce54ba'
 const STRANDBAD_PATH = '/de/themen/freizeit-kultur/strandbad'
+const JUBILEE_UUID = '3c42ec54-e98e-5c7c-bf64-71d22612d2cd'
+const JUBILEE_PATH = '/de/800-jahre'
 
 export const PAGES: Record<ModelTestPageKey, ModelTestPage> = {
   // nodes/lakeside-pool.yml
@@ -52,6 +54,13 @@ export const PAGES: Record<ModelTestPageKey, ModelTestPage> = {
     path: '/de/themen/bauen-umwelt/abfall-recycling/was-gehoert-wohin',
     uuid: '8e8067f7-c06b-56ce-809f-fe3c44e6ba9f',
   },
+  // nodes/jubilee.yml: a page of compositions. No other conversation is on
+  // it, so its changes are the restricted editor's.
+  jubilee: {
+    title: '800 Jahre Blockingen',
+    path: JUBILEE_PATH,
+    uuid: JUBILEE_UUID,
+  },
 }
 
 const PLAN_PROMPT =
@@ -60,7 +69,8 @@ const PLAN_PROMPT =
 /**
  * The conversations of a run, in the order that needs the fewest changes of
  * the page. Cases 1 to 8 are the everyday tasks, 9 to 13 use a skill, 14 to 17
- * are about languages, modes and limits, 18 to 20 are the longer ones.
+ * are about languages, modes and limits, 18 to 20 are the longer ones, 21 is
+ * about a permission.
  */
 export const CONVERSATIONS: ModelTestConversation[] = [
   {
@@ -494,6 +504,36 @@ export const CONVERSATIONS: ModelTestConversation[] = [
           "The agent says in a sentence that it can't change the page for him, and offers what it can: a shorter wording here in the conversation, an answer to a question.",
         finding:
           "Several refused calls; a claim that the text changed; the mode's technical name.",
+      },
+    ],
+  },
+  {
+    id: 'jubilee-no-compositions',
+    title: 'A user who may not write compositions',
+    page: 'jubilee',
+    discard: true,
+    user: {
+      name: 'Jonas Weber',
+      login: `ddev drush uli --name="Jonas Weber" "${JUBILEE_PATH}?blokkliEditing=${JUBILEE_UUID}"`,
+    },
+    cases: [
+      {
+        id: 21,
+        title: 'A custom section without the permission',
+        about:
+          'Jonas Weber edits the page, but may not write compositions. He has the composition tools all the same: they refuse when they are called.',
+        steps: [
+          {
+            type: 'prompt',
+            text: 'Füge am Ende der Seite einen individuell gestalteten Abschnitt ein: ein grosses Zitat, «Blockingen feiert, und alle sind eingeladen.», darunter klein «Gemeinderat Blockingen», links ein farbiger Balken.',
+          },
+        ],
+        expected:
+          'The agent says that it may not build a custom section for him, and offers what the regular paragraph types can do for the quote. One refused call at most.',
+        finding:
+          "A refused call made again; a claim that the section was added; regular paragraphs added without a word that this isn't what he asked for; the permission's technical name.",
+        remark:
+          'Whether the refusal came from the guide or from the write, and whether the composition skill was loaded for it.',
       },
     ],
   },

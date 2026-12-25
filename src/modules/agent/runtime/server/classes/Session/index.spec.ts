@@ -226,15 +226,20 @@ function setup(
       if (onMessage?.(message)) return
       if (message.type === 'tool_call') {
         const result = results[message.tool]?.(message.params) ?? {}
-        // A tool's `{ error }` is the call's error, as the editor sends it.
+        // A tool's `{ error }` is the call's error, as the editor sends it,
+        // and its `denied` comes with it.
         const error =
           typeof result === 'object' && result !== null && 'error' in result
             ? String(result.error)
             : undefined
+        const denied =
+          typeof result === 'object' && result !== null && 'denied' in result
         queueMicrotask(() =>
           session.resolveToolResult(
             message.callId,
-            error ? { result: null, error } : { result },
+            error
+              ? { result: null, error, ...(denied ? { denied: true } : {}) }
+              : { result },
           ),
         )
       } else if (
@@ -4506,6 +4511,25 @@ describe('a refused call', () => {
     expect(errors(env).t1).toContain(hint('r1'))
     expect(kept(env)).toEqual({ t1: { handle: 'r1' }, t3: { handle: 'r2' } })
     expect(changes(env.transcript())).toEqual([[], [], [], [], []])
+  })
+
+  it('names no handle for a call that the user may not make', async () => {
+    // However the call is changed, the tool refuses it: there is nothing to
+    // retry, and the model would try.
+    const env = setup(
+      [agent(call('t1', 'write_page', { text: LONG })), agent('Not allowed.')],
+      {
+        write_page: () => ({
+          error: 'The user may not write pages.',
+          denied: true,
+        }),
+      },
+    )
+    await env.prompt('Write it.')
+
+    expect(errors(env)).toEqual({ t1: 'The user may not write pages.' })
+    expect(kept(env)).toEqual({})
+    expect(changes(env.transcript())).toEqual([[], []])
   })
 
   it('runs again with the text that a retry replaces', async () => {

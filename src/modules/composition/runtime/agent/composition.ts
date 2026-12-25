@@ -7,14 +7,38 @@ import { itemEntityType } from '#blokkli-build/config'
 import { compositionChildren } from '#blokkli-build/composition-children'
 import type { StoredComposition } from '../shared/format'
 import type { ContentFieldInput } from '#blokkli/agent/app/tools/schemas'
+import type { ToolError } from '#blokkli/agent/app/types'
 import { asStoredComposition } from '../shared/verify'
 
 /**
- * Whether the agent gets the composition tools: only who may write
- * compositions gets a token to compile them.
+ * Whether the user may write compositions: only who may gets a token to
+ * compile them.
  */
 export function canWriteCompositions(app: BlokkliApp): boolean {
   return app.permissions.hasPermission('write_compositions')
+}
+
+/**
+ * What a composition tool that writes answers to a user who may not: a
+ * denial, which the model isn't offered to retry.
+ */
+export const WRITE_DENIED: ToolError = {
+  error:
+    'The user may not write compositions: a composition can be neither created nor changed for them. Say so, and offer what the regular paragraph types can do.',
+  denied: true,
+}
+
+/**
+ * The refusal of a composition tool that writes, or of the guide (which is
+ * only for writing), for a user who may not write compositions. Null for one
+ * who may.
+ *
+ * Every user gets the composition tools: the tools of a conversation are the
+ * same for everybody on a site, so a permission is checked when a tool runs.
+ * Reading a composition needs none.
+ */
+export function writeDenied(app: BlokkliApp): ToolError | null {
+  return canWriteCompositions(app) ? null : WRITE_DENIED
 }
 
 /** A field of compositions' texts. */

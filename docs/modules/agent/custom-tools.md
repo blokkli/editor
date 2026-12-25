@@ -73,16 +73,16 @@ export default defineBlokkliAgentTool({
 
 ### Optional
 
-| Property                 | Type               | Description                                                                                                 |
-| ------------------------ | ------------------ | ----------------------------------------------------------------------------------------------------------- |
-| `icon`                   | `string`           | Icon name displayed in the UI                                                                               |
-| `lazy`                   | `boolean`          | If `true`, the LLM loads the tool with `load_tools` before it uses it. Listed by name in the system prompt. |
-| `requiresApproval`       | `boolean`          | If `true`, mutation tools require explicit user approval before applying.                                   |
-| `requiredAdapterMethods` | `AdapterMethods[]` | Adapter methods that must exist for this tool to be available.                                              |
-| `isAvailable`            | `(app) => boolean` | Called once when the agent connects; the tool is left out when it returns `false` (may be async).           |
-| `component`              | `Component`        | Vue component for interactive tools (see below).                                                            |
-| `buildDetails`           | `(result) => any`  | What the tool's line in the conversation shows when expanded, from the result. Kept in memory only.         |
-| `detailsComponent`       | `Component`        | Renders the value of `buildDetails` (its `details` prop).                                                   |
+| Property                 | Type               | Description                                                                                                                                                                                                                   |
+| ------------------------ | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `icon`                   | `string`           | Icon name displayed in the UI                                                                                                                                                                                                 |
+| `lazy`                   | `boolean`          | If `true`, the LLM loads the tool with `load_tools` before it uses it. Listed by name in the system prompt.                                                                                                                   |
+| `requiresApproval`       | `boolean`          | If `true`, mutation tools require explicit user approval before applying.                                                                                                                                                     |
+| `requiredAdapterMethods` | `AdapterMethods[]` | Adapter methods that must exist for this tool to be available.                                                                                                                                                                |
+| `isAvailable`            | `(app) => boolean` | Called once when the agent connects; the tool is left out when it returns `false` (may be async). For what the site has, not for what the user may do: see [A Tool That Needs a Permission](#a-tool-that-needs-a-permission). |
+| `component`              | `Component`        | Vue component for interactive tools (see below).                                                                                                                                                                              |
+| `buildDetails`           | `(result) => any`  | What the tool's line in the conversation shows when expanded, from the result. Kept in memory only.                                                                                                                           |
+| `detailsComponent`       | `Component`        | Renders the value of `buildDetails` (its `details` prop).                                                                                                                                                                     |
 
 ### Two Builds of a Tool
 
@@ -364,3 +364,38 @@ write it again: the error then names a handle, and the built-in
 whole changed input, as with any call. So name the property that is wrong, and
 for a long text the part of it: the model fixes what the error names. See
 [A Refused Call](./architecture#a-refused-call).
+
+## A Tool That Needs a Permission
+
+Check the permission in `execute`, and return the error with `denied: true`:
+
+```ts
+export default defineBlokkliAgentTool({
+  name: 'list_pages',
+  // ...
+  execute(ctx, params) {
+    if (!ctx.app.permissions.hasPermission('list_entities')) {
+      return {
+        error:
+          'The user may not list the pages. Say so, and ask for the address of the page they mean.',
+        denied: true,
+      }
+    }
+    // ...
+  },
+})
+```
+
+- **Not with `isAvailable`.** The tools are the beginning of every conversation,
+  and the conversations of a site share that beginning in the provider's cache.
+  A list of tools that depends on who the user is can only be shared by users
+  with the same permissions. `isAvailable` and `requiredAdapterMethods` are for
+  what the site has: a feature that is switched off, an adapter method that
+  isn't there.
+- **`denied: true` marks an error that no change of the call can fix.** The
+  model then isn't offered to make the call again with changes, which it is for
+  other errors of a call with a long input. Leave it out for everything else.
+- **Check before anything else,** so that the call costs nothing: no request to
+  the server, nothing read.
+- **Say what the model should do,** as with any error: tell the user, and what
+  it can offer in its place.

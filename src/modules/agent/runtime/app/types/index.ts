@@ -78,6 +78,13 @@ export type QueryResult<T = unknown> = {
  */
 export type ToolError = {
   error: string
+  /**
+   * The user may not do what the call asks: no change of its input can make
+   * it succeed. The model then isn't offered to make the call again with
+   * changes (`retry_tool_call`), which it is for other errors of a call
+   * with a long input.
+   */
+  denied?: true
 }
 
 /**
@@ -108,7 +115,7 @@ export type ComponentToolResult<T = Record<string, unknown>> = T & {
  * on `ok` instead of runtime-checking the shape of an `unknown` result.
  */
 export type ToolOutcome =
-  | { ok: false; error: string }
+  | { ok: false; error: string; denied?: true }
   | { ok: true; result: unknown; meta: ToolMeta }
 
 /**
@@ -333,6 +340,12 @@ export type McpToolDefinition<
    *
    * Use this for capabilities that may be switched off at the project level.
    * For static dependencies on adapter methods, prefer `requiredAdapterMethods`.
+   *
+   * Not for what a user may do. The tools are the beginning of every
+   * conversation, which the conversations of a site share in the provider's
+   * cache: a list that differs by user is shared by nobody. A tool that
+   * needs a permission checks it in `execute` and returns
+   * `{ error, denied: true }`.
    */
   isAvailable?: (app: BlokkliApp) => boolean | Promise<boolean>
 

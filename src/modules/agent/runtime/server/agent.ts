@@ -110,6 +110,7 @@ const websocket: Partial<Hooks> = {
           session.resolveToolResult(data.callId, {
             result: data.result,
             error: data.error,
+            denied: data.denied,
             skipLlmResponse: data.skipLlmResponse,
             pageChanges: data.pageChanges,
           })

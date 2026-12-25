@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
 import {
-  canWriteCompositions,
   findComposition,
   getCurrentChildren,
   readStored,
@@ -18,7 +17,6 @@ export default defineBlokkliAgentTool({
   category: 'query',
   lazy: true,
   modes: ['editing', 'readonly', 'translating', 'review'],
-  isAvailable: canWriteCompositions,
   label($t) {
     return $t(
       'aiAgentGetCompositionHtmlRunning',

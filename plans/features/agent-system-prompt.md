@@ -582,8 +582,8 @@ and one draft in place of batches.**
   a general test of the agent, which it wasn't. It's rewritten as one: twenty
   cases of an editor's work (everyday tasks, the skills, languages and modes, a
   plan), with what counts in each: the result, the way there, the reply and the
-  numbers. One more case comes with 4b: a user without the permission asks for a
-  custom section.
+  numbers. One more case came with 4b (case 21): a user without the permission
+  asks for a custom section.
 - **How it's run** (Jan, 2026-12-25: nobody runs nineteen cases by hand from a
   file, at two to five minutes each). The cases are data
   (`sandbox/frontend/blokkli/features/model-test/cases.ts`), grouped into the
@@ -795,9 +795,13 @@ No request rewrote the history.
 2. The baseline: done ("The baseline", above).
 3. The validation: done; its five points are decided first.
 4. The structure, one commit each, the specs first and seen failing:
-   - **A. The permission when a tool runs** (4b, V3): the composition tools, the
-     marked refusal, the skill's sentence. A spec on the tools the editor names,
-     and an E2E as a user without the permission.
+   - **A. The permission when a tool runs** (4b, V3): done. The six composition
+     tools have no `isAvailable`; the guide and the three that write refuse
+     first thing with `{ error, denied: true }`, the two that read answer. A
+     denial reaches the server marked (`tool_result.denied`,
+     `ToolResult.denied`) and gets no retry offer. The skill's sentence says
+     what refuses and what answers. The model test has case 21 for it (Jonas
+     Weber on the jubilee page): not run yet.
    - **B. Load tools that name nothing** (5): both definitions the same whatever
      there is to load; `load_skills` always declared; an unknown skill is an
      error result, not a refused shape.

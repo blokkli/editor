@@ -17,6 +17,8 @@ export class ToolResult {
     private readonly references: string[] = [],
     /** What is kept of the call for a retry, if it was refused with one. */
     readonly refused?: RefusedCall,
+    /** No change of the call can make it succeed: it's offered no retry. */
+    private readonly isDenied = false,
   ) {}
 
   /**
@@ -68,12 +70,28 @@ export class ToolResult {
   }
 
   /**
+   * A failed call that no change of its input can make succeed: the user
+   * may not do what it asks. Recorded as any error, and never offered a
+   * retry (`refusedAs`).
+   */
+  static denied(message: string): ToolResult {
+    return new ToolResult(
+      capResult(JSON.stringify({ error: message })),
+      true,
+      [],
+      undefined,
+      true,
+    )
+  }
+
+  /**
    * This error as the result of a refused call that the model can make
    * again with changes: `hint` says how, after the error's text, and the
    * block keeps `refused` for it. A result without an error text stays as
-   * it is.
+   * it is, and so does a denial.
    */
   refusedAs(refused: RefusedCall, hint: string): ToolResult {
+    if (this.isDenied) return this
     const report = errorReport(this.content)
     if (!report) return this
     return new ToolResult(

@@ -183,7 +183,9 @@ WebCrypto, so no signature can be verified).
 6. **The permission** "Write blökkli compositions"
    (`write blokkli compositions`), for the roles that may build compositions.
    They need "Use blökkli AI agent" too. Drupal gives a token for compositions
-   only to them.
+   only to them. The agent has the composition tools for every user: for one
+   without the permission, the tools that write refuse, and the agent says that
+   it can't build a custom section for them.
 7. **With `paragraphs_type_permissions`,** grant `blokkli_composition` the
    permissions your other types have: "View" to every role that sees pages
    (anonymous too), "Create", "Update" and "Delete" to the editing roles.
@@ -405,7 +407,8 @@ One Nuxt app for several Drupal sites, each with a database of its own:
 
 | What you see                                                  | Why                                                                                                  | What to do                                                                              |
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| The agent offers no composition tools                         | The user lacks "Write blökkli compositions", or the schema lacks the module's mutations and query    | The permission, or the GraphQL extension and the schema ([step 5](#_5-drupal))          |
+| The agent says the user may not write compositions            | The user lacks "Write blökkli compositions"                                                          | The permission ([step 5](#_5-drupal))                                                   |
+| The agent has no composition tools                            | The schema lacks the module's mutations and query                                                    | The GraphQL extension and the schema ([step 5](#_5-drupal))                             |
 | "Its signature doesn't verify" in the editor; nothing renders | No public key of this environment matches: the composition was signed elsewhere, or the keys changed | Add the key to the list, or "Compile again" in its source                               |
 | "Signed with a revoked key"; it renders without styles        | Its `kid` is in `revokedKeys`                                                                        | "Compile again" in its source                                                           |
 | "Comes from a newer version of the editor"                    | The tab is older than a deploy                                                                       | Reload the page                                                                         |

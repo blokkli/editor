@@ -141,6 +141,8 @@ export type SessionStartOptions = {
 type ClientToolResult = {
   result: unknown
   error?: string
+  /** The error is a denial: the call is offered no retry. */
+  denied?: boolean
   skipLlmResponse?: boolean
   /** What the user changed on the page up to this call. */
   pageChanges?: PageChanges
@@ -1248,7 +1250,8 @@ export class Session {
                 // `retry_tool_call`. What a retry made of an input is kept
                 // beside its result, since the conversation only has the
                 // retry's changes. A call that the user stopped has
-                // nothing to fix.
+                // nothing to fix, and neither has one that the tool denied
+                // (`ToolResult.denied`): `refusedAs` leaves that as it is.
                 const refusable = (result: ToolResult): ToolResult => {
                   if (signal.aborted || !result.isErrorResult()) return result
                   if (!isWorthRetrying(made.input)) return result
@@ -1910,7 +1913,9 @@ export class Session {
       const clientResult = await this.waitForToolResult(callId)
 
       if (clientResult.error) {
-        return ToolResult.error(clientResult.error)
+        return clientResult.denied
+          ? ToolResult.denied(clientResult.error)
+          : ToolResult.error(clientResult.error)
       }
 
       // Client-side tool completed successfully — counts as real work.

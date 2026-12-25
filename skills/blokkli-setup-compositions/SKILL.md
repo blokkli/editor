@@ -6,8 +6,8 @@ description: >-
   when setting up compositions, when making a paragraph type placeable in them,
   when compositions look out of place on the site, when writing or changing a
   composition component, or when a composition shows nothing or no styles, the
-  agent offers no composition tools, or the compile route answers 401, 400 or
-  503.
+  agent has no composition tools or says that the user may not write
+  compositions, or the compile route answers 401, 400 or 503.
 license: MIT
 compatibility: >-
   Requires a working blökkli + Drupal setup with the agent (see the
