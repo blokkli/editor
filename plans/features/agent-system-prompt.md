@@ -714,7 +714,11 @@ unchanged.
    - **C. `scope` and the order** (2, 7): the types with a context per scope,
      the thirteen sections, the scope in the transcript, a tool's `summary` (V5)
      as a property that nothing writes yet.
-   - **D. The lifetimes** (6), and the cost by lifetime (V4).
+   - **D. The lifetimes** (6), and the cost by lifetime (V4): done first
+     (`2df7c37a2`), since it changes nothing the model reads and so nothing of
+     the baseline. On today's two groups; C adds the third breakpoint. No
+     request with `ttl: '1h'` has gone to the API yet: the first real
+     conversation's transcript shows what was written for an hour.
    - **E. The checks** (9): the E2E on the transcript (two pages, two users),
      then the head's size again.
 5. The draft of the new prompt (point 8): the sections, the tools' summaries,
