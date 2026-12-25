@@ -176,11 +176,9 @@ server is append-only, and only the routing request forces a tool call, on Haiku
   - "It sometimes drops a format or persona rule when the user tells it to."
   - "It can make many tool calls before it says anything."
 - **The effort** after the baseline: `medium`, or the same cases at `high`.
-- **A refused request:** Claude Sonnet 5.6's safety classifiers "can refuse
-  requests that your current model answers" (`stop_reason: "refusal"`). The loop
-  doesn't know that stop reason: it takes the response for a finished reply,
-  which can be empty. Read in the code, not tried. 5.5 had refusals too. Not
-  part of this plan; an entry of its own if wanted.
+- **A refused request** (`stop_reason: "refusal"`, which Claude Sonnet 5.6
+  returns more often than 5.5) isn't handled. Not part of this plan: an entry of
+  `agent-follow-ups.md`.
 
 ### 2. The order: by how widely a part is shared
 
@@ -199,9 +197,7 @@ page's own.
 The other option is the plan's old entry: make `interaction` and `security`
 `static` and leave the rest. That shares 2,200 characters more than today.
 
-**Recommendation:** the order above.
-
-**Decision:** open.
+**Decided (Jan, 2026-12-25): the order above.** Points 3 to 7 are its details.
 
 ### 3. The page's part: in the system prompt or in the first message
 
@@ -214,7 +210,23 @@ first message, as a note next to the editor's state.
   the page's part has to be told again after a summary, the notes get a new
   kind, and the model reads standing facts where the changing ones are.
 
-The cache reads the same either way.
+The cache reads the same either way: the page's part is written once per
+conversation, in the system prompt or in the first message.
+
+What the sources say:
+
+- The page's part doesn't change in a conversation. The caching guide's class
+  for that: "Changes per-session -> belongs after the global prefix, cache
+  per-session". The messages are for what "changes per-turn".
+- The notes of the first message are a system message right after the user's
+  text, and the page's part would add 4,200 characters of reference to it. The
+  migration guide on Claude Sonnet 5.6: "When a question asks for only a result,
+  a system message with instructions or reference text right after it can cause
+  a wrong answer. Put that text in the top-level system prompt from the first
+  request".
+- A model that takes no system message among the messages (OpenAI's, Claude
+  Sonnet 5) gets a note as text in the user's message: the page's part would be
+  part of what the user said.
 
 **Recommendation:** in the system prompt, last.
 

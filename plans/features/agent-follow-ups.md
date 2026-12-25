@@ -34,6 +34,19 @@ left as it is:
 - **A stopped response's output tokens** aren't counted, only its input.
 - **`retry_tool_call`** has no path for a property name with a "." (its parent
   is replaced as a whole), and no handle for a server tool's refusal.
+- **A response that the provider's safety classifiers refuse** is taken for a
+  finished reply. It's a successful response with `stop_reason: "refusal"`,
+  without an answer or with a part of one. The loop only asks whether a response
+  ended at its output limit, so the turn ends as any other: the panel shows what
+  came, which can be nothing, without a notice, and the log keeps it as the
+  model's reply. While a plan's step is open, the server tells the model to go
+  on, twice. Anthropic's docs ("Refusals and fallback"): "discard any partial
+  output and show the explanation or a message of your own", and "another one
+  can usually answer" (a fallback model, set on the request, in beta). Claude
+  Sonnet 5.6 can refuse what 5.5 answered, and benign work in security, life
+  sciences, machine learning or math can be declined. Read in the code and the
+  docs (2026-12-25), never seen. Not looked at: what a rewrite's stream does
+  with one.
 - **The system prompt:** its model, its order, what conversations share of it in
   the cache and its wording are a plan of their own, `agent-system-prompt.md`.
 
