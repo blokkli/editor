@@ -63,6 +63,22 @@ left as it is:
   plan, point 8).
 - **The system prompt:** its model, its order, what conversations share of it in
   the cache and its wording are a plan of their own, `agent-system-prompt.md`.
+- **A delegated rewrite that changes nothing says the same for three different
+  ends** ("The rewriting produced no changes to any fields."), and the model
+  that asked can't tell them apart: the small model left the field out (what its
+  prompt says to do with a field that needs no change), or its response wasn't
+  in the stream's format (no field marker, a marker with a space, a field number
+  that wasn't asked for: `ofFields` and the parser drop these without a word),
+  or its search text isn't in the field (`applyInOrder`: "skip silently"). The
+  last two are failures. Seen once, in case 1 of the baseline of the model test
+  (2026-12-25), the only delegated rewrite of that run and the first one with
+  Claude Haiku 5.5: the response was complete, nothing was logged, and which of
+  the three it was can't be read from anything that is stored. A code fence
+  around the response would be worse: its closing line becomes part of the
+  field's text. Proposed, not decided: the stream's `done` says when the
+  response had text that belonged to no field, an edit that finds nothing is
+  counted on its field, a rewrite in which nothing could be used is an error
+  result that says which, and the dev server logs such a response.
 
 Never tried, only read in the docs or covered by unit specs: reasoning sent back
 to OpenAI (no key here), a response with an empty text block before a reasoning

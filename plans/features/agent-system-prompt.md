@@ -774,8 +774,10 @@ No request rewrote the history.
 - `get_paragraph_options` gave every option's label as `[object Object]`: the
   model set values by their keys alone. Fixed since, so case 5 of a later run
   reads the labels.
-- The delegated rewrite of case 1 ended as "no changes" (once). It runs on the
-  small model, which is new (Claude Haiku 5.5): to try again before it counts.
+- The delegated rewrite of case 1 ended as "no changes" (once, in its only use
+  of the run). It runs on the small model, which is new (Claude Haiku 5.5). What
+  the code makes of it, and why the cause can't be read from what is stored:
+  `agent-follow-ups.md`.
 - The page of case 10 has no text that the readability check flags, so the case
   never reaches the readability rewrite: it needs another page.
 - A rejected plan has no reason: the server tells the model to ask. Case 20's
