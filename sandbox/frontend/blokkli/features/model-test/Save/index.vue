@@ -61,9 +61,14 @@ const stored = ref('')
 const error = ref('')
 
 async function store() {
-  isStoring.value = true
   stored.value = ''
   error.value = ''
+  // Two runs in one folder can't be told apart afterwards.
+  if (!props.run) {
+    error.value = 'Name the run first.'
+    return
+  }
+  isStoring.value = true
   try {
     const transcript = await readTranscript()
     if (!transcript) {

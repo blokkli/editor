@@ -53,7 +53,7 @@
         </button>
       </div>
 
-      <StoreConversation v-model:remarks="remarks" :run="run || 'run'" />
+      <StoreConversation v-model:remarks="remarks" :run />
     </div>
   </PluginSidebar>
 </template>

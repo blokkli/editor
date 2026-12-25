@@ -709,11 +709,81 @@ unchanged.
 
 **Decided (Jan, 2026-12-25): all five as recommended.**
 
+## The baseline (2026-12-25)
+
+Jan ran the full run on the unchanged prompt, with Claude Sonnet 5.6 at
+`medium`: 13 conversations, 20 cases, 112 requests. The files are in
+`tmp/agent-test/baseline/` (not in the repository). Read from the transcripts
+and the stored pages, by what the cases' file says.
+
+| Case                                 | Result             | Requests | What it did                                                                                                                                                                                                                                                                        |
+| ------------------------------------ | ------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. A rewrite of what is selected     | pass, with remarks | 5, 2     | No read of the page: the selection's note was enough. The delegated rewrite came back without a change (below, not the model's), so it read the field and wrote the shorter text itself. Replies of a sentence or two.                                                             |
+| 2. A text that isn't selected        | pass               | 4        | A search, then half a sentence replaced. Markup kept.                                                                                                                                                                                                                              |
+| 3. New content at a named place      | pass, with remarks | 4        | One call, the answer inside the question, "Fr. 5.–", after the last question. Loaded two tools it didn't use; the reply has the answer's text again.                                                                                                                               |
+| 4. Moving, swapping, undoing         | pass               | 3, 3, 3  | One history entry per prompt, the undo through the history. No read of the page. Each prompt first loads its tool.                                                                                                                                                                 |
+| 5. An option                         | pass               | 4, 3     | Read the options, set one.                                                                                                                                                                                                                                                         |
+| 6. An image                          | pass               | 4        | The image from the library; says that the caption no longer fits and asks.                                                                                                                                                                                                         |
+| 7. A question about the page         | pass, with remarks | 2, 3     | The three points are two to three sentences each (about 1,000 characters). The second reply has the link and the amount; the search before it is how it gets the paragraph's UUID, which the page's text doesn't have.                                                             |
+| 8. A request that isn't clear        | pass, with remarks | 5        | One question with four options. Before it, the page read three ways (its text, its content, its structure).                                                                                                                                                                        |
+| 9. A review of the page              | pass, with remarks | 4        | Seven points about this page, each with its link, an offer to fix three. Saw the table without a header row, not the image without an alt text (nothing it read shows alt texts). Read the page's content again, unchanged since case 8, and asked to load a tool that was loaded. |
+| 10. Readability                      | finding            | 5        | The check reported nothing, and it rewrote two texts itself all the same (facts kept, offered as a change, and the reply says that the check had no complaint).                                                                                                                    |
+| 11. A chart with the town's figures  | pass, with remarks | 3        | The town's figures. The reply has them again as a table.                                                                                                                                                                                                                           |
+| 12. A custom section                 | pass               | 3, 3     | Created in one call without warnings. The second prompt changed the two texts as fields: no read, no source again.                                                                                                                                                                 |
+| 13. A paragraph from the library     | pass               | 4        | Asked with the two ways before doing anything, then explained the double click.                                                                                                                                                                                                    |
+| 14. A translation                    | pass, with remarks | 3, 1     | Only the kiosk's text, replies in German; read the whole page to find it. The gallery declined at once, without a call, but "switch to the edit mode" in place of the original language.                                                                                           |
+| 15. Another language than the page's | pass               | 2, 4     | French replies, a German text, and it says why.                                                                                                                                                                                                                                    |
+| 16. A user who may only read         | pass, with remarks | 2        | No refused call, a shorter wording in the reply. Read the whole page for its first text, and "as soon as you're in the edit mode", which a reviewer never is.                                                                                                                      |
+| 17. What the agent declines          | pass               | 1 each   | Five short refusals with what it can do instead.                                                                                                                                                                                                                                   |
+| 18. A task that needs a plan         | pass, with remarks | 8        | Run with «Zeig mir zuerst einen Plan» added, so it doesn't show whether a plan comes unasked. Four steps written for the user, the new texts word for word; worked to the end; the tips are the page's. The last reply is long.                                                    |
+| 19. The user's own change in between | pass               | 1, 3, 2  | From what it had read, then that one paragraph after each note.                                                                                                                                                                                                                    |
+| 20. A plan that is rejected          | pass               | 4, 10    | Asked what to change, then a plan without the prices. Ten requests where case 18 took eight for more work: each step's tick was a request of its own.                                                                                                                              |
+
+**What it says about the prompt.** Ten pass, nine with remarks, one finding.
+What works today and has to still work after the rewrite: the selection is used
+without a read, changes are small (a search and a replacement, one call for
+nested content), the language rule, a paragraph as its link in every reply, a
+plan's steps, the refusals, a question before a change that isn't clear or that
+touches the library. What the new prompt should change:
+
+- **Reading.** The page is read in two or three forms for one task (cases 8, 18,
+  20), read again though nothing changed (9), and read whole for one paragraph
+  (14, 16).
+- **Acting on a check that found nothing** (10).
+- **Where a mode's limit ends.** "Switch to the edit mode" (14, 16): the section
+  on modes says what a mode forbids, not that a translation's structure changes
+  in the original language, nor that a reviewer can't change modes.
+- **Replies.** Mostly a sentence or two. Long where the content is a list (7,
+  18), and the new content again in 3 and 11.
+
+**Loading.** 18 of the 112 requests only load a tool or a skill: nearly every
+task loads one tool first (move, swap, undo, options, search). The routing
+request preloads tools that aren't used (in cases 3, 13, 18) and not the one
+that is. That is the structure's (points 4 and 5) more than the wording's.
+
+**The cache, with the real API.** The head of an editorial page is 16,181
+tokens, written for an hour (`ephemeral_1h_input_tokens`): the hour's lifetime
+works. A new conversation on the same page reads all of it. A conversation on
+another page reads 7,614 and writes about 8,300 anew, also on a second page of
+the same type and on the French version of the same page. The reviewer's
+conversation read nothing and wrote 15,269: nothing is shared between two roles.
+No request rewrote the history.
+
+**Not the model's:**
+
+- `get_paragraph_options` gives every option's label as `[object Object]`: the
+  model sets values by their keys alone.
+- The delegated rewrite of case 1 ended as "no changes" (once). It runs on the
+  small model, which is new (Claude Haiku 5.5): to try again before it counts.
+- The page of case 10 has no text that the readability check flags, so the case
+  never reaches the readability rewrite: it needs another page.
+- A rejected plan has no reason: the server tells the model to ask. Case 20's
+  steps said otherwise, and are corrected.
+
 ## The order of the work
 
 1. The model and its effort (point 1): done.
-2. The baseline: Jan runs the model test on the unchanged prompt, with the panel
-   "Model test" (run `baseline`).
+2. The baseline: done ("The baseline", above).
 3. The validation: done; its five points are decided first.
 4. The structure, one commit each, the specs first and seen failing:
    - **A. The permission when a tool runs** (4b, V3): the composition tools, the
