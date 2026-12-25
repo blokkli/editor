@@ -8,8 +8,10 @@ that the LLM doesn't need in every conversation — only when relevant.
 
 Skills are listed by name and description in the system prompt. When the LLM
 determines it needs a skill, it calls the built-in `load_skills` tool (up to
-three at once). The skill content is then injected into the conversation. Skills
-are also loaded before the first message by routing (see
+three at once). The skill content is then injected into the conversation. The
+tool is the same on every page, whatever skills the page has: it takes any name,
+and answers for one that isn't a skill of the page. Skills are also loaded
+before the first message by routing (see
 [Configuration](/modules/agent/configuration#models)), and by
 [prompts](/modules/agent/custom-prompts) that list them.
 

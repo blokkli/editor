@@ -802,9 +802,12 @@ No request rewrote the history.
      `ToolResult.denied`) and gets no retry offer. The skill's sentence says
      what refuses and what answers. The model test has case 21 for it (Jonas
      Weber on the jubilee page): not run yet.
-   - **B. Load tools that name nothing** (5): both definitions the same whatever
-     there is to load; `load_skills` always declared; an unknown skill is an
-     error result, not a refused shape.
+   - **B. Load tools that name nothing** (5): done. A server tool's
+     `inputSchema()` gets no context, so no definition can be written from the
+     page; `load_skills` is declared on every page and takes any name; an
+     unknown skill is an error result that names the page's skills, and the
+     skills it does have are loaded all the same (the enum refused the whole
+     call).
    - **C. `scope` and the order** (2, 7): the types with a context per scope,
      the thirteen sections, the scope in the transcript, a tool's `summary` (V5)
      as a property that nothing writes yet.

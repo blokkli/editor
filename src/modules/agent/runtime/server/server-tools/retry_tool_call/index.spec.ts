@@ -141,10 +141,7 @@ describe('retry_tool_call', () => {
   })
 
   it('takes the changes it describes, and no others', () => {
-    const schema = retryTool.inputSchema({
-      resolvedSkills: [],
-      deferredTools: [],
-    })
+    const schema = retryTool.inputSchema()
     expect(schema.safeParse({ call: 'r1' }).success).toBe(true)
     expect(schema.safeParse({ set: { a: 1 } }).success).toBe(false)
     expect(

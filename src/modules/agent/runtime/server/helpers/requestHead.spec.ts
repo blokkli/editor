@@ -17,9 +17,19 @@ vi.mock('#blokkli-build/agent-server', async () => {
         name: 'searching',
         label: 'Searching',
         description: 'How to search the page.',
-        // What a skill is written from.
-        getContents: (context: object) => Object.keys(context).sort().join(),
+        // What a skill is written from. A bare page has no skills.
+        getContents: (context: { entityBundle: string }) =>
+          context.entityBundle === 'bare'
+            ? null
+            : Object.keys(context).sort().join(),
         tools: ['search_text'],
+      },
+      {
+        name: 'reporting',
+        label: 'Reporting',
+        description: 'How to write news.',
+        getContents: (context: { entityBundle: string }) =>
+          context.entityBundle === 'news' ? 'Lead with the news.' : null,
       },
       {
         name: 'not-here',
@@ -223,15 +233,62 @@ describe('buildHead', () => {
     ])
   })
 
-  it('lists the tools to load, and gives the tools that load them their names', () => {
+  it('lists the tools to load in a section, and names none in the tools that load', () => {
     const { sections, tools } = head()
     expect(sections.find((s) => s.id === 'available-tools')!.content).toMatch(
       /### `search_text`\nSearches the page\.$/,
     )
-    const schema = (name: string) =>
-      JSON.stringify(tools.find((t) => t.name === name)!.input_schema)
-    expect(schema('load_tools')).toContain('Loadable tools: search_text.')
-    expect(schema('load_skills')).toContain('"enum":["searching"]')
+    const definition = (name: string) =>
+      JSON.stringify(tools.find((t) => t.name === name))
+    expect(definition('load_tools')).not.toContain('search_text')
+    expect(definition('load_skills')).not.toContain('searching')
+  })
+
+  // The tools are the beginning of every request. What differs there between
+  // two pages keeps them from sharing anything in the provider's cache.
+  it('declares the same tools on every page, whatever skills it has', () => {
+    const page = head()
+    const news = head({
+      pageContext: { ...pageContext, entityBundle: 'news' },
+    })
+    const bare = head({
+      pageContext: { ...pageContext, entityBundle: 'bare' },
+    })
+    expect(page.skills.map((s) => s.name)).toEqual(['searching'])
+    expect(news.skills.map((s) => s.name)).toEqual(['searching', 'reporting'])
+    expect(bare.skills).toEqual([])
+
+    expect(JSON.stringify(news.tools)).toBe(JSON.stringify(page.tools))
+    expect(JSON.stringify(bare.tools)).toBe(JSON.stringify(page.tools))
+    expect(bare.tools.map((tool) => tool.name)).toContain('load_skills')
+  })
+
+  it('declares the same load tools whatever tools there are to load', () => {
+    const definition = (of: ReturnType<typeof head>, name: string) =>
+      JSON.stringify(of.tools.find((t) => t.name === name))
+    const more = head({
+      clientTools: [
+        ...clientTools,
+        {
+          name: 'replace_text',
+          description: 'Replaces text.',
+          category: 'mutation',
+          modes: [],
+          paramsSchema: z.object({ text: z.string() }),
+          lazy: true,
+        },
+      ],
+    })
+    expect(more.toolContext.deferredTools.map((tool) => tool.name)).toEqual([
+      'replace_text',
+      'search_text',
+    ])
+    expect(definition(more, 'load_tools')).toBe(
+      definition(head(), 'load_tools'),
+    )
+    expect(definition(more, 'load_skills')).toBe(
+      definition(head(), 'load_skills'),
+    )
   })
 
   it('declares every tool in full for a provider that defers none', () => {

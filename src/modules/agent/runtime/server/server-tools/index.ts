@@ -16,9 +16,14 @@ import type { ResolvedSkill } from '../skills/types'
 // ============================================================================
 
 /**
- * What a server tool's definition is built from, once per conversation. It
- * holds nothing that changes while the conversation runs: the definition is
- * part of every request, which has to begin as the one before it did.
+ * What decides whether a server tool is declared (`isDeclared`), and what
+ * its handler loads from. It holds nothing that changes while the
+ * conversation runs: the tools are part of every request, which has to begin
+ * as the one before it did.
+ *
+ * A tool's definition itself is written from none of it: the skills are the
+ * page's, and the tools are what every page of a site shares in the
+ * provider's cache.
  */
 export type ToolDefinitionContext = {
   /** Every skill of the page. */
@@ -94,13 +99,13 @@ export type ServerToolAnswer = ServerToolResult | { call: ToolCall }
 /**
  * A server-side tool.
  *
- * `inputSchema` is a callback that receives the conversation's context and
- * returns a zod schema. The schema serves double duty:
+ * `inputSchema` returns a zod schema. The schema serves double duty:
  *  - converted to JSON Schema via `z.toJSONSchema()` for the LLM, and
  *  - used for runtime validation of the LLM's response via `.parse()`.
  *
- * Static tools can ignore the context parameter; dynamic tools (e.g. those
- * with runtime enum values) use it to build the right constraints.
+ * It gets no context: a definition is the same in every conversation of a
+ * site, whatever the page has. A tool that takes names (of skills, of tools)
+ * takes any string, and `handle` answers for one that isn't there.
  *
  * A tool is declared for a whole conversation or not at all (`isDeclared`):
  * the list of tools never changes while one runs. A call that isn't
@@ -109,8 +114,12 @@ export type ServerToolAnswer = ServerToolResult | { call: ToolCall }
 export type ServerSideTool<T extends z.ZodType = z.ZodType> = {
   name: string
   description: string
-  inputSchema: (ctx: ToolDefinitionContext) => T
-  /** Return false to leave this tool out of the conversation's tools. */
+  inputSchema: () => T
+  /**
+   * Return false to leave this tool out of the conversation's tools. Only
+   * for what the site or the provider decides: a tool that one page has and
+   * another doesn't keeps the two from sharing anything in the cache.
+   */
   isDeclared?: (ctx: ToolDefinitionContext) => boolean
   handle: (
     ctx: ServerToolContext,
@@ -171,7 +180,7 @@ export function buildDefinition(
   if (tool.isDeclared && !tool.isDeclared(ctx)) {
     return null
   }
-  const schema = tool.inputSchema(ctx)
+  const schema = tool.inputSchema()
   return {
     name: tool.name,
     description: tool.description,

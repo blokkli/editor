@@ -732,10 +732,17 @@ These tools are handled entirely on the server:
 | `complete_plan_step` | Mark the current plan step as done, get the next one |
 | `retry_tool_call`    | Make a refused call again with changes               |
 
-A conversation has each of them from its first request or not at all:
-`load_skills` only on a page that has skills, `load_tools` only when a tool is
-deferred. `create_plan` takes at least two steps, and `complete_plan_step`
-refuses a step that no tool has worked on.
+A conversation has each of them from its first request or not at all. Only
+`load_tools` can be missing: with a provider that defers no tools, or on a site
+without a lazy tool. `create_plan` takes at least two steps, and
+`complete_plan_step` refuses a step that no tool has worked on.
+
+Neither `load_skills` nor `load_tools` names in its definition what there is to
+load: the system prompt lists the page's skills and the tools to load, and both
+take any name. So every page of a site has the same tools, also where the pages'
+skills differ, and they share the tools in the provider's cache. A name that
+isn't a skill or a tool is answered in the result (`not_found`, or an error when
+nothing was loaded, which names the page's skills).
 
 ## Built-in Skills
 

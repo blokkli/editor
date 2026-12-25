@@ -9,22 +9,18 @@ export default defineServerSideTool({
   description:
     'Load detailed guidelines for one or more skills (up to 3 at once). Call this before writing or editing content that should follow specific rules or guidelines. A skill is loaded for the rest of the conversation: its text follows the result, and the tools it needs are loaded with it.',
 
-  inputSchema(ctx) {
+  // Declared on every page, and with any name: the skills are the page's
+  // (a project's skill can be for its news pages only), and a definition
+  // that named them would be another on every page with other skills. The
+  // system prompt lists them; `handle` answers for a name that isn't one.
+  inputSchema() {
     return z.object({
       names: z
-        .array(
-          z.enum(
-            ctx.resolvedSkills.map((s) => s.name) as [string, ...string[]],
-          ),
-        )
+        .array(z.string())
         .min(1)
         .max(3)
-        .describe('The skills to load'),
+        .describe('The names of the skills to load'),
     })
-  },
-
-  isDeclared(ctx) {
-    return ctx.resolvedSkills.length > 0
   },
 
   handle(ctx, input): ServerToolResult {
@@ -67,9 +63,18 @@ export default defineServerSideTool({
       })
     }
 
+    const missing = `There are no skills named: ${unknown.join(', ')}.`
+
     if (!loaded.length && !already.length) {
+      const names = ctx.resolvedSkills.map((skill) => skill.name)
       return {
-        result: ToolResult.error(`Skills not found: ${unknown.join(', ')}`),
+        result: ToolResult.error(
+          `No skills were loaded. ${missing} ${
+            names.length
+              ? `The skills of this page: ${names.join(', ')}.`
+              : 'This page has no skills to load.'
+          }`,
+        ),
       }
     }
 
@@ -92,7 +97,7 @@ export default defineServerSideTool({
       already.length
         ? `Loaded before, their text is above: ${already.join(', ')}.`
         : null,
-      unknown.length ? `Skills not found: ${unknown.join(', ')}.` : null,
+      unknown.length ? missing : null,
     ].filter((note) => note !== null)
     const after: (GenericSkillBlock | GenericTextBlock)[] = [
       ...texts,

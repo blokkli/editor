@@ -113,6 +113,13 @@ it: `docs/modules/agent/architecture.md`, "The Conversation's History".
   reference puts the tool's definition into the model's context once more, so
   neither tool refers to a loaded one again (`ctx.loadedTools`; `load_tools`
   answers `already_loaded`).
+- **A server tool's definition is written from nothing of the page:**
+  `inputSchema()` gets no context, and `isDeclared` is only for what the site or
+  the provider decides (`load_tools`, without a tool to load). The skills are
+  the page's, so `load_skills` is declared on every page and takes any name, as
+  `load_tools` does: the system prompt lists what there is, and `handle` answers
+  for a name that isn't there. A list of names in a definition would make the
+  tools, the beginning of every request, differ between pages.
 - **Notes** (`{ type: 'note', text, data? }`) are what the editor observed: the
   editor's state (`helpers/pageStateNote.ts`), the user's language
   (`helpers/language.ts`), the selection (`helpers/selectionNote.ts`), the

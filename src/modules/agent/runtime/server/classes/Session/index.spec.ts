@@ -2717,6 +2717,45 @@ describe('the system prompt and the tools', () => {
       ).toHaveLength(1)
     })
 
+    // The parameter takes any name: a list of the page's skills in the
+    // tool's definition would make the tools differ between pages.
+    it("answers for a skill that the page doesn't have", async () => {
+      const env = setup([
+        agent(call('t1', 'load_skills', { names: ['flying'] })),
+        agent(call('t2', 'load_skills', { names: ['searching', 'flying'] })),
+        agent('Done.'),
+      ])
+      await env.prompt('Search.')
+      const stored = env.stored()
+
+      // An error that says what there is, not a refused shape.
+      expect(stored[2]!.blocks).toEqual([
+        {
+          type: 'tool_result',
+          tool_use_id: 't1',
+          content:
+            '{"error":"No skills were loaded. There are no skills named: flying. The skills of this page: searching."}',
+          is_error: true,
+        },
+      ])
+      // The one it has is loaded all the same.
+      expect(stored[4]!.blocks).toEqual([
+        {
+          type: 'tool_result',
+          tool_use_id: 't2',
+          content:
+            '{"loaded":["searching"],"tools_loaded":["search_text"],"not_found":["flying"]}',
+          references: ['search_text'],
+        },
+        {
+          type: 'skill',
+          name: 'searching',
+          text: '# Skill: searching\n\nSearch for the word itself.',
+        },
+        { type: 'text', text: 'There are no skills named: flying.' },
+      ])
+    })
+
     it('is loaded once by two calls of one response', async () => {
       const env = setup([
         agent(

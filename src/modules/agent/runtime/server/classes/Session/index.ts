@@ -1839,9 +1839,7 @@ export class Session {
     try {
       // Coerce stringified arrays/objects before validation. LLMs sometimes
       // double-serialize parameters.
-      parsed = tool
-        .inputSchema(head.toolContext)
-        .parse(coerceStringifiedParams(input))
+      parsed = tool.inputSchema().parse(coerceStringifiedParams(input))
     } catch (e) {
       this.refusedForShape++
       return {

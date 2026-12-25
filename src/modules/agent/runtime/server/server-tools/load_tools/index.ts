@@ -8,22 +8,18 @@ export default defineServerSideTool({
   description:
     'Load additional tools by name before using them. You must call this before using any tool listed under "Additional Tools" in the system prompt. A tool is loaded for the rest of the conversation: load it once.',
 
-  inputSchema(ctx) {
-    // Accept any tool name as a plain string rather than an enum of the
-    // loadable tools. The LLM sometimes asks to load a tool that's always
-    // available. That is harmless, but a strict enum rejects the name as
-    // invalid input, forcing a wasted retry loop. `handle` says what it did
-    // with each name.
+  inputSchema() {
+    // Any name, and none named here: the system prompt lists the tools to
+    // load. The LLM sometimes asks to load a tool that's always available.
+    // That is harmless, but a strict enum rejects the name as invalid input,
+    // forcing a wasted retry loop. `handle` says what it did with each name.
     return z.object({
-      tools: z
-        .array(z.string())
-        .describe(
-          `Tool names to load. Loadable tools: ${ctx.deferredTools.map((tool) => tool.name).join(', ')}.`,
-        ),
+      tools: z.array(z.string()).describe('The names of the tools to load'),
     })
   },
 
-  // Without tools to load, every tool is declared in full.
+  // Without tools to load, every tool is declared in full: with a provider
+  // that defers none, or on a site without a lazy tool.
   isDeclared(ctx) {
     return ctx.deferredTools.length > 0
   },
