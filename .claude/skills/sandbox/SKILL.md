@@ -677,6 +677,14 @@ host, with ddev running: `bun run test:e2e-drupal` or
   E2E specs (the `e2e-testing` skill). Only where the agent's mock is: the
   hosted build ignores its folder, and the hydration tests' fragments (Nuxt's
   `ignore`; `devOnly` would leave them out of the E2E build too).
+- **The model test's panel** (`blokkli/features/model-test/`): the cases of the
+  agent's model test (`cases.ts`), each with a link to its page and its prompts,
+  which a click puts into the agent's input. It stores a conversation with its
+  transcript as a file under `tmp/agent-test/`, through
+  `/api/model-test/transcript` (`server/dev/modelTest.ts`). `devOnly`, and the
+  route is one of `serverHandlers` on the dev server only: it writes what a
+  client sends to the disk. How a run is made: the `agent` skill's
+  `model-test/README.md`.
 - **The styleguide** (`blokkli/features/styleguide/`): the editor's components
   and their variants, from the app menu or `?bkOverlay=styleguide`. A
   component's `story.ts` sits next to it in `src/`; snippets and examples are in

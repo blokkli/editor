@@ -1,0 +1,149 @@
+import { execSync } from 'node:child_process'
+import { readFileSync, rmSync } from 'node:fs'
+import { setup } from '@nuxt/test-utils/e2e'
+import type { Page } from 'playwright-core'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import { waitForAgentReply } from './support/agent'
+import { ROOT, sandboxHost, seedUuid } from './support/sandbox'
+import { openEditor } from './support/session'
+import { openSidebar } from './support/sidebar'
+
+/**
+ * The panel "Model test" (sandbox/frontend/blokkli/features/model-test): a
+ * prompt goes into the agent's input, and the conversation is stored as a
+ * file. With a scripted reply, never the model. It only runs when it's asked
+ * for, after a change to the panel or to the hooks of the agent's panel that
+ * it uses:
+ *
+ *   MODEL_TEST_PANEL=1 bun run test:e2e-drupal test/e2e-drupal/model-test-panel.test.ts
+ *
+ * The panel is the dev server's only, and its cases are about the dev site's
+ * content: it needs that site's template in German (`ddev bake --source=de`),
+ * makes a sandbox of it, `modeltest`, and deletes it at the end.
+ */
+const SANDBOX = 'modeltest'
+const RUN = 'panel-check'
+const STRANDBAD = `/de/themen/freizeit-kultur/strandbad?blokkliEditing=${seedUuid('node', 'lakeside-pool')}`
+
+function drush(command: string): void {
+  execSync(`ddev drush ${command}`, { cwd: ROOT, stdio: 'ignore' })
+}
+
+function remove(): void {
+  try {
+    drush(`blokkli-sandbox:delete ${SANDBOX} -y`)
+  } catch {
+    // There was none.
+  }
+  rmSync(`${ROOT}tmp/agent-test/${RUN}`, { recursive: true, force: true })
+}
+
+describe.skipIf(!process.env.MODEL_TEST_PANEL)(
+  "The model test's panel",
+  async () => {
+    await setup({ host: sandboxHost(SANDBOX) })
+
+    let page: Page
+
+    beforeAll(async () => {
+      remove()
+      drush(`blokkli-sandbox:create ${SANDBOX} --source=de --premium`)
+      page = await openEditor(SANDBOX, 'Anna Keller', STRANDBAD, {
+        // Case 1's prompts, each with a reply.
+        mockScript: [
+          { type: 'user', content: 'Mach das kürzer.' },
+          { type: 'agent', content: [{ type: 'text', text: 'Gekürzt.' }] },
+          { type: 'user', content: 'Etwas lockerer im Ton.' },
+          { type: 'agent', content: [{ type: 'text', text: 'Lockerer.' }] },
+        ],
+      })
+      await openSidebar(page, 'model-test')
+    }, 120_000)
+
+    afterAll(async () => {
+      await page?.close()
+      remove()
+    })
+
+    test('lists the short run, with the conversations of this page open', async () => {
+      const conversations = page.locator(
+        '[data-test="model-test-conversation"]',
+      )
+      await conversations.first().waitFor()
+      const ids = () =>
+        conversations.evaluateAll((elements) =>
+          elements.map((element) => element.getAttribute('data-test-id')),
+        )
+      expect(await ids()).toEqual([
+        'strandbad-changes',
+        'strandbad-declined',
+        'zuzug-questions',
+        'zuzug-french',
+      ])
+      // On the Strandbad: its conversations show their cases, the others a
+      // link to their page.
+      expect(
+        await page
+          .locator('[data-test="model-test-case"]')
+          .evaluateAll((elements) =>
+            elements.map((element) => element.getAttribute('data-test-id')),
+          ),
+      ).toEqual(['1', '3', '4', '17'])
+      expect(
+        await page
+          .locator('[data-test="model-test-open"]')
+          .evaluateAll((elements) =>
+            elements.map((element) => element.getAttribute('href')),
+          ),
+      ).toEqual([
+        `/de/themen/lebenslagen/umzug/zuzug?blokkliEditing=${seedUuid('node', 'moving-in')}`,
+        `/de/themen/lebenslagen/umzug/zuzug?blokkliEditing=${seedUuid('node', 'moving-in')}`,
+      ])
+
+      await page.locator('[data-test="model-test-short"]').uncheck()
+      expect((await ids()).length).toBe(13)
+      await page.locator('[data-test="model-test-short"]').check()
+    })
+
+    test("puts a prompt into the agent's input and stores the conversation", async () => {
+      await page.locator('[data-test="model-test-run"]').fill(RUN)
+      const conversation = page.locator(
+        '[data-test="model-test-conversation"][data-test-id="strandbad-changes"]',
+      )
+      await conversation.locator('[data-test="model-test-start"]').click()
+
+      const prompts = conversation.locator(
+        '[data-test="model-test-case"][data-test-id="1"] [data-test="model-test-prompt"]',
+      )
+      const input = page.locator('[data-test="agent-input"] textarea')
+      const send = async (index: number, text: string, reply: string) => {
+        await prompts.nth(index).click()
+        await expect.poll(() => input.inputValue()).toBe(text)
+        await page.locator('[data-test="agent-submit"]').click()
+        await waitForAgentReply(page, reply)
+      }
+      await send(0, 'Mach das kürzer.', 'Gekürzt.')
+      await send(1, 'Etwas lockerer im Ton.', 'Lockerer.')
+
+      await page.locator('[data-test="model-test-remarks"]').fill('A remark.')
+      await page.locator('[data-test="model-test-store"]').click()
+      const stored = page.locator('[data-test="model-test-stored"] code')
+      await stored.waitFor()
+      const file = (await stored.textContent()) ?? ''
+      expect(file).toMatch(
+        new RegExp(`^tmp/agent-test/${RUN}/\\d{6}-c01\\.json$`),
+      )
+
+      const record = JSON.parse(readFileSync(`${ROOT}${file}`, 'utf8'))
+      expect(record.run).toBe(RUN)
+      expect(record.cases).toEqual([1])
+      expect(record.remarks).toBe('A remark.')
+      expect(record.path).toBe('/de/themen/freizeit-kultur/strandbad')
+      expect(record.transcript.messages.length).toBeGreaterThan(0)
+      expect(record.transcript.system.length).toBeGreaterThan(0)
+      // The page as the agent reads it.
+      expect(JSON.stringify(record.page)).toContain('Strandbad')
+      expect(record.history).toEqual([])
+    })
+  },
+)

@@ -28,6 +28,11 @@ const optionsSchemaPath = fileURLToPath(
   new URL('../drupal/blokkli-options-schema.json', import.meta.url),
 )
 
+// The runs of the agent's model test, in the repository's `tmp` (gitignored).
+const modelTestDirectory = fileURLToPath(
+  new URL('../../tmp/agent-test', import.meta.url),
+)
+
 // The E2E build (`SANDBOX_E2E_BUILD=true`): a production build with what the
 // E2E tests need from the dev server, the agent's mock, the Test Cases sidebar
 // and Vue's hydration checks. GitHub runs the tests against it
@@ -136,6 +141,14 @@ export default defineNuxtConfig({
     },
     // A composition's source, which the server compiles and checks.
     '/api/blokkli/composition/**': { security: { xssValidator: false } },
+    // A conversation of the model test, with its transcript: markup, and
+    // megabytes when it is long. The dev server's only (`serverHandlers`).
+    '/api/model-test/**': {
+      security: {
+        xssValidator: false,
+        requestSizeLimiter: { maxRequestSizeInBytes: 16_000_000 },
+      },
+    },
   },
 
   // Self-hosted fonts: Source Serif 4 with its optical size axis.
@@ -149,7 +162,22 @@ export default defineNuxtConfig({
   runtimeConfig: {
     // Drupal, through nginx in the same container.
     drupalUrl: 'http://127.0.0.1',
+    // Where the model test's conversations are stored (server/dev/modelTest.ts).
+    modelTestDirectory: devServer ? modelTestDirectory : '',
   },
+
+  // The route that stores a conversation of the agent's model test as a file
+  // (the panel "Model test", blokkli/features/model-test). It writes what a
+  // client sends to the disk, so only the dev server has it.
+  serverHandlers: devServer
+    ? [
+        {
+          route: '/api/model-test/transcript',
+          method: 'post',
+          handler: '~~/server/dev/modelTest.ts',
+        },
+      ]
+    : [],
 
   // `bun run drupal:schema` rewrites the schema; restart so that the Drupal
   // module detects the features again.

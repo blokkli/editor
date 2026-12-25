@@ -579,11 +579,21 @@ and one draft in place of batches.**
   eight cases were leftovers of the plan that made the history append-only: each
   was there to make the server do something (a stop, a reload, a refused call, a
   summary), and that code has specs now. Jan, 2026-12-25: such a file passes for
-  a general test of the agent, which it wasn't. It's rewritten as one: nineteen
-  short conversations of an editor's work (everyday tasks, the skills, languages
-  and modes, a plan), with what counts in each: the result, the way there, the
-  reply and the numbers. One more case comes with 4b: a user without the
-  permission asks for a custom section.
+  a general test of the agent, which it wasn't. It's rewritten as one: twenty
+  cases of an editor's work (everyday tasks, the skills, languages and modes, a
+  plan), with what counts in each: the result, the way there, the reply and the
+  numbers. One more case comes with 4b: a user without the permission asks for a
+  custom section.
+- **How it's run** (Jan, 2026-12-25: nobody runs nineteen cases by hand from a
+  file, at two to five minutes each). The cases are data
+  (`sandbox/frontend/blokkli/features/model-test/cases.ts`), grouped into the
+  conversations of a run, and the editor's panel "Model test" (the dev server's)
+  lists them: it links to each conversation's page, puts a prompt into the
+  agent's input with a click, and stores the conversation as a file
+  (`tmp/agent-test/<run>/`: the transcript, the page as the agent reads it, the
+  editor's history, the tester's remarks). Six cases are marked as the short run
+  (1, 3, 4, 7, 15, 17: proposed, not yet confirmed by Jan). A runner that plays
+  the user isn't built: it can't answer what the agent asks back.
 
 **The head's size, measured again** after the structure and after the rewrite:
 the tables of "Measured", with the capture spec and its script.
@@ -702,7 +712,8 @@ unchanged.
 ## The order of the work
 
 1. The model and its effort (point 1): done.
-2. The baseline: Jan runs the model test on the unchanged prompt.
+2. The baseline: Jan runs the model test on the unchanged prompt, with the panel
+   "Model test" (run `baseline`).
 3. The validation: done; its five points are decided first.
 4. The structure, one commit each, the specs first and seen failing:
    - **A. The permission when a tool runs** (4b, V3): the composition tools, the

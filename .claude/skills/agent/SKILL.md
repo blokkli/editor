@@ -533,12 +533,16 @@ the purpose `agent`.
 ## The Model Test
 
 `model-test/`, next to this skill: how well the model does an editor's work.
-Nineteen short conversations with the real model on the dev site (everyday
-tasks, the skills, languages and modes, a plan), how to run them and what counts
-in each: the result, the way there, the reply, the numbers. The user runs them
-by hand: all of them before and after a new default model or a rewrite of the
-system prompt, the ones that fit after a change to a section, a tool's
-description, a skill or a note.
+Short conversations with the real model on the dev site (everyday tasks, the
+skills, languages and modes, a plan), how to run them and what counts in each:
+the result, the way there, the reply, the numbers. The user runs them by hand,
+with the editor's panel "Model test" (the dev server's): it lists the cases with
+their prompts and stores each conversation as a file under `tmp/agent-test/`,
+which is what gets judged. The full run before and after a new default model or
+a rewrite of the system prompt; the short run and the cases that fit after a
+change to a section, a tool's description, a skill or a note.
+
+The cases are data: `sandbox/frontend/blokkli/features/model-test/cases.ts`.
 
 It doesn't test the server: the specs do. Words that were checked with the model
 are checked again by its cases: the language rule and its note (cases 14 and
