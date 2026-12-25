@@ -314,12 +314,26 @@ A new message or a new store in the session needs its own limit.
   fails.
 - An end of a stream that isn't the response's own must never close the field
   that was being written: its text would be offered as complete.
+- A complete response leaves out the fields that need no change, so a field
+  without an event means "no change". That only holds for a response made of
+  edits. Two ways it meant a change that the field doesn't get, both told to the
+  model (`unfinishedNotes.ts`) and never reported as "no changes":
+  - `done` says `unusedText` when the response had text that became no edit of a
+    field of the request: no marker at all, a field's text without its mode, a
+    search without a replacement (the parser's `unusedText`), or an edit of a
+    field that wasn't asked for (`ofFields`). The fields without an edit are
+    then `unread`. What a response says before its first field doesn't count.
+    The dev server logs such a response's text: nothing else has it.
+  - A patched field of which no edit found its text is `unmatched`
+    (`applyOperationsCounted`). One with some edits that did is offered, and the
+    result says how many didn't (`FieldState.unmatched`). A new way for the
+    parser or the editor to drop a part of a response has to count here.
 - The readability retries (`fix_readability`, `readabilityRetryLoop`) ask again
   for the fields that are still hard to read. A field's state keeps the text of
   the attempt before (`attempt`); a retry that has no new text for it (left out,
-  cut off, failed) falls back to it (`keepAttempt`) and settles the field, so no
-  retry asks for it again. Without `settled`, a field the model leaves out costs
-  a request per retry, up to ten.
+  cut off, failed, `unmatched`) falls back to it (`keepAttempt`) and settles the
+  field, so no retry asks for it again. Without `settled`, a field the model
+  leaves out costs a request per retry, up to ten.
 
 ## Tool System
 

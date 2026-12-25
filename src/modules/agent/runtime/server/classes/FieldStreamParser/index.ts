@@ -20,6 +20,11 @@
  * - `[[[FULL]]]` replaces the entire field value.
  * - Multiple SEARCH/REPLACE pairs per field are allowed.
  * - Only fields that need changes are included.
+ *
+ * Text that is no part of an edit is dropped. `unusedText` says whether a
+ * response had such text where an edit was meant: a response that leaves a
+ * field out (it needs no change) and one that the parser couldn't read give
+ * the same events for that field, none.
  */
 
 export type ParserEvent =
@@ -55,6 +60,24 @@ export class FieldStreamParser {
   private currentValue = ''
   private currentSearch = ''
   private stripLeadingNewline = false
+  /** Whether the response had a marker. */
+  private sawMarker = false
+  /** Whether text came before the first field. */
+  private textOutside = false
+  /** Whether text follows the field's marker, with no mode yet. */
+  private textWithoutMode = false
+  /** Whether text after a marker became no edit. */
+  private lostText = false
+
+  /**
+   * Whether the response had text that became no edit, where one was meant:
+   * a response without a marker, a field's text that no mode comes before, a
+   * search that no replacement follows. What a response says before its first
+   * field doesn't count. Complete after `flush()`.
+   */
+  get unusedText(): boolean {
+    return this.lostText || (this.textOutside && !this.sawMarker)
+  }
 
   /**
    * Feed a text chunk and return any events produced.
@@ -142,6 +165,7 @@ export class FieldStreamParser {
     // Try [[[FIELD:N]]]
     const fieldMatch = this.buffer.match(FIELD_RE)
     if (fieldMatch) {
+      this.sawMarker = true
       const fullMarker = fieldMatch[0]
       const newIndex = parseInt(fieldMatch[1]!, 10)
 
@@ -160,6 +184,8 @@ export class FieldStreamParser {
 
     // Try [[[SEARCH]]]
     if (this.buffer.startsWith(SEARCH_MARKER)) {
+      this.sawMarker = true
+      this.textWithoutMode = false
       if (this.state === 'IN_REPLACE') {
         // Close previous operation.
         events.push({
@@ -189,6 +215,7 @@ export class FieldStreamParser {
 
     // Try [[[REPLACE]]]
     if (this.buffer.startsWith(REPLACE_MARKER)) {
+      this.sawMarker = true
       // Finalize the search text.
       this.currentSearch = this.trimTrailingNewline(this.currentSearch)
       this.state = 'IN_REPLACE'
@@ -200,6 +227,8 @@ export class FieldStreamParser {
 
     // Try [[[FULL]]]
     if (this.buffer.startsWith(FULL_MARKER)) {
+      this.sawMarker = true
+      this.textWithoutMode = false
       if (this.fieldMode === null) {
         this.fieldMode = 'full'
         events.push({
@@ -259,7 +288,18 @@ export class FieldStreamParser {
       case 'IDLE':
       case 'FIELD_START':
         // Discard preamble or content between FIELD and mode marker.
+        this.discard(text)
         break
+    }
+  }
+
+  /** Text that is dropped: before the first field, or before a field's mode. */
+  private discard(text: string): void {
+    if (!/\S/.test(text)) return
+    if (this.state === 'FIELD_START') {
+      this.textWithoutMode = true
+    } else {
+      this.textOutside = true
     }
   }
 
@@ -275,6 +315,7 @@ export class FieldStreamParser {
       // Discard content outside of fields or between field header and mode.
       const keep = MAX_MARKER_LENGTH - 1
       if (this.buffer.length > keep) {
+        this.discard(this.buffer.slice(0, this.buffer.length - keep))
         this.buffer = this.buffer.slice(this.buffer.length - keep)
         return true
       }
@@ -295,6 +336,16 @@ export class FieldStreamParser {
    * Close any open operation or field, emitting the appropriate events.
    */
   private closeCurrentState(events: ParserEvent[]): void {
+    // What was written for the field became no edit: its text had no mode,
+    // or its search no replacement.
+    if (
+      (this.state === 'FIELD_START' && this.textWithoutMode) ||
+      (this.state === 'IN_SEARCH' && /\S/.test(this.currentSearch))
+    ) {
+      this.lostText = true
+    }
+    this.textWithoutMode = false
+
     if (this.state === 'IN_REPLACE') {
       events.push({
         type: 'operation_end',

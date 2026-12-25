@@ -12,6 +12,7 @@ import { resolveTemplate, type TemplateCall } from './templates'
 import { validateAuthToken } from '#blokkli/server/helpers/authToken'
 import { getStreamModel, createUsageTurn, outputLimit } from './helpers/models'
 import type { MockStreamEntry, PageContext } from '../shared/types'
+import type { StreamEvent } from './providers/types'
 import { stablePageContext } from '../shared/types'
 
 const config = useRuntimeConfig()
@@ -27,6 +28,17 @@ function writeSSE(
   data: unknown,
 ): void {
   res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+}
+
+/** A model's stream as it is, with each piece of its text also for `onText`. */
+async function* withText(
+  stream: AsyncIterable<StreamEvent>,
+  onText: (text: string) => void,
+): AsyncIterable<StreamEvent> {
+  for await (const event of stream) {
+    if (event.type === 'text_delta') onText(event.text)
+    yield event
+  }
 }
 
 export default defineEventHandler(async (event) => {
@@ -165,13 +177,21 @@ export default defineEventHandler(async (event) => {
       },
     )
 
+    // The dev server keeps the response's text, to show one that the editor
+    // can't use: nothing else has what the model wrote instead of an edit.
+    let text = ''
     const events = fieldStreamEvents(
-      stream,
+      import.meta.dev ? withText(stream, (delta) => (text += delta)) : stream,
       fields,
       (end) => createUsageTurn(end, streamModel),
       abortController.signal,
     )
     for await (const { event: name, data } of events) {
+      if (import.meta.dev && name === 'done' && data.unusedText) {
+        console.warn(
+          `[blokkli agent] A field edit response had text that is no edit of a field of the request (template "${template}", ${fields.length} field(s)):\n${text}`,
+        )
+      }
       writeSSE(res, name, data)
     }
   } catch (error) {

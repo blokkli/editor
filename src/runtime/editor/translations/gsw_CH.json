@@ -127,6 +127,7 @@
   "aiAgentDelegateRewriteRunning": "Teggscht wärde umgschriibe",
   "aiAgentDelegateRewriteStreaming": "@count Fälder wärde umgschriibe",
   "aiAgentDelegateRewriteStreamingOne": "1 Fäld würd umgschriibe",
+  "aiAgentDelegateRewriteUnusedFields": "Nöd umgschribeni Fälder: @count vo @total. En Teil vo de Antwort hät nöd chönne aagwändet wärde.",
   "aiAgentDeleteBlockDone": "@bundle glöscht",
   "aiAgentDeleteBlocksDone": "@count Blöck glöscht",
   "aiAgentDeleteBlocksRunning": "Blöck wärde glöscht",

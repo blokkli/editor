@@ -397,4 +397,76 @@ describe('FieldStreamParser', () => {
     const ends = events.filter((e) => e.type === 'field_end')
     expect(ends).toHaveLength(1)
   })
+
+  /**
+   * Text of a response that is no part of an edit is dropped. Whether there
+   * was such text is what tells a response that left a field out (it needs no
+   * change) from one that wrote something the parser couldn't read.
+   */
+  describe('text that is no edit', () => {
+    /** Whether a response had it, also when it arrives in small pieces. */
+    function unused(text: string): boolean {
+      const whole = new FieldStreamParser()
+      whole.feed(text)
+      whole.flush()
+
+      const pieces = new FieldStreamParser()
+      for (let i = 0; i < text.length; i += 5) {
+        pieces.feed(text.slice(i, i + 5))
+      }
+      pieces.flush()
+
+      expect(pieces.unusedText).toBe(whole.unusedText)
+      return whole.unusedText
+    }
+
+    it('has none in a response of edits', () => {
+      expect(
+        unused(
+          '[[[FIELD:0]]]\n[[[FULL]]]\nA title\n[[[FIELD:1]]]\n[[[SEARCH]]]\nold\n[[[REPLACE]]]\nnew',
+        ),
+      ).toBe(false)
+    })
+
+    it('has none in an empty response', () => {
+      expect(unused('')).toBe(false)
+      expect(unused('\n')).toBe(false)
+    })
+
+    it('does not count what a response says before its first field', () => {
+      expect(
+        unused('Here is the new text:\n\n[[[FIELD:0]]]\n[[[FULL]]]\nHello'),
+      ).toBe(false)
+    })
+
+    it('counts a response without a marker', () => {
+      expect(unused('The text is short enough as it is.')).toBe(true)
+      expect(unused('<p>A new text.</p>')).toBe(true)
+    })
+
+    it('counts markers that are not written as the format has them', () => {
+      expect(unused('[[[field:0]]]\n[[[full]]]\n<p>A new text.</p>')).toBe(true)
+    })
+
+    it("counts a field's text that no mode comes before", () => {
+      expect(unused('[[[FIELD:0]]]\n<p>A new text.</p>')).toBe(true)
+      expect(
+        unused(
+          '[[[FIELD:0]]]\n<p>A new text.</p>\n[[[FIELD:1]]]\n[[[FULL]]]\nHello',
+        ),
+      ).toBe(true)
+    })
+
+    it('does not count a field whose mode comes after a remark', () => {
+      expect(unused('[[[FIELD:0]]] (the title)\n[[[FULL]]]\nHello')).toBe(false)
+    })
+
+    it('counts a search that no replacement follows', () => {
+      expect(unused('[[[FIELD:0]]]\n[[[SEARCH]]]\nold text')).toBe(true)
+    })
+
+    it('does not count a field that is named and left empty', () => {
+      expect(unused('[[[FIELD:0]]]\n')).toBe(false)
+    })
+  })
 })

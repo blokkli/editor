@@ -127,6 +127,7 @@
   "aiAgentDelegateRewriteRunning": "Réécriture des textes",
   "aiAgentDelegateRewriteStreaming": "Réécriture de champs (@count)",
   "aiAgentDelegateRewriteStreamingOne": "Réécriture d'un champ",
+  "aiAgentDelegateRewriteUnusedFields": "Champs non réécrits : @count sur @total. Une partie de la réponse n'a pas pu être appliquée.",
   "aiAgentDeleteBlockDone": "Bloc «@bundle» supprimé",
   "aiAgentDeleteBlocksDone": "@count blocs supprimés",
   "aiAgentDeleteBlocksRunning": "Suppression de blocs",

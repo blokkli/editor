@@ -319,11 +319,38 @@ the limit ends in the middle of a field, and so does one whose request fails:
 A request that fails before its response begins (the server refuses it) offers
 nothing: the tool shows the error.
 
+### A Rewrite Whose Response Can't Be Used
+
+The rewrite's model is told to leave out the fields that need no change. So a
+complete response without an edit of a field means that the field stays as it
+is, and a rewrite that changes nothing reports "no changes". That holds for a
+response that is made of edits. Two kinds aren't, and the editor tells them
+apart from "no changes":
+
+- **Text that is no edit of a field of the request:** a response without a
+  marker (the model answers in words, or writes the new text without the
+  format), a field's text without its mode, a search without a replacement, an
+  edit of a field that wasn't asked for (a response that counts its fields from
+  one). The stream's `done` says so (`unusedText`). The fields that got no edit
+  are then not offered, and the model is told which: one of them may be the
+  field that the text was for. What a response says before its first field is
+  ignored, as before.
+- **A search that isn't in the field's text:** an edit that finds nothing
+  changes nothing. A field of which no edit found its text is not offered, and
+  the model is told. A field of which some did is offered with those, and the
+  model is told how many didn't.
+
+The approval says how many fields it doesn't offer for these reasons. When no
+field has a new text, the call fails with what the model can do: ask again, or
+write the text with another tool. The dev server logs a response with text that
+is no edit, since nothing else keeps what the model wrote.
+
 A rewrite for readability (`fix_readability`) checks the texts it got and asks
 again for the fields that are still hard to read, up to ten times. A field that
 such a retry has no new text for keeps the text of the attempt before, which is
-complete: the retry's response left the field out, was cut off, or its request
-failed. The approval offers that text, and no retry asks for the field again.
+complete: the retry's response left the field out, was cut off, its request
+failed, or none of its edits found the field's text. The approval offers that
+text, and no retry asks for the field again.
 
 ### Limits of a Turn
 

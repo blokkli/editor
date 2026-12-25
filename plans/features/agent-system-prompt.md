@@ -775,9 +775,15 @@ No request rewrote the history.
   model set values by their keys alone. Fixed since, so case 5 of a later run
   reads the labels.
 - The delegated rewrite of case 1 ended as "no changes" (once, in its only use
-  of the run). It runs on the small model, which is new (Claude Haiku 5.5). What
-  the code makes of it, and why the cause can't be read from what is stored:
-  `agent-follow-ups.md`.
+  of the run). It runs on the small model, which is new (Claude Haiku 5.5). The
+  same request, sent once more and read: the response keeps to the format, and
+  its text is the field's without one word ("neuen"). So the small model found
+  next to nothing to shorten, under an instruction of the agent that asks for
+  both ("Kürze den Text deutlich. Behalte alle Informationen …"), and "no
+  changes" was most likely true. The rewrite now tells that apart from a
+  response it couldn't use, which read the same before. For the new prompt: when
+  the agent delegates a text and when it writes it itself (one short text took
+  five requests this way, two when it wrote it).
 - The page of case 10 has no text that the readability check flags, so the case
   never reaches the readability rewrite: it needs another page.
 - A rejected plan has no reason: the server tells the model to ask. Case 20's

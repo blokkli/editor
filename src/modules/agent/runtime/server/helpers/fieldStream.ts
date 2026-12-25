@@ -40,17 +40,33 @@ export type FieldStreamEvent =
          * `field_start` may be one the response never got to.
          */
         cutOff?: true
+        /**
+         * The complete response had text that became no edit of a field of
+         * the request: it had no marker, a field's text without its mode, or
+         * an edit of a field that wasn't asked for. A field without a
+         * `field_start` may then be one that the response meant to change,
+         * not one that it left out.
+         */
+        unusedText?: true
       }
     }
 
-/** The parser's events, each for the field at its index of the request. */
+/**
+ * The parser's events, each for the field at its index of the request.
+ * Returns whether one was for a field that the request doesn't have: it is
+ * dropped.
+ */
 function* ofFields(
   events: ParserEvent[],
   fields: StreamField[],
-): Iterable<FieldStreamEvent> {
+): Generator<FieldStreamEvent, boolean> {
+  let dropped = false
   for (const event of events) {
     const field = fields[event.index]
-    if (!field) continue
+    if (!field) {
+      dropped = true
+      continue
+    }
     const { uuid, fieldName } = field
 
     switch (event.type) {
@@ -94,6 +110,7 @@ function* ofFields(
         break
     }
   }
+  return dropped
 }
 
 /**
@@ -110,6 +127,10 @@ function* ofFields(
  * The same holds for a request that fails, whether the provider reports the
  * error or its stream throws: the field stays open, and the stream ends
  * with `error` in place of `done`.
+ *
+ * A complete response leaves out the fields that need no change. `done` says
+ * when it also had text that became no edit of a field (`unusedText`): the
+ * editor can't tell otherwise that something was meant and lost.
  */
 export async function* fieldStreamEvents(
   stream: AsyncIterable<StreamEvent>,
@@ -122,13 +143,15 @@ export async function* fieldStreamEvents(
   const parser = new FieldStreamParser()
   let usage: UsageTurn | undefined
   let cutOff = false
+  // Whether an edit was for a field that the request doesn't have.
+  let dropped = false
 
   try {
     for await (const event of stream) {
       if (signal?.aborted) break
 
       if (event.type === 'text_delta') {
-        yield* ofFields(parser.feed(event.text), fields)
+        dropped = (yield* ofFields(parser.feed(event.text), fields)) || dropped
       }
 
       if (event.type === 'message_end') {
@@ -156,7 +179,11 @@ export async function* fieldStreamEvents(
   }
 
   // The field that the response was writing ends with the response.
-  yield* ofFields(parser.flush(), fields)
+  dropped = (yield* ofFields(parser.flush(), fields)) || dropped
 
-  yield { event: 'done', data: { usage } }
+  yield {
+    event: 'done',
+    data:
+      dropped || parser.unusedText ? { usage, unusedText: true } : { usage },
+  }
 }

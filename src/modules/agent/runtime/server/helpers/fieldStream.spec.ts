@@ -221,4 +221,76 @@ describe('fieldStreamEvents', () => {
       cutOff: expect.anything(),
     })
   })
+
+  /**
+   * A complete response leaves out the fields that need no change. One that
+   * wrote something else than an edit of a field of the request looks the
+   * same to the editor, unless it's told: no field gets an event.
+   */
+  describe('a response with text that is no edit of a field', () => {
+    const done = async (text: string) =>
+      (
+        await sent([
+          { type: 'text_delta', text },
+          { type: 'message_end', stop_reason: 'end_turn' },
+        ])
+      ).at(-1)
+
+    it('says nothing when every part of it is an edit', async () => {
+      expect(await done('[[[FIELD:0]]]\n[[[FULL]]]\nA new title')).toEqual({
+        event: 'done',
+        data: {},
+      })
+    })
+
+    it('says nothing of a response that is empty', async () => {
+      expect(await done('')).toEqual({ event: 'done', data: {} })
+    })
+
+    it.each([
+      ['has no marker', 'The title is fine as it is.'],
+      ['writes a field without its mode', '[[[FIELD:0]]]\nA new title'],
+      ['writes a mode without its field', '[[[FULL]]]\nA new title'],
+      [
+        'writes a field that was not asked for',
+        '[[[FIELD:3]]]\n[[[FULL]]]\nA new title',
+      ],
+      [
+        'counts its fields from one',
+        '[[[FIELD:1]]]\n[[[FULL]]]\nA new title\n[[[FIELD:2]]]\n[[[FULL]]]\n<p>One</p>\n[[[FIELD:3]]]\n[[[FULL]]]\n<p>Two</p>',
+      ],
+    ])('says so when the response %s', async (_what, text) => {
+      expect(await done(text)).toEqual({
+        event: 'done',
+        data: { unusedText: true },
+      })
+    })
+
+    it('sends no event for a field that was not asked for', async () => {
+      const events = await sent([
+        {
+          type: 'text_delta',
+          text: '[[[FIELD:0]]]\n[[[FULL]]]\nA new title\n[[[FIELD:7]]]\n[[[FULL]]]\nAnother',
+        },
+        { type: 'message_end', stop_reason: 'end_turn' },
+      ])
+
+      expect(names(events)).toEqual([
+        'field_start a',
+        'field_delta a',
+        'field_end a',
+        'done',
+      ])
+      expect(events.at(-1)?.data).toEqual({ unusedText: true })
+    })
+
+    it('leaves it to the limit when the response was cut off', async () => {
+      const events = await sent([
+        { type: 'text_delta', text: 'The title is fine as it' },
+        { type: 'message_end', stop_reason: 'max_tokens' },
+      ])
+
+      expect(events.at(-1)).toEqual({ event: 'done', data: { cutOff: true } })
+    })
+  })
 })

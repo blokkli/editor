@@ -127,6 +127,7 @@
   "aiAgentDelegateRewriteRunning": "Texte werden umgeschrieben",
   "aiAgentDelegateRewriteStreaming": "@count Felder werden umgeschrieben",
   "aiAgentDelegateRewriteStreamingOne": "1 Feld wird umgeschrieben",
+  "aiAgentDelegateRewriteUnusedFields": "Nicht umgeschriebene Felder: @count von @total. Ein Teil der Antwort konnte nicht angewendet werden.",
   "aiAgentDeleteBlockDone": "@bundle gelöscht",
   "aiAgentDeleteBlocksDone": "@count Blöcke gelöscht",
   "aiAgentDeleteBlocksRunning": "Blöcke löschen",

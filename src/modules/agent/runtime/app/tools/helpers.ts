@@ -241,6 +241,20 @@ export function applyOperations(
   originalValue: string,
   operations: TextOperation[],
 ): string {
+  return applyOperationsCounted(originalValue, operations).value
+}
+
+/**
+ * `applyOperations`, with how many of the operations found nothing to
+ * change: a search that isn't in the text, a selector without an element
+ * (or one whose replacement would rewrite the text around it). Such an
+ * operation leaves the value as it is, which looks like no change was
+ * wanted.
+ */
+export function applyOperationsCounted(
+  originalValue: string,
+  operations: TextOperation[],
+): { value: string; unmatched: number } {
   const value = unixLines(originalValue)
   const isWindows =
     value !== originalValue && windowsLines(value) === originalValue
@@ -258,7 +272,7 @@ export function applyOperations(
       replace: unixLines(op.replace),
     })),
   )
-  return isWindows ? windowsLines(result) : result
+  return isWindows ? { ...result, value: windowsLines(result.value) } : result
 }
 
 /** A text that has `\n` for every line's end, with `\r\n` instead. */
@@ -266,11 +280,20 @@ function windowsLines(text: string): string {
   return text.replace(/\n/g, '\r\n')
 }
 
-function applyInOrder(value: string, operations: TextOperation[]): string {
+function applyInOrder(
+  value: string,
+  operations: TextOperation[],
+): { value: string; unmatched: number } {
   let result = value
+  let unmatched = 0
   for (const op of operations) {
     if (op.selector) {
-      result = applySelectorOperation(result, op.search, op.replace)
+      const replaced = selectorOperation(result, op.search, op.replace)
+      if (replaced === null) {
+        unmatched++
+      } else {
+        result = replaced
+      }
       continue
     }
 
@@ -326,12 +349,13 @@ function applyInOrder(value: string, operations: TextOperation[]): string {
       }
       if (origStart !== -1 && origEnd !== -1) {
         result = result.slice(0, origStart) + op.replace + result.slice(origEnd)
+        continue
       }
-      // If normalization also fails, skip silently.
     }
-    // No match — skip silently.
+    // No match: the value stays as it is.
+    unmatched++
   }
-  return result
+  return { value: result, unmatched }
 }
 
 /**
@@ -344,11 +368,20 @@ export function applySelectorOperation(
   selector: string,
   replacement: string,
 ): string {
+  return selectorOperation(html, selector, replacement) ?? html
+}
+
+/** `applySelectorOperation`, or null when it can't be applied. */
+function selectorOperation(
+  html: string,
+  selector: string,
+  replacement: string,
+): string | null {
   try {
     const doc = parseHtmlDocument(`<body>${html}</body>`)
     const el = doc.querySelector(selector)
     if (!el) {
-      return html
+      return null
     }
 
     // Serializing the parse tree rewrites the WHOLE field, including content
@@ -378,9 +411,9 @@ export function applySelectorOperation(
       return doc.body.innerHTML
     }
   } catch {
-    // If parsing or selection fails, return unchanged.
+    // If parsing or selection fails, it can't be applied.
   }
-  return html
+  return null
 }
 
 /**

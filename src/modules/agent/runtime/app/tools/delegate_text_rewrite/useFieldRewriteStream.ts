@@ -5,7 +5,11 @@ import { enableMock, routeStream } from '#blokkli-build/agent-client'
 import { readMockStream } from '#blokkli/agent/app/helpers/mockScript'
 import type { EntityContext } from '#blokkli/types'
 import { useEditableFieldOverride } from '#blokkli/editor/composables'
-import { applyOperations, resolveHost as resolveBlockHost } from '../helpers'
+import {
+  applyOperations,
+  applyOperationsCounted,
+  resolveHost as resolveBlockHost,
+} from '../helpers'
 import { worstReadability, type ReadabilityResult } from '../readability'
 import type { TextFieldValue } from '#blokkli/editor/providers/fieldValue'
 
@@ -19,11 +23,28 @@ export type FieldState = {
    * `cut_off`, `failed`: the response ended before the field's new text was
    * complete, or before it got to the field: it reached its output limit, or
    * the request failed. Such a field has no new text.
+   *
+   * `unmatched`, `unread`: the response was complete, and the field has no
+   * new text all the same, though one may have been meant. None of its edits
+   * found the text it searches for (`unmatched`), or the response had no edit
+   * for it and text that was no edit of any field (`unread`).
    */
-  status: 'pending' | 'streaming' | 'done' | 'cut_off' | 'failed'
+  status:
+    | 'pending'
+    | 'streaming'
+    | 'done'
+    | 'cut_off'
+    | 'failed'
+    | 'unmatched'
+    | 'unread'
   mode: 'full' | 'patch' | null
   fullValue: string
   operations: Array<{ search: string; replace: string }>
+  /**
+   * How many of `operations` found nothing to replace: the field's new text
+   * has the others only.
+   */
+  unmatched: number
   /** Accumulated operations across all retry attempts (for details display). */
   allOperations: Array<{ search: string; replace: string }>
   currentSearch: string
@@ -121,6 +142,7 @@ export function useFieldRewriteStream(options: {
       mode: null,
       fullValue: '',
       operations: [],
+      unmatched: 0,
       allOperations: [],
       currentSearch: '',
       baseValue: f.currentValue,
@@ -145,6 +167,8 @@ export function useFieldRewriteStream(options: {
   let responseEnded = false
   let responseCutOff = false
   let responseFailure: string | null = null
+  // Whether the complete response had text that became no edit of a field.
+  let responseUnusedText = false
 
   /** The message of the last request that failed after it had begun. */
   let failure = ''
@@ -477,15 +501,23 @@ export function useFieldRewriteStream(options: {
             }
 
             // Compute final value.
-            const override = findOverride(parsed.uuid, parsed.fieldName)
-            if (override) {
-              let finalValue: string
-              if (fs.mode === 'patch') {
-                finalValue = applyOperations(fs.baseValue, fs.operations)
-              } else {
-                finalValue = fs.fullValue
+            let finalValue = fs.fullValue
+            if (fs.mode === 'patch') {
+              const applied = applyOperationsCounted(
+                fs.baseValue,
+                fs.operations,
+              )
+              finalValue = applied.value
+              fs.unmatched = applied.unmatched
+              // None of its edits found its text: a change was meant, and
+              // the field has none. Not the same as a field that is done
+              // without a change.
+              if (applied.unmatched === fs.operations.length) {
+                fs.status = 'unmatched'
               }
-              override.setValue(finalValue)
+            }
+            if (fs.status === 'done') {
+              findOverride(parsed.uuid, parsed.fieldName)?.setValue(finalValue)
             }
           }
           break
@@ -505,6 +537,9 @@ export function useFieldRewriteStream(options: {
           responseEnded = true
           if (parsed.cutOff) {
             responseCutOff = true
+          }
+          if (parsed.unusedText) {
+            responseUnusedText = true
           }
           break
         }
@@ -532,6 +567,7 @@ export function useFieldRewriteStream(options: {
     responseEnded = false
     responseCutOff = false
     responseFailure = null
+    responseUnusedText = false
     // Whether the response has begun: from then on, what is complete of it
     // stays, however it ends.
     let began = false
@@ -625,6 +661,10 @@ export function useFieldRewriteStream(options: {
    *   one: the field it was writing has half a text, and one it didn't write
    *   may be one it never got to. The page shows them as they were. A
    *   complete response leaves out the fields that need no change.
+   * - A complete response can still have meant a change that the field
+   *   doesn't get: none of its edits found the field's text (`unmatched`), or
+   *   the response had text that was no edit of any field (`unread`: the
+   *   field may be the one it was for).
    */
   function ended(requested: Array<{ uuid: string; fieldName: string }>): void {
     // Flush any remaining markup buffer.
@@ -644,10 +684,20 @@ export function useFieldRewriteStream(options: {
         keepAttempt(fs, fs.attempt)
         continue
       }
-      if (!early) continue
-      fs.status = responseFailure ? 'failed' : 'cut_off'
-      findOverride(uuid, fieldName)?.restore()
-      withoutText++
+      if (fs.status === 'unmatched') {
+        findOverride(uuid, fieldName)?.restore()
+        continue
+      }
+      if (early) {
+        fs.status = responseFailure ? 'failed' : 'cut_off'
+        findOverride(uuid, fieldName)?.restore()
+        withoutText++
+        continue
+      }
+      if (responseUnusedText) {
+        fs.status = 'unread'
+        findOverride(uuid, fieldName)?.restore()
+      }
     }
     if (!withoutText) return
 
@@ -668,14 +718,26 @@ export function useFieldRewriteStream(options: {
     fs.mode = 'full'
     fs.fullValue = attempt
     fs.operations = []
+    fs.unmatched = 0
     fs.currentSearch = ''
     fs.settled = true
     findOverride(fs.uuid, fs.fieldName)?.setValue(attempt)
   }
 
-  /** The fields that have no new text since a response ended early. */
-  function unfinished(status: 'cut_off' | 'failed'): FieldState[] {
+  /**
+   * The fields that have no new text though one may have been meant: a
+   * response ended early, or was complete without an edit of theirs that
+   * could be used.
+   */
+  function unfinished(
+    status: 'cut_off' | 'failed' | 'unmatched' | 'unread',
+  ): FieldState[] {
     return fieldStates.filter((fs) => fs.status === status)
+  }
+
+  /** The fields whose new text lacks edits that found nothing to replace. */
+  function partlyUnmatched(): FieldState[] {
+    return fieldStates.filter((fs) => fs.status === 'done' && fs.unmatched > 0)
   }
 
   /**
@@ -767,6 +829,7 @@ export function useFieldRewriteStream(options: {
         f.fs.baseValue = f.proposedValue
         f.fs.fullValue = ''
         f.fs.operations = []
+        f.fs.unmatched = 0
         f.fs.currentSearch = ''
       }
 
@@ -910,6 +973,7 @@ export function useFieldRewriteStream(options: {
     findFieldState,
     findOverride,
     unfinished,
+    partlyUnmatched,
     /** How many fields the request asked for whose response was cut off. */
     cutOffRequested: () => (cutOffAlone ? 1 : params.fields.length),
     /** The message of the last request that failed after it had begun. */

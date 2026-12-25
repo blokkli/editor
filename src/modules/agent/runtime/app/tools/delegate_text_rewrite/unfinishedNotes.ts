@@ -36,3 +36,47 @@ export function failedFieldsMessage(
   const list = fields.map((f) => `"${f.uuid}" ${f.fieldName}`).join(', ')
   return `The rewrite's request failed before its response was complete (${failure}). ${fields.length} field(s) have no new text and are unchanged: ${list}. Call delegate_text_rewrite again for them.`
 }
+
+/**
+ * What the model is told when a complete response had text that became no
+ * edit of a field of the request (no marker, a field without its mode, a
+ * field that wasn't asked for): the fields that got no edit. One of them may
+ * be a field that the response left out since it needs no change, which
+ * can't be told from one whose edit was lost.
+ */
+export function unreadFieldsMessage(
+  fields: FieldReference[],
+): string | undefined {
+  if (!fields.length) return undefined
+  const list = fields.map((f) => `"${f.uuid}" ${f.fieldName}`).join(', ')
+  return `A part of the rewrite's response was not an edit of a field of the request, and was dropped. ${fields.length} field(s) of the request got no edit and are unchanged: ${list}. Call delegate_text_rewrite again for those that need the change, or write their new text with another tool.`
+}
+
+/**
+ * What the model is told when none of a field's edits found the text it
+ * searches for: the field is as it was, though a change was meant.
+ */
+export function unmatchedFieldsMessage(
+  fields: FieldReference[],
+): string | undefined {
+  if (!fields.length) return undefined
+  const list = fields.map((f) => `"${f.uuid}" ${f.fieldName}`).join(', ')
+  return `The rewrite's edits of ${fields.length} field(s) found nothing to replace: what they search for is not in the field's text. They are unchanged: ${list}. Call delegate_text_rewrite again for them, or write their new text with another tool.`
+}
+
+/**
+ * What the model is told when some of a field's edits found nothing to
+ * replace: its new text has the others only. `edits` is how many the field
+ * had.
+ */
+export function partlyUnmatchedMessage(
+  fields: Array<FieldReference & { unmatched: number; edits: number }>,
+): string | undefined {
+  if (!fields.length) return undefined
+  const list = fields
+    .map(
+      (f) => `"${f.uuid}" ${f.fieldName} (${f.unmatched} of ${f.edits} edits)`,
+    )
+    .join(', ')
+  return `Some of the rewrite's edits found nothing to replace and are not part of the new text: ${list}.`
+}

@@ -13,8 +13,7 @@
         :class="{
           'text-accent-700 font-medium': field.status === 'streaming',
           'text-lime-dark': field.status === 'done',
-          'text-yellow-dark':
-            field.status === 'cut_off' || field.status === 'failed',
+          'text-yellow-dark': isWithoutText(field.status),
         }"
       >
         <Icon
@@ -28,7 +27,7 @@
           class="size-15"
         />
         <Icon
-          v-else-if="field.status === 'failed'"
+          v-else-if="isWithoutText(field.status)"
           name="bk_mdi_error"
           class="size-15"
         />
@@ -67,6 +66,13 @@
       :text="failedText"
       data-test="agent-rewrite-failed"
       :data-test-count="failedCount"
+    />
+    <NoticeBubble
+      v-if="unusedCount > 0"
+      icon="bk_mdi_error"
+      :text="unusedText"
+      data-test="agent-rewrite-unused"
+      :data-test-count="unusedCount"
     />
   </template>
 
@@ -109,8 +115,14 @@ import type {
   DiffApplyPayload,
 } from '#blokkli/editor/components/DiffApproval/types'
 import type { FieldDiffDetailItem } from '../../components/FieldDiffDetails/index.vue'
-import { useFieldRewriteStream } from './useFieldRewriteStream'
-import { cutOffFieldsMessage, failedFieldsMessage } from './unfinishedNotes'
+import { useFieldRewriteStream, type FieldState } from './useFieldRewriteStream'
+import {
+  cutOffFieldsMessage,
+  failedFieldsMessage,
+  partlyUnmatchedMessage,
+  unmatchedFieldsMessage,
+  unreadFieldsMessage,
+} from './unfinishedNotes'
 
 const props = defineProps<{
   context: McpToolContext
@@ -134,15 +146,37 @@ const skippedNote = skippedFieldsMessage(props.params.skipped)
 /**
  * A terminal message for the model, with what it has to know whatever the
  * outcome: the fields that have no new text since a response was cut off or
- * a request failed, and the references that were skipped.
+ * a request failed, those that a complete response had no edit for that
+ * could be used, the edits that found nothing to replace, and the references
+ * that were skipped.
  */
 function withNotes(message: string | undefined): string | undefined {
   const notes = [
     cutOffFieldsMessage(unfinished('cut_off'), cutOffRequested()),
     failedFieldsMessage(unfinished('failed'), failure()),
+    unreadFieldsMessage(unfinished('unread')),
+    unmatchedFieldsMessage(unfinished('unmatched')),
+    partlyUnmatchedMessage(
+      partlyUnmatched().map((fs) => ({
+        uuid: fs.uuid,
+        fieldName: fs.fieldName,
+        unmatched: fs.unmatched,
+        edits: fs.operations.length,
+      })),
+    ),
     skippedNote,
   ]
   return notes.reduce(appendAgentNote, message)
+}
+
+/** Whether a field ended without a new text, though one may have been meant. */
+function isWithoutText(status: FieldState['status']): boolean {
+  return (
+    status === 'failed' ||
+    status === 'cut_off' ||
+    status === 'unmatched' ||
+    status === 'unread'
+  )
 }
 
 function emitDone(result: ComponentToolResult<StreamTextFieldsResult>): void {
@@ -181,6 +215,7 @@ const {
   abort,
   dispose,
   unfinished,
+  partlyUnmatched,
   cutOffRequested,
   failure,
 } = stream
@@ -202,6 +237,19 @@ const cutOffText = computed(() =>
     'Fields not rewritten: @count of @total. The response reached its length limit.',
   )
     .replace('@count', String(cutOffCount.value))
+    .replace('@total', String(props.params.fields.length)),
+)
+// The response was complete, and these fields have no new text all the same:
+// their edits found nothing to replace, or a part of the response was no edit.
+const unusedCount = computed(
+  () => unfinished('unmatched').length + unfinished('unread').length,
+)
+const unusedText = computed(() =>
+  $t(
+    'aiAgentDelegateRewriteUnusedFields',
+    'Fields not rewritten: @count of @total. A part of the response could not be applied.',
+  )
+    .replace('@count', String(unusedCount.value))
     .replace('@total', String(props.params.fields.length)),
 )
 
@@ -262,14 +310,21 @@ function transitionToApproval() {
 
   if (items.length === 0) {
     restoreAll()
+    const endedEarly = failedCount.value > 0 || cutOffCount.value > 0
     const unfinishedText = failedCount.value
       ? failedText.value
       : cutOffCount.value
         ? cutOffText.value
-        : undefined
+        : unusedCount.value
+          ? unusedText.value
+          : undefined
     // No field was written in full: the rewrite failed.
     if (unfinishedText && !fieldStates.some((fs) => fs.status === 'done')) {
-      emitFailure('The rewrite produced no complete text.')
+      emitFailure(
+        endedEarly
+          ? 'The rewrite produced no complete text.'
+          : 'The rewrite produced no edit that could be applied.',
+      )
       return
     }
     // No changes: in no field, or in none of those that were written in full.

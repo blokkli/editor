@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest'
 import { resolveDefinitionString } from '#blokkli/editor/helpers/options'
 import {
   applyOperations,
+  applyOperationsCounted,
   applySelectorOperation,
   buildBlockOptionsMapFromDefinitions,
   extractOptionLabels,
@@ -206,5 +207,62 @@ describe('the labels of options', () => {
       },
       rows: { type: 'number', label: 'Rows', currentValue: 1, min: 0, max: 8 },
     })
+  })
+})
+
+/**
+ * An operation that finds nothing changes nothing. Who applies them for
+ * somebody else (the rewrite's stream) has to know how many did.
+ */
+describe('applyOperationsCounted', () => {
+  it('counts none when every operation finds its text', () => {
+    expect(
+      applyOperationsCounted('<p>One two three</p>', [
+        { search: 'One', replace: '1' },
+        { search: 'three', replace: '3' },
+      ]),
+    ).toEqual({ value: '<p>1 two 3</p>', unmatched: 0 })
+  })
+
+  it('counts an operation whose search is not in the text', () => {
+    expect(
+      applyOperationsCounted('<p>One two three</p>', [
+        { search: 'One', replace: '1' },
+        { search: 'four', replace: '4' },
+      ]),
+    ).toEqual({ value: '<p>1 two three</p>', unmatched: 1 })
+  })
+
+  it('does not count a search that only differs in its whitespace', () => {
+    expect(
+      applyOperationsCounted('<p>One\n  two three</p>', [
+        { search: 'One two', replace: '1 2' },
+      ]),
+    ).toEqual({ value: '<p>1 2 three</p>', unmatched: 0 })
+  })
+
+  it('does not count an operation that replaces a text by itself', () => {
+    expect(
+      applyOperationsCounted('<p>One</p>', [{ search: 'One', replace: 'One' }]),
+    ).toEqual({ value: '<p>One</p>', unmatched: 0 })
+  })
+
+  it('counts a selector that finds no element', () => {
+    expect(
+      applyOperationsCounted('<p>One</p>', [
+        { search: 'h2', replace: 'Two', selector: true },
+        { search: 'p', replace: 'Three', selector: true },
+      ]),
+    ).toEqual({ value: '<p>Three</p>', unmatched: 1 })
+  })
+
+  it('counts what follows an operation that removed its text', () => {
+    // Applied in order: the second one's text is gone by then.
+    expect(
+      applyOperationsCounted('<p>One two</p>', [
+        { search: 'One two', replace: 'Three' },
+        { search: 'two', replace: '2' },
+      ]),
+    ).toEqual({ value: '<p>Three</p>', unmatched: 1 })
   })
 })

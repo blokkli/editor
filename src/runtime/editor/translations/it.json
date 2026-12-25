@@ -127,6 +127,7 @@
   "aiAgentDelegateRewriteRunning": "Riscrittura dei testi",
   "aiAgentDelegateRewriteStreaming": "Riscrittura di campi (@count)",
   "aiAgentDelegateRewriteStreamingOne": "Riscrittura di un campo",
+  "aiAgentDelegateRewriteUnusedFields": "Campi non riscritti: @count di @total. Non è stato possibile applicare una parte della risposta.",
   "aiAgentDeleteBlockDone": "Blocco «@bundle» eliminato",
   "aiAgentDeleteBlocksDone": "@count blocchi eliminati",
   "aiAgentDeleteBlocksRunning": "Eliminazione di blocchi",

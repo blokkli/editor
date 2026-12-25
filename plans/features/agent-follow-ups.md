@@ -63,22 +63,21 @@ left as it is:
   plan, point 8).
 - **The system prompt:** its model, its order, what conversations share of it in
   the cache and its wording are a plan of their own, `agent-system-prompt.md`.
-- **A delegated rewrite that changes nothing says the same for three different
-  ends** ("The rewriting produced no changes to any fields."), and the model
-  that asked can't tell them apart: the small model left the field out (what its
-  prompt says to do with a field that needs no change), or its response wasn't
-  in the stream's format (no field marker, a marker with a space, a field number
-  that wasn't asked for: `ofFields` and the parser drop these without a word),
-  or its search text isn't in the field (`applyInOrder`: "skip silently"). The
-  last two are failures. Seen once, in case 1 of the baseline of the model test
-  (2026-12-25), the only delegated rewrite of that run and the first one with
-  Claude Haiku 5.5: the response was complete, nothing was logged, and which of
-  the three it was can't be read from anything that is stored. A code fence
-  around the response would be worse: its closing line becomes part of the
-  field's text. Proposed, not decided: the stream's `done` says when the
-  response had text that belonged to no field, an edit that finds nothing is
-  counted on its field, a rewrite in which nothing could be used is an error
-  result that says which, and the dev server logs such a response.
+- **`update_text_fields` reports a search that isn't in the field as "the
+  requested values already matched"**: an operation that finds nothing leaves
+  the field as it is (its description says so), and the result then tells the
+  model that no change was needed. The delegated rewrite counts such edits now
+  (`applyOperationsCounted`); the model's own edits don't. Proposed, not
+  decided: the same count in the tool's result, per field.
+- **A code fence around a rewrite's response** would put its closing line into
+  the last field's text. Not seen: Claude Haiku 5.5 kept to the format in the
+  one response that was read (2026-12-25).
+- **A delegated rewrite's request writes a cache that nothing reads:** the
+  request of case 1's rewrite wrote 1,910 tokens for five minutes and read none,
+  as every request of the stream does (the breakpoint on the last message). That
+  is a quarter more for its input. And the small model thinks: 643 output tokens
+  for a text of about 95, in 2.9 seconds, at its default effort (`medium`; the
+  config sets none for it).
 
 Never tried, only read in the docs or covered by unit specs: reasoning sent back
 to OpenAI (no key here), a response with an empty text block before a reasoning
