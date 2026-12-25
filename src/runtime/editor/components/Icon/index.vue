@@ -24,7 +24,7 @@
 
 <script lang="ts" setup>
 import { computed, useBlokkli } from '#imports'
-import type { BlokkliIcon } from '#blokkli-build/icons'
+import { type BlokkliIcon, icons as buildIcons } from '#blokkli-build/icons'
 
 const props = defineProps<{
   name: BlokkliIcon
@@ -32,8 +32,10 @@ const props = defineProps<{
 
 const app = useBlokkli(true)
 
+// What is shown without the editor (the fatal error's overlay, the notice of
+// a page that is edited in another tab) has no app: the build's icons then.
 const iconMarkup = computed<string | null>(
-  () => app?.icons.icons.value[props.name] ?? '',
+  () => (app ? app.icons.icons.value : buildIcons)[props.name] ?? '',
 )
 
 const markup = computed<string | null>(() =>
