@@ -167,10 +167,11 @@ export function buildHead(input: {
 
   const { blocks, sections } = buildSystemPrompt({
     pageContext,
-    resolvedSkills: skills,
+    skills,
     tools: clientTools.map((tool) => ({
       name: tool.name,
       description: tool.description,
+      ...(tool.summary ? { summary: tool.summary } : {}),
       modes: tool.modes,
       deferred: deferred(tool),
     })),

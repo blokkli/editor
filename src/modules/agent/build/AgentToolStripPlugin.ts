@@ -23,6 +23,7 @@ const QUERY = '?blokkliAgentTool'
 const PROPERTIES_TO_KEEP = new Set([
   'name',
   'description',
+  'summary',
   'category',
   'paramsSchema',
   'modes',

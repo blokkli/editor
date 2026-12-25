@@ -10,6 +10,7 @@ import { buildHead } from './requestHead'
 
 vi.mock('#blokkli-build/agent-server', async () => {
   const tools = await import('../default-system-prompts/available-tools')
+  const skills = await import('../default-system-prompts/available-skills')
   return {
     debugPrompt: false,
     skills: [
@@ -55,18 +56,19 @@ vi.mock('#blokkli-build/agent-server', async () => {
           context.pageContext.bundles.map((bundle) => bundle.id).join(),
       },
       tools.default,
+      skills.default,
       {
         id: 'rules',
         title: 'Rules',
         weight: 500,
-        cacheGroup: 'static',
+        scope: 'site',
         getPrompt: () => 'Be brief.',
       },
       {
         id: 'role',
         title: 'Role',
         weight: 0,
-        cacheGroup: 'static',
+        scope: 'site',
         getPrompt: () => 'You edit the page.',
       },
       { id: 'empty', title: 'Empty', weight: 1, getPrompt: () => null },
@@ -211,26 +213,107 @@ describe('buildHead', () => {
     ])
   })
 
-  it('puts the static sections first, each group by weight', () => {
+  it("puts the site's sections first, then the skills, then the page's", () => {
     const { sections, systemPrompt } = head()
-    expect(sections.map((s) => s.id)).toEqual([
-      'role',
-      'rules',
-      'page',
-      'bundles',
-      'available-tools',
+    expect(sections.map((s) => [s.id, s.scope])).toEqual([
+      ['role', 'site'],
+      ['rules', 'site'],
+      // The list of the tools to load is the site's, and its last section.
+      ['available-tools', 'site'],
+      ['available-skills', 'skills'],
+      ['page', 'page'],
+      ['bundles', 'page'],
     ])
     expect(
       systemPrompt.map((b) => [b.text.split('\n')[0], b.cacheHint]),
     ).toEqual([
       ['## Role', undefined],
-      // What every conversation begins with.
-      ['## Rules', '1h'],
-      ['## Page', undefined],
-      ['## Bundles', undefined],
-      // This conversation's tools and system prompt.
+      ['## Rules', undefined],
+      // What every conversation of the site begins with.
       ['## Additional Tools', '1h'],
+      // What the pages with the same skills share.
+      ['## Available Skills', '1h'],
+      ['## Page', undefined],
+      // This page's tools and system prompt.
+      ['## Bundles', '1h'],
     ])
+  })
+
+  describe('what conversations share', () => {
+    /** The system prompt up to the end of a scope: what one cache entry holds. */
+    const upTo = (of: ReturnType<typeof head>, scope: string) => {
+      const last = of.sections.findLastIndex((s) => s.scope === scope)
+      return JSON.stringify(of.systemPrompt.slice(0, last + 1))
+    }
+    const other = {
+      ...pageContext,
+      entityUuid: '2',
+      entityBundle: 'event',
+      bundleLabel: 'Event',
+      bundles: pageContext.bundles.slice(1),
+      // Another user, with another language of the interface.
+      interfaceLanguage: 'de',
+    }
+
+    it("is the tools and the site's part, on every page", () => {
+      const page = head()
+      const news = head({ pageContext: { ...other, entityBundle: 'news' } })
+      const bare = head({ pageContext: { ...other, entityBundle: 'bare' } })
+
+      for (const of of [news, bare]) {
+        expect(JSON.stringify(of.tools)).toBe(JSON.stringify(page.tools))
+        expect(upTo(of, 'site')).toBe(upTo(page, 'site'))
+      }
+      // The site's part has a hint of its own, also on a page without
+      // skills.
+      expect(bare.sections.map((s) => s.scope)).toEqual([
+        'site',
+        'site',
+        'site',
+        'page',
+        'page',
+      ])
+      expect(bare.systemPrompt[2]!.cacheHint).toBe('1h')
+    })
+
+    it('is the list of skills too, on the pages with the same skills', () => {
+      const page = head()
+      const event = head({ pageContext: other })
+      const news = head({ pageContext: { ...other, entityBundle: 'news' } })
+
+      expect(upTo(event, 'skills')).toBe(upTo(page, 'skills'))
+      expect(upTo(news, 'skills')).not.toBe(upTo(page, 'skills'))
+      // Only the page's part is the page's own.
+      expect(upTo(event, 'page')).not.toBe(upTo(page, 'page'))
+    })
+  })
+
+  it('lists a tool to load with its summary, and declares it with its description', () => {
+    const { sections, tools } = head({
+      clientTools: [
+        ...clientTools,
+        {
+          name: 'replace_text',
+          description:
+            'Replaces a text of the page. Takes the text to find and the new one.',
+          summary: 'Replace a text.',
+          category: 'mutation',
+          modes: ['editing'],
+          paramsSchema: z.object({ text: z.string() }),
+          lazy: true,
+        },
+      ],
+    })
+    const list = sections.find((s) => s.id === 'available-tools')!.content
+    expect(list).toContain(
+      '### `replace_text`\nReplace a text. Only in the edit mode "editing".',
+    )
+    expect(list).not.toContain('Takes the text to find')
+    // A tool without a summary is listed with its description.
+    expect(list).toContain('### `search_text`\nSearches the page.')
+    expect(tools.find((t) => t.name === 'replace_text')!.description).toBe(
+      'Replaces a text of the page. Takes the text to find and the new one. Only in the edit mode "editing".',
+    )
   })
 
   it('lists the tools to load in a section, and names none in the tools that load', () => {
@@ -302,6 +385,7 @@ describe('buildHead', () => {
     expect(sections.map((s) => s.id)).toEqual([
       'role',
       'rules',
+      'available-skills',
       'page',
       'bundles',
     ])

@@ -5,7 +5,7 @@ export default defineBlokkliAgentSystemPrompt({
   id: 'architecture',
   title: 'Architecture',
   weight: 200,
-  cacheGroup: 'static',
+  scope: 'site',
   getPrompt: () => {
     return `- blökkli is an interactive page builder to manage complex content paragraphs
 - The "page" itself is a separate entity type, e.g. "content" or "node"

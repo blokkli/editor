@@ -5,7 +5,7 @@ export default defineBlokkliAgentSystemPrompt({
   id: 'paragraph-bundles',
   title: 'Available Paragraph Bundles',
   weight: 810,
-  cacheGroup: 'per-page',
+  scope: 'page',
   getPrompt: (context) => {
     return formatItems(
       context.pageContext.bundles.map((b) => {

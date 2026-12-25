@@ -5,7 +5,7 @@ export default defineBlokkliAgentSystemPrompt({
   id: 'edit-modes',
   title: 'Edit Modes',
   weight: 650,
-  cacheGroup: 'static',
+  scope: 'site',
   getPrompt: () => {
     const modes = Object.entries(EDIT_MODE_DESCRIPTIONS).map(
       ([mode, description]) => `- **\`${mode}\`**: ${description}`,

@@ -152,7 +152,7 @@ export default defineBlokkliAgentSystemPrompt({
   id: 'project-rules',
   title: 'Project Rules',
   weight: 550,
-  cacheGroup: 'static',
+  scope: 'site',
   getPrompt: () => {
     // The title becomes the section's heading ("## Project Rules").
     return `- Always use formal language (Sie/Vous) in German and French content
@@ -165,52 +165,65 @@ export default defineBlokkliAgentSystemPrompt({
 
 ### Properties
 
-| Property     | Type                          | Description                                   |
-| ------------ | ----------------------------- | --------------------------------------------- |
-| `id`         | `string`                      | Unique section identifier                     |
-| `title`      | `string`                      | Section heading in the assembled prompt       |
-| `weight`     | `number`                      | Position in the prompt (lower = earlier)      |
-| `cacheGroup` | `'static' \| 'per-page'?`     | Cache strategy (see below)                    |
-| `getPrompt`  | `(context) => string \| null` | Returns the prompt text, or `null` to exclude |
+| Property    | Type                            | Description                                                |
+| ----------- | ------------------------------- | ---------------------------------------------------------- |
+| `id`        | `string`                        | Unique section identifier                                  |
+| `title`     | `string`                        | Section heading in the assembled prompt                    |
+| `weight`    | `number`                        | Position among the sections of its scope (lower = earlier) |
+| `scope`     | `'site' \| 'skills' \| 'page'?` | What the section is written from (see below)               |
+| `getPrompt` | `(context) => string \| null`   | Returns the prompt text, or `null` to exclude              |
+
+### Scopes
+
+A section's `scope` says what it's written from, and its `getPrompt` gets only
+that:
+
+| Scope      | Written from                              | Its context            | The same text for              |
+| ---------- | ----------------------------------------- | ---------------------- | ------------------------------ |
+| `'site'`   | Nothing of the page                       | `tools`, `isDebugMode` | every conversation of a site   |
+| `'skills'` | The page's skills                         | also `skills`          | the pages with the same skills |
+| `'page'`   | The page. The default when it's left out. | also `pageContext`     | the conversations on a page    |
+
+The system prompt is the `site` sections, then the `skills` ones, then the
+`page` ones. A provider's cache reads the beginning of a request that is the
+same as an earlier request's, so what more conversations share stands first:
+every conversation of a site reads the tools and the `site` sections from the
+cache, whatever the page and whoever the user (Anthropic: a breakpoint where
+each scope ends; OpenAI: automatic prefix caching).
+
+- **A project's rules are a `site` section.** What you say about a kind of page
+  is a `page` section. `skills` is there for the list of skills: a project
+  rarely needs it.
+- **The types do the checking:** a `site` section whose `getPrompt` reads
+  `context.pageContext` doesn't compile.
+- **Don't get around them.** A `site` section that has something of the page or
+  the user another way (a value from a request, a global) is another text on
+  every page, and ends there what conversations share, without a sign.
+- **In a `page` section, `pageContext.interfaceLanguage` is the user's:** a text
+  written from it is shared only by the users with that language.
 
 ### Weight System
 
-The sections of the `static` cache group come first, then those of `per-page`
-(see below). Within its group, the `weight` says where a section stands: lower
-weights come first. The built-in sections:
+Within its scope, the `weight` says where a section stands: lower weights come
+first. The built-in sections:
 
-| Group      | Weight  | Built-in Section                       |
-| ---------- | ------- | -------------------------------------- |
-| `static`   | 100     | Introduction                           |
-| `static`   | 200     | Architecture concepts                  |
-| `static`   | 300     | Workflow guidelines                    |
-| `static`   | 600     | Important rules                        |
-| `static`   | 650     | Edit modes                             |
-| `static`   | 9000    | Plans                                  |
-| `per-page` | 400     | Interaction rules                      |
-| `per-page` | 700     | Security                               |
-| `per-page` | 800–820 | Page context, block bundles, fragments |
-| `per-page` | 900     | Available skills                       |
-| `per-page` | 1000    | Tools to load                          |
+| Scope    | Weight  | Built-in Section                       |
+| -------- | ------- | -------------------------------------- |
+| `site`   | 100     | Introduction                           |
+| `site`   | 200     | Architecture concepts                  |
+| `site`   | 300     | Workflow guidelines                    |
+| `site`   | 400     | Interaction rules                      |
+| `site`   | 600     | Important rules                        |
+| `site`   | 650     | Edit modes                             |
+| `site`   | 700     | Security                               |
+| `site`   | 9000    | Plans                                  |
+| `site`   | 10000   | Tools to load                          |
+| `skills` | 900     | Available skills                       |
+| `page`   | 800–820 | Page context, block bundles, fragments |
 
-Place custom sections where they make sense. For general project rules, a
-`static` section with a weight around 550 (between workflow and important rules)
-works well. A `per-page` section with that weight stands between the interaction
-rules and security.
-
-### Cache Groups
-
-The `cacheGroup` says what a section is written from:
-
-| Value        | Behavior                                                         |
-| ------------ | ---------------------------------------------------------------- |
-| `'static'`   | The same text for every page and user.                           |
-| `'per-page'` | Written from the page's context. The default when it's left out. |
-
-Prompts are sorted by cache group (`static` → `per-page`), then by weight within
-each group. So every conversation's system prompt begins with the same static
-sections, which the provider's cache reads across conversations (Anthropic:
-explicit breakpoints; OpenAI: automatic prefix caching).
+Place custom sections where they make sense. For general project rules, a `site`
+section with a weight around 550 (between the interaction rules and the
+important rules) works well.
 
 ### Rendered Once
 
@@ -233,14 +246,15 @@ condition ("For German content: …"), or put the rules into a
 
 ### Context Object
 
-The `getPrompt` function receives a `SystemPromptContext`:
+The `getPrompt` function receives the context of the section's scope. Each scope
+has what the one before it has, and more:
 
-| Property         | Type                                       | Description                                                                                            |
-| ---------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| `pageContext`    | `StablePageContext`                        | What stays as it is while the editor is open: the page's type and bundle, the bundles, the UI language |
-| `resolvedSkills` | `ResolvedSkill[]`                          | Every skill that is available for this page                                                            |
-| `tools`          | `{ name, description, modes, deferred }[]` | Every tool of the conversation. `deferred`: the model loads it with `load_tools` before using it       |
-| `isDebugMode`    | `boolean`                                  | Whether debug mode is enabled                                                                          |
+| Property      | Scopes           | Type                                                 | Description                                                                                                                                               |
+| ------------- | ---------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tools`       | all              | `{ name, description, summary?, modes, deferred }[]` | Every tool of the conversation. `deferred`: the model loads it with `load_tools` before using it. `summary`: what the tool is for, if its definition says |
+| `isDebugMode` | all              | `boolean`                                            | Whether debug mode is enabled                                                                                                                             |
+| `skills`      | `skills`, `page` | `{ name, label, description, tools }[]`              | Every skill of the page, with its English label. Not its text: the model loads that                                                                       |
+| `pageContext` | `page`           | `StablePageContext`                                  | What stays as it is while the editor is open: the page's type and bundle, the bundles, the UI language                                                    |
 
 ### Context-Aware Example
 
@@ -249,7 +263,7 @@ export default defineBlokkliAgentSystemPrompt({
   id: 'news-rules',
   title: 'News Rules',
   weight: 550,
-  cacheGroup: 'per-page',
+  scope: 'page',
   getPrompt: (context) => {
     // Only for news pages: the page's bundle doesn't change.
     if (context.pageContext.entityBundle !== 'news') {

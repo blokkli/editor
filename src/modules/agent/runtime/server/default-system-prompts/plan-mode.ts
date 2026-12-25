@@ -4,7 +4,7 @@ export default defineBlokkliAgentSystemPrompt({
   id: 'plan-mode',
   title: 'Plans',
   weight: 9000,
-  cacheGroup: 'static',
+  scope: 'site',
   // How plans work, not how far one is: this text is written once for a
   // conversation. The results of `create_plan` and `complete_plan_step` say
   // which step is the current one.

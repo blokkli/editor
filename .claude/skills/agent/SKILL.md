@@ -82,9 +82,10 @@ blokkli: {
    calls at execution time. Nor is it filtered by what the user may do: a tool
    that needs a permission checks it in `execute` (below, "Tool System"). The
    server has the definitions itself: each tool file is also built for Nitro,
-   stripped to `name`, `description`, `category`, `paramsSchema`, `modes`,
-   `lazy` and `requiredAdapterMethods` (`build/AgentToolStripPlugin.ts`); the
-   JSON schemas are made there (`server/helpers/requestHead.ts`)
+   stripped to `name`, `description`, `summary`, `category`, `paramsSchema`,
+   `modes`, `lazy` and `requiredAdapterMethods`
+   (`build/AgentToolStripPlugin.ts`); the JSON schemas are made there
+   (`server/helpers/requestHead.ts`)
 4. User sends a message → server streams LLM response. Every user message
    carries the live page state (edit mode, language, published, title) plus the
    current selection; the server records them as notes (below)
@@ -384,10 +385,26 @@ from the system prompt.
 ## System Prompts
 
 Assembled once per conversation from weighted sections in
-`runtime/server/default-system-prompts/`: the `static` ones first, then the
-`per-page` ones. Sections cover agent role, workflow rules, the edit modes, how
-plans work, page architecture, available bundles, the skills and the tools to
-load, interaction rules, and security constraints.
+`runtime/server/default-system-prompts/`, by their `scope`: the `site` ones
+first (written from nothing of the page), then the `skills` one (the list of the
+page's skills), then the `page` ones. Sections cover agent role, workflow rules,
+the edit modes, how plans work, page architecture, available bundles, the skills
+and the tools to load, interaction rules, and security constraints.
+
+- A scope's context has only what the scope is written from
+  (`system-prompts/types.ts`: `tools` and `isDebugMode`; then `skills`, without
+  a skill's text and with its English label; then `pageContext`). The types
+  check it, and each scope gets an object of its own (`helpers/agentPrompt.ts`).
+  A section without a scope is the page's.
+- A cache hint is on the last block of each scope that has a section, for an
+  hour; with the one on the last message that is four, all a request may have.
+  So every conversation of a site shares the tools and the `site` sections,
+  whatever the page and the user. `helpers/requestHead.spec.ts` ("what
+  conversations share") has the rule: a new `site` section, or anything that
+  goes into a tool's definition, must not differ between pages or users.
+- The transcript's sections carry their scope (`TranscriptSystemPrompt`).
+- A tool's optional `summary` is its line in the list of tools to load, in place
+  of its description (`available-tools`). No built-in tool has one yet.
 
 Projects can add custom sections in `blokkli/system-prompts/*.ts` using
 `defineBlokkliAgentSystemPrompt()`.

@@ -45,6 +45,28 @@ var stdin_default = defineBlokkliAgentTool({
     // The defineBlokkliAgentTool wrapper should be unwrapped
     expect(result).not.toContain('defineBlokkliAgentTool')
   })
+
+  // The system prompt lists a tool to load with its summary.
+  it("keeps a tool's summary", () => {
+    const input = esbuildStyle(`
+import { z } from "zod";
+import { defineBlokkliAgentTool } from "#blokkli/agent/app/composables";
+var stdin_default = defineBlokkliAgentTool({
+  name: "my_tool",
+  description: "Does something, and says a lot about how.",
+  summary: "Do something.",
+  category: "query",
+  modes: [],
+  paramsSchema: z.object({}),
+  execute(ctx, params) { return { result: {} }; }
+});
+`)
+
+    const result = transformToolSource(input)
+
+    expect(result).toContain('summary: "Do something."')
+    expect(result).not.toContain('execute')
+  })
 })
 
 // ============================================================================

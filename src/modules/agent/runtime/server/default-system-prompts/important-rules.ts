@@ -4,7 +4,7 @@ export default defineBlokkliAgentSystemPrompt({
   id: 'important-rules',
   title: 'IMPORTANT',
   weight: 600,
-  cacheGroup: 'static',
+  scope: 'site',
   getPrompt: () => {
     return `
 - Use "ask_question" when presenting the user with some options to pick from (text suggestions, suggestions on how to change structure, etc.), but don't overuse it.

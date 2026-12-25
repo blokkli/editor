@@ -107,7 +107,7 @@ vi.mock('#blokkli-build/agent-server', async () => {
         id: 'role',
         title: 'Role',
         weight: 0,
-        cacheGroup: 'static',
+        scope: 'site',
         getPrompt: () => 'You edit the page.',
       },
       ...prompts.map((m) => m.default),

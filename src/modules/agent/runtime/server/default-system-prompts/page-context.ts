@@ -5,7 +5,7 @@ export default defineBlokkliAgentSystemPrompt({
   id: 'page-context',
   title: 'Current Page',
   weight: 800,
-  cacheGroup: 'per-page',
+  scope: 'page',
   getPrompt: ({ pageContext }) => {
     // What can change while the editor is open isn't here: this text is
     // written once for a conversation.

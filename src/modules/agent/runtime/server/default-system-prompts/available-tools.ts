@@ -4,18 +4,24 @@ import { formatItems, formatModes } from '../system-prompts/helpers'
 export default defineBlokkliAgentSystemPrompt({
   id: 'available-tools',
   title: 'Additional Tools',
-  weight: 1000,
-  cacheGroup: 'per-page',
+  // The last of the site's sections: the list is long, and it changes with
+  // every tool that does.
+  weight: 10000,
+  scope: 'site',
   getPrompt: (context) => {
     // Every tool that is loaded on demand, whatever is loaded by now: this
-    // text is written once for a conversation.
+    // text is written once for a conversation. A tool is listed with what
+    // it's for: its description comes when it's loaded.
     return formatItems(
       context.tools
         .filter((tool) => tool.deferred)
         .map((tool) => ({
           id: tool.name,
           label: tool.name,
-          description: [tool.description, formatModes(tool.modes)]
+          description: [
+            tool.summary ?? tool.description,
+            formatModes(tool.modes),
+          ]
             .filter(Boolean)
             .join(' '),
         })),

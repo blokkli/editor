@@ -4,7 +4,7 @@ export default defineBlokkliAgentSystemPrompt({
   id: 'workflow',
   title: 'Workflow',
   weight: 300,
-  cacheGroup: 'static',
+  scope: 'site',
   getPrompt: () => {
     const steps = [
       'For long running tasks (e.g. building a full page, importing content, restructuring multiple sections), use create_plan to outline the steps first. Each step needs a short label and a description of what you will do in it. The user reads both and approves the plan before you proceed.',

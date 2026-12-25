@@ -1,10 +1,15 @@
-import type { EditMode, StablePageContext } from '../../shared/types'
-import type { ResolvedSkill } from '../skills/types'
+import type {
+  EditMode,
+  StablePageContext,
+  SystemPromptScope,
+} from '../../shared/types'
 
 /** A tool of the conversation, as a system prompt can name it. */
 export type SystemPromptTool = {
   name: string
   description: string
+  /** What the tool is for, in a sentence, if it says. */
+  summary?: string
   /** The edit modes in which the tool can be called. */
   modes: EditMode[]
   /**
@@ -15,39 +20,87 @@ export type SystemPromptTool = {
 }
 
 /**
- * What a system prompt section is written from. The system prompt is
- * rendered once, when a conversation begins, and sent as it is from then
- * on: a request has to begin as the one before it did. So the context holds
- * nothing that changes while a conversation runs. What does (the page's
- * title, status and language, the edit mode, the plan's progress, what is
- * loaded) reaches the model with the messages.
+ * A skill of the page, as a system prompt can list it. Its text isn't here
+ * (it's written from the page, and the model loads it), and its label is the
+ * English one, whatever the user's language.
  */
-export type SystemPromptContext = {
-  pageContext: StablePageContext
-  /** Every skill of the page. */
-  resolvedSkills: ResolvedSkill[]
+export type SystemPromptSkill = {
+  name: string
+  label: string
+  /** When to use the skill. */
+  description: string
+  /** The tools that are loaded with it. */
+  tools: string[]
+}
+
+/**
+ * What a section of the scope `site` is written from: nothing of the page.
+ * Every conversation of a site gets the same text.
+ */
+export type SiteSystemPromptContext = {
   /** Every tool of the conversation. */
   tools: SystemPromptTool[]
   isDebugMode: boolean
 }
 
-export type SystemPromptDefinition = {
+/**
+ * What a section of the scope `skills` is written from: also the page's
+ * skills. The pages with the same skills get the same text.
+ */
+export type SkillsSystemPromptContext = SiteSystemPromptContext & {
+  /** Every skill of the page. */
+  skills: SystemPromptSkill[]
+}
+
+/**
+ * What a section of the scope `page` is written from: also the page.
+ *
+ * The system prompt is rendered once, when a conversation begins, and sent
+ * as it is from then on: a request has to begin as the one before it did.
+ * So no context holds anything that changes while a conversation runs. What
+ * does (the page's title, status and language, the edit mode, the plan's
+ * progress, what is loaded) reaches the model with the messages.
+ */
+export type SystemPromptContext = SkillsSystemPromptContext & {
+  pageContext: StablePageContext
+}
+
+/** A scope's context. Each has what the scope before it has, and more. */
+export type SystemPromptContexts = {
+  site: SiteSystemPromptContext
+  skills: SkillsSystemPromptContext
+  page: SystemPromptContext
+}
+
+type Section<Scope extends SystemPromptScope> = {
   id: string
   title: string
+  /** Where the section stands among those of its scope: lower is earlier. */
   weight: number
-  /**
-   * Cache group for prompt caching optimization.
-   * - 'static': the same for every page and user.
-   * - 'per-page' (the default): written from the page's context.
-   *
-   * Prompts are sorted by cache group (static → per-page), then by weight.
-   * So the static sections are a beginning that every conversation shares,
-   * for both Anthropic (explicit breakpoints) and OpenAI (automatic prefix
-   * caching).
-   */
-  cacheGroup?: 'static' | 'per-page'
-  getPrompt: (context: Readonly<SystemPromptContext>) => string | null
+  getPrompt: (context: Readonly<SystemPromptContexts[Scope]>) => string | null
 }
+
+/**
+ * A section of the system prompt.
+ *
+ * Its `scope` says what it's written from, and it gets only that:
+ * - `site`: nothing of the page. The same text in every conversation of a
+ *   site: a project's rules.
+ * - `skills`: the page's skills. For the list of skills.
+ * - `page` (the default): the page. What a project says about a kind of
+ *   page.
+ *
+ * The system prompt is the `site` sections, then the `skills` ones, then the
+ * `page` ones, each by weight. A request's beginning is all that a
+ * provider's cache reads (Anthropic: with a breakpoint where a scope ends;
+ * OpenAI: by itself), so what more conversations share stands first. A
+ * `site` section that got the page's bundle some other way would end, for
+ * every conversation, what the site shares.
+ */
+export type SystemPromptDefinition =
+  | (Section<'site'> & { scope: 'site' })
+  | (Section<'skills'> & { scope: 'skills' })
+  | (Section<'page'> & { scope?: 'page' })
 
 /**
  * How long a provider keeps what it cached, counted from when it was last

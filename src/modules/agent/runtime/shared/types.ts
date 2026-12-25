@@ -287,6 +287,8 @@ export type EditMode = 'readonly' | 'editing' | 'translating' | 'review'
 export type ServerToolMetadata = {
   name: string
   description: string
+  /** What the tool is for, in a sentence: its line in a list of tools. */
+  summary?: string
   category: 'query' | 'mutation'
   modes: EditMode[]
   paramsSchema: z.ZodType
@@ -429,12 +431,21 @@ export type UsageTurn = {
 // ============================================================================
 
 /**
+ * What a section of the system prompt is written from, and so who shares
+ * it: `site` (nothing of the page: every conversation of a site), `skills`
+ * (the page's skills: the pages with the same skills) or `page` (the page:
+ * the conversations on it). The system prompt has them in this order.
+ */
+export type SystemPromptScope = 'site' | 'skills' | 'page'
+
+/**
  * A single system prompt entry in the structured transcript.
  */
 export type TranscriptSystemPrompt = {
   id: string
   name: string
   content: string
+  scope: SystemPromptScope
 }
 
 /**

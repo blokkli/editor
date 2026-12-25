@@ -494,8 +494,10 @@ describe('the request', () => {
   describe('its cache breakpoints', () => {
     const hinted = {
       ...options,
+      // A hint where each scope of the system prompt ends.
       systemPrompt: [
         { text: 'The site.', cacheHint: '1h' as const },
+        { text: 'The skills.', cacheHint: '1h' as const },
         { text: 'The page, first.' },
         { text: 'The page, last.', cacheHint: '1h' as const },
       ],
@@ -513,6 +515,11 @@ describe('the request', () => {
         {
           type: 'text',
           text: 'The site.',
+          cache_control: { type: 'ephemeral', ttl: '1h' },
+        },
+        {
+          type: 'text',
+          text: 'The skills.',
           cache_control: { type: 'ephemeral', ttl: '1h' },
         },
         { type: 'text', text: 'The page, first.' },
@@ -537,10 +544,11 @@ describe('the request', () => {
       ])
     })
 
+    // Four in a request: three of the system prompt, one of the messages.
     it('has none on a tool, and no more than the API takes', () => {
       const { params } = buildRequest(config, hinted)
       expect(JSON.stringify(params.tools)).not.toContain('cache_control')
-      expect(JSON.stringify(params).match(/"cache_control"/g)).toHaveLength(3)
+      expect(JSON.stringify(params).match(/"cache_control"/g)).toHaveLength(4)
     })
   })
 })

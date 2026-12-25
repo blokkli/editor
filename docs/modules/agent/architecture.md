@@ -590,17 +590,30 @@ earlier request's: the tools, then the system prompt, then the messages. Since
 none of them changes within a conversation, every request reads all of the one
 before it from the cache.
 
-System prompt sections are ordered so that conversations share a beginning too:
+System prompt sections are ordered so that conversations share a beginning too,
+by their [scope](./custom-prompts#scopes): what more conversations share stands
+before what fewer share.
 
-1. **Static sections** — the same for every page (introduction, architecture,
-   rules)
-2. **Per-page sections** — written from the page (page context, bundles, the
-   tools to load)
+1. **The tools.** The same for every conversation of a site: the editor names
+   them by what the site has, not by the page or by what the user may do, and no
+   definition is written from the page.
+2. **The `site` sections** — written from nothing of the page (the rules, how a
+   page is built, the list of tools to load)
+3. **The `skills` section** — the list of the page's skills, shared by the pages
+   with the same skills
+4. **The `page` sections** — written from the page (the page, its paragraph
+   types, fragments)
 
-Cache breakpoints are after the static group, at the end of the system prompt
-(which covers the tools), and on the last message. For Anthropic, these are
-explicit `cache_control` markers. For OpenAI, the stable prefix enables
-automatic prefix caching.
+Cache breakpoints are where each scope ends (the last of them covers the whole
+head), and on the last message: four, which is as many as a request may have.
+For Anthropic, these are explicit `cache_control` markers. For OpenAI, the
+stable prefix enables automatic prefix caching.
+
+So another conversation on the same page reads all of the head from the cache,
+one on another page with the same skills everything up to the page's part, and
+one on any page of the site, by any user, the tools and the site's sections.
+What ends that: a tool whose `isAvailable` depends on the page or the user, and
+a `site` section that has something of the page another way than its context.
 
 The system prompt's breakpoints are kept for an hour, the one on the last
 message for five minutes. An editor often opens the next conversation more than

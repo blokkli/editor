@@ -4,7 +4,7 @@ export default defineBlokkliAgentSystemPrompt({
   id: 'introduction',
   title: '',
   weight: 100,
-  cacheGroup: 'static',
+  scope: 'site',
   getPrompt: () => {
     return `You are a friendly AI agent that helps users create and edit complex page content in a Drupal paragraphs-based page editor called blökkli.
 

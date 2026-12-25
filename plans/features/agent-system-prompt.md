@@ -808,9 +808,13 @@ No request rewrote the history.
      unknown skill is an error result that names the page's skills, and the
      skills it does have are loaded all the same (the enum refused the whole
      call).
-   - **C. `scope` and the order** (2, 7): the types with a context per scope,
-     the thirteen sections, the scope in the transcript, a tool's `summary` (V5)
-     as a property that nothing writes yet.
+   - **C. `scope` and the order** (2, 7): done. `scope` replaces `cacheGroup`,
+     with a context per scope that the types check and that is an object of its
+     own at run time; the thirteen sections have theirs (`interaction`,
+     `security` and the list of tools are the site's, the list of tools last); a
+     hint where each scope ends, so four with the messages'; the scope in the
+     transcript; a tool's `summary` (V5) from its definition to the list, which
+     no tool writes yet. `requestHead.spec.ts` has what two pages share.
    - **D. The lifetimes** (6), and the cost by lifetime (V4): done first
      (`2df7c37a2`), since it changes nothing the model reads and so nothing of
      the baseline. On today's two groups; C adds the third breakpoint. No

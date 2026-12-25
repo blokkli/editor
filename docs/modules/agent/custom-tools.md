@@ -75,6 +75,7 @@ export default defineBlokkliAgentTool({
 
 | Property                 | Type               | Description                                                                                                                                                                                                                   |
 | ------------------------ | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `summary`                | `string`           | What the tool is for, in a sentence. The system prompt lists a `lazy` tool with it, in place of its description (see [Lazy Tools](#lazy-tools)).                                                                              |
 | `icon`                   | `string`           | Icon name displayed in the UI                                                                                                                                                                                                 |
 | `lazy`                   | `boolean`          | If `true`, the LLM loads the tool with `load_tools` before it uses it. Listed by name in the system prompt.                                                                                                                   |
 | `requiresApproval`       | `boolean`          | If `true`, mutation tools require explicit user approval before applying.                                                                                                                                                     |
@@ -87,10 +88,10 @@ export default defineBlokkliAgentTool({
 ### Two Builds of a Tool
 
 A tool file is built twice: for the browser, where the tool runs, and for the
-server, reduced to `name`, `description`, `category`, `paramsSchema`, `modes`,
-`lazy` and `requiredAdapterMethods`. The server declares the tool to the model
-from that and checks every call's input against the schema before it reaches the
-editor. So:
+server, reduced to `name`, `description`, `summary`, `category`, `paramsSchema`,
+`modes`, `lazy` and `requiredAdapterMethods`. The server declares the tool to
+the model from that and checks every call's input against the schema before it
+reaches the editor. So:
 
 - **`paramsSchema` and what it imports must also run on the server** (no browser
   globals, no Vue components).
@@ -318,12 +319,20 @@ prompt can load them too):
 export default defineBlokkliAgentTool({
   name: 'advanced_search',
   lazy: true,
+  summary: 'Search the site for pages, by text, type and date.',
+  description: 'Searches the site for pages. …', // What the model needs to call it.
   // ...
 })
 ```
 
 This is useful for tools that are rarely needed or have large schemas. Keep the
 three to five tools the agent uses most not lazy.
+
+The model picks the tools to load from the system prompt's list, and gets a
+tool's description when it loads it. So give a lazy tool a `summary`: one
+sentence on what it's for, which is its line in the list. The description then
+says how to use it, and is read only by a conversation that needs the tool.
+Without a summary, the list has the whole description.
 
 A conversation's list of tools never changes: every tool is declared with its
 first request, the lazy ones deferred (Anthropic's `defer_loading`), and the

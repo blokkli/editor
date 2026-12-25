@@ -4,7 +4,7 @@ export default defineBlokkliAgentSystemPrompt({
   id: 'interaction',
   title: 'Interaction with User',
   weight: 400,
-  cacheGroup: 'per-page',
+  scope: 'site',
   getPrompt: () => {
     const listItems = [
       `Be polite and helpful.`,

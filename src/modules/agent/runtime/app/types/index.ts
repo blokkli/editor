@@ -244,6 +244,14 @@ export type McpToolDefinition<
   /** Description shown to the AI model */
   description: string
 
+  /**
+   * What the tool is for, in a sentence. The system prompt lists a `lazy`
+   * tool with it, in place of the description, which the model gets when it
+   * loads the tool: so the list says what there is, and the description how
+   * to use it. Without one, the tool is listed with its description.
+   */
+  summary?: string
+
   /** Optional icon name */
   icon?: string
 

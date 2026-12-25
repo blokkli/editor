@@ -5,7 +5,7 @@ export default defineBlokkliAgentSystemPrompt({
   id: 'fragments',
   title: 'Available Fragments',
   weight: 820,
-  cacheGroup: 'per-page',
+  scope: 'page',
   getPrompt: (context) => {
     return formatItems(
       context.pageContext.fragments.map((f) => ({

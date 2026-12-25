@@ -4,7 +4,7 @@ export default defineBlokkliAgentSystemPrompt({
   id: 'security',
   title: '',
   weight: 700,
-  cacheGroup: 'per-page',
+  scope: 'site',
   getPrompt: (context) => {
     if (context.isDebugMode) {
       return `## DEBUG MODE ENABLED
