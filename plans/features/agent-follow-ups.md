@@ -10,9 +10,6 @@ left as it is:
   the user stops it. Not seen: the most responses in a turn of the model test
   were 11. A limit needs a measurement first, since a large page build can take
   many times that.
-- **A turn that is summarised twice** loses the user's own message: the first
-  summary keeps it beside itself (`helpers/cut.ts`), the second has it only as
-  the summary retells it, and its images are gone.
 - **A whole page as one screenshot** (1440 × 8000 px) is scaled to 464 px in
   width and can't be read. Split into several images it could, at about 15,000
   tokens.

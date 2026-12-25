@@ -358,20 +358,29 @@ export class ConversationLog {
    * user's place. What the entries held is gone with them: the skills and
    * tools they loaded, the messages a retry could name. A plan that runs
    * goes on, and the user's language stays: the new entry has them.
+   *
+   * `open` is the user's message that the model is working on, when the cut
+   * comes in the middle of a turn. It stays as it's sent, in an entry of its
+   * own after the summary's: the user's and not the server's, so that the
+   * next cut of the turn finds and keeps it too. Under a new id, which no
+   * retry names: the summary tells of the work on it.
    */
-  cut(blocks: GenericContentBlock[]): LogEntry {
+  cut(blocks: GenericContentBlock[], open?: LogEntry): LogEntry {
     const plan = this.plan
     const language = this.language
+    const kept = open ? this.sentBlocks(open) : null
     this.turnsBefore = this.turnCount
     this.refusedBefore = this.refusedCount
     this.list = []
-    return this.append({
+    const entry = this.append({
       kind: 'prompt',
       harness: true,
       ...(plan ? { plan } : {}),
       ...(language ? { language } : {}),
       blocks,
     })
+    if (kept) this.append({ kind: 'prompt', blocks: kept })
+    return entry
   }
 
   /** Whether a request sends reasoning of an earlier response back. */

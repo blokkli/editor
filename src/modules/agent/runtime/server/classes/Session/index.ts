@@ -1633,23 +1633,19 @@ export class Session {
       throw new Error('The model wrote no summary of the conversation.')
     }
 
-    // What the conversation has loaded, and the message the model works on:
-    // read before the log is cut.
+    // What the conversation has loaded: read before the log is cut.
     const skills = [...this.log.loadedSkills]
     const tools = [...this.log.referencedTools]
     const language = this.log.language
+    // The message the model works on stays, as the user's own entry: so it's
+    // also the one that an earlier cut of this turn kept.
     const open = midTurn ? this.log.userPrompts.at(-1) : undefined
-    const openBlocks = open ? this.log.sentBlocks(open) : []
-    const openPrompt = openBlocks
-      .flatMap((block) => (block.type === 'text' ? [block.text] : []))
-      .join('\n')
 
     this.log.cut(
       cutBlocks({
         summary,
         plan: this.plan,
-        openPrompt: openPrompt || null,
-        openImages: openBlocks.filter((block) => block.type === 'image'),
+        open: !!open,
         stateNotes: [
           ...pageStateNotes(undefined, state, 'full'),
           // Settled with the first message, which is gone now.
@@ -1658,6 +1654,7 @@ export class Session {
             : []),
         ],
       }),
+      open,
     )
     this.guard.cut()
     await this.loadForModel(head, skills, tools)

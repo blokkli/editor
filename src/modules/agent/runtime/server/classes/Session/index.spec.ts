@@ -3294,7 +3294,7 @@ describe('a conversation over its context ceiling', () => {
     blocks: cutBlocks({
       summary,
       plan: null,
-      openPrompt: null,
+      open: false,
       stateNotes: STATE,
       ...rest,
     }),
@@ -3371,10 +3371,11 @@ describe('a conversation over its context ceiling', () => {
       },
     ])
 
-    // The conversation is the summary, the message the model was working
-    // on, the editor's state, and the model's work from there.
+    // The conversation is the summary with the editor's state, the message
+    // the model was working on, and the model's work from there.
     expect(rows(env.stored())).toEqual([
-      cutEntry('The page says "Old".', { openPrompt: 'Read the page.' }),
+      cutEntry('The page says "Old".', { open: true }),
+      { kind: 'prompt', blocks: [text('Read the page.')] },
       { kind: 'prompt', harness: true, blocks: [text(CONTINUE_AFTER_CUT)] },
       { kind: 'response', blocks: [text('It says Old.')] },
     ])
@@ -3401,6 +3402,59 @@ describe('a conversation over its context ceiling', () => {
       type: 'done',
       message: 'It says Old.',
     })
+  })
+
+  it("keeps the user's message through every summary of its turn", async () => {
+    const env = setup(
+      [
+        ceiling,
+        { type: 'summary', content: 'Reading the page.' },
+        { ...agent(call('t1', 'read_page')), usage: small },
+        { ...agent(call('t2', 'read_page')), usage: over },
+        // The first request after the summary, then one over the ceiling
+        // again: the same turn is summarised a second time.
+        { ...agent(call('t3', 'read_page')), usage: small },
+        { ...agent(call('t4', 'read_page')), usage: over },
+        agent('It says Old.'),
+      ],
+      results,
+    )
+    await env.prompt('Read the page.', {
+      selectedBlocks: [{ uuid: 'p1', bundle: 'text', label: 'Text' }],
+    })
+    expect(purposes(env)).toEqual([
+      'turn',
+      'turn',
+      'summary',
+      'turn',
+      'turn',
+      'summary',
+      'turn',
+    ])
+
+    // The message is still an entry of its own, as the user sent it: not
+    // only what the second summary tells of it.
+    expect(rows(env.stored())).toEqual([
+      cutEntry('Reading the page.', { open: true }),
+      {
+        kind: 'prompt',
+        blocks: [
+          {
+            type: 'note',
+            text: 'Selected in the editor when the user sent their message: text (p1).',
+          },
+          text('Read the page.'),
+        ],
+      },
+      { kind: 'prompt', harness: true, blocks: [text(CONTINUE_AFTER_CUT)] },
+      { kind: 'response', blocks: [text('It says Old.')] },
+    ])
+    expect(unpacked(env.state()).turnsBefore).toBe(4)
+
+    // It's none that a retry or an edit can name: the summary tells of the
+    // work on it.
+    expect(env.recorded()).toHaveLength(1)
+    expect(env.stored().map((e) => e.id)).not.toContain(env.recorded()[0])
   })
 
   it("can't replace a message from before the summary", async () => {
@@ -3522,8 +3576,10 @@ describe('a conversation over its context ceiling', () => {
     expect(
       rows(stored).map((e) => [e.kind, e.blocks.map((b) => b.type)]),
     ).toEqual([
-      // The summary, the open message, the state and the user's language.
-      ['prompt', ['text', 'text', 'note', 'note', 'note']],
+      // The summary, the state and the user's language, and the line that
+      // names the open message. Then that message.
+      ['prompt', ['text', 'note', 'note', 'note', 'text']],
+      ['prompt', ['text']],
       // The skill with its text, then the tool that no skill loads.
       ['response', ['tool_use']],
       ['results', ['tool_result', 'skill']],
@@ -3604,11 +3660,9 @@ describe('a conversation over its context ceiling', () => {
     // The entry of the summary has the plan: the entries that recorded it
     // are gone.
     expect(env.stored().map((e) => e.plan)[0]).toEqual(plan)
-    expect(stored.slice(0, 2)).toEqual([
-      cutEntry('A plan of two changes runs.', {
-        plan,
-        openPrompt: 'Change the page.',
-      }),
+    expect(stored.slice(0, 3)).toEqual([
+      cutEntry('A plan of two changes runs.', { plan, open: true }),
+      { kind: 'prompt', blocks: [text('Change the page.')] },
       // The plan names the step to go on with.
       {
         kind: 'prompt',
@@ -4964,14 +5018,36 @@ describe('the images of a message', () => {
         'turn',
       ])
       expect(errors(env)).toEqual([])
-      expect(env.stored()[0]!.blocks.slice(1, 4)).toEqual([
-        text(
-          "[The user's last message, which you were working on. Its images follow:]",
-        ),
-        block(dog),
-        block(cat),
-      ])
+      expect(sent(env)).toEqual([[block(dog), block(cat)]])
       expect(needed(env)).toEqual([dog.id, cat.id])
+    })
+
+    it('stay with it when its turn is summarised again', async () => {
+      const env = setup(
+        [
+          ceiling,
+          { ...agent(call('t1', 'read_page')), usage: small },
+          { ...agent(call('t2', 'read_page', { again: 2 })), usage: over },
+          { ...agent(call('t3', 'read_page', { again: 3 })), usage: small },
+          { ...agent(call('t4', 'read_page', { again: 4 })), usage: over },
+          agent('Done.'),
+        ],
+        { read_page: () => ({ text: 'Old' }) },
+      )
+      await env.prompt('What is this?', { images: [cat] })
+      expect(summaries(env)).toEqual([
+        'turn',
+        'turn',
+        'summary',
+        'turn',
+        'turn',
+        'summary',
+        'turn',
+      ])
+      // The provider got its bytes with every request.
+      expect(errors(env)).toEqual([])
+      expect(sent(env)).toEqual([[block(cat), text('What is this?')]])
+      expect(needed(env)).toEqual([cat.id])
     })
 
     it('are a reason for the summary when there are too many', async () => {

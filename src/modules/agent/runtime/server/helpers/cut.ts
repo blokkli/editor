@@ -1,6 +1,5 @@
 import type {
   GenericContentBlock,
-  GenericImageBlock,
   GenericMessage,
   GenericNoteBlock,
   UsageTurn,
@@ -99,24 +98,32 @@ export function planProgress(plan: ServerPlan): string | null {
 }
 
 /**
+ * Stands before the user's message that the model was working on when the
+ * cut came. The message itself follows, in an entry of its own.
+ */
+export const OPEN_MESSAGE =
+  "[The user's last message, which you were working on:]"
+
+/**
  * The message a conversation begins with after a cut.
  *
  * - The summary, as the model wrote it. Text in the user's place and not a
  *   note: it holds text from tool results, which must not get the standing
  *   of a system message.
- * - A running plan, and the user's message the model was working on when
- *   the cut came in the middle of a turn: both as they are, not as the
- *   summary retells them.
+ * - A running plan: as it is, not as the summary retells it.
  * - The editor's state in full, and the user's language: what the model was
  *   told of them is gone.
+ * - With `open`, the line that names what comes next: the user's message
+ *   the model was working on when the cut came in the middle of a turn. The
+ *   log keeps that message as an entry of its own (`ConversationLog.cut`),
+ *   so it's none of these blocks. Last, since nothing may stand between the
+ *   line and the message.
  */
 export function cutBlocks(input: {
   summary: string
   plan: ServerPlan | null
-  /** The user's message the model is working on, in the middle of a turn. */
-  openPrompt: string | null
-  /** The images of that message. */
-  openImages?: GenericImageBlock[]
+  /** The user's message the model is working on follows these blocks. */
+  open: boolean
   /**
    * The editor's state, in the form of a conversation's first message, and
    * the user's language.
@@ -124,25 +131,13 @@ export function cutBlocks(input: {
   stateNotes: GenericNoteBlock[]
 }): GenericContentBlock[] {
   const progress = input.plan ? planProgress(input.plan) : null
-  const images = input.openImages ?? []
-  const label = images.length
-    ? "[The user's last message, which you were working on. Its images follow:]"
-    : "[The user's last message, which you were working on:]"
   return [
     {
       type: 'text',
       text: `[This conversation grew too long to go on as it was. Its messages up to here were replaced by the summary below, which you wrote. The results of your tool calls are gone with them: what you had read of the page, and any guide. Read again what you need before you rely on it or write to it.]\n\n${input.summary.trim()}`,
     },
     ...(progress ? [{ type: 'text' as const, text: `[${progress}]` }] : []),
-    ...(input.openPrompt || images.length
-      ? [
-          {
-            type: 'text' as const,
-            text: [label, input.openPrompt].filter(Boolean).join('\n\n'),
-          },
-          ...images,
-        ]
-      : []),
     ...input.stateNotes,
+    ...(input.open ? [{ type: 'text' as const, text: OPEN_MESSAGE }] : []),
   ]
 }

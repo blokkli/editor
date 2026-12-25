@@ -469,11 +469,12 @@ message at most. The agent looks at them; it can't put them on the page.
   message: the history isn't rewritten when it turns up again. A retry of the
   message then shows it to the model again.
 - **A summary replaces images too:** the model describes what it still needs of
-  them (see [The Context Ceiling](#the-context-ceiling)). With more than 90
-  images, or more than 32 MB of them (as they are sent, base64-encoded), a
-  conversation is summarised whatever its size: providers limit the images of a
-  request, and the server has them in memory. If the summary fails, what is over
-  the limit is lost.
+  them (see [The Context Ceiling](#the-context-ceiling)). Only those of the
+  message that the model is working on stay. With more than 90 images, or more
+  than 32 MB of them (as they are sent, base64-encoded), a conversation is
+  summarised whatever its size: providers limit the images of a request, and the
+  server has them in memory. If the summary fails, what is over the limit is
+  lost.
 
 A site on `http` (other than `localhost`) takes no images: the browser only
 computes the id on a secure origin. Neither does the panel when the default
@@ -503,8 +504,10 @@ cache or not), not an estimate.
 
 - **Where:** before the user's next message is recorded, or between two requests
   of a turn, when the model is in the middle of its work. Then the user's last
-  message is kept as they wrote it, next to the summary, and the model is told
-  to go on. A response and the results of its calls are never separated.
+  message stays as they sent it, after the summary: its text, its images and
+  what was selected. It's still a message of the user and not a part of the
+  summary, so it also stays when the same turn is summarised again. The model is
+  told to go on. A response and the results of its calls are never separated.
 - **A summary that fails** (or is stopped) leaves the conversation as it was.
   The error is shown, and the next request asks again.
 - **A conversation that begins near the ceiling** (a long system prompt, a

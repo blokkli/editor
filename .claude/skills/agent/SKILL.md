@@ -195,6 +195,12 @@ it: `docs/modules/agent/architecture.md`, "The Conversation's History".
   request before the next), then loads again what the log had loaded. A failed
   or stopped summary leaves the log as it was. The client marks the messages
   before it (`summarised`): no retry or edit for them.
+  - In the middle of a turn, the user's message that the model works on stays:
+    as an entry of its own after the summary's (`log.cut(blocks, open)`), never
+    as blocks of it. The summary's entry is `harness`, and the next cut of the
+    turn looks for the message in `log.userPrompts`: text of the user in a
+    `harness` entry is lost with the second cut. The entry has a new id that the
+    client isn't told, so no retry names it.
 
 ## Images
 

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { ToolResult } from '../../../shared/toolResult'
+import { LOST_IMAGE } from '../../helpers/images'
 import { validateMessages } from '../../helpers/messages'
 import { ConversationLog, logEntrySchema } from '.'
 import type { LogEntry } from '.'
@@ -318,6 +319,60 @@ describe('ConversationLog', () => {
       expect(() => log.truncateFrom('e1')).toThrow(
         'The conversation has no entry "e1".',
       )
+    })
+
+    it("keeps the user's message that the model is working on", () => {
+      const log = withOneRound()
+      const entry = log.cut([text('The summary.')], log.userPrompts.at(-1))
+      // An entry of its own after the summary's, under a new id.
+      expect(log.entries).toEqual([
+        {
+          id: 'e4',
+          kind: 'prompt',
+          harness: true,
+          blocks: [text('The summary.')],
+        },
+        { id: 'e5', kind: 'prompt', blocks: [text('Read the page.')] },
+      ])
+      expect(entry).toBe(log.entries[0])
+      // One message for the model. For the log, the second is the user's.
+      expect(log.messages()).toEqual([
+        {
+          role: 'user',
+          content: [text('The summary.'), text('Read the page.')],
+        },
+      ])
+      expect(log.userPrompts.map((e) => e.id)).toEqual(['e5'])
+
+      // So the next cut of the turn finds it, and keeps it again.
+      log.append({ kind: 'response', blocks: [text('Reading.')] })
+      log.cut([text('Another summary.')], log.userPrompts.at(-1))
+      expect(log.entries.map((e) => [e.id, !!e.harness, e.blocks])).toEqual([
+        ['e7', true, [text('Another summary.')]],
+        ['e8', false, [text('Read the page.')]],
+      ])
+    })
+
+    it('keeps it as it is sent: without an image that is lost', () => {
+      const image = (id: string) => ({
+        type: 'image' as const,
+        id,
+        width: 4,
+        height: 3,
+      })
+      const log = new ConversationLog()
+      const open = log.append({
+        kind: 'prompt',
+        lostImages: ['a'],
+        blocks: [image('a'), image('b'), text('What are these?')],
+      })
+      log.cut([text('The summary.')], open)
+      expect(log.entries[1]).toEqual({
+        id: 'e3',
+        kind: 'prompt',
+        blocks: [text(LOST_IMAGE), image('b'), text('What are these?')],
+      })
+      expect(log.images).toEqual([image('b')])
     })
 
     it('forgets what was loaded, so that it is loaded again', () => {

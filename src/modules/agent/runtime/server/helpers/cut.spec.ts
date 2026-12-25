@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   contextTokensOf,
   cutBlocks,
+  OPEN_MESSAGE,
   planProgress,
   SUMMARY_REQUEST,
   withSummaryRequest,
@@ -120,7 +121,7 @@ describe('cutBlocks', () => {
     const blocks = cutBlocks({
       summary: '  The user asked for a title. It was added.\n',
       plan: null,
-      openPrompt: null,
+      open: false,
       stateNotes,
     })
     expect(blocks).toEqual([
@@ -140,24 +141,23 @@ describe('cutBlocks', () => {
     expect(intro).toContain('Read again')
   })
 
-  it('has the plan and the message the model was working on', () => {
+  it('has the plan, and names the message the model was working on', () => {
     const blocks = cutBlocks({
       summary: 'A summary.',
       plan,
-      openPrompt: 'Add a title "Trams".',
+      open: true,
       stateNotes,
     })
     expect(blocks.map((b) => b.type)).toEqual([
       'text',
       'text',
+      'note',
+      'note',
       'text',
-      'note',
-      'note',
     ])
     expect((blocks[1] as { text: string }).text).toBe(`[${planProgress(plan)}]`)
-    // The user's words as they wrote them, after a line of the harness.
-    expect((blocks[2] as { text: string }).text).toMatch(
-      /^\[.+\]\n\nAdd a title "Trams"\.$/s,
-    )
+    // A line of the harness, and nothing after it: the user's message is
+    // the log's next entry, as they sent it.
+    expect(blocks.at(-1)).toEqual({ type: 'text', text: OPEN_MESSAGE })
   })
 })
