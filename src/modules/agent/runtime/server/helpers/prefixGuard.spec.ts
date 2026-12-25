@@ -12,7 +12,7 @@ function request(overrides: Partial<GuardedRequest> = {}): GuardedRequest {
   return {
     model: 'model-a',
     systemPrompt: [
-      { text: '## Role\n\nYou edit pages.', cacheHint: 'ephemeral' },
+      { text: '## Role\n\nYou edit pages.', cacheHint: '1h' },
       { text: '## Additional Tools\n\n- search' },
     ],
     tools: [tool('add'), tool('read')],
@@ -175,13 +175,28 @@ describe('PrefixGuard', () => {
     ])
   })
 
+  // Where the cache's breakpoints are is no part of what the model reads.
+  it("doesn't count a breakpoint that moved", () => {
+    const guard = new PrefixGuard()
+    guard.check(request())
+    const verdict = guard.check(
+      request({
+        systemPrompt: [
+          { text: '## Role\n\nYou edit pages.' },
+          { text: '## Additional Tools\n\n- search', cacheHint: '1h' },
+        ],
+      }),
+    )
+    expect(verdict).toEqual({ unchanged: true, changes: [] })
+  })
+
   it('reports a changed system prompt by its first changed section', () => {
     const guard = new PrefixGuard()
     guard.check(request())
     const verdict = guard.check(
       request({
         systemPrompt: [
-          { text: '## Role\n\nYou edit pages.', cacheHint: 'ephemeral' },
+          { text: '## Role\n\nYou edit pages.', cacheHint: '1h' },
           { text: '## Additional Tools\n\n- nothing' },
           { text: '## PLAN MODE ENABLED\n\nStep 1' },
         ],

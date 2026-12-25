@@ -11,6 +11,7 @@ export type AgentModelDefinition = {
   pricing?: {
     input: number
     cacheWrite: number
+    cacheWrite1h?: number
     cacheRead: number
     output: number
   }

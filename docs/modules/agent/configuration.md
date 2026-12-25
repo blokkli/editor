@@ -113,12 +113,16 @@ that doesn't want them sent to the provider.
 
 The `pricing` object:
 
-| Property     | Description                         |
-| ------------ | ----------------------------------- |
-| `input`      | Cost per 1M input tokens            |
-| `cacheWrite` | Cost per 1M tokens written to cache |
-| `cacheRead`  | Cost per 1M tokens read from cache  |
-| `output`     | Cost per 1M output tokens           |
+| Property       | Description                                                                                   |
+| -------------- | --------------------------------------------------------------------------------------------- |
+| `input`        | Cost per 1M input tokens                                                                      |
+| `cacheWrite`   | Cost per 1M tokens written to the cache for five minutes (the messages)                       |
+| `cacheWrite1h` | Cost per 1M tokens written to the cache for an hour (the system prompt). Optional (see below) |
+| `cacheRead`    | Cost per 1M tokens read from cache                                                            |
+| `output`       | Cost per 1M output tokens                                                                     |
+
+Without `cacheWrite1h`, an hour's write counts at twice the `input` price, which
+is what Anthropic charges for it.
 
 Take the prices from the provider's pricing page, and update them when they
 change: they only feed the cost the UI shows. Claude Haiku 5.5 costs more for

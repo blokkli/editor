@@ -42,6 +42,7 @@
 <script lang="ts" setup>
 import { computed, useBlokkli } from '#imports'
 import type { UsageTurn } from '#blokkli/agent/shared/types'
+import { usageCost } from '#blokkli/agent/app/helpers/requestUsage'
 import TokenUsageItem from './Item.vue'
 import Separator from './Separator.vue'
 
@@ -61,14 +62,7 @@ const totals = computed(() => {
     inputTokens += turn.inputTokens
     outputTokens += turn.outputTokens
     cacheReadInputTokens += turn.cacheReadInputTokens
-    if (turn.pricing) {
-      cost +=
-        (turn.inputTokens * turn.pricing.input +
-          turn.cacheCreationInputTokens * turn.pricing.cacheWrite +
-          turn.cacheReadInputTokens * turn.pricing.cacheRead +
-          turn.outputTokens * turn.pricing.output) /
-        1_000_000
-    }
+    cost += usageCost(turn)
   }
 
   return {

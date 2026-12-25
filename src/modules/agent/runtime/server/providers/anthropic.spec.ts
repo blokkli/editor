@@ -490,6 +490,59 @@ describe('the request', () => {
     expect(params.output_config).toEqual({ effort: 'medium' })
     expect(betas).toEqual([])
   })
+
+  describe('its cache breakpoints', () => {
+    const hinted = {
+      ...options,
+      systemPrompt: [
+        { text: 'The site.', cacheHint: '1h' as const },
+        { text: 'The page, first.' },
+        { text: 'The page, last.', cacheHint: '1h' as const },
+      ],
+      tools: [
+        {
+          name: 'read',
+          description: 'Reads.',
+          input_schema: { type: 'object', properties: {} },
+        },
+      ],
+    }
+
+    it("keeps the system prompt's for as long as its blocks ask", () => {
+      expect(buildRequest(config, hinted).params.system).toEqual([
+        {
+          type: 'text',
+          text: 'The site.',
+          cache_control: { type: 'ephemeral', ttl: '1h' },
+        },
+        { type: 'text', text: 'The page, first.' },
+        {
+          type: 'text',
+          text: 'The page, last.',
+          cache_control: { type: 'ephemeral', ttl: '1h' },
+        },
+      ])
+    })
+
+    // A longer lifetime has to come before a shorter one: the messages
+    // follow the system prompt.
+    it('keeps the messages for five minutes, the default', () => {
+      const { messages } = buildRequest(config, hinted).params
+      expect(messages.at(-1)?.content).toEqual([
+        {
+          type: 'text',
+          text: 'Read the page.',
+          cache_control: { type: 'ephemeral' },
+        },
+      ])
+    })
+
+    it('has none on a tool, and no more than the API takes', () => {
+      const { params } = buildRequest(config, hinted)
+      expect(JSON.stringify(params.tools)).not.toContain('cache_control')
+      expect(JSON.stringify(params).match(/"cache_control"/g)).toHaveLength(3)
+    })
+  })
 })
 
 describe('a streamed response', () => {
@@ -587,6 +640,45 @@ describe('a streamed response', () => {
       outputTokens: 20,
       cacheCreationInputTokens: 200,
       cacheReadInputTokens: 3000,
+    })
+  })
+
+  // An hour's write has another price than five minutes'.
+  it('reports how much of the cache write is kept for an hour', async () => {
+    const events = await received([
+      {
+        ...start,
+        message: {
+          ...start.message,
+          usage: {
+            input_tokens: 10,
+            cache_creation_input_tokens: 200,
+            cache_creation: {
+              ephemeral_5m_input_tokens: 50,
+              ephemeral_1h_input_tokens: 150,
+            },
+            cache_read_input_tokens: 0,
+            output_tokens: 1,
+          },
+        },
+      } as never,
+      ...block(
+        0,
+        { type: 'text', text: '' },
+        { type: 'text_delta', text: 'Hi.' },
+      ),
+      ...end('end_turn'),
+    ])
+
+    expect(events[0]).toMatchObject({
+      type: 'message_start',
+      cacheCreationInputTokens: 200,
+      cacheCreation1hInputTokens: 150,
+    })
+    expect(events.at(-1)).toMatchObject({
+      type: 'message_end',
+      cacheCreationInputTokens: 200,
+      cacheCreation1hInputTokens: 150,
     })
   })
 

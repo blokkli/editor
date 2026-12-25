@@ -1,5 +1,6 @@
 import type { TranscriptSystemPrompt } from '../../shared/types'
 import type {
+  CacheLifetime,
   SystemPromptBlock,
   SystemPromptContext,
   SystemPromptDefinition,
@@ -10,6 +11,14 @@ import { debugPrompt, systemPrompts } from '#blokkli-build/agent-server'
 type Section = TranscriptSystemPrompt & {
   cacheGroup: NonNullable<SystemPromptDefinition['cacheGroup']>
 }
+
+/**
+ * How long the system prompt is cached. A conversation begins when an editor
+ * comes back to a page or opens the next one, which is often more than five
+ * minutes after the last one: an hour keeps what conversations share. The
+ * messages, which only their own conversation reads, are kept five minutes.
+ */
+const HEAD_LIFETIME: CacheLifetime = '1h'
 
 /** A section without a group is written from the page: the safe guess. */
 function groupOf(sp: SystemPromptDefinition): Section['cacheGroup'] {
@@ -60,7 +69,7 @@ export function buildSystemPrompt(
       text: section.name
         ? `## ${section.name}\n\n${section.content}`
         : section.content,
-      ...(endsGroup ? { cacheHint: 'ephemeral' as const } : {}),
+      ...(endsGroup ? { cacheHint: HEAD_LIFETIME } : {}),
     }
   })
 

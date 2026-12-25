@@ -26,10 +26,16 @@ export type AgentModelDefinition = {
    * If no model has `routing: true`, the default model is used.
    */
   routing?: boolean
-  /** Per-million-token pricing. When set, cost is computed and shown in the UI. */
+  /**
+   * Per-million-token pricing. When set, cost is computed and shown in the UI.
+   * `cacheWrite` is the price of what the provider keeps for five minutes,
+   * `cacheWrite1h` of what it keeps for an hour (the system prompt). Without
+   * `cacheWrite1h`: twice the input's price, as Anthropic charges.
+   */
   pricing?: {
     input: number
     cacheWrite: number
+    cacheWrite1h?: number
     cacheRead: number
     output: number
   }
@@ -396,6 +402,8 @@ export type ClientPlanState = {
 export type UsagePricing = {
   input: number
   cacheWrite: number
+  /** For what is kept an hour. Without it: twice the input's price. */
+  cacheWrite1h?: number
   cacheRead: number
   output: number
 }
@@ -408,7 +416,10 @@ export type UsagePricing = {
 export type UsageTurn = {
   inputTokens: number
   outputTokens: number
+  /** All tokens written to the cache, whatever their lifetime. */
   cacheCreationInputTokens: number
+  /** How many of them are kept for an hour, when the provider says so. */
+  cacheCreation1hInputTokens?: number
   cacheReadInputTokens: number
   pricing: UsagePricing | null
 }
@@ -862,6 +873,7 @@ const mockUsageSchema = z.object({
   inputTokens: z.number(),
   outputTokens: z.number(),
   cacheCreationInputTokens: z.number().optional(),
+  cacheCreation1hInputTokens: z.number().optional(),
   cacheReadInputTokens: z.number().optional(),
 })
 

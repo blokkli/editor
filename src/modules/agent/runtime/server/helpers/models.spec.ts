@@ -62,6 +62,27 @@ describe('createUsageTurn', () => {
     })
   })
 
+  it("has what was written for an hour, when it's reported", () => {
+    expect(
+      createUsageTurn(
+        {
+          inputTokens: 10,
+          outputTokens: 5,
+          cacheCreationInputTokens: 200,
+          cacheCreation1hInputTokens: 150,
+        },
+        model,
+      ),
+    ).toEqual({
+      inputTokens: 10,
+      outputTokens: 5,
+      cacheCreationInputTokens: 200,
+      cacheCreation1hInputTokens: 150,
+      cacheReadInputTokens: 0,
+      pricing,
+    })
+  })
+
   it('returns undefined when token counts are missing', () => {
     expect(createUsageTurn({ outputTokens: 5 }, model)).toBeUndefined()
     expect(createUsageTurn({ inputTokens: 10 }, model)).toBeUndefined()

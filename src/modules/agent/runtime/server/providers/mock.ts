@@ -108,6 +108,7 @@ function* began(usage: MockUsage | undefined): Iterable<StreamEvent> {
     type: 'message_start',
     inputTokens: usage.inputTokens,
     cacheCreationInputTokens: usage.cacheCreationInputTokens,
+    cacheCreation1hInputTokens: usage.cacheCreation1hInputTokens,
     cacheReadInputTokens: usage.cacheReadInputTokens,
   }
 }

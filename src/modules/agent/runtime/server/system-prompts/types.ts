@@ -50,11 +50,20 @@ export type SystemPromptDefinition = {
 }
 
 /**
+ * How long a provider keeps what it cached, counted from when it was last
+ * read: five minutes or an hour. An hour's write costs more.
+ */
+export type CacheLifetime = '5m' | '1h'
+
+/**
  * A single block in the structured system prompt.
  * Providers use cacheHint to apply provider-specific caching strategies.
  */
 export type SystemPromptBlock = {
   text: string
-  /** When set, signals that everything up to and including this block can be cached. */
-  cacheHint?: 'ephemeral'
+  /**
+   * When set, the request up to and including this block can be cached, for
+   * this long. A longer lifetime can't follow a shorter one.
+   */
+  cacheHint?: CacheLifetime
 }

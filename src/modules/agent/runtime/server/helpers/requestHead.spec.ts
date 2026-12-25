@@ -215,11 +215,11 @@ describe('buildHead', () => {
     ).toEqual([
       ['## Role', undefined],
       // What every conversation begins with.
-      ['## Rules', 'ephemeral'],
+      ['## Rules', '1h'],
       ['## Page', undefined],
       ['## Bundles', undefined],
       // This conversation's tools and system prompt.
-      ['## Additional Tools', 'ephemeral'],
+      ['## Additional Tools', '1h'],
     ])
   })
 

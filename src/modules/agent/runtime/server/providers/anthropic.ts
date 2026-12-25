@@ -203,8 +203,9 @@ export function convertMessages(
  * Places a cache breakpoint on the last block of the last message of the
  * user or the model, so that the conversation up to it is read from the cache
  * on the next request: within a turn's tool loop, every call but the newest.
- * The third breakpoint, after the system prompt's two (Anthropic allows
- * four).
+ * It comes after the system prompt's breakpoints (Anthropic allows four in a
+ * request) and is kept five minutes, the default: only this conversation
+ * reads it, and a lifetime can't be longer than one before it.
  */
 function withCacheBreakpoint(messages: MessageParam[]): MessageParam[] {
   const index = messages.findLastIndex((message) => message.role !== 'system')
@@ -228,21 +229,17 @@ function withCacheBreakpoint(messages: MessageParam[]): MessageParam[] {
 }
 
 /**
- * Convert system prompt blocks to Anthropic's TextBlockParam format.
- * Blocks with cacheHint get cache_control for prompt caching.
+ * Convert system prompt blocks to Anthropic's TextBlockParam format. A block
+ * with a cache hint is a breakpoint, kept for as long as the hint says.
  */
 function convertSystemPrompt(blocks: SystemPromptBlock[]): TextBlockParam[] {
-  return blocks.map((block) => {
-    const param: TextBlockParam = { type: 'text', text: block.text }
-    if (block.cacheHint) {
-      ;(
-        param as TextBlockParam & { cache_control?: { type: string } }
-      ).cache_control = {
-        type: block.cacheHint,
-      }
-    }
-    return param
-  })
+  return blocks.map((block) => ({
+    type: 'text',
+    text: block.text,
+    ...(block.cacheHint
+      ? { cache_control: { type: 'ephemeral', ttl: block.cacheHint } }
+      : {}),
+  }))
 }
 
 /**
@@ -403,6 +400,8 @@ export async function* streamEvents(
               inputTokens: usage.input_tokens,
               cacheCreationInputTokens:
                 usage.cache_creation_input_tokens ?? undefined,
+              cacheCreation1hInputTokens:
+                usage.cache_creation?.ephemeral_1h_input_tokens ?? undefined,
               cacheReadInputTokens: usage.cache_read_input_tokens ?? undefined,
             }
           }
@@ -468,6 +467,9 @@ export async function* streamEvents(
             outputTokens: finalMessage.usage?.output_tokens,
             cacheCreationInputTokens:
               finalMessage.usage?.cache_creation_input_tokens ?? undefined,
+            cacheCreation1hInputTokens:
+              finalMessage.usage?.cache_creation?.ephemeral_1h_input_tokens ??
+              undefined,
             cacheReadInputTokens:
               finalMessage.usage?.cache_read_input_tokens ?? undefined,
           }

@@ -62,6 +62,8 @@ export type StreamEvent =
       type: 'message_start'
       inputTokens: number
       cacheCreationInputTokens?: number
+      /** How many of the written tokens are kept for an hour. */
+      cacheCreation1hInputTokens?: number
       cacheReadInputTokens?: number
     }
   | {
@@ -70,6 +72,8 @@ export type StreamEvent =
       inputTokens?: number
       outputTokens?: number
       cacheCreationInputTokens?: number
+      /** How many of the written tokens are kept for an hour. */
+      cacheCreation1hInputTokens?: number
       cacheReadInputTokens?: number
     }
   | { type: 'error'; error: Error }

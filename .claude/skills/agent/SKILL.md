@@ -138,6 +138,14 @@ it: `docs/modules/agent/architecture.md`, "The Conversation's History".
   (`deferredTools`, `systemMessages`, `thinking`, `outputTokens`). Anthropic
   reads it from the model's name, OpenAI can do none of it, the mock all but
   `outputTokens`.
+- **The cache's breakpoints:** a block of the system prompt with a `cacheHint`
+  (a lifetime: `HEAD_LIFETIME` in `helpers/agentPrompt.ts`, an hour) and the
+  last message (five minutes, `withCacheBreakpoint`). A longer lifetime can't
+  follow a shorter one, and a request takes four at most. A hint is no part of
+  what the guard compares or the head's hash. A usage turn says how much was
+  written for an hour (`cacheCreation1hInputTokens`); `usageCost`
+  (`app/helpers/requestUsage.ts`) prices it (`pricing.cacheWrite1h`, else twice
+  the input's).
 - **A request's output limit** is `outputLimit(model, capabilities)`
   (`server/helpers/models.ts`): the model's `maxOutputTokens` from the config,
   else the provider's `outputTokens` (64,000 for Claude from 4.5 on), else

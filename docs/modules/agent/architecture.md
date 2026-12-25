@@ -571,6 +571,14 @@ Cache breakpoints are after the static group, at the end of the system prompt
 explicit `cache_control` markers. For OpenAI, the stable prefix enables
 automatic prefix caching.
 
+The system prompt's breakpoints are kept for an hour, the one on the last
+message for five minutes. An editor often opens the next conversation more than
+five minutes after the last one, and an hour keeps what conversations share
+until then; the messages are only read by their own conversation, while it is
+worked on. A read renews an entry. What is written for an hour costs more than
+what is written for five minutes: the cost the UI shows counts each at its price
+(`pricing.cacheWrite1h` and `pricing.cacheWrite`).
+
 ## Conversation Persistence
 
 When the adapter implements `agentConversations`, conversations can be saved and

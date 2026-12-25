@@ -37,3 +37,26 @@ export function addRequestUsage(
     open: null,
   }
 }
+
+/**
+ * What a usage turn cost, in the currency of its pricing: nothing when the
+ * model has no pricing.
+ *
+ * Tokens written to the cache cost by how long they are kept. A turn without
+ * the hour's count (an earlier one, or another provider's) kept all of them
+ * for five minutes.
+ */
+export function usageCost(turn: UsageTurn): number {
+  const { pricing } = turn
+  if (!pricing) return 0
+  const written1h = turn.cacheCreation1hInputTokens ?? 0
+  const written5m = turn.cacheCreationInputTokens - written1h
+  return (
+    (turn.inputTokens * pricing.input +
+      written5m * pricing.cacheWrite +
+      written1h * (pricing.cacheWrite1h ?? pricing.input * 2) +
+      turn.cacheReadInputTokens * pricing.cacheRead +
+      turn.outputTokens * pricing.output) /
+    1_000_000
+  )
+}

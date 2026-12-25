@@ -48,6 +48,7 @@ export function createUsageTurn(
     inputTokens?: number
     outputTokens?: number
     cacheCreationInputTokens?: number
+    cacheCreation1hInputTokens?: number
     cacheReadInputTokens?: number
   },
   model: AgentModelDefinition | null | undefined,
@@ -59,6 +60,9 @@ export function createUsageTurn(
     inputTokens: event.inputTokens,
     outputTokens: event.outputTokens,
     cacheCreationInputTokens: event.cacheCreationInputTokens ?? 0,
+    ...(event.cacheCreation1hInputTokens
+      ? { cacheCreation1hInputTokens: event.cacheCreation1hInputTokens }
+      : {}),
     cacheReadInputTokens: event.cacheReadInputTokens ?? 0,
     pricing: model?.pricing ?? null,
   }
