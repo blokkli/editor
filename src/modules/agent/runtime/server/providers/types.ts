@@ -1,4 +1,5 @@
 import type {
+  AgentModelEffort,
   ClientToolDefinition,
   GenericMessage,
   GenericReasoningBlock,
@@ -106,6 +107,12 @@ export type StreamOptions = {
   signal?: AbortSignal
   /** Force tool use. 'any' = model must call a tool. */
   toolChoice?: 'auto' | 'any'
+  /**
+   * How much the model thinks and writes, if the project set it for the
+   * model. The same for every request of a conversation: another level can
+   * miss the cache of the messages.
+   */
+  effort?: AgentModelEffort
   /**
    * How many responses the model has given in this conversation before this
    * request. Only the mock provider reads it: it plays its script by it.

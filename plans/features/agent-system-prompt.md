@@ -122,37 +122,52 @@ entries may be worth more (point 6), and the wording decides what the model does
   are not included in the system-prompt prefix."
 - **The migration guide to Claude Sonnet 5.6** and **the prompt audit guide**,
   both as Claude Code's `claude-api` skill has them
-  (`shared/model-migration.md`, `shared/prompt-audit.md`). Quoted at the points.
-  Not read yet, and to read before any wording is drafted: Anthropic's prompting
-  guide for the model
-  (…/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-6).
+  (`shared/model-migration.md`, `shared/prompt-audit.md`), and the migration
+  guide in full (…/models/sonnet-5-6/migration-guide). Quoted at the points.
+- **Prompting Claude Sonnet 5.6**
+  (…/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-6): its
+  texts for behaviours that show up, at point 8.
+- **Effort** (…/build-with-claude/effort) and Anthropic's measurements of what a
+  level costs (…/about-claude/models/optimizing-for-cost-and-intelligence, "Tune
+  effort"), at point 1.
 
 ## The points
 
 ### 1. The model: Claude Sonnet 5.6
 
-The sandbox's conversations run on `claude-sonnet-5-5`; routing and rewrites on
-`claude-haiku-5-5`. Claude Sonnet 5.6 is its successor "at the same prices", and
-"the default Sonnet migration target". A prompt is written for a model, so the
-model comes first: the wording is then checked once, against the model that
-runs.
+**Decided (Jan, 2026-12-25): switch now.** The sandbox's conversations run on
+`claude-sonnet-5-6`; routing and rewrites stay on `claude-haiku-5-5`. The
+project that uses the agent switches when this is released.
 
-What the switch changes here:
+A model has an `effort` in the config now: how much it thinks and writes. The
+conversation and the field edit streams send it. The sandbox sets `medium`:
+without a setting, a request runs at the model's default, which is `medium` on
+5.6 and was `high` on 5.5.
 
-- **Effort.** No request sets one. "Claude Sonnet 5.5 defaults to `high`, so a
-  request that omits `effort` runs one level lower here. Set it explicitly,
-  starting at `medium`." The module has no setting for it.
-- **Nothing in the provider's code:** it reads what a model can do from its
-  name, and 5.6 gets what 5.5 has (deferred tools, system messages, thinking).
-- **A changed beginning** is a 400 on every account by default. The server is
-  append-only, the prefix guard checks it, and a refused reasoning block is
-  handled (`dropReasoning`).
-- **Stored conversations:** 5.6 reads 5.5's reasoning. The head's hash has the
-  model's name, so a restored conversation forgets its reasoning anyway.
-- **Forced tool choice** is rejected, as on 5.5. Only the routing request forces
-  one, on Haiku 5.5, which isn't among the models the guide lists as rejecting
-  it.
-- **To watch in the model test:**
+Nothing else in the requests had to change, by the migration guide's list:
+thinking is adaptive, nothing is sampled or prefilled, no tool is strict, the
+server is append-only, and only the routing request forces a tool call, on Haiku
+5.5.
+
+**What `high` would cost** isn't published for this model. What is:
+
+- Claude Sonnet 5.6 "cost around 10 percent more at default levels in Claude
+  Code" than 5.5: its `medium` against 5.5's `high`. So `medium` is about what a
+  conversation cost so far.
+- From `medium` to `high`, on other models: Claude Sonnet 5.5 on a coding
+  benchmark ran at `medium` "for about 59% of the cost per task" of `high`;
+  Claude Opus 5.5 on the same for $0.21 and $0.29 a task; Claude Fable 5.2 on a
+  research benchmark for $2.16 and $4.82. That is 1.4 to 2.2 times.
+- Those tasks are long and write much. The effort changes what a response thinks
+  and writes and how many calls it makes, not what a request reads.
+- Our own number: the model test's eight conversations cost about 2 dollars on
+  5.5. The baseline gives the number for 5.6 at `medium`, the same cases at
+  `high` the third.
+
+**Open:**
+
+- **The baseline:** Jan runs the model test's eight cases on the unchanged
+  prompt. To watch, from the guides:
   - The notes are a system message after the user's message. "When a question
     asks for only a result, a system message with instructions or reference text
     right after it can cause a wrong answer."
@@ -160,19 +175,12 @@ What the switch changes here:
     earlier model."
   - "It sometimes drops a format or persona rule when the user tells it to."
   - "It can make many tool calls before it says anything."
-
-The guide's order: "Run the existing prompts first. Add a line only where the
-behavior shows up".
-
-**Recommendation:** switch the sandbox now, with `medium` set explicitly (a
-setting of a model in the module's config). Jan runs the model test on the
-unchanged prompt: the baseline that tells what the model changed from what the
-wording changes.
-
-**To decide:** switch now or after the structure; the effort level; whether the
-project that uses the agent switches with it.
-
-**Decision:** open.
+- **The effort** after the baseline: `medium`, or the same cases at `high`.
+- **A refused request:** Claude Sonnet 5.6's safety classifiers "can refuse
+  requests that your current model answers" (`stop_reason: "refusal"`). The loop
+  doesn't know that stop reason: it takes the response for a finished reply,
+  which can be empty. Read in the code, not tried. 5.5 had refusals too. Not
+  part of this plan; an entry of its own if wanted.
 
 ### 2. The order: by how widely a part is shared
 
@@ -367,6 +375,28 @@ already know this?"
   TIME BEFORE CALLING add_paragraphs!!!"). The guide lets a text that routes
   carry some urgency; this is more than some.
 
+**The prompting guide's texts** for this model, each to "add … only where you
+see the behavior it describes", so after the baseline:
+
+- It says nothing before its tool calls: "Before your first tool call, say one
+  short sentence so that the user knows what you're looking for."
+- It asks too often, or changes what nobody asked for: "Finish the whole task
+  before you reply. …" and "Make the smallest change that fully does what the
+  user asked. …". With them, the model in Anthropic's testing "was more likely
+  to guess when it should have asked".
+- Its report leaves things out: "When you report on your work, mention every
+  change you made and anything important that failed, that you assumed, or that
+  you didn't read or test. …"
+- It drops a rule when the user argues: the line at `security` above. With it,
+  "the model kept its format and persona in about 90 percent of conversations",
+  against 60 with a short system prompt alone.
+- Formatting: "a rule you wrote for an earlier model can do more than you
+  intend". The rules on lists, tables and emojis are such rules.
+- Nothing here asks the model to write out its reasoning, which the guide says
+  to remove (it can cause a refusal).
+- For the summary's prompt, later: the guide has one that keeps early details,
+  and says that a summary can repeat what the system prompt says not to reveal.
+
 **What else the model reads:** 62 tool descriptions, 9 skills (5 built-in, 2 of
 modules, 2 of the sandbox), the notes, the summary's prompt, the routing prompt,
 the templates of the field edit streams. Proposed: the sections first, with the
@@ -402,7 +432,7 @@ the sections.
 Once the points are decided, and a validation pass has checked the design
 against the code:
 
-1. The model and its effort (point 1), then the baseline.
+1. The model and its effort (point 1): done. The baseline is next.
 2. The structure (points 2 to 7), with its specs.
 3. The wording (point 8), topic by topic.
 

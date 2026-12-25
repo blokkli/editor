@@ -46,9 +46,10 @@ models: [
     },
   },
   {
-    name: 'claude-sonnet-5-5',
-    label: 'Claude Sonnet 5.5',
+    name: 'claude-sonnet-5-6',
+    label: 'Claude Sonnet 5.6',
     isDefault: true,
+    effort: 'medium',
     pricing: {
       input: 2,
       cacheWrite: 2.5,
@@ -69,6 +70,7 @@ Each model has:
 | `routing`         | `boolean?` | The model for routing (see below). Defaults to the default model.                |
 | `pricing`         | `object?`  | Per-million-token costs. When set, the UI shows a conversation's estimated cost. |
 | `maxOutputTokens` | `number?`  | The most output tokens a response may have (see below).                          |
+| `effort`          | `string?`  | How much the model thinks and writes in a response (see below).                  |
 | `images`          | `boolean?` | Whether the model can look at images. Defaults to `true` (see below).            |
 
 **Routing:** before the first message of a conversation, the routing model reads
@@ -76,9 +78,9 @@ the prompt and picks the skills and lazy tools to load, so the main model starts
 with them. It also names the language the message is written in: the agent talks
 to the user in that language, whatever language the page is in. A small, fast
 model is enough, e.g. Claude Haiku next to a larger default model. The request
-forces a tool call, which Claude Sonnet 5.5 and Claude Opus 5.5 refuse: with one
-of them as the routing model, nothing is loaded ahead, and the agent talks in
-the language of the editor's interface.
+forces a tool call, which Claude Sonnet and Claude Opus refuse from 5.5 on: with
+one of them as the routing model, nothing is loaded ahead, and the agent talks
+in the language of the editor's interface.
 
 **Rewrites and translations** are requests of their own (the `stream` route).
 They run on the first model in the list, whichever is the default: list the
@@ -92,6 +94,16 @@ blökkli doesn't know what that model allows. Set it for such a model, or to
 lower the limit: only generated tokens are billed, so the limit is what one
 response that runs away can cost. A limit above the model's own fails every
 request.
+
+**The effort** (`effort`) is how much the model thinks and writes in a response:
+`'low'`, `'medium'`, `'high'`, `'xhigh'` or `'max'`. A higher level takes more
+output tokens and more time. It applies to the conversation and to rewrites and
+translations, each with the setting of its model, and not to the routing
+request. Without it, the model's own default applies, and that differs by model:
+`medium` on Claude Sonnet 5.6, `high` on Claude Sonnet 5.5. So set it. Anthropic
+recommends `medium` to start with on Claude Sonnet 5.6. A level that the model
+doesn't have fails every request. With OpenAI it's the request's reasoning
+effort, which is `low` without the setting.
 
 **Images:** the user can paste or drop images into the conversation, and the
 default model looks at them (see [Images](/modules/agent/architecture#images)).

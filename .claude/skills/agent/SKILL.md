@@ -56,7 +56,7 @@ blokkli: {
     agent({
       provider: 'anthropic' | 'openai',   // Required
       models: [                           // Required, at least one
-        { name, label, isDefault?, routing?, pricing?, maxOutputTokens?, images? },
+        { name, label, isDefault?, routing?, pricing?, maxOutputTokens?, effort?, images? },
       ],
       allowedFetchOrigins?: string[],     // Whitelist for web_fetch tool
       debugPrompt?: boolean,              // Dev: allow asking about internals
@@ -144,6 +144,13 @@ it: `docs/modules/agent/architecture.md`, "The Conversation's History".
   16,384. The loop, the summary and the field edit streams use it. Thinking
   counts towards it, and a limit above the model's own fails the request: never
   raise the default for a model that isn't known.
+- **A request's effort** (`StreamOptions.effort`) is the model's `effort` from
+  the config, or nothing: then the model's own default applies, which differs by
+  model. The loop and the summary send the same one (`Session.effort`: another
+  level can miss the cache of the messages), a field edit stream its model's,
+  the routing request none. It isn't part of the head: the provider's check of a
+  reasoning block compares the system prompt, the tools and the messages, not
+  the request's settings.
 - **The model's reasoning** is a block of its response:
   `{ type: 'reasoning', provider, block }`, where `block` is the provider's own
   block as it was received (Anthropic's `thinking` and `redacted_thinking`,

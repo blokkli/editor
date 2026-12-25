@@ -45,14 +45,19 @@ import type { SessionStartOptions } from '.'
  */
 
 /**
- * What a test changes of the build: whether it's one that tests run in, and
- * whether its model takes images.
+ * What a test changes of the build: whether it's one that tests run in,
+ * whether its model takes images, and the effort that is set for the model.
  */
-const build = vi.hoisted(() => ({ enableMock: true, images: true }))
+const build = vi.hoisted(() => ({
+  enableMock: true,
+  images: true,
+  effort: undefined as 'high' | undefined,
+}))
 
 afterEach(() => {
   build.enableMock = true
   build.images = true
+  build.effort = undefined
 })
 
 vi.mock('#blokkli-build/agent-server', async () => {
@@ -84,6 +89,7 @@ vi.mock('#blokkli-build/agent-server', async () => {
           label: 'Test',
           isDefault: true,
           ...(build.images ? {} : { images: false }),
+          ...(build.effort ? { effort: build.effort } : {}),
         },
       ]
     },
@@ -3815,8 +3821,10 @@ describe('a conversation over its context ceiling', () => {
       last: unknown
       head: string
       thinking: unknown
+      effort: unknown
       limit?: number
     }[] = []
+    build.effort = 'high'
     const env = setup([ceiling], results)
     const replies = [
       reply('First reply.', small),
@@ -3840,6 +3848,7 @@ describe('a conversation over its context ceiling', () => {
             messages: { content: unknown[] }[]
             tools: unknown[]
             thinking?: unknown
+            effort?: unknown
             maxTokens?: number
           },
         ) {
@@ -3848,6 +3857,7 @@ describe('a conversation over its context ceiling', () => {
             last: options.messages.at(-1)!.content.at(-1),
             head: JSON.stringify([options.systemPrompt, options.tools]),
             thinking: options.thinking,
+            effort: options.effort,
             limit: options.maxTokens,
           })
           yield* replies.shift() ?? reply('Third reply.')
@@ -3859,21 +3869,18 @@ describe('a conversation over its context ceiling', () => {
     await env.prompt('Three.')
 
     const head = seen[0]!.head
-    // A request that asked for thinking in another way would miss the cache.
+    // A request that asked for thinking in another way, or with another
+    // effort, would miss the cache.
     const thinking = { strict: true }
+    const effort = 'high'
     // The summary may be as long as any response.
     const limit = 64_000
+    const same = { head, thinking, effort, limit }
     expect(seen).toEqual([
-      { purpose: undefined, last: text('One.'), head, thinking, limit },
-      { purpose: undefined, last: text('Two.'), head, thinking, limit },
-      {
-        purpose: 'summary',
-        last: text(SUMMARY_REQUEST),
-        head,
-        thinking,
-        limit,
-      },
-      { purpose: undefined, last: text('Three.'), head, thinking, limit },
+      { purpose: undefined, last: text('One.'), ...same },
+      { purpose: undefined, last: text('Two.'), ...same },
+      { purpose: 'summary', last: text(SUMMARY_REQUEST), ...same },
+      { purpose: undefined, last: text('Three.'), ...same },
     ])
   })
 

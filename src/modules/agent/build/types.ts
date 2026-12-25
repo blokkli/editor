@@ -15,6 +15,7 @@ export type AgentModelDefinition = {
     output: number
   }
   maxOutputTokens?: number
+  effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max'
   images?: boolean
 }
 

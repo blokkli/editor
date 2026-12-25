@@ -41,10 +41,12 @@ describe('anthropicCapabilities', () => {
     ['claude-fable-5-1', true, true, true, MORE],
     ['claude-mythos-5-1', true, true, true, MORE],
     ['claude-mythos-5', true, true, false, MORE],
+    ['claude-opus-5-6', true, true, true, MORE],
     ['claude-opus-5-5', true, true, true, MORE],
     ['claude-opus-5', true, true, false, MORE],
     ['claude-opus-4-8', true, true, false, MORE],
     ['claude-opus-4-7', true, false, false, MORE],
+    ['claude-sonnet-5-6', true, true, true, MORE],
     ['claude-sonnet-5-5', true, true, true, MORE],
     ['claude-sonnet-5', true, false, false, MORE],
     ['claude-sonnet-4-6', true, false, false, MORE],
@@ -474,6 +476,19 @@ describe('the request', () => {
       block_binding: { prefix_mismatch_behavior: 'error' },
     })
     expect(betas).toEqual(['thinking-binding-controls-2026-08-01'])
+  })
+
+  it("leaves the effort to the model unless it's set", () => {
+    expect('output_config' in buildRequest(config, options).params).toBe(false)
+  })
+
+  it('sends the effort that the project set for the model', () => {
+    const { params, betas } = buildRequest(config, {
+      ...options,
+      effort: 'medium',
+    })
+    expect(params.output_config).toEqual({ effort: 'medium' })
+    expect(betas).toEqual([])
   })
 })
 

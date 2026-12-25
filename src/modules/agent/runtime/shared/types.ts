@@ -5,6 +5,11 @@ import { z } from 'zod'
 // ============================================================================
 
 /**
+ * How much a model thinks and writes in a response.
+ */
+export type AgentModelEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+
+/**
  * Defines an AI model with optional pricing for cost calculation.
  */
 export type AgentModelDefinition = {
@@ -34,6 +39,14 @@ export type AgentModelDefinition = {
    * 16,384 for any other. A limit above the model's own fails every request.
    */
   maxOutputTokens?: number
+  /**
+   * How much the model thinks and writes in a response of a conversation or
+   * of a field edit stream: a higher level takes more output tokens and more
+   * time. Without it, the model's own default applies, which differs by
+   * model: `medium` for Claude Sonnet 5.6, `high` for Claude Sonnet 5.5. A
+   * level that the model doesn't have fails every request.
+   */
+  effort?: AgentModelEffort
   /**
    * Whether the model takes images. Without it, it does. With `false`, the
    * agent's input takes none, and the model is told of the images that a

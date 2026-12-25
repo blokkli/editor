@@ -518,12 +518,15 @@ cache or not), not an estimate.
 
 ### The Model's Thinking
 
-The Claude 5.5 models (and Fable and Mythos from 5.1 on) think before and
-between what they write, and bind what they thought to the request: a thinking
-block is valid only after the system prompt, the tools and the messages it was
-produced after. The server asks such a model to think as much as it needs to
-(adaptive thinking), in the loop and in the request for a summary. Routing and
-the field edit streams don't ask.
+The Claude models from 5.5 on (and Fable and Mythos from 5.1 on) think before
+and between what they write, and bind what they thought to the request: a
+thinking block is valid only after the system prompt, the tools and the messages
+it was produced after. The server asks such a model to think as much as it needs
+to (adaptive thinking), in the loop and in the request for a summary. Routing
+and the field edit streams don't ask. How much that is depends on the model's
+effort, which a project can set ([`effort`](./configuration#models)): every
+request of a conversation is sent with the same one, since another level can
+miss the provider's cache.
 
 - **Kept and sent back.** A response's thinking blocks are recorded with it, as
   the provider returned them, and sent back in their place with every later

@@ -774,6 +774,14 @@ export class Session {
   }
 
   /**
+   * The effort that the project set for the conversation's model, if any:
+   * the same for every request of the conversation, as the thinking.
+   */
+  private get effort(): StreamOptions['effort'] {
+    return getDefaultModel(models)?.effort
+  }
+
+  /**
    * The provider refused the reasoning that a request sent back: something
    * before it isn't what it was when the model produced it, or the reasoning
    * isn't what the provider returned. Either is an error of this server to
@@ -1107,6 +1115,7 @@ export class Session {
             signal,
             turn: this.log.turnCount,
             thinking: this.thinkingFor(head),
+            effort: this.effort,
           },
         )
 
@@ -1592,6 +1601,7 @@ export class Session {
           purpose: 'summary',
           // As every request: another setting would miss the cache.
           thinking: this.thinkingFor(head),
+          effort: this.effort,
         },
       )
       for await (const event of stream) {

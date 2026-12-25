@@ -314,6 +314,8 @@ export function buildRequest(
           },
         }
       : {}),
+    // Without it, the model's own default applies.
+    ...(options.effort ? { output_config: { effort: options.effort } } : {}),
   }
   return { params, betas: strict ? [BINDING_BETA] : [] }
 }

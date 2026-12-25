@@ -160,6 +160,7 @@ export default defineEventHandler(async (event) => {
           streamModel,
           streaming.capabilities(streamModel.name),
         ),
+        effort: streamModel.effort,
         signal: abortController.signal,
       },
     )

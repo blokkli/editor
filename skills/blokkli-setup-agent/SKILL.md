@@ -101,9 +101,10 @@ export default defineNuxtConfig({
             },
           },
           {
-            name: 'claude-sonnet-5-5',
-            label: 'Claude Sonnet 5.5',
+            name: 'claude-sonnet-5-6',
+            label: 'Claude Sonnet 5.6',
             isDefault: true,
+            effort: 'medium',
             pricing: { input: 2, cacheWrite: 2.5, cacheRead: 0.1, output: 10 },
           },
         ],
@@ -124,8 +125,8 @@ export default defineNuxtConfig({
   - The routing model (`routing: true`) picks the skills and tools before the
     first message, and names the language the message is written in (the agent
     talks to the user in it), so a small one is enough. Its request forces a
-    tool call, which Claude Sonnet 5.5 and Claude Opus 5.5 refuse: keep a model
-    that takes one, or nothing is loaded ahead and the agent talks in the
+    tool call, which Claude Sonnet and Claude Opus refuse from 5.5 on: keep a
+    model that takes one, or nothing is loaded ahead and the agent talks in the
     language of the editor's interface.
   - The first model in the list runs rewrites and translations, whichever is the
     default: list the small one first.
@@ -137,6 +138,10 @@ export default defineNuxtConfig({
     16,384 on any other model. `maxOutputTokens` on a model changes that: set it
     for a model of another provider that allows more, never above what the model
     allows.
+  - `effort` on a model (`'low'` to `'max'`) is how much it thinks and writes in
+    a response. Set it for the default model: without it the model's own default
+    applies, which is `medium` on Claude Sonnet 5.6 and `high` on Claude Sonnet
+    5.5. A higher level costs more output tokens and takes longer.
   - Users can paste or drop images into the conversation; they go to the
     provider with it, and are kept in the user's browser. `images: false` on the
     default model turns that off: for a model that can't look at images, or a

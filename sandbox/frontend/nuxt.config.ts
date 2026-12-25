@@ -366,9 +366,12 @@ export default defineNuxtConfig({
             },
           },
           {
-            name: 'claude-sonnet-5-5',
-            label: 'Claude Sonnet 5.5',
+            name: 'claude-sonnet-5-6',
+            label: 'Claude Sonnet 5.6',
             isDefault: true,
+            // Set, since the default differs by model: `medium` on this one,
+            // `high` on Claude Sonnet 5.5.
+            effort: 'medium',
             pricing: { input: 2, cacheWrite: 2.5, cacheRead: 0.1, output: 10 },
           },
         ],

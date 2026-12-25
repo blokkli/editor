@@ -57,9 +57,10 @@ export default defineNuxtConfig({
             },
           },
           {
-            name: 'claude-sonnet-5-5',
-            label: 'Claude Sonnet 5.5',
+            name: 'claude-sonnet-5-6',
+            label: 'Claude Sonnet 5.6',
             isDefault: true,
+            effort: 'medium',
             pricing: {
               input: 2,
               cacheWrite: 2.5,
