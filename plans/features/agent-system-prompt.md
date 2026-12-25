@@ -23,6 +23,10 @@ built, and no validation pass runs, before that.
   differ by the content types they may edit, not by what they can do in blökkli.
   Restricted paragraphs such as compositions are usually the admins'. A cache
   that roles share is welcome, not required.
+- How the agent is used in the project that has it, as Jan remembers an analysis
+  of its conversations: people start new conversations all the time (a text
+  here, then a new conversation for another part of the page), and use the agent
+  for single tasks, rarely for long ones. Plans are rare.
 
 ## Measured (2026-12-25)
 
@@ -331,46 +335,93 @@ Anthropic's tool search is an entry of `agent-follow-ups.md`, for later.
 Today: three breakpoints (after the `static` sections, at the system prompt's
 end, on the last message), each with the default lifetime of five minutes.
 
-- **Four breakpoints,** the most a request can have: after the site's sections,
-  after the lists, at the system prompt's end, on the last message.
-- **An hour for the first two.** A write costs twice the input price in place of
-  1.25 times, and every read renews the hour. A new conversation and a message
-  after a pause then read 91% of the head, whoever on the site wrote it.
-- **The conversation's own lifetime** stays at five minutes for now. An hour
-  costs more for every token of a conversation and saves the rewrite after each
-  pause of more than five minutes: worth it from about two such pauses per
-  conversation. The numbers to decide it are in the project that uses the agent:
-  every request reports what it wrote to the cache and what it read (the panel's
-  token usage, the transcript's requests).
+**The breakpoints.** A request can have four, and "cache breakpoints themselves
+don't add any cost". With the order of points 2 to 5 there are four places:
+
+1. after the site's part (the tools, the site's sections, the list of tools):
+   86% of the head, for every conversation of the site;
+2. after the list of skills: 91%, for the pages with the same skills;
+3. at the system prompt's end: all of the head, for another conversation on the
+   page, and after a summary, a retry or an edit of the first message;
+4. on the last message, as today. Each request adds a few blocks, far from the
+   20 that the lookback covers.
+
+**The lifetimes.** An entry lives for five minutes or for an hour, and each read
+renews it. A write for an hour costs 2 times the input price in place of 1.25
+times. "Cache entries with longer TTL must appear before shorter TTLs": an hour
+for the head and five minutes for the messages works, the other way round
+doesn't. "Choose the cache duration when a conversation starts".
+
+At Sonnet's prices:
+
+|                                                         | 5 minutes | 1 hour |
+| ------------------------------------------------------- | --------- | ------ |
+| The head, written (11,600 tokens)                       | 2.9 ct    | 4.6 ct |
+| The head, read                                          | 0.1 ct    | 0.1 ct |
+| A conversation of 60,000 tokens, written as it grows    | 15 ct     | 24 ct  |
+| The same, written again after a pause that was too long | 15 ct     | 24 ct  |
+| The same, read after a pause                            | 0.6 ct    | 0.6 ct |
+
+- **The head for an hour.** Everyone on the site reads it and renews it. On a
+  site where an hour passes between conversations, it costs 1.7 cents more per
+  conversation. Where one doesn't, it saves 2.8 cents per conversation and per
+  pause of more than five minutes.
+- **The conversation for an hour.** It costs 9 cents more for 60,000 tokens and
+  saves up to 15 for each pause between five minutes and an hour. Anthropic, for
+  a loop that "waits on a person between turns": the hour "once about 1 turn in
+  20 follows a pause between 5 minutes and an hour and few gaps run over an
+  hour". Measured on Claude Sonnet 5.5: without pauses, five minutes "cost about
+  19% less"; with a pause before 1 turn in 10, five minutes "cost 54% more". A
+  turn is a request there: at five requests per message, 1 in 20 is a pause
+  before every fourth message of the user.
+- **Keeping five minutes warm** (a request with `max_tokens: 0` every four
+  minutes) is a timer per open conversation on the server. Not proposed.
 
 OpenAI caches a beginning by itself: the order is all it needs.
 
-**Recommendation:** as above.
-
-**To decide:** the hour for the head; whether Jan looks at the project's numbers
-for the conversation's lifetime.
-
-**Decision:** open.
+**Decided (Jan, 2026-12-25): the four breakpoints, and an hour for the three of
+the system prompt.** The messages stay at five minutes: the conversations are
+short and new ones start all the time, so a pause has little to write again, and
+what every new conversation reads is the head. A stored conversation has the
+numbers to check that (a time on every item, and what every request read from
+the cache and wrote to it), if the use changes.
 
 ### 7. The API for a project's sections
 
-`cacheGroup: 'static' | 'per-page'` says what a section is written from, and
-nothing keeps a `static` section from reading the page.
+A section has `cacheGroup: 'static' | 'per-page'`, and every section gets the
+same context: nothing keeps a `static` section from reading the page, which
+would end the shared part there without a sign. A breakpoint is where a group
+ends.
 
-Proposed: `scope`, with a context per scope, so that the types keep a section
-from reading what its scope doesn't have:
+Proposed: a section says what it's written from, its `scope`, and gets only
+that. A scope's context has what the scope before it has, and more:
 
-| Scope   | Written from                            | Its context              |
-| ------- | --------------------------------------- | ------------------------ |
-| `site`  | nothing of the page or the user         | `isDebugMode`            |
-| `lists` | the skills and tools that can be loaded | those, and `isDebugMode` |
-| `page`  | the page (the default)                  | all of it, as today      |
+| Scope    | Written from           | Its context adds       | Shared by                    |
+| -------- | ---------------------- | ---------------------- | ---------------------------- |
+| `site`   | nothing of the page    | `tools`, `isDebugMode` | every conversation of a site |
+| `skills` | the page's skills      | `resolvedSkills`       | pages with the same skills   |
+| `page`   | the page (the default) | `pageContext`          | conversations on the page    |
 
-The scopes are the groups of point 2, each ends with a breakpoint, and the
-weight orders a scope's sections. A project's rules are a `site` section. The
-names are open (`lists` is a working name).
+- The system prompt is the `site` sections, then the `skills` ones, then the
+  `page` ones, each by weight, with a breakpoint where a scope ends. That is
+  breakpoints 1 to 3 of point 6.
+- The types do the checking: a `site` section whose `getPrompt` reads
+  `pageContext` doesn't compile.
+- A project's rules are a `site` section, what it says about a kind of page a
+  `page` section. `skills` is there for the list of skills; a project rarely
+  needs it.
+- A section without a scope is a `page` section, as one without a group is
+  `per-page` today: it gets everything and stands last.
 
-**Recommendation:** as above, changed outright, with a line in the changelog.
+The smaller change: keep `cacheGroup` and its two values, and only give a
+`static` section the smaller context. The breakpoint after the list of skills
+then needs a rule of its own, since that list is neither.
+
+With 4b, the tools' docs get a sentence too: `isAvailable` says what the site
+has, never what a user may.
+
+**Recommendation:** `scope` with its three values, changed outright (one
+project, without sections of its own), with a line in the changelog.
 
 **Decision:** open.
 
