@@ -660,6 +660,37 @@ conversations again, once each; all three cases still pass):
   start is what counts most (editors start new, short conversations all the
   time), so after the head this is the next thing to make smaller. The routing's
   own prompt isn't part of this plan.
+- **What the start loads, measured** (after the run, over its 14 conversations;
+  a definition's tokens estimated at 2.9 characters each, as the head's are).
+  The first requests wrote 70,400 tokens for five minutes after the head: 17.6
+  cents to write and 4.3 to read in the requests after, 22 of the run's 95
+  cents. Of them:
+  - 25,400 are skills' texts;
+  - 10,500 are definitions of tools that the conversation called;
+  - 27,500 are definitions of tools that it never called: 20,000 came with a
+    skill (its `tools`), 7,500 by the routing's own choice.
+
+  A loaded tool's definition is part of the messages from there on (Anthropic's
+  "Tool use with prompt caching": "the definition is appended inline as a
+  `tool_reference` block in the conversation history"). The largest that were
+  never called:
+
+  | Tool                                     | Loaded by                                    | Loaded, called | Tokens each  |
+  | ---------------------------------------- | -------------------------------------------- | -------------- | ------------ |
+  | `update_text_fields`                     | `rewrite-and-translate` (6), the routing (2) | 8, 2           | 940          |
+  | `delegate_text_rewrite`                  | the same, and the readability                | 7, 0           | 740          |
+  | `edit_composition`, `update_composition` | `composition`                                | 2, 0           | 1,210, 1,130 |
+  | `update_chart`                           | `charts`                                     | 1, 0           | 1,580        |
+  | `find_paragraphs`                        | the routing                                  | 3, 0           | 550          |
+  | `add_template`                           | the routing                                  | 2, 0           | 430          |
+
+  The cases aren't an editor's mix of tasks (six of the eight conversations that
+  had `update_text_fields` at hand never called it: a review, two plans, a
+  read-only editor, a page with nothing to fix, a search), so the shares are the
+  run's. A tool that the model loads itself costs a request (about 0.2 cents and
+  two to three seconds); one that is loaded and not called costs its definition
+  (0.1 to 0.4 cents) and no time.
+
 - **The model reads with what the routing loaded.** Where a tool that reads was
   at hand, the model began with it: the page's content in cases 2, 14 and 16 (to
   find one text), the search in case 13, the paragraph's fields in case 1, the
