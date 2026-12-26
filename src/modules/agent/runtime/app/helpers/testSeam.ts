@@ -1,7 +1,7 @@
 import { watch } from '#imports'
 import type { ConversationProvider } from '../providers/conversationProvider'
 import type { AgentOrchestrator } from '../providers/agentProvider'
-import type { Transcript } from '../../shared/types'
+import type { RoutingResponse, Transcript } from '../../shared/types'
 
 /**
  * Dedicated window global where E2E tests reach into the running agent to
@@ -12,9 +12,18 @@ import type { Transcript } from '../../shared/types'
  */
 const GLOBAL_KEY = '__BLOKKLI_AGENT_TEST_GET_TRANSCRIPT__' as const
 
+/**
+ * A second one: what the routing would load for a message that began a
+ * conversation now, without sending it (`agent.route`). The sandbox's model
+ * test asks it about each of its cases. Null until the agent has the page's
+ * context.
+ */
+const ROUTE_KEY = '__BLOKKLI_AGENT_TEST_ROUTE__' as const
+
 declare global {
   interface Window {
     [GLOBAL_KEY]?: () => Promise<Transcript>
+    [ROUTE_KEY]?: (prompt: string) => Promise<RoutingResponse | null>
   }
 }
 
@@ -42,10 +51,12 @@ export function installAgentTestSeam(
       agent.getTranscript()
     })
   }
+  window[ROUTE_KEY] = (prompt) => agent.route(prompt)
 }
 
 export function uninstallAgentTestSeam(): void {
   // Spelled out rather than `delete window[GLOBAL_KEY]`: a computed key trips
   // oxlint's `no-dynamic-delete`, even though the const is a literal type.
   delete window.__BLOKKLI_AGENT_TEST_GET_TRANSCRIPT__
+  delete window.__BLOKKLI_AGENT_TEST_ROUTE__
 }

@@ -127,6 +127,12 @@ export type AgentOrchestrator = {
   cancel: () => void
   newConversation: () => void
   getTranscript: () => void
+  /**
+   * What the routing would load for a message that began a conversation
+   * now: on this page, in its edit mode. It sends and loads nothing. Null
+   * until the agent has the page's context.
+   */
+  route: (prompt: string) => Promise<RoutingResponse | null>
 
   switchConversation: (id: string) => Promise<void>
   deleteConversation: (id: string) => Promise<void>
@@ -890,24 +896,11 @@ export default function agentProvider({
     // found one: the agent talks to the user in it.
     let userLanguage: string | undefined
 
-    if (isFirstMessage && !hasClientDirectives && tools.pageContext.value) {
-      // The init tool list is capability-filtered but mode-agnostic, and the
-      // stored pageContext may predate a mode/language change (taking
-      // ownership happens exactly in this first-message window). Correct both
-      // with the live state so routing only suggests tools and skills the
-      // server would actually offer for this message.
-      const asked = conversation.generation()
-      const routingResult = await fetchRouting(
-        adapter,
-        prompt,
-        filterToolNamesByEditMode(
-          mcpTools,
-          sentToolNames,
-          app.state.editMode.value,
-        ),
-        { ...tools.pageContext.value, ...snapshotPageState(app) },
-      )
+    const asked = conversation.generation()
+    const routingResult =
+      isFirstMessage && !hasClientDirectives ? await route(prompt) : null
 
+    if (routingResult) {
       // The usage of the conversation that asked: not of one that the
       // panel shows by now.
       if (routingResult.usage && conversation.generation() === asked) {
@@ -1157,6 +1150,26 @@ export default function agentProvider({
     if (!isReady.value) becomeReady()
   }
 
+  function route(prompt: string): Promise<RoutingResponse | null> {
+    const pageContext = tools.pageContext.value
+    if (!pageContext) return Promise.resolve(null)
+    // The init tool list is capability-filtered but mode-agnostic, and the
+    // stored pageContext may predate a mode/language change (taking
+    // ownership happens exactly in a conversation's first-message window).
+    // Correct both with the live state so routing only suggests tools and
+    // skills the server would actually offer for this message.
+    return fetchRouting(
+      adapter,
+      prompt,
+      filterToolNamesByEditMode(
+        mcpTools,
+        sentToolNames,
+        app.state.editMode.value,
+      ),
+      { ...pageContext, ...snapshotPageState(app) },
+    )
+  }
+
   function getTranscript(): void {
     socket.send({ type: 'get_transcript' })
   }
@@ -1205,6 +1218,7 @@ export default function agentProvider({
     cancel,
     newConversation,
     getTranscript,
+    route,
 
     switchConversation,
     deleteConversation,

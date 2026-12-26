@@ -646,6 +646,13 @@ change to a section, a tool's description, a skill or a note.
 
 The cases are data: `sandbox/frontend/blokkli/features/model-test/cases.ts`.
 
+The routing has a check of its own there: the panel's "Route the cases" asks the
+small model about every case's first prompt without a conversation
+(`agent.route`, through the test seam's `__BLOKKLI_AGENT_TEST_ROUTE__`), and
+`bun run agent:routing` reads what it stored. Run it before and after a change
+to the routing's prompt, to what the routing is given, or to the description of
+a skill or of a tool to load.
+
 It doesn't test the server: the specs do. Words that were checked with the model
 are checked again by its cases: the language rule and its note (cases 14 and
 15), a paragraph's UUID as a link (cases 7 and 9), a plan's step (case 18).

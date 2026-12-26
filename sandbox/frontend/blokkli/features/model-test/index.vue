@@ -51,6 +51,8 @@
         >
           Clear the ticks
         </button>
+
+        <TestRouting :run />
       </div>
 
       <StoreConversation v-model:remarks="remarks" :run />
@@ -65,11 +67,13 @@ import { CONVERSATIONS } from './cases'
 import { startConversation, waitForInput, writePrompt } from './agentPanel'
 import TestConversation from './Conversation/index.vue'
 import StoreConversation from './Save/index.vue'
+import TestRouting from './Routing/index.vue'
 import type { ModelTestConversation } from './types'
 
 // The model test's cases next to the agent's panel: where each one runs, its
 // prompts to send, and a button that stores the conversation's transcript as
-// a file of the repository. On the dev server only.
+// a file of the repository. Below them, a button that asks the routing about
+// every case. On the dev server only.
 defineBlokkliFeature({
   id: 'model-test',
   label: 'Model test',

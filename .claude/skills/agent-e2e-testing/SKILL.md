@@ -178,6 +178,12 @@ it ("The user's language is French."); without it, the opening names the
 language of the user's interface. Verify with `getAgentTranscript(page)`;
 `features/agent/routing-autoload.test.ts` does.
 
+The routing can also be asked without a message:
+`window.__BLOKKLI_AGENT_TEST_ROUTE__(prompt)` (the agent's test seam, like the
+transcript's) makes the request a first message would make and returns its
+answer, here the script's entry. It sends and loads nothing. The sandbox's model
+test asks it about each of its cases.
+
 ```ts
 const script: MockScript = [
   { type: 'routing', tools: ['search_text'] },

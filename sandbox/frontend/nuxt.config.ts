@@ -162,19 +162,25 @@ export default defineNuxtConfig({
   runtimeConfig: {
     // Drupal, through nginx in the same container.
     drupalUrl: 'http://127.0.0.1',
-    // Where the model test's conversations are stored (server/dev/modelTest.ts).
+    // Where the model test's files are stored (server/utils/modelTest.ts).
     modelTestDirectory: devServer ? modelTestDirectory : '',
   },
 
-  // The route that stores a conversation of the agent's model test as a file
-  // (the panel "Model test", blokkli/features/model-test). It writes what a
-  // client sends to the disk, so only the dev server has it.
+  // The routes that store a conversation of the agent's model test, and what
+  // the routing picked for its cases, as files (the panel "Model test",
+  // blokkli/features/model-test). They write what a client sends to the disk,
+  // so only the dev server has them.
   serverHandlers: devServer
     ? [
         {
           route: '/api/model-test/transcript',
           method: 'post',
           handler: '~~/server/dev/modelTest.ts',
+        },
+        {
+          route: '/api/model-test/routing',
+          method: 'post',
+          handler: '~~/server/dev/modelTestRouting.ts',
         },
       ]
     : [],

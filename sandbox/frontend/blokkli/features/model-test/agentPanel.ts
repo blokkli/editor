@@ -1,5 +1,5 @@
 import { nextTick } from '#imports'
-import type { Transcript } from '#blokkli/agent/shared/types'
+import type { RoutingResponse, Transcript } from '#blokkli/agent/shared/types'
 import type { ModelTestCase, ModelTestConversation } from './types'
 
 // The model test's panel is a feature beside the agent's, so it reaches the
@@ -58,6 +58,23 @@ export function readTranscript(): Promise<Transcript | null> {
     read(),
     new Promise<null>((resolve) => setTimeout(() => resolve(null), 10_000)),
   ])
+}
+
+/**
+ * What the routing would load for a message that began a conversation now:
+ * the agent's own request, which sends and loads nothing. Null if the agent
+ * doesn't answer: its panel was never opened, or it hasn't got the page. The
+ * panel loads when it's first opened, so this waits for it a moment.
+ */
+export async function routePrompt(
+  text: string,
+): Promise<RoutingResponse | null> {
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const picked = await window.__BLOKKLI_AGENT_TEST_ROUTE__?.(text)
+    if (picked) return picked
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  return null
 }
 
 /**

@@ -49,8 +49,16 @@ describe.skipIf(!process.env.MODEL_TEST_PANEL)(
       remove()
       drush(`blokkli-sandbox:create ${SANDBOX} --source=de --premium`)
       page = await openEditor(SANDBOX, 'Anna Keller', STRANDBAD, {
-        // Case 1's prompts, each with a reply.
+        // What the routing answers, for a conversation's first message and
+        // for every message that the panel asks it about; then case 1's
+        // prompts, each with a reply.
         mockScript: [
+          {
+            type: 'routing',
+            skills: ['page-review'],
+            tools: ['get_page_text'],
+            language: 'de',
+          },
           { type: 'user', content: 'Mach das kürzer.' },
           { type: 'agent', content: [{ type: 'text', text: 'Gekürzt.' }] },
           { type: 'user', content: 'Etwas lockerer im Ton.' },
@@ -145,5 +153,61 @@ describe.skipIf(!process.env.MODEL_TEST_PANEL)(
       expect(JSON.stringify(record.page)).toContain('Strandbad')
       expect(record.history).toEqual([])
     })
+
+    test('asks the routing about every case, and stores what it picked', async () => {
+      await page.locator('[data-test="model-test-run"]').fill(RUN)
+      await page.locator('[data-test="model-test-route"]').click()
+      const stored = page.locator('[data-test="model-test-routed"] code')
+      await stored.waitFor({ timeout: 60_000 })
+      const file = (await stored.textContent()) ?? ''
+      expect(file).toMatch(
+        new RegExp(`^tmp/agent-test/${RUN}/routing/\\d{6}\\.json$`),
+      )
+
+      const record = JSON.parse(readFileSync(`${ROOT}${file}`, 'utf8'))
+      expect(record.run).toBe(RUN)
+      expect(record.path).toBe('/de/themen/freizeit-kultur/strandbad')
+      expect(record.editMode).toBe('editing')
+      expect(record.times).toBe(3)
+
+      // Every case of the full run, whatever "Short run" shows, with its
+      // first prompt.
+      type Routed = {
+        case: number
+        conversation: string
+        opens: boolean
+        text: string
+        picks: unknown[]
+      }
+      const messages = record.messages as Routed[]
+      expect(messages.map((message) => message.case).toSorted()).toEqual(
+        Array.from({ length: 21 }, (_, index) => index + 1).toSorted(),
+      )
+      expect(messages.find((message) => message.case === 1)).toMatchObject({
+        conversation: 'strandbad-changes',
+        opens: true,
+        text: 'Mach das kürzer.',
+      })
+      // One case opens each of the run's conversations.
+      expect(messages.filter((message) => message.opens)).toHaveLength(14)
+      expect(messages.find((message) => message.case === 2)!.opens).toBe(false)
+
+      // Each was asked three times, and got the script's answer.
+      for (const message of messages) {
+        expect(message.picks, String(message.case)).toEqual(
+          Array.from({ length: 3 }, () => ({
+            skills: ['page-review'],
+            tools: ['get_page_text'],
+            language: 'de',
+            usage: null,
+          })),
+        )
+      }
+
+      // The panel's conversation is as it was: the two prompts of case 1.
+      expect(
+        await page.locator('[data-test="agent-user-message"]').count(),
+      ).toBe(2)
+    }, 90_000)
   },
 )

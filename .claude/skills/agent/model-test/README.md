@@ -113,13 +113,51 @@ A result is `pass`, `pass, with remarks` or `finding` (what, and in which
 request). A run is a table with a row per case: the result, the requests, what
 was loaded, the tokens, the remarks.
 
+## The routing
+
+A conversation's first message goes to the small model first, which picks the
+skills and tools to load for it (`server/helpers/routing.ts`). What it picks is
+a large part of what a conversation's start costs, and decides which tool the
+model reads the page with. It can be asked without a conversation, so it has a
+check of its own: after a change to the routing's prompt, to what it's given, or
+to the description of a skill or of a tool to load.
+
+"Route the cases", at the end of the panel's list, asks it about every case's
+first prompt, as if the prompt began a conversation on the page that is open,
+three times each (the picks vary). That is 63 requests to the small model, a few
+cents, and takes under a minute. Use the Strandbad as the editor, in the edit
+mode: the page and the mode decide what the routing is offered.
+
+It stores `tmp/agent-test/<run>/routing/<time>.json`: per prompt its case, its
+conversation, whether it opens that conversation in a run, and the three answers
+(`skills`, `tools`, `language`, `usage`). An answer without `usage` isn't the
+model's: the request failed, the server has no key, or a mock script answered.
+
+```bash
+bun run agent:routing tmp/agent-test/<run>/routing/<time>.json [<a run's folder>]
+```
+
+prints, per prompt, how often each skill and tool was picked and whether the
+three answers agree, then what the requests cost. With a run's folder (default:
+the file's own run) it also compares the picks with that run's conversations:
+which picked tools the case called there, how many tokens the picked definitions
+have and how many of them are of tools never called, and which tools the model
+had to load itself.
+
+What a case called depends on what that run's routing had loaded, since the
+model reads with the tool at hand. So the comparison is for two routings against
+the same run: before and after a change. By itself it says little.
+
 ## The panel
 
 `sandbox/frontend/blokkli/features/model-test/`, a feature of the sandbox's
 editor on the dev server (`devOnly`). It reaches the agent's panel through the
-hooks the E2E tests use (`agentPanel.ts`), and posts a conversation to
-`/api/model-test/transcript` (`sandbox/frontend/server/dev/modelTest.ts`), a
-route that only the dev server has.
+hooks the E2E tests use (`agentPanel.ts`): the transcript, and the routing's
+answer for a prompt (`agent.route`, the request a first message makes, which
+sends and loads nothing). It posts a conversation to
+`/api/model-test/transcript` and the routing's picks to
+`/api/model-test/routing` (`sandbox/frontend/server/dev/`), routes that only the
+dev server has.
 
 After a change to it, or to the hooks of the agent's panel it uses:
 
@@ -127,8 +165,10 @@ After a change to it, or to the hooks of the agent's panel it uses:
 MODEL_TEST_PANEL=1 bun run test:e2e-drupal test/e2e-drupal/model-test-panel.test.ts
 ```
 
-It runs the panel with a scripted reply, never the model, in a sandbox of the
-German template (`ddev bake --source=de`).
+It runs the panel with a scripted reply and a scripted answer of the routing,
+never the model, in a sandbox of the German template (`ddev bake --source=de`).
+The report's own functions (`scripts/agent-routing/report.ts`) have a unit spec,
+`test/unit/agent-routing.test.ts`.
 
 A new case gets the next number: a case's number never changes, so that runs
 compare.

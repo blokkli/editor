@@ -133,4 +133,41 @@ describe('agent: routing auto-loads skills + lazy tools', async () => {
       text: "The user's language is French.",
     })
   })
+
+  // The model test's panel asks what the routing would load for each of its
+  // cases (`route()` of the agent's test seam), without a conversation.
+  test('the routing answers for a message that is never sent', async () => {
+    await openAgentPanel(page)
+    await page.waitForFunction(
+      () => typeof window.__BLOKKLI_AGENT_TEST_ROUTE__ === 'function',
+    )
+    const asked = page.waitForRequest(
+      (request) =>
+        request.method() === 'POST' &&
+        new URL(request.url()).pathname === '/api/blokkli/agent/route',
+    )
+    const answer = await page.evaluate(() =>
+      window.__BLOKKLI_AGENT_TEST_ROUTE__!('find the word'),
+    )
+    expect(answer).toEqual({
+      skills: ['assess-and-fix-readability'],
+      tools: ['search_text'],
+      language: 'fr',
+      // The script's answer, not the model's.
+      usage: null,
+    })
+
+    // Asked as a conversation's first message is: with the tools of the
+    // edit mode, and the page.
+    const body = (await asked).postDataJSON()
+    expect(body.prompt).toBe('find the word')
+    expect(body.toolNames).toContain('search_text')
+    expect(body.pageContext.entityBundle).toBe('page')
+
+    // Nothing of it is in the panel's conversation.
+    expect(await page.locator('[data-test="agent-user-message"]').count()).toBe(
+      0,
+    )
+    expect(await page.locator('[data-test="agent-welcome"]').count()).toBe(1)
+  })
 })

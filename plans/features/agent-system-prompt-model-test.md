@@ -81,9 +81,21 @@ R3, R8). The model starts with the reading tool that the routing loaded.
    takes a read for the field's name any more. Left of R10: the kinds of a
    bundle's content fields, which `get_bundle_info` is still asked for.
 2. **The routing:** what it loads is 800 to 11,000 tokens of a conversation's
-   first request, and it decides which read the model starts with. Its prompt
-   and what it's given (the tools' summaries in place of their descriptions) are
-   an entry of their own.
+   first request, and it decides which read the model starts with ("What the
+   start loads, measured", below). Decided with Jan (2026-12-26), in this order:
+   1. _A check of the routing by itself,_ built: the panel's "Route the cases"
+      asks the small model about every case's first prompt, three times each,
+      and `bun run agent:routing` reads what it stored (the model test's README,
+      "The routing"). To run: once now, as what the next step compares with.
+   2. _Its prompt:_ one tool to read with, the one that fits; a tool that
+      changes the page only where the message asks for that change; the tools'
+      summaries in place of their descriptions. Not built.
+   3. _The skills' tool lists,_ with the skills' texts (3, below):
+      `rewrite-and-translate` without `delegate_text_rewrite`, `composition`
+      with the guide and `create_composition`, `charts` with `create_chart` and
+      `get_chart_data`. About 13,000 of the run's 70,400 tokens at the start; a
+      change of a chart or a composition then takes a request to load, unless
+      the routing picks the tool. Not built.
 3. **The other skills' texts,** which the rewrite left as they were.
 4. **A rejected plan's reason** (the question after it is a guess).
 5. **What the model test doesn't reach:** the readability rewrite and the

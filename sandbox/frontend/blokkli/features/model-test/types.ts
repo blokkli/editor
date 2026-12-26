@@ -1,4 +1,4 @@
-import type { Transcript } from '#blokkli/agent/shared/types'
+import type { RoutingResponse, Transcript } from '#blokkli/agent/shared/types'
 
 /** A page the model test runs on. */
 export type ModelTestPage = {
@@ -78,6 +78,33 @@ export type ModelTestRecord = {
   /** The editor's history: one entry per change that was saved. */
   history: string[]
   transcript: Transcript
+}
+
+/**
+ * A case's first prompt, and what the routing picked for it as a
+ * conversation's first message, each time it was asked.
+ */
+export type ModelTestRoutedMessage = {
+  case: number
+  /** The conversation the case is part of in a run. */
+  conversation: string
+  /** The case is that conversation's first: the run routes its prompt too. */
+  opens: boolean
+  text: string
+  /** A pick without `usage` isn't the model's. */
+  picks: RoutingResponse[]
+}
+
+/** What the panel sends to be stored: the routing's picks for every case. */
+export type ModelTestRoutingRecord = {
+  run: string
+  startedAt: number
+  /** The page it was asked on, and the edit mode: both decide what it's offered. */
+  path: string
+  editMode: string
+  /** How often each prompt was asked. */
+  times: number
+  messages: ModelTestRoutedMessage[]
 }
 
 export type ModelTestStored = {
