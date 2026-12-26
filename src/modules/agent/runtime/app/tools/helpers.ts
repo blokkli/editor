@@ -241,20 +241,20 @@ export function applyOperations(
   originalValue: string,
   operations: TextOperation[],
 ): string {
-  return applyOperationsCounted(originalValue, operations).value
+  return applyOperationsTraced(originalValue, operations).value
 }
 
 /**
- * `applyOperations`, with how many of the operations found nothing to
- * change: a search that isn't in the text, a selector without an element
- * (or one whose replacement would rewrite the text around it). Such an
- * operation leaves the value as it is, which looks like no change was
- * wanted.
+ * `applyOperations`, with the operations that found nothing to change, by
+ * their place in `operations`: a search that isn't in the text, a selector
+ * without an element (or one whose replacement would rewrite the text around
+ * it). Such an operation leaves the value as it is, which looks like no
+ * change was wanted.
  */
-export function applyOperationsCounted(
+export function applyOperationsTraced(
   originalValue: string,
   operations: TextOperation[],
-): { value: string; unmatched: number } {
+): { value: string; unmatched: number[] } {
   const value = unixLines(originalValue)
   const isWindows =
     value !== originalValue && windowsLines(value) === originalValue
@@ -283,14 +283,14 @@ function windowsLines(text: string): string {
 function applyInOrder(
   value: string,
   operations: TextOperation[],
-): { value: string; unmatched: number } {
+): { value: string; unmatched: number[] } {
   let result = value
-  let unmatched = 0
-  for (const op of operations) {
+  const unmatched: number[] = []
+  for (const [index, op] of operations.entries()) {
     if (op.selector) {
       const replaced = selectorOperation(result, op.search, op.replace)
       if (replaced === null) {
-        unmatched++
+        unmatched.push(index)
       } else {
         result = replaced
       }
@@ -353,7 +353,7 @@ function applyInOrder(
       }
     }
     // No match: the value stays as it is.
-    unmatched++
+    unmatched.push(index)
   }
   return { value: result, unmatched }
 }

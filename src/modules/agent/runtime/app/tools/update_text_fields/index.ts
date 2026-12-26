@@ -13,6 +13,7 @@ import {
   skippedFieldsMessage,
   type SkippedField,
 } from '../fieldDiffApproval'
+import type { CallOperation } from './operations'
 import Component from './Component.vue'
 import DetailsComponent from '../../components/FieldDiffDetails/index.vue'
 
@@ -53,7 +54,7 @@ export const paramsSchema = z.object({
     .array(operationSchema)
     .optional()
     .describe(
-      "Patch mode: search/replace operations applied to each field's CURRENT value, so `search` must match the existing content exactly. Best for small targeted edits like typo fixes — avoids re-sending the whole value. If `search` is not found, that field is left unchanged.",
+      "Patch mode: search/replace operations applied to each field's CURRENT value, so `search` must match the existing content exactly. Best for small targeted edits like typo fixes — avoids re-sending the whole value. An operation whose `search` is not found changes nothing, and the result names it.",
     ),
   requireApproval: optionalBooleanParam(
     'The approval UI is shown by default. Set to false to apply the changes immediately without confirmation — only when the user supplied the exact text themselves.',
@@ -71,7 +72,8 @@ export type BatchRewriteResult = z.infer<typeof fieldDiffResultSchema>
  */
 export type ComponentParams = {
   updates?: z.infer<typeof updateSchema>[]
-  operations?: z.infer<typeof operationSchema>[]
+  /** Each with its place in the call's `operations`, which the result names. */
+  operations?: CallOperation[]
   requireApproval?: boolean
   skipped: SkippedField[]
 }
@@ -132,7 +134,9 @@ export default defineBlokkliAgentTool({
       })
 
     const updates = keep(params.updates)
-    const operations = keep(params.operations)
+    const operations = keep(
+      params.operations?.map((operation, index) => ({ ...operation, index })),
+    )
 
     // Nothing valid left — don't render an empty approval UI. Report the invalid
     // references (or the empty input) so the agent can correct them.

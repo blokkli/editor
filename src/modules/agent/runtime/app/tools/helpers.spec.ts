@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest'
 import { resolveDefinitionString } from '#blokkli/editor/helpers/options'
 import {
   applyOperations,
-  applyOperationsCounted,
+  applyOperationsTraced,
   applySelectorOperation,
   buildBlockOptionsMapFromDefinitions,
   extractOptionLabels,
@@ -211,58 +211,59 @@ describe('the labels of options', () => {
 })
 
 /**
- * An operation that finds nothing changes nothing. Who applies them for
- * somebody else (the rewrite's stream) has to know how many did.
+ * An operation that finds nothing changes nothing. Who applies them has to
+ * know which did: the rewrite's stream counts them, and the model is told
+ * which of its own to correct.
  */
-describe('applyOperationsCounted', () => {
-  it('counts none when every operation finds its text', () => {
+describe('applyOperationsTraced', () => {
+  it('names none when every operation finds its text', () => {
     expect(
-      applyOperationsCounted('<p>One two three</p>', [
+      applyOperationsTraced('<p>One two three</p>', [
         { search: 'One', replace: '1' },
         { search: 'three', replace: '3' },
       ]),
-    ).toEqual({ value: '<p>1 two 3</p>', unmatched: 0 })
+    ).toEqual({ value: '<p>1 two 3</p>', unmatched: [] })
   })
 
-  it('counts an operation whose search is not in the text', () => {
+  it('names an operation whose search is not in the text', () => {
     expect(
-      applyOperationsCounted('<p>One two three</p>', [
+      applyOperationsTraced('<p>One two three</p>', [
         { search: 'One', replace: '1' },
         { search: 'four', replace: '4' },
       ]),
-    ).toEqual({ value: '<p>1 two three</p>', unmatched: 1 })
+    ).toEqual({ value: '<p>1 two three</p>', unmatched: [1] })
   })
 
-  it('does not count a search that only differs in its whitespace', () => {
+  it('does not name a search that only differs in its whitespace', () => {
     expect(
-      applyOperationsCounted('<p>One\n  two three</p>', [
+      applyOperationsTraced('<p>One\n  two three</p>', [
         { search: 'One two', replace: '1 2' },
       ]),
-    ).toEqual({ value: '<p>1 2 three</p>', unmatched: 0 })
+    ).toEqual({ value: '<p>1 2 three</p>', unmatched: [] })
   })
 
-  it('does not count an operation that replaces a text by itself', () => {
+  it('does not name an operation that replaces a text by itself', () => {
     expect(
-      applyOperationsCounted('<p>One</p>', [{ search: 'One', replace: 'One' }]),
-    ).toEqual({ value: '<p>One</p>', unmatched: 0 })
+      applyOperationsTraced('<p>One</p>', [{ search: 'One', replace: 'One' }]),
+    ).toEqual({ value: '<p>One</p>', unmatched: [] })
   })
 
-  it('counts a selector that finds no element', () => {
+  it('names a selector that finds no element', () => {
     expect(
-      applyOperationsCounted('<p>One</p>', [
+      applyOperationsTraced('<p>One</p>', [
         { search: 'h2', replace: 'Two', selector: true },
         { search: 'p', replace: 'Three', selector: true },
       ]),
-    ).toEqual({ value: '<p>Three</p>', unmatched: 1 })
+    ).toEqual({ value: '<p>Three</p>', unmatched: [0] })
   })
 
-  it('counts what follows an operation that removed its text', () => {
+  it('names what follows an operation that removed its text', () => {
     // Applied in order: the second one's text is gone by then.
     expect(
-      applyOperationsCounted('<p>One two</p>', [
+      applyOperationsTraced('<p>One two</p>', [
         { search: 'One two', replace: 'Three' },
         { search: 'two', replace: '2' },
       ]),
-    ).toEqual({ value: '<p>Three</p>', unmatched: 1 })
+    ).toEqual({ value: '<p>Three</p>', unmatched: [1] })
   })
 })

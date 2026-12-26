@@ -119,12 +119,6 @@ left as it is:
     until a run of the model test has the new ones.
   - **A read that the editor runs before the model's first request** was
     measured and not proposed: a second saved, and about nothing in money.
-- **`update_text_fields` reports a search that isn't in the field as "the
-  requested values already matched"**: an operation that finds nothing leaves
-  the field as it is (its description says so), and the result then tells the
-  model that no change was needed. The delegated rewrite counts such edits now
-  (`applyOperationsCounted`); the model's own edits don't. Proposed, not
-  decided: the same count in the tool's result, per field.
 - **A code fence around a rewrite's response** would put its closing line into
   the last field's text. Not seen: Claude Haiku 5.5 kept to the format in the
   one response that was read (2026-12-25).

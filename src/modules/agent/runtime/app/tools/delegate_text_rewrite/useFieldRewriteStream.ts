@@ -7,7 +7,7 @@ import type { EntityContext } from '#blokkli/types'
 import { useEditableFieldOverride } from '#blokkli/editor/composables'
 import {
   applyOperations,
-  applyOperationsCounted,
+  applyOperationsTraced,
   resolveHost as resolveBlockHost,
 } from '../helpers'
 import { worstReadability, type ReadabilityResult } from '../readability'
@@ -503,16 +503,13 @@ export function useFieldRewriteStream(options: {
             // Compute final value.
             let finalValue = fs.fullValue
             if (fs.mode === 'patch') {
-              const applied = applyOperationsCounted(
-                fs.baseValue,
-                fs.operations,
-              )
+              const applied = applyOperationsTraced(fs.baseValue, fs.operations)
               finalValue = applied.value
-              fs.unmatched = applied.unmatched
+              fs.unmatched = applied.unmatched.length
               // None of its edits found its text: a change was meant, and
               // the field has none. Not the same as a field that is done
               // without a change.
-              if (applied.unmatched === fs.operations.length) {
+              if (fs.unmatched === fs.operations.length) {
                 fs.status = 'unmatched'
               }
             }

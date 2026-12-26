@@ -23,10 +23,14 @@ import type {
 } from '#blokkli/agent/app/types'
 import type { ComponentParams, BatchRewriteResult } from './index'
 import {
-  applyOperations,
   readAgentFieldValue,
   resolveHost as resolveBlockHost,
 } from '../helpers'
+import {
+  applyCallOperations,
+  missedOperationsMessage,
+  type MissedOperation,
+} from './operations'
 import {
   applyFieldDiffs,
   rejectedWithoutReasonMessage,
@@ -60,10 +64,20 @@ const isApplying = ref(false)
 // Appended to every terminal agentMessage so the agent learns what was skipped.
 const skippedNote = skippedFieldsMessage(props.params.skipped)
 
+// The operations whose search found nothing: named in every result, since a
+// field that they left as it was looks like one that needed no change.
+const missed: MissedOperation[] = []
+
 function emitDone(result: ComponentToolResult<BatchRewriteResult>): void {
   emit('done', {
     ...result,
-    agentMessage: appendAgentNote(result.agentMessage, skippedNote),
+    agentMessage: appendAgentNote(
+      appendAgentNote(
+        result.agentMessage,
+        missedOperationsMessage(missed, items.length > 0),
+      ),
+      skippedNote,
+    ),
   })
 }
 
@@ -78,6 +92,13 @@ onMounted(() => {
   // toolbar — and therefore no cancel button — for an empty item list, so emit
   // immediately to avoid a stuck state with no way out.
   if (items.length === 0) {
+    // A change was meant, and none came of it: not the same as a call whose
+    // values are the stored ones.
+    const nothingFound = missedOperationsMessage(missed, false)
+    if (nothingFound) {
+      emitFailure(nothingFound)
+      return
+    }
     emitDone({
       acceptedCount: 0,
       rejectedByUser: {},
@@ -189,40 +210,21 @@ function buildItems(): DraftItem[] {
     }
   }
 
-  // Process patch operations — group by uuid+fieldName, apply to current value.
+  // Process patch operations: each field's are applied to its current value.
   if (props.params.operations?.length) {
-    const grouped = new Map<
-      string,
-      {
-        uuid: string
-        fieldName: string
-        ops: Array<{ search: string; replace: string; selector?: boolean }>
-      }
-    >()
-    for (const op of props.params.operations) {
-      const key = `${op.uuid}::${op.fieldName}`
-      let entry = grouped.get(key)
-      if (!entry) {
-        entry = { uuid: op.uuid, fieldName: op.fieldName, ops: [] }
-        grouped.set(key, entry)
-      }
-      entry.ops.push({
-        search: op.search,
-        replace: op.replace,
-        selector: op.selector,
-      })
-    }
+    const applied = applyCallOperations(
+      props.params.operations,
+      (uuid, fieldName) =>
+        getFieldType(uuid, fieldName) === null
+          ? null
+          : getCurrentValue(uuid, fieldName),
+    )
+    missed.push(...applied.missed)
 
-    for (const { uuid, fieldName, ops } of grouped.values()) {
-      const current = getCurrentValue(uuid, fieldName)
-      if (current === null) continue
+    for (const { uuid, fieldName, current, value } of applied.fields) {
       const fieldType = getFieldType(uuid, fieldName)
-      if (fieldType === null) continue
-
-      const newValue = applyOperations(current, ops)
-      if (newValue === current) continue
-
-      pushItem(uuid, fieldName, newValue, fieldType)
+      if (fieldType === null || value === current) continue
+      pushItem(uuid, fieldName, value, fieldType)
     }
   }
 

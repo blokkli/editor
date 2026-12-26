@@ -362,9 +362,13 @@ A new message or a new store in the session needs its own limit.
     then `unread`. What a response says before its first field doesn't count.
     The dev server logs such a response's text: nothing else has it.
   - A patched field of which no edit found its text is `unmatched`
-    (`applyOperationsCounted`). One with some edits that did is offered, and the
+    (`applyOperationsTraced`). One with some edits that did is offered, and the
     result says how many didn't (`FieldState.unmatched`). A new way for the
     parser or the editor to drop a part of a response has to count here.
+  - `update_text_fields` does the same for the model's own operations
+    (`update_text_fields/operations.ts`): its result names each that found
+    nothing by its place in the call (`operations.3`), and a call that changes
+    nothing because of them fails.
 - The readability retries (`fix_readability`, `readabilityRetryLoop`) ask again
   for the fields that are still hard to read. A field's state keeps the text of
   the attempt before (`attempt`); a retry that has no new text for it (left out,
