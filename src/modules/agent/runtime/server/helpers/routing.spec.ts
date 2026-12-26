@@ -72,6 +72,32 @@ describe('the routing of a first message', () => {
     })
   })
 
+  // The routing model sees the user's words, not the notes of the editor.
+  // "Make this shorter" makes it pick the tool that reads the selection,
+  // which the message already comes with: and the conversation's model then
+  // calls the tool that was loaded for it, for what it has.
+  it('offers no tool for what the message comes with', async () => {
+    model.input = {
+      skills: [],
+      tools: ['get_selected_paragraphs', 'search_text'],
+      language: 'de',
+    }
+    model.requests = []
+    const result = await preprocessPrompt('key', 'Mach das kürzer.', skills, [
+      ...lazyTools,
+      {
+        name: 'get_selected_paragraphs',
+        description: 'Gets the paragraphs that are selected.',
+      },
+    ])
+
+    expect(JSON.stringify(model.requests[0])).not.toContain(
+      'get_selected_paragraphs',
+    )
+    // Not loaded either when the model names it all the same.
+    expect(result?.tools).toEqual(['search_text'])
+  })
+
   describe("the user's language", () => {
     it('is asked for with every message', async () => {
       const { tool } = await route({ skills: [], tools: [], language: 'en' })

@@ -855,9 +855,12 @@ page's; a detail page's head is 29,500 characters.
 | **The head**                             | **45,200** | **30,050** |          |
 | 53 deferred tool definitions (not in it) | 59,500     | 59,100     |          |
 
-- **A third less:** about 7,500 tokens in place of 11,300. Two thirds of it are
-  the list of tools: a name and a sentence each (a tool's `summary`), in place
-  of its description, which the model gets when it loads the tool.
+- **A third less:** about 7,500 tokens in place of 11,300 at four characters a
+  token. The model test's first conversation has the real count: 10,760 in place
+  of 16,180, a token being 2.8 characters of the head, so the cents here are too
+  low by a factor of 1.4. Two thirds of what went are the list of tools: a name
+  and a sentence each (a tool's `summary`), in place of its description, which
+  the model gets when it loads the tool.
 - **What two pages share** is 26,050 of 30,050 characters (87%; it was 89% of a
   larger head): the tools, the site's sections and the list of skills. As
   before, no part differs by the user, and only the page's sections differ
@@ -910,7 +913,8 @@ page's; a detail page's head is 29,500 characters.
    model test, all cases, against the baseline** (`tmp/agent-test/baseline/`).
    Nothing of the new texts has been read by the real model yet. The draft's
    seven points to decide were built with the draft's own choice; 1, 5 and 6 are
-   answered by that run.
+   answered by that run. What the run shows is written down as it goes, in
+   `agent-system-prompt-model-test.md`.
 
 ## Not part of this
 

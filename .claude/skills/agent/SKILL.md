@@ -121,6 +121,12 @@ it: `docs/modules/agent/architecture.md`, "The Conversation's History".
   `load_tools` does: the system prompt lists what there is, and `handle` answers
   for a name that isn't there. A list of names in a definition would make the
   tools, the beginning of every request, differ between pages.
+- **The routing loads no tool for what a message comes with**
+  (`COMES_WITH_THE_MESSAGE` in `helpers/routing.ts`: `get_selected_paragraphs`).
+  The routing model sees the user's words and not the notes, and the
+  conversation's model calls a tool that was loaded for its message: a request
+  for the selection it already has (seen in the model test). A new tool that
+  returns what a note says belongs there.
 - **Notes** (`{ type: 'note', text, data? }`) are what the editor observed: the
   editor's state (`helpers/pageStateNote.ts`), the user's language
   (`helpers/language.ts`), the selection (`helpers/selectionNote.ts`), the

@@ -29,6 +29,19 @@ function getRoutingModel(): AgentModelDefinition | null {
 }
 
 /**
+ * The tools the routing never loads: what they return comes with the message
+ * that is routed.
+ *
+ * The selection is a note of every message of the user, and a message
+ * without it means that nothing was selected. The routing model sees only
+ * the user's words, so "make this shorter" makes it pick the tool that reads
+ * the selection, and the conversation's model then calls what was loaded for
+ * it: a request for what it already has. The model can still load the tool
+ * itself, to see what is selected after its own changes.
+ */
+const COMES_WITH_THE_MESSAGE = new Set(['get_selected_paragraphs'])
+
+/**
  * Pre-process the user's prompt to determine which skills and lazy tools
  * should be pre-loaded before the main agent loop, and which language the
  * user writes in: the agent talks to them in it.
@@ -46,8 +59,11 @@ export async function preprocessPrompt(
   const routingModelDef = getRoutingModel()
   if (!routingModelDef) return null
 
+  const tools = lazyToolSummaries.filter(
+    (tool) => !COMES_WITH_THE_MESSAGE.has(tool.name),
+  )
   const skillNames = resolvedSkills.map((s) => s.name)
-  const toolNames = lazyToolSummaries.map((t) => t.name)
+  const toolNames = tools.map((t) => t.name)
 
   // Build the routing tool with enum constraints for valid names
   const properties: Record<string, unknown> = {}
@@ -102,9 +118,9 @@ export async function preprocessPrompt(
     lines.push('')
   }
 
-  if (lazyToolSummaries.length > 0) {
+  if (tools.length > 0) {
     lines.push('Available tools:')
-    for (const tool of lazyToolSummaries) {
+    for (const tool of tools) {
       lines.push(`- ${tool.name}: ${tool.description}`)
     }
     lines.push('')

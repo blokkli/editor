@@ -220,7 +220,9 @@ they are from then on:
 - **What a prompt or the routing loads** is loaded the way the model would: the
   server writes calls of `load_skills` and `load_tools` after the user's
   message, with their results. The routing also names the language of the
-  message (see [Notes](#notes)).
+  message (see [Notes](#notes)). It sees only the user's words, so it's never
+  offered `get_selected_paragraphs`: the selection comes with the message, and
+  the model would call a tool that was loaded for it.
 - **A provider that can't defer tools** (OpenAI, older Claude models) gets every
   tool in full; `load_tools` isn't declared, and `load_skills` returns the text
   only. Each provider says what it can do with a model (`capabilities(model)`).
