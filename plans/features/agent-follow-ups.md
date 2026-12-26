@@ -148,6 +148,13 @@ left as it is:
   `bk_mdi_select_window`. Jan asked for a better one than the first; whether
   this is it was never said.
 
+- **Two E2E specs time out when the whole suite runs, and pass alone**
+  (2026-12-26): "clicking a nested field rect activates it, not the enclosing
+  block rect" (`diff-approval-grouping.test.ts`: in both runs with other files
+  beside it, in none of four alone) and "with Ctrl held, a double click opens
+  the block's form" (`features/editable-field/open.test.ts`: in the one full
+  run). Both end at the test's 15 seconds, at no assertion. Not looked into.
+
 Never tried, only read in the docs or covered by unit specs: reasoning sent back
 to OpenAI (no key here), the routing with an OpenAI model now that no call is
 forced, a response with an empty text block before a reasoning block,

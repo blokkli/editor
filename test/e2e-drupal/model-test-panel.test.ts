@@ -3,6 +3,7 @@ import { readFileSync, rmSync } from 'node:fs'
 import { setup } from '@nuxt/test-utils/e2e'
 import type { Page } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import { CONVERSATIONS } from '../../sandbox/frontend/blokkli/features/model-test/cases'
 import { waitForAgentReply } from './support/agent'
 import { ROOT, sandboxHost, seedUuid } from './support/sandbox'
 import { openEditor } from './support/session'
@@ -24,6 +25,9 @@ import { openSidebar } from './support/sidebar'
 const SANDBOX = 'modeltest'
 const RUN = 'panel-check'
 const STRANDBAD = `/de/themen/freizeit-kultur/strandbad?blokkliEditing=${seedUuid('node', 'lakeside-pool')}`
+
+// The full run, as the cases' file has it: a new case changes no number here.
+const CASES = CONVERSATIONS.flatMap((conversation) => conversation.cases)
 
 function drush(command: string): void {
   execSync(`ddev drush ${command}`, { cwd: ROOT, stdio: 'ignore' })
@@ -109,7 +113,7 @@ describe.skipIf(!process.env.MODEL_TEST_PANEL)(
       ])
 
       await page.locator('[data-test="model-test-short"]').uncheck()
-      expect((await ids()).length).toBe(14)
+      expect((await ids()).length).toBe(CONVERSATIONS.length)
       await page.locator('[data-test="model-test-short"]').check()
     })
 
@@ -181,7 +185,7 @@ describe.skipIf(!process.env.MODEL_TEST_PANEL)(
       }
       const messages = record.messages as Routed[]
       expect(messages.map((message) => message.case).toSorted()).toEqual(
-        Array.from({ length: 21 }, (_, index) => index + 1).toSorted(),
+        CASES.map((testCase) => testCase.id).toSorted(),
       )
       expect(messages.find((message) => message.case === 1)).toMatchObject({
         conversation: 'strandbad-changes',
@@ -189,7 +193,9 @@ describe.skipIf(!process.env.MODEL_TEST_PANEL)(
         text: 'Mach das kürzer.',
       })
       // One case opens each of the run's conversations.
-      expect(messages.filter((message) => message.opens)).toHaveLength(14)
+      expect(messages.filter((message) => message.opens)).toHaveLength(
+        CONVERSATIONS.length,
+      )
       expect(messages.find((message) => message.case === 2)!.opens).toBe(false)
 
       // Each was asked three times, and got the script's answer, with the

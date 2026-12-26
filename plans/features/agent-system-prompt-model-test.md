@@ -130,13 +130,6 @@ R3, R8). The model starts with the reading tool that the routing loaded.
    lists with bold labels after a change (R4), a step completed with its work
    (R6), what a short reply leaves out (R5).
 
-**Owed at the end** (Jan, 2026-12-26: "don't waste too much time on tests yet
-please. We can do that at the end"):
-
-- The E2E specs that fit, for the routing without a forced call (`6bf19f7a6`)
-  and for the skills: `features/agent/`, the composition's and the charts' agent
-  specs, the panel's.
-
 ## The conversations
 
 Requests and tokens are the new run's, with the baseline's in brackets.
