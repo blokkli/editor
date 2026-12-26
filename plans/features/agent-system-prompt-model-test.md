@@ -137,10 +137,6 @@ please. We can do that at the end"):
   and for the skills: `features/agent/`, the composition's and the charts' agent
   specs, the panel's.
 
-- The rest of the model test's short run and of the cases whose start changed:
-  the conversations of cases 1 to 5, 12, 14, 7 and 19, 15, and 17. Cases 22, 23,
-  8, 9 and 6 are run ("The skills, as they are").
-
 ## The conversations
 
 Requests and tokens are the new run's, with the baseline's in brackets.
@@ -903,8 +899,8 @@ the 1,175 tokens of definitions that a start loads without calling them.
 What a start then loads with its skills, reckoned from the routing's last result
 (`122354.json`) and the definitions' sizes: about 700 tokens of tools an opening
 answer for 1,470, and none of the review skill's text, which 3 of 42 opening
-answers picked. Not checked with the model: whether the model loads the tools
-that a skill now only names ("Owed at the end").
+answers picked. Whether the model loads the tools that a skill now only names is
+below, with the run `skills`.
 
 **Checked with the routing** (`tmp/agent-test/skills/routing/130659.json`, the
 Strandbad, 23 prompts, three answers each; the 21 earlier prompts against
@@ -963,6 +959,36 @@ Strandbad, 23 prompts, three answers each; the 21 earlier prompts against
   two calls), which that model gets anyway. For case 22 the routing also loaded
   `update_text_fields` and `get_all_page_content`, 1,080 tokens that weren't
   called.
+
+**The rest of the run `skills`** (six conversations more, the same day): no
+finding. The seven conversations that the run `new-prompt` has too, which was
+made with the routing's first request and the skills as they were:
+
+| Conversation  | Requests | Cents       | The first request's tokens | Requests that only load |
+| ------------- | -------- | ----------- | -------------------------- | ----------------------- |
+| Cases 1 to 5  | 27 → 29  | 19.2 → 18.7 | 14,822 → 13,438            | 4 → 6                   |
+| Cases 8, 9, 6 | 9 → 12   | 12.1 → 11.7 | 15,518 → 13,346            | 1 → 3                   |
+| Case 12       | 6 → 6    | 17.2 → 12.5 | 19,203 → 13,763            | 1 → 1                   |
+| Case 14       | 4 → 5    | 3.9 → 3.4   | 14,369 → 13,539            | 0 → 0                   |
+| Cases 7, 19   | 11 → 11  | 7.0 → 6.6   | 12,322 → 11,079            | 2 → 2                   |
+| Case 15       | 5 → 5    | 4.2 → 3.6   | 11,389 → 11,093            | 1 → 1                   |
+| Case 17       | 5 → 5    | 2.1 → 2.3   | 10,748 → 10,939            | 0 → 0                   |
+| Together      | 67 → 73  | 65.8 → 58.9 | 14,053 → 12,457 on average | 9 → 13                  |
+
+- **A tenth less money, six requests more.** A conversation starts with 1,600
+  tokens fewer, which every later request reads. Four of the six requests only
+  load: a tool that the routing used to load ahead, for a later message of the
+  conversation that it couldn't know of.
+- **The composition's conversation costs a quarter less** (case 12): the skill
+  loads two tools where it loaded eight. The change of a text afterwards loaded
+  `update_text_fields`, as before.
+- **Case 14** called `get_content_fields` in the response that loaded it, with
+  `uuid` for `uuids`: the tool takes both, so the guess held and a request was
+  saved. Then it translated the one text itself, as the skill says, and refused
+  the gallery at once.
+- **Case 2** changed the note with a search and its replacement (`operations`),
+  as the skill says for a change within a text.
+- Known remarks, as before: lists with bold labels (R4), „…“ in a reply (R7).
 
 ## The first read, run ahead: measured, not proposed
 
