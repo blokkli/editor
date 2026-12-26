@@ -89,10 +89,9 @@ left as it is:
     guide and `get_all_page_content` all three times, and never
     `delegate_text_rewrite`, which that skill no longer loads. The model loaded
     it itself in case 23, in a request that only loads: 1.2 seconds and 0.4
-    cents. Left as it is. The skill's description could say to load the tool
-    with it for several texts or a long one (the routing and the model both pick
-    by that line), at the price of its 725 tokens wherever the routing then
-    picks it for one short text.
+    cents. Left as it is (Jan, 2026-12-26): the skill's description doesn't say
+    to load the tool with it, which would cost its 725 tokens wherever the
+    routing then picked it for one short text.
   - **A change of a text starts with a search.** "Der Text zum Kiosk ist noch
     englisch" gets `search_text`, where the case read with
     `get_all_page_content` (cases 2 and 14). Whether the model then reads with
