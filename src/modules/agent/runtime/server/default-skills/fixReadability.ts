@@ -11,42 +11,8 @@ export default defineBlokkliAgentSkill({
     'delegate_text_rewrite',
   ],
   getContents: () => `
-# Fix Readability
-
-## Step 1: Analyze
-
-Call \`get_readability_issues\` to see current issues. Review the results to decide which fields need fixing.
-
-## Step 2: Fix with \`delegate_text_rewrite\`
-
-Call \`delegate_text_rewrite\` with:
-- \`template\`: \`"fix_readability"\`
-- \`templateParams\`: \`{}\` (empty — issues are resolved automatically)
-- \`fields\`: array of \`{ uuid, fieldName }\` for the fields you want to fix
-
-Include ALL fields that have issues. The tool handles everything automatically:
-1. Runs readability analyzers to find issues in the specified fields
-2. Streams rewrites to fix them
-3. Verifies readability scores on the proposed text
-4. If any fields still fail, retries automatically with feedback (up to 3 attempts)
-5. Presents the user with before/after readability scores for approval
-
-Example:
-\`\`\`json
-{
-  "template": "fix_readability",
-  "templateParams": {},
-  "fields": [
-    { "uuid": "uuid-1", "fieldName": "field_text" },
-    { "uuid": "uuid-2", "fieldName": "title" }
-  ]
-}
-\`\`\`
-
-You do NOT need to pass any issue data, map field indices, or verify results manually. The tool does all of this internally.
-
-## Optional: Pre-check with \`check_readability_for_texts\`
-
-Use \`check_readability_for_texts\` to check readability scores for specific text strings without applying changes. Useful for spot-checks or comparing phrasings.
+1. get_readability_issues finds the texts of the page that are hard to read, each with what was flagged in it. When it finds none, there is nothing to fix: say so.
+2. Fix the flagged texts with one delegate_text_rewrite call: \`request\` is \`{ "template": "fix_readability" }\`, and \`fields\` has every field with an issue, each as \`{ "uuid": "…", "fieldName": "…" }\`. The tool does the rest: it rewrites each text, scores the result, tries again for a text that is still hard to read, and shows the user the scores before and after, to accept or reject. Don't pass it the issues, and don't check its results yourself.
+3. check_readability_for_texts scores a text that isn't on the page: one you are about to write yourself, or two wordings to compare.
 `,
 })

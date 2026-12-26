@@ -55,7 +55,7 @@ describe.skipIf(!process.env.MODEL_TEST_PANEL)(
         mockScript: [
           {
             type: 'routing',
-            skills: ['page-review'],
+            skills: ['adding-new-paragraphs'],
             tools: ['get_page_text'],
             language: 'de',
           },
@@ -200,7 +200,7 @@ describe.skipIf(!process.env.MODEL_TEST_PANEL)(
           String(message.case),
         ).toEqual(
           Array.from({ length: 3 }, () => ({
-            skills: ['page-review'],
+            skills: ['adding-new-paragraphs'],
             tools: ['get_page_text'],
             language: 'de',
             usage: null,

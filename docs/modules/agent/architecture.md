@@ -772,13 +772,16 @@ nothing was loaded, which names the page's skills).
 
 ## Built-in Skills
 
-| Skill                              | Description                                                  |
-| ---------------------------------- | ------------------------------------------------------------ |
-| `page-review`                      | Guidance for reviewing and analyzing page content            |
-| `rewrite-and-translate`            | Guidelines for batch rewriting and translating text          |
-| `assess-and-fix-readability`       | How to assess and fix readability                            |
-| `from-library-reusable-paragraphs` | How to work with reusable paragraphs from the library        |
-| `adding-new-paragraphs`            | How to nest new paragraphs, fill their fields and place them |
+| Skill                              | Description                                                                |
+| ---------------------------------- | -------------------------------------------------------------------------- |
+| `rewrite-and-translate`            | When to write a text and when to delegate it, and how the user approves it |
+| `assess-and-fix-readability`       | How to find the texts that are hard to read, and fix them                  |
+| `from-library-reusable-paragraphs` | What can be changed of a paragraph from the library, and how               |
+| `adding-new-paragraphs`            | How to nest new paragraphs, fill their fields and place them               |
+
+A skill loads the tools that its usual task takes, and names the others in its
+text: a tool's definition is read with every later request of the conversation,
+called or not.
 
 ## The Composition Module's Tools
 

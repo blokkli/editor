@@ -33,7 +33,7 @@ export default defineBlokkliAgentTool({
   name: 'get_readability_issues',
   summary: 'Find the texts of the page that are hard to read.',
   description:
-    'Run all readability analyzers against the full page. Returns an object keyed by paragraph UUID and field name, with the current field value and a list of issues. Each issue contains the flagged text segment, impact, and scores. Use the result to call update_text_fields directly.',
+    'Run all readability analyzers against the full page. Returns an object keyed by paragraph UUID and field name, with the current field value and a list of issues. Each issue contains the flagged text segment, impact, and scores. To fix what it finds, give the fields to delegate_text_rewrite with the template fix_readability.',
   category: 'query',
   lazy: true,
   modes: ['readonly', 'editing', 'translating', 'review'],

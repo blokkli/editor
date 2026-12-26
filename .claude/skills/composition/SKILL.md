@@ -210,7 +210,9 @@ into the docs and `skills/blokkli-setup-compositions/` too.
   `get_composition` and `get_composition_html` answer. The skill says so too.
 - `create_composition`, `update_composition` (the whole source) and
   `edit_composition` (strings of it replaced) work in editing mode only. The
-  skill `runtime/blokkli/skills/composition.ts` loads the tools.
+  skill `runtime/blokkli/skills/composition.ts` loads what writing a new one
+  takes (`get_composition_guide`, `create_composition`); its text names the
+  others, and the model loads them when a task needs them.
 - `edit_composition` takes its changes as a list (`edits`), applied in order,
   each to the source as the ones before it left it (`applyEdits` in the agent
   module's `runtime/shared/textEdits.ts`, which `retry_tool_call` uses too; the

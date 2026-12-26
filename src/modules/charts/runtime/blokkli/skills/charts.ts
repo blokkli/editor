@@ -5,15 +5,10 @@ export default defineBlokkliAgentSkill({
   label: { en: 'Working with charts', de: 'Arbeiten mit Diagrammen' },
   description:
     'Load it before you create or change a chart, or answer a question about one.',
-  tools: [
-    'create_chart',
-    'update_chart',
-    'get_chart_data',
-    'get_chart_type_options',
-    'create_advanced_chart',
-    'update_advanced_chart',
-    'get_advanced_chart_config',
-  ],
+  // What a new chart takes, and reading one. The five others came with this
+  // skill in the model test's conversation and weren't called: 2,600 tokens
+  // of definitions. The text says which of them a task needs.
+  tools: ['create_chart', 'get_chart_data'],
   getContents: () => `
 # Charts
 
@@ -22,6 +17,8 @@ export default defineBlokkliAgentSkill({
 A "chart block" is any block whose definition has a JSON option with \`dataType: 'chart'\`. The chart tools automatically detect which option holds chart data, so you don't need to know the option key or bundle name.
 
 ## Available tools
+
+create_chart and get_chart_data are loaded with this skill. Load the others with load_tools when the task needs them: update_chart to change a chart, get_chart_type_options for a type's rendering options, and the three tools for advanced charts.
 
 - **get_chart_data**: Read the current chart data (type, categories, series, colors, typeOptions). Always call this first when modifying an existing chart!
 - **create_chart**: Create a new chart. Requires chart data (type, categories, series). The tool automatically finds which bundle in the target field has a chart option.
@@ -37,8 +34,8 @@ A "chart block" is any block whose definition has a JSON option with \`dataType:
 
 ## IMPORTANT
 
-- DO NOT use the add_paragraph tool for creating charts! Always use create_chart!
-- DO NOT use the set_paragraph_option tool for updating charts! Always use update_chart!
+- Don't create a chart with add_paragraphs: use create_chart.
+- Don't change a chart with set_paragraph_options: use update_chart.
 
 ## Chart types
 

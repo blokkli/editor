@@ -76,8 +76,9 @@ left as it is:
     Not built.
   - **A review gets the wrong read.** For "Prüfe diese Seite. Was sollte ich
     verbessern?" it picks `get_all_page_content`, two times of three; the case
-    read with `get_page_text` and `get_readability_issues`. To check again when
-    the review skill is gone or loads its reads (the skills' step).
+    read with `get_page_text` and `get_readability_issues`. The review skill,
+    which the same answers picked and whose text named other reads, is gone
+    since: to check with the next result of the routing's check.
   - **A change of a text starts with a search.** "Der Text zum Kiosk ist noch
     englisch" gets `search_text`, where the case read with
     `get_all_page_content` (cases 2 and 14). Whether the model then reads with

@@ -75,6 +75,16 @@ export default defineBlokkliAgentSkill({
 | `tools`           | `string[]?`                                      | Lazy tools to load together with the skill      |
 | `streamTemplates` | `StreamTemplateName[]?`                          | See below                                       |
 
+**`description`** is what the model reads to decide whether it loads the skill,
+and what the routing request picks by (see
+[Configuration](/modules/agent/configuration)): say which task the skill is for,
+in the words a user would ask for it.
+
+**`tools`** are loaded with the skill, whether the task at hand calls them or
+not, and a loaded tool's definition is read with every later request of the
+conversation. List the tools that the skill's usual task takes, and name the
+others in its text: the model loads those with `load_tools` when it needs them.
+
 ## Rules for Rewrites and Translations
 
 Some tools hand texts to a separate rewrite request: rewriting, fixing

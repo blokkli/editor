@@ -100,13 +100,17 @@ R3, R8). The model starts with the reading tool that the routing loaded.
       with the guide and `create_composition`, `charts` with `create_chart` and
       `get_chart_data`. About 13,000 of the run's 70,400 tokens at the start; a
       change of a chart or a composition then takes a request to load, unless
-      the routing picks the tool. Decided with Jan (2026-12-26) as proposed in
-      "The skills, as they are", with their texts.
+      the routing picks the tool. Built with their texts, as proposed in "The
+      skills, as they are" (decided with Jan, 2026-12-26). Not checked with the
+      model yet.
    4. _What is left of the routing_ is in `agent-follow-ups.md`, "The routing":
       the selection, a review's reads, the read a change of a text starts with,
       `find_paragraphs`, an answer without a call.
-3. **The other skills' texts,** which the rewrite left as they were: proposed as
-   one step with the skills' tool lists ("The skills, as they are", below).
+3. **The other skills' texts,** which the rewrite left as they were: built as
+   one step with the skills' tool lists ("The skills, as they are", below). The
+   texts of `composition` and `charts` got one sentence each and are otherwise
+   as they were: the charts' is 4,800 characters in the old voice, and says
+   again what its tools' descriptions say.
 4. **A rejected plan's reason** (the question after it is a guess).
 5. **What the model test doesn't reach:** the readability rewrite and the
    delegated rewrite (a page with texts that the check flags, a long text to
@@ -869,6 +873,29 @@ the 1,175 tokens of definitions that a start loads without calling them.
 - `composition`: the guide and `create_composition`; its text says which tools
   to load to change one. `charts`: `create_chart` and `get_chart_data`, the same
   way.
+
+**Built** (2026-12-26), as proposed:
+
+- `page-review` is gone.
+- `assess-and-fix-readability`: three steps, 790 characters for 1,400, with the
+  call's shape as the tool takes it. Its three tools as before. The tool
+  `get_readability_issues` no longer says to "call `update_text_fields`
+  directly" with its result: it names the delegated fix, as the skill does.
+- `rewrite-and-translate`: four points, 1,130 characters for 2,250, with
+  `update_text_fields`. It names `delegate_text_rewrite` and its three kinds of
+  task, for the model to load.
+- The reusable paragraphs' skill: the same facts in the system prompt's words.
+- `composition` loads the guide and `create_composition`, `charts` loads
+  `create_chart` and `get_chart_data`. Each text says so, and to load the others
+  when a step needs them. The charts' text named two tools that don't exist
+  (`add_paragraph`, `set_paragraph_option`).
+
+What a start then loads with its skills, reckoned from the routing's last result
+(`122354.json`) and the definitions' sizes: about 700 tokens of tools an opening
+answer for 1,470, and none of the review skill's text, which 3 of 42 opening
+answers picked. Not checked with the model: what the routing picks for a review
+without the skill, and whether the model loads the tools that a skill now only
+names ("Owed at the end").
 
 ## The first read, run ahead: measured, not proposed
 

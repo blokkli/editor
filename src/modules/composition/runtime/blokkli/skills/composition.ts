@@ -5,16 +5,10 @@ export default defineBlokkliAgentSkill({
   label: { en: 'Building compositions', de: 'Kompositionen bauen' },
   description:
     'Load it before you create a composition: a bespoke, custom-designed section (a campaign hero, a landing page section, a custom layout, an animated section) that no paragraph type offers. Also before you change a paragraph that is one ("blokkli_composition").',
-  tools: [
-    'search_media',
-    'search_content',
-    'get_composition_guide',
-    'get_composition',
-    'get_composition_html',
-    'create_composition',
-    'edit_composition',
-    'update_composition',
-  ],
+  // What writing a new one takes. The six others came with this skill in the
+  // model test's conversations and were never called: 3,000 tokens of
+  // definitions. The text says which of them a task needs.
+  tools: ['get_composition_guide', 'create_composition'],
   getContents: () => `
 # Compositions
 
@@ -23,6 +17,8 @@ A composition is a paragraph that holds a bespoke section you design: markup tha
 Writing a composition needs a permission that not every user has. Without it, get_composition_guide and the tools that write refuse and say so: tell the user, and offer the regular paragraph types. Reading one (get_composition, get_composition_html) works for everyone.
 
 ## Workflow
+
+get_composition_guide and create_composition are loaded with this skill. Load the other tools named here with load_tools when a step needs them, all of a step's in one call.
 
 1. Call **get_composition_guide** once in a conversation, and again after the conversation was replaced by a summary: the guide is gone with its messages then. It has everything: what the markup may hold, the site's paragraphs (images, links) and how to place them, the CSS rules, the design tokens, the breakpoints and the site's conventions. Follow it.
 2. Find images with **search_media** and pages with **search_content**.
