@@ -579,9 +579,18 @@ the run `new-prompt`, for the 14 prompts that open a conversation:
   Haiku 5.5 caches from 512 tokens: its overview, "The minimum cacheable prompt
   length is 512 tokens").
 - **It runs with the small model's default thinking and effort** (the request
-  names neither).
-- **How long it takes isn't in these two results:** the panel times each answer
-  since (`ms`).
+  names neither). An answer that picks nothing still has 85 tokens out.
+- **It takes a second:** 1.0 s in the median, 0.7 to 1.4 s, in a third result
+  with the time of each answer (`new-prompt/routing/115358.json`, ten minutes
+  after the others; its totals are the baseline's within a few per cent). A
+  conversation's first reply waits that long before its own request starts.
+- **A long answer is lost whole.** The request allows 256 tokens out. The
+  restructuring's prompt (cases 18, 20) gets the longest answers, 200 to 244
+  tokens for 9 to 13 tools and 4 or 5 skills, and one of its nine in the third
+  result came back without an answer: nothing picked, no language, after the
+  longest wait of all. An answer that is cut off has no complete call, and the
+  routing then returns nothing, without a line in the log. The conversation
+  starts with nothing loaded and the interface's language.
 
 **What the check can't show:** which tool the model then reads with, and so the
 requests a conversation takes. That stays the model test's.
