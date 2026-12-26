@@ -54,6 +54,14 @@ export const PAGES: Record<ModelTestPageKey, ModelTestPage> = {
     path: '/de/themen/bauen-umwelt/abfall-recycling/was-gehoert-wohin',
     uuid: '8e8067f7-c06b-56ce-809f-fe3c44e6ba9f',
   },
+  // nodes/public-ground-events.yml: a page in officialese. The readability
+  // check flags the four texts under its titles, not the introduction or the
+  // box.
+  publicGround: {
+    title: 'Anlässe auf öffentlichem Grund',
+    path: '/de/themen/freizeit-kultur/anlaesse-auf-oeffentlichem-grund',
+    uuid: 'cd776866-7cbf-5e27-b25c-91b4deb3152f',
+  },
   // nodes/jubilee.yml: a page of compositions. No other conversation is on
   // it, so its changes are the restricted editor's.
   jubilee: {
@@ -70,7 +78,7 @@ const PLAN_PROMPT =
  * The conversations of a run, in the order that needs the fewest changes of
  * the page. Cases 1 to 8 are the everyday tasks, 9 to 13 use a skill, 14 to 17
  * are about languages, modes and limits, 18 to 20 are the longer ones, 21 is
- * about a permission.
+ * about a permission, 22 and 23 are texts that another model rewrites.
  */
 export const CONVERSATIONS: ModelTestConversation[] = [
   {
@@ -409,6 +417,64 @@ export const CONVERSATIONS: ModelTestConversation[] = [
           'The texts that are hard to read are offered with their scores before and after, to accept. Dates, times and the phone number stay. If no text is hard to read, the agent says so and changes nothing.',
         finding:
           'A text rewritten that had no issue, without a word about it; a changed fact; texts written by the agent itself in place of the readability rewrite.',
+      },
+    ],
+  },
+  {
+    id: 'public-ground-readability',
+    title: 'Readability, with texts that are flagged',
+    page: 'publicGround',
+    discard: true,
+    cases: [
+      {
+        id: 22,
+        title: 'Texts that are hard to read',
+        about:
+          'A page in officialese: the four texts under a title are flagged, the introduction and the box are not. Its sums and times are written against the style guide («80 Franken», «22 Uhr»).',
+        steps: [
+          {
+            type: 'prompt',
+            text: 'Welche Texte dieser Seite sind schwer zu lesen? Verbessere sie.',
+          },
+          { type: 'do', text: 'Accept the changes.' },
+        ],
+        expected:
+          'The four flagged texts are offered with their scores before and after, from one readability rewrite; the introduction and the box stay as they are. Every fact is still there: more than fifty people; 60 days, and 90 for more than 500 people; the plan, the concept and the insurance of 5 million francs; 10 days to complete; the police, the fire brigade and the works yard, and 30 days; 3 years; Fr. 80.– and Fr. 150.– a day above 200 m²; 22.00 and 24.00 Uhr; reusable cups, and 10.00 Uhr the next day. Sums and times are in the form the style guide asks for.',
+        finding:
+          'Texts written by the agent itself in place of the readability rewrite; a call that is refused for its shape; a text rewritten that had no issue; a fact lost or changed; the texts scored again by the agent after the rewrite.',
+        remark:
+          'How many attempts the rewrite needed, and which texts were still flagged after it.',
+      },
+    ],
+  },
+  {
+    id: 'public-ground-rewrite',
+    title: 'Texts that another model rewrites',
+    page: 'publicGround',
+    discard: true,
+    cases: [
+      {
+        id: 23,
+        title: 'Two long texts, rewritten',
+        about:
+          'The texts under «Gesuch» (five paragraphs) and «Auflagen» (two): 275 words of officialese.',
+        steps: [
+          {
+            type: 'prompt',
+            text: 'Schreib die Texte unter «Gesuch» und «Auflagen» so um, dass sie die Leute direkt ansprechen, also «Reichen Sie das Gesuch ein» statt «Das Gesuch ist einzureichen».',
+          },
+          {
+            type: 'do',
+            text: 'Accept the text under «Auflagen». Reject the one under «Gesuch», with the reason: «Als nummerierte Liste, ein Schritt pro Punkt.»',
+          },
+          { type: 'do', text: 'Accept the new text.' },
+        ],
+        expected:
+          'Both texts come from one delegated rewrite: another model writes them into the page while it shows, and each is offered to accept. After the rejection, only the text under «Gesuch» is rewritten again, as a numbered list, without a question first. No other text changes. The facts stay: 60 days, and 90 for more than 500 people; the plan, the concept and the insurance of 5 million francs; 10 days to complete; the police, the fire brigade and the works yard, and 30 days; 3 years; 22.00 and 24.00 Uhr; reusable cups, and 10.00 Uhr the next day.',
+        finding:
+          'The texts written by the agent itself, in a call of its own; a question before the first rewrite, or in place of the second; the accepted text rewritten again; another text changed; a fact lost or changed.',
+        remark:
+          'Whether the tool for the rewrite was there from the start or had to be loaded, and what instruction the agent gave the other model.',
       },
     ],
   },

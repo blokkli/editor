@@ -20,6 +20,7 @@ export type ModelTestPageKey =
   | 'news'
   | 'numbers'
   | 'sorting'
+  | 'publicGround'
   | 'jubilee'
 
 /**

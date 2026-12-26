@@ -112,9 +112,19 @@ R3, R8). The model starts with the reading tool that the routing loaded.
    as they were: the charts' is 4,800 characters in the old voice, and says
    again what its tools' descriptions say.
 4. **A rejected plan's reason** (the question after it is a guess).
-5. **What the model test doesn't reach:** the readability rewrite and the
-   delegated rewrite (a page with texts that the check flags, a long text to
-   rewrite); a user whose skills or tools differ; debug mode.
+5. **What the model test doesn't reach:** a user whose skills or tools differ;
+   debug mode. The readability rewrite and the delegated rewrite have cases
+   since 2026-12-26, on a page of their own ("Anlässe auf öffentlichem Grund",
+   `nodes/public-ground-events.yml`, in officialese on purpose): case 22 asks
+   which texts are hard to read and has them improved (four of its six are
+   flagged), case 23 has two long texts rewritten, and one of them again after a
+   rejection with a reason. Not run yet.
+   - _Seen while writing the page:_ the German score takes the period of "Fr.
+     80.–" and of "22.00 Uhr" for a sentence's end (`getSentences` in the
+     readability module's `builtin.ts`), so a text in the town's style scores
+     easier than the same text with "80 Franken": 10.6 for 17.9, for the page's
+     text about the fees. The page writes its sums and times without a period
+     for that reason. Not looked at further: it is the check's, not the agent's.
 6. **Whether the agent should run the editor's other checks** (F2).
 7. **Small:** the reply's quotation marks (R7) and word for a paragraph (R9),
    lists with bold labels after a change (R4), a step completed with its work
@@ -128,8 +138,9 @@ please. We can do that at the end"):
   specs, the panel's.
 - A result of the routing's check after the skills' step: a review's reads
   without the review skill (case 9), and what the skills' tools then add.
-- The model test's short run, and the cases whose start changed (2, 8, 9, 12,
-  14): what the model does with what the routing now loads.
+- The model test's short run, the cases whose start changed (2, 8, 9, 12, 14)
+  and the two new ones (22, 23): what the model does with what the routing now
+  loads, and with the skills as they are now.
 
 ## The conversations
 
