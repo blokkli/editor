@@ -681,27 +681,37 @@ what it might touch", and that a missing pick takes the model one more step.
 
 ### Checked with the model
 
-`tmp/agent-test/new-prompt/routing/121618.json`, on the Strandbad as the
-baseline (`115358.json`), 21 prompts three times, against the run `new-prompt`.
+Three results on the Strandbad, 21 prompts three times each, against the run
+`new-prompt`: the baseline (`115358.json`), the rewritten request with a forced
+call (`121618.json`, as committed), and the same request without the forced call
+at effort `medium`, so that the model thinks before it picks (`122050.json`, an
+experiment, not committed).
 
-|                                                   | Baseline                | Rewritten                              |
-| ------------------------------------------------- | ----------------------- | -------------------------------------- |
-| Answers of 63                                     | 62                      | 63                                     |
-| An answer's input, and its output                 | 6,378, 142              | 4,123, 119                             |
-| Of the input, read from the cache                 | the same message's only | 3,884 of every request after the first |
-| A first message's request, in cents               | 0.087                   | 0.013 (0.087 for the first in an hour) |
-| An answer's time: the median, the longest         | 1.03 s, 1.40 s          | 0.95 s, 1.29 s                         |
-| Skills and tools an answer picks                  | 2.1, 4.3                | 1.7, 2.3                               |
-| Prompts with the same pick all three times, of 21 | 6                       | 10                                     |
+|                                                   | Baseline                | Rewritten, forced call      | Rewritten, thinking |
+| ------------------------------------------------- | ----------------------- | --------------------------- | ------------------- |
+| Answers of 63                                     | 62                      | 63                          | 63                  |
+| An answer's input, and its output                 | 6,378, 142              | 4,123, 119                  | 4,003, 409          |
+| Of the input, read from the cache                 | the same message's only | 3,884, after the first four | 3,950               |
+| A first message's request, in cents               | 0.087                   | 0.013                       | 0.026               |
+| An answer's time: the median, the longest         | 1.03 s, 1.40 s          | 0.95 s, 1.29 s              | 2.18 s, 3.45 s      |
+| Skills and tools an answer picks                  | 2.1, 4.3                | 1.7, 2.3                    | 1.1, 1.4            |
+| Prompts with the same pick all three times, of 21 | 6                       | 10                          | 9                   |
 
-For the 14 prompts that open a conversation:
+A first message's request costs 0.087 cents when it's the first in an hour,
+whichever the request: it writes the lists.
 
-|                                         | Tools an answer | Called by the case | Tokens of definitions an answer | Of tools never called |
-| --------------------------------------- | --------------- | ------------------ | ------------------------------- | --------------------- |
-| The routing's own, baseline             | 2.6             | 30%                | 738                             | 587                   |
-| The routing's own, rewritten            | 1.6             | 44%                | 443                             | 303                   |
-| Those that come with a skill, baseline  | 3.0             | 21%                | 1,723                           | 1,319                 |
-| Those that come with a skill, rewritten | 2.9             | 22%                | 1,705                           | 1,301                 |
+For the 14 prompts that open a conversation, an answer's tools:
+
+|                                           | Tools | Called by the case | Tokens of definitions | Of tools never called |
+| ----------------------------------------- | ----- | ------------------ | --------------------- | --------------------- |
+| The routing's own, baseline               | 2.6   | 30%                | 738                   | 587                   |
+| The routing's own, forced call            | 1.6   | 44%                | 443                   | 303                   |
+| The routing's own, thinking               | 1.1   | 56%                | 309                   | 185                   |
+| Those that come with a skill, baseline    | 3.0   | 21%                | 1,723                 | 1,319                 |
+| Those that come with a skill, forced call | 2.9   | 22%                | 1,705                 | 1,301                 |
+| Those that come with a skill, thinking    | 2.5   | 26%                | 1,361                 | 957                   |
+
+**With the forced call:**
 
 - **The cache has the lists.** Each request after the first four (four are asked
   at once) read the system block's 3,884 tokens, and wrote 190 to 290: the
@@ -715,28 +725,46 @@ For the 14 prompts that open a conversation:
   not its reading.
 - **The skills' tools are as they were:** they are the skills' to trim (step 3),
   and now four fifths of what a start loads without calling it.
-
-**What it didn't mend:**
-
-- **Skills picked for a word,** each three times of three: `composition` for a
-  section's columns (case 5), with its new description and the rule not to guess
-  what is on the page; the reusable paragraphs' skill for the gallery's image
-  (case 6), though the same answers pick `search_media`; `adding-new-paragraphs`
-  for a move (case 4) and `page-review` for a summary (case 7), as in the
-  baseline. The prompt says what would decide each of these, and the model
-  doesn't apply it: a forced call "starts with the call and has no thinking
-  block", so it picks by likeness.
-- **`find_paragraphs` is now the read it picks most:** for 9 of the 21 prompts,
-  and no case of any run has called it. "Find paragraphs by bundle, place, text
-  or options" reads as the one tool to find a paragraph with; the conversation's
+- **Skills are still picked for a word,** each three times of three:
+  `composition` for a section's columns (case 5), with its new description and
+  the rule not to guess what is on the page; the reusable paragraphs' skill for
+  the gallery's image (case 6), though the same answers pick `search_media`;
+  `adding-new-paragraphs` for a move (case 4) and `page-review` for a summary
+  (case 7), as in the baseline. The prompt says what would decide each of these,
+  and the model doesn't apply it: a forced call "starts with the call and has no
+  thinking block", so it picks by likeness.
+- **`find_paragraphs` is the read it picks most:** for 9 of the 21 prompts, and
+  no case of any run has called it. "Find paragraphs by bundle, place, text or
+  options" reads as the one tool to find a paragraph with; the conversation's
   model finds them with `get_all_page_content` or `get_page_structure`.
-- **A review lost its reads (case 9):** `get_all_page_content` for
-  `get_page_text` and `get_readability_issues`, which the case called. They are
-  what the review skill's text tells the model to read with, and the skill loads
-  neither: its `tools` should (step 3).
-- **A translation lost its read (case 14):** `find_paragraphs` and
-  `get_content_fields` for `get_all_page_content`. Whether the model then reads
-  with what it has, only a conversation shows.
+
+**With thinking:**
+
+- **No skill is picked for a word any more.** None for the columns (the options'
+  two tools, both called), for the gallery's image (`search_media` and
+  `replace_media_field`, both called), for the move, for either summary
+  (`get_page_text` alone) and for a word to change in a table (`search_text` and
+  `update_text_fields`). `get_town_data` by itself for the dog tax, without the
+  skill that brings it. An answer picks 1.1 skills for 1.7: a skill's text is
+  some 800 tokens, so that is the larger saving, about 850 tokens a conversation
+  with the skills' tools.
+- **`find_paragraphs` for 3 of the 21 prompts,** and the selection's text read
+  with `get_content_fields` all three times (case 1).
+- **Every answer was a call, with a language,** though none was forced.
+- **It takes 1.2 seconds more:** 2.2 s in the median for 0.95 s, 3.4 s at most,
+  before every conversation's first reply. An answer has some 290 tokens of
+  thinking (409 of output for 119), also 55 for the weather. In money that is
+  nothing: 0.013 cents a conversation.
+
+**What neither mends:**
+
+- **A review's reads (case 9):** `get_all_page_content` for `get_page_text` and
+  `get_readability_issues`, which the case called. They are what the review
+  skill's text tells the model to read with, and the skill loads neither: its
+  `tools` should (step 3).
+- **Which read a change of a text starts with (cases 2, 14):** `search_text` or
+  `find_paragraphs` where the cases read with `get_all_page_content`. Whether
+  the model then reads with what it has, only a conversation shows.
 
 The check can't show what the model then does with another start: for that, the
 short run of the model test.
