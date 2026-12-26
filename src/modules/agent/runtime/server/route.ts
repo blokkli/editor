@@ -44,16 +44,10 @@ export default defineEventHandler(async (event): Promise<RoutingResponse> => {
     return empty
   }
 
-  // Partition tool names into lazy tools using server-side definitions
-  const toolDefMap = new Map(toolDefinitions.map((t) => [t.name, t]))
-  const lazyToolSummaries: { name: string; description: string }[] = []
-
-  for (const name of body.toolNames) {
-    const def = toolDefMap.get(name)
-    if (def?.lazy) {
-      lazyToolSummaries.push({ name: def.name, description: def.description })
-    }
-  }
+  // The page's tools, as the server defines them: the ones to load, which
+  // the routing picks from, and the ones that are always loaded.
+  const named = new Set(body.toolNames)
+  const tools = toolDefinitions.filter((tool) => named.has(tool.name))
 
   // Resolve skills for this page context
   const resolvedSkills = resolveSkills(stablePageContext(body.pageContext))
@@ -63,7 +57,7 @@ export default defineEventHandler(async (event): Promise<RoutingResponse> => {
     apiKey,
     body.prompt,
     resolvedSkills,
-    lazyToolSummaries,
+    tools,
   )
 
   if (!result) {

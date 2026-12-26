@@ -1,8 +1,18 @@
 import { provider, models } from '#blokkli-build/agent-server'
 import { createUsageTurn } from './models'
 import { languageCode } from './language'
+import {
+  asSentence,
+  formatItem,
+  formatToolGroups,
+} from '../system-prompts/helpers'
+import type { CacheLifetime } from '../system-prompts/types'
 import type { ResolvedSkill } from '../skills/types'
-import type { AgentModelDefinition, UsageTurn } from '../../shared/types'
+import type {
+  AgentModelDefinition,
+  ServerToolMetadata,
+  UsageTurn,
+} from '../../shared/types'
 
 export type RoutingResult = {
   skills: string[]
@@ -14,6 +24,12 @@ export type RoutingResult = {
   language?: string
   usage?: UsageTurn
 }
+
+/** What the routing reads of one of the page's tools. */
+export type RoutingTool = Pick<
+  ServerToolMetadata,
+  'name' | 'description' | 'summary' | 'category' | 'lazy'
+>
 
 /**
  * Resolve the routing model from the models array.
@@ -42,28 +58,136 @@ function getRoutingModel(): AgentModelDefinition | null {
 const COMES_WITH_THE_MESSAGE = new Set(['get_selected_paragraphs'])
 
 /**
+ * How long the provider keeps the routing's system prompt. It's the same for
+ * every first message on pages with the same skills and tools, and an editor
+ * starts a conversation whenever they come to the next task: an hour keeps
+ * it between those, five minutes wouldn't.
+ */
+const LISTS_LIFETIME: CacheLifetime = '1h'
+
+/**
+ * The output a routing request may have. An answer names what it picks, so
+ * one with a dozen tools has some 250 tokens, and a model that isn't forced
+ * to call thinks first, which counts too. An answer that is cut off is lost
+ * whole.
+ */
+const MAX_OUTPUT_TOKENS = 2048
+
+const ROUTE_TOOL = 'route_prompt'
+
+/** What the routing model is there for, and what a pick costs. */
+const TASK = `You prepare a conversation with the assistant of blökkli, an editor for the pages of a website. A page is built of paragraphs: texts, images, accordions, tables and other blocks, some of them inside others. The assistant reads and changes the page with tools, and follows skills: guidelines for a kind of task.
+
+You get a user's first message. You don't answer it. You pick the skills and tools the assistant needs for it, so that it starts with them loaded.
+
+What you pick is put into the conversation and read again with every step of it. What you leave out, the assistant loads itself when it needs it, which takes it one more step. So pick what the task needs, not what it might touch.`
+
+/** What needs no pick, since the conversation's model starts with it. */
+const KNOWN = `Before it reads anything, the assistant knows:
+
+- the page's type and title, its fields for paragraphs, and the paragraph types each field takes;
+- which paragraphs the user has selected in the editor, by type and UUID, without their texts. "This" in a message usually means them.`
+
+/**
+ * How to pick. A change to these words, or to the ones above, is checked
+ * with the model: the model test's routing check asks the routing about
+ * every case, and its report compares the picks with what a run's
+ * conversations then called.
+ */
+const RULES = `## How to pick
+
+- Pick for the task the message names, not for every way to do it. One tool to read the page with is enough: the one whose line fits what the message is about. Don't pick several that would find the same thing.
+- Pick a tool that changes the page only for a change the message asks for.
+- Pick a skill only when the message asks for the kind of task its line names. A word that both have is no reason.
+- Don't guess what is on the page. A pick that depends on what a paragraph turns out to be is the assistant's to make, once it has read the page.
+- A skill loads the tools its line names. Don't pick those as well.
+- Pick nothing for a greeting, a question about the assistant, or a message that has nothing to do with the page or the website.`
+
+const LANGUAGE =
+  'Also name the language the user writes in. The assistant will talk to the user in it, whatever language the page is in.'
+
+function byName(a: { name: string }, b: { name: string }): number {
+  return a.name < b.name ? -1 : a.name > b.name ? 1 : 0
+}
+
+/**
+ * A skill's line: when the assistant loads it, and the tools that come with
+ * it, of those that would have to be loaded.
+ */
+function skillLine(skill: ResolvedSkill, toLoad: Set<string>): string {
+  const tools = (skill.tools ?? []).filter((name) => toLoad.has(name))
+  const line = formatItem({
+    id: skill.name,
+    description: asSentence(skill.description),
+  })
+  return tools.length ? `${line} Loads ${tools.join(', ')}.` : line
+}
+
+/**
+ * The routing's system prompt: the same for every message, so that the
+ * provider's cache has it. Nothing of the message or of the page's state
+ * belongs here.
+ */
+function systemPrompt(
+  skills: ResolvedSkill[],
+  toLoad: RoutingTool[],
+  always: RoutingTool[],
+): string {
+  const names = new Set(toLoad.map((tool) => tool.name))
+  const has = always.length
+    ? `The assistant always has: ${always.map((tool) => tool.name).join(', ')}.`
+    : null
+
+  return [
+    TASK,
+    ['## What needs no pick', has, KNOWN].filter(Boolean).join('\n\n'),
+    skills.length
+      ? [
+          '## Skills',
+          'A line says when the assistant loads the skill: "you" is the assistant.',
+          skills.map((skill) => skillLine(skill, names)).join('\n'),
+        ].join('\n\n')
+      : null,
+    toLoad.length
+      ? ['## Tools', ...formatToolGroups(toLoad)].join('\n\n')
+      : null,
+    skills.length || toLoad.length ? RULES : null,
+    `${LANGUAGE}\n\nAnswer with one call of ${ROUTE_TOOL}, and with nothing else.`,
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+}
+
+/**
  * Pre-process the user's prompt to determine which skills and lazy tools
  * should be pre-loaded before the main agent loop, and which language the
  * user writes in: the agent talks to them in it.
  *
- * Uses a fast/cheap model to analyze the prompt and return structured output.
- * Returns null when routing is not configured, or on error.
+ * A request of its own to a small model. Its system prompt has the skills and
+ * the tools of the page (`tools`: all of them, the ones that are always
+ * loaded too), its only message is what the user wrote.
+ *
+ * Returns null when routing is not configured, on error, and when the model
+ * gave no answer.
  */
 export async function preprocessPrompt(
   apiKey: string,
   prompt: string,
   resolvedSkills: ResolvedSkill[],
-  lazyToolSummaries: { name: string; description: string }[],
+  tools: RoutingTool[],
   signal?: AbortSignal,
 ): Promise<RoutingResult | null> {
   const routingModelDef = getRoutingModel()
   if (!routingModelDef) return null
 
-  const tools = lazyToolSummaries.filter(
-    (tool) => !COMES_WITH_THE_MESSAGE.has(tool.name),
-  )
+  // Sorted, so that the request begins the same whatever order the editor
+  // names its tools in.
+  const toLoad = tools
+    .filter((tool) => tool.lazy && !COMES_WITH_THE_MESSAGE.has(tool.name))
+    .sort(byName)
+  const always = tools.filter((tool) => !tool.lazy).sort(byName)
   const skillNames = resolvedSkills.map((s) => s.name)
-  const toolNames = tools.map((t) => t.name)
+  const toolNames = toLoad.map((t) => t.name)
 
   // Build the routing tool with enum constraints for valid names
   const properties: Record<string, unknown> = {}
@@ -73,7 +197,7 @@ export async function preprocessPrompt(
     properties['skills'] = {
       type: 'array',
       items: { type: 'string', enum: skillNames },
-      description: 'Skills to pre-load based on the user prompt.',
+      description: 'The skills to load. Empty when the message needs none.',
     }
     required.push('skills')
   }
@@ -82,7 +206,8 @@ export async function preprocessPrompt(
     properties['tools'] = {
       type: 'array',
       items: { type: 'string', enum: toolNames },
-      description: 'Tools to pre-load based on the user prompt.',
+      description:
+        'The tools to load, without those a picked skill loads. Empty when the message needs none.',
     }
     required.push('tools')
   }
@@ -97,9 +222,9 @@ export async function preprocessPrompt(
   required.push('language')
 
   const routeTool = {
-    name: 'route_prompt',
+    name: ROUTE_TOOL,
     description:
-      'Select which skills and tools are relevant for the user prompt, and name the language the user writes in.',
+      "What to load for the user's message, and the language the user writes in.",
     input_schema: {
       type: 'object' as const,
       properties,
@@ -107,48 +232,31 @@ export async function preprocessPrompt(
     },
   }
 
-  // Build a minimal prompt listing available skills and tools
-  const lines: string[] = []
-
-  if (resolvedSkills.length > 0) {
-    lines.push('Available skills:')
-    for (const skill of resolvedSkills) {
-      lines.push(`- ${skill.name}: ${skill.description}`)
-    }
-    lines.push('')
-  }
-
-  if (tools.length > 0) {
-    lines.push('Available tools:')
-    for (const tool of tools) {
-      lines.push(`- ${tool.name}: ${tool.description}`)
-    }
-    lines.push('')
-  }
-
-  lines.push('User message:')
-  lines.push(prompt)
+  const capabilities = provider.capabilities(routingModelDef.name)
 
   try {
     let toolInput: unknown
     let usage: UsageTurn | undefined
+    let stopReason: string | undefined
 
     const stream = provider.createStream(
       { apiKey, model: routingModelDef.name },
       {
         systemPrompt: [
           {
-            text: `You are a routing layer for an AI assistant embedded in blökkli, a page editor for structured content (paragraphs/blocks). The assistant helps users create, edit, move, and manage page content using MCP tools and skills.
-
-Given the user's message, select which skills and tools should be pre-loaded. Only select items that are clearly relevant to the request. Select nothing if the message is a simple greeting or unrelated to the available options.
-
-Also name the language the user writes in. The assistant will talk to the user in it, whatever language the page is in.`,
+            text: systemPrompt(resolvedSkills, toLoad, always),
+            cacheHint: LISTS_LIFETIME,
           },
         ],
-        messages: [{ role: 'user', content: lines.join('\n') }],
+        messages: [{ role: 'user', content: prompt }],
         tools: [routeTool],
-        maxTokens: 256,
-        toolChoice: 'any',
+        maxTokens: MAX_OUTPUT_TOKENS,
+        // A model that refuses a forced call is asked for the call by the
+        // system prompt's last sentence.
+        toolChoice: capabilities.forcedToolUse ? 'any' : 'auto',
+        // The lowest: a pick, not a piece of work. Not the effort the project
+        // set for the model, which is for its conversations.
+        ...(capabilities.effort ? { effort: 'low' as const } : {}),
         signal,
       },
     )
@@ -162,13 +270,22 @@ Also name the language the user writes in. The assistant will talk to the user i
         }
       } else if (event.type === 'message_end') {
         usage = createUsageTurn(event, routingModelDef) ?? usage
+        stopReason = event.stop_reason
       } else if (event.type === 'error') {
         console.warn('[blokkli:agent] Routing error:', event.error.message)
         return null
       }
     }
 
-    if (!toolInput) return null
+    // Nothing is loaded ahead then, and the agent talks in the language of
+    // the editor's interface.
+    if (!toolInput) {
+      console.warn(
+        '[blokkli:agent] Routing got no answer. The response ended with:',
+        stopReason,
+      )
+      return null
+    }
 
     const parsed = toolInput as {
       skills?: string[]

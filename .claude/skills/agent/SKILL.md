@@ -121,6 +121,23 @@ it: `docs/modules/agent/architecture.md`, "The Conversation's History".
   `load_tools` does: the system prompt lists what there is, and `handle` answers
   for a name that isn't there. A list of names in a definition would make the
   tools, the beginning of every request, differ between pages.
+- **The routing request** (`helpers/routing.ts`, `preprocessPrompt`) has one
+  system block, kept an hour (`LISTS_LIFETIME`), and the user's words as its
+  only message. Nothing of the message or of the page's state goes into the
+  block: every first message on pages with the same skills and tools reads it
+  from the provider's cache. The block has what the model starts with (the tools
+  that are always loaded, by name), the skills (description, and the lazy tools
+  each loads), the lazy tools (`formatToolGroups`, the lines of the system
+  prompt's "Tools to load") and the rules to pick by. Tools are sorted by name.
+  - It runs at effort `low` where the provider says the model takes one
+    (`capabilities(model).effort`), and forces the call of `route_prompt` where
+    the model takes that (`forcedToolUse`): Claude Sonnet and Opus from 5.5 on
+    refuse it, and are asked by the block's last sentence.
+  - No answer (no call, or one cut off) is logged with the stop reason and
+    returns null, as an error does: nothing is loaded, and the agent talks in
+    the interface's language.
+  - The rules and the skills' descriptions decide what a conversation starts
+    with: check a change with the routing's check ("The Model Test", below).
 - **The routing loads no tool for what a message comes with**
   (`COMES_WITH_THE_MESSAGE` in `helpers/routing.ts`: `get_selected_paragraphs`).
   The routing model sees the user's words and not the notes, and the
@@ -150,9 +167,10 @@ it: `docs/modules/agent/architecture.md`, "The Conversation's History".
   rewrite throws; elsewhere it's logged. `Session/index.spec.ts` runs the loop
   without a browser and asserts that no request rewrites anything.
 - **A provider says what it can do** with a model: `capabilities(model)`
-  (`deferredTools`, `systemMessages`, `thinking`, `outputTokens`). Anthropic
-  reads it from the model's name, OpenAI can do none of it, the mock all but
-  `outputTokens`.
+  (`deferredTools`, `systemMessages`, `thinking`, `outputTokens`, and for a
+  request that sets them by itself `effort` and `forcedToolUse`). Anthropic
+  reads it from the model's name, OpenAI can only force a call, the mock does
+  the first three.
 - **The cache's breakpoints:** a block of the system prompt with a `cacheHint`
   (a lifetime: `HEAD_LIFETIME` in `helpers/agentPrompt.ts`, an hour) and the
   last message (five minutes, `withCacheBreakpoint`). A longer lifetime can't
@@ -171,9 +189,9 @@ it: `docs/modules/agent/architecture.md`, "The Conversation's History".
   the config, or nothing: then the model's own default applies, which differs by
   model. The loop and the summary send the same one (`Session.effort`: another
   level can miss the cache of the messages), a field edit stream its model's,
-  the routing request none. It isn't part of the head: the provider's check of a
-  reasoning block compares the system prompt, the tools and the messages, not
-  the request's settings.
+  the routing request always `low`. It isn't part of the head: the provider's
+  check of a reasoning block compares the system prompt, the tools and the
+  messages, not the request's settings.
 - **The model's reasoning** is a block of its response:
   `{ type: 'reasoning', provider, block }`, where `block` is the provider's own
   block as it was received (Anthropic's `thinking` and `redacted_thinking`,

@@ -48,6 +48,11 @@ const OUTPUT_TOKENS = 64_000
  * - {@link OUTPUT_TOKENS} of output: Opus, Sonnet and Haiku from 4.5 on,
  *   every Fable and Mythos ("Output limit" in "Thinking configuration": each
  *   allows 64,000 or 128,000).
+ * - An effort: Opus from 4.5 on, Sonnet from 4.6 on, Haiku from 5.5 on, every
+ *   Fable and Mythos ("Effort", the models it supports).
+ * - A forced tool call: every model but Opus and Sonnet from 5.5 on and Fable
+ *   and Mythos from 5.1 on, which "return a 400 error for both types
+ *   regardless of thinking settings" ("Forcing tool use" in "Define tools").
  */
 export function anthropicCapabilities(model: string): ProviderCapabilities {
   const match =
@@ -65,13 +70,18 @@ export function anthropicCapabilities(model: string): ProviderCapabilities {
       systemMessages: true,
       thinking: version > 500,
       outputTokens: OUTPUT_TOKENS,
+      effort: true,
+      ...(version > 500 ? {} : { forcedToolUse: true }),
     }
   }
+  const effortFrom = family === 'opus' ? 405 : family === 'sonnet' ? 406 : 505
   return {
     deferredTools: version >= 405,
     systemMessages: version >= (family === 'opus' ? 408 : 505),
     thinking: version >= 505,
     ...(version >= 405 ? { outputTokens: OUTPUT_TOKENS } : {}),
+    ...(version >= effortFrom ? { effort: true } : {}),
+    ...(family === 'haiku' || version < 505 ? { forcedToolUse: true } : {}),
   }
 }
 

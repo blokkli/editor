@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   caseParts,
+  cents,
   compare,
   seconds,
   skillTools,
   tally,
+  tokens,
   type Conversation,
   type RoutedMessage,
 } from '../../scripts/agent-routing/report'
@@ -216,6 +218,66 @@ describe('the tools that come with a skill', () => {
     expect(tools.get('charts')).toEqual(['create_chart'])
     expect(tools.get('review')).toEqual([])
     expect(tools.get('library')).toEqual(['search_library'])
+  })
+})
+
+describe("what the routing's requests cost", () => {
+  const pricing = {
+    input: 0.1,
+    cacheWrite: 0.125,
+    cacheRead: 0.01,
+    output: 0.5,
+  }
+  const pick = (usage: Record<string, number>) => ({
+    skills: [],
+    tools: [],
+    language: null,
+    usage: {
+      inputTokens: 0,
+      outputTokens: 0,
+      cacheCreationInputTokens: 0,
+      cacheReadInputTokens: 0,
+      ...usage,
+      pricing,
+    },
+  })
+
+  // The routing's lists are kept an hour, which costs twice the input: at
+  // the price of five minutes, a first request would look cheaper than it is.
+  it('counts what is kept an hour at its own price', () => {
+    const written = pick({
+      cacheCreationInputTokens: 1_000_000,
+      cacheCreation1hInputTokens: 1_000_000,
+    })
+    expect(cents([written])).toBeCloseTo(20)
+    const read = pick({
+      cacheReadInputTokens: 1_000_000,
+      outputTokens: 1_000_000,
+    })
+    expect(cents([read])).toBeCloseTo(51)
+  })
+
+  // Whether the provider's cache had the routing's lists: what the request
+  // is built for.
+  it("says how much of an answer's input was read from the cache", () => {
+    expect(
+      tokens([
+        pick({
+          inputTokens: 20,
+          cacheCreationInputTokens: 3000,
+          outputTokens: 60,
+        }),
+        pick({ inputTokens: 20, cacheReadInputTokens: 3000, outputTokens: 40 }),
+        { skills: [], tools: [], language: null, usage: null },
+      ]),
+    ).toEqual({ input: 3020, read: 1500, output: 50 })
+    expect(tokens([])).toBeNull()
+  })
+
+  it("counts nothing for an answer that is not the model's", () => {
+    expect(
+      cents([{ skills: [], tools: [], language: null, usage: null }]),
+    ).toBe(0)
   })
 })
 

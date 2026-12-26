@@ -139,9 +139,11 @@ bun run agent:routing tmp/agent-test/<run>/routing/<time>.json [<a run's folder>
 ```
 
 prints, per prompt, how often each skill and tool was picked and whether the
-three answers agree, then what the requests cost and how long they took. With a
-run's folder (default: the file's own run) it also compares the picks with that
-run's conversations:
+three answers agree, then what an answer took (its input, and how much of it the
+provider's cache had: all but the message, once the first request has written
+the system prompt), what the requests cost and how long they took. With a run's
+folder (default: the file's own run) it also compares the picks with that run's
+conversations:
 
 - which picked tools the case called there (`+`, `-`);
 - the routing's own tools apart from those that come with a picked skill (`*`):

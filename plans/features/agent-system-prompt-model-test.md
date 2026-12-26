@@ -87,9 +87,11 @@ R3, R8). The model starts with the reading tool that the routing loaded.
       asks the small model about every case's first prompt, three times each,
       and `bun run agent:routing` reads what it stored (the model test's README,
       "The routing"). Run twice ("The routing by itself: the baseline", below).
-   2. _Its prompt:_ one tool to read with, the one that fits; a tool that
-      changes the page only where the message asks for that change; the tools'
-      summaries in place of their descriptions. Not built.
+   2. _Its request,_ built ("The routing's request, rewritten", below): the
+      lists in a system prompt that the provider's cache keeps, the user's words
+      alone as the message, the tools' summaries in place of their descriptions,
+      and rules to pick by. Not checked with the model yet: one more press of
+      "Route the cases" is the comparison with the baseline.
    3. _The skills' tool lists,_ with the skills' texts (3, below):
       `rewrite-and-translate` without `delegate_text_rewrite`, `composition`
       with the guide and `create_composition`, `charts` with `create_chart` and
@@ -594,6 +596,108 @@ the run `new-prompt`, for the 14 prompts that open a conversation:
 
 **What the check can't show:** which tool the model then reads with, and so the
 requests a conversation takes. That stays the model test's.
+
+## The routing's request, rewritten
+
+Built 2026-12-26, after the baseline. Jan left all of the request open ("free to
+change absolutely everything about the routing request, its prompt, structure").
+Not checked with the model yet.
+
+**What a request is now** (`server/helpers/routing.ts`):
+
+- **One system block, kept an hour,** with everything that is the same for every
+  message: what the routing is for and what a pick costs, what the model starts
+  with, the skills, the tools to load, the rules. **The message is the user's
+  words alone.** So a first message reads all but its own words from the cache,
+  whoever writes it, on every page with the same skills and tools. The baseline
+  wrote 6,380 tokens for every message and read them only for the same message
+  again.
+- **A tool's line is its summary,** the line of the system prompt's "Tools to
+  load" (one function writes both), grouped into those that read and those that
+  change the page. The descriptions were 16,000 characters, the summaries are
+  4,800.
+- **A skill's line names the tools it loads,** so that the routing sees what a
+  skill costs and doesn't pick its tools again.
+- **What the model starts with** is named: the tools that are always loaded
+  (`add_paragraphs`, `ask_question`, …), the page's type, title and fields for
+  paragraphs, and the selection by type and UUID. The baseline picked
+  `get_child_paragraphs` and `get_bundle_info` for an add (cases 3, 11), which
+  F3 made unnecessary.
+- **The rules,** each for something the baseline shows:
+  - _For the task the message names, not for every way to do it; one tool to
+    read with._ Cases 3, 18 and 20 got 11 to 13 tools: `find_paragraphs`,
+    `search_text` and `get_all_page_content` together, to find one paragraph.
+  - _A tool that changes the page only for a change the message asks for._
+    `add_fragment` and `add_reusable_paragraph` for a question to add to an
+    accordion.
+  - _A skill only for the kind of task its line names; a shared word is no
+    reason._ `page-review` and `blockingen-pages` for a summary in three points.
+  - _Don't guess what is on the page._ `composition` for a section's columns:
+    whether a section is a composition is the model's to see, once it has read.
+  - _Not the tools a picked skill loads; nothing for a message that isn't about
+    the page._
+- **Two skills say what they are about.** `composition`: "before you create a
+  composition … Also before you change a paragraph that is one
+  ("blokkli_composition")", in place of "when the user asks for … a custom
+  layout …, or when they want to change a composition". The reusable
+  paragraphs': "The library of reusable paragraphs: paragraphs that several
+  pages share", in place of "the library", which the routing took for the media
+  library (case 6). The conversation's model reads the same lines in its system
+  prompt.
+- **The lowest effort,** where the model takes one. Anthropic's "Prompting
+  Claude Haiku 5.5": "`low` is the cheapest and fastest level. Use it for chat,
+  short tool tasks, and simple, high-volume requests."
+- **2,048 tokens of output** for 256, and a warning in the server's log when the
+  model gives no answer: one of the baseline's 63 was cut off and lost without a
+  trace.
+- **A forced call only where the model takes one.** Anthropic's "Define tools",
+  "Forcing tool use": Claude Opus and Sonnet from 5.5 on and Fable and Mythos
+  from 5.1 on "return a 400 error for both types regardless of thinking
+  settings". So a project that routes with its default model, a Sonnet 5.6, had
+  every routing request fail: nothing loaded, and the interface's language. Such
+  a model is now asked for the call by the prompt's last sentence, as the same
+  page recommends ("Leave `tool_choice` set to `auto`, which works on every
+  model"). Claude Haiku accepts a forced call ("Other models accept forced tool
+  use"); its response then "starts with the call and has no thinking block"
+  ("Thinking with tool use"), so the baseline's answers had no thinking in them
+  either.
+
+**What to weigh a pick by** (Sonnet 5.6's prices, a conversation of five
+requests):
+
+- A tool that is loaded and never called costs its definition, about 270 tokens:
+  written once and read four times, 0.09 cents.
+- A tool that is missing costs a request that only loads, when the model can't
+  load it beside another call: about 0.3 cents and two to three seconds. Six
+  such requests in the baseline run's 14 conversations.
+- A skill that isn't needed costs its text and its tools: 0.3 cents for a short
+  one, 1.4 cents for `composition` as it is.
+
+So a tool pays from about one chance in four that it's called, and the
+baseline's own picks were called 29% of the time: about even. What the rules go
+for is the rest: skills picked for a word, a dozen tools for one task, and what
+the model then loads itself. The prompt says so: "pick what the task needs, not
+what it might touch", and that a missing pick takes the model one more step.
+
+**What the next result should show,** against the baseline (`115358.json`):
+
+- of an answer's input, all but the message read from the cache, from the second
+  request on (the report's "tokens in" line), and an input of about 3,400 tokens
+  for 6,380 (estimated from the lists' lengths);
+- no `composition` for case 5 and no library skill for case 6;
+- fewer tools for cases 3, 18 and 20, and fewer tools that a case never called,
+  with no more that the model had to load itself;
+- whether an answer is faster than a second.
+
+It can't show what the model then does with another start: for that, the short
+run of the model test.
+
+**Not built, to decide:** the routing doesn't know what is selected. It's told
+that "this" usually means the selection, and that the model has it without its
+texts. With the selection's types in the request (as a note of the message, the
+way the conversation gets it) it would know that "Mach das kürzer." is about one
+text: the editor's `route()` would send what `start` sends. The panel's check
+would then have to select before it asks (case 1).
 
 ## Remarks, not findings
 

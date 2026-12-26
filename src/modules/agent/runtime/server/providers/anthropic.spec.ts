@@ -33,44 +33,80 @@ const thought = (signature: string) => ({
 
 describe('anthropicCapabilities', () => {
   // What a response may be asked for: every model of the docs' table
-  // ("Output limit") allows 64,000 tokens or more.
+  // ("Output limit") allows 64,000 tokens or more. The last two columns:
+  // whether a request may name an effort (Opus from 4.5 on, Sonnet from 4.6
+  // on, Haiku from 5.5 on, every Fable and Mythos), and whether it may force
+  // a tool call (not Opus and Sonnet from 5.5 on, nor Fable and Mythos from
+  // 5.1 on).
   const MORE = 64_000
 
   it.each([
-    ['claude-fable-5-2', true, true, true, MORE],
-    ['claude-fable-5-1', true, true, true, MORE],
-    ['claude-mythos-5-1', true, true, true, MORE],
-    ['claude-mythos-5', true, true, false, MORE],
-    ['claude-opus-5-6', true, true, true, MORE],
-    ['claude-opus-5-5', true, true, true, MORE],
-    ['claude-opus-5', true, true, false, MORE],
-    ['claude-opus-4-8', true, true, false, MORE],
-    ['claude-opus-4-7', true, false, false, MORE],
-    ['claude-sonnet-5-6', true, true, true, MORE],
-    ['claude-sonnet-5-5', true, true, true, MORE],
-    ['claude-sonnet-5', true, false, false, MORE],
-    ['claude-sonnet-4-6', true, false, false, MORE],
-    ['claude-haiku-5-5', true, true, true, MORE],
-    ['claude-haiku-4-5', true, false, false, MORE],
+    ['claude-fable-5-2', true, true, true, MORE, true, undefined],
+    ['claude-fable-5-1', true, true, true, MORE, true, undefined],
+    ['claude-mythos-5-1', true, true, true, MORE, true, undefined],
+    ['claude-mythos-5', true, true, false, MORE, true, true],
+    ['claude-opus-5-6', true, true, true, MORE, true, undefined],
+    ['claude-opus-5-5', true, true, true, MORE, true, undefined],
+    ['claude-opus-5', true, true, false, MORE, true, true],
+    ['claude-opus-4-8', true, true, false, MORE, true, true],
+    ['claude-opus-4-7', true, false, false, MORE, true, true],
+    ['claude-opus-4-5', true, false, false, MORE, true, true],
+    ['claude-sonnet-5-6', true, true, true, MORE, true, undefined],
+    ['claude-sonnet-5-5', true, true, true, MORE, true, undefined],
+    ['claude-sonnet-5', true, false, false, MORE, true, true],
+    ['claude-sonnet-4-6', true, false, false, MORE, true, true],
+    // An effort is an error on these two.
+    ['claude-sonnet-4-5', true, false, false, MORE, undefined, true],
+    ['claude-haiku-5-5', true, true, true, MORE, true, true],
+    ['claude-haiku-4-5', true, false, false, MORE, undefined, true],
     // A date isn't a minor version.
-    ['claude-haiku-4-5-20251001', true, false, false, MORE],
-    ['claude-opus-4-20250514', false, false, false, undefined],
-    ['claude-opus-4-1', false, false, false, undefined],
+    ['claude-haiku-4-5-20251001', true, false, false, MORE, undefined, true],
+    ['claude-opus-4-20250514', false, false, false, undefined, undefined, true],
+    ['claude-opus-4-1', false, false, false, undefined, undefined, true],
     // A platform's prefix and suffix.
-    ['us.anthropic.claude-sonnet-5-5-v1:0', true, true, true, MORE],
+    [
+      'us.anthropic.claude-sonnet-5-5-v1:0',
+      true,
+      true,
+      true,
+      MORE,
+      true,
+      undefined,
+    ],
     // Not a name of this shape: every tool in full, every note as text, and
     // nothing known about its output.
-    ['claude-3-5-sonnet-20241022', false, false, false, undefined],
-    ['gpt-5', false, false, false, undefined],
-    ['', false, false, false, undefined],
-  ])('%s', (model, deferredTools, systemMessages, thinking, outputTokens) => {
-    expect(anthropicCapabilities(model)).toEqual({
+    [
+      'claude-3-5-sonnet-20241022',
+      false,
+      false,
+      false,
+      undefined,
+      undefined,
+      undefined,
+    ],
+    ['gpt-5', false, false, false, undefined, undefined, undefined],
+    ['', false, false, false, undefined, undefined, undefined],
+  ])(
+    '%s',
+    (
+      model,
       deferredTools,
       systemMessages,
       thinking,
       outputTokens,
-    })
-  })
+      effort,
+      forcedToolUse,
+    ) => {
+      expect(anthropicCapabilities(model)).toEqual({
+        deferredTools,
+        systemMessages,
+        thinking,
+        outputTokens,
+        effort,
+        forcedToolUse,
+      })
+    },
+  )
 })
 
 describe('convertMessages', () => {

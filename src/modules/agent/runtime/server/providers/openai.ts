@@ -166,12 +166,19 @@ export class OpenAIProvider implements AIProvider {
   readonly name = PROVIDER
 
   /**
-   * None of it is built for this provider: every tool is declared in full, a
-   * note is text of the user's message, and no request asks the model to
+   * Little of it is built for this provider: every tool is declared in full,
+   * a note is text of the user's message, and no request asks the model to
    * think. The reasoning items it returns are kept and sent back all the same.
+   * A call of a tool can be forced. A request without an effort gets `low`,
+   * so nothing needs to name one.
    */
   capabilities(): ProviderCapabilities {
-    return { deferredTools: false, systemMessages: false, thinking: false }
+    return {
+      deferredTools: false,
+      systemMessages: false,
+      thinking: false,
+      forcedToolUse: true,
+    }
   }
 
   async *createStream(

@@ -5,26 +5,15 @@
  * them.
  */
 
-export type Usage = {
-  inputTokens: number
-  outputTokens: number
-  cacheCreationInputTokens: number
-  cacheReadInputTokens: number
-  /** USD per million tokens. */
-  pricing: {
-    input: number
-    cacheWrite: number
-    cacheRead: number
-    output: number
-  } | null
-}
+import { usageCost } from '../../src/modules/agent/runtime/app/helpers/requestUsage'
+import type { UsageTurn } from '../../src/modules/agent/runtime/shared/types'
 
 /** One answer of the routing. Without `usage`, it isn't the model's. */
 export type Pick = {
   skills: string[]
   tools: string[]
   language: string | null
-  usage: Usage | null
+  usage: UsageTurn | null
   /** How long the answer took in the editor, in milliseconds. */
   ms?: number
 }
@@ -359,18 +348,36 @@ export function seconds(
   return { median, longest: times.at(-1)! }
 }
 
-/** What the routing's requests cost, in cents. */
+/**
+ * What an answer of the model took on average: its input, how much of that
+ * was read from the provider's cache, and its output. Null without one.
+ */
+export function tokens(
+  picks: Pick[],
+): { input: number; read: number; output: number } | null {
+  const usages = picks.flatMap((pick) => (pick.usage ? [pick.usage] : []))
+  if (!usages.length) return null
+  const mean = (of: (usage: UsageTurn) => number) =>
+    usages.reduce((sum, usage) => sum + of(usage), 0) / usages.length
+  return {
+    input: mean(
+      (usage) =>
+        usage.inputTokens +
+        usage.cacheCreationInputTokens +
+        usage.cacheReadInputTokens,
+    ),
+    read: mean((usage) => usage.cacheReadInputTokens),
+    output: mean((usage) => usage.outputTokens),
+  }
+}
+
+/**
+ * What the routing's requests cost, in cents: as the editor counts a
+ * request, with what is written to the cache for an hour at its own price.
+ */
 export function cents(picks: Pick[]): number {
-  return picks.reduce((sum, { usage }) => {
-    if (!usage?.pricing) return sum
-    const { pricing } = usage
-    return (
-      sum +
-      (usage.inputTokens * pricing.input +
-        usage.cacheCreationInputTokens * pricing.cacheWrite +
-        usage.cacheReadInputTokens * pricing.cacheRead +
-        usage.outputTokens * pricing.output) /
-        10_000
-    )
-  }, 0)
+  return picks.reduce(
+    (sum, { usage }) => sum + (usage ? usageCost(usage) * 100 : 0),
+    0,
+  )
 }

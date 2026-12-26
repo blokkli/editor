@@ -74,12 +74,18 @@ Each model has:
 | `images`          | `boolean?` | Whether the model can look at images. Defaults to `true` (see below).            |
 
 **Routing:** before the first message of a conversation, the routing model reads
-the prompt and picks the skills and lazy tools to load, so the main model starts
-with them. It also names the language the message is written in: the agent talks
-to the user in that language, whatever language the page is in. A small, fast
-model is enough, e.g. Claude Haiku next to a larger default model. The request
-forces a tool call, which Claude Sonnet and Claude Opus refuse from 5.5 on: with
-one of them as the routing model, nothing is loaded ahead, and the agent talks
+the message and picks the skills and lazy tools to load, so the main model
+starts with them. It also names the language the message is written in: the
+agent talks to the user in that language, whatever language the page is in. A
+small, fast model is enough, e.g. Claude Haiku next to a larger default model.
+
+The request has the user's words as its message, and a system prompt with every
+skill's description and every tool's `summary` (or its description, on one
+line). So these two are what the routing picks by: say in them what the skill or
+the tool is for. The system prompt is cached for an hour, and it's the same for
+every first message on pages with the same skills and tools. The request runs at
+the lowest effort, whatever the model's `effort` is. When it fails or gives no
+answer, the server logs a warning, nothing is loaded ahead, and the agent talks
 in the language of the editor's interface.
 
 **Rewrites and translations** are requests of their own (the `stream` route).
@@ -99,11 +105,11 @@ request.
 `'low'`, `'medium'`, `'high'`, `'xhigh'` or `'max'`. A higher level takes more
 output tokens and more time. It applies to the conversation and to rewrites and
 translations, each with the setting of its model, and not to the routing
-request. Without it, the model's own default applies, and that differs by model:
-`medium` on Claude Sonnet 5.6, `high` on Claude Sonnet 5.5. So set it. Anthropic
-recommends `medium` to start with on Claude Sonnet 5.6. A level that the model
-doesn't have fails every request. With OpenAI it's the request's reasoning
-effort, which is `low` without the setting.
+request, which always runs at the lowest. Without it, the model's own default
+applies, and that differs by model: `medium` on Claude Sonnet 5.6, `high` on
+Claude Sonnet 5.5. So set it. Anthropic recommends `medium` to start with on
+Claude Sonnet 5.6. A level that the model doesn't have fails every request. With
+OpenAI it's the request's reasoning effort, which is `low` without the setting.
 
 **Images:** the user can paste or drop images into the conversation, and the
 default model looks at them (see [Images](/modules/agent/architecture#images)).

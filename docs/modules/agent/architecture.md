@@ -222,10 +222,17 @@ they are from then on:
   message, with their results. The routing also names the language of the
   message (see [Notes](#notes)). It sees only the user's words, so it's never
   offered `get_selected_paragraphs`: the selection comes with the message, and
-  the model would call a tool that was loaded for it.
+  the model would call a tool that was loaded for it. What it picks from is in
+  its system prompt, the same for every message: the skills' descriptions with
+  the tools each loads, and the lazy tools' summaries. It's also told what the
+  model starts with (the tools that are always loaded, the page's fields, the
+  selection), so that it picks nothing for that.
 - **A provider that can't defer tools** (OpenAI, older Claude models) gets every
   tool in full; `load_tools` isn't declared, and `load_skills` returns the text
-  only. Each provider says what it can do with a model (`capabilities(model)`).
+  only. Each provider says what it can do with a model (`capabilities(model)`):
+  also whether a request may name an effort or force a tool call, which the
+  routing request does where it can. A model that refuses a forced call (Claude
+  Sonnet and Opus from 5.5 on) is asked for the call in words.
 - **A tool that is gone** (see
   [Conversation Persistence](#conversation-persistence)) stays declared for a
   restored conversation that names it.

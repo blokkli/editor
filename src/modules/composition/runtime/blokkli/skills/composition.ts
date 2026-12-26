@@ -4,7 +4,7 @@ export default defineBlokkliAgentSkill({
   name: 'composition',
   label: { en: 'Building compositions', de: 'Kompositionen bauen' },
   description:
-    'Load this when the user asks for a bespoke, custom-designed section (a campaign hero, a landing page section, a custom layout, an animated section) that the regular paragraph types do not offer, or when they want to change a composition.',
+    'Load it before you create a composition: a bespoke, custom-designed section (a campaign hero, a landing page section, a custom layout, an animated section) that no paragraph type offers. Also before you change a paragraph that is one ("blokkli_composition").',
   tools: [
     'search_media',
     'search_content',

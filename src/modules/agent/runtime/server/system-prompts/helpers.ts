@@ -64,6 +64,44 @@ export function formatItem(item: {
   return description ? `- ${name}: ${description}` : `- ${name}`
 }
 
+/** What a list of tools is grouped by: what its tools do. */
+const TOOL_GROUPS: ['query' | 'mutation', string][] = [
+  ['query', 'They read:'],
+  ['mutation', 'They change the page:'],
+]
+
+/**
+ * Tools as lists: those that read, then those that change the page. A tool's
+ * line is its name and what it's for (its summary, or else its description),
+ * and what `mark` adds for it. Its whole description and its parameters are
+ * for who calls it. A group without a tool is left out.
+ */
+export function formatToolGroups<
+  T extends {
+    name: string
+    description: string
+    summary?: string
+    category: 'query' | 'mutation'
+  },
+>(tools: T[], mark?: (tool: T) => string): string[] {
+  return TOOL_GROUPS.flatMap(([category, heading]) => {
+    const lines = tools
+      .filter((tool) => tool.category === category)
+      .map((tool) =>
+        [
+          formatItem({
+            id: tool.name,
+            description: tool.summary ?? tool.description,
+          }),
+          mark?.(tool),
+        ]
+          .filter(Boolean)
+          .join(' '),
+      )
+    return lines.length ? [[heading, '', ...lines].join('\n')] : []
+  })
+}
+
 /** A text and the list it introduces, or null for a list without lines. */
 export function formatList(intro: string, lines: string[]): string | null {
   return lines.length ? [intro, '', ...lines].join('\n') : null

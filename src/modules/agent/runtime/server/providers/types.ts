@@ -191,6 +191,18 @@ export type ProviderCapabilities = {
    * asks for the default (`outputLimit` in `helpers/models.ts`).
    */
   outputTokens?: number
+  /**
+   * A request may name an effort (`StreamOptions.effort`): for a request
+   * that sets one by itself, like the routing's. Naming one to a model that
+   * takes none fails the request.
+   */
+  effort?: boolean
+  /**
+   * A request may force a call of a tool (`toolChoice: 'any'`). A model that
+   * doesn't take that fails such a request, and has to be asked for the call
+   * in words.
+   */
+  forcedToolUse?: boolean
 }
 
 /**

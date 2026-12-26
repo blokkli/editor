@@ -8,6 +8,7 @@ import {
   seconds,
   skillTools,
   tally,
+  tokens,
   type CasePart,
   type Conversation,
   type Loads,
@@ -118,18 +119,19 @@ for (const message of record.messages) {
 }
 
 const answered = picks.filter((pick) => pick.usage)
+const took = tokens(picks)
 console.log('\nIN ALL')
 console.log(
   `  ${picks.length} answers, ${answered.length} of them the model's${
-    answered.length
-      ? `: ${number(answered.reduce((sum, pick) => sum + pick.usage!.inputTokens + pick.usage!.cacheCreationInputTokens + pick.usage!.cacheReadInputTokens, 0) / answered.length)} tokens in and ${number(answered.reduce((sum, pick) => sum + pick.usage!.outputTokens, 0) / answered.length)} out each, ${cents(picks).toFixed(1)} cents together`
+    took
+      ? `: ${number(took.input)} tokens in (${number(took.read)} of them read from the cache) and ${number(took.output)} out each, ${cents(picks).toFixed(1)} cents together`
       : ''
   }`,
 )
-const took = seconds(picks)
-if (took) {
+const lasted = seconds(picks)
+if (lasted) {
   console.log(
-    `  an answer took ${took.median.toFixed(1)} s (the median), ${took.longest.toFixed(1)} s at most: a conversation's first reply waits for it`,
+    `  an answer took ${lasted.median.toFixed(1)} s (the median), ${lasted.longest.toFixed(1)} s at most: a conversation's first reply waits for it`,
   )
 }
 if (picks.length) {
