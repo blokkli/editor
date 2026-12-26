@@ -77,8 +77,9 @@ R3, R8). The model starts with the reading tool that the routing loaded.
 
 **To decide with Jan,** in the order of what they'd save:
 
-1. **F3 and R10:** built after the run (see F3). Cases 15, 11 and 21 are to run
-   again.
+1. **F3 and R10:** built after the run and checked (see F3): no add to the page
+   takes a read for the field's name any more. Left of R10: the kinds of a
+   bundle's content fields, which `get_bundle_info` is still asked for.
 2. **The routing:** what it loads is 800 to 11,000 tokens of a conversation's
    first request, and it decides which read the model starts with. Its prompt
    and what it's given (the tools' summaries in place of their descriptions) are
@@ -434,7 +435,8 @@ checks (a tool that returns what the editor's "Analyze" shows).
 ### F3. A paragraph for the page takes a read to learn the field's name: built
 
 Ours, in the head, in a tool's parameter and in a skill. Built after the run
-(Jan, 2026-12-26: "yes, build it as proposed"); the model hasn't read it yet.
+(Jan, 2026-12-26: "yes, build it as proposed"), and checked with the model in a
+second run of its three cases.
 
 Case 15 adds a text "tout au début de la page". The model loaded
 `get_child_paragraphs` and listed the page's paragraphs (1,660 characters, a
@@ -484,10 +486,36 @@ front page (a line a field and the second parent), and the tools' part by the
 parameter's two descriptions. The tools are a request's beginning, so every
 page's head is written to the cache anew, once.
 
-**To check with the model:** cases 15, 11 and 21 again. Each should add to the
-page without `get_child_paragraphs` first: case 15 a request fewer, case 11
-perhaps the reads after it too (R8), case 21 without the list and, if the head's
-line of the field is enough, without `get_bundle_info` (R10).
+**Checked with the model** (the run `new-prompt-2`, 2026-12-26: the three
+conversations again, once each; all three cases still pass):
+
+| Case | Requests: now, the first run, the baseline | Input tokens            | Cents         | What changed                                                                                            |
+| ---- | ------------------------------------------ | ----------------------- | ------------- | ------------------------------------------------------------------------------------------------------- |
+| 15   | 5, 6, 6                                    | 72,000, 91,000, 122,000 | 3.8, 3.9, 3.9 | The text is added at the start without a read: the parent is written from the head.                     |
+| 11   | 3, 5, 3                                    | 70,000, 118,000, 83,000 | 5.6, 6.5, 8.1 | The structure and the town's fees in one request, then the chart. No list, no content, no charts read.  |
+| 21   | 5, 6, never run                            | 90,000, 109,000         | 4.5, 4.9      | No list of the page's paragraphs. `get_bundle_info` for three bundles stays, with a request to load it. |
+
+- **No conversation called `get_child_paragraphs`,** and each wrote the parent
+  as the head has it, with `field_paragraphs`. In the first run all three called
+  it, two after loading it themselves.
+- **Case 11 is the baseline's three requests again,** but the fix isn't told
+  apart from the routing there: the routing loaded `add_fragment` in place of
+  `get_child_paragraphs` this time, so the tool the model started with in the
+  first run wasn't at hand. R8 is the routing's as much as the head's.
+- **R10 is half answered:** case 21 still asks `get_bundle_info` what the
+  bundles it would offer have, for three bundles (so without their options), and
+  loads the tool for it. The head has a bundle's fields by name, not their
+  kinds.
+- **Case 15 still spends a request on loading skills** before it adds one text
+  (`adding-new-paragraphs`, whose description says to load it before the first
+  add, and the site's style guide). That goes with the skills' texts and the
+  routing, below.
+- **Case 15 costs the same** though it has a request fewer: this run wrote the
+  page's part for an hour, as the first conversation on the page after the head
+  changed, and the first run read all of the head from the cache.
+- **The head:** what every page shares is 9,031 tokens (26 fewer: the
+  parameter's descriptions), and a page's own part 220 to 260 tokens more than
+  it was (1,560 on the two detail pages, 1,770 on the editorial one).
 
 ## Remarks, not findings
 
