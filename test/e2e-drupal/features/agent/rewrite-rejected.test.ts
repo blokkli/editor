@@ -10,13 +10,14 @@ import {
 import { interceptAgentSocket } from '../../support/agentSocket'
 import { applyDiff, rejectDiffSegment } from '../../support/diff'
 import { storedFieldValue } from '../../support/editable'
+import { countMutations } from '../../support/mutations'
 import {
   resetSandbox,
   sandboxHost,
   seedUuid,
   workerSandbox,
 } from '../../support/sandbox'
-import { BLOCKS_EDITOR_PATH, openEditor } from '../../support/session'
+import { BLOCKS_EDITOR_PATH, openEditor, withApp } from '../../support/session'
 
 // "<p>First text.</p>" on the page "Blocks" (content/nodes/blocks.yml).
 const TEXT = seedUuid('paragraph', 'first-text')
@@ -80,6 +81,10 @@ describe('agent: a rewrite whose every change is rejected', async () => {
   })
 
   it('tells the model once that the text was rejected, and why', async () => {
+    const writes = countMutations(page, 'pbBulkUpdateFieldValues')
+    const steps = () => withApp(page, (app) => app.state.mutations.value.length)
+    const stepsBefore = await steps()
+
     await submitAgentPrompt(page, 'Rewrite the first text.')
     await page.locator('[data-test="diff-approval-toolbar"]').waitFor()
     await expect
@@ -111,6 +116,10 @@ describe('agent: a rewrite whose every change is rejected', async () => {
     expect(told).not.toContain('rejectedSegments')
     expect(told).not.toContain('written anew')
 
+    // Nothing was accepted, so nothing is written: not an update without a
+    // value either, which would be a step of the page's history.
+    expect(await steps()).toBe(stepsBefore)
+    expect(writes()).toBe(0)
     expect(await storedFieldValue(page, TEXT, 'field_text')).toBe(
       '<p>First text.</p>',
     )

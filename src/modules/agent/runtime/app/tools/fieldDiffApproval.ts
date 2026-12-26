@@ -404,6 +404,16 @@ export async function applyFieldDiffs(
     }
   }
 
+  // Nothing accepted, nothing to write: an update without a value would
+  // still be a step of the page's history, one that undoes nothing.
+  if (decision.updates.length === 0) {
+    return {
+      ...decision,
+      label: $t('aiAgentBatchRewriteAllRejected', 'All changes rejected'),
+      appliedByItemId,
+    }
+  }
+
   // Without the editor's own error message: the conversation shows that the
   // tool failed, and the agent gets what the backend said.
   const response = await toolContext.applyMutation(() =>
