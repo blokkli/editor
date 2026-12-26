@@ -96,6 +96,12 @@ left as it is:
     englisch" gets `search_text`, where the case read with
     `get_all_page_content` (cases 2 and 14). Whether the model then reads with
     what it has, the check can't show: the model test's short run does.
+  - **A start with two reads of the same page.** For "Mach die Seite
+    attraktiver." the routing loaded `get_page_structure` and
+    `get_all_page_content` in the run `skills-2`, and the model called both in
+    its first response: 8,500 and 5,500 characters about the same 28 paragraphs.
+    In the run before it got the second alone. The two lines of the tools' list
+    don't say that one read is enough.
   - **`find_paragraphs` is picked and never called:** for a section's columns
     all three times, and in no conversation of any run. Either its line misleads
     the routing, or the model has a use for it that it doesn't see. Not looked
