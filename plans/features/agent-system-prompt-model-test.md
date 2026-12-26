@@ -100,7 +100,11 @@ R3, R8). The model starts with the reading tool that the routing loaded.
       with the guide and `create_composition`, `charts` with `create_chart` and
       `get_chart_data`. About 13,000 of the run's 70,400 tokens at the start; a
       change of a chart or a composition then takes a request to load, unless
-      the routing picks the tool. Not built.
+      the routing picks the tool. Decided with Jan (2026-12-26) as proposed in
+      "The skills, as they are", with their texts.
+   4. _What is left of the routing_ is in `agent-follow-ups.md`, "The routing":
+      the selection, a review's reads, the read a change of a text starts with,
+      `find_paragraphs`, an answer without a call.
 3. **The other skills' texts,** which the rewrite left as they were: proposed as
    one step with the skills' tool lists ("The skills, as they are", below).
 4. **A rejected plan's reason** (the question after it is a guess).
@@ -111,6 +115,17 @@ R3, R8). The model starts with the reading tool that the routing loaded.
 7. **Small:** the reply's quotation marks (R7) and word for a paragraph (R9),
    lists with bold labels after a change (R4), a step completed with its work
    (R6), what a short reply leaves out (R5).
+
+**Owed at the end** (Jan, 2026-12-26: "don't waste too much time on tests yet
+please. We can do that at the end"):
+
+- The E2E specs that fit, for the routing without a forced call (`6bf19f7a6`)
+  and for the skills: `features/agent/`, the composition's and the charts' agent
+  specs, the panel's.
+- A result of the routing's check after the skills' step: a review's reads
+  without the review skill (case 9), and what the skills' tools then add.
+- The model test's short run, and the cases whose start changed (2, 8, 9, 12,
+  14): what the model does with what the routing now loads.
 
 ## The conversations
 

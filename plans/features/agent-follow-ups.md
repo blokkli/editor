@@ -63,6 +63,42 @@ left as it is:
   point 8): the list was 16,000 characters.
 - **The system prompt:** its model, its order, what conversations share of it in
   the cache and its wording are a plan of their own, `agent-system-prompt.md`.
+  What its model test showed and what is still to decide of it:
+  `agent-system-prompt-model-test.md`, "To decide with Jan".
+- **The routing,** after its request was rewritten (2026-12-26; the numbers are
+  in `agent-system-prompt-model-test.md`, "The routing's request, rewritten"):
+  - **It doesn't know what is selected.** It's told that "this" usually means
+    the selection, and with that it picks `get_content_fields` for "Mach das
+    kürzer." two or three times of three. It can't tell a selected text from a
+    selected image, or from nothing selected. The selection's types could come
+    with the request, as a note of the message: the editor's `route()` would
+    send what `start` sends, and the panel's check would select before it asks.
+    Not built.
+  - **A review gets the wrong read.** For "Prüfe diese Seite. Was sollte ich
+    verbessern?" it picks `get_all_page_content`, two times of three; the case
+    read with `get_page_text` and `get_readability_issues`. To check again when
+    the review skill is gone or loads its reads (the skills' step).
+  - **A change of a text starts with a search.** "Der Text zum Kiosk ist noch
+    englisch" gets `search_text`, where the case read with
+    `get_all_page_content` (cases 2 and 14). Whether the model then reads with
+    what it has, the check can't show: the model test's short run does.
+  - **`find_paragraphs` is picked and never called:** for a section's columns
+    all three times, and in no conversation of any run. Either its line misleads
+    the routing, or the model has a use for it that it doesn't see. Not looked
+    at.
+  - **An answer without a call:** nothing forces one any more. None in 126, and
+    one is logged. Nothing is loaded then, the agent talks in the interface's
+    language, and the request's tokens aren't counted: the route returns no
+    usage without an answer.
+  - **What the model loads after it has read the page** the routing can't know:
+    the library's skill for a table that turns out to come from it, a
+    paragraph's context. Six requests that only load in the run's 14
+    conversations, as before.
+  - **The report takes a skill's tools from the run's loads.** After a change of
+    a skill's `tools`, its "tools that came with the skills" are the old lists'
+    until a run of the model test has the new ones.
+  - **A read that the editor runs before the model's first request** was
+    measured and not proposed: a second saved, and about nothing in money.
 - **`update_text_fields` reports a search that isn't in the field as "the
   requested values already matched"**: an operation that finds nothing leaves
   the field as it is (its description says so), and the result then tells the
@@ -77,12 +113,17 @@ left as it is:
   as every request of the stream does (the breakpoint on the last message). That
   is a quarter more for its input. And the small model thinks: 643 output tokens
   for a text of about 95, in 2.9 seconds, at its default effort (`medium`; the
-  config sets none for it).
+  config sets none for it). The routing's request writes one too: its message,
+  190 to 290 tokens with what the API adds for the tool, since the provider
+  marks the last message of every request.
+- **The notice of an editor that another tab locks** shows the icon
+  `bk_mdi_select_window`. Jan asked for a better one than the first; whether
+  this is it was never said.
 
 Never tried, only read in the docs or covered by unit specs: reasoning sent back
-to OpenAI (no key here), a response with an empty text block before a reasoning
-block, `redacted_thinking` blocks, and `edits` in a `retry_tool_call` of the
-model.
+to OpenAI (no key here), the routing with an OpenAI model now that no call is
+forced, a response with an empty text block before a reasoning block,
+`redacted_thinking` blocks, and `edits` in a `retry_tool_call` of the model.
 
 Dropped: strict tool use (`strict: true`), which would keep the model from
 sending an input of the wrong shape. It wants every key of an object listed, and
