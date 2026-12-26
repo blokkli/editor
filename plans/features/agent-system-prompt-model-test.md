@@ -136,8 +136,7 @@ please. We can do that at the end"):
 - The E2E specs that fit, for the routing without a forced call (`6bf19f7a6`)
   and for the skills: `features/agent/`, the composition's and the charts' agent
   specs, the panel's.
-- A result of the routing's check after the skills' step: a review's reads
-  without the review skill (case 9), and what the skills' tools then add.
+
 - The model test's short run, the cases whose start changed (2, 8, 9, 12, 14)
   and the two new ones (22, 23): what the model does with what the routing now
   loads, and with the skills as they are now.
@@ -904,9 +903,34 @@ the 1,175 tokens of definitions that a start loads without calling them.
 What a start then loads with its skills, reckoned from the routing's last result
 (`122354.json`) and the definitions' sizes: about 700 tokens of tools an opening
 answer for 1,470, and none of the review skill's text, which 3 of 42 opening
-answers picked. Not checked with the model: what the routing picks for a review
-without the skill, and whether the model loads the tools that a skill now only
-names ("Owed at the end").
+answers picked. Not checked with the model: whether the model loads the tools
+that a skill now only names ("Owed at the end").
+
+**Checked with the routing** (`tmp/agent-test/skills/routing/130659.json`, the
+Strandbad, 23 prompts, three answers each; the 21 earlier prompts against
+`122354.json`, each result with the skills' tools as they were then):
+
+|                                                     | Before (`122354`) | Now (`130659`)     |
+| --------------------------------------------------- | ----------------- | ------------------ |
+| Input / output tokens                               | 4,003 / 369       | 3,885 / 352        |
+| Median / longest                                    | 2.03 s / 3.17 s   | 2.05 s / 3.79 s    |
+| Skills / own tools an answer                        | 1.2 / 1.3         | 1.0 / 1.4          |
+| The same pick three times                           | 9 of 21           | 9 of 21 (10 of 23) |
+| Openers: tools with the skills, their definitions   | 2.5, 1,474 tokens | 1.0, 681 tokens    |
+| Openers: the routing's own tools, their definitions | 1.0, 316 tokens   | 1.2, 382 tokens    |
+
+- A conversation's start has about 730 tokens fewer of tools: 1,063 for 1,790.
+- **A review (case 9)** gets the readability skill all three times, and no tool
+  that reads the page's texts. Before, the review skill and
+  `get_all_page_content`, two times of three.
+- **Case 22** gets the readability skill all three times, and so its three
+  tools. One answer also picked those tools by name, against the rule.
+- **Case 23** gets the rewriting skill, the style guide and
+  `get_all_page_content` all three times, and never `delegate_text_rewrite`: two
+  texts aren't "several texts" to the routing, or the skill is the way to
+  rewrite for it. The model has to load the tool.
+- "Mach das kürzer." gets `get_content_fields` all three times now.
+- Both are in `agent-follow-ups.md`, "The routing", until their cases are run.
 
 ## The first read, run ahead: measured, not proposed
 

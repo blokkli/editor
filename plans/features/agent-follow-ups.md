@@ -74,11 +74,21 @@ left as it is:
     with the request, as a note of the message: the editor's `route()` would
     send what `start` sends, and the panel's check would select before it asks.
     Not built.
-  - **A review gets the wrong read.** For "Prüfe diese Seite. Was sollte ich
-    verbessern?" it picks `get_all_page_content`, two times of three; the case
-    read with `get_page_text` and `get_readability_issues`. The review skill,
-    which the same answers picked and whose text named other reads, is gone
-    since: to check with the next result of the routing's check.
+  - **A review gets the readability skill and no read.** For "Prüfe diese Seite.
+    Was sollte ich verbessern?" it picks `assess-and-fix-readability` all three
+    times since the review skill is gone, and no tool that reads the page's
+    texts (`skills/routing/130659.json`). The case read with `get_page_text` and
+    `get_readability_issues`: it has the second with the skill, and has to load
+    the first. Before, it got `get_all_page_content` two times of three. What
+    the model does with that start, case 9 shows.
+  - **A rewrite of several texts starts without the tool for it.** For case 23
+    (two texts by their titles) the routing picks the rewriting skill, the style
+    guide and `get_all_page_content` all three times, and never
+    `delegate_text_rewrite`, which that skill no longer loads. The model has to
+    load it, or it writes the texts itself with what it has. Case 23 shows
+    which. If it's a request to load every time, the skill's description could
+    say to load the tool with it for several texts or a long one: the routing
+    and the model both pick by that line.
   - **A change of a text starts with a search.** "Der Text zum Kiosk ist noch
     englisch" gets `search_text`, where the case read with
     `get_all_page_content` (cases 2 and 14). Whether the model then reads with
