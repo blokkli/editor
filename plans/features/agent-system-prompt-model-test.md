@@ -952,6 +952,11 @@ Strandbad, 23 prompts, three answers each; the 21 earlier prompts against
   two calls), which that model gets anyway. For case 22 the routing also loaded
   `update_text_fields` and `get_all_page_content`, 1,080 tokens that weren't
   called.
+- **Built from these results** (2026-12-26, not run with the model since):
+  `get_all_page_content` has every paragraph, nested as on the page, so a
+  gallery comes with its images in it. `get_readability_issues` has the flagged
+  paragraphs without the fields' whole texts. A text whose every change is
+  rejected is told once, with its reason, and not paragraph by paragraph.
 
 **The rest of the run `skills`** (six conversations more, the same day): no
 finding. The seven conversations that the run `new-prompt` has too, which was

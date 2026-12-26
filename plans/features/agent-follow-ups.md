@@ -113,12 +113,6 @@ left as it is:
     until a run of the model test has the new ones.
   - **A read that the editor runs before the model's first request** was
     measured and not proposed: a second saved, and about nothing in money.
-- **Three results that say more than the model needs, or less,** seen in the run
-  `skills` (2026-12-26). Proposed, not decided:
-  - **`get_all_page_content` leaves out a container without a text.** A
-    gallery's three images come as three images, so the model offered to "put
-    the three images into a gallery" (case 8), and corrected itself two messages
-    later. An item could name its parent's type.
 - **`update_text_fields` reports a search that isn't in the field as "the
   requested values already matched"**: an operation that finds nothing leaves
   the field as it is (its description says so), and the result then tells the

@@ -132,10 +132,11 @@ describe('agent: text field values are always unprocessed', async () => {
 
   test('get_all_page_content reports raw markup', async () => {
     const result = await runAgentTool(page, 'get_all_page_content', {})
-    const entry = result.content.find((b) => b.uuid === READ)
+    const entry = result.content.field_paragraphs?.find((b) => b.uuid === READ)
     expect(entry, 'text should appear in get_all_page_content').toBeDefined()
-    expect(entry!.text).toContain('Omega')
-    expect(isProcessed(entry!.text)).toBe(false)
+    const text = entry!.text ?? ''
+    expect(text).toContain('Omega')
+    expect(isProcessed(text)).toBe(false)
   })
 
   test('get_paragraph_context reports raw markup', async () => {

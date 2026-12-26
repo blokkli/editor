@@ -1,27 +1,47 @@
 import { z } from 'zod'
 import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
+import type { MutatedField } from '#blokkli/editor/types/state'
 import { readBlockContentFields } from '../helpers'
 
 export const paramsSchema = z.object({})
 
-const blockContentSchema = z.object({
+type PageParagraph = {
+  uuid: string
+  bundle: string
+  text?: string
+  referenceFields?: string[]
+  children?: Record<string, PageParagraph[]>
+}
+
+const paragraphSchema: z.ZodType<PageParagraph> = z.object({
   uuid: z.string().describe('The paragraph UUID'),
   bundle: z.string().describe('The paragraph type'),
   text: z
     .string()
-    .describe('All text content from this paragraph concatenated'),
+    .optional()
+    .describe(
+      "The text of the paragraph's own editable fields, concatenated. Left out when it has none.",
+    ),
   referenceFields: z
     .array(z.string())
     .optional()
     .describe(
       'Names of reference/link content fields on this paragraph (e.g., media fields)',
     ),
+  children: z
+    .record(z.string(), z.array(z.lazy(() => paragraphSchema)))
+    .optional()
+    .describe(
+      'The paragraphs inside this one, by the name of the paragraph field they are in',
+    ),
 })
 
 export const resultSchema = z.object({
   content: z
-    .array(blockContentSchema)
-    .describe('All paragraphs with their text content, flattened'),
+    .record(z.string(), z.array(paragraphSchema))
+    .describe(
+      "Every paragraph of the page, by the name of the page's paragraph field it is in, nested as on the page",
+    ),
 })
 
 export default defineBlokkliAgentTool({
@@ -29,12 +49,14 @@ export default defineBlokkliAgentTool({
   summary:
     'Every paragraph with its UUID and its own text: to find the paragraphs to change.',
   description:
-    'Get a flat list of every paragraph on the page with its uuid, bundle, ' +
-    'and the concatenated text of its own editable fields. It does not ' +
-    'follow references: a teaser appears with empty text. For finding the ' +
-    'paragraphs to act on (translate, rewrite, delete) by their uuids. For ' +
-    'what the page says, `get_page_text` has the rendered page, with the ' +
-    'referenced content.',
+    'Get every paragraph of the page with its uuid, its bundle and the ' +
+    'concatenated text of its own editable fields. They come by the ' +
+    'paragraph field they are in, in its order, and a paragraph inside ' +
+    "another one (an image in a gallery) is in that one's `children`. It " +
+    'does not follow references: a teaser has its own text only, not the ' +
+    "linked page's. For finding the paragraphs to act on (translate, " +
+    'rewrite, delete) by their uuids. For what the page says, ' +
+    '`get_page_text` has the rendered page, with the referenced content.',
   category: 'query',
   lazy: true,
   modes: ['readonly', 'editing', 'translating', 'review'],
@@ -47,72 +69,76 @@ export default defineBlokkliAgentTool({
   resultSchema,
   execute(ctx) {
     const { blocks, state, $t } = ctx.app
-    const content: z.infer<typeof blockContentSchema>[] = []
+    let count = 0
 
-    // Get all blocks from all mutated fields
-    function processBlock(blockUuid: string) {
-      const block = blocks.getBlock(blockUuid)
-      if (!block) return
+    // The paragraph fields of each entity: the page's, and each container's.
+    const fieldsOf = new Map<string, MutatedField[]>()
+    for (const field of state.mutatedFields.value) {
+      const fields = fieldsOf.get(field.entityUuid)
+      if (fields) {
+        fields.push(field)
+      } else {
+        fieldsOf.set(field.entityUuid, [field])
+      }
+    }
 
-      // Get all editable text fields for this block
-      const textParts: string[] = []
+    /** An entity's paragraphs by field, without the fields that have none. */
+    function paragraphsOf(
+      entityUuid: string,
+    ): Record<string, PageParagraph[]> | undefined {
+      const byField: Record<string, PageParagraph[]> = {}
+      for (const field of fieldsOf.get(entityUuid) ?? []) {
+        const paragraphs: PageParagraph[] = []
+        for (const item of field.list) {
+          const paragraph = readParagraph(item.uuid)
+          if (paragraph) paragraphs.push(paragraph)
+        }
+        if (paragraphs.length) byField[field.name] = paragraphs
+      }
+      return Object.keys(byField).length ? byField : undefined
+    }
 
-      for (const f of readBlockContentFields(
+    // Every paragraph is listed, also one without a text or a reference: a
+    // container that was left out had its paragraphs look like the page's.
+    function readParagraph(uuid: string): PageParagraph | undefined {
+      const block = blocks.getBlock(uuid)
+      if (!block) return undefined
+      count++
+
+      const paragraph: PageParagraph = { uuid, bundle: block.bundle }
+
+      const text = readBlockContentFields(
         ctx.app,
-        blockUuid,
+        uuid,
         ctx.itemEntityType,
         block.bundle,
-      )) {
-        if (f.value.trim()) {
-          textParts.push(f.value.trim())
-        }
-      }
+      )
+        .map((field) => field.value.trim())
+        .filter(Boolean)
+        .join('\n\n')
+      if (text) paragraph.text = text
 
-      // Look up reference/link content fields for this block's bundle
-      const droppableFields = ctx.app.types.droppableFieldConfig
+      const referenceFields = ctx.app.types.droppableFieldConfig
         .forEntityTypeAndBundle(ctx.itemEntityType, block.bundle)
-        .map((f) => f.name)
+        .map((field) => field.name)
+      if (referenceFields.length) paragraph.referenceFields = referenceFields
 
-      // Add blocks that have text content or reference fields
-      if (textParts.length > 0 || droppableFields.length > 0) {
-        content.push({
-          uuid: blockUuid,
-          bundle: block.bundle,
-          text: textParts.join('\n\n'),
-          referenceFields: droppableFields.length ? droppableFields : undefined,
-        })
-      }
+      const children = paragraphsOf(uuid)
+      if (children) paragraph.children = children
 
-      // Process nested children
-      const mutatedFields = state.mutatedFields.value
-      for (const field of mutatedFields) {
-        if (field.entityUuid === blockUuid) {
-          for (const child of field.list) {
-            processBlock(child.uuid)
-          }
-        }
-      }
+      return paragraph
     }
 
-    // Start from page-level fields
-    const pageUuid = ctx.app.context.value.entityUuid
-    const mutatedFields = state.mutatedFields.value
-    for (const field of mutatedFields) {
-      if (field.entityUuid === pageUuid) {
-        for (const item of field.list) {
-          processBlock(item.uuid)
-        }
-      }
-    }
+    const content = paragraphsOf(ctx.app.context.value.entityUuid) ?? {}
 
     return {
       label:
-        content.length === 1
+        count === 1
           ? $t('aiAgentGetAllPageContentDoneOne', 'Got content from 1 block')
           : $t(
               'aiAgentGetAllPageContentDone',
               'Got content from @count blocks',
-            ).replace('@count', String(content.length)),
+            ).replace('@count', String(count)),
       result: {
         content,
       },
