@@ -137,9 +137,9 @@ please. We can do that at the end"):
   and for the skills: `features/agent/`, the composition's and the charts' agent
   specs, the panel's.
 
-- The model test's short run, the cases whose start changed (2, 8, 9, 12, 14)
-  and the two new ones (22, 23): what the model does with what the routing now
-  loads, and with the skills as they are now.
+- The rest of the model test's short run and of the cases whose start changed:
+  the conversations of cases 1 to 5, 12, 14, 7 and 19, 15, and 17. Cases 22, 23,
+  8, 9 and 6 are run ("The skills, as they are").
 
 ## The conversations
 
@@ -931,6 +931,38 @@ Strandbad, 23 prompts, three answers each; the 21 earlier prompts against
   rewrite for it. The model has to load the tool.
 - "Mach das kürzer." gets `get_content_fields` all three times now.
 - Both are in `agent-follow-ups.md`, "The routing", until their cases are run.
+
+**Checked with the model** (the run `skills`, 2026-12-26, three conversations):
+
+| Conversation                             | Result             | Requests      | Loaded by the model                             | Cents              |
+| ---------------------------------------- | ------------------ | ------------- | ----------------------------------------------- | ------------------ |
+| Case 23, two texts rewritten             | pass               | 5             | `delegate_text_rewrite`                         | 8.1                |
+| Case 22, the texts that are hard to read | pass               | 3             | nothing                                         | 3.8                |
+| Cases 8, 9, 6, the review                | pass, with remarks | 12 (9 before) | three reads, then one more; the two media tools | 11.7 (12.1 before) |
+
+- **The model loads a tool that a skill only names.** Case 23 began with the
+  rewriting skill and `update_text_fields`, read the page, loaded
+  `delegate_text_rewrite` (1.2 seconds, 0.4 cents), and had both texts rewritten
+  in one call. After the rejection it had only the rejected text rewritten
+  again, as a list, without a question. Every fact is there, and the hours are
+  "22.00 Uhr" now.
+- **The readability skill's call has the right shape.** Case 22: the check
+  (eleven flagged paragraphs in four texts, with the scores the page was written
+  to), then one call with `{ "template": "fix_readability" }` and the four
+  fields. The introduction and the box are as they were. Sums and hours came out
+  in the style guide's form ("Fr. 80.–", "22.00 Uhr"). The transcript doesn't
+  have the rewrite's own requests: how often it tried isn't known.
+- **The review costs what it cost, in three requests more.** The opener now gets
+  one tool to read with where it got four, so the review loads its own: three
+  reads in one request, and later `get_paragraph_context` for one image. It
+  found the table without a header row, and not the image without an alt text,
+  which the earlier run found.
+- **Remarks:** an option of case 8's question was already true (the three images
+  are a gallery: the read doesn't say so). The agent's instruction to the other
+  model says the style guide's rules again (500 and 800 output tokens for the
+  two calls), which that model gets anyway. For case 22 the routing also loaded
+  `update_text_fields` and `get_all_page_content`, 1,080 tokens that weren't
+  called.
 
 ## The first read, run ahead: measured, not proposed
 

@@ -79,16 +79,20 @@ left as it is:
     times since the review skill is gone, and no tool that reads the page's
     texts (`skills/routing/130659.json`). The case read with `get_page_text` and
     `get_readability_issues`: it has the second with the skill, and has to load
-    the first. Before, it got `get_all_page_content` two times of three. What
-    the model does with that start, case 9 shows.
+    the first. Before, it got `get_all_page_content` two times of three. Not
+    seen in a conversation yet: in a run, the review is its conversation's
+    second message, which isn't routed. There the model loaded its three reads
+    in one request, and the conversation cost what it cost before (11.7 cents
+    for 12.1, twelve requests for nine).
   - **A rewrite of several texts starts without the tool for it.** For case 23
     (two texts by their titles) the routing picks the rewriting skill, the style
     guide and `get_all_page_content` all three times, and never
-    `delegate_text_rewrite`, which that skill no longer loads. The model has to
-    load it, or it writes the texts itself with what it has. Case 23 shows
-    which. If it's a request to load every time, the skill's description could
-    say to load the tool with it for several texts or a long one: the routing
-    and the model both pick by that line.
+    `delegate_text_rewrite`, which that skill no longer loads. The model loaded
+    it itself in case 23, in a request that only loads: 1.2 seconds and 0.4
+    cents. Left as it is. The skill's description could say to load the tool
+    with it for several texts or a long one (the routing and the model both pick
+    by that line), at the price of its 725 tokens wherever the routing then
+    picks it for one short text.
   - **A change of a text starts with a search.** "Der Text zum Kiosk ist noch
     englisch" gets `search_text`, where the case read with
     `get_all_page_content` (cases 2 and 14). Whether the model then reads with
@@ -110,6 +114,20 @@ left as it is:
     until a run of the model test has the new ones.
   - **A read that the editor runs before the model's first request** was
     measured and not proposed: a second saved, and about nothing in money.
+- **Three results that say more than the model needs, or less,** seen in the run
+  `skills` (2026-12-26). Proposed, not decided:
+  - **`get_all_page_content` leaves out a container without a text.** A
+    gallery's three images come as three images, so the model offered to "put
+    the three images into a gallery" (case 8), and corrected itself two messages
+    later. An item could name its parent's type.
+  - **`get_readability_issues` has every flagged text twice:** the field's
+    value, and each flagged paragraph of it again as the issue's text. 7,000 of
+    7,900 characters for the page in officialese, where the model needs the
+    fields and their scores to call the rewrite. The value could go.
+  - **A rejection's reason comes once per rejected paragraph,** each with its
+    text before and after: six times the same sentence and 4,500 characters for
+    one rejected text (case 23). When every paragraph of a text is rejected for
+    the same reason, the field's own reason could have it, once.
 - **`update_text_fields` reports a search that isn't in the field as "the
   requested values already matched"**: an operation that finds nothing leaves
   the field as it is (its description says so), and the result then tells the
