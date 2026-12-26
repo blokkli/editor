@@ -952,11 +952,41 @@ Strandbad, 23 prompts, three answers each; the 21 earlier prompts against
   two calls), which that model gets anyway. For case 22 the routing also loaded
   `update_text_fields` and `get_all_page_content`, 1,080 tokens that weren't
   called.
-- **Built from these results** (2026-12-26, not run with the model since):
-  `get_all_page_content` has every paragraph, nested as on the page, so a
-  gallery comes with its images in it. `get_readability_issues` has the flagged
-  paragraphs without the fields' whole texts. A text whose every change is
-  rejected is told once, with its reason, and not paragraph by paragraph.
+- **Built from these results** (2026-12-26): `get_all_page_content` has every
+  paragraph, nested as on the page, so a gallery comes with its images in it.
+  `get_readability_issues` has the flagged paragraphs without the fields' whole
+  texts. A text whose every change is rejected is told once, with its reason,
+  and not paragraph by paragraph.
+
+**Checked with the model** (the run `skills-2`, the same three conversations,
+the same day): all three pass.
+
+| Conversation  | Requests | The result that changed      | Characters    | The request after it reads |
+| ------------- | -------- | ---------------------------- | ------------- | -------------------------- |
+| Case 23       | 5 → 5    | the rewrite's, with a reject | 4,404 → 594   | 19,394 → 17,602 tokens     |
+| Case 22       | 3 → 3    | `get_readability_issues`     | 7,848 → 4,234 | 18,138 → 16,486 tokens     |
+| Cases 8, 9, 6 | 12 → 10  | `get_all_page_content`       | 5,115 → 5,484 | (another start, see below) |
+
+- **Case 23:** the rejection came as one rejected field with its reason, in the
+  result and in the rewrite's list. The agent asked for «Gesuch» again, as a
+  numbered list, without a question, and left «Auflagen» alone.
+- **Case 22:** the model called the rewrite with the four fields that the issues
+  name, as before. It has no use for the fields' texts.
+- **Case 8:** the question's option about the images is now "show the gallery
+  right after the introduction": the model knows that they are one. This start
+  isn't proof for the new result alone: the routing loaded `get_page_structure`
+  beside it this time, the model called both, and the structure has the gallery
+  too. The page was read twice for it (8,462 and 5,484 characters).
+- **Case 9** found the image without an alt text, which the run before missed.
+- **The cents don't compare:** 23.5 → 20.8 for the three, but the run before
+  wrote the conversation's head to the cache in case 23 and this one read it.
+  What the results save is what the table has: about 1,700 tokens in every
+  request after such a result.
+- **Remarks, both the small model's:** in case 23 the list says "bei
+  Grossveranstaltungen … haben Sie neunzig Tage Zeit" for a deadline of ninety
+  days before the event: the number is kept, the sense is turned. In case 22 the
+  hours came out as "22 Uhr", which is the page's form and not the style guide's
+  ("22.00 Uhr", as the run before wrote them).
 
 **The rest of the run `skills`** (six conversations more, the same day): no
 finding. The seven conversations that the run `new-prompt` has too, which was
