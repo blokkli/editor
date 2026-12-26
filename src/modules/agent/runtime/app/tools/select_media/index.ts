@@ -35,6 +35,7 @@ export type SelectMediaItem = z.infer<typeof mediaItemSchema>
 
 export default defineBlokkliAgentTool({
   name: 'select_media',
+  summary: 'Let the user pick one of several media.',
   description:
     'Show a thumbnail grid of media items for the user to select from. Use this when search_media returns multiple results and you want the user to choose one.',
   category: 'query',

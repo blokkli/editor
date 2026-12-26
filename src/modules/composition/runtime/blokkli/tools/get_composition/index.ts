@@ -24,6 +24,8 @@ const NOTICES = {
 
 export default defineBlokkliAgentTool({
   name: 'get_composition',
+  summary:
+    "Read a composition's source, its texts and the paragraphs it places.",
   description:
     "Get the source of a composition paragraph: its markup and <style> block, its texts in the page language, and the current values of the paragraphs it places (an image's media, a link's link and label). Call this before edit_composition or update_composition. Once is enough: an edit's result shows the lines it changed, and every write returns the source's new version. Read again when an old_string isn't found or a version is refused.",
   category: 'query',

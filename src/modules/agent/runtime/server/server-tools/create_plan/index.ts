@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { defineServerSideTool } from '..'
+import { PLAN_APPROVED } from '../../helpers/plan'
 import type { ServerPlanStep } from '../../helpers/plan'
 import { transformText } from '../../helpers/text'
 import { ToolResult } from '../../../shared/toolResult'
@@ -98,7 +99,7 @@ export default defineServerSideTool({
     return {
       result: ToolResult.of({
         approved: true,
-        message: 'Plan approved. Start executing now.',
+        message: PLAN_APPROVED,
         current_step: {
           label: firstStep.label,
           description: firstStep.description,

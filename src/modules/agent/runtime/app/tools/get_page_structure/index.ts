@@ -127,6 +127,8 @@ function doneLabel($t: TextProvider, count: number): string {
 
 export default defineBlokkliAgentTool({
   name: 'get_page_structure',
+  summary:
+    'The page, or one paragraph with what is in it, as a tree with short previews: for where things are.',
   description:
     'Get page structure as an XML tree of paragraphs, their fields, and content previews. Without a UUID, returns the full page with its own options (<PageOption>, e.g. whether the page shows a header). With a UUID, returns that paragraph and its subtree.',
   category: 'query',

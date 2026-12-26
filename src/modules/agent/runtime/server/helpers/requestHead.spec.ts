@@ -230,9 +230,9 @@ describe('buildHead', () => {
       ['## Role', undefined],
       ['## Rules', undefined],
       // What every conversation of the site begins with.
-      ['## Additional Tools', '1h'],
+      ['## Tools to load', '1h'],
       // What the pages with the same skills share.
-      ['## Available Skills', '1h'],
+      ['## Skills', '1h'],
       ['## Page', undefined],
       // This page's tools and system prompt.
       ['## Bundles', '1h'],
@@ -305,26 +305,80 @@ describe('buildHead', () => {
       ],
     })
     const list = sections.find((s) => s.id === 'available-tools')!.content
-    expect(list).toContain(
-      '### `replace_text`\nReplace a text. Only in the edit mode "editing".',
-    )
+    expect(list).toContain('- `replace_text`: Replace a text. (editing)')
     expect(list).not.toContain('Takes the text to find')
     // A tool without a summary is listed with its description.
-    expect(list).toContain('### `search_text`\nSearches the page.')
+    expect(list).toContain('- `search_text`: Searches the page.')
     expect(tools.find((t) => t.name === 'replace_text')!.description).toBe(
       'Replaces a text of the page. Takes the text to find and the new one. Only in the edit mode "editing".',
     )
   })
 
+  // A name and a sentence each: a tool's description and parameters come
+  // when it's loaded.
+  it('lists the tools to load in two groups: those that read, and those that change the page', () => {
+    const lazy = (
+      name: string,
+      category: 'query' | 'mutation',
+      modes: ServerToolMetadata['modes'],
+    ): ServerToolMetadata => ({
+      name,
+      description: `Describes ${name}.\nIn two lines.`,
+      category,
+      modes,
+      paramsSchema: z.object({}),
+      lazy: true,
+    })
+    const { sections } = head({
+      clientTools: [
+        ...clientTools,
+        lazy('move_text', 'mutation', ['editing', 'translating']),
+        lazy('delete_text', 'mutation', ['editing']),
+        lazy('read_text', 'query', [
+          'editing',
+          'translating',
+          'readonly',
+          'review',
+        ]),
+      ],
+    })
+    const list = sections.find((s) => s.id === 'available-tools')!.content
+    expect(list.slice(list.indexOf('They read:'))).toBe(
+      [
+        'They read:',
+        '',
+        '- `read_text`: Describes read_text. In two lines.',
+        '- `search_text`: Searches the page.',
+        '',
+        'They change the page:',
+        '',
+        '- `delete_text`: Describes delete_text. In two lines. (editing)',
+        '- `move_text`: Describes move_text. In two lines. (editing, translating)',
+      ].join('\n'),
+    )
+  })
+
   it('lists the tools to load in a section, and names none in the tools that load', () => {
     const { sections, tools } = head()
-    expect(sections.find((s) => s.id === 'available-tools')!.content).toMatch(
-      /### `search_text`\nSearches the page\.$/,
+    const list = sections.find((s) => s.id === 'available-tools')!
+    expect(list.content).toMatch(
+      /\n\nThey read:\n\n- `search_text`: Searches the page\.$/,
     )
+    // No tool of this page changes it: no heading for those.
+    expect(list.content).not.toContain('They change the page')
     const definition = (name: string) =>
       JSON.stringify(tools.find((t) => t.name === name))
     expect(definition('load_tools')).not.toContain('search_text')
     expect(definition('load_skills')).not.toContain('searching')
+    // The tool that loads them names the list by its title.
+    expect(definition('load_tools')).toContain(`\\"${list.name}\\"`)
+  })
+
+  it('lists the skills of the page, each in a line', () => {
+    const { sections } = head()
+    expect(sections.find((s) => s.id === 'available-skills')!.content).toMatch(
+      /\n\n- `searching` \(Searching\): How to search the page\.$/,
+    )
   })
 
   // The tools are the beginning of every request. What differs there between

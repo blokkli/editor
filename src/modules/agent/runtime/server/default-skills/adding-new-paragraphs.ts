@@ -4,7 +4,7 @@ export default defineBlokkliAgentSkill({
   name: 'adding-new-paragraphs',
   label: { en: 'Adding new paragraphs', de: 'Neue Blöcke hinzufügen' },
   description:
-    'How to add new paragraphs. LOAD THIS THE FIRST TIME BEFORE CALLING add_paragraphs!!!',
+    'Load it before you add paragraphs for the first time in a conversation: how to nest them, fill their fields and place them.',
   getContents: () => `
 - paragraphs can be NESTED! More often than not a paragraph such as an accordeon, section, grid, etc. will have paragraph fields for nested paragraphs
 - Before adding paragraphs, THINK how you want to structure them! For example, when asked to "create a section about XYZ", check which paragraph is most appropriate for that

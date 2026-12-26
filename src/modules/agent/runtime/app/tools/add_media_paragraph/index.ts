@@ -24,6 +24,7 @@ export const resultSchema = mutationResultSchema
 
 export default defineBlokkliAgentTool({
   name: 'add_media_paragraph',
+  summary: 'Add a paragraph for a media that search_media found.',
   description:
     'Add a paragraph using a media item from the library. Use search_media first to find media items, then use this tool to add one to the page.',
   category: 'mutation',

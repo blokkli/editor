@@ -16,6 +16,7 @@ const resultSchema = z.object({
 
 export default defineBlokkliAgentTool({
   name: 'get_advanced_chart_config',
+  summary: "Read an advanced chart's configuration.",
   description:
     'Read the raw ECharts option object from an advanced chart. Refuses charts whose type is not "advanced"; use get_chart_data for those.',
   category: 'query',

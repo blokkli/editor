@@ -38,19 +38,19 @@ const STRIP_SELECTOR = [
 
 export default defineBlokkliAgentTool({
   name: 'get_page_text',
+  summary:
+    'The page as the user sees it, as Markdown: for what the page says. Not a source for a change.',
   description:
-    'Get the rendered page as Markdown — exactly what the user sees, in ' +
-    'reading order, with headings/lists/tables preserved and content from ' +
-    'referenced entities (teasers, etc.) included because it reads from the ' +
-    'actual DOM. ALWAYS PREFER this over `get_all_page_content` for any ' +
-    'question about page meaning or content ("what does this page say", ' +
-    '"summarize the page", "write an intro that matches the content", ' +
-    '"translate the page"). Reach for `get_all_page_content` only when you ' +
-    'need per-block UUIDs to act on specific blocks.\n' +
-    'READ-ONLY REFERENCE: this is the RENDERED page, not stored field values. ' +
-    'The backend rewrites text while rendering, and some of this text belongs ' +
-    'to no editable field at all. Never copy a passage from here into a field ' +
-    'update — read the field with `get_content_fields` and edit what that ' +
+    'Get the rendered page as Markdown: what the user sees, in reading ' +
+    'order, with its headings, lists and tables, and with the content of ' +
+    'referenced entities (teasers, etc.), since it reads the rendered page. ' +
+    'For what the page says: a summary, a question about its content, an ' +
+    'intro that matches it. It has no UUIDs: to act on paragraphs, find ' +
+    'them with `get_all_page_content`.\n' +
+    'This is the rendered page, not the stored field values. The backend ' +
+    'rewrites text while rendering, and some of this text belongs to no ' +
+    'editable field at all. Never copy a passage from here into a field ' +
+    'update: read the field with `get_content_fields` and edit what that ' +
     'returns.',
   category: 'query',
   lazy: true,

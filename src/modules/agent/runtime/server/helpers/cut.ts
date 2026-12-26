@@ -4,6 +4,7 @@ import type {
   GenericNoteBlock,
   UsageTurn,
 } from '../../shared/types'
+import { PLAN_RULES } from './plan'
 import type { ServerPlan } from './plan'
 
 /**
@@ -83,8 +84,9 @@ const STEP_STATUS = {
 } as const
 
 /**
- * A running plan and how far it is, or null when no step of it is open. The
- * model read it from the results of the plan's tools, which a cut removes.
+ * A running plan, how far it is and how it goes on, or null when no step of
+ * it is open. The model read all of it from the results of the plan's tools,
+ * which a cut removes.
  */
 export function planProgress(plan: ServerPlan): string | null {
   if (plan.steps.every((step) => step.status === 'completed')) return null
@@ -94,6 +96,7 @@ export function planProgress(plan: ServerPlan): string | null {
       const line = `${i + 1}. ${step.label} (${STEP_STATUS[step.status]})`
       return step.status === 'completed' ? line : `${line}: ${step.description}`
     }),
+    `Go on with it: ${PLAN_RULES}`,
   ].join('\n')
 }
 

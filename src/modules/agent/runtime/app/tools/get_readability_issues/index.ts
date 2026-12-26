@@ -31,6 +31,7 @@ type Result = z.infer<typeof resultSchema>
 
 export default defineBlokkliAgentTool({
   name: 'get_readability_issues',
+  summary: "Run the page's checks and list what they flag.",
   description:
     'Run all readability analyzers against the full page. Returns an object keyed by paragraph UUID and field name, with the current field value and a list of issues. Each issue contains the flagged text segment, impact, and scores. Use the result to call update_text_fields directly.',
   category: 'query',

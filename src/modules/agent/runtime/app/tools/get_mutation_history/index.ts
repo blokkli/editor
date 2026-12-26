@@ -49,6 +49,7 @@ export const resultSchema = z.object({
 
 export default defineBlokkliAgentTool({
   name: 'get_mutation_history',
+  summary: "The editor's history: where it stands, and what can be undone.",
   description: `Get information about the mutation history. Returns current position, undo/redo availability, and optionally context mutations before/after the current position. Use with go_to_history_index to navigate.`,
   category: 'query',
   lazy: true,

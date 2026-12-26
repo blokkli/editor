@@ -48,6 +48,7 @@ const resultSchema = z.object({
 
 export default defineBlokkliAgentTool({
   name: 'get_chart_data',
+  summary: "Read a chart's data and settings.",
   description:
     'Get the current data of a chart. Returns chart type, categories, series, colors, footnotes, typeOptions, optional number/date formatting, and any bound dynamic data source. Use this to inspect a chart before updating it.',
   category: 'query',

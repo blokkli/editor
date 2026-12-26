@@ -172,6 +172,7 @@ export function buildHead(input: {
       name: tool.name,
       description: tool.description,
       ...(tool.summary ? { summary: tool.summary } : {}),
+      category: tool.category,
       modes: tool.modes,
       deferred: deferred(tool),
     })),

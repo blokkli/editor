@@ -27,8 +27,9 @@ export const resultSchema = z.array(
 
 export default defineBlokkliAgentTool({
   name: 'search_content',
+  summary: "Search the website's content, to link to it or to add it.",
   description:
-    'Search for content items by tab ID and query. The available tab IDs and their entity types are listed in the system prompt under "Content Search Tabs". Use the tab ID that matches the type of content you are looking for.',
+    'Search for content items by tab ID and query. The available tab IDs and their entity types are listed in the system prompt under "Search and checks". Use the tab ID that matches the type of content you are looking for.',
   category: 'query',
   lazy: true,
   requiredAdapterMethods: ['getContentSearchTabs', 'getContentSearchResults'],

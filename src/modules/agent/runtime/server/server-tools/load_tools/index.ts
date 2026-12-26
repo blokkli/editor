@@ -6,7 +6,7 @@ import { ToolResult } from '../../../shared/toolResult'
 export default defineServerSideTool({
   name: 'load_tools',
   description:
-    'Load additional tools by name before using them. You must call this before using any tool listed under "Additional Tools" in the system prompt. A tool is loaded for the rest of the conversation: load it once.',
+    'Load tools by name before using them. You must call this before using any tool listed under "Tools to load" in the system prompt. A tool is loaded for the rest of the conversation: load it once.',
 
   inputSchema() {
     // Any name, and none named here: the system prompt lists the tools to

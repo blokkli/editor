@@ -16,6 +16,7 @@ const resultSchema = z.object({
 
 export default defineBlokkliAgentTool({
   name: 'get_chart_type_options',
+  summary: 'The settings a type of chart has.',
   description:
     'Get available typeOptions for a chart type. Call this before setting typeOptions on create_chart or update_chart to know which keys are valid, their types, defaults, and allowed values.',
   category: 'query',

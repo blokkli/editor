@@ -136,9 +136,9 @@ it: `docs/modules/agent/architecture.md`, "The Conversation's History".
   the client sends it with `start` (`userLanguage`), and the server tells it
   with the editor's state (`settledLanguage`: that one, or the settled one, or
   the interface's). `LogEntry.language` records it; `log.language` is the last
-  one told. The section `interaction` says to keep to it. Its words and the
-  note's are the ones the model was checked with: change them only with a new
-  check ("The Model Test", below).
+  one told. The section `talking` says to keep to it. Its words and the note's
+  are the ones the model was checked with: change them only with a new check
+  ("The Model Test", below).
 - **The prefix guard** (`helpers/prefixGuard.ts`) compares each request with the
   one before it. With `enableMock` (the dev server, E2E builds, the unit spec) a
   rewrite throws; elsewhere it's logged. `Session/index.spec.ts` runs the loop
@@ -375,21 +375,48 @@ Built-in tools are in `runtime/app/tools/`. Projects can add custom tools in
 For complex tasks, the agent creates multi-step plans with labeled steps. The
 user approves or rejects the plan before execution. A step's description is what
 the user approves, not a note of the model to itself: `create_plan`'s schema and
-the `workflow` section of the system prompt say so, in words that were checked
-with the model. State is managed in `server/classes/Session/index.ts` and shown
-via the Plan UI component (`Panel/Plan`; the styleguide's entry "Plan"). The
-plan's tools are always declared and refuse a call that doesn't fit (a second
-plan, no open step); the model reads the plan's progress from their results, not
-from the system prompt.
+the `plans` section of the system prompt say so, in words that were checked with
+the model. State is managed in `server/classes/Session/index.ts` and shown via
+the Plan UI component (`Panel/Plan`; the styleguide's entry "Plan"). The plan's
+tools are always declared and refuse a call that doesn't fit (a second plan, no
+open step); the model reads the plan's progress from their results, not from the
+system prompt.
+
+The system prompt says when to make a plan, not how one runs: that is
+`PLAN_RULES` (`server/helpers/plan.ts`), which the model reads with the plan's
+approval (`PLAN_APPROVED`, `create_plan`'s result) and with a running plan after
+a summary (`planProgress`). Few conversations have a plan, and every one begins
+with the system prompt.
 
 ## System Prompts
 
 Assembled once per conversation from weighted sections in
 `runtime/server/default-system-prompts/`, by their `scope`: the `site` ones
 first (written from nothing of the page), then the `skills` one (the list of the
-page's skills), then the `page` ones. Sections cover agent role, workflow rules,
-the edit modes, how plans work, page architecture, available bundles, the skills
-and the tools to load, interaction rules, and security constraints.
+page's skills), then the `page` ones:
+
+| Scope    | Sections, in order                                                                                                                                                                                                                      |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `site`   | `role` (who the agent is, for whom), `page-structure` (the tools' terms), `editor` (the notes, the edit modes, the history), `work`, `plans` (when to make one), `talking`, `limits`, `available-tools` (the list of the tools to load) |
+| `skills` | `available-skills`                                                                                                                                                                                                                      |
+| `page`   | `page-context`, `paragraph-bundles`, `fragments`, `search-and-checks` (the tabs of `search_content`, the checks of `get_readability_issues`)                                                                                            |
+
+- **What a text of these sections is written by:** for the model that reads it
+  (plain sentences, a rule with its reason, no capitals for emphasis), each fact
+  once, and in the system prompt only what every conversation needs. What some
+  tasks need is in a skill, a tool's description or a tool's result (how a plan
+  runs: `PLAN_RULES`).
+- **The words that were checked with the model** stay as they are, or are
+  checked again ("The Model Test", below): the lines on the language, on a
+  paragraph's UUID and on attached images (`talking`, with a spec), and what a
+  plan's step is (`plans`).
+- **The lists are a line an item** (`system-prompts/helpers.ts`: `formatItem`,
+  `formatList`): ``- `id` (Label): what it is``. A bundle's line has its fields
+  by name; `get_bundle_info` has them in full.
+- **A text that names a section names its title:** `load_tools`' description
+  ("Tools to load"), `search_content`'s ("Search and checks"), the refusal of a
+  call that the mode doesn't allow ("Edit modes", a heading in `editor`).
+  `mode-context.test.ts` compares them.
 
 - A scope's context has only what the scope is written from
   (`system-prompts/types.ts`: `tools` and `isDebugMode`; then `skills`, without
@@ -403,8 +430,14 @@ and the tools to load, interaction rules, and security constraints.
   conversations share") has the rule: a new `site` section, or anything that
   goes into a tool's definition, must not differ between pages or users.
 - The transcript's sections carry their scope (`TranscriptSystemPrompt`).
-- A tool's optional `summary` is its line in the list of tools to load, in place
-  of its description (`available-tools`). No built-in tool has one yet.
+- A tool's `summary` is its line in the list of tools to load, in place of its
+  description (`available-tools`): a sentence on what it's for. The list has two
+  groups by the tool's `category` (those that read, those that change the page),
+  and marks a tool that isn't for every mode. Every lazy built-in tool has a
+  summary: without one, the tool's whole description is in the part of the
+  system prompt that every conversation begins with (`mode-context.test.ts`
+  refuses a line of 180 characters or more). The description is what the model
+  gets when it loads the tool: how to call it.
 
 Projects can add custom sections in `blokkli/system-prompts/*.ts` using
 `defineBlokkliAgentSystemPrompt()`.

@@ -25,6 +25,7 @@ export const resultSchema = z.object({
 
 export default defineBlokkliAgentTool({
   name: 'web_fetch',
+  summary: 'Read a web page of an allowed website, as Markdown.',
   description:
     'Fetch and extract content from a web page. Only allowed origins can be fetched. By default returns Markdown which preserves document structure (headings, lists, links). Use format="html" if you need the raw HTML.',
   category: 'query',

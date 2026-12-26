@@ -76,6 +76,7 @@ const paramsSchema = z.object({
 
 export default defineBlokkliAgentTool({
   name: 'update_chart',
+  summary: "Change a chart's data or settings.",
   description:
     'Update an existing chart. Provide only the properties you want to change — they will be merged with the current chart data. Arrays (series, categories, footnotes) are replaced entirely when provided, not merged element-by-element.',
   category: 'mutation',

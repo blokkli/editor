@@ -4,7 +4,7 @@ export default defineBlokkliAgentSkill({
   name: 'assess-and-fix-readability',
   label: { en: 'Fix Readability', de: 'Lesbarkeit verbessern' },
   description:
-    'Load this skill when asked to check, fix, or improve readability of texts on the page.',
+    "Load it when the user asks to check or improve how readable the page's texts are.",
   tools: [
     'get_readability_issues',
     'check_readability_for_texts',

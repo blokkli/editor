@@ -4,7 +4,7 @@ export default defineBlokkliAgentSkill({
   name: 'page-review',
   label: { en: 'Page Review', de: 'Seiten-Review' },
   description:
-    'Tool guidance for reviewing page content. Load this when asked to do a full page review.',
+    'Load it for a review of the whole page: which tools to read the page with.',
   getContents: () => `
 # Page Review - Tool Guide
 

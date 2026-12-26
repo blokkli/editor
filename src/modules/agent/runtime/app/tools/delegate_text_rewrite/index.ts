@@ -99,6 +99,8 @@ export const resultSchema = fieldDiffResultSchema
 
 export default defineBlokkliAgentTool({
   name: 'delegate_text_rewrite',
+  summary:
+    'Have texts rewritten, translated or written while the user watches: for several texts, or long ones.',
   description:
     'Rewrite, translate, fix readability, or generate text fields with live streaming preview. Set `request` to the chosen template and its parameters (see the request field). The content will be streamed live into the page for immediate visual feedback.',
   category: 'mutation',

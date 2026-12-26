@@ -79,6 +79,7 @@ export const resultSchema = z.object({
 
 export default defineBlokkliAgentTool({
   name: 'find_paragraphs',
+  summary: 'Find paragraphs by bundle, place, text or options.',
   description:
     'Find paragraphs matching multiple filter criteria. Supports filtering by bundle, structure (nesting, parent, field), content, and options. Returns paginated results. containsText does simple case-insensitive substring matching. For regex or match snippets, use search_text instead.',
   category: 'query',

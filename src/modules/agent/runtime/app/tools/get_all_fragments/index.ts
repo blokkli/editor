@@ -18,6 +18,7 @@ export const resultSchema = z
 
 export default defineBlokkliAgentTool({
   name: 'get_all_fragments',
+  summary: 'The fragments that can be added to the page.',
   description: 'Get all available fragments that can be added to the page',
   category: 'query',
   modes: ['readonly', 'editing', 'translating', 'review'],

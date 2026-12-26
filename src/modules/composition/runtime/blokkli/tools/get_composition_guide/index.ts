@@ -12,6 +12,7 @@ import {
 
 export default defineBlokkliAgentTool({
   name: 'get_composition_guide',
+  summary: 'The guide to writing compositions.',
   description:
     "Get the guide to compositions: what the markup may hold, the site's paragraphs a composition places (images, links), the rules of its CSS, the design tokens, the breakpoints and the site's own conventions. Call it once before you write a composition, and again after the conversation was replaced by a summary: the guide is gone with its messages then.",
   category: 'query',

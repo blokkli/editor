@@ -8,7 +8,7 @@ import type { SelectedBlock } from '#blokkli/agent/shared/types'
  * ABSENCE of a selection marker as "nothing was selected when the user wrote
  * this". A prompt that skips the snapshot doesn't merely omit context — it
  * asserts an empty selection. See the selection rules in the
- * `important-rules` system prompt.
+ * `editor` section of the system prompt.
  *
  * The blocks come from the page's data, never from the editor's rendered
  * blocks: right after a history restore (the edit of a message), the

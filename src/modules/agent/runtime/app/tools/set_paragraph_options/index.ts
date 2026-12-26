@@ -26,6 +26,7 @@ export const resultSchema = mutationResultSchema
 
 export default defineBlokkliAgentTool({
   name: 'set_paragraph_options',
+  summary: 'Set options of paragraphs.',
   description:
     'Set options on one or more paragraphs. Each paragraph entry contains a UUID and an options object with key-value pairs.',
   category: 'mutation',

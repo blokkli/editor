@@ -706,8 +706,8 @@ export class Session {
 
   /**
    * The text that sends the model back to a running plan's current step,
-   * or null when no step is open. The system prompt says how plans work, not
-   * how far one is, so the text names the step.
+   * or null when no step is open. The plan's approval says how a plan runs,
+   * not how far it is, so the text names the step.
    */
   private planContinuation(): string | null {
     const steps = this.plan?.steps ?? []
@@ -1239,7 +1239,7 @@ export class Session {
                   round.result(
                     toolUseId,
                     ToolResult.error(
-                      `The tool "${made.name}" is not available in the current edit mode ("${this.pageContext?.editMode}"). The section "Edit Modes" of the system prompt says what each mode allows.`,
+                      `The tool "${made.name}" is not available in the current edit mode ("${this.pageContext?.editMode}"). The section "Edit modes" of the system prompt says what each mode allows.`,
                     ),
                   )
                   break

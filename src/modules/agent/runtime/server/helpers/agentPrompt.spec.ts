@@ -33,6 +33,7 @@ const tools: SystemPromptTool[] = [
   {
     name: 'search_text',
     description: 'Searches the page.',
+    category: 'query',
     modes: [],
     deferred: true,
   },

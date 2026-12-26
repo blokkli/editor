@@ -25,6 +25,7 @@ export const resultSchema = mutationResultSchema
 
 export default defineBlokkliAgentTool({
   name: 'replace_media_field',
+  summary: "Replace a paragraph's media.",
   description:
     'Replace the media on an existing paragraph field. Use get_content_fields first to see available reference fields, then search_media to find media items.',
   category: 'mutation',

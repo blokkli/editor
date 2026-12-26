@@ -55,6 +55,7 @@ type Result = z.infer<typeof resultSchema>
  */
 export default defineBlokkliAgentTool({
   name: 'get_town_data',
+  summary: 'The official fees and statistics of the town of Blockingen.',
   description:
     "Get the official numbers of the town of Blockingen: its fees or its statistics, in the page's language. Use them whenever a text needs fees, prices or figures about the town, and never invent any.",
   category: 'query',

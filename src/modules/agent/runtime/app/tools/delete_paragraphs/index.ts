@@ -14,6 +14,7 @@ export const resultSchema = mutationResultSchema
 
 export default defineBlokkliAgentTool({
   name: 'delete_paragraphs',
+  summary: 'Delete paragraphs.',
   description: 'Delete one or more paragraphs from the page.',
   category: 'mutation',
   lazy: true,

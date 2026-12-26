@@ -1,42 +1,41 @@
+import type { BlockBundle } from '../../shared/types'
 import { defineBlokkliAgentSystemPrompt } from '../system-prompts'
-import { formatItems } from '../system-prompts/helpers'
+import { asSentence, formatList, formatName } from '../system-prompts/helpers'
+
+/** A bundle's line: what it is, and its fields by name. */
+function line(bundle: BlockBundle): string {
+  if (bundle.id === 'from_library') {
+    return `- ${formatName(bundle.id, 'From Library')}: A reusable paragraph from the library. Its content can't be changed on this page; it can be moved, deleted or detached.`
+  }
+
+  const name = formatName(bundle.id, bundle.label)
+  const paragraphFields = bundle.paragraphFields.map((field) =>
+    field.readOnly ? `${field.name} (read-only)` : field.name,
+  )
+  const contentFields = bundle.contentFields.map((field) => field.name)
+
+  return [
+    bundle.description
+      ? `- ${name}: ${asSentence(bundle.description)}`
+      : `- ${name}.`,
+    paragraphFields.length
+      ? `Paragraphs in: ${paragraphFields.join(', ')}.`
+      : '',
+    contentFields.length ? `Content: ${contentFields.join(', ')}.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
 
 export default defineBlokkliAgentSystemPrompt({
   id: 'paragraph-bundles',
-  title: 'Available Paragraph Bundles',
+  title: 'Paragraph types',
   weight: 810,
   scope: 'page',
   getPrompt: (context) => {
-    return formatItems(
-      context.pageContext.bundles.map((b) => {
-        if (b.id === 'from_library') {
-          return {
-            id: 'from_library',
-            label: 'From Library',
-            description:
-              'A reusable paragraph from the library. Its content can not be edited, but it can be moved, deleted or detached.',
-          }
-        }
-        const paragraphFields = b.paragraphFields
-          .map((v) => (v.readOnly ? `${v.name} (read-only)` : v.name))
-          .join(', ')
-        const contentFields = b.contentFields.map((v) => v.name).join(', ')
-        const lines = [b.description]
-
-        if (paragraphFields.length) {
-          lines.push(`Paragraph Fields: [${paragraphFields}]`)
-        }
-        if (contentFields) {
-          lines.push(`Content Fields: [${contentFields}]`)
-        }
-        return {
-          id: b.id,
-          label: b.label,
-          description: lines.join('\n\n'),
-        }
-      }),
-      undefined,
-      'Use `get_bundle_info` with a parent UUID and field name to get full details about which bundles can be added and what fields they have.',
+    return formatList(
+      "The bundles that can be used on this page. get_bundle_info says which of them a field takes, and has a bundle's fields in full.",
+      context.pageContext.bundles.map(line),
     )
   },
 })

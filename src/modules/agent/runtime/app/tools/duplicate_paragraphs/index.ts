@@ -27,6 +27,8 @@ export const resultSchema = mutationResultSchema
 
 export default defineBlokkliAgentTool({
   name: 'duplicate_paragraphs',
+  summary:
+    'Duplicate paragraphs with all that is in them, in place or elsewhere.',
   description:
     'Duplicate one or more paragraphs, with ALL their child paragraphs. Without parent parameter, duplicates in the same field. With parent parameter, duplicates to a different field.',
   category: 'mutation',

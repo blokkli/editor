@@ -35,6 +35,7 @@ export type SearchMediaResult = z.infer<typeof resultSchema>
 
 export default defineBlokkliAgentTool({
   name: 'search_media',
+  summary: 'Search the media library.',
   description:
     'Search the media library for images, videos, and other media. Returns media items that can be added to the page using add_media_paragraph. If more than one matching media is found: USE THE select_media TOOL TO LET THE USER PICK.',
   category: 'query',

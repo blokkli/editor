@@ -16,6 +16,7 @@ export const resultSchema = mutationResultSchema
 
 export default defineBlokkliAgentTool({
   name: 'go_to_history_index',
+  summary: 'Go to an entry of the history: undo and redo.',
   description: `Navigate to a specific point in mutation history (undo/redo). -1 = pristine state, 0 = first mutation, etc.`,
   category: 'mutation',
   lazy: true,

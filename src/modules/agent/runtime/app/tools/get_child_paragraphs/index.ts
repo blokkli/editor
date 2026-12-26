@@ -36,6 +36,8 @@ export const resultSchema = z.object({
 
 export default defineBlokkliAgentTool({
   name: 'get_child_paragraphs',
+  summary:
+    'The fields of the page or of a paragraph, with the paragraphs in them.',
   description:
     'Get all child fields and paragraphs for the page or a paragraph. Returns parent objects ready for use with add_paragraphs. Use this to understand structure before adding paragraphs.',
   category: 'query',

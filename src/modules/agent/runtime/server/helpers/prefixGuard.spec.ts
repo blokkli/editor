@@ -13,7 +13,7 @@ function request(overrides: Partial<GuardedRequest> = {}): GuardedRequest {
     model: 'model-a',
     systemPrompt: [
       { text: '## Role\n\nYou edit pages.', cacheHint: '1h' },
-      { text: '## Additional Tools\n\n- search' },
+      { text: '## Tools to load\n\n- search' },
     ],
     tools: [tool('add'), tool('read')],
     messages: [{ role: 'user', content: 'Hello' }],
@@ -183,7 +183,7 @@ describe('PrefixGuard', () => {
       request({
         systemPrompt: [
           { text: '## Role\n\nYou edit pages.' },
-          { text: '## Additional Tools\n\n- search', cacheHint: '1h' },
+          { text: '## Tools to load\n\n- search', cacheHint: '1h' },
         ],
       }),
     )
@@ -197,7 +197,7 @@ describe('PrefixGuard', () => {
       request({
         systemPrompt: [
           { text: '## Role\n\nYou edit pages.', cacheHint: '1h' },
-          { text: '## Additional Tools\n\n- nothing' },
+          { text: '## Tools to load\n\n- nothing' },
           { text: '## PLAN MODE ENABLED\n\nStep 1' },
         ],
       }),
@@ -205,7 +205,7 @@ describe('PrefixGuard', () => {
     expect(verdict).toEqual({
       unchanged: false,
       changes: [
-        { part: 'system', detail: 'block 1 ("## Additional Tools") differs' },
+        { part: 'system', detail: 'block 1 ("## Tools to load") differs' },
       ],
     })
   })

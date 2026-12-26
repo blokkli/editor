@@ -97,7 +97,7 @@ describe('agent: refuses out-of-mode tool calls at execution time', async () => 
       'is not available in the current edit mode ("readonly")',
     )
 
-    expect(payload.error).toContain('The section "Edit Modes"')
+    expect(payload.error).toContain('The section "Edit modes"')
 
     // …and the mutation never ran: no block was created. The tool is
     // declared all the same, and says which mode it is for.

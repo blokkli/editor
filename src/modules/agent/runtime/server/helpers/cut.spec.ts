@@ -8,6 +8,7 @@ import {
   withSummaryRequest,
 } from './cut'
 import type { GenericMessage } from '../../shared/types'
+import { PLAN_APPROVED, PLAN_RULES } from './plan'
 import type { ServerPlan } from './plan'
 
 const plan: ServerPlan = {
@@ -85,14 +86,34 @@ describe('withSummaryRequest', () => {
   })
 })
 
+// What the system prompt said for every conversation, where few have a plan.
+describe('how a plan runs', () => {
+  it('comes with the approval of a plan', () => {
+    expect(PLAN_APPROVED).toBe(
+      `The user approved the plan. Work through it now, in this turn: ${PLAN_RULES}`,
+    )
+  })
+
+  it('names the tool that ends a step, and when the plan ends', () => {
+    expect(PLAN_RULES).toContain(
+      "do the current step's work with your tools, then call complete_plan_step, whose result names the next step.",
+    )
+    expect(PLAN_RULES).toContain(
+      'The plan ends when complete_plan_step says that all steps are completed',
+    )
+  })
+})
+
 describe('planProgress', () => {
-  it('says how far the plan is', () => {
+  // The plan's approval said how a plan runs, and the cut removed it.
+  it('says how far the plan is, and how it goes on', () => {
     expect(planProgress(plan)).toBe(
       [
         'The plan "Two changes" is running. Its steps:',
         '1. First (done)',
         '2. Second (the current step): Write the second.',
         '3. Third (open): Write the third.',
+        `Go on with it: ${PLAN_RULES}`,
       ].join('\n'),
     )
   })

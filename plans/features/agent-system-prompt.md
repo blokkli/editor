@@ -840,6 +840,32 @@ transcript's requests, point 9).
 An E2E spec holds it: `test/e2e-drupal/features/agent/shared-head.test.ts`, two
 kinds of page and two users with other permissions.
 
+## The head with the new prompt (2026-12-26)
+
+The same capture, with the new texts (58 heads). The figures are the front
+page's; a detail page's head is 29,500 characters.
+
+| Part                                     | Before     | Now        | Scope    |
+| ---------------------------------------- | ---------- | ---------- | -------- |
+| 9 loaded tools                           | 11,000     | 11,000     |          |
+| The hand-written sections (8, now 7)     | 11,300     | 8,300      | `site`   |
+| `available-tools`                        | 16,000     | 4,800      | `site`   |
+| `available-skills`                       | 2,000      | 1,950      | `skills` |
+| The page's sections (3, now 4)           | 4,800      | 4,000      | `page`   |
+| **The head**                             | **45,200** | **30,050** |          |
+| 53 deferred tool definitions (not in it) | 59,500     | 59,100     |          |
+
+- **A third less:** about 7,500 tokens in place of 11,300. Two thirds of it are
+  the list of tools: a name and a sentence each (a tool's `summary`), in place
+  of its description, which the model gets when it loads the tool.
+- **What two pages share** is 26,050 of 30,050 characters (87%; it was 89% of a
+  larger head): the tools, the site's sections and the list of skills. As
+  before, no part differs by the user, and only the page's sections differ
+  between two heads (14 among 58).
+- **At Sonnet's prices,** a new conversation's head on another page than the
+  last one's costs 0.5 cents (6,500 tokens read, 1,000 written for an hour),
+  where it was 0.6.
+
 ## The order of the work
 
 1. The model and its effort (point 1): done.
@@ -879,8 +905,12 @@ kinds of page and two users with other permissions.
    skills' descriptions, the plan's text for the approval (V2), the texts that
    name a section, where every old line went, and seven points to decide. Jan
    reads it.
-6. The new prompt is built. The model test, all cases, against the baseline.
-   Then the head's size again.
+6. The new prompt: built (2026-12-26), as the draft has it, and the head's size
+   measured again ("The head with the new prompt", above). **Still to do: the
+   model test, all cases, against the baseline** (`tmp/agent-test/baseline/`).
+   Nothing of the new texts has been read by the real model yet. The draft's
+   seven points to decide were built with the draft's own choice; 1, 5 and 6 are
+   answered by that run.
 
 ## Not part of this
 

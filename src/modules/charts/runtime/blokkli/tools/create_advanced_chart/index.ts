@@ -22,6 +22,8 @@ const paramsSchema = z.object({
 
 export default defineBlokkliAgentTool({
   name: 'create_advanced_chart',
+  summary:
+    "Create a chart from an ECharts configuration, for what create_chart can't do.",
   description:
     'Create a new advanced chart that renders a raw ECharts option object. Use this only when the user needs a chart type or layout not covered by the structured chart types (bar, line, pie, area, donut, heatmap, radialBar, radar, agePyramid). For those, use create_chart instead.',
   category: 'mutation',

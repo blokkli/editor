@@ -272,6 +272,7 @@ export const resultSchema = z.object({ fees: z.record(z.string(), z.number()) })
 
 export default defineBlokkliAgentTool({
   name: 'get_fees',
+  summary: 'The official fees of the town.',
   description: 'Get the official fees. Never invent fees.',
   category: 'query',
   lazy: true,
@@ -294,9 +295,12 @@ export default defineBlokkliAgentTool({
 
 - **Export the schemas:** the generated types read them, so that prompts can run
   the tool typed (`runTool`).
-- **`lazy: true`** keeps the tool's parameters out of the agent's context until
-  the agent, a skill or a prompt loads it. Keep the three to five tools the
-  agent uses most not lazy.
+- **`lazy: true`** keeps the tool's description and parameters out of the
+  agent's context until the agent, a skill or a prompt loads it. Keep the three
+  to five tools the agent uses most not lazy.
+- **`summary`** is a lazy tool's line in the system prompt's list of tools to
+  load: one sentence on what it's for. Without it, the list has the whole
+  description, in every conversation. The description says how to use the tool.
 - **`modes`** are the edit modes in which the tool can be called. The agent sees
   the tool in every mode (with its modes in the description), and a call in
   another mode is refused.

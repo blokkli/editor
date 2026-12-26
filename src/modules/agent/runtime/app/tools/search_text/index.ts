@@ -47,6 +47,7 @@ export const resultSchema = z.object({
 
 export default defineBlokkliAgentTool({
   name: 'search_text',
+  summary: "Search the page's texts, also by regular expression.",
   description:
     'Search for text in paragraph content. Returns paragraphs containing matches with text snippets. Only searches text directly in each paragraph, not in nested child paragraphs. For regex, use /pattern/flags format (e.g., "/hello|world/gi").\nSearches editable field values first and falls back to the rendered page, so it also finds text no field holds. Check `source` on each match before acting: "field" snippets are stored values you can reuse as edit targets, "rendered" snippets are display-only and may not exist in any field.',
   category: 'query',

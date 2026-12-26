@@ -4,7 +4,7 @@ export default defineBlokkliAgentSkill({
   name: 'rewrite-and-translate',
   label: { en: 'Rewrite and Translate', de: 'Umschreiben und Übersetzen' },
   description:
-    'ALWAYS use this skill when asked to rewrite OR translate texts.',
+    'Load it before you rewrite or translate texts: when to write a text yourself and when to delegate it, and how the user approves it.',
   tools: ['delegate_text_rewrite', 'update_text_fields'],
   getContents: () => `
 ## delegate_text_rewrite — Template-Based Rewriting

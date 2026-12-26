@@ -310,10 +310,10 @@ result):
 
 ## Lazy Tools
 
-Mark tools as `lazy: true` to keep their parameters out of the model's context
-until it needs them. The LLM sees their name and description in the system
-prompt and loads them on demand via the built-in `load_tools` tool (a skill or a
-prompt can load them too):
+Mark tools as `lazy: true` to keep their descriptions and parameters out of the
+model's context until it needs them. The LLM sees their name and a sentence on
+what they're for in the system prompt, and loads them on demand via the built-in
+`load_tools` tool (a skill or a prompt can load them too):
 
 ```ts
 export default defineBlokkliAgentTool({
@@ -333,6 +333,10 @@ tool's description when it loads it. So give a lazy tool a `summary`: one
 sentence on what it's for, which is its line in the list. The description then
 says how to use it, and is read only by a conversation that needs the tool.
 Without a summary, the list has the whole description.
+
+The list has two groups, by a tool's `category`: the tools that read (`query`)
+and the ones that change the page (`mutation`). A tool that isn't for every edit
+mode is marked with its modes.
 
 A conversation's list of tools never changes: every tool is declared with its
 first request, the lazy ones deferred (Anthropic's `defer_loading`), and the

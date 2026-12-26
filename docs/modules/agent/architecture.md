@@ -143,13 +143,16 @@ For complex tasks, the LLM can create a multi-step plan:
 1. The LLM calls `create_plan` with a title and steps, each with a label and a
    description of what it will do
 2. The client shows the plan for user approval, with every description in view
-3. On approval, the tool's result names the first step
+3. On approval, the tool's result names the first step, and says how a plan runs
 4. After each step, the LLM calls `complete_plan_step`, whose result names the
    next step; after the last one, the plan is done
 
-How far a plan is isn't in the system prompt (which never changes): the model
-reads it from these results, and the editor shows the list to the user. Both
-tools are always declared. `create_plan` refuses a second plan while one runs,
+The system prompt only says when to make a plan. How one runs comes with the
+approval, and again with a running plan after a summary: few conversations have
+a plan, and every conversation begins with the system prompt. How far a plan is
+isn't in the system prompt either (which never changes): the model reads it from
+these results, and the editor shows the list to the user. Both tools are always
+declared. `create_plan` refuses a second plan while one runs,
 `complete_plan_step` refuses when none does. When the model answers with text
 while a step is open, the server sends it back with a message that names the
 step.

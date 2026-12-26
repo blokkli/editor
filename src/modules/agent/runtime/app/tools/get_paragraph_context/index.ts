@@ -161,6 +161,8 @@ export const resultSchema = z.object({
 
 export default defineBlokkliAgentTool({
   name: 'get_paragraph_context',
+  summary:
+    'All about one paragraph: its parents, siblings, children, fields and options.',
   description:
     'Get comprehensive context for a single paragraph including parent chain, siblings, children, content fields, and options. Preferred over multiple individual tool calls.',
   category: 'query',

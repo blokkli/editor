@@ -4,7 +4,7 @@ export default defineBlokkliAgentSkill({
   name: 'charts',
   label: { en: 'Working with charts', de: 'Arbeiten mit Diagrammen' },
   description:
-    'Load this when the user asks about charts or when you need to create or update a chart!',
+    'Load it before you create or change a chart, or answer a question about one.',
   tools: [
     'create_chart',
     'update_chart',

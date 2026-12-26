@@ -10,6 +10,8 @@ export type SystemPromptTool = {
   description: string
   /** What the tool is for, in a sentence, if it says. */
   summary?: string
+  /** Whether the tool reads (`query`) or changes the page (`mutation`). */
+  category: 'query' | 'mutation'
   /** The edit modes in which the tool can be called. */
   modes: EditMode[]
   /**

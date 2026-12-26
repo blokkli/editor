@@ -76,6 +76,7 @@ export const resultSchema = z.object({
 
 export default defineBlokkliAgentTool({
   name: 'get_bundle_info',
+  summary: 'The bundles a field takes, with their fields and options.',
   description:
     'Get detailed information about which paragraph types can be added to a specific field, including their content fields and paragraph fields (for nested paragraphs).',
   category: 'query',

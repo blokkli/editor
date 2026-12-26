@@ -26,6 +26,17 @@ export const planSchema = z.object({
 
 export type ServerPlan = z.infer<typeof planSchema>
 
+/**
+ * How a plan runs. The model reads it where a plan runs: with the plan's
+ * approval, and with a running plan after a summary. Not in the system
+ * prompt, which every conversation begins with: few have a plan.
+ */
+export const PLAN_RULES =
+  "do the current step's work with your tools, then call complete_plan_step, whose result names the next step. Don't stop between steps to report: the user sees the plan's progress. If you need a decision of the user, ask with ask_question. If a step can't be done, complete it all the same and go on. The plan ends when complete_plan_step says that all steps are completed: tell the user then, in a few sentences, what was done and what wasn't."
+
+/** What `create_plan` answers when the user approved the plan. */
+export const PLAN_APPROVED = `The user approved the plan. Work through it now, in this turn: ${PLAN_RULES}`
+
 export type ServerPlanStep = ServerPlan['steps'][number]
 
 /** Whether two plans are at the same point, or both none. */

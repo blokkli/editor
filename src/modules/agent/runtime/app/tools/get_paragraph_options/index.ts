@@ -14,6 +14,7 @@ export const resultSchema = z.record(
 
 export default defineBlokkliAgentTool({
   name: 'get_paragraph_options',
+  summary: 'The options of paragraphs, with their current values.',
   description:
     'Get available options and their current values for one or more paragraphs',
   category: 'query',

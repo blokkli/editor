@@ -250,6 +250,7 @@ function buildRootBlockTree(
 
 export default defineBlokkliAgentTool({
   name: 'get_paragraphs_in_viewport',
+  summary: "The paragraphs on the user's screen right now.",
   description:
     'Get paragraphs currently visible in the viewport with their visibility percentage. Use this for viewport-relative queries like "the paragraph at the top", "what\'s in the center", or "paragraphs near the bottom". NOT for getting all page content - use get_all_page_content for that.',
   category: 'query',

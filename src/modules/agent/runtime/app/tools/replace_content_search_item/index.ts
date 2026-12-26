@@ -27,6 +27,7 @@ export const resultSchema = mutationResultSchema
 
 export default defineBlokkliAgentTool({
   name: 'replace_content_search_item',
+  summary: 'Replace the content item a paragraph refers to.',
   description:
     'Replace a content reference on an existing paragraph field. Use get_content_fields first to see available reference fields, then search_content_* to find content items.',
   category: 'mutation',

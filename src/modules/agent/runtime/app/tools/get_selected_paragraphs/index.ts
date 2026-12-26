@@ -17,6 +17,7 @@ export const resultSchema = z.object({
 
 export default defineBlokkliAgentTool({
   name: 'get_selected_paragraphs',
+  summary: 'The paragraphs that are selected right now.',
   description:
     'Get the paragraphs currently selected by the user. Returns an empty array if nothing is selected.',
   category: 'query',

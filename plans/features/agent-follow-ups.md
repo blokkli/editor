@@ -48,10 +48,10 @@ left as it is:
   docs (2026-12-25), never seen. Not looked at: what a rewrite's stream does
   with one.
 - **Anthropic's own tool search in place of `load_tools`** is an idea, not a
-  gap. The list of tools to load is a third of the system prompt and the tools
-  (16,000 characters, 53 entries). With Anthropic's tool
-  (`tool_search_tool_bm25_20251119` or `tool_search_tool_regex_20251119`, on
-  Claude from 4.5 on) the model searches the names and descriptions of the
+  gap. The list of tools to load is a sixth of the system prompt and the tools
+  (4,800 characters, 53 entries, each a name and a sentence). With Anthropic's
+  tool (`tool_search_tool_bm25_20251119` or `tool_search_tool_regex_20251119`,
+  on Claude from 4.5 on) the model searches the names and descriptions of the
   deferred tools on Anthropic's server, and the list could go, for a few lines
   on what kinds of tools there are (the docs: "Add a system prompt section
   describing available tool categories"). What it takes: its calls and results
@@ -59,8 +59,8 @@ left as it is:
   through the provider, the log, the guard and the transcript; OpenAI keeps
   `load_tools`, so there are two ways then; and a model test of whether the
   model finds the right tools by searching ("up to 5 by default") in place of
-  reading a list. Shorter entries in the list come first (the system prompt's
-  plan, point 8).
+  reading a list. The shorter entries came first (the system prompt's plan,
+  point 8): the list was 16,000 characters.
 - **The system prompt:** its model, its order, what conversations share of it in
   the cache and its wording are a plan of their own, `agent-system-prompt.md`.
 - **`update_text_fields` reports a search that isn't in the field as "the

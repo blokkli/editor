@@ -29,6 +29,7 @@ export const resultSchema = z.object({
 
 export default defineBlokkliAgentTool({
   name: 'search_reusable_paragraphs',
+  summary: 'Search the library of reusable paragraphs.',
   description:
     'Search for reusable paragraphs. These are pre-built paragraphs that can be placed on multiple pages. Unlike templates, reusable paragraphs stay linked: editing the reusable paragraph updates all pages using it. Use add_reusable_paragraph to add a result to the page.',
   category: 'query',

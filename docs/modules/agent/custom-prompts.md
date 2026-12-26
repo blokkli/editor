@@ -151,7 +151,7 @@ import { defineBlokkliAgentSystemPrompt } from '#blokkli/agent/server/system-pro
 export default defineBlokkliAgentSystemPrompt({
   id: 'project-rules',
   title: 'Project Rules',
-  weight: 550,
+  weight: 800,
   scope: 'site',
   getPrompt: () => {
     // The title becomes the section's heading ("## Project Rules").
@@ -207,23 +207,27 @@ each scope ends; OpenAI: automatic prefix caching).
 Within its scope, the `weight` says where a section stands: lower weights come
 first. The built-in sections:
 
-| Scope    | Weight  | Built-in Section                       |
-| -------- | ------- | -------------------------------------- |
-| `site`   | 100     | Introduction                           |
-| `site`   | 200     | Architecture concepts                  |
-| `site`   | 300     | Workflow guidelines                    |
-| `site`   | 400     | Interaction rules                      |
-| `site`   | 600     | Important rules                        |
-| `site`   | 650     | Edit modes                             |
-| `site`   | 700     | Security                               |
-| `site`   | 9000    | Plans                                  |
-| `site`   | 10000   | Tools to load                          |
-| `skills` | 900     | Available skills                       |
-| `page`   | 800–820 | Page context, block bundles, fragments |
+| Scope    | Weight  | Built-in Section                                                    |
+| -------- | ------- | ------------------------------------------------------------------- |
+| `site`   | 100     | Who the agent is, and for whom                                      |
+| `site`   | 200     | How a page is built                                                 |
+| `site`   | 300     | What the editor tells the agent: its notes, the edit modes, history |
+| `site`   | 400     | How the agent works                                                 |
+| `site`   | 500     | When to make a plan                                                 |
+| `site`   | 600     | Talking to the user                                                 |
+| `site`   | 700     | What the agent doesn't do                                           |
+| `site`   | 10000   | Tools to load                                                       |
+| `skills` | 900     | Skills                                                              |
+| `page`   | 800–830 | The page, its paragraph types, fragments, search tabs and checks    |
 
 Place custom sections where they make sense. For general project rules, a `site`
-section with a weight around 550 (between the interaction rules and the
-important rules) works well.
+section with a weight around 800 works well: after the built-in rules, which it
+can then refine, and before the list of tools.
+
+Write a section for the model that reads it: plain sentences, a rule with its
+reason, each fact once. The built-in sections hold only what every conversation
+needs; what only some tasks need is a [skill](./custom-skills), which the model
+loads for them.
 
 ### Rendered Once
 
@@ -249,12 +253,12 @@ condition ("For German content: …"), or put the rules into a
 The `getPrompt` function receives the context of the section's scope. Each scope
 has what the one before it has, and more:
 
-| Property      | Scopes           | Type                                                 | Description                                                                                                                                               |
-| ------------- | ---------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tools`       | all              | `{ name, description, summary?, modes, deferred }[]` | Every tool of the conversation. `deferred`: the model loads it with `load_tools` before using it. `summary`: what the tool is for, if its definition says |
-| `isDebugMode` | all              | `boolean`                                            | Whether debug mode is enabled                                                                                                                             |
-| `skills`      | `skills`, `page` | `{ name, label, description, tools }[]`              | Every skill of the page, with its English label. Not its text: the model loads that                                                                       |
-| `pageContext` | `page`           | `StablePageContext`                                  | What stays as it is while the editor is open: the page's type and bundle, the bundles, the UI language                                                    |
+| Property      | Scopes           | Type                                                           | Description                                                                                                                                               |
+| ------------- | ---------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tools`       | all              | `{ name, description, summary?, category, modes, deferred }[]` | Every tool of the conversation. `deferred`: the model loads it with `load_tools` before using it. `summary`: what the tool is for, if its definition says |
+| `isDebugMode` | all              | `boolean`                                                      | Whether debug mode is enabled                                                                                                                             |
+| `skills`      | `skills`, `page` | `{ name, label, description, tools }[]`                        | Every skill of the page, with its English label. Not its text: the model loads that                                                                       |
+| `pageContext` | `page`           | `StablePageContext`                                            | What stays as it is while the editor is open: the page's type and bundle, the bundles, the UI language                                                    |
 
 ### Context-Aware Example
 

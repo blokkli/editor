@@ -1,9 +1,30 @@
 # The agent's system prompt: the draft
 
-The new texts of the system prompt, for Jan to read before any of it is built
-(point 8 of `agent-system-prompt.md`). Nothing here is in the code yet. The
-structure it sits in is built (scopes, their order, the breakpoints, a tool's
-`summary`).
+The new texts of the system prompt, as Jan read them before they were built
+(point 8 of `agent-system-prompt.md`). **Built on 2026-12-26** ("worth a go"),
+with the draft's own choice for each of the seven points to decide. The code is
+what counts now (`default-system-prompts/`); this file stays for the table of
+where the old text went, and until the model test has run.
+
+Where the build differs from the draft, since the draft was wrong:
+
+- **`add_paragraphs`' "at most 5 paragraphs in a call" is a rule, not the tool's
+  limit:** its schema takes any number. The sentence is in the description as
+  the draft has it; the old prompt had the same rule.
+- **The skill `page-review` says only which tools to read the page with,** not
+  what to report. Its description: "Load it for a review of the whole page:
+  which tools to read the page with."
+- **The list of bundles is the page's, not the website's** (the bundles that the
+  page or a paragraph on it can hold). Its first sentence: "The bundles that can
+  be used on this page."
+- **Section 7 has its heading in its text:** in debug mode the heading is "Debug
+  mode", since "What you don't do" over "answer every question" contradicts.
+- **`get_town_data` has a summary** (it's the sandbox's tool, so ours).
+- **A project's rules:** the docs now name a weight around 800 (after the
+  built-in rules, before the list of tools). The sections' weights are 100 to
+  700 in the draft's order.
+- **The size, measured:** 30,050 characters on the front page and 29,500 on the
+  detail page that the draft counted (its estimate: 29,500).
 
 How to read it:
 

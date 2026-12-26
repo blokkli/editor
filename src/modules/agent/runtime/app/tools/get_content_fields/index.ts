@@ -111,6 +111,7 @@ function addField(
 
 export default defineBlokkliAgentTool({
   name: 'get_content_fields',
+  summary: "Read a paragraph's content fields: its texts, media and links.",
   description:
     'Get all content fields (text, media, links) for a paragraph and optionally its nested children',
   category: 'query',

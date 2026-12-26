@@ -26,16 +26,15 @@ export const resultSchema = z.object({
 
 export default defineBlokkliAgentTool({
   name: 'get_all_page_content',
+  summary:
+    'Every paragraph with its UUID and its own text: to find the paragraphs to change.',
   description:
     'Get a flat list of every paragraph on the page with its uuid, bundle, ' +
-    'and the concatenated text of its OWN editable fields (does NOT follow ' +
-    'references — a teaser appears with empty text). Use this when you need ' +
-    'per-block uuids to act on specific blocks (translate, rewrite, delete). ' +
-    'For any question about what the page SAYS — summarising, writing an ' +
-    'intro that matches the content, translating the page, reviewing meaning ' +
-    '— call `get_page_text` instead; it reads the actual rendered DOM (so ' +
-    'teaser/referenced content is included) and returns Markdown the LLM can ' +
-    'reason about directly.',
+    'and the concatenated text of its own editable fields. It does not ' +
+    'follow references: a teaser appears with empty text. For finding the ' +
+    'paragraphs to act on (translate, rewrite, delete) by their uuids. For ' +
+    'what the page says, `get_page_text` has the rendered page, with the ' +
+    'referenced content.',
   category: 'query',
   lazy: true,
   modes: ['readonly', 'editing', 'translating', 'review'],

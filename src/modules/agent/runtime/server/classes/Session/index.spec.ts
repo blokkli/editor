@@ -27,6 +27,7 @@ import {
   cutBlocks,
   SUMMARY_REQUEST,
 } from '../../helpers/cut'
+import { PLAN_APPROVED } from '../../helpers/plan'
 import { packState, unpackState } from '../../helpers/storedState'
 import { toolUseEvent } from '../../providers/toolUse'
 import { RefusedReasoningError } from '../../providers/types'
@@ -65,7 +66,7 @@ vi.mock('#blokkli-build/agent-server', async () => {
   const prompts = await Promise.all([
     import('../../default-system-prompts/available-skills'),
     import('../../default-system-prompts/available-tools'),
-    import('../../default-system-prompts/plan-mode'),
+    import('../../default-system-prompts/plans'),
   ])
   return {
     createMockProvider,
@@ -642,7 +643,7 @@ describe('the agent loop', () => {
     const plan = answers[1]!.block
     expect('content' in plan && JSON.parse(plan.content as string)).toEqual({
       approved: true,
-      message: 'Plan approved. Start executing now.',
+      message: PLAN_APPROVED,
       current_step: { label: 'First', description: 'Write the first.' },
     })
     // Every call has its result, and no request rewrote a message.
@@ -2486,11 +2487,16 @@ describe('the system prompt and the tools', () => {
     // The list of what can be loaded names every such tool, whatever is
     // loaded and whatever the mode.
     const list = section(transcript, 'available-tools')
-    expect(list.slice(list.indexOf('###'))).toBe(
+    expect(list.slice(list.indexOf('They read:'))).toBe(
       [
-        '### `delete_page`\nDeletes the page. Only in the edit mode "editing".',
-        '### `search_text`\nSearches the page.',
-      ].join('\n\n'),
+        'They read:',
+        '',
+        '- `search_text`: Searches the page.',
+        '',
+        'They change the page:',
+        '',
+        '- `delete_page`: Deletes the page. (editing)',
+      ].join('\n'),
     )
   })
 
@@ -3028,7 +3034,7 @@ describe('the system prompt and the tools', () => {
       expect(results.t1).toBe('{"loaded":["delete_page"]}')
       expect(JSON.parse(results.t2!)).toEqual({
         error:
-          'The tool "delete_page" is not available in the current edit mode ("readonly"). The section "Edit Modes" of the system prompt says what each mode allows.',
+          'The tool "delete_page" is not available in the current edit mode ("readonly"). The section "Edit modes" of the system prompt says what each mode allows.',
       })
       expect(env.sent.some((m) => m.type === 'tool_call')).toBe(false)
     })
@@ -4696,7 +4702,7 @@ describe('a refused call', () => {
       t3: expect.stringMatching(
         /^Invalid input: [\s\S]*at uuid\n[\s\S]*call "r2"/,
       ),
-      t4: 'The tool "delete_page" is not available in the current edit mode ("readonly"). The section "Edit Modes" of the system prompt says what each mode allows.',
+      t4: 'The tool "delete_page" is not available in the current edit mode ("readonly"). The section "Edit modes" of the system prompt says what each mode allows.',
     })
     expect(env.transcript().refusedForShape).toBe(2)
   })

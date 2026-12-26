@@ -16,7 +16,7 @@ import type { SystemPromptDefinition } from './types'
  * export default defineBlokkliAgentSystemPrompt({
  *   id: 'project-rules',
  *   title: 'Project Rules',
- *   weight: 550,
+ *   weight: 800,
  *   scope: 'site',
  *   getPrompt: () => '- Image blocks always have an alt text',
  * })
