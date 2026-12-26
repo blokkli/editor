@@ -130,12 +130,13 @@ async function routeCases() {
         message && !isMissing;
         message = queue.shift()
       ) {
+        const asked = performance.now()
         const picked = await routePrompt(message.text)
         if (!picked) {
           isMissing = true
           return
         }
-        message.picks.push(picked)
+        message.picks.push({ ...picked, ms: performance.now() - asked })
         done.value++
       }
     }

@@ -177,7 +177,7 @@ describe.skipIf(!process.env.MODEL_TEST_PANEL)(
         conversation: string
         opens: boolean
         text: string
-        picks: unknown[]
+        picks: { ms: number }[]
       }
       const messages = record.messages as Routed[]
       expect(messages.map((message) => message.case).toSorted()).toEqual(
@@ -192,9 +192,13 @@ describe.skipIf(!process.env.MODEL_TEST_PANEL)(
       expect(messages.filter((message) => message.opens)).toHaveLength(14)
       expect(messages.find((message) => message.case === 2)!.opens).toBe(false)
 
-      // Each was asked three times, and got the script's answer.
+      // Each was asked three times, and got the script's answer, with the
+      // time it took.
       for (const message of messages) {
-        expect(message.picks, String(message.case)).toEqual(
+        expect(
+          message.picks.map(({ ms: _, ...picked }) => picked),
+          String(message.case),
+        ).toEqual(
           Array.from({ length: 3 }, () => ({
             skills: ['page-review'],
             tools: ['get_page_text'],
@@ -202,6 +206,9 @@ describe.skipIf(!process.env.MODEL_TEST_PANEL)(
             usage: null,
           })),
         )
+        for (const picked of message.picks) {
+          expect(picked.ms).toBeGreaterThan(0)
+        }
       }
 
       // The panel's conversation is as it was: the two prompts of case 1.

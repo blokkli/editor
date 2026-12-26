@@ -86,7 +86,7 @@ R3, R8). The model starts with the reading tool that the routing loaded.
    1. _A check of the routing by itself,_ built: the panel's "Route the cases"
       asks the small model about every case's first prompt, three times each,
       and `bun run agent:routing` reads what it stored (the model test's README,
-      "The routing"). To run: once now, as what the next step compares with.
+      "The routing"). Run twice ("The routing by itself: the baseline", below).
    2. _Its prompt:_ one tool to read with, the one that fits; a tool that
       changes the page only where the message asks for that change; the tools'
       summaries in place of their descriptions. Not built.
@@ -528,6 +528,63 @@ conversations again, once each; all three cases still pass):
 - **The head:** what every page shares is 9,031 tokens (26 fewer: the
   parameter's descriptions), and a page's own part 220 to 260 tokens more than
   it was (1,560 on the two detail pages, 1,770 on the editorial one).
+
+## The routing by itself: the baseline
+
+Two results of the check, two minutes apart (2026-12-26), each 21 prompts three
+times, all 63 answers the model's:
+
+- `tmp/agent-test/new-prompt/routing/114404.json`, on the Strandbad: the
+  baseline.
+- `tmp/agent-test/new-prompt-2/routing/114239.json`, on the jubilee page.
+
+Their totals agree within a few per cent; the second's are in brackets. Against
+the run `new-prompt`, for the 14 prompts that open a conversation:
+
+|                                     | Tools an answer | Called by the case | Tokens of definitions an answer | Of tools never called |
+| ----------------------------------- | --------------- | ------------------ | ------------------------------- | --------------------- |
+| The routing's own                   | 2.7 (2.7)       | 29% (32%)          | 730 (733)                       | 577 (569)             |
+| Those that come with a picked skill | 3.1 (3.1)       | 20% (20%)          | 1,830 (1,830)                   | 1,427 (1,427)         |
+
+- **An answer picks 2.2 skills and 4.5 tools.** All three answers pick the same
+  for 8 (10) of the 21 prompts.
+- **Most of what is loaded and never called comes with a skill,** not by the
+  routing's choice: 1,430 tokens a conversation against 580. The skills' `tools`
+  are the larger part to mend.
+- **The routing misses what the model then loads itself:** 5 tools in these 14
+  cases, in 6 responses that only loaded. No answer picks one of them.
+- **Two skills are picked for a word, not for the task,** three times of three
+  in both results:
+  - `composition` for "Der Abschnitt «Was Sie erwartet» soll nur zwei Spalten
+    haben" (case 5, an option of a paragraph): eight tools, about 4,300 tokens.
+  - `from-library-reusable-paragraphs` for an image of the gallery to replace
+    (case 6: the media library, not the paragraphs' library).
+- **Some prompts get whatever might fit:** a question to add to an accordion
+  (case 3) 11 and 12 different tools over three answers, the restructuring
+  (cases 18, 20) 11 to 13, a word to change in a table (case 13)
+  `find_paragraphs`, `search_text`, `get_content_fields`, `update_text_fields`
+  and the rewriting skill.
+- **Where it is right:** nothing for the weather (17); `get_page_text` and the
+  review skill for a summary (7, 15); `get_town_data` for the dog tax (19).
+
+**The request itself** has 6,380 tokens in and 143 out:
+
+- **It writes all of its input to the cache, the user's words included**
+  (`withCacheBreakpoint` marks the last message, which is the lists and the
+  message together). So only the same message on the same page within five
+  minutes reads it: the first 63 requests cost 4.1 cents, the 63 two minutes
+  later 0.9. An editor's first message writes it and nothing reads it: a quarter
+  more than plain input, for nothing. With the lists in the system prompt and
+  the message after them, every conversation of a site would read them (Claude
+  Haiku 5.5 caches from 512 tokens: its overview, "The minimum cacheable prompt
+  length is 512 tokens").
+- **It runs with the small model's default thinking and effort** (the request
+  names neither).
+- **How long it takes isn't in these two results:** the panel times each answer
+  since (`ms`).
+
+**What the check can't show:** which tool the model then reads with, and so the
+requests a conversation takes. That stays the model test's.
 
 ## Remarks, not findings
 

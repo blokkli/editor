@@ -1,12 +1,16 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import {
+  brought,
   caseParts,
   cents,
   compare,
+  seconds,
+  skillTools,
   tally,
   type CasePart,
   type Conversation,
+  type Loads,
   type RoutedMessage,
   type Tool,
 } from './report'
@@ -21,8 +25,10 @@ import {
  *
  * With a run's folder (default: the one the file is in), it compares the
  * picks with what the cases did in that run's conversations: which picked
- * tools a case called, and which tools the model had to load itself. What a
- * case called depends on what that run's routing had loaded, so compare two
+ * tools a case called, and which tools the model had to load itself. The
+ * tools that a picked skill brings are counted apart from the routing's own
+ * (which tools a skill brings is read from the run's loads). What a case
+ * called depends on what that run's routing had loaded, so compare two
  * routings on the same run.
  *
  * Tokens of a tool's definition are an estimate: three characters each.
@@ -49,6 +55,7 @@ const picks = record.messages.flatMap((message) => message.picks)
 const run = folder ?? dirname(dirname(file))
 const prompts = new Map(record.messages.map((m) => [m.case, m.text]))
 const parts = new Map<number, CasePart>()
+const conversations: Conversation[] = []
 let tools: Tool[] = []
 if (existsSync(run)) {
   for (const name of readdirSync(run).sort()) {
@@ -58,12 +65,14 @@ if (existsSync(run)) {
     ) as Partial<Conversation>
     if (!stored.transcript) continue
     const conversation = { transcript: stored.transcript }
+    conversations.push(conversation)
     for (const [id, part] of caseParts(conversation, prompts)) {
       parts.set(id, part)
     }
     tools = stored.transcript.tools
   }
 }
+const bySkill = skillTools(conversations)
 
 const number = (value: number) => Math.round(value).toLocaleString('en')
 const share = (part: number, whole: number) =>
@@ -76,13 +85,14 @@ console.log(
 )
 if (parts.size) {
   console.log(
-    `Against ${run}: "+" the case called the tool there, "-" it didn't.`,
+    `Against ${run}: "+" the case called the tool there, "-" it didn't; "*" the tool comes with a skill that was picked.`,
   )
 }
 
 for (const message of record.messages) {
   const { skills, tools: picked, same } = tally(message)
   const part = parts.get(message.case)
+  const withSkills = message.picks.flatMap((pick) => brought(pick, bySkill))
   console.log(
     `\n${String(message.case).padStart(2)}  ${message.conversation}${message.opens ? ', opens it' : ''}${same ? '' : ', not the same each time'}`,
   )
@@ -95,7 +105,7 @@ for (const message of record.messages) {
       picked
         .map(
           ([name, count]) =>
-            `${name} ${count}${part ? (part.called.includes(name) ? ' +' : ' -') : ''}`,
+            `${name} ${count}${withSkills.includes(name) ? '*' : ''}${part ? (part.called.includes(name) ? ' +' : ' -') : ''}`,
         )
         .join(', ') || 'none'
     }`,
@@ -116,6 +126,12 @@ console.log(
       : ''
   }`,
 )
+const took = seconds(picks)
+if (took) {
+  console.log(
+    `  an answer took ${took.median.toFixed(1)} s (the median), ${took.longest.toFixed(1)} s at most: a conversation's first reply waits for it`,
+  )
+}
 if (picks.length) {
   const mean = (count: (pick: (typeof picks)[number]) => number) =>
     (picks.reduce((sum, pick) => sum + count(pick), 0) / picks.length).toFixed(
@@ -137,19 +153,19 @@ for (const [label, messages] of [
   ],
 ] as const) {
   if (!parts.size) break
-  const result = compare(messages, parts, tools)
+  const result = compare(messages, parts, tools, bySkill)
   if (!result.cases) continue
   const asked = messages
     .filter((message) => parts.has(message.case))
     .reduce((sum, message) => sum + message.picks.length, 0)
+  const line = (what: string, loads: Loads) =>
+    console.log(
+      `  ${what}: ${(loads.picked / asked).toFixed(1)} an answer, of which the case called ${share(loads.called, loads.picked)}; ${number(loads.tokens / asked)} tokens of definitions an answer, ${number(loads.unusedTokens / asked)} of them of tools the case never called`,
+    )
   console.log(`\nAGAINST THE RUN, ${label} (${result.cases})`)
+  line("the routing's own tools", result.own)
+  line('the tools that came with the skills', result.withSkills)
   console.log(
-    `  of the tools picked, the case called ${share(result.called, result.picked)} (${result.called} of ${result.picked} picks)`,
-  )
-  console.log(
-    `  their definitions: ${number(result.tokens / asked)} tokens an answer, ${number(result.unusedTokens / asked)} of them of tools the case never called`,
-  )
-  console.log(
-    `  the model loaded ${result.loaded.length} tools itself, in ${result.loadRequests} responses that only loaded; the routing picks ${result.nowPicked.length} of them in most answers${result.nowPicked.length ? `: ${result.nowPicked.join(', ')}` : ''}`,
+    `  the model loaded ${result.loaded.length} tools itself, in ${result.loadRequests} responses that only loaded; most answers would now load ${result.nowPicked.length} of them${result.nowPicked.length ? `: ${result.nowPicked.join(', ')}` : ''}`,
   )
 }

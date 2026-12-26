@@ -25,6 +25,8 @@ export type Pick = {
   tools: string[]
   language: string | null
   usage: Usage | null
+  /** How long the answer took in the editor, in milliseconds. */
+  ms?: number
 }
 
 /** A case's first prompt, with the routing's answer each time it was asked. */
@@ -50,6 +52,10 @@ type Block = {
   name?: string
   input?: Record<string, unknown>
   text?: string
+  /** A call's id, which its result names. */
+  id?: string
+  tool_use_id?: string
+  content?: unknown
 }
 
 type Row = { type: string; harness?: boolean; seen: Block[] }
@@ -142,6 +148,60 @@ export function caseParts(
   return parts
 }
 
+/**
+ * The tools that come with each skill, as far as a run's conversations show:
+ * the result of a call of `load_skills` names the tools it loaded, for all
+ * its skills together. So a skill has what every such load of it brought; one
+ * that was only loaded together with others has their tools too.
+ *
+ * A result leaves out a tool that the conversation had loaded before. The
+ * loads at a conversation's start are complete, and count alone where a
+ * skill has one; otherwise it has what its later loads named.
+ */
+export function skillTools(
+  conversations: Conversation[],
+): Map<string, string[]> {
+  const atStart = new Map<string, string[]>()
+  const later = new Map<string, string[]>()
+  for (const { transcript } of conversations) {
+    const blocks = transcript.messages.flatMap((row) => row.seen)
+    let hasLoaded = false
+    for (const made of blocks) {
+      if (made.type !== 'tool_use' || !LOADS.includes(made.name ?? '')) continue
+      const wasFirst = !hasLoaded
+      hasLoaded = true
+      if (made.name !== 'load_skills' || !made.id) continue
+      const result = blocks.find(
+        (block) =>
+          block.type === 'tool_result' && block.tool_use_id === made.id,
+      )
+      if (!result) continue
+      let content: { loaded?: unknown; tools_loaded?: unknown }
+      try {
+        content =
+          typeof result.content === 'string'
+            ? JSON.parse(result.content)
+            : (result.content ?? {})
+      } catch {
+        continue
+      }
+      const tools = strings(content.tools_loaded)
+      for (const skill of strings(content.loaded)) {
+        if (wasFirst) {
+          const before = atStart.get(skill)
+          atStart.set(
+            skill,
+            before ? before.filter((tool) => tools.includes(tool)) : tools,
+          )
+        } else {
+          later.set(skill, unique([...(later.get(skill) ?? []), ...tools]))
+        }
+      }
+    }
+  }
+  return new Map([...later, ...atStart])
+}
+
 /** How often each name was picked, the most often first. */
 function counted(lists: string[][]): [string, number][] {
   const counts = new Map<string, number>()
@@ -184,21 +244,34 @@ export function definitionTokens(tool: Tool): number {
   )
 }
 
+/** Tools that the answers would load, over all answers. */
+export type Loads = {
+  /** How many, and how many of them the case called. */
+  picked: number
+  called: number
+  /** Their definitions' tokens, and those of tools never called. */
+  tokens: number
+  unusedTokens: number
+}
+
 export type Comparison = {
   /** The cases that a conversation of the run has. */
   cases: number
-  /** Their picks of a tool, over all answers, and those the case called. */
-  picked: number
-  called: number
-  /** The picked definitions' tokens, and those of tools never called. */
-  tokens: number
-  unusedTokens: number
+  /** The tools the routing picked that no skill of the answer brings. */
+  own: Loads
+  /** The tools that the answers' skills bring, named by the answer or not. */
+  withSkills: Loads
   /** The tools the model loaded itself in these cases. */
   loaded: string[]
-  /** Those that the routing picks for the case in most of its answers. */
+  /** Those that most answers for the case would load. */
   nowPicked: string[]
   /** The responses that did nothing but load. */
   loadRequests: number
+}
+
+/** The tools that an answer's skills bring. */
+export function brought(pick: Pick, bySkill: Map<string, string[]>): string[] {
+  return unique(pick.skills.flatMap((skill) => bySkill.get(skill) ?? []))
 }
 
 /**
@@ -211,14 +284,19 @@ export function compare(
   messages: RoutedMessage[],
   parts: Map<number, CasePart>,
   tools: Tool[],
+  bySkill: Map<string, string[]>,
 ): Comparison {
   const size = new Map(tools.map((tool) => [tool.name, definitionTokens(tool)]))
-  const result: Comparison = {
-    cases: 0,
+  const none = (): Loads => ({
     picked: 0,
     called: 0,
     tokens: 0,
     unusedTokens: 0,
+  })
+  const result: Comparison = {
+    cases: 0,
+    own: none(),
+    withSkills: none(),
     loaded: [],
     nowPicked: [],
     loadRequests: 0,
@@ -228,19 +306,31 @@ export function compare(
     if (!part) continue
     result.cases++
     result.loadRequests += part.loadRequests
-    for (const name of message.picks.flatMap((pick) => unique(pick.tools))) {
-      const tokens = size.get(name) ?? 0
-      result.picked++
-      result.tokens += tokens
-      if (part.called.includes(name)) result.called++
-      else result.unusedTokens += tokens
+
+    const count = (loads: Loads, names: string[]) => {
+      for (const name of names) {
+        const tokens = size.get(name) ?? 0
+        loads.picked++
+        loads.tokens += tokens
+        if (part.called.includes(name)) loads.called++
+        else loads.unusedTokens += tokens
+      }
     }
-    const counts = new Map(tally(message).tools)
+    /** What each answer would load: its skills' tools, and its own. */
+    const loads = message.picks.map((pick) => {
+      const withSkills = brought(pick, bySkill)
+      const own = unique(pick.tools).filter(
+        (name) => !withSkills.includes(name),
+      )
+      count(result.withSkills, withSkills)
+      count(result.own, own)
+      return [...withSkills, ...own]
+    })
+
     for (const name of part.loadedTools) {
       result.loaded.push(name)
-      if ((counts.get(name) ?? 0) * 2 > message.picks.length) {
-        result.nowPicked.push(name)
-      }
+      const answers = loads.filter((names) => names.includes(name)).length
+      if (answers * 2 > message.picks.length) result.nowPicked.push(name)
     }
   }
   return {
@@ -248,6 +338,25 @@ export function compare(
     loaded: unique(result.loaded),
     nowPicked: unique(result.nowPicked),
   }
+}
+
+/**
+ * How long an answer took, in seconds: the median and the longest. A
+ * conversation's first reply waits for it. Null if no answer was timed.
+ */
+export function seconds(
+  picks: Pick[],
+): { median: number; longest: number } | null {
+  const times = picks
+    .flatMap((pick) => (pick.ms === undefined ? [] : [pick.ms / 1000]))
+    .sort((a, b) => a - b)
+  if (!times.length) return null
+  const middle = times.length / 2
+  const median =
+    times.length % 2
+      ? times[Math.floor(middle)]!
+      : (times[middle - 1]! + times[middle]!) / 2
+  return { median, longest: times.at(-1)! }
 }
 
 /** What the routing's requests cost, in cents. */

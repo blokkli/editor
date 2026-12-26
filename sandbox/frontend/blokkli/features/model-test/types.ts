@@ -91,8 +91,16 @@ export type ModelTestRoutedMessage = {
   /** The case is that conversation's first: the run routes its prompt too. */
   opens: boolean
   text: string
-  /** A pick without `usage` isn't the model's. */
-  picks: RoutingResponse[]
+  picks: ModelTestRoutedPick[]
+}
+
+/** One answer of the routing. Without `usage`, it isn't the model's. */
+export type ModelTestRoutedPick = RoutingResponse & {
+  /**
+   * How long it took, in milliseconds, with the token it's asked with: what
+   * a conversation's first reply waits for.
+   */
+  ms: number
 }
 
 /** What the panel sends to be stored: the routing's picks for every case. */

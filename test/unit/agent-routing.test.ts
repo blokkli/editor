@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   caseParts,
   compare,
+  seconds,
+  skillTools,
   tally,
   type Conversation,
   type RoutedMessage,
@@ -10,10 +12,20 @@ import {
 // What `bun run agent:routing` reports: the routing's picks for the model
 // test's cases, against what a run's conversations did.
 
-const call = (name: string, input: Record<string, unknown> = {}) => ({
-  type: 'tool_use',
-  name,
-  input,
+const call = (
+  name: string,
+  input: Record<string, unknown> = {},
+  id?: string,
+) => ({ type: 'tool_use', name, input, id })
+
+/** The result of a call that loaded skills, as a transcript has it. */
+const loaded = (id: string, skills: string[], tools: string[]) => ({
+  type: 'tool_result',
+  tool_use_id: id,
+  content: JSON.stringify({
+    loaded: skills,
+    ...(tools.length ? { tools_loaded: tools } : {}),
+  }),
 })
 
 /** Two cases: the first loads and calls, the second calls what is loaded. */
@@ -56,15 +68,21 @@ const conversation: Conversation = {
       { type: 'user', harness: true, seen: [{ type: 'tool_result' }] },
       { type: 'agent', seen: [call('get_page_text')] },
       { type: 'user', seen: [{ type: 'tool_result' }] },
-      // A response that only loads.
+      // A response that only loads. The skill brings a tool.
       {
         type: 'agent',
         seen: [
           call('load_tools', { tools: ['search_text'] }),
-          call('load_skills', { names: ['page-review'] }),
+          call('load_skills', { names: ['page-review'] }, 'skills_1'),
         ],
       },
-      { type: 'user', seen: [{ type: 'tool_result' }] },
+      {
+        type: 'user',
+        seen: [
+          { type: 'tool_result' },
+          loaded('skills_1', ['page-review'], ['get_page_text']),
+        ],
+      },
       { type: 'agent', seen: [call('search_text'), call('add_paragraphs')] },
       { type: 'user', seen: [{ type: 'tool_result' }] },
       { type: 'agent', seen: [{ type: 'text', text: 'Done.' }] },
@@ -161,14 +179,66 @@ describe('what the routing picked for a prompt', () => {
   })
 })
 
+describe('the tools that come with a skill', () => {
+  it("are read from the results of a run's loads", () => {
+    expect(skillTools([conversation])).toEqual(
+      new Map([['page-review', ['get_page_text']]]),
+    )
+  })
+
+  // A result names the tools of all its skills together: a skill has what
+  // every load of it at a conversation's start brought.
+  it('are what every first load of the skill has', () => {
+    const load = (id: string, skills: string[], tools: string[]) => [
+      {
+        type: 'agent',
+        harness: true,
+        seen: [call('load_skills', { names: skills }, id)],
+      },
+      { type: 'user', harness: true, seen: [loaded(id, skills, tools)] },
+    ]
+    const starting = (...messages: Conversation['transcript']['messages']) => ({
+      transcript: { tools: [], messages },
+    })
+    const tools = skillTools([
+      starting(...load('a', ['rewrite', 'style'], ['update_text_fields'])),
+      starting(...load('b', ['style', 'charts'], ['create_chart'])),
+      starting(
+        ...load('c', ['review'], []),
+        // Later in a conversation, a result leaves out what is loaded: it
+        // says nothing against a first load, and is all there is for a
+        // skill without one.
+        ...load('d', ['rewrite', 'library'], ['search_library']),
+      ),
+    ])
+    expect(tools.get('style')).toEqual([])
+    expect(tools.get('rewrite')).toEqual(['update_text_fields'])
+    expect(tools.get('charts')).toEqual(['create_chart'])
+    expect(tools.get('review')).toEqual([])
+    expect(tools.get('library')).toEqual(['search_library'])
+  })
+})
+
+describe('how long the routing took', () => {
+  it('is the median and the longest, of the answers that were timed', () => {
+    const timed = (ms?: number) => ({ ...pick([]), ms })
+    expect(seconds([timed(900), timed(700), timed(2400), timed(1100)])).toEqual(
+      { median: 1, longest: 2.4 },
+    )
+    // A file from before the answers were timed.
+    expect(seconds([timed(), timed()])).toBeNull()
+  })
+})
+
 describe("the routing's picks against a run", () => {
   it('counts what a case called of them, and what the model loaded', () => {
     const result = compare(
       [
-        // Twice the tool the case called, once one it never did.
+        // Twice a skill with the tool it brings, which the case called;
+        // once a tool that the case never called.
         routed(1, [
-          pick(['get_page_text']),
-          pick(['get_page_text']),
+          pick(['get_page_text'], ['page-review']),
+          pick([], ['page-review']),
           pick(['move_paragraphs']),
         ]),
         // Always what the model had to load itself.
@@ -182,17 +252,21 @@ describe("the routing's picks against a run", () => {
       ],
       caseParts(conversation, prompts),
       conversation.transcript.tools,
+      skillTools([conversation]),
     )
     expect(result.cases).toBe(2)
-    // Five of the six picks of a tool were of one that the case called.
-    expect(result.picked).toBe(6)
-    expect(result.called).toBe(5)
-    // The definitions' tokens, three characters each, a pick: get_page_text
-    // has about 100, move_paragraphs about 300.
-    expect(Math.round(result.tokens / 10)).toBe(
-      Math.round((2 * 100 + 4 * 300) / 10),
-    )
-    expect(Math.round(result.unusedTokens / 10)).toBe(30)
+    // The routing's own: three of its four picks of a tool were of one that
+    // the case called. A tool that a picked skill brings isn't its own,
+    // whether or not the answer names it too.
+    expect(result.own).toMatchObject({ picked: 4, called: 3 })
+    // The definitions' tokens, three characters each, a pick:
+    // move_paragraphs has about 300, get_page_text about 100.
+    expect(Math.round(result.own.tokens / 10)).toBe(120)
+    expect(Math.round(result.own.unusedTokens / 10)).toBe(30)
+    // What came with the skills: get_page_text twice, called by its case.
+    expect(result.withSkills).toMatchObject({ picked: 2, called: 2 })
+    expect(Math.round(result.withSkills.tokens / 10)).toBe(20)
+    expect(result.withSkills.unusedTokens).toBe(0)
     // search_text and move_paragraphs: the routing picks the second in most
     // of its answers.
     expect(result.loaded).toEqual(['search_text', 'move_paragraphs'])

@@ -130,23 +130,35 @@ mode: the page and the mode decide what the routing is offered.
 
 It stores `tmp/agent-test/<run>/routing/<time>.json`: per prompt its case, its
 conversation, whether it opens that conversation in a run, and the three answers
-(`skills`, `tools`, `language`, `usage`). An answer without `usage` isn't the
-model's: the request failed, the server has no key, or a mock script answered.
+(`skills`, `tools`, `language`, `usage`, and `ms`: how long it took, the time a
+conversation's first reply waits). An answer without `usage` isn't the model's:
+the request failed, the server has no key, or a mock script answered.
 
 ```bash
 bun run agent:routing tmp/agent-test/<run>/routing/<time>.json [<a run's folder>]
 ```
 
 prints, per prompt, how often each skill and tool was picked and whether the
-three answers agree, then what the requests cost. With a run's folder (default:
-the file's own run) it also compares the picks with that run's conversations:
-which picked tools the case called there, how many tokens the picked definitions
-have and how many of them are of tools never called, and which tools the model
-had to load itself.
+three answers agree, then what the requests cost and how long they took. With a
+run's folder (default: the file's own run) it also compares the picks with that
+run's conversations:
+
+- which picked tools the case called there (`+`, `-`);
+- the routing's own tools apart from those that come with a picked skill (`*`):
+  how many an answer loads, how many tokens their definitions have, and how many
+  of them are of tools the case never called. The first is the routing's to
+  mend, the second the skills' `tools`;
+- which tools the model had to load itself, and whether the answers would load
+  them now.
+
+Which tools a skill brings is read from the run's own loads, so a skill that no
+conversation of the run loaded counts as bringing none.
 
 What a case called depends on what that run's routing had loaded, since the
 model reads with the tool at hand. So the comparison is for two routings against
-the same run: before and after a change. By itself it says little.
+the same run: before and after a change. By itself it says little. Two results
+of the same routing differ by a few per cent in the totals, and in the picks of
+about half of the prompts.
 
 ## The panel
 
