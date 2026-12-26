@@ -119,10 +119,6 @@ left as it is:
     gallery's three images come as three images, so the model offered to "put
     the three images into a gallery" (case 8), and corrected itself two messages
     later. An item could name its parent's type.
-  - **`get_readability_issues` has every flagged text twice:** the field's
-    value, and each flagged paragraph of it again as the issue's text. 7,000 of
-    7,900 characters for the page in officialese, where the model needs the
-    fields and their scores to call the rewrite. The value could go.
   - **A rejection's reason comes once per rejected paragraph,** each with its
     text before and after: six times the same sentence and 4,500 characters for
     one rejected text (case 23). When every paragraph of a text is rejected for
