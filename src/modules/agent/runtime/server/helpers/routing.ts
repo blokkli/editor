@@ -66,10 +66,9 @@ const COMES_WITH_THE_MESSAGE = new Set(['get_selected_paragraphs'])
 const LISTS_LIFETIME: CacheLifetime = '1h'
 
 /**
- * The output a routing request may have. An answer names what it picks, so
- * one with a dozen tools has some 250 tokens, and a model that isn't forced
- * to call thinks first, which counts too. An answer that is cut off is lost
- * whole.
+ * The output a routing request may have. The model's thinking counts, and an
+ * answer names what it picks: 700 tokens at most in the model test's check,
+ * 370 in the median. An answer that is cut off is lost whole.
  */
 const MAX_OUTPUT_TOKENS = 2048
 
@@ -251,11 +250,14 @@ export async function preprocessPrompt(
         messages: [{ role: 'user', content: prompt }],
         tools: [routeTool],
         maxTokens: MAX_OUTPUT_TOKENS,
-        // A model that refuses a forced call is asked for the call by the
-        // system prompt's last sentence.
-        toolChoice: capabilities.forcedToolUse ? 'any' : 'auto',
-        // The lowest: a pick, not a piece of work. Not the effort the project
-        // set for the model, which is for its conversations.
+        // No call is forced: the system prompt's last sentence asks for it.
+        // A forced call has no thinking, and the model then picks by
+        // likeness (the skill for compositions for any section). Thinking
+        // takes it a second more, before a conversation's first reply.
+        //
+        // The lowest effort: a pick, not a piece of work, and `medium` picked
+        // the same in the model test's check. Not the effort the project set
+        // for the model, which is for its conversations.
         ...(capabilities.effort ? { effort: 'low' as const } : {}),
         signal,
       },

@@ -230,9 +230,10 @@ they are from then on:
 - **A provider that can't defer tools** (OpenAI, older Claude models) gets every
   tool in full; `load_tools` isn't declared, and `load_skills` returns the text
   only. Each provider says what it can do with a model (`capabilities(model)`):
-  also whether a request may name an effort or force a tool call, which the
-  routing request does where it can. A model that refuses a forced call (Claude
-  Sonnet and Opus from 5.5 on) is asked for the call in words.
+  also whether a request may name an effort, which the routing request does
+  where it can. No request forces a tool call: Claude Sonnet and Opus refuse
+  that from 5.5 on, and a model that is forced doesn't think first. The routing
+  asks for its call in words.
 - **A tool that is gone** (see
   [Conversation Persistence](#conversation-persistence)) stays declared for a
   restored conversation that names it.

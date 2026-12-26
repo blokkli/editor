@@ -12,7 +12,6 @@ const model = vi.hoisted(() => ({
   /** A response without a call: where it stopped. */
   stoppedAt: null as 'end_turn' | 'max_tokens' | null,
   takesEffort: true,
-  forcesCalls: true,
   requests: [] as unknown[],
 }))
 
@@ -25,7 +24,6 @@ vi.mock('#blokkli-build/agent-server', () => ({
       systemMessages: true,
       thinking: true,
       ...(model.takesEffort ? { effort: true } : {}),
-      ...(model.forcesCalls ? { forcedToolUse: true } : {}),
     }),
     async *createStream(_config: unknown, options: unknown) {
       model.requests.push(options)
@@ -51,7 +49,6 @@ vi.mock('#blokkli-build/agent-server', () => ({
 afterEach(() => {
   model.stoppedAt = null
   model.takesEffort = true
-  model.forcesCalls = true
   vi.restoreAllMocks()
 })
 
@@ -209,24 +206,18 @@ describe('the routing of a first message', () => {
       expect(result?.tools).toEqual(['search_text'])
     })
 
-    // Claude Sonnet and Opus refuse a forced call from 5.5 on: the request
-    // then failed, for every conversation of a project that routes with one.
-    it('forces the call of a model that takes that, and asks for it of every model', async () => {
-      const forced = (await route({ skills: [], tools: [], language: '' }))
-        .request
-      expect(forced!.toolChoice).toBe('any')
-      expect(text(forced)).toContain('Answer with one call of route_prompt')
-
-      model.forcesCalls = false
-      const asked = (await route({ skills: [], tools: [], language: '' }))
-        .request
-      expect(asked!.toolChoice).toBe('auto')
-      expect(text(asked)).toBe(text(forced))
+    // A forced call has no thinking (Anthropic's "Thinking with tool use":
+    // the response "starts with the call and has no thinking block"), and the
+    // model then picked by likeness: the skill for compositions for any
+    // section. Claude Sonnet and Opus refuse a forced call from 5.5 on, too.
+    it('asks for the call in words, so that the model thinks before it picks', async () => {
+      const { request } = await route({ skills: [], tools: [], language: '' })
+      expect(request).not.toHaveProperty('toolChoice')
+      expect(text(request)).toContain('Answer with one call of route_prompt')
     })
 
-    // An answer names what it picks: one with a dozen tools was cut off at
-    // 256 tokens, and lost whole. A model that isn't forced to call also
-    // thinks first.
+    // The model's thinking counts as output, and an answer names what it
+    // picks: one with a dozen tools was cut off at 256 tokens, and lost whole.
     it('leaves room for a long answer', async () => {
       const { request } = await route({ skills: [], tools: [], language: '' })
       expect(request!.maxTokens).toBeGreaterThanOrEqual(1024)

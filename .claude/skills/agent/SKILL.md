@@ -130,9 +130,12 @@ it: `docs/modules/agent/architecture.md`, "The Conversation's History".
   each loads), the lazy tools (`formatToolGroups`, the lines of the system
   prompt's "Tools to load") and the rules to pick by. Tools are sorted by name.
   - It runs at effort `low` where the provider says the model takes one
-    (`capabilities(model).effort`), and forces the call of `route_prompt` where
-    the model takes that (`forcedToolUse`): Claude Sonnet and Opus from 5.5 on
-    refuse it, and are asked by the block's last sentence.
+    (`capabilities(model).effort`). The call of `route_prompt` isn't forced: the
+    block's last sentence asks for it. A forced call has no thinking, and the
+    model then picks by likeness (seen in the routing's check: the composition
+    skill for any section); Claude Sonnet and Opus refuse a forced call from 5.5
+    on. `StreamOptions` has no option to force one. Thinking makes an answer
+    take about 2 s for 1 s.
   - No answer (no call, or one cut off) is logged with the stop reason and
     returns null, as an error does: nothing is loaded, and the agent talks in
     the interface's language.
@@ -167,10 +170,9 @@ it: `docs/modules/agent/architecture.md`, "The Conversation's History".
   rewrite throws; elsewhere it's logged. `Session/index.spec.ts` runs the loop
   without a browser and asserts that no request rewrites anything.
 - **A provider says what it can do** with a model: `capabilities(model)`
-  (`deferredTools`, `systemMessages`, `thinking`, `outputTokens`, and for a
-  request that sets them by itself `effort` and `forcedToolUse`). Anthropic
-  reads it from the model's name, OpenAI can only force a call, the mock does
-  the first three.
+  (`deferredTools`, `systemMessages`, `thinking`, `outputTokens`, and `effort`
+  for a request that sets one by itself, the routing's). Anthropic reads it from
+  the model's name, OpenAI can do none of it, the mock does the first three.
 - **The cache's breakpoints:** a block of the system prompt with a `cacheHint`
   (a lifetime: `HEAD_LIFETIME` in `helpers/agentPrompt.ts`, an hour) and the
   last message (five minutes, `withCacheBreakpoint`). A longer lifetime can't

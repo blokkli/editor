@@ -109,8 +109,6 @@ export type StreamOptions = {
   maxTokens?: number
   /** Abort signal for cancellation */
   signal?: AbortSignal
-  /** Force tool use. 'any' = model must call a tool. */
-  toolChoice?: 'auto' | 'any'
   /**
    * How much the model thinks and writes, if the project set it for the
    * model. The same for every request of a conversation: another level can
@@ -197,12 +195,6 @@ export type ProviderCapabilities = {
    * takes none fails the request.
    */
   effort?: boolean
-  /**
-   * A request may force a call of a tool (`toolChoice: 'any'`). A model that
-   * doesn't take that fails such a request, and has to be asked for the call
-   * in words.
-   */
-  forcedToolUse?: boolean
 }
 
 /**

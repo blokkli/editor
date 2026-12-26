@@ -90,8 +90,11 @@ R3, R8). The model starts with the reading tool that the routing loaded.
    2. _Its request,_ built ("The routing's request, rewritten", below): the
       lists in a system prompt that the provider's cache keeps, the user's words
       alone as the message, the tools' summaries in place of their descriptions,
-      and rules to pick by. Checked with the model: half the tokens of tools
-      that are never called, and two skills still picked for a word.
+      and rules to pick by. The model thinks before it picks: decided with Jan
+      after four results of the check (2026-12-26, "a longer wait for the
+      initial response is absolutely fine for me, if it improves the performance
+      of the following agent interaction. even a 5s wait for the first response
+      would be fine for me"). Done.
    3. _The skills' tool lists,_ with the skills' texts (3, below):
       `rewrite-and-translate` without `delegate_text_rewrite`, `composition`
       with the guide and `create_composition`, `charts` with `create_chart` and
@@ -601,7 +604,9 @@ requests a conversation takes. That stays the model test's.
 
 Built 2026-12-26, after the baseline. Jan left all of the request open ("free to
 change absolutely everything about the routing request, its prompt, structure").
-Checked with the model the same day ("Checked with the model", below).
+Checked with the model the same day ("Checked with the model", below), and
+changed once more by what that showed: no call is forced, so that the model
+thinks.
 
 **What a request is now** (`server/helpers/routing.ts`):
 
@@ -646,21 +651,23 @@ Checked with the model the same day ("Checked with the model", below).
   prompt.
 - **The lowest effort,** where the model takes one. Anthropic's "Prompting
   Claude Haiku 5.5": "`low` is the cheapest and fastest level. Use it for chat,
-  short tool tasks, and simple, high-volume requests."
+  short tool tasks, and simple, high-volume requests." At `medium` it picked the
+  same and took 0.15 s more.
 - **2,048 tokens of output** for 256, and a warning in the server's log when the
   model gives no answer: one of the baseline's 63 was cut off and lost without a
   trace.
-- **A forced call only where the model takes one.** Anthropic's "Define tools",
-  "Forcing tool use": Claude Opus and Sonnet from 5.5 on and Fable and Mythos
-  from 5.1 on "return a 400 error for both types regardless of thinking
-  settings". So a project that routes with its default model, a Sonnet 5.6, had
-  every routing request fail: nothing loaded, and the interface's language. Such
-  a model is now asked for the call by the prompt's last sentence, as the same
-  page recommends ("Leave `tool_choice` set to `auto`, which works on every
-  model"). Claude Haiku accepts a forced call ("Other models accept forced tool
-  use"); its response then "starts with the call and has no thinking block"
-  ("Thinking with tool use"), so the baseline's answers had no thinking in them
-  either.
+- **No forced call.** As first built, the request forced the call where the
+  model takes that. Anthropic's "Thinking with tool use": such a response
+  "starts with the call and has no thinking block", so neither the baseline's
+  answers nor the first rewritten ones had any thinking, and they picked by
+  likeness. The same page: "To let Claude think before a call, use `auto` and
+  say in the prompt when to call the tool." The prompt's last sentence asks for
+  the call, and all 126 answers without a forced call were one. It also mends
+  what the baseline did with a larger model: Claude Opus and Sonnet from 5.5 on
+  and Fable and Mythos from 5.1 on "return a 400 error for both types regardless
+  of thinking settings" ("Define tools", "Forcing tool use"), so a project that
+  routes with its default model, a Sonnet 5.6, had every routing request fail.
+  No request can force a call any more (`StreamOptions.toolChoice` is gone).
 
 **What to weigh a pick by** (Sonnet 5.6's prices, a conversation of five
 requests):
@@ -681,24 +688,27 @@ what it might touch", and that a missing pick takes the model one more step.
 
 ### Checked with the model
 
-Three results on the Strandbad, 21 prompts three times each, against the run
-`new-prompt`: the baseline (`115358.json`), the rewritten request with a forced
-call (`121618.json`, as committed), and the same request without the forced call
-at effort `medium`, so that the model thinks before it picks (`122050.json`, an
-experiment, not committed).
+Four results on the Strandbad, 21 prompts three times each, against the run
+`new-prompt`:
 
-|                                                   | Baseline                | Rewritten, forced call      | Rewritten, thinking |
-| ------------------------------------------------- | ----------------------- | --------------------------- | ------------------- |
-| Answers of 63                                     | 62                      | 63                          | 63                  |
-| An answer's input, and its output                 | 6,378, 142              | 4,123, 119                  | 4,003, 409          |
-| Of the input, read from the cache                 | the same message's only | 3,884, after the first four | 3,950               |
-| A first message's request, in cents               | 0.087                   | 0.013                       | 0.026               |
-| An answer's time: the median, the longest         | 1.03 s, 1.40 s          | 0.95 s, 1.29 s              | 2.18 s, 3.45 s      |
-| Skills and tools an answer picks                  | 2.1, 4.3                | 1.7, 2.3                    | 1.1, 1.4            |
-| Prompts with the same pick all three times, of 21 | 6                       | 10                          | 9                   |
+- `115358.json`: the baseline.
+- `121618.json`: the rewritten request with a forced call (commit `bcfab8f47`).
+- `122050.json`: the same without the forced call, at effort `medium`.
+- `122354.json`: the same at effort `low`, which is what the request is now.
 
-A first message's request costs 0.087 cents when it's the first in an hour,
-whichever the request: it writes the lists.
+|                                                   | Baseline       | Forced call    | Thinking, `medium` | Thinking, `low` |
+| ------------------------------------------------- | -------------- | -------------- | ------------------ | --------------- |
+| Answers of 63                                     | 62             | 63             | 63                 | 63              |
+| An answer's input, and its output                 | 6,378, 142     | 4,123, 119     | 4,003, 409         | 4,003, 369      |
+| Of the input, read from the cache                 | none           | 3,884          | 3,950              | 3,999           |
+| A first message's request, in cents               | 0.087          | 0.013          | 0.026              | 0.022           |
+| An answer's time: the median, the longest         | 1.03 s, 1.40 s | 0.95 s, 1.29 s | 2.18 s, 3.45 s     | 2.03 s, 3.17 s  |
+| Skills and tools an answer picks                  | 2.1, 4.3       | 1.7, 2.3       | 1.1, 1.4           | 1.2, 1.3        |
+| Prompts with the same pick all three times, of 21 | 6              | 10             | 9                  | 9               |
+
+The baseline's cache: a request read what the same message had written, and
+nothing else. A rewritten request that is the first in an hour costs 0.087 cents
+too: it writes the lists.
 
 For the 14 prompts that open a conversation, an answer's tools:
 
@@ -706,10 +716,16 @@ For the 14 prompts that open a conversation, an answer's tools:
 | ----------------------------------------- | ----- | ------------------ | --------------------- | --------------------- |
 | The routing's own, baseline               | 2.6   | 30%                | 738                   | 587                   |
 | The routing's own, forced call            | 1.6   | 44%                | 443                   | 303                   |
-| The routing's own, thinking               | 1.1   | 56%                | 309                   | 185                   |
+| The routing's own, thinking at `medium`   | 1.1   | 56%                | 309                   | 185                   |
+| The routing's own, thinking at `low`      | 1.0   | 57%                | 297                   | 176                   |
 | Those that come with a skill, baseline    | 3.0   | 21%                | 1,723                 | 1,319                 |
 | Those that come with a skill, forced call | 2.9   | 22%                | 1,705                 | 1,301                 |
-| Those that come with a skill, thinking    | 2.5   | 26%                | 1,361                 | 957                   |
+| Those that come with a skill, at `medium` | 2.5   | 26%                | 1,361                 | 957                   |
+| Those that come with a skill, at `low`    | 2.5   | 26%                | 1,403                 | 999                   |
+
+In every result the model of the run had loaded the same tools itself (5 in the
+14 opening cases, in 6 requests that only loaded), and no answer picks one of
+them: they follow from what the page holds, or from a later message.
 
 **With the forced call:**
 
@@ -717,46 +733,42 @@ For the 14 prompts that open a conversation, an answer's tools:
   at once) read the system block's 3,884 tokens, and wrote 190 to 290: the
   message, and what the API adds for the tool. A repeat of a message read that
   too.
-- **Half the tokens of tools that are never called, and nothing more is
-  missed:** the model loaded the same tools itself as before (5 in the 14
-  opening cases, 14 in all 21, of which the routing now picks the same 6).
+- **Half the tokens of tools that are never called.**
 - **No answer was lost,** and none names more than seven tools (13).
 - **An answer is no faster:** 0.95 s for 1.03 s. The time is the model's answer,
   not its reading.
-- **The skills' tools are as they were:** they are the skills' to trim (step 3),
-  and now four fifths of what a start loads without calling it.
 - **Skills are still picked for a word,** each three times of three:
   `composition` for a section's columns (case 5), with its new description and
   the rule not to guess what is on the page; the reusable paragraphs' skill for
   the gallery's image (case 6), though the same answers pick `search_media`;
   `adding-new-paragraphs` for a move (case 4) and `page-review` for a summary
   (case 7), as in the baseline. The prompt says what would decide each of these,
-  and the model doesn't apply it: a forced call "starts with the call and has no
-  thinking block", so it picks by likeness.
+  and the model doesn't apply it.
 - **`find_paragraphs` is the read it picks most:** for 9 of the 21 prompts, and
-  no case of any run has called it. "Find paragraphs by bundle, place, text or
-  options" reads as the one tool to find a paragraph with; the conversation's
-  model finds them with `get_all_page_content` or `get_page_structure`.
+  no case of any run has called it.
 
-**With thinking:**
+**With thinking,** at either effort:
 
 - **No skill is picked for a word any more.** None for the columns (the options'
   two tools, both called), for the gallery's image (`search_media` and
   `replace_media_field`, both called), for the move, for either summary
   (`get_page_text` alone) and for a word to change in a table (`search_text` and
   `update_text_fields`). `get_town_data` by itself for the dog tax, without the
-  skill that brings it. An answer picks 1.1 skills for 1.7: a skill's text is
-  some 800 tokens, so that is the larger saving, about 850 tokens a conversation
-  with the skills' tools.
-- **`find_paragraphs` for 3 of the 21 prompts,** and the selection's text read
-  with `get_content_fields` all three times (case 1).
-- **Every answer was a call, with a language,** though none was forced.
-- **It takes 1.2 seconds more:** 2.2 s in the median for 0.95 s, 3.4 s at most,
-  before every conversation's first reply. An answer has some 290 tokens of
-  thinking (409 of output for 119), also 55 for the weather. In money that is
-  nothing: 0.013 cents a conversation.
+  skill that brings it. An answer picks 1.1 or 1.2 skills for 1.7: a skill's
+  text is some 800 tokens, so that is the larger saving, about 800 tokens a
+  conversation with the skills' tools.
+- **`find_paragraphs` for 3 or 4 of the 21 prompts,** still for the columns
+  (case 5), and the selection's text read with `get_content_fields` (case 1).
+- **Every answer was a call, with a language,** though none was forced: 126
+  of 126.
+- **It takes a second more:** 2.0 s in the median at `low` for 0.95 s, 3.2 s at
+  most, before every conversation's first reply. An answer has some 250 tokens
+  of thinking (369 of output for 119), also 55 for the weather. In money that is
+  nothing: 0.009 cents a conversation.
+- **The effort changes little:** 0.15 s and 40 tokens of output less at `low`,
+  and the same picks.
 
-**What neither mends:**
+**What none of them mends:**
 
 - **A review's reads (case 9):** `get_all_page_content` for `get_page_text` and
   `get_readability_issues`, which the case called. They are what the review
@@ -765,6 +777,9 @@ For the 14 prompts that open a conversation, an answer's tools:
 - **Which read a change of a text starts with (cases 2, 14):** `search_text` or
   `find_paragraphs` where the cases read with `get_all_page_content`. Whether
   the model then reads with what it has, only a conversation shows.
+- **An answer without a call,** which nothing forces now: none in 126, and it
+  would be logged. Nothing is loaded then, and the agent talks in the
+  interface's language.
 
 The check can't show what the model then does with another start: for that, the
 short run of the model test.

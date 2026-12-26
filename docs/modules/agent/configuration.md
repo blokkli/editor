@@ -83,10 +83,15 @@ The request has the user's words as its message, and a system prompt with every
 skill's description and every tool's `summary` (or its description, on one
 line). So these two are what the routing picks by: say in them what the skill or
 the tool is for. The system prompt is cached for an hour, and it's the same for
-every first message on pages with the same skills and tools. The request runs at
-the lowest effort, whatever the model's `effort` is. When it fails or gives no
-answer, the server logs a warning, nothing is loaded ahead, and the agent talks
-in the language of the editor's interface.
+every first message on pages with the same skills and tools.
+
+The model thinks before it picks, so the request takes about two seconds with
+Claude Haiku 5.5, before the conversation's first reply: without thinking, it
+picks a skill for a word it shares with the message. The request runs at the
+lowest effort, whatever the model's `effort` is, and it forces no tool call, so
+any model can be the routing model. When it fails or gives no answer, the server
+logs a warning, nothing is loaded ahead, and the agent talks in the language of
+the editor's interface.
 
 **Rewrites and translations** are requests of their own (the `stream` route).
 They run on the first model in the list, whichever is the default: list the
