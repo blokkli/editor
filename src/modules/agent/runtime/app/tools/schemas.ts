@@ -182,7 +182,7 @@ const fieldRejectionSchema = z.object({
   reasonForRejection: z
     .string()
     .describe(
-      'Field-level rejection reason; empty when no reason given or when rejection is per-chunk (see `partial`)',
+      'The reason the user gave for rejecting the field, or every change of it; empty when no reason given or when rejection is per-chunk (see `partial`)',
     ),
   partial: z
     .object({
@@ -200,7 +200,7 @@ const fieldRejectionSchema = z.object({
     })
     .optional()
     .describe(
-      'Present when the user evaluated chunk-by-chunk. When `accepted > 0`, the field was updated with a hybrid value; when `accepted === 0`, every chunk was rejected and the field stayed at its original value.',
+      'Present when the user accepted some chunks and rejected others, or rejected every chunk for reasons that differ. When `accepted > 0`, the field was updated with a hybrid value; when `accepted === 0`, the field stayed at its original value.',
     ),
 })
 

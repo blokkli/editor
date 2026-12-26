@@ -5,6 +5,7 @@ import type { ApprovalItem } from '#blokkli/editor/components/DiffApproval/types
 import {
   decideFieldUpdates,
   fieldUpdateFailure,
+  rejectedFieldLines,
   rejectedWithoutReasonMessage,
 } from './fieldDiffApproval'
 
@@ -56,6 +57,92 @@ describe('decideFieldUpdates', () => {
 })
 
 /**
+ * A user who rejects a whole text decides each of its changes, and gives the
+ * reason at each. The agent is told once that the text was rejected, and why:
+ * the field is as it was, so its chunks need no naming.
+ */
+describe('decideFieldUpdates with a text whose every change is rejected', () => {
+  const before = '<p>Alt A</p><p>Alt B</p><p>Alt C</p>'
+  const after = '<p>Neu A</p><p>Neu B</p><p>Neu C</p>'
+  const none = { '1:0': false, '1:1': false, '1:2': false }
+
+  it('reports one rejected text when every chunk has the same reason', () => {
+    const result = decideFieldUpdates([item(before, after)], none, {
+      '1:0': 'Als Liste',
+      '1:1': 'Als Liste',
+      '1:2': 'Als Liste',
+    })
+    expect(result.rejectedByUser).toEqual({
+      'block-1': { text: { reasonForRejection: 'Als Liste' } },
+    })
+    expect(result.totalCount).toBe(3)
+    expect(result.acceptedCount).toBe(0)
+    expect(
+      rejectedFieldLines(
+        'block-1',
+        'text',
+        result.rejectedByUser['block-1']!.text!,
+      ),
+    ).toEqual(['- block-1 "text" (reason: Als Liste)'])
+  })
+
+  it('takes a reason given at one of its chunks for the text', () => {
+    const result = decideFieldUpdates([item(before, after)], none, {
+      '1:1': 'Als Liste',
+    })
+    expect(result.rejectedByUser).toEqual({
+      'block-1': { text: { reasonForRejection: 'Als Liste' } },
+    })
+    // Nothing is left to ask about.
+    expect(rejectedWithoutReasonMessage(result.rejectedByUser)).toBeUndefined()
+  })
+
+  it('reports one rejected text when no chunk has a reason', () => {
+    const result = decideFieldUpdates([item(before, after)], none, {})
+    expect(result.rejectedByUser).toEqual({
+      'block-1': { text: { reasonForRejection: '' } },
+    })
+    // One text to ask about, not "some changes".
+    expect(rejectedWithoutReasonMessage(result.rejectedByUser)).toContain(
+      '"text" of paragraph block-1',
+    )
+  })
+
+  it("keeps each chunk's reason when they differ", () => {
+    const result = decideFieldUpdates([item(before, after)], none, {
+      '1:0': 'Zu lang',
+      '1:1': 'Zu werblich',
+      '1:2': 'Zu lang',
+    })
+    const field = result.rejectedByUser['block-1']!.text!
+    expect(field.reasonForRejection).toBe('')
+    expect(field.partial?.accepted).toBe(0)
+    expect(
+      field.partial?.rejectedSegments.map((s) => s.reasonForRejection),
+    ).toEqual(['Zu lang', 'Zu werblich', 'Zu lang'])
+    // Nothing of it was written, and the agent's message says so with each
+    // chunk's reason.
+    expect(rejectedFieldLines('block-1', 'text', field)).toEqual([
+      '- block-1 "text": every change rejected',
+      '  · rejected <p> (matched) (reason: Zu lang)',
+      '  · rejected <p> (matched) (reason: Zu werblich)',
+      '  · rejected <p> (matched) (reason: Zu lang)',
+    ])
+  })
+
+  it('keeps the chunks of a text of which a part was accepted', () => {
+    const result = decideFieldUpdates(
+      [item(before, after)],
+      { '1:1': false, '1:2': false },
+      { '1:1': 'Als Liste', '1:2': 'Als Liste' },
+    )
+    const field = result.rejectedByUser['block-1']!.text!
+    expect(field.partial?.accepted).toBe(1)
+    expect(field.partial?.rejectedSegments).toHaveLength(2)
+  })
+})
+
+/**
  * Fields whose changes shared a single highlight — because the field has no
  * editable element of its own — are decided in one click. The user never saw
  * the chunks as separate choices, so the result must not claim they judged
@@ -94,13 +181,13 @@ describe('decideFieldUpdates with atomic items', () => {
     expect(field.partial).toBeUndefined()
   })
 
-  // The same input without the flag: proves the flag is what changes the
-  // shape, and documents what the merged case would otherwise report.
+  // The same input without the flag, with a reason of its own for each chunk:
+  // the user told the chunks apart, so each is reported.
   it('still reports per-chunk detail when the item was NOT merged', () => {
     const result = decideFieldUpdates(
       [item(before, after)],
       { '1:0': false, '1:1': false },
-      { '1:0': 'Zu werblich' },
+      { '1:0': 'Zu werblich', '1:1': 'Zu lang' },
       {},
       [],
     )
@@ -110,9 +197,10 @@ describe('decideFieldUpdates with atomic items', () => {
     expect(field.partial?.rejectedSegments).toHaveLength(2)
   })
 
-  // The downstream consequence: a fabricated per-chunk verdict pushes enough
-  // entries into the follow-up message to trip its "3 or more" branch, losing
-  // the specific instruction for a single field.
+  // The downstream consequence: a per-chunk verdict pushes enough entries
+  // into the follow-up message to trip its "3 or more" branch, losing the
+  // specific instruction for a single field. A text whose chunks were each
+  // rejected without a reason is one rejected text too, so it keeps it as well.
   it('keeps the precise follow-up instruction when rejected without a reason', () => {
     const threeChunks = {
       ...item(
@@ -132,7 +220,20 @@ describe('decideFieldUpdates with atomic items', () => {
 
     const perChunk = decideFieldUpdates([threeChunks], selected, {}, {}, [])
     expect(rejectedWithoutReasonMessage(perChunk.rejectedByUser)).toBe(
-      'Some changes were rejected without a reason. Ask the user what they would like to change instead.',
+      rejectedWithoutReasonMessage(merged.rejectedByUser),
+    )
+
+    // Chunks that the user told apart, by reasons that differ, are still
+    // asked about chunk by chunk: here the third, which has none.
+    const apart = decideFieldUpdates(
+      [threeChunks],
+      selected,
+      { '1:0': 'Zu lang', '1:1': 'Zu werblich' },
+      {},
+      [],
+    )
+    expect(rejectedWithoutReasonMessage(apart.rejectedByUser)).toContain(
+      'a <p> change in "text" of paragraph block-1',
     )
   })
 

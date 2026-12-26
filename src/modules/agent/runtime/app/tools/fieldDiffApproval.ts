@@ -14,10 +14,13 @@ export type RejectedSegment = {
 export type FieldRejection = {
   reasonForRejection: string
   /**
-   * Present when the user evaluated a segmented field chunk-by-chunk. When
-   * `accepted > 0` the field was updated with a hybrid value; when
-   * `accepted === 0` every chunk was rejected and the field stayed at its
-   * original value.
+   * Present when the user decided a segmented field chunk by chunk, and the
+   * chunks need telling apart. When `accepted > 0` the field was updated with a
+   * hybrid value. When `accepted === 0` every chunk was rejected, for reasons
+   * that differ, and the field stayed at its original value. A field whose
+   * every chunk was rejected with one reason between them (see `sharedReason`)
+   * has no `partial`: it is a rejected field, and `reasonForRejection` has the
+   * reason.
    */
   partial?: {
     accepted: number
@@ -278,14 +281,22 @@ export function decideFieldUpdates(
 
       if (rejectedSegments.length > 0) {
         const fields = rejectedByUser[item.uuid] ?? {}
-        fields[item.fieldName] = {
-          reasonForRejection: '',
-          partial: {
-            accepted,
-            total: atoms.length,
-            rejectedSegments,
-          },
-        }
+        // Every change of the text rejected, with one reason between them:
+        // that is a rejected text. Its reason is said once, and its chunks
+        // need no naming, since the field is as it was.
+        const reason =
+          accepted === 0 ? sharedReason(rejectedSegments) : undefined
+        fields[item.fieldName] =
+          reason !== undefined
+            ? { reasonForRejection: reason }
+            : {
+                reasonForRejection: '',
+                partial: {
+                  accepted,
+                  total: atoms.length,
+                  rejectedSegments,
+                },
+              }
         rejectedByUser[item.uuid] = fields
       }
     } else {
@@ -427,6 +438,52 @@ export async function applyFieldDiffs(
     label,
     appliedByItemId,
   }
+}
+
+/**
+ * The one reason that a text's rejected chunks have between them: the same at
+ * each, given at some of them only, or none (`''`). The approval asks for a
+ * reason at every change, and a user who rejects a whole text for one reason
+ * gives it once, or at each. Undefined when the reasons differ: the chunks
+ * then need telling apart.
+ */
+function sharedReason(segments: RejectedSegment[]): string | undefined {
+  const reasons = new Set(
+    segments
+      .map((segment) => segment.reasonForRejection.trim())
+      .filter(Boolean),
+  )
+  if (reasons.size > 1) return undefined
+  return reasons.values().next().value ?? ''
+}
+
+/** A rejected chunk's line in the message to the agent. */
+export function rejectedSegmentLine(segment: RejectedSegment): string {
+  const reason = segment.reasonForRejection
+    ? ` (reason: ${segment.reasonForRejection})`
+    : ' (no reason given)'
+  return `  · rejected <${segment.tag}> (${segment.status})${reason}`
+}
+
+/**
+ * The lines of the message to the agent for a field of which nothing was
+ * written: its reason, or each chunk's when they differ.
+ */
+export function rejectedFieldLines(
+  uuid: string,
+  fieldName: string,
+  rejection: FieldRejection,
+): string[] {
+  if (rejection.partial) {
+    return [
+      `- ${uuid} "${fieldName}": every change rejected`,
+      ...rejection.partial.rejectedSegments.map(rejectedSegmentLine),
+    ]
+  }
+  const reason = rejection.reasonForRejection
+    ? ` (reason: ${rejection.reasonForRejection})`
+    : ' (no reason given)'
+  return [`- ${uuid} "${fieldName}"${reason}`]
 }
 
 /**

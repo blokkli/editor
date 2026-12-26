@@ -92,6 +92,27 @@ export async function runFieldsDiffApproval(
   )
 }
 
+/**
+ * Reject one chunk of a chunk-level DiffApproval: a click on its highlight
+ * makes it the current one, a click on its pill rejects it. `segmentId` is the
+ * chunk's place in the field's markup: `1` is its second block, `1/1` that
+ * block's second child (a list's item).
+ */
+export async function rejectDiffSegment(
+  page: Page,
+  segmentId: string,
+): Promise<void> {
+  const rect = page.locator(
+    `[data-test="diff-approval-highlight-item"][data-test-segment-id="${segmentId}"]`,
+  )
+  await rect.locator('button').first().click()
+  await rect.locator('button').nth(1).waitFor({ state: 'visible' })
+  await rect.locator('button').nth(1).click()
+  await rect
+    .and(page.locator('[data-test-selected="false"]'))
+    .waitFor({ state: 'attached' })
+}
+
 /** Click the DiffApproval toolbar's Cancel button. */
 export function cancelDiff(page: Page): Promise<void> {
   return page.locator('[data-test="diff-approval-cancel"]').click()

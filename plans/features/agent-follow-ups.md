@@ -119,10 +119,6 @@ left as it is:
     gallery's three images come as three images, so the model offered to "put
     the three images into a gallery" (case 8), and corrected itself two messages
     later. An item could name its parent's type.
-  - **A rejection's reason comes once per rejected paragraph,** each with its
-    text before and after: six times the same sentence and 4,500 characters for
-    one rejected text (case 23). When every paragraph of a text is rejected for
-    the same reason, the field's own reason could have it, once.
 - **`update_text_fields` reports a search that isn't in the field as "the
   requested values already matched"**: an operation that finds nothing leaves
   the field as it is (its description says so), and the result then tells the

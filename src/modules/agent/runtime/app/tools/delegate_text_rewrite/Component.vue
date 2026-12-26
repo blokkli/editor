@@ -105,6 +105,8 @@ import { applyOperations } from '../helpers'
 import {
   applyFieldDiffs,
   rejectedWithoutReasonMessage,
+  rejectedFieldLines,
+  rejectedSegmentLine,
   partialRejectionGuidance,
   skippedFieldsMessage,
   appendAgentNote,
@@ -466,20 +468,16 @@ async function applySelected(data: DiffApplyPayload) {
       parts.push(
         `- ${item.uuid} "${item.fieldName}": ${accepted}/${total} chunks accepted`,
       )
-      for (const seg of rejectedSegments) {
-        const reasonText = seg.reasonForRejection
-          ? ` (reason: ${seg.reasonForRejection})`
-          : ' (no reason given)'
-        parts.push(`  · rejected <${seg.tag}> (${seg.status})${reasonText}`)
-      }
+      parts.push(...rejectedSegments.map(rejectedSegmentLine))
     }
   }
 
-  // Fully rejected fields: nothing written, no partial info.
+  // Rejected fields: nothing written. One whose chunks were rejected for
+  // reasons that differ has them chunk by chunk.
   const fullyRejected = completedItems.value
     .map((item) => {
       const entry = rejectedByUser[item.uuid]?.[item.fieldName]
-      if (!entry || entry.partial || appliedByItemId[item.id] !== undefined) {
+      if (!entry || appliedByItemId[item.id] !== undefined) {
         return null
       }
       return { item, entry }
@@ -491,10 +489,7 @@ async function applySelected(data: DiffApplyPayload) {
   if (fullyRejected.length > 0) {
     parts.push('Rejected fields:')
     for (const { item, entry } of fullyRejected) {
-      const reasonText = entry.reasonForRejection
-        ? ` (reason: ${entry.reasonForRejection})`
-        : ' (no reason given)'
-      parts.push(`- ${item.uuid} "${item.fieldName}"${reasonText}`)
+      parts.push(...rejectedFieldLines(item.uuid, item.fieldName, entry))
     }
   }
 
