@@ -218,7 +218,7 @@ first. The built-in sections:
 | `site`   | 700     | What the agent doesn't do                                           |
 | `site`   | 10000   | Tools to load                                                       |
 | `skills` | 900     | Skills                                                              |
-| `page`   | 800–830 | The page, its paragraph types, fragments, search tabs and checks    |
+| `page`   | 800–830 | The page, its paragraph types, fragments and search tabs            |
 
 Place custom sections where they make sense. For general project rules, a `site`
 section with a weight around 800 works well: after the built-in rules, which it

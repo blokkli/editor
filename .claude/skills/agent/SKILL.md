@@ -405,7 +405,7 @@ page's skills), then the `page` ones:
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `site`   | `role` (who the agent is, for whom), `page-structure` (the tools' terms), `editor` (the notes, the edit modes, the history), `work`, `plans` (when to make one), `talking`, `limits`, `available-tools` (the list of the tools to load) |
 | `skills` | `available-skills`                                                                                                                                                                                                                      |
-| `page`   | `page-context`, `paragraph-bundles`, `fragments`, `search-and-checks` (the tabs of `search_content`, the checks of `get_readability_issues`)                                                                                            |
+| `page`   | `page-context`, `paragraph-bundles`, `fragments`, `search` (the tabs of `search_content`)                                                                                                                                               |
 
 - **What a text of these sections is written by:** for the model that reads it
   (plain sentences, a rule with its reason, no capitals for emphasis), each fact
@@ -419,9 +419,14 @@ page's skills), then the `page` ones:
 - **The lists are a line an item** (`system-prompts/helpers.ts`: `formatItem`,
   `formatList`): ``- `id` (Label): what it is``. A bundle's line has its fields
   by name; `get_bundle_info` has them in full.
+- **A list is of what the model can act on.** The editor's analyzers
+  (`pageContext.analyzers`) are in no section: `get_readability_issues` runs the
+  readability one and no tool runs the others, and a list of them under that
+  tool's name made the model report that "the automatic checks" had found
+  nothing (the model test). A tool's summary says what the tool does, no more.
 - **A text that names a section names its title:** `load_tools`' description
-  ("Tools to load"), `search_content`'s ("Search and checks"), the refusal of a
-  call that the mode doesn't allow ("Edit modes", a heading in `editor`).
+  ("Tools to load"), `search_content`'s ("Search"), the refusal of a call that
+  the mode doesn't allow ("Edit modes", a heading in `editor`).
   `mode-context.test.ts` compares them.
 
 - A scope's context has only what the scope is written from

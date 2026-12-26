@@ -205,7 +205,7 @@ describe('agent: edit mode context and tool availability', async () => {
       `"${title('available-tools')}"`,
     )
     expect(tool(editing, 'search_content').description).toContain(
-      `"${title('search-and-checks')}"`,
+      `"${title('search')}"`,
     )
     // The refusal of a call that the mode doesn't allow names this heading.
     expect(systemSection(editing, 'editor')).toContain('\n### Edit modes\n')

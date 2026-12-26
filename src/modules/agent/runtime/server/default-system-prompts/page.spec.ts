@@ -4,7 +4,7 @@ import type { SystemPromptContext } from '../system-prompts/types'
 import fragments from './fragments'
 import pageContext from './page-context'
 import paragraphBundles from './paragraph-bundles'
-import searchAndChecks from './search-and-checks'
+import search from './search'
 
 const page: StablePageContext = {
   entityType: 'node',
@@ -167,31 +167,26 @@ describe("the page's sections of the system prompt", () => {
     expect(text(fragments, { fragments: [] })).toBeNull()
   })
 
-  it('list the tabs to search and the checks to run', () => {
-    expect(text(searchAndChecks)).toBe(
-      [
-        'search_content searches one of these tabs:',
-        '',
-        '- `content` (Content): node (event, news)',
-        '',
-        'get_readability_issues runs these checks:',
-        '',
-        '- `readability` (Readability): Flags hard-to-read text blocks.',
-        '- `blokkli:image-alt-text` (Image Alt Texts)',
-      ].join('\n'),
-    )
-    expect(text(searchAndChecks, { analyzers: undefined })).toBe(
+  it('list the tabs to search', () => {
+    expect(text(search)).toBe(
       [
         'search_content searches one of these tabs:',
         '',
         '- `content` (Content): node (event, news)',
       ].join('\n'),
     )
-    expect(
-      text(searchAndChecks, {
-        analyzers: undefined,
-        contentSearchTabs: undefined,
-      }),
-    ).toBeNull()
+    expect(text(search, { contentSearchTabs: undefined })).toBeNull()
+  })
+
+  // The page's context has the editor's analyzers. `get_readability_issues`
+  // runs one of them, and no tool runs the others: a list of them under that
+  // tool's name made the model say that "the automatic checks" found nothing,
+  // of a page with an image that the editor's own check flags.
+  it('name no check that no tool runs', () => {
+    for (const section of [pageContext, paragraphBundles, fragments, search]) {
+      const rendered = text(section) ?? ''
+      expect(rendered).not.toContain('image-alt-text')
+      expect(rendered).not.toContain('get_readability_issues')
+    }
   })
 })

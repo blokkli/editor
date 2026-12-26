@@ -2,14 +2,16 @@ import { defineBlokkliAgentSystemPrompt } from '../system-prompts'
 import { formatItem, formatList } from '../system-prompts/helpers'
 
 export default defineBlokkliAgentSystemPrompt({
-  id: 'search-and-checks',
+  id: 'search',
   // `search_content` names the list of tabs by this title.
-  title: 'Search and checks',
+  title: 'Search',
   weight: 830,
   scope: 'page',
-  // What two tools take or run on this page: each list is the page's.
+  // Not the editor's analyzers (`pageContext.analyzers`): no tool runs them,
+  // but for the readability one, and a list of them reads as what a tool
+  // checked.
   getPrompt: ({ pageContext }) => {
-    const tabs = formatList(
+    return formatList(
       'search_content searches one of these tabs:',
       (pageContext.contentSearchTabs ?? []).map((tab) =>
         formatItem({
@@ -21,17 +23,5 @@ export default defineBlokkliAgentSystemPrompt({
         }),
       ),
     )
-    const checks = formatList(
-      'get_readability_issues runs these checks:',
-      (pageContext.analyzers ?? []).map((analyzer) =>
-        formatItem({
-          id: analyzer.id,
-          label: analyzer.label,
-          description: analyzer.description,
-        }),
-      ),
-    )
-
-    return [tabs, checks].filter(Boolean).join('\n\n') || null
   },
 })
