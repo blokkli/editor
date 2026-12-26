@@ -909,12 +909,14 @@ page's; a detail page's head is 29,500 characters.
    name a section, where every old line went, and seven points to decide. Jan
    reads it.
 6. The new prompt: built (2026-12-26), as the draft has it, and the head's size
-   measured again ("The head with the new prompt", above). **Still to do: the
-   model test, all cases, against the baseline** (`tmp/agent-test/baseline/`).
-   Nothing of the new texts has been read by the real model yet. The draft's
-   seven points to decide were built with the draft's own choice; 1, 5 and 6 are
-   answered by that run. What the run shows is written down as it goes, in
-   `agent-system-prompt-model-test.md`.
+   measured again ("The head with the new prompt", above). The model test is
+   run, all cases, against the baseline (`tmp/agent-test/baseline/`): every case
+   passes, with a third less input and 29% less cost over the 13 conversations
+   that have a baseline. Two findings of ours were fixed during the run (the
+   routing loaded the selection's tool; the head listed checks that no tool
+   runs). What it shows, and what is still to decide, is in
+   `agent-system-prompt-model-test.md`: the page's fields for paragraphs in the
+   head, the routing's loads, the skills' texts.
 
 ## Not part of this
 

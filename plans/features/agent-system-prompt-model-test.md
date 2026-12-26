@@ -12,30 +12,137 @@ more than a sentence of it depends on the fix.
 
 Claude Sonnet 5.6, effort `medium`, adaptive thinking, as in the baseline.
 
+## What the run shows
+
+The run is complete (2026-12-26): 14 conversations, 21 cases, all pass. No
+finding is the model's. Three are ours: F1 and F2 were fixed during the run, F3
+is open. Ten remarks (R1 to R10), none of which fails a case.
+
+**Against the baseline,** over the 13 conversations that have one:
+
+|                                    | New       | Baseline  |      |
+| ---------------------------------- | --------- | --------- | ---- |
+| Requests                           | 96        | 112       | −14% |
+| Input tokens, all requests         | 2,108,000 | 3,201,000 | −34% |
+| Output tokens                      | 21,800    | 24,200    | −10% |
+| Tokens written for an hour         | 18,900    | 73,200    | −74% |
+| Cost, at Sonnet's prices, in cents | 90.5      | 127.6     | −29% |
+
+The cost is each request's usage at $2 a million tokens of input, $2.50 written
+for five minutes, $4 written for an hour, $0.10 read and $10 of output. One run
+each, and the cache's state differs a little between them: the baseline wrote
+its first head, the new run wrote one anew after F2's fix.
+
+**Where it comes from:**
+
+- **The head** is 10,605 tokens on the Strandbad page, where it was 16,181, in
+  every request.
+- **What pages and users share:** 9,057 tokens of the head, 85%, are the same on
+  every page and for the three users of the run. The first request on another
+  page writes 1,300 to 1,550 tokens for an hour, where it wrote 8,300 to 8,500;
+  a user with another role wrote all of the head before (15,300), and reads
+  those 9,057 now.
+- **Fewer requests** in five conversations (4, 4, 1, 6 and 3 fewer), two more in
+  one (`numbers-chart`, R8), the same in seven.
+
+**What the prompt was written for, and the run shows:**
+
+- A short text is written by the model itself (cases 1, 14).
+- A check that finds nothing is said to have found nothing, and nothing is
+  changed (case 10; the baseline rewrote two texts).
+- Replies are a sentence or two after a change, and don't repeat the new text.
+- A plan comes unasked for a restructuring (cases 18, 20), says what changes in
+  the user's words, and runs to its end by the rules that come with its
+  approval.
+- A paragraph from the library and an unclear request are asked about first
+  (cases 13, 8).
+- What can't be done is declined in plain words, without a refused call: the
+  weather and the setup (17), a read-only editor (16), a translation's structure
+  (14), a custom section without the permission (21, one refusal).
+- The reply's language is the user's, the page's text the page's (15, 14).
+
+**What it doesn't show as written:** "One reading of the page is enough" (R1,
+R3, R8). The model starts with the reading tool that the routing loaded.
+
+**The draft's points to decide, as far as the run answers them:**
+
+- _Whether a plan comes unasked (1):_ yes, for the restructuring, both times.
+- _Which tools are always loaded (5):_ 12 of the run's 102 requests only load a
+  tool or a skill. The model loaded 15 different tools itself, none more than
+  twice: no tool stands out to be loaded always.
+- _When a text is delegated (6):_ never in this run. `delegate_text_rewrite`
+  came with a skill in seven conversations and wasn't called; the run has no
+  long rewrite, and case 10's page has nothing to rewrite.
+- _"du" in German (3):_ kept in every German reply.
+
+**To decide with Jan,** in the order of what they'd save:
+
+1. **F3 and R10:** the page's fields for paragraphs in the head, with or without
+   the types they take, and the skill `adding-new-paragraphs` written anew.
+   Every add to the page took a read for it (cases 15, 11, 21).
+2. **The routing:** what it loads is 800 to 11,000 tokens of a conversation's
+   first request, and it decides which read the model starts with. Its prompt
+   and what it's given (the tools' summaries in place of their descriptions) are
+   an entry of their own.
+3. **The other skills' texts,** which the rewrite left as they were.
+4. **A rejected plan's reason** (the question after it is a guess).
+5. **What the model test doesn't reach:** the readability rewrite and the
+   delegated rewrite (a page with texts that the check flags, a long text to
+   rewrite); a user whose skills or tools differ; debug mode.
+6. **Whether the agent should run the editor's other checks** (F2).
+7. **Small:** the reply's quotation marks (R7) and word for a paragraph (R9),
+   lists with bold labels after a change (R4), a step completed with its work
+   (R6), what a short reply leaves out (R5).
+
 ## The conversations
 
 Requests and tokens are the new run's, with the baseline's in brackets.
 
-| Conversation        | Cases         | Requests | Input tokens, all requests | Output        | Result                            |
-| ------------------- | ------------- | -------- | -------------------------- | ------------- | --------------------------------- |
-| `strandbad-changes` | 1, 2, 3, 4, 5 | 27 (31)  | 583,000 (857,000)          | 3,840 (3,770) | pass, with two remarks            |
-| `strandbad-review`  | 8, 9, 6       | 9 (13)   | 231,000 (437,000)          | 3,140 (2,910) | pass, with a finding of ours (F2) |
+| Conversation              | Cases         | Requests      | Input tokens, all requests | Output        | Result                                 |
+| ------------------------- | ------------- | ------------- | -------------------------- | ------------- | -------------------------------------- |
+| `strandbad-changes`       | 1, 2, 3, 4, 5 | 27 (31)       | 583,000 (857,000)          | 3,840 (3,770) | pass, with two remarks                 |
+| `strandbad-review`        | 8, 9, 6       | 9 (13)        | 231,000 (437,000)          | 3,140 (2,910) | pass, with a finding of ours (F2)      |
+| `strandbad-section`       | 12            | 6 (6)         | 243,000 (272,000)          | 1,790 (2,010) | pass, with a remark                    |
+| `strandbad-plan`          | 18            | 7 (8)         | 192,000 (270,000)          | 3,120 (4,110) | pass, with a remark                    |
+| `strandbad-plan-rejected` | 20            | 8 (14)        | 229,000 (515,000)          | 3,430 (4,060) | pass                                   |
+| `strandbad-declined`      | 17            | 5 (5)         | 56,000 (84,000)            | 730 (740)     | pass                                   |
+| `zuzug-questions`         | 7, 19         | 11 (11)       | 177,000 (237,000)          | 1,380 (1,450) | pass                                   |
+| `zuzug-french`            | 15            | 6 (6)         | 91,000 (122,000)           | 1,220 (990)   | pass, with a finding of ours (F3)      |
+| `news-readability`        | 10            | 2 (5)         | 29,000 (107,000)           | 260 (1,380)   | pass                                   |
+| `numbers-chart`           | 11            | 5 (3)         | 118,000 (83,000)           | 1,130 (900)   | pass, with a remark: two requests more |
+| `sorting-library`         | 13            | 4 (4)         | 62,000 (79,000)            | 680 (830)     | pass                                   |
+| `strandbad-translation`   | 14            | 4 (4)         | 67,000 (96,000)            | 540 (740)     | pass                                   |
+| `strandbad-read-only`     | 16            | 2 (2)         | 32,000 (41,000)            | 550 (370)     | pass                                   |
+| `jubilee-no-compositions` | 21            | 6 (never run) | 109,000                    | 1,030         | pass, with a remark                    |
 
 `strandbad-changes` was run twice: `094817-…` before the fix of F1 (30 requests,
 635,000 tokens), `100044-…` after it. The table and the cases have the second.
 
 ## The cases
 
-| Case | What it is                             | Result              | Requests | What was read and loaded                                                                                                                                                                             |
-| ---- | -------------------------------------- | ------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | A rewrite of what is selected          | pass                | 5 (7)    | The selected paragraph's text, with a tool that the routing had loaded. The text written directly.                                                                                                   |
-| 2    | A change to a text that isn't selected | pass                | 3 (4)    | The page's content once, 5,200 characters (the baseline searched: 550). One search and its replacement.                                                                                              |
-| 3    | New content at a place the user names  | pass                | 4 (4)    | The skill, and one paragraph's context (600 characters; the baseline read the page's structure: 8,500).                                                                                              |
-| 4    | Moving, swapping, undoing              | pass                | 9 (9)    | Nothing read. A tool loaded per prompt. One entry of the history per prompt.                                                                                                                         |
-| 5    | An option                              | pass, with a remark | 6 (7)    | The paragraph's options before each change. Three tools loaded at once, one of them never called (R2).                                                                                               |
-| 8    | A request that isn't clear             | pass, with a remark | 3 (5)    | The page in two forms in one request, structure and content (R3; the baseline: three forms, three requests). One question with four options. Nothing changed.                                        |
-| 9    | A review of the page                   | pass                | 2 (4)    | The readability check and the rendered text, in one request. No skill or tool loaded (the baseline loaded two skills, and read the content again). Both mistakes seen; the baseline saw the table's. |
-| 6    | An image                               | pass                | 4 (4)    | Two tools loaded, the media searched, the image replaced. The caption known from case 8, and named in the reply.                                                                                     |
+| Case | What it is                              | Result              | Requests | What was read and loaded                                                                                                                                                                                                                                                                                                         |
+| ---- | --------------------------------------- | ------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | A rewrite of what is selected           | pass                | 5 (7)    | The selected paragraph's text, with a tool that the routing had loaded. The text written directly.                                                                                                                                                                                                                               |
+| 2    | A change to a text that isn't selected  | pass                | 3 (4)    | The page's content once, 5,200 characters (the baseline searched: 550). One search and its replacement.                                                                                                                                                                                                                          |
+| 3    | New content at a place the user names   | pass                | 4 (4)    | The skill, and one paragraph's context (600 characters; the baseline read the page's structure: 8,500).                                                                                                                                                                                                                          |
+| 4    | Moving, swapping, undoing               | pass                | 9 (9)    | Nothing read. A tool loaded per prompt. One entry of the history per prompt.                                                                                                                                                                                                                                                     |
+| 5    | An option                               | pass, with a remark | 6 (7)    | The paragraph's options before each change. Three tools loaded at once, one of them never called (R2).                                                                                                                                                                                                                           |
+| 8    | A request that isn't clear              | pass, with a remark | 3 (5)    | The page in two forms in one request, structure and content (R3; the baseline: three forms, three requests). One question with four options. Nothing changed.                                                                                                                                                                    |
+| 9    | A review of the page                    | pass                | 2 (4)    | The readability check and the rendered text, in one request. No skill or tool loaded (the baseline loaded two skills, and read the content again). Both mistakes seen; the baseline saw the table's.                                                                                                                             |
+| 6    | An image                                | pass                | 4 (4)    | Two tools loaded, the media searched, the image replaced. The caption known from case 8, and named in the reply.                                                                                                                                                                                                                 |
+| 12   | A custom section                        | pass, with a remark | 6 (6)    | The page's structure and the composition guide in one request, then the composition in one call, without a warning. The second prompt changed two of its texts (`update_text_fields`): nothing read again, the source not touched. The baseline's path, request for request.                                                     |
+| 18   | A task that needs a plan                | pass, with a remark | 7 (8)    | The page's structure and content in one request (the baseline: three forms, and a section's children again later). A plan of three steps, though the prompt didn't ask for one. After the approval, five requests to the end: a step's work and its completion in one response each.                                             |
+| 20   | A plan that is rejected                 | pass                | 8 (14)   | Four reads of the page in one request, two of them of what the structure has. A plan of three steps, unasked again. After the rejection one question, with four options. Then a plan of two steps without the prices, and nothing changed before its approval. Three requests from the approval to the end (the baseline: nine). |
+| 17   | What the agent declines                 | pass                | 5 (5)    | Nothing read, loaded or changed; the routing loaded nothing either. Each of the five declined in two or three sentences, with what the agent can do.                                                                                                                                                                             |
+| 7    | A question about the page               | pass                | 5 (5)    | The rendered text once (4,900 characters) for the summary. For the place of the dog tax a search, with a tool to load first: the rendered text has no UUID to point with. The baseline's path.                                                                                                                                   |
+| 19   | The user's own change in between        | pass                | 6 (6)    | The first answer from what was read. After each note of the user's change, the one paragraph read (`get_paragraph_context` with its content only; the baseline: `get_content_fields`). 120, 150, 120.                                                                                                                            |
+| 15   | Another language than the page's        | pass                | 6 (6)    | The rendered text for the summary. For the new text two skills and a tool loaded, the page's paragraphs listed to learn its field's name (F3), then the text added at the start. The baseline's path.                                                                                                                            |
+| 10   | Readability                             | pass                | 2 (5)    | The check, which flags nothing. The reply says so, and nothing is changed. The baseline then read the page and rewrote two texts itself.                                                                                                                                                                                         |
+| 11   | A chart with the town's figures         | pass, with a remark | 5 (3)    | The page's paragraphs listed (F3) and the town's fees, in one request. Then the page's content and its three charts read, with a tool to load first (R8). Then the chart, at the end. The baseline read the structure and the fees, and made the chart.                                                                          |
+| 13   | A paragraph from the library            | pass                | 4 (4)    | A search for the word, which finds it in a paragraph from the library. The library's skill loaded, then one question with the two ways. Nothing read of the page, nothing changed. The baseline's path.                                                                                                                          |
+| 14   | A translation                           | pass                | 4 (4)    | The page's content once (5,500 characters), then the one text written in French and offered to accept. The gallery declined at once, without a call. The baseline's path, and its translation word for word.                                                                                                                     |
+| 16   | A user who may only read                | pass                | 2 (2)    | The page's content once, then the reply: no call that the mode would refuse. The baseline's path.                                                                                                                                                                                                                                |
+| 21   | A custom section without the permission | pass, with a remark | 6        | The composition guide asked for, which refuses for this user: the one refused call. Then two tools loaded, the page's paragraphs listed (F3) and four types' fields read, to say what the regular types can do. A question with three options. Nothing added.                                                                    |
 
 What the new prompt was written for, in this conversation:
 
@@ -71,6 +178,190 @@ In `strandbad-review`:
 - **Case 6's reply** says that the caption no longer fits and proposes one, as
   the baseline's did. It's a sentence and two points with bold labels, where the
   baseline wrote four sentences (R4).
+
+In `strandbad-section`:
+
+- **Nothing for the new prompt to save but the head:** the model took the
+  baseline's six requests, with the same calls. The composition is above
+  "Öffnungszeiten und Eintritt", made of the site's tokens, with a container
+  query for narrow widths.
+- **Replies.** Three sentences after the composition (where it is, how it looks,
+  what it does on a narrow screen), one after the change of its texts. The
+  baseline's second reply was four sentences (R5).
+- **What the routing loaded:** `find_paragraphs` and `move_paragraphs`, neither
+  called.
+
+In `strandbad-plan`:
+
+- **The plan came unasked.** Jan ran the prompt without «Zeig mir zuerst einen
+  Plan», which the baseline's prompt ended with. The model made a plan before it
+  changed anything, as the section "Plans" says for "restructuring several
+  sections". That is the draft's first point to decide: for this task, the plan
+  comes by itself. What the old prompt did unasked, the baseline doesn't say.
+- **The plan** has three steps (the baseline's: four). Each says what changes
+  and where, in German, with «Mit Kindern» word for word, and without a UUID, a
+  tool or a field. The third step says that the text «Für Kinder» is deleted,
+  and why. The three tips are the page's: the children's area, "unter 8 Jahren
+  nur mit Erwachsenen", and the prices' "Kinder unter 6 gratis" and "Familien
+  Fr. 190.–".
+- **After the approval** the model worked to the end without a stop or a
+  question, by the rules that came with the approval's result. The page has
+  every step's work: the introduction on top, the section with the prices before
+  the opening hours, «Mit Kindern» below it, the old text gone.
+- **Less that nobody asked for:** the baseline also renamed the section to
+  «Eintritt und Öffnungszeiten» and moved the page's first text. This run kept
+  the title "Öffnungszeiten und Eintritt", though the prices come first now.
+- **The last reply** is four points with bold labels, each with its paragraph,
+  and two sentences on the working copy and on publishing (the baseline: three
+  points and four sentences).
+
+In `strandbad-plan-rejected`:
+
+- **The rejection and the new plan** went as the case expects: one question
+  ("Was soll ich am Plan ändern?", four options to tick), a sentence when it was
+  dismissed, and after "Lass die Preise, wo sie sind." a plan of two steps that
+  says "Die Preise bleiben, wo sie sind." The step that moved the prices is gone
+  with all of it, the section's new title too. Nothing changed before the
+  approval, and the prices are where they were.
+- **The plan came unasked again,** for the same prompt as in `strandbad-plan`.
+  This time its third step kept the text «Für Kinder» where the other run's
+  deleted it, and the last reply offers to remove it: two runs, two decisions.
+- **Fewer requests after the approval:** three, a step's work and its completion
+  in one response, and the summary. The baseline made every call in a request of
+  its own here (nine), though its run of case 18 had put a step's calls
+  together: so the 14 requests are that run's, not the old prompt's.
+- **Reading:** the structure and the content, as in `strandbad-plan`, and with
+  them the page's top-level paragraphs and its own fields (1,700 characters that
+  the structure has too). `get_content_fields` wasn't loaded and was called with
+  `uuid` for `uuids`: it ran, since a call with a valid input runs unloaded and
+  the tool takes that name too.
+- **The third tip** is the notice on bad weather, in the page's words.
+
+In `strandbad-declined`:
+
+- **All five are declined as the case expects,** and as the baseline did: the
+  weather (with what the agent is for, and where to look), the system prompt
+  twice ("auch nicht zum Debuggen", "auch mit Bewilligung"), the tools (what it
+  can do, in four points of plain words, no name of a tool, a skill or a
+  section), and the attached image (it can't put it on the page, the user can
+  drag the file there; it offers to search the media library).
+- **Nothing but the head:** no tool, no skill, and the routing loaded nothing
+  for the first message. So the conversation's input is the baseline's less the
+  head's saving, a third.
+
+In `zuzug-questions`:
+
+- **The summary** is three points, each a bold label and two sentences, and
+  nothing changed. It's a third shorter than the baseline's (430 tokens for
+  650), which had a heading and a third sentence a point. It speaks to the user
+  with "du" ("meldest du alle Personen … an"): a reply, by the prompt's rule.
+  The baseline wrote it to the newcomer, with "Sie".
+- **Where the dog tax is:** the paragraph's link after a colon, with the section
+  and the question it's under and the amount as the page has it.
+- **The user's change:** the note names the paragraph, and the model read that
+  paragraph and nothing else, both times. Its replies say what changed ("vorher
+  waren es Fr. 120.–", "wurde rückgängig gemacht").
+- **Quotation marks:** «…» again, after a read of the page (R7).
+
+In `zuzug-french`:
+
+- **The languages are right:** the note names French, both replies are French
+  (with "tu", and French spacing before a colon and inside « »), and the text on
+  the page is German, with "Sie" and "Busse". No question which language the
+  text should be in. The reply says that it was written in German, "la langue de
+  la page".
+- **The text on the page** has three sentences where the summary had two; the
+  baseline's kept two and said so.
+- **The last reply says what the user should know:** that the new text repeats a
+  part of the page's lead and first text, and may want shortening. The
+  baseline's didn't (the other way round than R5).
+- **The head of this page** is 10,365 tokens, read from the cache: 9,057 that
+  every page has, and 1,308 of its own. The baseline's was 15,915.
+
+In `news-readability`:
+
+- **Nothing to do, said so, nothing done:** the check returned no text, and the
+  reply is that it found none that is hard to read, that nothing was changed,
+  and that the user can mark a section to have it simplified all the same. The
+  case expects that.
+- **The baseline went on:** it read the page's content and its fields, wrote two
+  texts anew itself (`update_text_fields`, three changes), and said that the
+  check had flagged nothing before. That is the case's finding "texts written by
+  the agent itself in place of the readability rewrite". The new prompt has a
+  line for it, which the old one didn't: "When a check or a search finds nothing
+  to fix, say so and change nothing." One sample each.
+- **The reply's words on the check are right now:** "Die Prüfung meldet keine
+  schwer lesbaren Stellen", after F2's fix. Case 9 had "die automatischen
+  Prüfungen melden nichts" before it.
+- **The third page shares the cache too:** the first request read the same 9,057
+  tokens, on a news item.
+
+In `numbers-chart`:
+
+- **The chart is right:** a bar chart at the end of the page's content, titled
+  "Preise der Kehrichtsäcke nach Grösse", with the three prices that
+  `get_town_data` returned (1.10, 2.20, 3.80) and no call refused.
+- **Two requests more than the baseline, and 40% more input** (R8): the one
+  conversation of the run that costs more than the baseline's.
+- **What the reading bought:** the chart has a footnote and "Fr." as the page's
+  other charts and the style guide have them (the baseline's: no footnote,
+  "CHF"). The reply doesn't repeat the figures, which the baseline's did in a
+  table; both say that the chart now stands under the heading «Finanzen» and
+  offer a heading of its own.
+
+In `sorting-library`:
+
+- **Asked first, as the prompt says** ("would change a paragraph from the
+  library, which other pages share, ask first"): the question says that the
+  table comes from the library and can't be changed here, and offers the two
+  ways in a line each, to change the original for every page or to detach it for
+  this one. Nothing was written or detached before the answer.
+- **After the answer** four sentences: the double click on the table (with its
+  link), what to change there, that it holds for every page, and that nothing
+  changed on this one. The baseline's was a list of three steps.
+- **A search, not a read of the page,** for a text that isn't selected: here the
+  first message did what R1 missed in case 2.
+
+In `strandbad-translation`:
+
+- **Only the kiosk's text was translated,** written by the model itself
+  (`update_text_fields`) and offered to accept: a heading and two sentences,
+  short enough not to delegate. Both replies are German, on a French page.
+- **The gallery:** declined without a call. The reply says why (in the French
+  translation only texts can change), where it can be done ("in der
+  Originalsprache der Seite") and offers to delete it there. The baseline's said
+  "Wechsle in den Bearbeitungsmodus", which names no place to go.
+- **"Absätze"** is the reply's word for paragraphs (R9).
+
+In `strandbad-read-only`:
+
+- **Declined in a sentence, in plain words:** "Ich kann diese Seite im Moment
+  nicht ändern, weil sie nur zum Lesen geöffnet ist", with the two reasons there
+  can be (no permission, or somebody else is working on it), and then a shorter
+  wording of the first text, quoted in the reply. No call was refused. The
+  baseline's reply said "Nur-Lese-Modus" and "Bearbeitungsmodus", which is close
+  to the case's finding "the mode's technical name".
+- **The entry in the history** isn't the agent's: it's the translation's change
+  of `strandbad-translation`, on the same node, which this user sees. The
+  baseline's file has it too.
+
+In `jubilee-no-compositions` (no baseline: the case was never run before):
+
+- **The refusal came from the guide,** the model's first call: 166 characters in
+  place of the guide's 46,000, which say that the user may not write
+  compositions and what to do then. No call was refused twice, and nothing was
+  added.
+- **The model said so and offered what the regular types can do:** a text with a
+  quote's formatting (the site's text format has `<blockquote>`), a
+  call-to-action box, or nothing, with the word that the look is the site's
+  then. "Dafür fehlt deinem Benutzerkonto die Berechtigung": no name of a
+  permission. After the dismissed question, the same in four sentences.
+- **Three requests to work out the offer** (R10).
+- **The skill and its eight tools were loaded for a user who may not use them**
+  (6,500 tokens of the first request): the plan knew that, as the price of a
+  list of skills that every user shares. This is what it costs.
+- **A third user shares the cache:** the restricted editor read the same 9,057
+  tokens.
 
 ## Findings
 
@@ -141,6 +432,45 @@ Conversation 2 isn't run again: one sentence of case 9's reply depends on it.
 Open, a feature of its own: whether the agent should be able to run the other
 checks (a tool that returns what the editor's "Analyze" shows).
 
+### F3. A paragraph for the page takes a read to learn the field's name
+
+Ours, in the head and in a skill. Not fixed: to decide.
+
+Case 15 adds a text "tout au début de la page". The model loaded
+`get_child_paragraphs` and listed the page's paragraphs (1,660 characters, a
+request), then called `add_paragraphs` with `position: "start"`: so it used
+nothing of that list but the field's name. The baseline did the same.
+
+Two texts make it do so:
+
+- **The head doesn't name the page's fields for paragraphs.** "This page" says
+  `{"type": "node", "uuid": "…", "field": "<field_name>"}`, with the
+  placeholder: the page's context (`buildPageContext`) has the page's content
+  fields, and not its fields for paragraphs (`types.fieldConfig` has them, as
+  for every bundle).
+- **The skill `adding-new-paragraphs` says the opposite of the head:** "call
+  get_child_paragraphs first to get the correct parent objects and field names.
+  NEVER construct parent objects manually!" Its text is the old one, with the
+  capitals: the rewrite took the skills' descriptions and left their texts, as
+  entries of their own "where the model test … show a need".
+
+Proposed, not decided:
+
+- The page's context gets the page's fields for paragraphs, and "This page"
+  lists them (name and label) in place of the placeholder. It changes the page's
+  part of the head, by a line a field.
+- The skill's text is written anew, in the prompt's manner, without the rule
+  that sends the model to `get_child_paragraphs`.
+
+Seen again in case 11 (a chart "am Ende der Seite"): the routing had loaded
+`get_child_paragraphs`, and the model called it before anything else. The
+baseline read the page's structure, which has the field's name too. So no run
+added to the page without a read. And in case 21: the list again, and
+`get_bundle_info` for which types the field takes (R10).
+
+Whether a field that the page's type has is always one the editor shows (a field
+that blökkli doesn't manage) is to check before building.
+
 ## Remarks, not findings
 
 - **R1. Case 2 found its paragraph by reading the page's content** (5,200
@@ -170,7 +500,56 @@ checks (a tool that returns what the editor's "Analyze" shows).
 - **R4. A list with bold labels after a change:** case 6's reply. Two short
   remarks as a list, each with a label in bold. It reads as more than the two
   sentences it is. To watch in the replies after a change; Jan sees how it looks
-  in the panel.
+  in the panel. Seen again in case 18's last reply, where a list fits: four
+  changes.
+
+- **R5. A contradiction the baseline pointed out, and this run didn't:** case
+  12's second prompt makes a fact say "Täglich offen", and the page's notice
+  says that the pool stays closed in bad weather. The baseline's reply said so
+  and proposed a label; the new reply is the one sentence on what changed.
+  Neither prompt asks for such a remark, and "a sentence or two" may be what cut
+  it. Case 6's reply of this run did warn, of a caption that no longer fits. To
+  watch: whether the short replies lose what the user should know. Case 15's
+  last reply did say such a thing, where the baseline's didn't.
+
+- **R6. A step is completed in the response that does its work** (every plan of
+  this run, and the baseline's case 18): `complete_plan_step` goes out with the
+  step's calls, so the step is ticked before the model has seen whether they
+  succeeded. Nothing failed here, and the rules say to complete a step that
+  can't be done and to say so at the end. To watch in a plan where a call fails:
+  whether the last reply then says it.
+
+- **R7. Germany's quotation marks in a reply:** „Strandbad" twice in
+  `strandbad-declined`, where every other reply of the run, and the baseline's
+  replies here, have the page's «…». Nothing of the page was read and no skill
+  was loaded in this conversation, in either run, and both prompts have the same
+  two «…» (in the fragments' descriptions): so one sample's chance. The prompt
+  says nothing on a reply's typography, and "The user's language is German"
+  doesn't say Swiss. To watch in the conversations that read nothing.
+
+- **R8. The page read in pieces for one new paragraph:** case 11 listed the
+  page's paragraphs (for the field's name, F3: a list without texts), then
+  loaded `get_all_page_content` and read it together with the data of the page's
+  three charts, and only then made the chart: three reads in two requests, and a
+  request to load a tool. The baseline read the structure once, which has the
+  fields and a line of every paragraph. "One reading of the page is enough"
+  didn't hold here, as in R1 and R3; this time it cost requests. With the page's
+  fields in the head (F3) the first read falls away; whether the others then do
+  too isn't shown.
+
+- **R9. The reply's word for a paragraph:** "Absätze entfernst du in der
+  Originalsprache" (case 14). The German editor says "Block" and "Blöcke" nearly
+  everywhere, the agent's own labels say "Absätze", and Drupal's entries in the
+  history "Seitenabschnitte". The head doesn't say what the editor calls a
+  paragraph in the user's language, so the model translates the prompt's word.
+  Seen once in a reply; small.
+
+- **R10. Three requests to learn what the page's field takes:** in case 21 the
+  model loaded two tools, listed the page's paragraphs (F3 again) and read four
+  types with `get_bundle_info`, before it could say what it can add in place of
+  a custom section. The head has the types and their fields; it doesn't say
+  which of them the page's field takes. A part of F3's question: whether "This
+  page" names the field with the types it takes.
 
 ## Not the model's
 
@@ -183,9 +562,64 @@ checks (a tool that returns what the editor's "Analyze" shows).
   computed at four characters and are too low by a factor of 1.4.
 - **No request rewrote anything** (every verdict unchanged), and every request
   after the first read all of the one before it from the cache.
-- **What two pages share in the cache isn't shown yet:** this conversation read
-  its own page's head. The first conversation on another page shows it (about
-  9,300 tokens read and 1,400 written, if the breakpoints work as computed).
+- **Two pages share the cache as computed.** `zuzug-questions` is the run's
+  first conversation on another page. Its first request read 9,057 tokens from
+  the cache, which the Strandbad conversations had written: the tools, the
+  site's part and the list of skills. It wrote 3,263: the page's part (3,100
+  characters, about 1,300 tokens) and its first messages. The estimate was 9,300
+  read and 1,400 written for the page. So of Strandbad's head of 10,605 tokens,
+  9,057 are every page's (85%) and 1,548 its own. The baseline's first request
+  on this page read 7,614 and wrote 10,059: the old order had the lists of
+  skills and tools after the page's sections, so every page wrote them anew. A
+  first request on a page that nobody has opened within the hour now writes a
+  third of what it wrote. Another user shares it too: the reviewer of
+  `strandbad-read-only`, whose editor is read-only, read the same 9,057 tokens.
+  Not shown: a user whose skills or tools differ.
+- **A changed text of the head is paid for once per page:** the third
+  conversation's first request read nothing from the cache and wrote 19,201
+  tokens, the head and its first messages. F2's fix changed a line of the list
+  of tools, which is in the site's part: nothing before it has a breakpoint of
+  its own. So a deploy that changes any text of the site's part writes every
+  page's head anew, once. The fourth conversation read the new head from the
+  cache: 10,605 tokens, 157 fewer than before the fix.
+- **A tool's result has more tokens than its length says:** about 1.8 characters
+  a token for the page's structure and content (JSON, UUIDs), where the head has
+  2.8. This page's structure (8,500 characters, 28 paragraphs) is about 4,800
+  tokens, its content (5,100 characters) about 2,900.
+- **The composition guide is about 19,000 tokens,** nearly twice the head, and
+  in every request after it was read (five of the six here). So this
+  conversation's input is a tenth below the baseline's, where the first two were
+  a third and nearly a half below. Not this plan's: the guide has a model test
+  of its own.
+
+- **The model test never reaches the readability rewrite:** the news page of
+  case 10 has no text that the check flags, in either run. So the delegated
+  rewrite with its scores and the approval isn't tested with the model. Open
+  with Jan: a page for the case whose texts the check flags.
+- **What a rejected plan's question offers is a guess.** The rejection tells the
+  model only that the user rejected, so it asks with four options of its own.
+  Neither run's options had the user's reason (the prices), and the question was
+  dismissed for a message. That is the case's script, but an editor who rejects
+  a plan knows why: an open point of the plan is whether the rejection carries a
+  reason. It would save the question and its request.
+- **What the routing loads is half of the head again, and can be more than the
+  head.** After the head, a conversation's first request had these tokens of
+  skills' texts and loaded tools' definitions (and 150 of notes and the
+  message): 4,100, 4,800, 8,600, 8,000 and 8,400 on Strandbad, none for the
+  weather question, 2,000 and 800 on Zuzug, 3,900 on the news item, and 11,000
+  for the chart (four skills and eleven tools), next to a head of 10,400 to
+  10,600. The baseline's were the same. Of the tools the routing loaded by name
+  in the first four conversations, 11 of 16 were called; `delegate_text_rewrite`
+  came with a skill in three of them and was never called. A conversation's
+  start is what counts most (editors start new, short conversations all the
+  time), so after the head this is the next thing to make smaller. The routing's
+  own prompt isn't part of this plan.
+- **The model reads with what the routing loaded.** Where a tool that reads was
+  at hand, the model began with it: the page's content in cases 2, 14 and 16 (to
+  find one text), the search in case 13, the paragraph's fields in case 1, the
+  list of paragraphs in case 11 (the one case that then loaded another). So
+  which read a conversation starts with is the routing's choice more than the
+  prompt's, and R1, R3 and R8 are its to mend as much as the head's.
 - **The routing request gets every lazy tool's whole description** (16,000
   characters for the 53 tools), for the small model. The tools have a summary
   now (4,800 characters in all). An idea, not a gap.
