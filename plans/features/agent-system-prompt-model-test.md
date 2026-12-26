@@ -90,8 +90,8 @@ R3, R8). The model starts with the reading tool that the routing loaded.
    2. _Its request,_ built ("The routing's request, rewritten", below): the
       lists in a system prompt that the provider's cache keeps, the user's words
       alone as the message, the tools' summaries in place of their descriptions,
-      and rules to pick by. Not checked with the model yet: one more press of
-      "Route the cases" is the comparison with the baseline.
+      and rules to pick by. Checked with the model: half the tokens of tools
+      that are never called, and two skills still picked for a word.
    3. _The skills' tool lists,_ with the skills' texts (3, below):
       `rewrite-and-translate` without `delegate_text_rewrite`, `composition`
       with the guide and `create_composition`, `charts` with `create_chart` and
@@ -601,7 +601,7 @@ requests a conversation takes. That stays the model test's.
 
 Built 2026-12-26, after the baseline. Jan left all of the request open ("free to
 change absolutely everything about the routing request, its prompt, structure").
-Not checked with the model yet.
+Checked with the model the same day ("Checked with the model", below).
 
 **What a request is now** (`server/helpers/routing.ts`):
 
@@ -679,18 +679,67 @@ for is the rest: skills picked for a word, a dozen tools for one task, and what
 the model then loads itself. The prompt says so: "pick what the task needs, not
 what it might touch", and that a missing pick takes the model one more step.
 
-**What the next result should show,** against the baseline (`115358.json`):
+### Checked with the model
 
-- of an answer's input, all but the message read from the cache, from the second
-  request on (the report's "tokens in" line), and an input of about 3,400 tokens
-  for 6,380 (estimated from the lists' lengths);
-- no `composition` for case 5 and no library skill for case 6;
-- fewer tools for cases 3, 18 and 20, and fewer tools that a case never called,
-  with no more that the model had to load itself;
-- whether an answer is faster than a second.
+`tmp/agent-test/new-prompt/routing/121618.json`, on the Strandbad as the
+baseline (`115358.json`), 21 prompts three times, against the run `new-prompt`.
 
-It can't show what the model then does with another start: for that, the short
-run of the model test.
+|                                                   | Baseline                | Rewritten                              |
+| ------------------------------------------------- | ----------------------- | -------------------------------------- |
+| Answers of 63                                     | 62                      | 63                                     |
+| An answer's input, and its output                 | 6,378, 142              | 4,123, 119                             |
+| Of the input, read from the cache                 | the same message's only | 3,884 of every request after the first |
+| A first message's request, in cents               | 0.087                   | 0.013 (0.087 for the first in an hour) |
+| An answer's time: the median, the longest         | 1.03 s, 1.40 s          | 0.95 s, 1.29 s                         |
+| Skills and tools an answer picks                  | 2.1, 4.3                | 1.7, 2.3                               |
+| Prompts with the same pick all three times, of 21 | 6                       | 10                                     |
+
+For the 14 prompts that open a conversation:
+
+|                                         | Tools an answer | Called by the case | Tokens of definitions an answer | Of tools never called |
+| --------------------------------------- | --------------- | ------------------ | ------------------------------- | --------------------- |
+| The routing's own, baseline             | 2.6             | 30%                | 738                             | 587                   |
+| The routing's own, rewritten            | 1.6             | 44%                | 443                             | 303                   |
+| Those that come with a skill, baseline  | 3.0             | 21%                | 1,723                           | 1,319                 |
+| Those that come with a skill, rewritten | 2.9             | 22%                | 1,705                           | 1,301                 |
+
+- **The cache has the lists.** Each request after the first four (four are asked
+  at once) read the system block's 3,884 tokens, and wrote 190 to 290: the
+  message, and what the API adds for the tool. A repeat of a message read that
+  too.
+- **Half the tokens of tools that are never called, and nothing more is
+  missed:** the model loaded the same tools itself as before (5 in the 14
+  opening cases, 14 in all 21, of which the routing now picks the same 6).
+- **No answer was lost,** and none names more than seven tools (13).
+- **An answer is no faster:** 0.95 s for 1.03 s. The time is the model's answer,
+  not its reading.
+- **The skills' tools are as they were:** they are the skills' to trim (step 3),
+  and now four fifths of what a start loads without calling it.
+
+**What it didn't mend:**
+
+- **Skills picked for a word,** each three times of three: `composition` for a
+  section's columns (case 5), with its new description and the rule not to guess
+  what is on the page; the reusable paragraphs' skill for the gallery's image
+  (case 6), though the same answers pick `search_media`; `adding-new-paragraphs`
+  for a move (case 4) and `page-review` for a summary (case 7), as in the
+  baseline. The prompt says what would decide each of these, and the model
+  doesn't apply it: a forced call "starts with the call and has no thinking
+  block", so it picks by likeness.
+- **`find_paragraphs` is now the read it picks most:** for 9 of the 21 prompts,
+  and no case of any run has called it. "Find paragraphs by bundle, place, text
+  or options" reads as the one tool to find a paragraph with; the conversation's
+  model finds them with `get_all_page_content` or `get_page_structure`.
+- **A review lost its reads (case 9):** `get_all_page_content` for
+  `get_page_text` and `get_readability_issues`, which the case called. They are
+  what the review skill's text tells the model to read with, and the skill loads
+  neither: its `tools` should (step 3).
+- **A translation lost its read (case 14):** `find_paragraphs` and
+  `get_content_fields` for `get_all_page_content`. Whether the model then reads
+  with what it has, only a conversation shows.
+
+The check can't show what the model then does with another start: for that, the
+short run of the model test.
 
 **Not built, to decide:** the routing doesn't know what is selected. It's told
 that "this" usually means the selection, and that the model has it without its
