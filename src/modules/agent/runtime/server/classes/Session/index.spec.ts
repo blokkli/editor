@@ -165,6 +165,7 @@ const pageContext: PageContext = {
   editMode: 'editing',
   fragments: [],
   entityContentFields: [],
+  entityParagraphFields: [],
 }
 
 type Results = Record<string, (params: Record<string, unknown>) => unknown>

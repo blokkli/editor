@@ -45,17 +45,16 @@ export type BlockOptionsMap = z.infer<typeof blockOptionsMapSchema>
  * Used consistently across tools for specifying block locations.
  */
 export const parentSchema = z.object({
+  // What each part is. Where the page's and a paragraph's come from is in
+  // the system prompt ("This page"): a parameter that said to read the parent
+  // with get_child_paragraphs first cost a request for every new paragraph.
   type: z
     .string()
     .describe(
-      'The entity type of the parent. Do NOT guess this - always use the parent object returned by get_child_paragraphs.',
+      "The parent's entity type: the page's, or the paragraphs' when the parent is a paragraph.",
     ),
-  uuid: z.string().describe('The UUID of the parent entity or paragraph'),
-  field: z
-    .string()
-    .describe(
-      'The field name on the parent. Do NOT guess this - always use the parent object returned by get_child_paragraphs.',
-    ),
+  uuid: z.string().describe('The UUID of the page or of the parent paragraph.'),
+  field: z.string().describe('The name of the paragraph field of the parent.'),
 })
 
 /**

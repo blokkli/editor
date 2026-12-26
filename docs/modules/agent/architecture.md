@@ -764,13 +764,13 @@ nothing was loaded, which names the page's skills).
 
 ## Built-in Skills
 
-| Skill                              | Description                                                    |
-| ---------------------------------- | -------------------------------------------------------------- |
-| `page-review`                      | Guidance for reviewing and analyzing page content              |
-| `rewrite-and-translate`            | Guidelines for batch rewriting and translating text            |
-| `assess-and-fix-readability`       | How to assess and fix readability                              |
-| `from-library-reusable-paragraphs` | How to work with reusable paragraphs from the library          |
-| `adding-new-paragraphs`            | Comprehensive guide for adding paragraphs with nested children |
+| Skill                              | Description                                                  |
+| ---------------------------------- | ------------------------------------------------------------ |
+| `page-review`                      | Guidance for reviewing and analyzing page content            |
+| `rewrite-and-translate`            | Guidelines for batch rewriting and translating text          |
+| `assess-and-fix-readability`       | How to assess and fix readability                            |
+| `from-library-reusable-paragraphs` | How to work with reusable paragraphs from the library        |
+| `adding-new-paragraphs`            | How to nest new paragraphs, fill their fields and place them |
 
 ## The Composition Module's Tools
 

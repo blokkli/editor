@@ -1,5 +1,9 @@
 import type { BlokkliApp } from '#blokkli/editor/types/app'
-import type { BlockBundle, PageContext } from '#blokkli/agent/shared/types'
+import type {
+  BlockBundle,
+  BlockBundleBlockField,
+  PageContext,
+} from '#blokkli/agent/shared/types'
 import { itemEntityType } from '#blokkli-build/config'
 
 /**
@@ -11,6 +15,28 @@ export async function buildPageContext(
   contentSearchTabs?: PageContext['contentSearchTabs'],
 ): Promise<PageContext> {
   const { types, definitions, context, state, ui, $t, analyze } = app
+
+  /**
+   * The fields of a bundle that hold blocks, and that blökkli manages: one
+   * that it doesn't is outside the edit state, so nothing is added to it.
+   * From the types' config and not from the fields that are mounted, as
+   * get_child_paragraphs has them: the system prompt is written from this,
+   * and has to be the same whenever it's built for a page.
+   */
+  const paragraphFieldsOf = (
+    entityType: string,
+    bundle: string,
+  ): BlockBundleBlockField[] =>
+    types.fieldConfig
+      .forEntityTypeAndBundle(entityType, bundle)
+      .filter((f) => f.canEdit)
+      .map((f) => ({
+        name: f.name,
+        label: f.label,
+        allowedBundles: f.allowedBundles,
+        cardinality: f.cardinality,
+        ...(f.readOnly ? { readOnly: true } : {}),
+      }))
 
   const bundles: BlockBundle[] = []
 
@@ -38,22 +64,12 @@ export async function buildPageContext(
         })),
     ]
 
-    const paragraphFields = types.fieldConfig
-      .forEntityTypeAndBundle(itemEntityType, bundle.id)
-      .map((f) => ({
-        name: f.name,
-        label: f.label,
-        allowedBundles: f.allowedBundles,
-        cardinality: f.cardinality,
-        ...(f.readOnly ? { readOnly: true } : {}),
-      }))
-
     bundles.push({
       id: bundle.id,
       label: bundle.label,
       description: bundle.description,
       contentFields,
-      paragraphFields,
+      paragraphFields: paragraphFieldsOf(itemEntityType, bundle.id),
     })
   }
 
@@ -122,6 +138,10 @@ export async function buildPageContext(
     editMode: state.editMode.value,
     fragments,
     entityContentFields,
+    entityParagraphFields: paragraphFieldsOf(
+      context.value.entityType,
+      context.value.entityBundle,
+    ),
     ...(contentSearchTabs?.length ? { contentSearchTabs } : {}),
     ...(analyzersList.length ? { analyzers: analyzersList } : {}),
   }

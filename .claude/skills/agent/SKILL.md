@@ -424,10 +424,19 @@ page's skills), then the `page` ones:
   readability one and no tool runs the others, and a list of them under that
   tool's name made the model report that "the automatic checks" had found
   nothing (the model test). A tool's summary says what the tool does, no more.
+- **What the model needs for a task's first call is in the head, not behind a
+  read.** `page-context` names the page's paragraph fields (from
+  `pageContext.entityParagraphFields`, the types' config, as
+  `get_child_paragraphs` has them) with the bundles they take, and has both
+  kinds of parent written out. No text may then send the model to a read for it:
+  the `parent` parameter (`parentSchema`) and the skill `adding-new-paragraphs`
+  once said to call `get_child_paragraphs` first, and every add to the page took
+  a request for the field's name (the model test).
 - **A text that names a section names its title:** `load_tools`' description
   ("Tools to load"), `search_content`'s ("Search"), the refusal of a call that
   the mode doesn't allow ("Edit modes", a heading in `editor`).
-  `mode-context.test.ts` compares them.
+  `mode-context.test.ts` compares them. The skill `adding-new-paragraphs` takes
+  its two from the sections' definitions.
 
 - A scope's context has only what the scope is written from
   (`system-prompts/types.ts`: `tools` and `isDebugMode`; then `skills`, without

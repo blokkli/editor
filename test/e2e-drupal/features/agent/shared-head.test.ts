@@ -125,6 +125,35 @@ describe('agent: what the conversations of a site share', async () => {
     expect(part(restricted, 'skills')).toBe(part(detail, 'skills'))
   })
 
+  // A paragraph for the page needs the name of a field of the page: with it
+  // in the head, the model needs no call to learn it.
+  test("names the page's fields for paragraphs, with the types they take", () => {
+    const field = (transcript: Transcript, name: string) =>
+      transcript.system
+        .find((s) => s.id === 'page-context')!
+        .content.split('\n')
+        .find((line) => line.startsWith(`- \`${name}\``))
+
+    // A detail page has a sidebar, and takes no sections.
+    expect(field(detail, 'field_paragraphs')).toMatch(/: takes .*\btext\b/)
+    expect(field(detail, 'field_paragraphs')).not.toMatch(/\bsection\b/)
+    expect(field(detail, 'field_aside')).toMatch(/: takes /)
+    expect(field(editorial, 'field_paragraphs')).toMatch(/\bsection\b/)
+    expect(field(editorial, 'field_aside')).toBeUndefined()
+    // In an E2E sandbox, blökkli doesn't manage a detail page's related
+    // topics: nothing can be added to them.
+    expect(field(detail, 'field_related')).toBeUndefined()
+
+    // The parent of a paragraph directly in the page, with a field's name.
+    for (const transcript of [detail, editorial, restricted]) {
+      const page = transcript.system.find((s) => s.id === 'page-context')!
+      const uuid = /UUID "([0-9a-f-]{36})"/.exec(page.content)![1]!
+      expect(page.content).toContain(
+        `{"type": "node", "uuid": "${uuid}", "field": "field_paragraphs"}`,
+      )
+    }
+  })
+
   test("has nothing of the page or the user in the site's part", () => {
     const site = part(detail, 'site')
     // The list of the tools to load is the site's, and its last section.

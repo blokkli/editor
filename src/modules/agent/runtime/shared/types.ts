@@ -336,6 +336,8 @@ export type PageContext = {
   fragments: Fragment[]
   /** Content fields on the page entity itself (e.g., lead text, hero image) */
   entityContentFields: BlockBundleContentField[]
+  /** The fields of the page entity itself that hold blocks. */
+  entityParagraphFields: BlockBundleBlockField[]
   /** Available content search tabs (for the search_content tool) */
   contentSearchTabs?: {
     id: string
@@ -667,6 +669,7 @@ const pageContextSchema = z.object({
   editMode: editModeSchema,
   fragments: z.array(fragmentSchema),
   entityContentFields: z.array(blockBundleContentFieldSchema),
+  entityParagraphFields: z.array(blockBundleBlockFieldSchema),
   contentSearchTabs: z
     .array(
       z.object({

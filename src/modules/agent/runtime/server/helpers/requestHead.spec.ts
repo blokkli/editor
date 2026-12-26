@@ -120,6 +120,7 @@ const pageContext: PageContext = {
   editMode: 'editing',
   fragments: [],
   entityContentFields: [],
+  entityParagraphFields: [],
 }
 
 const all: ProviderCapabilities = {
@@ -205,7 +206,7 @@ describe('buildHead', () => {
   it('writes the system prompt from what stays as it is', () => {
     const { sections, skills } = head()
     const stable =
-      'bundleLabel,bundles,entityBundle,entityContentFields,entityType,entityUuid,fragments,interfaceLanguage,itemEntityType'
+      'bundleLabel,bundles,entityBundle,entityContentFields,entityParagraphFields,entityType,entityUuid,fragments,interfaceLanguage,itemEntityType'
     expect(sections.find((s) => s.id === 'page')!.content).toBe(stable)
     // A skill that returns nothing isn't one of this page's.
     expect(skills.map((s) => [s.name, s.content])).toEqual([

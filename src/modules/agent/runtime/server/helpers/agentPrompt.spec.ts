@@ -27,6 +27,7 @@ const pageContext: StablePageContext = {
   interfaceLanguage: 'de',
   fragments: [],
   entityContentFields: [],
+  entityParagraphFields: [],
 }
 
 const tools: SystemPromptTool[] = [

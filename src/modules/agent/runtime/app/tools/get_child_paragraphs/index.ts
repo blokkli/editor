@@ -74,10 +74,11 @@ export default defineBlokkliAgentTool({
     }
 
     // Get all defined fields for this bundle (includes empty fields)
-    const fieldConfigs = types.fieldConfig.forEntityTypeAndBundle(
-      parentEntityType,
-      parentBundle,
-    )
+    // Only the fields that blökkli manages: another one is outside the edit
+    // state, so it has no paragraphs here and takes none.
+    const fieldConfigs = types.fieldConfig
+      .forEntityTypeAndBundle(parentEntityType, parentBundle)
+      .filter((field) => field.canEdit)
 
     // If no field configs found for a block (not page), return informative message
     if (fieldConfigs.length === 0 && !isPage && params.uuid) {

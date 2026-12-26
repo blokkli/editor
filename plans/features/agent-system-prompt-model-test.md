@@ -16,7 +16,7 @@ Claude Sonnet 5.6, effort `medium`, adaptive thinking, as in the baseline.
 
 The run is complete (2026-12-26): 14 conversations, 21 cases, all pass. No
 finding is the model's. Three are ours: F1 and F2 were fixed during the run, F3
-is open. Ten remarks (R1 to R10), none of which fails a case.
+after it. Ten remarks (R1 to R10), none of which fails a case.
 
 **Against the baseline,** over the 13 conversations that have one:
 
@@ -77,9 +77,8 @@ R3, R8). The model starts with the reading tool that the routing loaded.
 
 **To decide with Jan,** in the order of what they'd save:
 
-1. **F3 and R10:** the page's fields for paragraphs in the head, with or without
-   the types they take, and the skill `adding-new-paragraphs` written anew.
-   Every add to the page took a read for it (cases 15, 11, 21).
+1. **F3 and R10:** built after the run (see F3). Cases 15, 11 and 21 are to run
+   again.
 2. **The routing:** what it loads is 800 to 11,000 tokens of a conversation's
    first request, and it decides which read the model starts with. Its prompt
    and what it's given (the tools' summaries in place of their descriptions) are
@@ -432,9 +431,10 @@ Conversation 2 isn't run again: one sentence of case 9's reply depends on it.
 Open, a feature of its own: whether the agent should be able to run the other
 checks (a tool that returns what the editor's "Analyze" shows).
 
-### F3. A paragraph for the page takes a read to learn the field's name
+### F3. A paragraph for the page takes a read to learn the field's name: built
 
-Ours, in the head and in a skill. Not fixed: to decide.
+Ours, in the head, in a tool's parameter and in a skill. Built after the run
+(Jan, 2026-12-26: "yes, build it as proposed"); the model hasn't read it yet.
 
 Case 15 adds a text "tout au début de la page". The model loaded
 `get_child_paragraphs` and listed the page's paragraphs (1,660 characters, a
@@ -454,22 +454,40 @@ Two texts make it do so:
   capitals: the rewrite took the skills' descriptions and left their texts, as
   entries of their own "where the model test … show a need".
 
-Proposed, not decided:
+A third text said the same, found while building: the `parent` parameter of
+every tool that takes one (`parentSchema`; `add_paragraphs` is always loaded, so
+it's in every head). Its `type` and `field` were described as "Do NOT guess this
 
-- The page's context gets the page's fields for paragraphs, and "This page"
-  lists them (name and label) in place of the placeholder. It changes the page's
-  part of the head, by a line a field.
-- The skill's text is written anew, in the prompt's manner, without the rule
-  that sends the model to `get_child_paragraphs`.
+- always use the parent object returned by get_child_paragraphs."
 
-Seen again in case 11 (a chart "am Ende der Seite"): the routing had loaded
-`get_child_paragraphs`, and the model called it before anything else. The
-baseline read the page's structure, which has the field's name too. So no run
-added to the page without a read. And in case 21: the list again, and
-`get_bundle_info` for which types the field takes (R10).
+**Built:**
 
-Whether a field that the page's type has is always one the editor shows (a field
-that blökkli doesn't manage) is to check before building.
+- **The page's context has the page's paragraph fields**
+  (`entityParagraphFields`: name, label, the bundles it takes, how many), and
+  "This page" lists them in place of the placeholder:
+  ``- `field_aside` (Sidebar): takes contact, link, title.`` Then both kinds of
+  parent written out, the page's with the first field that the user may change,
+  and a paragraph's with the paragraphs' entity type.
+- **Only the fields that blökkli manages** (`FieldConfig.canEdit`): a field
+  outside the edit state takes nothing. That was the point to check: in an E2E
+  sandbox a detail page's related topics are such a field, and
+  `get_child_paragraphs` listed it with a parent. It no longer does either.
+- **The `parent` parameter says what its parts are,** and sends to no read.
+- **The skill `adding-new-paragraphs` is written anew:** 1,250 characters for
+  2,190, without capitals. It says to write the parent from "This page", what
+  `get_bundle_info` has that the lists don't (and that it returns a bundle's
+  options only when asked for one or two bundles), and nothing of
+  `get_child_paragraphs`.
+
+**What it changes of the head:** the page's part by about 480 characters on the
+front page (a line a field and the second parent), and the tools' part by the
+parameter's two descriptions. The tools are a request's beginning, so every
+page's head is written to the cache anew, once.
+
+**To check with the model:** cases 15, 11 and 21 again. Each should add to the
+page without `get_child_paragraphs` first: case 15 a request fewer, case 11
+perhaps the reads after it too (R8), case 21 without the list and, if the head's
+line of the field is enough, without `get_bundle_info` (R10).
 
 ## Remarks, not findings
 

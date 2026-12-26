@@ -1,6 +1,7 @@
 import { setup } from '@nuxt/test-utils/e2e'
 import type { Page } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { runAgentTool } from './support/agent'
 import { blockExists } from './support/blocks'
 import { getPreviewFrame } from './support/preview'
 import {
@@ -60,6 +61,16 @@ describe("A field that the editor can't edit", async () => {
         }
       }),
     ).toEqual({ related: false, paragraphs: true })
+  })
+
+  // The agent adds through the edit state too: a field outside it is none of
+  // the fields the agent is given a parent for.
+  it("is none of the page's fields for the agent", async () => {
+    // The test cases' sidebar registers `runAgentTool`.
+    await openSidebar(page, 'test-cases')
+    const result = await runAgentTool(page, 'get_child_paragraphs', {})
+    expect(Object.keys(result.fields)).toContain('field_paragraphs')
+    expect(Object.keys(result.fields)).not.toContain('field_related')
   })
 
   it('shows what it holds in the preview', async () => {

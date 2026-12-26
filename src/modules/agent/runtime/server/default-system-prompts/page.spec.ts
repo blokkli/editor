@@ -74,6 +74,21 @@ const page: StablePageContext = {
     },
     { name: 'today', label: 'Today' },
   ],
+  entityParagraphFields: [
+    {
+      name: 'field_paragraphs',
+      label: 'Content',
+      // `teaser` isn't a type of this page's list.
+      allowedBundles: ['accordion', 'chart', 'teaser', 'columns'],
+      cardinality: -1,
+    },
+    {
+      name: 'field_aside',
+      label: 'Sidebar',
+      allowedBundles: ['chart'],
+      cardinality: 3,
+    },
+  ],
   entityContentFields: [
     { name: 'title', label: 'Title', type: 'plain' },
     {
@@ -116,13 +131,23 @@ const text = (
   } as unknown as SystemPromptContext)
 
 describe("the page's sections of the system prompt", () => {
-  it('say which page it is, how to add to it, and which fields it has', () => {
+  // A paragraph for the page needs the name of one of the page's fields. The
+  // section had a placeholder for it, and the model listed the page's
+  // paragraphs before every add to learn it (the model test).
+  it('say which page it is, which fields take paragraphs, and which fields it has', () => {
     expect(text(pageContext)).toBe(
       [
         'The page in the editor has the UUID "aaaaaaaa-1111-2222-3333-444444444444". Its entity type is "node" and its bundle "page"; the user knows this kind of page as "Detail page".',
         '',
-        'To add a paragraph directly to the page, its parent is:',
-        '{"type": "node", "uuid": "aaaaaaaa-1111-2222-3333-444444444444", "field": "<field_name>"}',
+        'Paragraphs go directly into these fields of the page:',
+        '',
+        '- `field_paragraphs` (Content): takes accordion, chart, columns.',
+        '- `field_aside` (Sidebar): takes chart. At most 3 paragraphs.',
+        '',
+        'You name where a paragraph goes by its parent, and need no call to look one up. Directly in the page, the parent is the page with one of these fields:',
+        '{"type": "node", "uuid": "aaaaaaaa-1111-2222-3333-444444444444", "field": "field_paragraphs"}',
+        "Inside another paragraph, it's that paragraph with one of its bundle's paragraph fields:",
+        '{"type": "paragraph", "uuid": "<the paragraph\'s UUID>", "field": "<field_name>"}',
         '',
         "The page has content fields of its own. Read and change them as a paragraph's, with the page's UUID:",
         '',
@@ -137,6 +162,29 @@ describe("the page's sections of the system prompt", () => {
     expect(text(pageContext, { entityContentFields: [] })).not.toContain(
       'content fields',
     )
+    const withoutFields = text(pageContext, { entityParagraphFields: [] })
+    expect(withoutFields).not.toContain('Paragraphs go')
+    expect(withoutFields).not.toContain('parent')
+  })
+
+  it('mark a field that the user may not change, and show the parent of one they may', () => {
+    const [content, aside] = page.entityParagraphFields
+    const marked = text(pageContext, {
+      entityParagraphFields: [{ ...content!, readOnly: true }, aside!],
+    })
+    expect(marked).toContain(
+      '- `field_paragraphs` (Content), read-only: takes accordion, chart, columns.',
+    )
+    expect(marked).toContain('"field": "field_aside"}')
+    expect(marked).not.toContain('"field": "field_paragraphs"}')
+
+    // No field of the page to add to: only a paragraph is a parent.
+    const none = text(pageContext, {
+      entityParagraphFields: [{ ...content!, readOnly: true }],
+    })
+    expect(none).toContain('- `field_paragraphs` (Content), read-only')
+    expect(none).not.toContain('"type": "node"')
+    expect(none).toContain('"type": "paragraph"')
   })
 
   // What changes while the editor is open comes with the messages.
