@@ -101,7 +101,8 @@ R3, R8). The model starts with the reading tool that the routing loaded.
       `get_chart_data`. About 13,000 of the run's 70,400 tokens at the start; a
       change of a chart or a composition then takes a request to load, unless
       the routing picks the tool. Not built.
-3. **The other skills' texts,** which the rewrite left as they were.
+3. **The other skills' texts,** which the rewrite left as they were: proposed as
+   one step with the skills' tool lists ("The skills, as they are", below).
 4. **A rejected plan's reason** (the question after it is a guess).
 5. **What the model test doesn't reach:** the readability rewrite and the
    delegated rewrite (a page with texts that the check flags, a long text to
@@ -790,6 +791,85 @@ texts. With the selection's types in the request (as a note of the message, the
 way the conversation gets it) it would know that "Mach das kürzer." is about one
 text: the editor's `route()` would send what `start` sends. The panel's check
 would then have to select before it asks (case 1).
+
+## The skills, as they are
+
+Read on 2026-12-26, for the step after the routing's request. A skill's text is
+written once to a conversation and read with every later request, as its tools'
+definitions are; with the routing as it is now, the skills' tools are 1,000 of
+the 1,175 tokens of definitions that a start loads without calling them.
+
+**What the texts say:**
+
+- **`page-review`** (740 characters, no tools): "Always start with
+  `get_all_page_content`", then `get_child_paragraphs` for the structure. The
+  system prompt's list says otherwise since the rewrite (`get_page_text` "for
+  what the page says", `get_page_structure` "for where things are"), and the
+  review of the run read with `get_page_text` and `get_readability_issues`,
+  which the routing had loaded then and no longer picks (case 9). The skill is a
+  guide to tools that the tools' own lines replaced.
+- **`assess-and-fix-readability`** (1,400 characters): its example of the call
+  has a shape that the tool refuses, `{ template, templateParams, fields }` for
+  `{ request: { template }, fields }`. The tool's own description says to "use
+  the result to call `update_text_fields` directly", the skill to delegate. No
+  case reaches either: the test's page has no text that the check flags.
+- **`rewrite-and-translate`** (2,250 characters): three quarters of it are the
+  templates of `delegate_text_rewrite`, which the tool's parameters describe,
+  and what `update_text_fields`' description says again. What only the skill
+  says: when to delegate and when to write, and that both ask the user.
+- **`from-library-reusable-paragraphs`** (1,200 characters, no tools): what the
+  library is and what can't be changed on the page, then its three tools by
+  name, which it doesn't load.
+- **`adding-new-paragraphs`:** rewritten with F3.
+- **`composition`** (2,900 characters) and **`charts`** (4,800): not read for
+  this; their tool lists below.
+
+**What their tools did in the run** (14 conversations):
+
+| Skill                        | Loaded in | Its tools, with the tokens of their definitions | Called |
+| ---------------------------- | --------- | ----------------------------------------------- | ------ |
+| `rewrite-and-translate`      | 6         | `update_text_fields` 920                        | in 2   |
+|                              |           | `delegate_text_rewrite` 725                     | never  |
+| `composition`                | 2         | `get_composition_guide` 160                     | in 2   |
+|                              |           | `create_composition` 1,220                      | in 1   |
+|                              |           | six others, 3,020 together                      | never  |
+| `charts`                     | 1         | `create_chart` 2,040, `get_chart_data` 140      | in 1   |
+|                              |           | five others, 2,570 together                     | never  |
+| `assess-and-fix-readability` | 1         | `get_readability_issues` 190                    | in 1   |
+|                              |           | `check_readability_for_texts` 200               | never  |
+|                              |           | `delegate_text_rewrite` 725                     | never  |
+
+**Proposed,** for Jan to decide:
+
+- `page-review`: gone. The routing picks the reads by the tools' lines, and the
+  model loads what else it needs.
+- `assess-and-fix-readability`: rewritten (the call's shape, one way to fix a
+  text), with the two tools it needs. To check with the model it needs a page
+  with texts that the check flags (5, above).
+- `rewrite-and-translate`: only what the tools don't say, with
+  `update_text_fields`. `delegate_text_rewrite` is the routing's to pick, for
+  several texts or long ones, or the model's to load.
+- The reusable paragraphs' skill: rewritten in the system prompt's words, with
+  no tools as now: which of the three it takes depends on the task.
+- `composition`: the guide and `create_composition`; its text says which tools
+  to load to change one. `charts`: `create_chart` and `get_chart_data`, the same
+  way.
+
+## The first read, run ahead: measured, not proposed
+
+In 13 of the run's 14 conversations the model's first response only reads, with
+no text: `get_page_text`, `get_all_page_content`, `get_page_structure` or the
+selection's fields. The routing could name that read, and the editor could run
+it before the model's first request, as a prompt's own tools are run.
+
+- It would save that response: 1.1 s in the median (0.9 to 1.5 s) and about 0.4
+  cents a conversation.
+- A read that the model then doesn't need costs its result, 1,500 to 2,700
+  tokens on the Strandbad: 0.4 to 0.7 cents. The routing's read is the case's in
+  about two of three.
+
+So it's about even in money and a second in time, which isn't what matters (Jan,
+2026-12-26: a longer wait for the first reply is fine).
 
 ## Remarks, not findings
 
