@@ -38,13 +38,14 @@ left as it is:
   image it shows, so the others' alt texts aren't read (9 of 901 paragraphs on
   the 80 pages). The checks have the same limit. To decide: whether that
   matters, and if so where the alt text comes from (the media, not the page).
-- **A heading that is only empty while editing is reported as empty** (axe's
-  `empty-heading`): a component that shows its field's own value in the editor
-  and a fallback to visitors, as the sandbox's teaser list does with its title.
-  5 headings on 3 of the 80 pages. The checks read the editor's page. Proposed
-  on 2026-12-27, to decide (`empty-field-while-editing.md`): of the five block
-  types with an empty heading, the finding is right for two, so the component
-  has to say which it is.
+- **The agent doesn't read a heading that the editor shows as a placeholder.**
+  `get_all_page_content` has what the editor's page shows (`rendered`). A teaser
+  list without a title of its own shows a visitor its source's default
+  ("Aktuelles"), and the editor the same word as a CSS placeholder, which is no
+  text: the five teaser lists on the 80 pages have no heading in the read
+  (`empty-field-while-editing.md`). The heading has the default as its
+  `aria-label` while editing, for the checks; the read takes a name for an image
+  only. To decide: whether the read takes an empty heading's name too.
 - **A toast lies over the panel's buttons** for the six seconds it's shown.
 - **A response that was stopped because it was bad** can't be rated.
 - **Every change of the agent applies at once:** no built-in tool sets

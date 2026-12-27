@@ -66,6 +66,49 @@ place that is displayed.
 Every place shows the field's full text while it's edited, also one that
 otherwise shows a part of it.
 
+### A Field That Is Empty
+
+An empty field has an element in the editor, so that it can be filled. What a
+visitor gets for it is your component's decision: nothing, other words, or the
+empty element. The editor's checks ([analyzers](/adapter/getAnalyzers)) read the
+editor's page and can't know which, so they report a heading without a text as
+they would for a visitor. Where a visitor gets something else, say so in the
+template:
+
+- **The element is only there while editing.** Give it the class
+  `bk-skip-analyze` while it's empty. The checks leave it out, and the heading
+  structure counts the headings that a visitor gets.
+
+  ```vue
+  <h2
+    v-if="title || isEditing"
+    v-blokkli-editable:field_title
+    :class="{ 'bk-skip-analyze': !title }"
+  >
+    {{ title }}
+  </h2>
+  ```
+
+- **A visitor gets other words,** such as a default. Give the element those
+  words as its name while it's empty:
+
+  ```vue
+  <h2
+    v-blokkli-editable:field_title
+    :aria-label="isEditing && !title ? defaultTitle : undefined"
+  >
+    {{ isEditing ? title : title || defaultTitle }}
+  </h2>
+  ```
+
+- **A visitor gets the empty element.** Then the finding is right, and an editor
+  fixes it by entering a text. If the field must never be empty, make it
+  required in the backend.
+
+`isEditing` is [`import.meta.blokkliEditing`](/define-blokkli/blokkli-editing).
+A placeholder that CSS draws in the empty element (`::before`) is no text for
+the checks.
+
 ## Droppable Fields
 
 Using the `v-blokkli-droppable` directive you can annotate a DOM element to be a

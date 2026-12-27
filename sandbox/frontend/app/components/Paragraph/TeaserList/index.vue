@@ -8,9 +8,13 @@
     ]"
   >
     <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <!-- Without a title of its own a visitor reads the source's. The editor
+           shows that as a placeholder, which is no text: the heading's name
+           says it there, for the editor's checks. -->
       <h2
         v-blokkli-editable:field_title
         :data-placeholder="source.title"
+        :aria-label="isEditing && !title ? source.title : undefined"
         class="editable-placeholder font-serif text-h2"
       >
         {{ isEditing ? title : title || source.title }}

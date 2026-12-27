@@ -1,10 +1,13 @@
 <template>
   <section :class="[spacing, { 'container-wide': hasContainer }]">
+    <!-- Without a title the heading is only there while editing: the editor's
+         checks leave it out (bk-skip-analyze). -->
     <h2
       v-if="title || isEditing"
       v-blokkli-editable:field_title
       :data-placeholder="$texts('placeholder.title', 'Title')"
       class="editable-placeholder mb-6 text-h2"
+      :class="{ 'bk-skip-analyze': !title }"
     >
       {{ title }}
     </h2>

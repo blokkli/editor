@@ -208,6 +208,10 @@ only the findings the change brought.
 ### Excluding content
 
 - Add the class `bk-skip-analyze` to any element to exclude it and its children
-  from text and heading analysis.
+  from the analysis: the heading structure, the alt texts, readability and axe.
+  It's for what a visitor doesn't get, such as the element of an
+  [empty field](/define-blokkli/editable#a-field-that-is-empty) that is only
+  there while editing. `axeAnalyzer({ exclude: ['.my-embed'] })` leaves out more
+  for axe alone.
 - Add the class `bk-skip-heading-structure` to the provider root element to
   disable the heading structure analyzer for the whole page.

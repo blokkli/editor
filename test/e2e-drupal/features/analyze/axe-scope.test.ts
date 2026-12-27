@@ -27,7 +27,9 @@ import { editorPath, openEditor } from '../../support/session'
  * too little contrast (`color-contrast`, a rule of the design's) and a table
  * without header cells (`td-has-header`, a rule of the content's that axe
  * leaves out unless asked), and axe runs once. axe names an element with an id
- * by it.
+ * by it. The composition and the paragraph also get a heading without a text,
+ * and the paragraph a second one in an element with the class
+ * `bk-skip-analyze`.
  */
 describe('Analyze — what axe reports, by place', async () => {
   const sandbox = workerSandbox()
@@ -87,6 +89,19 @@ describe('Analyze — what axe reports, by place', async () => {
           }
           parent.append(button, faint, table)
         }
+        // Headings without a text: one in the composition, two in the
+        // paragraph, one of these in an element that the site takes out of
+        // the analysis.
+        const heading = (id: string) => {
+          const element = document.createElement('h4')
+          element.id = id
+          return element
+        }
+        const skipped = document.createElement('div')
+        skipped.className = 'bk-skip-analyze'
+        skipped.append(heading('heading-skipped'))
+        places.composition!.append(heading('heading-composition'))
+        places.paragraph!.append(heading('heading-paragraph'), skipped)
       },
       { text, link: seedUuid('paragraph', 'seeded-more') },
     )
@@ -123,6 +138,15 @@ describe('Analyze — what axe reports, by place', async () => {
       '#table-composition',
       '#table-paragraph',
       '#table-placed',
+    ])
+  })
+
+  // The class `bk-skip-analyze` excludes an element from the analysis, axe's
+  // too: an element that only the editor has.
+  test('leaves out what the site excludes from the analysis', async () => {
+    await expectStaged('empty-heading', [
+      '#heading-composition',
+      '#heading-paragraph',
     ])
   })
 })

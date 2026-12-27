@@ -1,8 +1,9 @@
 # A heading that is only empty while editing
 
-**State: proposed on 2026-12-27, to decide** ("Open points", at the end). From
-the follow-ups ("A heading that is only empty while editing is reported as
-empty").
+**State: decided and built on 2026-12-27.** Jan: "yes, build it as recommended":
+way A, the teaser list's default as the heading's name, and no check with the
+model. "Decided and built", at the end. From the follow-ups ("A heading that is
+only empty while editing is reported as empty").
 
 ## The problem
 
@@ -159,3 +160,47 @@ accordion keep theirs.
 - **The sandbox's title block and accordion can be stored without a title.**
   Their findings are right. Whether the fields should be required is the
   sandbox's content model.
+
+## Decided and built
+
+Jan, 2026-12-27: "yes, build it as recommended".
+
+- **axe leaves out what `bk-skip-analyze` excludes** (`analyzers/axe.ts`,
+  `runContext`): the class is one of the selectors a run excludes, in both
+  scopes. Everything inside such an element goes with it.
+- **The sandbox's components say it:** the section and the story have the class
+  on their heading while it's empty, and the teaser list's heading has its
+  source's default as its name while editing (`aria-label`).
+- **Docs:** "A Field That Is Empty" in `docs/define-blokkli/editable.md` (the
+  three cases, with the two templates), and what the class excludes in
+  `docs/adapter/getAnalyzers.md` and the consumer skill
+  (`skills/blokkli-analyze`).
+
+**Measured again** (a throwaway sandbox, after the change):
+
+|                                       | Before | After  |
+| ------------------------------------- | ------ | ------ |
+| The 80 pages: headings without a text | 5      | 0      |
+| The 80 pages: all findings            | 58     | 53     |
+| The 80 pages: all reports, characters | 37,495 | 35,245 |
+| The 15 new blocks: headings flagged   | 6      | 3      |
+
+Every other kind of finding on the 80 pages has the count it had, and no check
+failed. The three that stay on the new blocks are the two title blocks and the
+accordion: the ones a visitor gets.
+
+**Checked:**
+
+- Unit (`axe.spec.ts`): a run leaves out what the class excludes and what the
+  analyzer is told to, both seen failing.
+- E2E, both seen failing against the old code: a heading staged in an element
+  with the class isn't listed (`features/analyze/axe-scope.test.ts`), and of
+  five new blocks with an empty heading the title and the accordion are
+  reported, the section, the story and the teaser list aren't
+  (`features/analyze/empty-heading.test.ts`).
+- `bun run verify`: all 12 gates. E2E `features/analyze`, `features/agent/tools`
+  and `features/pager`: 24 files, 147 tests.
+
+**A change for a site that uses the class:** axe no longer checks inside an
+element with `bk-skip-analyze`, as the heading structure, the alt texts and the
+readability check already didn't.

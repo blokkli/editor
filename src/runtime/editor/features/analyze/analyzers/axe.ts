@@ -12,6 +12,7 @@ import { escapeHtml } from '#blokkli/editor/helpers/string'
 import { contentRules, scopeResults } from './helpers/axeScope'
 import { placeOf } from './helpers/place'
 import type { Place } from './helpers/place'
+import { SKIP_ANALYZE_CLASS } from './helpers/skip'
 
 // Descriptions are HTML, axe's texts are text: its help names elements
 // ("<dl> elements must…"), and its summaries quote the page's values.
@@ -128,6 +129,25 @@ async function getLocale(langcode: string): Promise<AxeLocale | null> {
   return null
 }
 
+/**
+ * What a run leaves out of the document: the editor's own elements, what the
+ * site takes out of the analysis (the class `bk-skip-analyze`: an element that
+ * only the editor has, such as an empty field's), and the given selectors.
+ * Everything inside such an element is left out with it.
+ */
+export function runContext(exclude: string[] = []): ContextObject {
+  return {
+    exclude: [
+      '#nuxt-devtools-container',
+      '.bk',
+      '.bk-sidebar',
+      '#bk-animation-canvas-webgl',
+      '.' + SKIP_ANALYZE_CLASS,
+      ...exclude,
+    ],
+  }
+}
+
 export default defineAnalyzer<{
   /**
    * Selectors to exclude.
@@ -165,16 +185,7 @@ export default defineAnalyzer<{
           rules: contentRules(analyzerIds, options?.runOptions?.rules),
         }
       : (options?.runOptions ?? {})
-  const userExclude = options?.exclude ?? []
-  const elementContext: ContextObject = {
-    exclude: [
-      '#nuxt-devtools-container',
-      '.bk',
-      '.bk-sidebar',
-      '#bk-animation-canvas-webgl',
-      ...userExclude,
-    ],
-  }
+  const elementContext = runContext(options?.exclude)
 
   let axe: typeof import('axe-core')
 

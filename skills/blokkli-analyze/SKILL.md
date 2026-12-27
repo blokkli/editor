@@ -169,8 +169,14 @@ implement both methods, and return the stored identifiers as
 ### Excluding content
 
 - Add the class `bk-skip-analyze` to an element to exclude it and its children
-  from text and heading analysis (e.g. a teaser that repeats another page's
+  from the analysis, axe's too (e.g. a teaser that repeats another page's
   heading).
+- An empty field's element is checked as a visitor's would be: a heading without
+  a text is a finding. If the element is only there while editing
+  (`v-if="title || isEditing"`), give it `bk-skip-analyze` while it's empty. If
+  a visitor gets a default in its place, give the element that default as its
+  `aria-label` while it's empty. A placeholder drawn by CSS is no text for the
+  checks.
 - Add the class `bk-skip-heading-structure` to the provider root element to
   disable the heading structure analyzer for the whole page.
 - Add the class `bk-analyze-full` to markup that is content, such as an HTML

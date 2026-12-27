@@ -9,12 +9,15 @@
     <div
       :class="options.columns === '1' ? 'container-content' : 'container-wide'"
     >
+      <!-- Without a title the heading is only there while editing: the
+           editor's checks leave it out (bk-skip-analyze). -->
       <h2
         v-if="title || isEditing"
         :id="anchorId(title)"
         v-blokkli-editable:field_title
         :data-placeholder="$texts('placeholder.heading', 'Heading')"
         class="editable-placeholder mb-6 font-serif text-h2"
+        :class="{ 'bk-skip-analyze': !title }"
       >
         {{ title }}
       </h2>
