@@ -1,8 +1,9 @@
 # The description of `get_page_issues`: its length, and a sentence that no longer holds
 
-**State: decided and built on 2026-12-27; the check with the model is open**
-("Decided and built", at the end). Jan: "yes, build all three as recommended".
-From the follow-ups ("The description of `get_page_issues` is long").
+**State: decided, built and checked with the model on 2026-12-27** ("Decided and
+built" and "Checked with the model", at the end). Jan: "yes, build all three as
+recommended". From the follow-ups ("The description of `get_page_issues` is
+long").
 
 ## The entry
 
@@ -268,7 +269,25 @@ check failed.
 - Not covered by a browser test: a paragraph's field that the page doesn't show
   (the unit spec only; none on the 80 pages).
 
-**To check with the model** (Jan): one review, "Prüfe diese Seite. Was sollte
-ich verbessern?" on "Soziale Dienste" (`/de/verwaltung/soziale-dienste`).
-Expected: the reply names the lead as hard to read, and says of the five other
-checks that they found nothing.
+## Checked with the model
+
+Case 9's prompt on "Soziale Dienste" (the run `lead`, `150713-c09.json`,
+2026-12-27): "Prüfe diese Seite. Was sollte ich verbessern?"
+
+- **The head had the new description** (832 characters), and the result the lead
+  with its field and its words (571 characters in all):
+  `{ "field": "field_lead", "text": "Beratung und Unterstützung für Einzelpersonen, Familien und ältere Menschen, vertraulich.", "score": 19.2, … }`.
+- **The reply names the lead, and says of the other checks what they returned:**
+  "Die automatischen Prüfungen beanstanden nur die Lesbarkeit des Lead-Texts;
+  bei Alt-Texten, Titelstruktur, Sprache, Barrierefreiheit und Validierungen ist
+  ihnen nichts aufgefallen." Those are the five of `nothingFlagged`.
+- **Its first point is the finding,** with a rewrite to choose: "Lead unter dem
+  Titel (schwer lesbar): Er ist ein langer Satz ohne Verb, mit «vertraulich» am
+  Ende angehängt." Two more points are its own reading of the text below, said
+  as its own ("Das würde ich verbessern").
+- **Two requests, nothing changed,** and an offer at the end ("Soll ich die
+  Vorschläge übernehmen?"). About 5 cents.
+
+Nothing in the reply misses what the description no longer says: the model ran
+the tool in its first response, beside the page's read, without the list of
+typical checks.
