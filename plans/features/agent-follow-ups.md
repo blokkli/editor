@@ -107,9 +107,9 @@ left as it is:
     4,736, and loaded `get_town_data` without calling it: five requests in place
     of two. The review of the jubilee page (`checks-jubilee`) did the same:
     9,135 characters beside the text's 9,847. Two of two, so a review reads the
-    page twice, once for what it shows and once for the UUIDs. An idea, not
-    proposed yet: the page's text names each paragraph's UUID, and a review
-    needs one read.
+    page twice, once for what it shows and once for the UUIDs. Proposed on
+    2026-12-27, not decided: the page's text names each paragraph's type and
+    UUID, and a review needs one read (`agent-page-text-paragraphs.md`).
   - **A change to a text from the library gets the tool to write it.** For
     "Ändere in der Tabelle bei Styropor …" the routing picks
     `update_text_fields` (914 tokens of definition) three times of three, with
