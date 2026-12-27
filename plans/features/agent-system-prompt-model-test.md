@@ -109,8 +109,8 @@ R3, R8). The model starts with the reading tool that the routing loaded.
       be.
    5. _A review's start,_ built 2026-12-27 ("A review starts with the page's
       text and the readability check", below): three lines say what a review
-      reads with. Checked twice: a review gets both reads, and a fix of hard
-      texts now gets the page's text too, which it doesn't use.
+      reads with, and the third wording stays: a review gets both reads three
+      times of three, and no other prompt gets one of them by it.
    6. _What is left of the routing_ is in `agent-follow-ups.md`, "The routing":
       the read a change of a text starts with, `find_paragraphs`, an answer
       without a call.
@@ -1003,14 +1003,34 @@ answers, all the model's):
   doesn't use, about 0.07 cents a conversation and no time.
 
 **A third wording** (2026-12-27, Jan: "try the third wording. but if we don't
-see an improvement, let's stop"; not checked yet): what a review reads with is
-said once, in the line of the tool that is its main read. `get_page_text`: "…as
-a summary, an answer or a review needs it. A review also takes
-get_readability_issues." The line of `get_readability_issues` is as it was
+see an improvement, let's stop"), which is the one that stays: what a review
+reads with is said once, in the line of the tool that is its main read.
+`get_page_text`: "…as a summary, an answer or a review needs it. A review also
+takes get_readability_issues." The line of `get_readability_issues` is as it was
 before this entry, without a review: "Find the texts of the page that are hard
-to read." An improvement is case 9 with both reads, cases 10 and 22 without
-`get_page_text`, and the summaries (cases 7 and 15) without the check. Without
-one, the second wording comes back and this ends.
+to read."
+
+**Checked a third time** (the run `review-3`, `review-3/routing/091241.json`: 84
+answers, all the model's). All three things that were to hold do:
+
+| Prompt                                   | Before this entry                               | First wording                                 | Second                                 | Third, which stays                     |
+| ---------------------------------------- | ----------------------------------------------- | --------------------------------------------- | -------------------------------------- | -------------------------------------- |
+| A review (case 9)                        | the readability skill 5 of 6, `get_page_text` 1 | the check 3 of 3, `get_page_text` 1, no skill | both reads 3 of 3, once with the skill | both reads 3 of 3, once with the skill |
+| Easier texts (cases 10, 22)              | the skill, and no read                          | the same                                      | the skill and `get_page_text`, 6 of 6  | the skill, and no read                 |
+| A summary (cases 7, 15)                  | `get_page_text` alone                           | the same                                      | the same                               | the same                               |
+| Tools an answer, all 28 prompts          | 1.43                                            | 1.48                                          | 1.56                                   | 1.42                                   |
+| Own tools never called, tokens an answer | 162                                             | 162                                           | 176                                    | 159                                    |
+
+- **A review's start** has the page's text and the check, three times of three.
+  Once of three the check comes with the readability skill, whose two other
+  tools (916 tokens) and text a review doesn't use.
+- **No other prompt gets either read by it:** `get_readability_issues` is picked
+  for case 9 alone, `get_page_text` for the review, the summaries and once for
+  case 8.
+- **Case 8's picks differ again:** `get_page_text` alone, and twice the
+  rewriting skill and the style guide with `get_all_page_content` (once also
+  `get_page_structure`). No check before picked a skill for it.
+- The median was 2.1 s (1.9 s the two presses before).
 
 The line names a tool that a page without analyzers doesn't have
 (`requiredAdapterMethods: ['getAnalyzers']`): the model then finds no such tool

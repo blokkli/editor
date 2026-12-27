@@ -86,14 +86,8 @@ left as it is:
     In the run before it got the second alone. The two lines of the tools' list
     don't say that one read is enough. In the routing's checks of 2026-12-27 it
     got one read, then two in all three answers (`get_page_structure` with
-    `get_page_text` twice): its picks differ with every press.
-  - **A fix of hard texts gets the page's text too.** Since the line of
-    `get_readability_issues` says that "a review takes it together with
-    get_page_text", the routing picks `get_page_text` for "Mach die Texte dieser
-    Seite leichter lesbar." and for case 22 as well, three times of three each
-    (`review-2/routing/090842.json`). Neither calls it: 250 tokens of a
-    definition, about 0.07 cents a conversation. The wording before didn't have
-    this, and gave a review the page's text only once of three.
+    `get_page_text` twice), then one read once and the rewriting skill with the
+    style guide twice: its picks differ with every press.
   - **A change to a text from the library gets the tool to write it.** For
     "Ändere in der Tabelle bei Styropor …" the routing picks
     `update_text_fields` (914 tokens of definition) three times of three, with
