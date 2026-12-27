@@ -45,7 +45,10 @@ left as it is:
   whether that is the site's to solve (a placeholder that isn't the heading's
   text), or the check's.
 - **The description of `get_page_issues` is long:** about 480 tokens of
-  definition when loaded, twice that of `get_readability_issues`.
+  definition when loaded, twice that of `get_readability_issues`. Proposed on
+  2026-12-27, to decide (`agent-page-issues-description.md`): the length costs a
+  tenth of a cent a review, but one of its sentences no longer holds, and a hard
+  text in the page's own title or lead is reported without its place.
 - **A toast lies over the panel's buttons** for the six seconds it's shown.
 - **A response that was stopped because it was bad** can't be rated.
 - **Every change of the agent applies at once:** no built-in tool sets
