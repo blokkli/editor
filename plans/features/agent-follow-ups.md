@@ -25,13 +25,12 @@ left as it is:
 - **A stored user message that fails its schema** gets a new id when it's read
   (`app/helpers/parseConversationData.ts`) and would count as lost.
 - **The rendered text means to leave SVGs out and doesn't**
-  (`app/helpers/rendered/markdown.ts`). Its filter compares node names with
-  `SVG`, and an `svg` element's name is lower case: in the spec's DOM (jsdom) a
-  `<title>` inside one stays in the text; not checked in the browser. The site's
-  icons have no text, but a chart is an SVG with its labels: its `rendered` in
-  `get_all_page_content` has them run together ("32.5%23.2%…BildungSoziale
-  Sicherheit…"). To decide: whether a chart's labels belong to what it shows,
-  then either fix the filter or drop `SVG` from it.
+  (`app/helpers/rendered/markdown.ts`): its filter compares node names with
+  `SVG`, and an svg's name is `svg` in the browser too (measured). A chart's
+  `rendered` in `get_all_page_content` so has the texts of its drawing run
+  together, and not its label, which has the values. Proposed on 2026-12-27, not
+  decided: an element with `role="img"` is its label, and the filter is repaired
+  (`agent-chart-labels.md`).
 - **A paragraph that the editor doesn't show has no `rendered`** in
   `get_all_page_content` (`notRendered`): a gallery as a slider renders the one
   image it shows, so the others' alt texts aren't read (9 of 901 paragraphs on
