@@ -38,13 +38,6 @@ left as it is:
   image it shows, so the others' alt texts aren't read (9 of 901 paragraphs on
   the 80 pages). The checks have the same limit. To decide: whether that
   matters, and if so where the alt text comes from (the media, not the page).
-- **The editor's heading check reports what the content doesn't decide**
-  (`headingStructure.ts`): it has no scope by place, as axe's has
-  (`helpers/place.ts`). On the 80 pages, two of its seven skipped levels are in
-  the list of an overview page (the template's), and "no H2" is flagged on 15
-  pages, by the type's template: 7 of the 8 events, none of the 28 detail pages.
-  Proposed on 2026-12-27, not decided: a skipped level by the heading's place,
-  and no finding "no H2" (`heading-structure-scope.md`).
 - **A heading that is only empty while editing is reported as empty** (axe's
   `empty-heading`): a component that shows its field's own value in the editor
   and a fallback to visitors, as the sandbox's teaser list does with its title.

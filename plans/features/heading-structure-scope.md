@@ -1,7 +1,9 @@
 # The heading check, by what the content decides
 
-**State: proposed on 2026-12-27, not decided.** From the follow-ups ("The
-editor's heading check reports what nobody can change in the editor").
+**State: decided and built on 2026-12-27.** Jan: both as recommended (a skipped
+level by the heading's place, no finding "no H2"). "Decided and built", at the
+end. From the follow-ups ("The editor's heading check reports what nobody can
+change in the editor").
 
 ## The problem
 
@@ -166,6 +168,36 @@ and every page it flags is a short one.
   one of the content below it.
 - The docs (`docs/adapter/getAnalyzers.md`) and the consumer skill
   (`skills/blokkli-analyze/SKILL.md`): "exactly one H1, no skipped levels".
+
+## Decided and built
+
+Jan, 2026-12-27: "yes, build both as recommended". Whether a project relies on
+"no H2" (open point 3) wasn't answered apart from that.
+
+- **A skipped level by the heading's place** (`headingStructure.ts`): every
+  heading in the page's root counts for the order, and one that skips a level is
+  reported unless `placeOf()` says it is the template's.
+- **No result "no H2".** Its three texts are gone from the translations.
+- **The row "Correct heading structure"** needs one H1 and no skipped level, the
+  template's included: a page whose only skipped level is the template's has
+  neither a finding nor that row. Its text no longer counts the H2s.
+- A unit spec of the check (`headingStructure.spec.ts`, the first it has): a
+  page with its title alone, a skipped level in a paragraph, in a composition
+  and in the template, and a heading of the template as what the next one is
+  compared with. Six of its nine cases seen failing.
+
+**Measured again on the 80 pages, with the change:**
+
+|                               | Before | After  |
+| ----------------------------- | ------ | ------ |
+| "No H2"                       | 15     | 0      |
+| Skipped levels                | 7      | 5      |
+| Pages the heading check flags | 16     | 5      |
+| Pages with nothing flagged    | 43     | 51     |
+| All reports, characters       | 41,834 | 36,396 |
+
+The five that stay are the ones in a paragraph. Every other kind of finding has
+the number it had.
 
 ## Seen on the way
 

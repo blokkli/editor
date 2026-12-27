@@ -97,7 +97,7 @@ factory function; call it to get the analyzer.
 
 | Analyzer                     | Checks                                                    | Type       |
 | ---------------------------- | --------------------------------------------------------- | ---------- |
-| `headingStructureAnalyzer()` | Exactly one H1, at least one H2, no skipped levels        | Continuous |
+| `headingStructureAnalyzer()` | Exactly one H1, no skipped levels in what editors write   | Continuous |
 | `altTextAnalyzer()`          | Images without alt text                                   | Continuous |
 | `readabilityAnalyzer()`      | Hard-to-read text (needs a readability engine, see above) | Continuous |
 | `axeAnalyzer(options?)`      | axe-core accessibility rules, of what editors can change  | Manual     |
@@ -147,6 +147,12 @@ covers, so that an element isn't reported twice: the order of headings with
 `altTextAnalyzer()`. `axeAnalyzer({ scope: 'page' })` reports every rule on the
 whole document, for developers: offer it when the developer wants an audit of
 the site, not a check for editors.
+
+`headingStructureAnalyzer()` counts every heading of the page for the order, the
+template's too, and reports a heading that skips a level where an editor decides
+it: in a paragraph, a field of the page or markup that is content. One of the
+template's (a list's H3 right below the page's H1) isn't reported: the
+developer's audit has it. A page without an H2 is no finding.
 
 Only add the analyzers the developer actually wants. Ask if unclear; e.g. the
 heading structure analyzer makes no sense if the page layout renders the H1

@@ -18,14 +18,17 @@ const PREFIX = 'blokkli:heading-structure:'
 
 /**
  * The built-in `blokkli:heading-structure` analyzer (registered by the
- * sandbox's adapter) checks for exactly one H1, at least one H2 and no skipped
- * levels. It reports a single pass row only when all three hold.
+ * sandbox's adapter) checks for exactly one H1 and no skipped levels. It
+ * reports a single pass row only when both hold.
  *
  * Runs on the page "Blank" (content/nodes/blank.yml): its header renders the
- * node's title as the only heading (an H1), so the baseline is a "missing H2"
- * violation. An editorial page: a page would show the H2 "Related topics"
- * while editing. Headings are added as real paragraphs — `title` renders an
- * H2, an empty `accordion` an H3.
+ * node's title as the only heading (an H1), which is a correct structure. An
+ * editorial page: a page would show the H2 "Related topics" while editing.
+ * Headings are added as real paragraphs — `title` renders an H2, an empty
+ * `accordion` an H3.
+ *
+ * What the check does with a heading of the site's template is in its unit
+ * spec (analyzers/headingStructure.spec.ts).
  */
 describe('Analyze — built-in heading structure analyzer', async () => {
   const sandbox = workerSandbox()
@@ -56,10 +59,11 @@ describe('Analyze — built-in heading structure analyzer', async () => {
     await revertAllChanges(page)
   })
 
-  test('reports the missing H2 on a page with only the H1', async () => {
-    await expect.poll(() => result('no-h2', 'violation').count()).toBe(1)
-    expect(await result('missing-h1', 'violation').count()).toBe(0)
-    expect(await result('valid', 'pass').count()).toBe(0)
+  // A page needs no H2: headings are for the sections of a page that has
+  // some.
+  test('passes on a page with only the H1', async () => {
+    await expect.poll(() => result('valid', 'pass').count()).toBe(1)
+    expect(await analyzeResults(page, PREFIX, 'violation').count()).toBe(0)
   })
 
   test('passes once an H2 follows the H1', async () => {

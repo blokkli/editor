@@ -111,12 +111,28 @@ the editor when it discovers the import.
 blökkli ships a few analyzers you can return from `getAnalyzers`. They are
 exported from `#blokkli/analyzer`:
 
-- `headingStructureAnalyzer` — checks the heading hierarchy (exactly one H1, at
-  least one H2, no skipped levels)
+- `headingStructureAnalyzer` — checks the heading hierarchy (exactly one H1, no
+  skipped levels), and reports what the content decides (see below)
 - `altTextAnalyzer` — checks that images have alt text
 - `readabilityAnalyzer` — scores text readability
 - `axeAnalyzer` — runs axe-core accessibility rules, and reports what can be
   changed in the editor (see below)
+
+### What the heading structure reports
+
+The check reads every heading (`h1` to `h6`) in the page's root element, the
+ones of your template too: all of them count for the order.
+
+- **A heading that skips a level** (an H4 right below an H2) is reported where
+  the content decides it: in a paragraph, a field of the page or markup that is
+  content (the same places as for axe, below). A heading of your template keeps
+  its level whatever the content is, so it isn't reported: the H3s of a list
+  below a page's H1, a sidebar's heading. `axeAnalyzer({ scope: 'page' })` has
+  those, for the site's developers.
+- **A page needs no H2.** Headings are for the sections of a page that has
+  sections; a short page is correct with its H1 alone.
+- The row "Correct heading structure" only appears when no heading skips a
+  level, the template's included.
 
 ### What axe reports
 
