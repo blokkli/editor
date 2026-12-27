@@ -105,7 +105,8 @@ R3, R8). The model starts with the reading tool that the routing loaded.
       model yet.
    4. _The selection,_ built 2026-12-27 ("The routing is told what is selected",
       below): the routing gets the types of the selected paragraphs with the
-      message. Not checked with the model yet.
+      message. Checked with the model: the five probes are picked as they should
+      be.
    5. _What is left of the routing_ is in `agent-follow-ups.md`, "The routing":
       a review's reads, the read a change of a text starts with,
       `find_paragraphs`, an answer without a call.
@@ -808,8 +809,8 @@ short run of the model test.
 
 ### The routing is told what is selected
 
-Built 2026-12-27 (decided with Jan the same day). Not checked with the model
-yet: "Route the cases" has to be pressed once.
+Built 2026-12-27 (decided with Jan the same day), and checked with the model the
+same day ("Checked with the model", at this section's end).
 
 **What it was for.** For a selected text the routing already started right: in
 the runs `new-prompt` and `skills`, case 1 began with `get_content_fields`
@@ -855,6 +856,45 @@ the routing should pick): "Mach das kürzer." with nothing selected, a
 replacement of a selected image, case 13's change with the library's paragraph
 selected, a change of a selected composition, and "Lösch das." with two
 paragraphs selected. 84 requests for 69.
+
+**Checked with the model** (the run `selection`, 2026-12-27,
+`selection/routing/085024.json`: 84 answers, all the model's, 2.2 cents):
+
+| Prompt                                                | Selected                | Picked, of three answers                                                                                                |
+| ----------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Mach das kürzer. (case 1)                             | a text                  | The rewriting skill, the style guide and `get_content_fields`, three times.                                             |
+| Mach das kürzer.                                      | nothing                 | Nothing at all twice; once the two skills and `get_all_page_content`. Never `get_content_fields`.                       |
+| Ersetze das durch das Bild «Das Strandbad am Morgen». | an image                | `search_media` and `replace_media_field` three times, `select_media` once. No tool that finds the image.                |
+| Ändere bei Styropor «Entsorgungsstelle» zu «Werkhof». | a library's paragraph   | The library's skill three times. Also `update_text_fields` three times, `get_content_fields` twice, `search_text` once. |
+| Ändere den zweiten Fakt auf «Täglich offen».          | a composition           | The composition skill, `get_composition` and `edit_composition`, three times.                                           |
+| Lösch das.                                            | an accordion and a text | `delete_paragraphs` alone, three times.                                                                                 |
+
+- **Every probe is picked as it should be,** and three of the five the same each
+  time. Without the selection, case 13's words get no skill (`search_text` and
+  `update_text_fields`, three times, in this check too): the model then loads
+  the library's skill in a request of its own.
+- **The cases with nothing selected are picked as before.** Against the run
+  `skills`, the routing's own tools: 1.3 an answer before and now, of which the
+  cases called 66% before and 63% now; 171 tokens of definitions never called
+  before, 162 now. 15 of the 23 cases differ in a pick, which two presses of one
+  routing also do for about half.
+- **What a request takes:** the note is 13 to 33 tokens that aren't read from
+  the cache (17 to 37 with the 4 from before); the system prompt and the tool
+  are read from it as before (3,934 tokens). An answer has as much output (352
+  tokens before, 356 now), so the model doesn't think longer. The median was 2.2
+  s for 2.0 s: one press doesn't say whether that is the note.
+
+Remarks:
+
+- **More skills are picked:** 1.3 an answer for 1.1 on the 23 cases (earlier
+  presses of one routing: 1.1 to 1.2). Mostly the rewriting skill where a task
+  also writes text (cases 18, 20 and 22: 2, 3 and 3 times of three for 1, 0 and
+  1). No sentence that was added is about it, and one press can't tell it from
+  the picks' variation.
+- **The library's paragraph gets `update_text_fields`** (914 tokens of
+  definition) for a change that the skill then says can't be made on this page:
+  with it selected and without (case 13), three times of three. The skill's line
+  doesn't say so. Written down in `agent-follow-ups.md`.
 
 ## The skills, as they are
 

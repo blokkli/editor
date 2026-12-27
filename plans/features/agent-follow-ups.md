@@ -95,6 +95,12 @@ left as it is:
     its first response: 8,500 and 5,500 characters about the same 28 paragraphs.
     In the run before it got the second alone. The two lines of the tools' list
     don't say that one read is enough.
+  - **A change to a text from the library gets the tool to write it.** For
+    "Ändere in der Tabelle bei Styropor …" the routing picks
+    `update_text_fields` (914 tokens of definition) three times of three, with
+    the library's paragraph selected and without (the check of 2026-12-27). The
+    text can't be changed on that page, which the library's skill says in its
+    text and not in the line the routing reads.
   - **`find_paragraphs` is picked and never called:** for a section's columns
     all three times, and in no conversation of any run. Either its line misleads
     the routing, or the model has a use for it that it doesn't see. Not looked
