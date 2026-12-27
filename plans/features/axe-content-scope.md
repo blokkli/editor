@@ -1,8 +1,9 @@
 # axe reports what is the content's
 
-**State: built on 2026-12-27, not checked with the model yet** ("To check").
-Decided with Jan the same day ("Decided"). From `agent-follow-ups.md`; Jan asked
-for it as a feature of its own (`agent-page-checks.md`, point 3 of "Decided").
+**State: built on 2026-12-27; case 9 checked with the model the same day**
+("Checked with the model"), a review of the jubilee page not yet. Decided with
+Jan the same day ("Decided"). From `agent-follow-ups.md`; Jan asked for it as a
+feature of its own (`agent-page-checks.md`, point 3 of "Decided").
 
 ## The problem
 
@@ -150,8 +151,8 @@ Jan, 2026-12-27, "yes" to all three as recommended:
   before: it reported the template's, and the paragraph's contrast.
   `scope: 'page'` is the run's results as they are: no spec of its own.
 - Measured again on the 80 pages: "Measured again", below.
-- With the model, by Jan: case 9 again, whose result should be about 500
-  characters; and a review of the jubilee page.
+- With the model, by Jan: case 9 again ("Checked with the model"); a review of
+  the jubilee page is open.
 
 ## Measured again
 
@@ -166,3 +167,22 @@ computed to leave is what it leaves:
 | `frame-tested`   | 2 on 2 pages    | none                                                   |
 
 No element outside a paragraph, a field of the page or a composition is left.
+
+## Checked with the model
+
+Case 9 alone, as a conversation's first message (the run `checks`,
+`103248-c09.json`, 2026-12-27). The routing loaded `get_page_issues` and
+`get_page_text`, the model called both in its first response: two requests.
+
+- **The result of `get_page_issues` is 531 characters** (2,504 before): one
+  issue, the image without an alt text, and axe among the checks that flagged
+  nothing.
+- **The reply says of the checks what they returned:** "Bei Lesbarkeit,
+  Überschriften und Barrierefreiheit haben die Prüfungen nichts gemeldet." The
+  alt text is its first point, with the paragraph and where to add it. Nothing
+  changed on the page.
+- **It didn't see the table without a header row,** which the five runs before
+  all named. Not the filter's doing: axe never flagged that table. In those runs
+  case 9 came after case 8, whose `get_all_page_content` had the table as HTML.
+  Alone, the model reads the page with `get_page_text`, which gives a table as
+  one cell a line. Two entries in `agent-follow-ups.md`.

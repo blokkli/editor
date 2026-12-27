@@ -24,10 +24,26 @@ left as it is:
 - **A conversation that can't be continued** isn't shown read-only.
 - **A stored user message that fails its schema** gets a new id when it's read
   (`app/helpers/parseConversationData.ts`) and would count as lost.
-- **What axe reports by place isn't checked with the model** (built 2026-12-27,
-  `axe-content-scope.md`): case 9 again, whose result of `get_page_issues`
-  should be about 500 characters, and a review of the jubilee page, whose
-  compositions axe now checks with every rule.
+- **A review of the jubilee page isn't checked with the model** since axe
+  reports by place (2026-12-27, `axe-content-scope.md`): its compositions get
+  every rule, and two texts there are "to review" for their contrast.
+- **`get_page_text` gives a table as one cell a line.** Its description says
+  "with its headings, lists and tables", but turndown has no rule for a table:
+  "Default rule handles nodes which are not recognised by any other rule. By
+  default, it outputs the node's text content (separated by blank lines if it is
+  a block-level element)" (its README). So a review that starts with the
+  routing's two tools can't see that a table has no header row (case 9 alone,
+  the run `checks`), and a summary gets a table's cells without their columns.
+  To propose. The plugin `turndown-plugin-gfm` writes a table with a heading row
+  as Markdown and keeps one without as HTML ("Tables with no heading row are
+  kept using `keep`", its `src/tables.js`), with the page's attributes, and its
+  `isHeadingRow(node.rows[0])` has no guard for a table without rows.
+- **No check flags a table without header cells.** axe's rule for it,
+  `td-has-header`, has the tag `experimental`, which axe leaves out unless
+  asked. Asked, it flags the Strandbad's admission table and not its two others
+  (measured 2026-12-27: a violation, "critical", with the table's paragraph and
+  field). The rule is in `cat.tables`, the content's. To propose: on in the
+  content's scope, after a look at what it flags on the 80 pages.
 - **Nothing tells the agent to check a composition it wrote.** axe applies every
   rule in a composition, and `get_page_issues` reports it, but the composition
   skill doesn't name the tool: the agent runs it for a review only. To propose:
