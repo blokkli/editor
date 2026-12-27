@@ -1,10 +1,13 @@
 # The page's text names its paragraphs
 
-**State: proposed on 2026-12-27, not decided, and in question since the same
-day:** Jan asked why the agent goes to `get_page_text` first, and whether the
-tool makes sense at all ("Whether the tool makes sense", at the end). From the
-follow-ups ("A start with two reads of the same page"): a review reads the page
-twice, once for what it shows and once for the paragraphs' UUIDs.
+**State: two ways proposed on 2026-12-27, not decided.** The first: the page's
+text gets a marker per paragraph (below). Then Jan asked why the agent goes to
+`get_page_text` first, and whether the tool makes sense at all. The second way
+came of that: the content read gets what a paragraph shows, and `get_page_text`
+goes ("The second way, worked out", at the end, with its sizes and its open
+points). From the follow-ups ("A start with two reads of the same page"): a
+review reads the page twice, once for what it shows and once for the paragraphs'
+UUIDs.
 
 ## The problem
 
@@ -187,6 +190,170 @@ No read has both the paragraphs (their UUIDs) and what they show.
   warnings and a choice of the routing go. Lost: what the page renders outside
   its paragraphs and fields (the breadcrumb, what the layout adds).
 
-Way 2 isn't measured: how large the read gets, and whether a review and a
-summary are as good from it (cases 9, 7 and 15). The three points above are all
-in paragraphs with a reference, so it would have them.
+Way 2 is worked out and measured below.
+
+## The second way, worked out
+
+Jan, 2026-12-27: "yes, work out the second way with the sizes measured".
+
+### What the read returns
+
+`get_all_page_content` keeps its shape and gets two things:
+
+```json
+{
+  "page": {
+    "rendered": "1. [Start](/de)\n2. [Themen](/de/themen)\n…\n\n# Strandbad\n\nSchwimmen im See, …\n\n(image: Das Strandbad: ein Becken am See …)"
+  },
+  "content": {
+    "field_paragraphs": [
+      {
+        "uuid": "3ec63130-…",
+        "bundle": "text",
+        "text": "<p><strong>Bei schlechtem Wetter</strong> bleibt das Bad geschlossen. …</p>"
+      },
+      {
+        "uuid": "a6a5a879-…",
+        "bundle": "teaser",
+        "referenceFields": ["field_link", "field_media"],
+        "rendered": "[\n\n(image: Frühschwimmerinnen und -schwimmer …)\n\nNews, 23. Dezember 2026\n\n### Das Strandbad öffnet am Samstag\n\nNach der Sanierung öffnet das Bad …\n\n](/de/aktuelles/das-strandbad-oeffnet-am-samstag)"
+      },
+      {
+        "uuid": "3ebd7978-…",
+        "bundle": "link",
+        "text": "Saisonkarte kaufen",
+        "referenceFields": ["field_link"],
+        "rendered": "- [Saisonkarte kaufen](https://www.example.com/season-ticket)"
+      }
+    ]
+  }
+}
+```
+
+The texts are the prototype's for the Strandbad, shortened.
+
+- **`text` stays what it is:** the paragraph's own stored text.
+- **`rendered` on a paragraph with a reference field, or without text of its
+  own:** what its element shows, as Markdown (the conversion `get_page_text`
+  has, with its tables). Without the paragraphs inside it, which have their own
+  entries. An image is its alt text, `(image: …)` or `(image without alt text)`:
+  no addresses of image files.
+- **`page.rendered`:** what the page shows outside its paragraphs: the
+  breadcrumb, the title, the lead, the hero image, and what the template adds (a
+  detail page's contact and "Auf dieser Seite", the list of a listing page).
+- **`get_page_text` is removed.** Its conversion (`markdown.ts`) moves to the
+  helpers.
+
+### Measured
+
+A prototype of it on all 80 pages of the German content, in a throwaway sandbox
+(2026-12-27; the patch is not in the repository). 901 paragraphs, 248 of them
+get `rendered`. Characters of the results:
+
+|                       | Page text | Content read today | With `rendered` | And the page |
+| --------------------- | --------- | ------------------ | --------------- | ------------ |
+| The median page       | 1,983     | 1,340              | 1,807           | 2,255        |
+| Strandbad             | 4,650     | 5,484              | 6,997           | 7,406        |
+| 800 Jahre             | 9,899     | 9,135              | 11,596          | 11,596       |
+| Aktuelles (a listing) | 3,155     | 106                | 479             | 2,731        |
+| All 80 pages together | 213,338   | 197,976            | 234,234         | 296,857      |
+
+What that means per task, over all 80 pages:
+
+| Task                             | Reads today                            | Today   | Way 2   |      | Way 1 (markers) |
+| -------------------------------- | -------------------------------------- | ------- | ------- | ---- | --------------- |
+| A review                         | the page's text, then the content read | 411,314 | 296,857 | −28% | 260,202         |
+| A summary, a question            | the page's text                        | 213,338 | 296,857 | +39% | 260,202         |
+| Finding the paragraphs to change | the content read                       | 197,976 | 296,857 | +50% | 197,976         |
+
+- **Way 2 isn't the smaller one.** The markers of way 1 cost less for a review
+  and for a summary, and nothing for a change. On the median page way 2 adds
+  about 900 characters to the content read, some 250 tokens.
+- **A review reads once:** the Strandbad's 10,134 characters become 7,406, the
+  jubilee page's 19,034 become 11,596, and the requests for the second read go.
+- **The content read's other use is the more frequent one:** the routing picked
+  it for a change in 12 of 84 answers, the page's text in 10. Each of those gets
+  larger. What it gets for it: a teaser, an image or a contact can be found by
+  what it shows (today the Strandbad's news teaser and its contact are a UUID
+  and a type, nothing else).
+- **The page's part** is 58,552 characters over the 80 pages (16,560 of them the
+  addresses of its links). The median by type: 881 on a detail page, 870 on an
+  office, 690 on an editorial page, under 500 on events, news and publications.
+  A listing is nearly all page: Aktuelles has 2,159 of 2,731.
+- **What the page's text has and this read doesn't:** 75 of its 13,791 words of
+  four letters and more. They are the label of a notice ("Warnung",
+  "Information"), the link filter's "(öffnet in einem neuen Tab)", and 38 on the
+  jubilee page that the page's text runs together ("800Jahre"). Without the
+  page's part it would be 1,586, most of them on the listings (Aktuelles: 130 of
+  172).
+- **Time:** the prototype rendered every paragraph and the page: 6 ms on the
+  median page, 67 ms at most.
+
+The other rule that was tried: `rendered` wherever it has a word that the stored
+text lacks. It lacks none of the page's words, but it is 309,147 characters, a
+text with a notice's label gets its whole text twice (31 of 265), a composition
+too (the jubilee page: 16,524 in place of 11,596), and only 21 of 104 links get
+one (the others' addresses have no new word). So the model couldn't tell which
+paragraph has one.
+
+### What speaks for it, and against
+
+For:
+
+- One read has the paragraphs and what they show, so a review needs no second
+  one and a summary can point to a paragraph.
+- Stored and rendered are apart: `text` is what a field holds, `rendered` is
+  only where there is no text to copy by mistake. The two warnings of
+  `get_page_text` ("Never copy a passage from here …") go with it.
+- A tool, its line in the list and one choice of the routing go: two reads of
+  the whole page are left, the tree (`get_page_structure`) and the content.
+- Every paragraph is in it, also one that isn't shown at the moment (a gallery's
+  other images).
+
+Against:
+
+- Larger for a summary and for a change (the table).
+- A summary and a review read stored HTML in JSON, not the page as Markdown.
+  Whether they are as good is to check with the model.
+- More to change than the markers: the tool's specs move, the docs, the skills
+  and the model test name the tool.
+- A project's own prompts and skills that name `get_page_text` break. The
+  sandbox's style guide prompt does.
+
+### Open points
+
+1. **The second way, the first, or neither.** Recommended: the second, for the
+   reasons above, not for its size.
+2. **Which paragraphs get `rendered`.** Recommended: the fixed rule (a reference
+   field, or no text of its own). The model can know it, and the 75 words it
+   leaves out are no content.
+3. **The page's part.** Recommended: always. Without it the listings and the
+   page's title and lead are missing, and a parameter is one more thing for the
+   model to think of. The other ways: only by a parameter; or without the
+   addresses of the page's own links (16,560 characters less).
+4. **`get_page_text` goes at once,** with a line in the changelog, and no tool
+   of that name stays behind. Recommended. To know: whether the project that
+   uses the agent names it in a prompt or a skill of its own.
+5. **The check with the model:** the routing once, then three conversations of
+   one case each: case 9 (the review: one read, the points with their
+   paragraphs), case 7 (a summary) and case 23 (a rewrite that starts with the
+   content read).
+
+### What it takes
+
+- `get_all_page_content`: `rendered` and `page`, from the elements the editor
+  has registered. Two things the prototype didn't solve:
+  - In the structure view the page isn't rendered: the read then has no
+    `rendered`, and says so (`get_page_text` has no check for that today).
+  - A paragraph that isn't shown at the moment should get what it would show.
+    The prototype's had what was left of it: "Bild 2" for a gallery's second
+    image.
+- The lines of the tools' list: the content read's names the summary, the answer
+  and the review; the sentence "A review also takes get_page_issues" moves to
+  it.
+- `get_page_text` is deleted: its E2E spec's cases and those of
+  `processed-text.test.ts` that call it move to the content read's; the unit
+  specs that only use its name take another tool's.
+- `styleGuide.ts` of the sandbox, the docs (`architecture.md`), the skills
+  (`agent`, `agent-e2e-testing`, `blokkli-setup-agent`), the translations of the
+  tool's labels.
