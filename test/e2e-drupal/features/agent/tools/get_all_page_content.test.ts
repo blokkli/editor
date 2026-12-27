@@ -9,9 +9,24 @@ import {
   seedUuid,
   workerSandbox,
 } from '../../../support/sandbox'
-import { editorPath, openEditor } from '../../../support/session'
+import { editorPath, openEditor, withApp } from '../../../support/session'
 
+// The page "Reading" (content/nodes/reading.yml): a title and a lead, then a
+// title, a text and a teaser of the page "Blocks".
+const READING_TEXT = seedUuid('paragraph', 'reading-text')
 const TEASER = seedUuid('paragraph', 'reading-teaser')
+
+// The page "Pager" (content/nodes/pager.yml): galleries as sliders. The
+// editor renders the image a gallery shows, and a page of its band for each
+// other one.
+const GALLERY = seedUuid('paragraph', 'pager-gallery')
+const SHOWN_IMAGE = seedUuid('paragraph', 'pager-image-1')
+const OTHER_IMAGE = seedUuid('paragraph', 'pager-image-2')
+
+// The page "Market day" (content/nodes/scheduled-text.yml): its first text is
+// unpublished in English.
+const UNPUBLISHED = seedUuid('paragraph', 'scheduled-in-english')
+const PUBLISHED = seedUuid('paragraph', 'published-everywhere')
 
 // The page "Field access" (content/nodes/field-access.yml): a link list with
 // a link in the aside, and columns with a title and a text in the main field.
@@ -46,27 +61,40 @@ describe('agent: get_all_page_content', async () => {
   let page: Page
   /** The page "Field access": paragraphs in two fields, and in containers. */
   let nested: Page
+  /** The page "Pager": a gallery that shows one of its images. */
+  let pager: Page
+  /** The page "Market day": a text that visitors don't see. */
+  let scheduled: Page
 
   beforeAll(async () => {
     resetSandbox(sandbox)
-    ;[page, nested] = await Promise.all([
+    ;[page, nested, pager, scheduled] = await Promise.all([
       openEditor(sandbox, 'Anna Keller', editorPath('/en/reading', 'reading')),
       openEditor(
         sandbox,
         'Anna Keller',
         editorPath('/en/field-access', 'field-access'),
       ),
+      openEditor(sandbox, 'Anna Keller', editorPath('/en/pager', 'pager')),
+      openEditor(
+        sandbox,
+        'Anna Keller',
+        editorPath('/en/market-day', 'scheduled-text'),
+      ),
     ])
     // The test-cases sidebar registers `runAgentTool` on `window.__BLOKKLI__.test`
     // only once its pane mounts.
-    await Promise.all([
-      openSidebar(page, 'test-cases'),
-      openSidebar(nested, 'test-cases'),
-    ])
+    await Promise.all(
+      [page, nested, pager, scheduled].map((opened) =>
+        openSidebar(opened, 'test-cases'),
+      ),
+    )
   })
 
   afterAll(async () => {
-    await Promise.all([page.close(), nested.close()])
+    await Promise.all(
+      [page, nested, pager, scheduled].map((opened) => opened.close()),
+    )
   })
 
   test('surfaces fields that are rendered without a directive', async () => {
@@ -127,5 +155,100 @@ describe('agent: get_all_page_content', async () => {
     expect(widget!.text).toContain('A locked title')
     expect(widget!.children).toBeUndefined()
     expect(result.content.field_paragraphs).toHaveLength(2)
+  })
+
+  // The read had a paragraph's own text only: a teaser was its type and a
+  // UUID, and what the page says took a second read of the rendered page,
+  // which had no UUIDs (`get_page_text`, removed).
+  test('has what a paragraph with a reference shows, and the page outside its paragraphs', async () => {
+    const result = await runAgentTool(page, 'get_all_page_content', {})
+
+    // What the page's own template shows, without its paragraphs.
+    expect(result.page).toEqual({
+      rendered: '# Reading\n\nThe lead of the page.',
+    })
+
+    const text = result.content.field_paragraphs?.find(
+      (b) => b.uuid === READING_TEXT,
+    )
+    // A text has its stored value, and nothing rendered to mistake for it.
+    expect(text).toEqual({
+      uuid: READING_TEXT,
+      bundle: 'text',
+      text: '<p>A paragraph of text.</p>',
+    })
+
+    const teaser = result.content.field_paragraphs?.find(
+      (b) => b.uuid === TEASER,
+    )
+    expect(teaser!.rendered).toMatchInlineSnapshot(`
+      "[
+
+      ### A teaser
+
+      The lead of the teaser.
+
+      ](/en/blocks)"
+    `)
+  })
+
+  test('says which paragraph the editor does not show at the moment', async () => {
+    const result = await runAgentTool(pager, 'get_all_page_content', {})
+    const gallery = result.content.field_paragraphs?.find(
+      (b) => b.uuid === GALLERY,
+    )
+    const images = gallery!.children!.field_paragraphs!
+    const shown = images.find((b) => b.uuid === SHOWN_IMAGE)
+    const other = images.find((b) => b.uuid === OTHER_IMAGE)
+
+    // An image is its alt text, without the address of its file.
+    expect(shown!.rendered).toBe('(image: The lake, under a clear sky)')
+    expect(shown!.notRendered).toBeUndefined()
+
+    // The band's page for it ("Image", "2") is no part of the page.
+    expect(other).toEqual({
+      uuid: OTHER_IMAGE,
+      bundle: 'image',
+      referenceFields: ['field_media'],
+      notRendered: true,
+    })
+    // Nor of what the gallery shows itself: nothing.
+    expect(gallery!.rendered).toBeUndefined()
+  })
+
+  test('says which paragraph visitors do not see', async () => {
+    const result = await runAgentTool(scheduled, 'get_all_page_content', {})
+    const paragraphs = result.content.field_paragraphs!
+
+    expect(paragraphs.find((b) => b.uuid === UNPUBLISHED)).toEqual({
+      uuid: UNPUBLISHED,
+      bundle: 'text',
+      text: '<p>The market opens at eight.</p>',
+      hidden: true,
+    })
+    expect(paragraphs.find((b) => b.uuid === PUBLISHED)!.hidden).toBeUndefined()
+  })
+
+  // Last on its page: it changes the view.
+  test('in the structure view, has no rendered text and says why', async () => {
+    await withApp(page, (app) => {
+      app.ui.isProxyMode.value = true
+    })
+    try {
+      const result = await runAgentTool(page, 'get_all_page_content', {})
+      const teaser = result.content.field_paragraphs?.find(
+        (b) => b.uuid === TEASER,
+      )
+
+      // Every paragraph's element is its proxy there: not what it shows.
+      expect(teaser!.rendered).toBeUndefined()
+      expect(teaser!.text).toContain('A teaser')
+      expect(result.page).toBeUndefined()
+      expect(result.note).toContain('structure view')
+    } finally {
+      await withApp(page, (app) => {
+        app.ui.isProxyMode.value = false
+      })
+    }
   })
 })

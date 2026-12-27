@@ -854,14 +854,6 @@ msgctxt "aiAgentGetPageStructureRunning"
 msgid "Getting page structure"
 msgstr "Lecture de la structure de la page"
 
-msgctxt "aiAgentGetPageTextDone"
-msgid "Read page content"
-msgstr "Texte de la page lu"
-
-msgctxt "aiAgentGetPageTextRunning"
-msgid "Reading page content"
-msgstr "Lecture du texte de la page"
-
 msgctxt "aiAgentGetReferencedEntitiesDone"
 msgid "Resolved @count referenced entities"
 msgstr "Contenus liés chargés : @count"

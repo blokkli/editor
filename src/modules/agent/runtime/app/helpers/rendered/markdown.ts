@@ -4,14 +4,7 @@ import type TurndownService from 'turndown'
  * Elements without anything to read. A filter by node name, since turndown's
  * `TagName` is a key of `HTMLElementTagNameMap`, which has no `svg`.
  */
-const REMOVED_TAGS = new Set([
-  'SVG',
-  'IFRAME',
-  'PICTURE',
-  'VIDEO',
-  'AUDIO',
-  'CANVAS',
-])
+const REMOVED_TAGS = new Set(['SVG', 'IFRAME', 'VIDEO', 'AUDIO', 'CANVAS'])
 
 /** The attributes of a cell that say what the table is. */
 const CELL_ATTRIBUTES = ['colspan', 'rowspan', 'scope']
@@ -102,12 +95,12 @@ function tableText(
 }
 
 /**
- * The rendered page's HTML as Markdown.
+ * Rendered HTML as Markdown: what a part of the page shows.
  *
  * turndown is imported when it's needed, so that it stays out of the agent's
  * bundle for who never loads the tool. As the agent's DropHandler does.
  */
-export async function toMarkdown(html: string): Promise<string> {
+export async function toMarkdown(html: string | HTMLElement): Promise<string> {
   const { default: Turndown } = await import('turndown')
   const turndown: TurndownService = new Turndown({
     headingStyle: 'atx',
@@ -124,6 +117,20 @@ export async function toMarkdown(html: string): Promise<string> {
     )
       .replace(/\s*\n\s*/g, ' ')
       .trim()
+
+  // An image is its alt text, on a line of its own. The address of its file
+  // says nothing, and a page has many.
+  turndown.addRule('image', {
+    filter: 'img',
+    replacement: (_content, node) => {
+      const alt = ((node as HTMLElement).getAttribute('alt') ?? '')
+        .replace(/\s+/g, ' ')
+        .trim()
+      return (
+        '\n\n' + (alt ? `(image: ${alt})` : '(image without alt text)') + '\n\n'
+      )
+    },
+  })
 
   turndown.addRule('table', {
     filter: 'table',

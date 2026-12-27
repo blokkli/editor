@@ -13,6 +13,35 @@ describe('the page as Markdown', () => {
   })
 })
 
+// An image's file says nothing, and a page has many: turndown's own rule
+// gave `![alt](address)`, and an image in a <picture> was left out with its
+// alt text.
+describe('an image', () => {
+  it('is its alt text, without the address of its file', async () => {
+    expect(
+      await toMarkdown(
+        '<figure><img src="/files/styles/large/lake.jpg?itok=abc" alt="The lake, under a clear sky">' +
+          '<figcaption>At dawn</figcaption></figure>',
+      ),
+    ).toBe('(image: The lake, under a clear sky)\n\nAt dawn')
+  })
+
+  it('in a <picture> is there too', async () => {
+    expect(
+      await toMarkdown(
+        '<p>Before.</p><picture><source srcset="/lake.webp" type="image/webp">' +
+          '<img src="/lake.jpg" alt="The lake"></picture><p>After.</p>',
+      ),
+    ).toBe('Before.\n\n(image: The lake)\n\nAfter.')
+  })
+
+  it('without an alt text says so', async () => {
+    expect(
+      await toMarkdown('<img src="/hills.jpg"><img src="/x.jpg" alt="">'),
+    ).toBe('(image without alt text)\n\n(image without alt text)')
+  })
+})
+
 describe('a table', () => {
   it('with a header row is a Markdown table', async () => {
     expect(

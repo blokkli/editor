@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
 import type { MutatedField } from '#blokkli/editor/types/state'
+import { renderedText } from '../../helpers/rendered'
 import { readBlockContentFields } from '../helpers'
 
 export const paramsSchema = z.object({})
@@ -10,8 +11,25 @@ type PageParagraph = {
   bundle: string
   text?: string
   referenceFields?: string[]
+  hidden?: true
+  notRendered?: true
+  rendered?: string
   children?: Record<string, PageParagraph[]>
 }
+
+/** Where a paragraph is: what holds for it since it holds for its parent. */
+type Place = {
+  /** The editor renders the parent. */
+  rendered: boolean
+  /** Visitors don't see the parent. */
+  hidden: boolean
+}
+
+/**
+ * A paragraph that visitors don't see, or one inside it: the editor's lists
+ * mark its element (unpublished, or hidden by its options or by the page).
+ */
+const MUTED = '[data-bk-is-muted="true"]'
 
 const paragraphSchema: z.ZodType<PageParagraph> = z.object({
   uuid: z.string().describe('The paragraph UUID'),
@@ -28,6 +46,24 @@ const paragraphSchema: z.ZodType<PageParagraph> = z.object({
     .describe(
       'Names of reference/link content fields on this paragraph (e.g., media fields)',
     ),
+  hidden: z
+    .literal(true)
+    .optional()
+    .describe(
+      "Visitors don't see the paragraph: it is unpublished, or hidden by its options or by the page",
+    ),
+  notRendered: z
+    .literal(true)
+    .optional()
+    .describe(
+      "The editor doesn't show the paragraph at the moment (a gallery shows another of its images), so nothing says what it shows",
+    ),
+  rendered: z
+    .string()
+    .optional()
+    .describe(
+      'What the paragraph shows on the page, as Markdown, without the paragraphs inside it. For a paragraph with a reference field or without a text of its own. The rendered text, not a stored value: the backend changes text while it renders, and much of it belongs to no field of the paragraph.',
+    ),
   children: z
     .record(z.string(), z.array(z.lazy(() => paragraphSchema)))
     .optional()
@@ -37,6 +73,21 @@ const paragraphSchema: z.ZodType<PageParagraph> = z.object({
 })
 
 export const resultSchema = z.object({
+  page: z
+    .object({
+      rendered: z
+        .string()
+        .describe(
+          'What the page shows outside its paragraphs, as Markdown: its title and lead, the breadcrumb, what its template adds. The rendered text, not a stored value.',
+        ),
+    })
+    .optional(),
+  note: z
+    .string()
+    .optional()
+    .describe(
+      'Why nothing has `rendered`: the editor is in its structure view',
+    ),
   content: z
     .record(z.string(), z.array(paragraphSchema))
     .describe(
@@ -46,17 +97,32 @@ export const resultSchema = z.object({
 
 export default defineBlokkliAgentTool({
   name: 'get_all_page_content',
+  // A line of the system prompt's list: under 180 characters with its name.
+  // It names what a review reads with (get_page_issues' line and
+  // get_readability_issues' say why not there).
   summary:
-    'Every paragraph with its UUID and its own text: to find the paragraphs to change.',
+    'Every paragraph with its UUID and what it says: for a summary, an answer or a review, and to find those to change. A review also takes get_page_issues.',
   description:
-    'Get every paragraph of the page with its uuid, its bundle and the ' +
-    'concatenated text of its own editable fields. They come by the ' +
-    'paragraph field they are in, in its order, and a paragraph inside ' +
-    "another one (an image in a gallery) is in that one's `children`. It " +
-    'does not follow references: a teaser has its own text only, not the ' +
-    "linked page's. For finding the paragraphs to act on (translate, " +
-    'rewrite, delete) by their uuids. For what the page says, ' +
-    '`get_page_text` has the rendered page, with the referenced content.',
+    'Get the whole page: every paragraph with its uuid, its bundle and the ' +
+    'concatenated text of its own editable fields (`text`, the stored ' +
+    'value). They come by the paragraph field they are in, in its order, ' +
+    'and a paragraph inside another one (an image in a gallery) is in that ' +
+    "one's `children`.\n" +
+    "A paragraph that references something (a teaser's page, an image, a " +
+    "link's target) or has no text of its own also has `rendered`: what it " +
+    'shows on the page, as Markdown, an image as its alt text. ' +
+    '`page.rendered` is what the page shows outside its paragraphs: its ' +
+    'title and lead, the breadcrumb, a list of other pages.\n' +
+    'For what the page says (a summary, a review, a question about its ' +
+    'content), and for finding the paragraphs to act on (translate, ' +
+    'rewrite, delete) by their uuids.\n' +
+    '`rendered` is what the page shows, not a stored value: never write it ' +
+    'into a field. To change a text, read its field with ' +
+    '`get_content_fields`.\n' +
+    "`hidden: true`: visitors don't see the paragraph (it is unpublished, " +
+    "or an option hides it). `notRendered: true`: the editor doesn't show " +
+    'it at the moment (a gallery shows another image), so it has no ' +
+    '`rendered`.',
   category: 'query',
   lazy: true,
   modes: ['readonly', 'editing', 'translating', 'review'],
@@ -67,9 +133,13 @@ export default defineBlokkliAgentTool({
   },
   paramsSchema,
   resultSchema,
-  execute(ctx) {
-    const { blocks, state, $t } = ctx.app
+  async execute(ctx) {
+    const { blocks, state, dom, pager, ui, $t } = ctx.app
     let count = 0
+
+    // The structure view has a proxy as every paragraph's element: nothing of
+    // what the page shows.
+    const pageIsRendered = !ui.isProxyMode.value
 
     // The paragraph fields of each entity: the page's, and each container's.
     const fieldsOf = new Map<string, MutatedField[]>()
@@ -83,14 +153,29 @@ export default defineBlokkliAgentTool({
     }
 
     /** An entity's paragraphs by field, without the fields that have none. */
-    function paragraphsOf(
+    async function paragraphsOf(
       entityUuid: string,
-    ): Record<string, PageParagraph[]> | undefined {
+      place: Place,
+    ): Promise<Record<string, PageParagraph[]> | undefined> {
       const byField: Record<string, PageParagraph[]> = {}
       for (const field of fieldsOf.get(entityUuid) ?? []) {
+        // A field in proxy mode (a gallery as a slider) renders the one
+        // paragraph it shows. Each other one's element is its page in the
+        // field's band: the type's name and a number.
+        const shown = dom.getRegisteredField(entityUuid, field.name)?.isPager
+          ? pager.getShown(
+              entityUuid + ':' + field.name,
+              field.list.map((item) => item.uuid),
+            )
+          : undefined
+
         const paragraphs: PageParagraph[] = []
         for (const item of field.list) {
-          const paragraph = readParagraph(item.uuid)
+          const paragraph = await readParagraph(item.uuid, {
+            rendered:
+              place.rendered && (shown === undefined || shown === item.uuid),
+            hidden: place.hidden,
+          })
           if (paragraph) paragraphs.push(paragraph)
         }
         if (paragraphs.length) byField[field.name] = paragraphs
@@ -100,7 +185,10 @@ export default defineBlokkliAgentTool({
 
     // Every paragraph is listed, also one without a text or a reference: a
     // container that was left out had its paragraphs look like the page's.
-    function readParagraph(uuid: string): PageParagraph | undefined {
+    async function readParagraph(
+      uuid: string,
+      place: Place,
+    ): Promise<PageParagraph | undefined> {
       const block = blocks.getBlock(uuid)
       if (!block) return undefined
       count++
@@ -123,13 +211,37 @@ export default defineBlokkliAgentTool({
         .map((field) => field.name)
       if (referenceFields.length) paragraph.referenceFields = referenceFields
 
-      const children = paragraphsOf(uuid)
+      const element = dom.registeredBlocks.value[uuid]
+      const rendered = place.rendered && !!element
+      const hidden =
+        place.hidden || !block.isPublished || !!element?.closest(MUTED)
+      if (hidden) paragraph.hidden = true
+
+      if (pageIsRendered && !rendered) {
+        paragraph.notRendered = true
+      } else if (pageIsRendered && (referenceFields.length || !text)) {
+        // What the text of its own doesn't say: the referenced page, image or
+        // address. A paragraph with only a text has that text, as stored.
+        const shows = await renderedText(element!)
+        if (shows) paragraph.rendered = shows
+      }
+
+      const children = await paragraphsOf(uuid, { rendered, hidden })
       if (children) paragraph.children = children
 
       return paragraph
     }
 
-    const content = paragraphsOf(ctx.app.context.value.entityUuid) ?? {}
+    const content =
+      (await paragraphsOf(ctx.app.context.value.entityUuid, {
+        rendered: pageIsRendered,
+        hidden: false,
+      })) ?? {}
+
+    // The page's own part: its element without the paragraphs.
+    const pageShows = pageIsRendered
+      ? await renderedText(ui.providerElement)
+      : ''
 
     return {
       label:
@@ -140,6 +252,12 @@ export default defineBlokkliAgentTool({
               'Got content from @count blocks',
             ).replace('@count', String(count)),
       result: {
+        ...(pageShows ? { page: { rendered: pageShows } } : {}),
+        ...(pageIsRendered
+          ? {}
+          : {
+              note: "The editor is in its structure view, which doesn't render the page: nothing here has `rendered`. For what the page shows, ask the user to leave the structure view.",
+            }),
         content,
       },
     }

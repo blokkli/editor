@@ -851,14 +851,6 @@ msgctxt "aiAgentGetPageStructureRunning"
 msgid "Getting page structure"
 msgstr "Sittestruktur würd gholt"
 
-msgctxt "aiAgentGetPageTextDone"
-msgid "Read page content"
-msgstr "Sittetext gläse"
-
-msgctxt "aiAgentGetPageTextRunning"
-msgid "Reading page content"
-msgstr "Sittetext würd gläse"
-
 msgctxt "aiAgentGetReferencedEntitiesDone"
 msgid "Resolved @count referenced entities"
 msgstr "@count verwandti Inhalt glade"

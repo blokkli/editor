@@ -217,16 +217,20 @@ describe('agent: text field values are always unprocessed', async () => {
 
   // ── DOM-derived reads ─────────────────────────────────────────────────────
 
-  test('get_page_text reports rendered text, and says so', async () => {
-    // Deliberately still processed: the hint and the spelling are genuinely
-    // part of the page, and `get_page_text` is the only tool that captures
-    // content belonging to no field. The payload has to carry its own
-    // provenance, so the model knows it cannot use the text as an edit target
-    // — a tool description is read once, far from the point of use.
-    const result = await runAgentTool(page, 'get_page_text', {})
-    expect(result.source).toBe('rendered')
-    expect(result.text).toContain(HINT)
-    expect(result.text).toContain('Alpha Fussweg')
+  test('get_all_page_content has the rendered page apart from the stored texts', async () => {
+    // What the page shows is processed: the spelling of its lead is the
+    // resolver's. The read tells it as `rendered`, by that name, so that the
+    // model can't take it for a field's value: a tool's description is read
+    // once, far from the point of use.
+    const result = await runAgentTool(page, 'get_all_page_content', {})
+    expect(result.page!.rendered).toContain('Alpha Strasse Beta')
+    expect(result.page!.rendered).not.toContain(RAW_LEAD)
+
+    // A paragraph with a text of its own has only that: the stored value.
+    const paragraphs = result.content.field_paragraphs!
+    const title = paragraphs.find((b) => b.uuid === TITLE)
+    expect(title).toEqual({ uuid: TITLE, bundle: 'title', text: RAW_TITLE })
+    expect(paragraphs.find((b) => b.uuid === READ)!.rendered).toBeUndefined()
   })
 
   // ── Writes: what gets persisted ───────────────────────────────────────────

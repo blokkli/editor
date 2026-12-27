@@ -437,7 +437,10 @@ var stdin_default = defineBlokkliAgentTool({
 describe('agentToolStripPlugin', () => {
   it("watches the tool's file, which its id alone doesn't name", () => {
     const file = fileURLToPath(
-      new URL('../runtime/app/tools/get_page_text/index.ts', import.meta.url),
+      new URL(
+        '../runtime/app/tools/get_all_page_content/index.ts',
+        import.meta.url,
+      ),
     )
     const watched: string[] = []
 
@@ -445,7 +448,7 @@ describe('agentToolStripPlugin', () => {
       { addWatchFile: (path: string) => watched.push(path) },
       `${file}?blokkliAgentTool`,
     )
-    expect(code).toContain('"get_page_text"')
+    expect(code).toContain('"get_all_page_content"')
     expect(watched).toEqual([file])
   })
 })

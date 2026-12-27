@@ -42,7 +42,7 @@ const conversation: Conversation = {
         input_schema: {},
       },
       {
-        name: 'get_page_text',
+        name: 'get_all_page_content',
         description: 'x'.repeat(240),
         input_schema: {},
         deferred: true,
@@ -67,10 +67,10 @@ const conversation: Conversation = {
       {
         type: 'agent',
         harness: true,
-        seen: [call('load_tools', { tools: ['get_page_text'] })],
+        seen: [call('load_tools', { tools: ['get_all_page_content'] })],
       },
       { type: 'user', harness: true, seen: [{ type: 'tool_result' }] },
-      { type: 'agent', seen: [call('get_page_text')] },
+      { type: 'agent', seen: [call('get_all_page_content')] },
       { type: 'user', seen: [{ type: 'tool_result' }] },
       // A response that only loads. The skill brings a tool.
       {
@@ -84,7 +84,7 @@ const conversation: Conversation = {
         type: 'user',
         seen: [
           { type: 'tool_result' },
-          loaded('skills_1', ['page-review'], ['get_page_text']),
+          loaded('skills_1', ['page-review'], ['get_all_page_content']),
         ],
       },
       { type: 'agent', seen: [call('search_text'), call('add_paragraphs')] },
@@ -141,7 +141,10 @@ describe("a case's part of a conversation", () => {
   it('is from its first prompt to the next case', () => {
     expect([...parts.keys()]).toEqual([1, 2])
     // Only the tools to load: add_paragraphs is always there.
-    expect(parts.get(1)!.called).toEqual(['get_page_text', 'search_text'])
+    expect(parts.get(1)!.called).toEqual([
+      'get_all_page_content',
+      'search_text',
+    ])
     expect(parts.get(2)!.called).toEqual(['search_text', 'move_paragraphs'])
   })
 
@@ -163,13 +166,13 @@ describe('what the routing picked for a prompt', () => {
   it('is counted by name, and said to be the same or not', () => {
     const mixed = tally(
       routed(1, [
-        pick(['get_page_text'], ['page-review']),
-        pick(['get_page_text', 'search_text'], ['page-review']),
-        pick(['get_page_text'], ['page-review']),
+        pick(['get_all_page_content'], ['page-review']),
+        pick(['get_all_page_content', 'search_text'], ['page-review']),
+        pick(['get_all_page_content'], ['page-review']),
       ]),
     )
     expect(mixed.tools).toEqual([
-      ['get_page_text', 3],
+      ['get_all_page_content', 3],
       ['search_text', 1],
     ])
     expect(mixed.skills).toEqual([['page-review', 3]])
@@ -186,7 +189,7 @@ describe('what the routing picked for a prompt', () => {
 describe('the tools that come with a skill', () => {
   it("are read from the results of a run's loads", () => {
     expect(skillTools([conversation])).toEqual(
-      new Map([['page-review', ['get_page_text']]]),
+      new Map([['page-review', ['get_all_page_content']]]),
     )
   })
 
@@ -319,7 +322,7 @@ describe('a probe', () => {
     const parts = caseParts(conversation, prompts)
     const tools = conversation.transcript.tools
     const bySkill = skillTools([conversation])
-    const cases = [routed(1, [pick(['get_page_text'])])]
+    const cases = [routed(1, [pick(['get_all_page_content'])])]
     expect(compare([...cases, probe], parts, tools, bySkill)).toEqual(
       compare(cases, parts, tools, bySkill),
     )
@@ -356,7 +359,7 @@ describe("the routing's picks against a run", () => {
         // Twice a skill with the tool it brings, which the case called;
         // once a tool that the case never called.
         routed(1, [
-          pick(['get_page_text'], ['page-review']),
+          pick(['get_all_page_content'], ['page-review']),
           pick([], ['page-review']),
           pick(['move_paragraphs']),
         ]),
@@ -379,10 +382,10 @@ describe("the routing's picks against a run", () => {
     // whether or not the answer names it too.
     expect(result.own).toMatchObject({ picked: 4, called: 3 })
     // The definitions' tokens, three characters each, a pick:
-    // move_paragraphs has about 300, get_page_text about 100.
+    // move_paragraphs has about 300, get_all_page_content about 100.
     expect(Math.round(result.own.tokens / 10)).toBe(120)
     expect(Math.round(result.own.unusedTokens / 10)).toBe(30)
-    // What came with the skills: get_page_text twice, called by its case.
+    // What came with the skills: get_all_page_content twice, called by its case.
     expect(result.withSkills).toMatchObject({ picked: 2, called: 2 })
     expect(Math.round(result.withSkills.tokens / 10)).toBe(20)
     expect(result.withSkills.unusedTokens).toBe(0)

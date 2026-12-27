@@ -80,20 +80,20 @@ describe('createMockProvider', () => {
           {
             type: 'tool_use',
             id: 't1',
-            name: 'get_page_text',
+            name: 'get_all_page_content',
             input: { foo: 'bar' },
           },
         ],
       },
     ]
     expect(await run(script)).toEqual([
-      { type: 'tool_use_start', id: 't1', name: 'get_page_text' },
+      { type: 'tool_use_start', id: 't1', name: 'get_all_page_content' },
       {
         type: 'block',
         block: {
           type: 'tool_use',
           id: 't1',
-          name: 'get_page_text',
+          name: 'get_all_page_content',
           input: { foo: 'bar' },
         },
       },

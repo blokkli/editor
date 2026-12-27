@@ -201,8 +201,6 @@
   "aiAgentGetPageStructureDone": "Structure de la page lue (blocs : @count)",
   "aiAgentGetPageStructureDoneOne": "Structure de la page lue (1 bloc)",
   "aiAgentGetPageStructureRunning": "Lecture de la structure de la page",
-  "aiAgentGetPageTextDone": "Texte de la page lu",
-  "aiAgentGetPageTextRunning": "Lecture du texte de la page",
   "aiAgentGetReferencedEntitiesDone": "Contenus liés chargés : @count",
   "aiAgentGetReferencedEntitiesDoneOne": "1 contenu lié chargé",
   "aiAgentGetReferencedEntitiesRunning": "Chargement des contenus liés",

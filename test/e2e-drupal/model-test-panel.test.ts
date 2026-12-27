@@ -63,7 +63,7 @@ describe.skipIf(!process.env.MODEL_TEST_PANEL)(
           {
             type: 'routing',
             skills: ['adding-new-paragraphs'],
-            tools: ['get_page_text'],
+            tools: ['get_all_page_content'],
             language: 'de',
           },
           { type: 'user', content: 'Mach das kürzer.' },
@@ -254,7 +254,7 @@ describe.skipIf(!process.env.MODEL_TEST_PANEL)(
         ).toEqual(
           Array.from({ length: 3 }, () => ({
             skills: ['adding-new-paragraphs'],
-            tools: ['get_page_text'],
+            tools: ['get_all_page_content'],
             language: 'de',
             usage: null,
           })),

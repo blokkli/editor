@@ -319,7 +319,7 @@ export default defineBlokkliAgentPrompt({
   id: 'my_project_style_guide',
   contexts: ['item', 'welcome'],
   skills: ['style-guide'],
-  tools: ['get_page_text', 'delegate_text_rewrite'],
+  tools: ['get_all_page_content', 'delegate_text_rewrite'],
   getLabel: ({ $t }) => $t('myProjectStyleGuide', 'Check the style guide'),
   getPrompt: ({ $t }) =>
     $t(

@@ -1,13 +1,12 @@
 # The page's text names its paragraphs
 
-**State: two ways proposed on 2026-12-27, not decided.** The first: the page's
-text gets a marker per paragraph (below). Then Jan asked why the agent goes to
-`get_page_text` first, and whether the tool makes sense at all. The second way
-came of that: the content read gets what a paragraph shows, and `get_page_text`
-goes ("The second way, worked out", at the end, with its sizes and its open
-points). From the follow-ups ("A start with two reads of the same page"): a
-review reads the page twice, once for what it shows and once for the paragraphs'
-UUIDs.
+**State: decided and built on 2026-12-27, the check with the model is open.**
+Two ways were proposed: the page's text gets a marker per paragraph (below), or
+the content read gets what a paragraph shows and `get_page_text` goes ("The
+second way, worked out"). Jan: "yes, build the second way as recommended". What
+was built, and what differs from the proposal: "Decided and built", at the end.
+From the follow-ups ("A start with two reads of the same page"): a review read
+the page twice, once for what it shows and once for the paragraphs' UUIDs.
 
 ## The problem
 
@@ -357,3 +356,47 @@ Against:
 - `styleGuide.ts` of the sandbox, the docs (`architecture.md`), the skills
   (`agent`, `agent-e2e-testing`, `blokkli-setup-agent`), the translations of the
   tool's labels.
+
+## Decided and built
+
+Jan, 2026-12-27: "yes, build the second way as recommended". So: the second way,
+the fixed rule for `rendered`, the page's part always, `get_page_text` gone at
+once.
+
+- **`get_all_page_content`** has `rendered` on a paragraph with a reference
+  field or without a text of its own, and `page.rendered`. Its line in the
+  tools' list: "Every paragraph with its UUID and what it says: for a summary,
+  an answer or a review, and to find those to change. A review also takes
+  get_page_issues."
+- **`app/helpers/rendered`** makes the text (`renderedText`): an element as
+  Markdown, without the paragraphs inside it and without what is hidden. An
+  image is `(image: its alt text)` or `(image without alt text)`, on a line of
+  its own. A link of the page to itself has no `blokkliEditing` (the editor's
+  parameter, with the page's UUID).
+- **`get_page_text` is deleted,** with its labels. A prompt or a skill of a
+  project that names it has to name `get_all_page_content` (the sandbox's style
+  guide prompt did).
+
+What differs from the proposal:
+
+- **A paragraph that the editor doesn't show has no `rendered`,** and
+  `notRendered: true` says so. The proposal wanted what it would show, but there
+  is nothing to read: a field in proxy mode (a gallery as a slider) renders the
+  one paragraph it shows, and the element of each other one is its page in the
+  field's band ("Bild", "2").
+- **`hidden: true` on a paragraph that visitors don't see** (unpublished, or
+  hidden by its options or by the page). The page's text left those out, so a
+  summary didn't have them. The content read lists them, and now says which.
+- **In the structure view** the read has no `rendered`, and a `note` says why.
+
+The built read on the 80 pages (2026-12-27): 297,107 characters (the
+prototype's: 296,857), 2,259 on the median page, 7,406 for the Strandbad, 11,596
+for the jubilee page. 243 of 901 paragraphs have `rendered`, 9 are
+`notRendered`, none is `hidden`. 2 ms on the median page, 28 ms at most.
+
+Open:
+
+- **The check with the model:** the routing once, then cases 9, 7 and 23, each
+  alone.
+- **Whether the project that uses the agent names `get_page_text`** in a prompt
+  or a skill of its own (not answered).

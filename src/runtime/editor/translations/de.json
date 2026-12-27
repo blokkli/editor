@@ -201,8 +201,6 @@
   "aiAgentGetPageStructureDone": "Seitenstruktur erhalten (@count Absätze)",
   "aiAgentGetPageStructureDoneOne": "Seitenstruktur erhalten (1 Absatz)",
   "aiAgentGetPageStructureRunning": "Seitenstruktur wird geladen",
-  "aiAgentGetPageTextDone": "Seitentext gelesen",
-  "aiAgentGetPageTextRunning": "Seitentext lesen",
   "aiAgentGetReferencedEntitiesDone": "@count verwandte Inhalte geladen",
   "aiAgentGetReferencedEntitiesDoneOne": "1 verwandter Inhalt geladen",
   "aiAgentGetReferencedEntitiesRunning": "Verwandte Inhalte laden",

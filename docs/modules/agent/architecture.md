@@ -709,8 +709,7 @@ Most tools are lazy: the system prompt lists them, and the LLM loads them with
 | `get_paragraph_options`       | Get the available options and their current values                                  |
 | `get_bundle_info`             | Which paragraph types can be added to a field                                       |
 | `get_page_structure`          | The page as a tree of paragraphs, fields and content previews                       |
-| `get_page_text`               | The rendered page as Markdown                                                       |
-| `get_all_page_content`        | Every paragraph with its own text, nested as on the page                            |
+| `get_all_page_content`        | Every paragraph with its own text and what it shows, nested as on the page          |
 | `get_referenced_entities`     | The entities (media, nodes, terms) that paragraphs reference                        |
 | `get_all_fragments`           | Get all available fragments                                                         |
 | `get_mutation_history`        | Get undo/redo history information                                                   |

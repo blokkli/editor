@@ -30,8 +30,8 @@ side effects on the page state.
 ```ts
 import { runAgentTool } from '../../../support/agent'
 
-const result = await runAgentTool(page, 'get_page_text', {})
-expect(result.text).toMatchInlineSnapshot(...)
+const result = await runAgentTool(page, 'get_all_page_content', {})
+expect(result.page).toMatchInlineSnapshot(...)
 ```
 
 `runAgentTool` calls into `window.__BLOKKLI__.test.runAgentTool(name, params)` —

@@ -412,7 +412,25 @@ Tools use an MCP-inspired pattern with Zod schemas for parameters.
   design) is the axe analyzer's own (`analyzers/helpers/axeScope.ts`).
   `get_readability_issues` is the start of a fix: the flagged texts by field,
   from the readability provider, for `delegate_text_rewrite`. A review reads the
-  first (`get_page_text`'s line names it), the readability skill the second.
+  first (`get_all_page_content`'s line names it), the readability skill the
+  second.
+- **One read has what the page says** (`get_all_page_content`): every paragraph
+  by its field, with its stored text (`text`). What it shows is `rendered`, only
+  on a paragraph with a reference field or without a text of its own (a teaser's
+  page, an image's alt text, a link's address), and `page.rendered` is the page
+  outside its paragraphs. So nothing rendered stands where a text can be copied
+  into a field. `app/helpers/rendered` makes it (`renderedText`: an element as
+  Markdown, without the paragraphs inside it; `markdown.ts` is the conversion,
+  with its rules for tables and images). `hidden` is the editor's mark for what
+  visitors don't see (`data-bk-is-muted`); `notRendered` a paragraph that a
+  field in proxy mode doesn't show (`RegisteredField.isPager`,
+  `pager.getShown`): its element is the band's page. In the structure view every
+  element is a proxy: no `rendered`, and a `note`. There was a second read of
+  the rendered page as Markdown (`get_page_text`): it had no UUIDs, so a review
+  read the page twice.
+- **The model learns a result's fields from the tool's description and from the
+  result.** A result schema's `describe()` isn't sent (the server gets the tool
+  stripped): name a field so that it says what it is.
 - **A permission is checked when the tool runs**, never with `isAvailable`
   (which is for what the site has): the tools are the head's beginning, and a
   list that differs by user is shared by nobody in the provider's cache. The

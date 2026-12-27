@@ -32,8 +32,8 @@ export default defineBlokkliAgentTool({
   name: 'get_readability_issues',
   // For the fix: a review reads get_page_issues, which has every check's
   // findings, these in brief. What a review reads with is said once, in
-  // get_page_text's line: said here, the routing also picked get_page_text
-  // for a fix of hard texts.
+  // get_all_page_content's line: said here, the routing also picked the
+  // page's read for a fix of hard texts.
   summary: 'Find the texts of the page that are hard to read.',
   description:
     'Run all readability analyzers against the full page. Returns an object keyed by paragraph UUID and field name, with a list of issues for each field. Each issue contains the flagged text segment, impact, and scores. Only the flagged segments are returned: a field can hold more text than its issues show. To fix what it finds, give the fields to delegate_text_rewrite with the template fix_readability.',

@@ -24,12 +24,19 @@ left as it is:
 - **A conversation that can't be continued** isn't shown read-only.
 - **A stored user message that fails its schema** gets a new id when it's read
   (`app/helpers/parseConversationData.ts`) and would count as lost.
-- **`get_page_text` means to leave SVGs out and doesn't.** Its filter compares
-  node names with `SVG`, and an `svg` element's name is lower case: in the
-  spec's DOM (jsdom) a `<title>` inside one stays in the text; not checked in
-  the browser. The site's icons have no text, but a chart is an SVG with its
-  labels. To decide: whether a chart's labels belong to "what the page says",
+- **The rendered text means to leave SVGs out and doesn't**
+  (`app/helpers/rendered/markdown.ts`). Its filter compares node names with
+  `SVG`, and an `svg` element's name is lower case: in the spec's DOM (jsdom) a
+  `<title>` inside one stays in the text; not checked in the browser. The site's
+  icons have no text, but a chart is an SVG with its labels: its `rendered` in
+  `get_all_page_content` has them run together ("32.5%23.2%…BildungSoziale
+  Sicherheit…"). To decide: whether a chart's labels belong to what it shows,
   then either fix the filter or drop `SVG` from it.
+- **A paragraph that the editor doesn't show has no `rendered`** in
+  `get_all_page_content` (`notRendered`): a gallery as a slider renders the one
+  image it shows, so the others' alt texts aren't read (9 of 901 paragraphs on
+  the 80 pages). The checks have the same limit. To decide: whether that
+  matters, and if so where the alt text comes from (the media, not the page).
 - **A skipped heading level is reported twice** by `get_page_issues`: by the
   editor's heading structure ("H3 → H5") and by axe's `heading-order`, about 400
   characters each. On the 80 pages axe flags five pages for it, all of them
@@ -98,18 +105,11 @@ left as it is:
     its first response: 8,500 and 5,500 characters about the same 28 paragraphs.
     In the run before it got the second alone. The two lines of the tools' list
     don't say that one read is enough. In the routing's checks of 2026-12-27 it
-    got one read, then two in all three answers (`get_page_structure` with
-    `get_page_text` twice), then one read once and the rewriting skill with the
-    style guide twice: its picks differ with every press. A review reads a third
-    time when it links each point to its paragraph: case 9 alone (`checks-2`)
-    called `get_page_text` and `get_page_issues`, then loaded and called
-    `get_all_page_content` for the UUIDs, 5,484 characters beside the text's
-    4,736, and loaded `get_town_data` without calling it: five requests in place
-    of two. The review of the jubilee page (`checks-jubilee`) did the same:
-    9,135 characters beside the text's 9,847. Two of two, so a review reads the
-    page twice, once for what it shows and once for the UUIDs. Proposed on
-    2026-12-27, not decided: the page's text names each paragraph's type and
-    UUID, and a review needs one read (`agent-page-text-paragraphs.md`).
+    got one read, then two in all three answers, then one read once and the
+    rewriting skill with the style guide twice: its picks differ with every
+    press. (A review's second read, for the UUIDs, is gone: the content read has
+    what the page shows since 2026-12-27, `agent-page-text-paragraphs.md`. Two
+    reads of the whole page are left, this entry's.)
   - **A change to a text from the library gets the tool to write it.** For
     "Ändere in der Tabelle bei Styropor …" the routing picks
     `update_text_fields` (914 tokens of definition) three times of three, with
