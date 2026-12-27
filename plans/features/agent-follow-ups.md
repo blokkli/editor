@@ -24,59 +24,11 @@ left as it is:
 - **A conversation that can't be continued** isn't shown read-only.
 - **A stored user message that fails its schema** gets a new id when it's read
   (`app/helpers/parseConversationData.ts`) and would count as lost.
-- **axe flags what only developers can change.** On the Strandbad its one result
-  is "color-contrast, incomplete" for eight elements: four links of the
-  breadcrumb, the page's title, lead and hero image's label, and the label of an
-  image in the gallery. On "Anlässe auf öffentlichem Grund" there are ten. axe
-  has no violation on either page. They are reported on every page, in the
-  "Analyze" panel and in the agent's `get_page_issues` (about 2,000 of its
-  result's 2,500 characters, in the run `checks`). Jan (2026-12-27): leave them
-  out where they are found, in the axe analyzer, as a feature of its own.
-  Proposed the same day, to decide:
-  - _What axe offers_ (its `doc/API.md` and `doc/context.md`). A run can be of
-    some elements: "axe will test only the elements that match those selectors,
-    along with any content inside those elements". A rule about the page as a
-    whole then doesn't run (`pageLevel`: "this rule is only applied when the
-    entire page is tested"). "All rules have a `cat.*` tag, which indicates what
-    type of content it is part of". `incomplete` is what "could neither be
-    determined to definitively pass or definitively fail".
-  - _By place:_ only the page's content, its paragraphs and its own fields. That
-    takes four of the Strandbad's eight.
-  - _By kind:_ only the categories whose result depends on what an editor enters
-    (`cat.text-alternatives`, `cat.name-role-value`, `cat.tables`,
-    `cat.structure`, `cat.semantics`, `cat.language`, `cat.time-and-media`), not
-    the design's and the components' (`cat.color`, `cat.aria`, `cat.keyboard`,
-    `cat.forms`, `cat.parsing`, `cat.sensory-and-visual-cues`). On the Strandbad
-    47 of axe's 91 results are of the first kind, all of them passed or not
-    applicable.
-  - _Measured on all 80 pages of the German content_ (2026-12-27, the editor's
-    analyzers in a throwaway sandbox): axe flags four rules, 741 elements, 729
-    of them "incomplete".
-    - `color-contrast`, incomplete: every page, 727 elements. 444 outside
-      paragraphs and fields (the navigation, the breadcrumb, the header), 283
-      inside (the title 79, the lead 78, chart labels 80, image labels 38,
-      teasers' dates 6, a composition 2). No page has a contrast violation.
-    - `heading-order`, violation: 7 pages, 7 headings, 2 of them in the events
-      overview's list, which the template renders. The same 7 pages have
-      blökkli's own "skipped levels".
-    - `empty-heading`, violation: 3 pages, 5 headings, all of teaser lists
-      without a title. Only axe reports them.
-    - `frame-tested`, incomplete: 2 pages, an embed's iframe.
-  - _What the two filters take of that:_ the 727 contrast elements and the 2
-    headings in the template's list. Nothing an editor can change. They leave
-    `frame-tested`, which isn't content: to turn off by its id.
-  - _What they would take that is content,_ on other pages (from the rules, not
-    tested): a contrast violation where the colours are the content's (a
-    composition's CSS, which the agent writes; a colour option), and the
-    `cat.aria` rules for a missing name (`aria-tab-name`, `aria-dialog-name`, …)
-    where the name is an editor's text (a tab of the story, a composition's
-    `<Tabs>` or `<Dialog>`).
-  - _Recommended:_ both filters, as the analyzer's default, with the
-    missing-name rules of `cat.aria` kept and `frame-tested` off, and an option
-    for the whole audit (`axeAnalyzer({ scope: 'page' })`). Contrast inside a
-    composition stays unchecked: an entry of its own if it turns out to matter.
-    The analyzer already takes `exclude` and `runOptions`, so a project can
-    narrow it today.
+- **axe flags what only developers can change:** on every page, in the "Analyze"
+  panel and in the agent's `get_page_issues` (727 elements of "color-contrast,
+  incomplete" on the 80 pages of the German content). Proposed in
+  `axe-content-scope.md`, to decide: every rule in a composition, the content's
+  rules in paragraphs and the page's fields, nothing of the template.
 - **The description of `get_page_issues` is long:** about 480 tokens of
   definition when loaded, twice that of `get_readability_issues`.
 - **A toast lies over the panel's buttons** for the six seconds it's shown.
