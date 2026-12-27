@@ -141,7 +141,10 @@ export default defineBlokkliEditAdapter(async (ctx) => {
 content decides (alt texts, names, tables and their header cells, the order of
 headings) in paragraphs and the page's fields, every rule in markup that is
 content (the class `bk-analyze-full`, which compositions have), and nothing of
-the site's template. `axeAnalyzer({ scope: 'page' })` reports every rule on the
+the site's template. It leaves out a rule that another analyzer of the page
+covers, so that an element isn't reported twice: the order of headings with
+`headingStructureAnalyzer()`, an image without an `alt` attribute with
+`altTextAnalyzer()`. `axeAnalyzer({ scope: 'page' })` reports every rule on the
 whole document, for developers: offer it when the developer wants an audit of
 the site, not a check for editors.
 
