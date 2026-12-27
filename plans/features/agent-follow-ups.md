@@ -42,10 +42,21 @@ left as it is:
   `get_all_page_content` has what the editor's page shows (`rendered`). A teaser
   list without a title of its own shows a visitor its source's default
   ("Aktuelles"), and the editor the same word as a CSS placeholder, which is no
-  text: the five teaser lists on the 80 pages have no heading in the read
-  (`empty-field-while-editing.md`). The heading has the default as its
-  `aria-label` while editing, for the checks; the read takes a name for an image
-  only. To decide: whether the read takes an empty heading's name too.
+  text: the five teaser lists on the 80 pages have no heading in the read. The
+  heading has the default as its `aria-label` while editing, for the checks; the
+  read takes a name for an image only. Proposed on 2026-12-27, to decide
+  (`agent-read-name-without-text.md`): a heading or a link without a text is
+  read as its name.
+- **A teaser list with a title of its own is that title only, for the model.**
+  `rendered` is on a paragraph with a reference field or without a text of its
+  own, and the list's content comes from an option: with a title, the read has
+  `text` and nothing of the teasers (measured on the front page's news list:
+  1,154 characters of `rendered` gone). None of the five on the 80 pages has a
+  title. The same holds for any type that has a text and shows content that no
+  field of it references. To decide: how the read knows such a paragraph
+  (`agent-read-name-without-text.md`, "Seen on the way";
+  `agent-page-text-paragraphs.md` has the rule and the one that was tried
+  instead).
 - **A toast lies over the panel's buttons** for the six seconds it's shown.
 - **A response that was stopped because it was bad** can't be rated.
 - **Every change of the agent applies at once:** no built-in tool sets
