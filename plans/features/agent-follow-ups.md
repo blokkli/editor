@@ -33,12 +33,10 @@ left as it is:
   the browser. The site's icons have no text, but a chart is an SVG with its
   labels. To decide: whether a chart's labels belong to "what the page says",
   then either fix the filter or drop `SVG` from it.
-- **No check flags a table without header cells.** axe's rule for it,
-  `td-has-header`, has the tag `experimental`, which axe leaves out unless
-  asked. Asked, it flags the Strandbad's admission table and not its two others
-  (measured 2026-12-27: a violation, "critical", with the table's paragraph and
-  field). The rule is in `cat.tables`, the content's. To propose: on in the
-  content's scope, after a look at what it flags on the 80 pages.
+- **A review that finds the table without a header row isn't checked with the
+  model** since the page's text has its tables and axe reports one without
+  header cells (both 2026-12-27): case 9 alone, as in the run `checks`, should
+  now name the Strandbad's admission table, as a finding of the check.
 - **Nothing tells the agent to check a composition it wrote.** axe applies every
   rule in a composition, and `get_page_issues` reports it, but the composition
   skill doesn't name the tool: the agent runs it for a review only. To propose:

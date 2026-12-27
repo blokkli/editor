@@ -23,9 +23,11 @@ import { editorPath, openEditor } from '../../support/session'
  *
  * On content/nodes/seeded-composition.yml: a composition with a link placed in
  * it, and a text paragraph that the spec adds. Four places each get a
- * button without a name (`button-name`, a rule of the content's) and a text of
- * too little contrast (`color-contrast`, a rule of the design's), and axe runs
- * once. axe names an element with an id by it.
+ * button without a name (`button-name`, a rule of the content's), a text of
+ * too little contrast (`color-contrast`, a rule of the design's) and a table
+ * without header cells (`td-has-header`, a rule of the content's that axe
+ * leaves out unless asked), and axe runs once. axe names an element with an id
+ * by it.
  */
 describe('Analyze — what axe reports, by place', async () => {
   const sandbox = workerSandbox()
@@ -73,7 +75,17 @@ describe('Analyze — what axe reports, by place', async () => {
           faint.textContent = 'A text of too little contrast'
           faint.style.color = 'rgb(210, 210, 210)'
           faint.style.backgroundColor = 'rgb(255, 255, 255)'
-          parent.append(button, faint)
+          // Twelve cells and none a header: axe takes fewer than ten for a
+          // table that lays something out.
+          const table = document.createElement('table')
+          table.id = 'table-' + name
+          for (let row = 0; row < 4; row++) {
+            const tr = table.insertRow()
+            for (let cell = 0; cell < 3; cell++) {
+              tr.insertCell().textContent = `Cell ${row} ${cell}`
+            }
+          }
+          parent.append(button, faint, table)
         }
       },
       { text, link: seedUuid('paragraph', 'seeded-more') },
@@ -101,6 +113,16 @@ describe('Analyze — what axe reports, by place', async () => {
     await expectStaged('color-contrast', [
       '#faint-composition',
       '#faint-placed',
+    ])
+  })
+
+  // axe marks the rule as experimental and leaves it out; the editor asks for
+  // it, since an editor sets a table's header row.
+  test('reports a table without header cells', async () => {
+    await expectStaged('td-has-header', [
+      '#table-composition',
+      '#table-paragraph',
+      '#table-placed',
     ])
   })
 })

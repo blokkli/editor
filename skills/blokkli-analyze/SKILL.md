@@ -138,12 +138,12 @@ export default defineBlokkliEditAdapter(async (ctx) => {
 ```
 
 `axeAnalyzer()` reports a finding by where its element is: the rules that the
-content decides (alt texts, names, tables, the order of headings) in paragraphs
-and the page's fields, every rule in markup that is content (the class
-`bk-analyze-full`, which compositions have), and nothing of the site's template.
-`axeAnalyzer({ scope: 'page' })` reports every rule on the whole document, for
-developers: offer it when the developer wants an audit of the site, not a check
-for editors.
+content decides (alt texts, names, tables and their header cells, the order of
+headings) in paragraphs and the page's fields, every rule in markup that is
+content (the class `bk-analyze-full`, which compositions have), and nothing of
+the site's template. `axeAnalyzer({ scope: 'page' })` reports every rule on the
+whole document, for developers: offer it when the developer wants an audit of
+the site, not a check for editors.
 
 Only add the analyzers the developer actually wants. Ask if unclear; e.g. the
 heading structure analyzer makes no sense if the page layout renders the H1

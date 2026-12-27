@@ -9,7 +9,7 @@ import type {
 import type { AnalyzeNode, AnalyzeResult, AnalyzeStatus } from './types'
 import { falsy } from '#blokkli/helpers'
 import { escapeHtml } from '#blokkli/editor/helpers/string'
-import { scopeResults } from './helpers/axeScope'
+import { CONTENT_RULES_ON, scopeResults } from './helpers/axeScope'
 import { placeOf } from './helpers/place'
 import type { Place } from './helpers/place'
 
@@ -146,12 +146,27 @@ export default defineAnalyzer<{
    *   in markup that is content (the class `bk-analyze-full`, which a
    *   composition has), the rules that the content decides in paragraphs and
    *   the page's fields (alt texts, names, tables, the order of headings), and
-   *   nothing of the site's template.
+   *   nothing of the site's template. It also asks axe for its rule for a
+   *   table without header cells, which axe leaves out by itself.
    * - `page`: every rule on the whole document, for the site's developers.
    */
   scope?: 'content' | 'page'
 }>((options) => {
   const scope = options?.scope ?? 'content'
+  const runOptions: RunOptions =
+    scope === 'content'
+      ? {
+          ...options?.runOptions,
+          // A node's place is read from its element.
+          elementRef: true,
+          rules: {
+            ...Object.fromEntries(
+              CONTENT_RULES_ON.map((id) => [id, { enabled: true }]),
+            ),
+            ...options?.runOptions?.rules,
+          },
+        }
+      : (options?.runOptions ?? {})
   const userExclude = options?.exclude ?? []
   const elementContext: ContextObject = {
     exclude: [
@@ -181,22 +196,16 @@ export default defineAnalyzer<{
         })
       }
 
-      return axe
-        .run(elementContext, {
-          ...options?.runOptions,
-          // A node's place is read from its element.
-          elementRef: scope === 'content' || options?.runOptions?.elementRef,
-        })
-        .then((all) => {
-          const result =
-            scope === 'content' ? scopeResults(all, placeOfNode) : all
-          return [
-            ...mapAxeResults(result.incomplete, 'incomplete'),
-            ...mapAxeResults(result.inapplicable, 'inapplicable'),
-            ...mapAxeResults(result.passes, 'pass'),
-            ...mapAxeResults(result.violations, 'violation'),
-          ] satisfies AnalyzeResult[]
-        })
+      return axe.run(elementContext, runOptions).then((all) => {
+        const result =
+          scope === 'content' ? scopeResults(all, placeOfNode) : all
+        return [
+          ...mapAxeResults(result.incomplete, 'incomplete'),
+          ...mapAxeResults(result.inapplicable, 'inapplicable'),
+          ...mapAxeResults(result.passes, 'pass'),
+          ...mapAxeResults(result.violations, 'violation'),
+        ] satisfies AnalyzeResult[]
+      })
     },
   }
 })

@@ -28,6 +28,16 @@ export const CONTENT_CATEGORIES = [
 ]
 
 /**
+ * Rules of the content's that axe leaves out unless asked, by their tag
+ * `experimental`, and that the editor asks for:
+ *
+ * - `td-has-header`: a table whose cells have no header cell. An editor sets a
+ *   table's header row. axe applies it to a table of three columns and three
+ *   rows or more that it takes for a data table.
+ */
+export const CONTENT_RULES_ON = ['td-has-header']
+
+/**
  * Rules that are reported nowhere: axe can't look into another site's frame,
  * and nobody can change that.
  */

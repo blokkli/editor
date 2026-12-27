@@ -139,6 +139,11 @@ where its element is:
   (`cat.tables`, `cat.structure`, `cat.semantics`), the language of a passage
   (`cat.language`) and captions (`cat.time-and-media`). And the rules of
   `cat.aria` for a missing name, such as a tab without a label.
+- **A table without header cells** is reported too (`td-has-header`). axe marks
+  that rule as experimental and leaves it out by itself; the analyzer asks for
+  it, since an editor sets a table's header row. axe applies it to a table of
+  three columns and three rows or more. To leave it out:
+  `runOptions: { rules: { 'td-has-header': { enabled: false } } }`.
 - `frame-tested` is never reported: axe can't look into another site's frame.
 - **The whole audit,** every rule on the whole document, is
   `axeAnalyzer({ scope: 'page' })`: for the site's developers.

@@ -138,6 +138,9 @@ Jan, 2026-12-27, "yes" to all three as recommended:
 - `CompositionRenderer`: the class on the wrapper.
 - A new category of axe is the site's until it's put with the content's: the
   spec fails for a rule whose category is on neither side.
+- `CONTENT_RULES_ON` (`helpers/axeScope.ts`): the rules of the content's that
+  axe leaves out by itself and the analyzer asks for. One so far,
+  `td-has-header` ("A table without header cells", below).
 
 ## To check
 
@@ -187,3 +190,27 @@ Case 9 alone, as a conversation's first message (the run `checks`,
   Alone, the model reads the page with `get_page_text`, which gave a table as
   one cell a line. Since fixed (2026-12-27): a table with a header row is a
   Markdown table, any other stays HTML (`get_page_text/markdown.ts`).
+
+## A table without header cells
+
+From case 9 (above): no check flagged the Strandbad's admission table. axe has
+the rule, `td-has-header` ("Non-empty <td> elements in larger <table> must have
+an associated table header"), in `cat.tables`, but with the tag `experimental`,
+which it leaves out unless asked. Jan, 2026-12-27: "yes, build both" (this and
+the tables of `get_page_text`).
+
+- **What it applies to** (axe's `dataTableLargeMatches`, `isDataTable`): a table
+  of three rows and three columns or more that axe takes for a data table. One
+  without any header cell is that when its cells have borders, when its rows
+  differ in their background, or when it has ten cells or more and isn't as wide
+  as the window. So a table of two columns is never flagged.
+- **Measured on the 80 pages** with the rule on (2026-12-27): of 40 tables, 31
+  of them in paragraphs, two have no header cell, the Strandbad's and one on
+  "Blöcke", and those two are what the rule flags. It passes on 12 pages and
+  doesn't apply on 67. axe's other findings are as before.
+- **In the content's scope only:** `scope: 'page'` is axe as it is. A project
+  turns it off with `runOptions.rules`.
+- E2E (`axe-scope.test.ts`): a table of twelve cells without a header cell is
+  reported in a paragraph and in a composition, not in the template. Seen
+  failing before the rule was on.
+- Not checked with the model.

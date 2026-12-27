@@ -3,6 +3,7 @@ import type { ImpactValue, NodeResult, Result } from 'axe-core'
 import { describe, expect, it } from 'vitest'
 import {
   CONTENT_CATEGORIES,
+  CONTENT_RULES_ON,
   isContentRule,
   isReported,
   scopeResults,
@@ -90,6 +91,26 @@ describe('the rules that the content decides', () => {
       const categories = v.tags.filter((tag) => tag.startsWith('cat.'))
       expect(categories, v.id).toHaveLength(1)
       expect(known, v.id).toContain(categories[0])
+    }
+  })
+})
+
+describe('the rules that axe leaves out and the editor asks for', () => {
+  it('have the rule for a table without header cells', () => {
+    expect(CONTENT_RULES_ON).toContain('td-has-header')
+  })
+
+  it("are the content's", () => {
+    for (const id of CONTENT_RULES_ON) {
+      expect(isContentRule(rule(id)), id).toBe(true)
+    }
+  })
+
+  // One that axe no longer marks as experimental runs by itself: it can go
+  // from the list.
+  it('are ones that axe marks as experimental', () => {
+    for (const id of CONTENT_RULES_ON) {
+      expect(rule(id).tags, id).toContain('experimental')
     }
   })
 })
