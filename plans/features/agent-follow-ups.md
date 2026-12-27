@@ -30,10 +30,6 @@ left as it is:
   the browser. The site's icons have no text, but a chart is an SVG with its
   labels. To decide: whether a chart's labels belong to "what the page says",
   then either fix the filter or drop `SVG` from it.
-- **What a write of a composition says of the checks isn't checked with the
-  model.** The writes return what the editor's checks flag in the composition
-  (`issues`, 2026-12-27, `agent-page-checks.md`). Case 24 of the model test
-  writes one with findings.
 - **A skipped heading level is reported twice** by `get_page_issues`: by the
   editor's heading structure ("H3 → H5") and by axe's `heading-order`, about 400
   characters each. On the 80 pages axe flags five pages for it, all of them

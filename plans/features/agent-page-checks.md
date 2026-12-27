@@ -277,8 +277,9 @@ it.
 
 ## A composition that was just written
 
-**State: built on 2026-12-27, not checked with the model** ("Decided and built",
-below). From the follow-ups: axe applies every rule in a composition
+**State: built on 2026-12-27, and checked with the model the same day**
+("Decided and built" and "Checked with the model: a write's findings", below).
+From the follow-ups: axe applies every rule in a composition
 (`axe-content-scope.md`), but nothing told the agent to check one it wrote. It
 ran `get_page_issues` for a review only.
 
@@ -409,10 +410,27 @@ only what it brought, and the jump of the page is accepted.
   returns the heading's findings only; a whole new source returns only its new
   pale text.
 
-### To check with the model
+### Checked with the model: a write's findings
 
-Case 24 of the model test, in the conversation "A custom section" after case 12:
-a photo over the whole width with a large white heading on it. The write should
-come back with the contrast "to review" and the photo's missing alt text. To
-see: whether the reply says both, claims nothing of the contrast, and doesn't
-write again and again for what the source doesn't decide.
+Case 24 alone, on the Strandbad (the run `composition-checks`,
+`113628-c24.json`, 2026-12-27): "das Foto «Blick vom Steg» über die ganze
+Breite, darauf gross in Weiss «Sommer am See»".
+
+- **The write came back with both findings** (1,320 characters): the placed
+  image without an alt text, and the heading's contrast as `to_review` ("Die
+  Hintergrundfarbe des Elementes konnte aufgrund eines Hintergrundfarbverlaufes
+  nicht bestimmt werden": the model had put a dark gradient behind the white
+  text by itself).
+- **The reply says both, as what they are:** "Alternativtext: Dem Foto fehlt
+  einer. Du kannst ihn in der Mediathek beim Bild ergänzen." and "Kontrast:
+  Wegen des Verlaufs kann er nicht automatisch geprüft werden. Schau kurz, ob
+  der Titel gut lesbar ist, auch auf dem Handy." No claim that the contrast is
+  fine, no alt text written.
+- **One write, three requests:** the skill, then the guide with the search for
+  the photo, then the write. No second write for what the source doesn't decide.
+- **A count of the whole page in a result about one composition:** the alt
+  texts' issue said "2 Bilder haben keinen Alternativtext" with one finding (the
+  page's gallery has the other), and the reply passed it on ("Die Prüfung meldet
+  insgesamt zwei Bilder ohne Alternativtext"). A result's description is the
+  analyzer's, of all it found. Fixed after this run: a report that leaves out
+  some of a result's findings leaves out the result's description.
