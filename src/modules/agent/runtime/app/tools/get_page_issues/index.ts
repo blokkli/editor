@@ -117,7 +117,11 @@ function excerpt(element: Element): string {
   if (element instanceof HTMLImageElement) {
     return `image ${fileName(element)}`.trim()
   }
-  const text = (element.textContent ?? '').replace(/\s+/g, ' ').trim()
+  // The text as it's shown, its words apart: `textContent` has a table's cells
+  // and a list's items without a space between them.
+  const shown =
+    element instanceof HTMLElement ? element.innerText : element.textContent
+  const text = (shown ?? '').replace(/\s+/g, ' ').trim()
   if (text) {
     return text.length > EXCERPT_LENGTH
       ? text.slice(0, EXCERPT_LENGTH).trimEnd() + '…'

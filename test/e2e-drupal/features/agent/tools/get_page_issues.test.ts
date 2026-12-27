@@ -125,4 +125,48 @@ describe('agent: get_page_issues', async () => {
       }
     }
   })
+
+  // A table's cells have no space between them in its text content.
+  test('says which element a finding is about, with its words apart', async () => {
+    const { entityType, entityUuid } = await withApp(blank, (app) => ({
+      entityType: app.context.value.entityType,
+      entityUuid: app.context.value.entityUuid,
+    }))
+    const rows = [
+      ['Admission', 'Single', 'Season'],
+      ['Adults', 'Fr. 7', 'Fr. 90'],
+      ['Children', 'Fr. 3', 'Fr. 40'],
+      ['Families', 'None', 'Fr. 190'],
+    ]
+    // Without a header cell, which axe reports (analyze/axe-scope.test.ts).
+    await runAgentTool(blank, 'add_paragraphs', {
+      paragraphs: [
+        {
+          bundle: 'table',
+          contentFields: {
+            field_table:
+              '<table><tbody>' +
+              rows
+                .map(
+                  (row) =>
+                    '<tr>' +
+                    row.map((cell) => `<td>${cell}</td>`).join('') +
+                    '</tr>',
+                )
+                .join('') +
+              '</tbody></table>',
+          },
+        },
+      ],
+      parent: { type: entityType, uuid: entityUuid, field: 'field_paragraphs' },
+      position: 'end',
+    })
+
+    const result = await runAgentTool(blank, 'get_page_issues', {})
+
+    const finding = result.issues
+      .flatMap((issue) => issue.findings)
+      .find((v) => v.field === 'field_table')
+    expect(finding?.text).toBe(rows.flat().join(' '))
+  })
 })
