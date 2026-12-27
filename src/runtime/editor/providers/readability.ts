@@ -59,7 +59,8 @@ export type ReadabilityProvider = {
   getScaleInfo: (langcode: string) => ReadabilityScaleInfo | null
 
   /**
-   * Find the DOM element for a specific editable field.
+   * Find the DOM element for a specific editable field: a block's, or one of
+   * the edited entity itself (its title, its lead).
    * Used by the analyzer to scope DOM highlighting to the correct block.
    */
   getFieldElement: (uuid: string, fieldName: string) => HTMLElement | undefined
@@ -180,6 +181,15 @@ export default async function readabilityProvider(
     uuid: string,
     fieldName: string,
   ): HTMLElement | undefined {
+    // A field of the edited entity itself is registered with that entity, not
+    // with a block.
+    if (uuid === context.value.entityUuid) {
+      return directive.findEditableElement(fieldName, {
+        type: context.value.entityType,
+        uuid,
+        bundle: context.value.entityBundle,
+      })
+    }
     const editables = directive.getEditablesForBlock(uuid)
     const editable = editables.find((e) => e.fieldName === fieldName)
     if (editable) {

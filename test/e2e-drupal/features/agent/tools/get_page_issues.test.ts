@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import type { Page } from 'playwright-core'
 import { addBlock } from '../../../support/blocks'
 import { addImageBlock } from '../../../support/media'
+import { HARD_TEXT, setPageFieldValue } from '../../../support/readability'
 import { openSidebar } from '../../../support/sidebar'
 import { runAgentTool } from '../../../support/agent'
 import {
@@ -202,5 +203,23 @@ describe('agent: get_page_issues', async () => {
       ...result.checks.flagged,
       ...result.checks.nothingFlagged,
     ]).toContain('Axe (accessibility check)')
+  })
+
+  // A page's title and lead are fields of the page, not of a paragraph: a
+  // finding in one names the field and has its first words.
+  test('finds a hard text of the page itself by its field', async () => {
+    await setPageFieldValue(blank, 'field_lead', HARD_TEXT)
+
+    const result = await runAgentTool(blank, 'get_page_issues', {})
+
+    const findings = result.issues
+      .filter((issue) => issue.check === 'Readability')
+      .flatMap((issue) => issue.findings)
+    expect(findings).toHaveLength(1)
+    expect(findings[0]).toMatchObject({
+      field: 'field_lead',
+      text: HARD_TEXT.slice(0, 120).trimEnd() + '…',
+    })
+    expect(findings[0]!.paragraph).toBeUndefined()
   })
 })

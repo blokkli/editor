@@ -11,6 +11,7 @@ import {
   setFrameValue,
 } from '../../support/editable'
 import { countMutations, nextMutation } from '../../support/mutations'
+import { EASY_TEXT, HARD_TEXT } from '../../support/readability'
 import {
   resetSandbox,
   sandboxHost,
@@ -25,13 +26,6 @@ import {
 import { undo } from '../../support/toolbar'
 
 const TEXT = seedUuid('paragraph', 'editables-text')
-
-// Each has the 15 words that the English analyzer needs for a score: one that
-// it finds easy, one that it finds hard.
-const EASY =
-  'The town hall is open every day. You can come in and ask us for help. We are glad to see you.'
-const HARD =
-  'The municipal administration subsequently determined that the comprehensive implementation of the aforementioned infrastructural modernisation necessitates considerable supplementary appropriations, notwithstanding previously communicated budgetary limitations.'
 
 /** The field's paragraphs that are marked with their readability. */
 function chunks(page: Page): Locator {
@@ -91,7 +85,7 @@ describe('Editable field — the paragraphs of a rich text', async () => {
   test('each is marked with its readability while it is edited', async () => {
     await openEditableField(page, 'field_text', TEXT)
     await editableFrame(page)
-    await setFrameValue(page, `<p>${EASY}</p><p>${HARD}</p>`)
+    await setFrameValue(page, `<p>${EASY_TEXT}</p><p>${HARD_TEXT}</p>`)
     // The page has the second paragraph once Drupal has formatted the text.
     await expect.poll(() => bands(page)).toEqual(['easy', 'hard'])
     await expect.poll(() => marksLieOnParagraphs(page)).toBe(true)
@@ -175,10 +169,10 @@ describe('Editable field — markup without a frame', async () => {
         el.innerHTML = html
         el.dispatchEvent(new InputEvent('input', { bubbles: true }))
       }, html)
-    await type(`<p>${EASY}</p><p>${HARD}</p>`)
+    await type(`<p>${EASY_TEXT}</p><p>${HARD_TEXT}</p>`)
     await expect.poll(() => bands(page)).toEqual(['easy', 'hard'])
     await expect.poll(() => marksLieOnParagraphs(page)).toBe(true)
-    await type(`<p>${HARD}</p><p>${EASY}</p>`)
+    await type(`<p>${HARD_TEXT}</p><p>${EASY_TEXT}</p>`)
     await expect.poll(() => bands(page)).toEqual(['hard', 'easy'])
     await expect.poll(() => marksLieOnParagraphs(page)).toBe(true)
     await discardEditable(page)

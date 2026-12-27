@@ -114,7 +114,8 @@ exported from `#blokkli/analyzer`:
 - `headingStructureAnalyzer` — checks the heading hierarchy (exactly one H1, no
   skipped levels), and reports what the content decides (see below)
 - `altTextAnalyzer` — checks that images have alt text
-- `readabilityAnalyzer` — scores text readability
+- `readabilityAnalyzer` — scores text readability, of the blocks' texts and of
+  the page's own (its title, its lead)
 - `axeAnalyzer` — runs axe-core accessibility rules, and reports what can be
   changed in the editor (see below)
 
@@ -190,7 +191,9 @@ status `violation` or `incomplete`. For each node it tells the model the
 paragraph and the field it found the target in, and the target's first words (an
 image's file name). So that the agent can say where a finding is:
 
-- give a node an element inside the block as its target, or the block's `uuid`;
+- give a node an element as its target: one inside the block, or the element of
+  a field of the page itself (its title, its lead). A node without a target is
+  reported in the block of its `uuid`, or of the page as a whole without one;
 - write descriptions that say what is wrong without the highlight on the page;
 - say in a node's description what holds for that node. A result's description
   ("2 images have no alt text") is only passed on with all of the result's

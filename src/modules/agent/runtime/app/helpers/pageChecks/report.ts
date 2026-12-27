@@ -24,6 +24,11 @@ export type FlaggedNode = {
   link?: string
   /** The analyzer's identifier of the finding: the user ignores it by this. */
   identifier?: string
+  /**
+   * The paragraph that the analyzer names for the node: where a node without
+   * a target is (a field that the page doesn't show).
+   */
+  paragraph?: string
   targets: FlaggedTarget[]
 }
 
@@ -112,8 +117,12 @@ function findingsOf(
     ...(node.description ? { description: node.description } : {}),
     ...(node.link ? { link: node.link } : {}),
   }
-  // What an analyzer reports of no element (a validation error of no entity).
-  const targets: FlaggedTarget[] = node.targets.length ? node.targets : [{}]
+  // What an analyzer reports of no element: in the paragraph it names (a field
+  // that the page doesn't show), or of the page as a whole (a validation error
+  // of no entity).
+  const targets: FlaggedTarget[] = node.targets.length
+    ? node.targets
+    : [node.paragraph ? { paragraph: node.paragraph } : {}]
   return targets
     .filter(
       (target) => !within || (!!target.paragraph && within(target.paragraph)),

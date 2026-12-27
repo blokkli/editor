@@ -134,6 +134,44 @@ describe('the report of the page’s checks', () => {
     ])
   })
 
+  // A field that the page doesn't show has no element to point at.
+  it('puts a node without a target in the paragraph its analyzer names', () => {
+    const hidden: CheckRun = {
+      check: 'Readability',
+      results: [
+        {
+          id: 'low-readability',
+          title: 'Text readability issues',
+          status: 'violation',
+          description: 'Avoid texts that are hard to read.',
+          nodes: [
+            {
+              description: 'Hard to read (EN).',
+              score: 62,
+              paragraph: 'p-hidden',
+              targets: [],
+            },
+          ],
+        },
+      ],
+    }
+    const finding = {
+      paragraph: 'p-hidden',
+      score: 62,
+      description: 'Hard to read (EN).',
+    }
+    expect(report([hidden], {}).issues[0]!.findings).toEqual([finding])
+    // It is one of the paragraph's findings.
+    expect(
+      report([hidden], { within: (paragraph) => paragraph === 'p-hidden' })
+        .issues[0]!.findings,
+    ).toEqual([finding])
+    expect(report([hidden], { within: () => false }).issues).toEqual([])
+    expect([...findingKeys([hidden], {})]).toEqual([
+      'Readability\nlow-readability\np-hidden\n\n',
+    ])
+  })
+
   it('says once what every finding of a result says', () => {
     const result = report(
       [

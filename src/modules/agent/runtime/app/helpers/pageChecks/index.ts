@@ -152,6 +152,7 @@ function toFlagged(result: AnalyzeResult, root: HTMLElement): FlaggedResult {
         score: node.score,
         link: node.link,
         identifier: node.identifier,
+        paragraph: node.uuid,
         targets: targets.map((target) => resolveTarget(target, node, root)),
       }
     }),

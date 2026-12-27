@@ -20,7 +20,7 @@ frame-timed drop logic, DOM lifecycle.
   `preview`, `schedule`, `publish`, `selection`, `clipboard`, `bundleSelector`,
   `history`, `itemActions`, `keyboard`, `translations`, `agent`, `charts`,
   `complexOptions`, `commands`, `dropAreas`, `droppable`, `library`, `drupal`,
-  `pointer`.
+  `pointer`, `readability`.
 - Fixtures: `test/e2e-drupal/content` (see "Fixtures" below).
 
 For the agent's tests (`features/agent/`) see `/agent-e2e-testing` — covers the

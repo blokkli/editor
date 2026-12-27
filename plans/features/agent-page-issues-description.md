@@ -1,7 +1,8 @@
 # The description of `get_page_issues`: its length, and a sentence that no longer holds
 
-**State: proposed on 2026-12-27, to decide** ("Open points", at the end). From
-the follow-ups ("The description of `get_page_issues` is long").
+**State: decided and built on 2026-12-27; the check with the model is open**
+("Decided and built", at the end). Jan: "yes, build all three as recommended".
+From the follow-ups ("The description of `get_page_issues` is long").
 
 ## The entry
 
@@ -220,3 +221,54 @@ on it:
    (`/de/verwaltung/soziale-dienste`), whose lead is hard to read. Expected: the
    reply names the lead, and says of the five other checks that they found
    nothing. No press of the routing: it reads the list's line.
+
+## Decided and built
+
+Jan, 2026-12-27: "yes, build all three as recommended". So B, the page's own
+fields with it, and one review with the model.
+
+- **The description** is B's draft, word for word: 832 characters, the
+  definition 1,130 (1,442 before). Read from a conversation's head as the server
+  sends it, after the change.
+- **The readability check finds a field of the page itself**
+  (`providers/readability.ts`, `getFieldElement`): by the page's entity, where
+  it looked among the paragraphs' fields only. Its finding has a target now, so
+  the "Analyze" panel highlights a hard title or lead on the page. Such a node
+  no longer names the page's UUID as its block (`uuid`).
+- **A node without a target keeps the paragraph that its analyzer names**
+  (`pageChecks/report.ts`, `FlaggedNode.paragraph`): a field that the page
+  doesn't show. It counts as one of that paragraph's findings (`uuids`).
+- **Docs:** `docs/adapter/getAnalyzers.md` (what a target can be, and what a
+  node without one is reported as).
+
+**Measured again** on the 80 pages (a throwaway sandbox, after the change):
+
+|                                         | Before | After  |
+| --------------------------------------- | ------ | ------ |
+| Findings                                | 58     | 58     |
+| With a paragraph and a field            | 49     | 49     |
+| With a field of the page, and its words | 0      | 9      |
+| With neither                            | 9      | 0      |
+| All reports, characters                 | 36,396 | 37,495 |
+
+The nine are the eight leads and the title, each with its field (`field_lead`,
+`title`) and its first words. Every kind of finding has the count it had, and no
+check failed.
+
+**Checked:**
+
+- Unit (`report.spec.ts`): a node without a target, seen failing.
+- E2E, both seen failing against the old code: the panel highlights a hard lead
+  (`features/analyze/readability.test.ts`), and the tool reports it with its
+  field and its words, without a paragraph (`get_page_issues.test.ts`).
+- `bun run verify`: all 12 gates. E2E `features/analyze`, `features/agent/tools`
+  and `features/editable-field`: 158 of 159 tests. The one is "with Ctrl held, a
+  double click opens the block's form", which timed out beside the other files
+  and passes alone: one of the two flaky specs of `agent-follow-ups.md`.
+- Not covered by a browser test: a paragraph's field that the page doesn't show
+  (the unit spec only; none on the 80 pages).
+
+**To check with the model** (Jan): one review, "Prüfe diese Seite. Was sollte
+ich verbessern?" on "Soziale Dienste" (`/de/verwaltung/soziale-dienste`).
+Expected: the reply names the lead as hard to read, and says of the five other
+checks that they found nothing.

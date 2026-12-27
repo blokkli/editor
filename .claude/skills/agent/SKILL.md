@@ -403,14 +403,15 @@ Tools use an MCP-inspired pattern with Zod schemas for parameters.
 - **The page's checks are two tools.** `get_page_issues` is the report: it runs
   every analyzer of the editor (`app.analyze`), the on-demand ones on the raw
   page (`ui.isAnalyzing`, as "Analyze Page" does), and returns what they flag
-  with the paragraph and field of each target. The run is a helper
-  (`app/helpers/pageChecks`: `runPageChecks`, and `report.ts`, which makes the
-  result without the DOM), since the composition's write tools use it too: they
-  return what the checks flag in the composition they wrote (`issues`, by
-  `after`), an edit only what it brought (`known`: the keys of the run before).
-  It treats every analyzer alike: what axe leaves out (the site's template and
-  design, and a rule that another analyzer of the page covers: the order of
-  headings, a missing alt text) is the axe analyzer's own
+  with the paragraph and field of each target (a field of the page itself has no
+  paragraph; a node without a target is in the paragraph of its `uuid`). The run
+  is a helper (`app/helpers/pageChecks`: `runPageChecks`, and `report.ts`, which
+  makes the result without the DOM), since the composition's write tools use it
+  too: they return what the checks flag in the composition they wrote (`issues`,
+  by `after`), an edit only what it brought (`known`: the keys of the run
+  before). It treats every analyzer alike: what axe leaves out (the site's
+  template and design, and a rule that another analyzer of the page covers: the
+  order of headings, a missing alt text) is the axe analyzer's own
   (`analyzers/helpers/axeScope.ts`). So a finding that two analyzers have is
   fixed where it's made, not in the report. `get_readability_issues` is the
   start of a fix: the flagged texts by field, from the readability provider, for
