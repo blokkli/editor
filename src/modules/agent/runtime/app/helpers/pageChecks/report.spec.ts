@@ -326,3 +326,47 @@ describe('what a later run brought', () => {
     ).toBe(1)
   })
 })
+
+describe('a report of some of a result’s findings', () => {
+  // An analyzer's description is of all it found.
+  const two: CheckRun = {
+    check: 'Image Alt Texts',
+    results: [
+      {
+        id: 'blokkli:image-alt-text:missing',
+        title: 'Images without alt text',
+        status: 'violation',
+        description: '2 images are missing alt text.',
+        nodes: [
+          { targets: [{ paragraph: 'p-a', text: 'image a.jpg' }] },
+          { targets: [{ paragraph: 'p-b', text: 'image b.jpg' }] },
+        ],
+      },
+    ],
+  }
+
+  it('has the description when it has every finding', () => {
+    expect(report([two], {}).issues[0]!.description).toBe(
+      '2 images are missing alt text.',
+    )
+  })
+
+  it('leaves the description out when it keeps to some paragraphs', () => {
+    const issue = report([two], { within: (p) => p === 'p-a' }).issues[0]!
+
+    expect(issue.findings).toEqual([{ paragraph: 'p-a', text: 'image a.jpg' }])
+    expect(issue).not.toHaveProperty('description')
+  })
+
+  it('leaves the description out when it leaves out an earlier run’s findings', () => {
+    const one: CheckRun = {
+      ...two,
+      results: [{ ...two.results[0]!, nodes: [two.results[0]!.nodes[0]!] }],
+    }
+
+    const issue = report([two], { known: findingKeys([one], {}) }).issues[0]!
+
+    expect(issue.findings).toEqual([{ paragraph: 'p-b', text: 'image b.jpg' }])
+    expect(issue).not.toHaveProperty('description')
+  })
+})

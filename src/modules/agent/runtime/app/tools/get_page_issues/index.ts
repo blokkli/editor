@@ -39,7 +39,12 @@ const issueSchema = z.object({
       '"to_review": the check couldn\'t decide, or found something that is only worth a look.',
     ),
   impact: z.string().optional(),
-  description: z.string(),
+  description: z
+    .string()
+    .optional()
+    .describe(
+      "The check's words about all it found. Left out when the issue has only some of the findings (those of `uuids`).",
+    ),
   note: z.string().optional().describe('What holds for each of the findings.'),
   findings: z.array(findingSchema),
   more: z

@@ -60,7 +60,11 @@ export type Issue = {
   title: string
   status: 'violation' | 'to_review'
   impact?: string
-  description: string
+  /**
+   * The analyzer's words about all the result found ("2 images have no alt
+   * text"): only when the issue has all of it.
+   */
+  description?: string
   /** What every finding of the result says: said once. */
   note?: string
   findings: Finding[]
@@ -151,29 +155,34 @@ function keyOf(run: CheckRun, result: FlaggedResult, finding: Finding): string {
   ].join('\n')
 }
 
-/** A result's findings that the options leave in, and how many were ignored. */
+/**
+ * A result's findings that the options leave in, how many the user ignored,
+ * and whether `within` or `known` left some out.
+ */
 function reported(
   run: CheckRun,
   result: FlaggedResult,
   options: ReportOptions,
-): { findings: Finding[]; ignored: number } {
+): { findings: Finding[]; ignored: number; partial: boolean } {
   const findings: Finding[] = []
   let ignored = 0
+  let partial = false
   for (const node of result.nodes) {
+    const all = Math.max(node.targets.length, 1)
     if (
       node.identifier &&
       options.ignored?.has(result.id + ':' + node.identifier)
     ) {
-      ignored += Math.max(node.targets.length, 1)
+      ignored += all
       continue
     }
-    findings.push(
-      ...findingsOf(result, node, options.within).filter(
-        (finding) => !options.known?.has(keyOf(run, result, finding)),
-      ),
+    const kept = findingsOf(result, node, options.within).filter(
+      (finding) => !options.known?.has(keyOf(run, result, finding)),
     )
+    partial ||= kept.length < all
+    findings.push(...kept)
   }
-  return { findings, ignored }
+  return { findings, ignored, partial }
 }
 
 /**
@@ -213,7 +222,11 @@ export function buildReport(
 
     let hasIssue = false
     for (const result of run.results) {
-      const { findings, ignored: left } = reported(run, result, options)
+      const {
+        findings,
+        ignored: left,
+        partial,
+      } = reported(run, result, options)
       ignored += left
       if (!findings.length) {
         continue
@@ -230,7 +243,8 @@ export function buildReport(
         title: result.title,
         status: result.status === 'incomplete' ? 'to_review' : 'violation',
         ...(result.impact ? { impact: result.impact } : {}),
-        description: result.description,
+        // It speaks of all the result found: not of a part of it.
+        ...(partial ? {} : { description: result.description }),
         ...(note ? { note } : {}),
         findings: shown,
         ...(findings.length > MAX_FINDINGS

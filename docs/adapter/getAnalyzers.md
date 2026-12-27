@@ -165,7 +165,10 @@ paragraph and the field it found the target in, and the target's first words (an
 image's file name). So that the agent can say where a finding is:
 
 - give a node an element inside the block as its target, or the block's `uuid`;
-- write descriptions that say what is wrong without the highlight on the page.
+- write descriptions that say what is wrong without the highlight on the page;
+- say in a node's description what holds for that node. A result's description
+  ("2 images have no alt text") is only passed on with all of the result's
+  nodes: a report about some paragraphs leaves it out.
 
 A finding the user ignored isn't reported.
 
