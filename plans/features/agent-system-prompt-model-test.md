@@ -107,9 +107,12 @@ R3, R8). The model starts with the reading tool that the routing loaded.
       below): the routing gets the types of the selected paragraphs with the
       message. Checked with the model: the five probes are picked as they should
       be.
-   5. _What is left of the routing_ is in `agent-follow-ups.md`, "The routing":
-      a review's reads, the read a change of a text starts with,
-      `find_paragraphs`, an answer without a call.
+   5. _A review's start,_ built 2026-12-27 ("A review starts with the page's
+      text and the readability check", below): three lines say what a review
+      reads with. Not checked with the model yet.
+   6. _What is left of the routing_ is in `agent-follow-ups.md`, "The routing":
+      the read a change of a text starts with, `find_paragraphs`, an answer
+      without a call.
 3. **The other skills' texts,** which the rewrite left as they were: built as
    one step with the skills' tool lists ("The skills, as they are", below). The
    texts of `composition` and `charts` got one sentence each and are otherwise
@@ -895,6 +898,53 @@ Remarks:
   definition) for a change that the skill then says can't be made on this page:
   with it selected and without (case 13), three times of three. The skill's line
   doesn't say so. Written down in `agent-follow-ups.md`.
+
+### A review starts with the page's text and the readability check
+
+Built 2026-12-27 (decided with Jan the same day). Not checked with the model
+yet: "Route the cases" has to be pressed once.
+
+**What happened.** For "Prüfe diese Seite. Was sollte ich verbessern?" as a
+first message, the routing picked the readability skill in five of the last six
+answers (`skills/routing/130659.json`, `selection/routing/085024.json`) and
+`get_page_text` in one, never both. The review of every run called
+`get_readability_issues`, and three of four also `get_page_text` (the baseline
+read with `get_all_page_content`). So a review that starts a conversation gets
+the skill's three tools (1,144 tokens of definitions, and its text), calls one
+of them, and loads the page's text itself: three requests for two.
+
+**Why.** The skill's line said "when the user asks to check or improve how
+readable the page's texts are", and the message says "prüfe" and "verbessern".
+The two tools' lines named no review, and "one tool to read the page with is
+enough" did the rest.
+
+**What Anthropic's docs say.** "Skill authoring best practices": "The
+`description` field makes Skill discovery possible and should include both what
+the Skill does and when to use it", and "Be specific and include key terms."
+"Define tools", on a description: "what the tool does, when it should be used,
+and how it behaves". "Tool search tool": "Use keywords in descriptions that
+match how users describe tasks."
+
+**Built: three lines,** which the routing reads in its lists and the
+conversation's model in its system prompt.
+
+- `get_page_text`: "for what the page says, as a summary, an answer or a review
+  needs it" for "for what the page says". Its description names a review too.
+- `get_readability_issues`: "Find the texts of the page that are hard to read:
+  for a review, or before they are made easier to read."
+- The readability skill: "Load it before you make the page's texts easier to
+  read." A check alone takes the tool, without the skill.
+
+**Not built: a review skill again.** The baseline had one, and its review was no
+better: seven points, and it missed the image without an alt text. The same
+guide: "Write minimal instructions: Create just enough content to address the
+gaps". The gap is which tools load, not what the model knows of a review.
+
+**What to see in the check:** case 9 with `get_page_text` and
+`get_readability_issues` and no skill; cases 10 and 22, which ask for easier
+texts, with the skill as before; case 7's summary with `get_page_text` as
+before. No conversation is run for it: with both tools loaded, the review took
+two requests in the run `new-prompt`.
 
 ## The skills, as they are
 

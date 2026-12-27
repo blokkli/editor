@@ -39,13 +39,13 @@ const STRIP_SELECTOR = [
 export default defineBlokkliAgentTool({
   name: 'get_page_text',
   summary:
-    'The page as the user sees it, as Markdown: for what the page says. Not a source for a change.',
+    'The page as the user sees it, as Markdown: for what the page says, as a summary, an answer or a review needs it. Not a source for a change.',
   description:
     'Get the rendered page as Markdown: what the user sees, in reading ' +
     'order, with its headings, lists and tables, and with the content of ' +
     'referenced entities (teasers, etc.), since it reads the rendered page. ' +
-    'For what the page says: a summary, a question about its content, an ' +
-    'intro that matches it. It has no UUIDs: to act on paragraphs, find ' +
+    'For what the page says: a summary, a review, a question about its ' +
+    'content, an intro that matches it. It has no UUIDs: to act on paragraphs, find ' +
     'them with `get_all_page_content`.\n' +
     'This is the rendered page, not the stored field values. The backend ' +
     'rewrites text while rendering, and some of this text belongs to no ' +

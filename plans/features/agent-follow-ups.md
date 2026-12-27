@@ -67,16 +67,6 @@ left as it is:
   `agent-system-prompt-model-test.md`, "To decide with Jan".
 - **The routing,** after its request was rewritten (2026-12-26; the numbers are
   in `agent-system-prompt-model-test.md`, "The routing's request, rewritten"):
-  - **A review gets the readability skill and no read.** For "Prüfe diese Seite.
-    Was sollte ich verbessern?" it picks `assess-and-fix-readability` all three
-    times since the review skill is gone, and no tool that reads the page's
-    texts (`skills/routing/130659.json`). The case read with `get_page_text` and
-    `get_readability_issues`: it has the second with the skill, and has to load
-    the first. Before, it got `get_all_page_content` two times of three. Not
-    seen in a conversation yet: in a run, the review is its conversation's
-    second message, which isn't routed. There the model loaded its three reads
-    in one request, and the conversation cost what it cost before (11.7 cents
-    for 12.1, twelve requests for nine).
   - **A rewrite of several texts starts without the tool for it.** For case 23
     (two texts by their titles) the routing picks the rewriting skill, the style
     guide and `get_all_page_content` all three times, and never
