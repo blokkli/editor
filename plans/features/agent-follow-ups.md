@@ -38,16 +38,14 @@ left as it is:
   image it shows, so the others' alt texts aren't read (9 of 901 paragraphs on
   the 80 pages). The checks have the same limit. To decide: whether that
   matters, and if so where the alt text comes from (the media, not the page).
-- **A teaser list with a title of its own is that title only, for the model.**
+- **A paragraph with a text of its own doesn't say what else it shows.**
   `rendered` is on a paragraph with a reference field or without a text of its
-  own, and the list's content comes from an option: with a title, the read has
-  `text` and nothing of the teasers (measured on the front page's news list:
-  1,154 characters of `rendered` gone). None of the five on the 80 pages has a
-  title. The same holds for any type that has a text and shows content that no
-  field of it references. To decide: how the read knows such a paragraph
-  (`agent-read-name-without-text.md`, "Seen on the way";
-  `agent-page-text-paragraphs.md` has the rule and the one that was tried
-  instead).
+  own. A teaser list with a title of its own is that title only for the model
+  (its list comes from an option), and on the 80 pages the front page's fragment
+  "Heute" is its seven labels and a call to action lacks its date. Proposed on
+  2026-12-27, to decide (`agent-read-shows-more.md`): `rendered` also where the
+  paragraph shows a word that its text doesn't have (32 more paragraphs, 2.9 %
+  more).
 - **A toast lies over the panel's buttons** for the six seconds it's shown.
 - **A response that was stopped because it was bad** can't be rated.
 - **Every change of the agent applies at once:** no built-in tool sets
