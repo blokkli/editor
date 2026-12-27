@@ -8,11 +8,11 @@ It comes from the model test of the system prompt
 of a page said "the automatic checks report nothing" of a page whose image
 without an alt text the editor's own check flags.
 
-**State: built on 2026-12-27, not checked with the model yet** ("To check").
-Decided with Jan the same day: two tools, the on-demand checks run, the agent
-writes no alt text and ignores nothing. What the site's template is flagged for
-is to be left out where it's found, in the axe analyzer, as a feature of its own
-(`agent-follow-ups.md`).
+**State: built on 2026-12-27, and checked with the model the same day**
+("Checked with the model"). Decided with Jan: two tools, the on-demand checks
+run, the agent writes no alt text and ignores nothing. What the site's template
+is flagged for is to be left out where it's found, in the axe analyzer, as a
+feature of its own (`agent-follow-ups.md`).
 
 ## What there is
 
@@ -222,6 +222,55 @@ analyzers and resolves their targets, `report.ts` makes the result.
   checks ran, the on-demand one too; a page with validation errors; images
   without an alt text, with their paragraph and field, and only those of the
   given paragraph.
-- With the model, by Jan: "Route the cases" once (case 9 with the report, cases
-  10 and 22 with the readability skill as before), and the conversation of
-  case 9.
+- With the model, by Jan: below.
+
+## Checked with the model
+
+The run `checks` (2026-12-27): one press of "Route the cases"
+(`checks/routing/095104.json`, 84 answers, all the model's, 2.2 cents) and the
+conversation of cases 8, 9 and 6 (`checks/095206-c08-c09-c06.json`).
+
+**The routing:**
+
+| Prompt                      | The press before (`review-3`)                      | Now                                                     |
+| --------------------------- | -------------------------------------------------- | ------------------------------------------------------- |
+| A review (case 9)           | both reads 3 of 3, once with the readability skill | `get_page_text` and `get_page_issues`, 3 of 3, no skill |
+| Easier texts (cases 10, 22) | the readability skill, 3 of 3 each                 | the same, and never `get_page_issues`                   |
+| A summary (cases 7, 15)     | `get_page_text` alone                              | the same                                                |
+
+- No other prompt picks `get_page_issues`, and none picks
+  `get_readability_issues` by itself any more.
+- In all: 1.2 skills and 1.5 tools an answer, the median 1.9 s, as before.
+  Against the run `skills`, the new tool counts as never called, since that run
+  didn't have it: the 171 tokens of unused definitions (159 before) are that.
+
+**The conversation, case 9** (its second message, so not routed): the model
+loaded `get_page_text` and `get_page_issues` in one response, with the two
+skills of the site, and called both in the next.
+
+- **The image without an alt text is a finding of the check now,** and the reply
+  says so plainly: "Dem Foto vom Steg fehlt er. Du kannst ihn in der Mediathek
+  beim Bild ergänzen", with the paragraph. Before, the model read it off the
+  page's Markdown in two runs of four, and called it "apparently" missing.
+- **What it says of the checks is what they returned:** "die Prüfungen zur
+  Lesbarkeit haben nichts gemeldet", and the heading structure is in order. Both
+  are in `nothingFlagged`.
+- **It left out what nobody can change in the editor:** axe's eight contrast
+  findings aren't in the reply.
+- The table without a header row is found, as in every run. Nothing changed on
+  the page.
+
+**What the result cost:** 2,504 characters, about 760 tokens, of which about
+2,000 characters are axe's eight contrast findings: each with its own sentence,
+since the two wordings among them keep the sentence from being said once.
+Without them the result is about 500 characters. The tool's definition is about
+480 tokens when it's loaded, twice that of `get_readability_issues`: its
+description is long.
+
+**A number of the proposal was wrong.** It said that seven of axe's eight
+findings on the Strandbad are in the site's template. Four are (the breadcrumb).
+Three are in the page's own fields (the title, the lead, the hero image's
+label), and one in a paragraph (the label of the gallery's image): "outside
+every paragraph" was counted as the template. None of the eight is something an
+editor can change, wherever it is: where a finding is doesn't say who can fix
+it.
