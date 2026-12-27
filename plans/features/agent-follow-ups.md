@@ -27,13 +27,31 @@ left as it is:
 - **axe flags what only developers can change.** On the Strandbad its one result
   is "color-contrast, incomplete" for eight elements: four links of the
   breadcrumb, the page's title, lead and hero image's label, and the label of an
-  image in the gallery. On "Anlässe auf öffentlichem Grund" there are ten. They
-  are reported on every page, in the "Analyze" panel and in the agent's
-  `get_page_issues` (about 2,000 of its result's 2,500 characters, in the run
-  `checks`). Jan (2026-12-27): leave them out where they are found, in the axe
-  analyzer, as a feature of its own. Half of the eight are inside the page's
-  content, so where a finding is doesn't settle it: to propose, by rule as well
-  as by place.
+  image in the gallery. On "Anlässe auf öffentlichem Grund" there are ten. axe
+  has no violation on either page. They are reported on every page, in the
+  "Analyze" panel and in the agent's `get_page_issues` (about 2,000 of its
+  result's 2,500 characters, in the run `checks`). Jan (2026-12-27): leave them
+  out where they are found, in the axe analyzer, as a feature of its own.
+  Proposed the same day, to decide:
+  - _What axe offers_ (its `doc/API.md` and `doc/context.md`). A run can be of
+    some elements: "axe will test only the elements that match those selectors,
+    along with any content inside those elements". A rule about the page as a
+    whole then doesn't run (`pageLevel`: "this rule is only applied when the
+    entire page is tested"). "All rules have a `cat.*` tag, which indicates what
+    type of content it is part of". `incomplete` is what "could neither be
+    determined to definitively pass or definitively fail".
+  - _By place:_ only the page's content, its paragraphs and its own fields. That
+    takes four of the Strandbad's eight.
+  - _By kind:_ only the categories whose result depends on what an editor enters
+    (`cat.text-alternatives`, `cat.name-role-value`, `cat.tables`,
+    `cat.structure`, `cat.semantics`, `cat.language`, `cat.time-and-media`), not
+    the design's and the components' (`cat.color`, `cat.aria`, `cat.keyboard`,
+    `cat.forms`, `cat.parsing`, `cat.sensory-and-visual-cues`). On the Strandbad
+    47 of axe's 91 results are of the first kind, all of them passed or not
+    applicable.
+  - _Recommended:_ both, as the analyzer's default, with an option for the whole
+    audit (`axeAnalyzer({ scope: 'page' })`). The analyzer already takes
+    `exclude` and `runOptions`, so a project can narrow it today.
 - **The description of `get_page_issues` is long:** about 480 tokens of
   definition when loaded, twice that of `get_readability_issues`.
 - **A toast lies over the panel's buttons** for the six seconds it's shown.
