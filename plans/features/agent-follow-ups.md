@@ -41,9 +41,10 @@ left as it is:
 - **A heading that is only empty while editing is reported as empty** (axe's
   `empty-heading`): a component that shows its field's own value in the editor
   and a fallback to visitors, as the sandbox's teaser list does with its title.
-  5 headings on 3 of the 80 pages. The checks read the editor's page. To decide:
-  whether that is the site's to solve (a placeholder that isn't the heading's
-  text), or the check's.
+  5 headings on 3 of the 80 pages. The checks read the editor's page. Proposed
+  on 2026-12-27, to decide (`empty-field-while-editing.md`): of the five block
+  types with an empty heading, the finding is right for two, so the component
+  has to say which it is.
 - **A toast lies over the panel's buttons** for the six seconds it's shown.
 - **A response that was stopped because it was bad** can't be rated.
 - **Every change of the agent applies at once:** no built-in tool sets
