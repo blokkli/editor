@@ -1,7 +1,8 @@
 # axe reports what is the content's
 
-**State: built on 2026-12-27; case 9 checked with the model the same day,
-twice** ("Checked with the model"), a review of the jubilee page not yet.
+**State: built on 2026-12-27, and checked with the model the same day:** case
+9 twice and a review of the jubilee page ("Checked with the model" and the two
+sections after it).
 Decided with Jan the same day ("Decided"). From `agent-follow-ups.md`; Jan asked
 for it as a feature of its own (`agent-page-checks.md`, point 3 of "Decided").
 
@@ -236,3 +237,26 @@ tables (the run `checks-2`, `105406-c09.json`, 2026-12-27).
 - **The table's excerpt has its cells run together** ("EintrittEinzelnSaison
   ErwachseneFr. 7.–…"): the excerpt is the element's `textContent`. Fixed after
   this run.
+
+## Checked with the model: the jubilee page
+
+The prompt of case 9 on the page of compositions, alone (the run
+`checks-jubilee`, `110121-c09.json`, 2026-12-27).
+
+- **The result of `get_page_issues`** (1,247 characters): the image without an
+  alt text that is placed in a composition, and axe's `color-contrast` as
+  `to_review` for "Um 1900" and "Heute", each with its composition and its text
+  (`field_blokkli_composition_texts:then`, `:now`). What axe says of both is
+  said once, as the issue's note.
+- **What is to review is told as that:** "Prüfe von Auge, ob «Um 1900» und
+  «Heute» auf den Fotos gut lesbar sind. Automatisch liess sich das nicht
+  messen." No claim that the contrast is too low, and no change. This point has
+  no link to its paragraph, the others have.
+- **What it says of the other checks is what they returned:** "Bei Lesbarkeit,
+  Überschriftenstruktur, Sprache und Pflichtangaben haben die Prüfungen nichts
+  beanstandet." "Pflichtangaben" is its word for the check "Validierungen".
+- **Four requests:** after the two reads it loaded and called
+  `get_all_page_content` (9,135 characters beside the text's 9,847) and
+  `search_content`, with which it found that two links named "Strandbad" don't
+  go to the page of that name. As in `checks-2`, the second read of the page is
+  for the paragraphs' UUIDs.
