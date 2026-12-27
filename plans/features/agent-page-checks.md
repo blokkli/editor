@@ -1,0 +1,178 @@
+# The agent runs the editor's checks
+
+The agent can run one of the editor's checks, the readability one. This plan is
+a tool that runs all of them: what the "Analyze" panel shows, for the model.
+
+It comes from the model test of the system prompt
+(`agent-system-prompt-model-test.md`, F2 and point 6 of "To decide"): a review
+of a page said "the automatic checks report nothing" of a page whose image
+without an alt text the editor's own check flags.
+
+**State: proposed, not decided.** The points to decide are in "To decide".
+
+## What there is
+
+**The editor** (`src/runtime/editor/features/analyze/`, `providers/analyze.ts`):
+
+- An analyzer (`Analyzer` in `analyzers/types.ts`) has an `id`, a `label`, and
+  `run(context)`, which returns results. A project returns its analyzers from
+  the adapter's `getAnalyzers`; `blokkli:validations` (what the backend refuses
+  of the current state) is always there.
+- A result has a `status` (`pass`, `inapplicable`, `incomplete`, `violation`), a
+  `category`, a title, a description (HTML, in the interface's language) and
+  nodes. A node has a description, an `impact`, a `score`, and targets: an
+  element, a selector or a paragraph's UUID.
+- `continuous` analyzers run by themselves when the page changes. The others run
+  when the user presses "Analyze Page"; one with `requireRawPage` (axe) needs
+  the page without the editor around it (`ui.isAnalyzing`: the editor's
+  interface is hidden and the artboard isn't rendered while it runs).
+- A node with an `identifier` can be ignored by the user
+  (`ignoredAnalyzeIdentifiers` in the edit state): the panel lists it apart.
+- The panel isn't available in the structure view: the page isn't rendered
+  there.
+
+**The sandbox** has six: validations, readability, image alt texts, heading
+structure, axe and its own "language of the texts" (`wrongLanguage.ts`).
+
+**The agent:**
+
+- `get_readability_issues` runs the readability analysis
+  (`app.readability.analyzeAllFields()`) and returns the flagged texts by
+  paragraph and field. `check_readability_for_texts` scores texts that aren't on
+  the page.
+- The skill `assess-and-fix-readability` and the prompt "Fix readability" are
+  built on it. The prompt's `preExecute` reads the tool's result in code;
+  `delegate_text_rewrite` with `fix_readability` analyses the fields itself.
+- `pageContext.analyzers` (id, label, description of each analyzer) is still
+  sent with the page's context, and nothing reads it since F2's fix.
+
+**How it came to be so.** A tool `analyze_content` with an `analyzerId` existed
+from 2026-02-22 to 2026-02-24, when it became `get_readability_issues`. It ran
+one analyzer a call, and kept only findings inside a text field: no image, no
+validation. Since 2026-05-24 the tool calls the readability provider. The system
+prompt listed every analyzer under the tool's name until 2026-12-26.
+
+## Measured
+
+Every analyzer of the sandbox, run on two pages of the German site (a scratch
+spec in a throwaway sandbox, 2026-12-27; not kept).
+
+| Check             | Strandbad                           | "Anlässe auf öffentlichem Grund" | Time   |
+| ----------------- | ----------------------------------- | -------------------------------- | ------ |
+| Validations       | pass                                | pass                             | 1 ms   |
+| Readability       | pass                                | 6 hard, 5 "could be simpler"     | 2 ms   |
+| Image alt texts   | 1 violation (the gallery's first)   | pass                             | 1 ms   |
+| Heading structure | pass                                | pass                             | 0 ms   |
+| Language of texts | pass                                | pass                             | 35 ms  |
+| axe               | 1 "incomplete": contrast of 8 links | the same, of 10 links            | 340 ms |
+
+- **The five continuous checks take 40 ms together.** axe takes a third of a
+  second, with the editor's interface hidden meanwhile.
+- **Passes are most of what the analyzers return:** axe alone has 90 results
+  with 400 to 580 nodes that pass or don't apply.
+- **Most of axe's findings are outside the content:** 7 of 8 and 10 of 10 links
+  are in no paragraph (the breadcrumb and the like, the site's template). No
+  editor can change them.
+- **An element leads to its paragraph and field:** `closest('[data-bk-uuid]')`,
+  and the field's name that `v-blokkli-editable` and `v-blokkli-droppable` put
+  on their element. The image without an alt text: paragraph `33bf3146…`, field
+  `field_media`, file `jetty-view.jpg`.
+- **What the model would get,** violations and "incomplete" only, with excerpts
+  of 80 characters: about 230 tokens for the Strandbad, about 790 for the page
+  in officialese.
+
+In the model test, the review found the image without an alt text in two of four
+runs, from the page's Markdown (`![](…/jetty-view.jpg)`), and called it
+"apparently" missing.
+
+## What Anthropic's docs say
+
+"Define tools", best practices:
+
+- "Consolidate related operations into fewer tools. Rather than creating a
+  separate tool for every action (`create_pr`, `review_pr`, `merge_pr`), group
+  them into a single tool with an `action` parameter. Fewer, more capable tools
+  reduce selection ambiguity and make your tool surface easier for Claude to
+  navigate."
+- "Design tool responses to return only high-signal information. Return
+  semantic, stable identifiers (for example, slugs or UUIDs) rather than opaque
+  internal references, and include only the fields Claude needs to reason about
+  its next step. Bloated responses waste context and make it harder for Claude
+  to extract what matters."
+- A description says "Any important caveats or limitations, such as what
+  information the tool does not return".
+
+"Writing tools for agents" (Anthropic's engineering blog):
+
+- "When tools overlap in function or have a vague purpose, agents can get
+  confused about which ones to use."
+- "implementing some combination of pagination, range selection, filtering,
+  and/or truncation", and "If you choose to truncate responses, be sure to steer
+  agents with helpful instructions."
+
+## The design
+
+**One tool, `get_page_issues`, in place of `get_readability_issues`.** It runs
+the page's analyzers and returns what they flag.
+
+- **Parameters:** `uuids` (optional, as today: only what is in these
+  paragraphs), and `only: "readability"` (optional: the readability analyzers
+  alone, for the fix of hard texts, without the on-demand checks).
+- **What it returns:** the results with the status `violation` or `incomplete`,
+  never a pass. Per result: the check's label, the title, the status, the
+  impact, the description as text. Per finding: the paragraph's UUID, the
+  field's name, the score, and a text. For a readability finding that text is
+  the flagged text, as today; for another finding it's an excerpt that says
+  which element (a heading's words, an image's file name).
+- **Which checks ran** is part of every result: the ones that flagged something,
+  the ones that found nothing, and the ones that didn't run with the reason. So
+  the model's sentence about what was checked can be true (F2).
+- **Findings in no paragraph and no field of the page** (the site's template)
+  are counted, not listed. A finding of the page as a whole (no H1) is listed.
+- **Findings the user ignored** are left out, and counted.
+- **At most 20 findings a result,** with the number of the rest and how to get
+  them (`uuids`).
+- **Always declared.** The validations are always there, so the tool always has
+  a check; `get_page_text`'s line "A review also takes …" then holds on every
+  site. With `only: "readability"` and no readability analyzer, it says so.
+- **In the structure view** it returns an error that says so: the page isn't
+  rendered.
+- **No list of checks in the system prompt:** it would be per project and in the
+  interface's language. `pageContext.analyzers` goes.
+
+**What follows from the one tool:**
+
+- The skill `assess-and-fix-readability` lists `get_page_issues` and calls it
+  with `only: "readability"`; the prompt "Fix readability" too.
+- `get_page_text`'s line names `get_page_issues` for a review.
+- The docs of `getAnalyzers` say what makes a finding useful to the agent: a
+  node's `uuid`, or a target inside the paragraph.
+
+**Not in it:**
+
+- _Writing an image's alt text._ It's the media's, and the agent has no tool
+  that changes a media. It reports the image; the user edits the media.
+- _Ignoring a finding._ That is the user's decision.
+
+## To decide
+
+1. **One tool or two.** One tool that replaces `get_readability_issues`
+   (recommended: one line for the routing to pick, and a review reads with two
+   tools, not three), or a second tool beside it for the other checks (nothing
+   of the readability flow changes, and the two overlap).
+2. **The on-demand checks (axe).** Run them with the others (recommended: the
+   result is what "Analyze Page" gives), which hides the editor's interface, the
+   agent's panel included, for about a third of a second a call. Or never run
+   them from the agent: the result then names them as not run.
+3. **Findings in the site's template.** A count (recommended), or listed.
+4. **What is left out:** alt texts and ignoring, as above.
+
+## To check
+
+- Unit: the mapping from results to what the model gets (statuses, the paragraph
+  and field of a target, the count of the template's, the ignored, the cap).
+- E2E, the tool alone (`runAgentTool`): the fixtures' pages with an image
+  without an alt text, with validation errors, with a wrong heading structure;
+  the prompt "Fix readability" still fixes.
+- With the model, by Jan: "Route the cases" once (cases 9, 10, 22), and the
+  conversations of cases 9, 10, 22 and 23.

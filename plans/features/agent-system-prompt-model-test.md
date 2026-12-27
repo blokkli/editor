@@ -133,7 +133,8 @@ R3, R8). The model starts with the reading tool that the routing loaded.
      easier than the same text with "80 Franken": 10.6 for 17.9, for the page's
      text about the fees. The page writes its sums and times without a period
      for that reason. Not looked at further: it is the check's, not the agent's.
-6. **Whether the agent should run the editor's other checks** (F2).
+6. **Whether the agent should run the editor's other checks** (F2): proposed in
+   `agent-page-checks.md`, to decide.
 7. **Small:** the reply's quotation marks (R7) and word for a paragraph (R9),
    lists with bold labels after a change (R4), a step completed with its work
    (R6), what a short reply leaves out (R5).
