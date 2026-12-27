@@ -1,9 +1,14 @@
 import axe from 'axe-core'
 import type { ImpactValue, NodeResult, Result } from 'axe-core'
 import { describe, expect, it } from 'vitest'
+import altTextAnalyzer from '../altText'
+import headingStructureAnalyzer from '../headingStructure'
 import {
   CONTENT_CATEGORIES,
   CONTENT_RULES_ON,
+  COVERED_RULES,
+  contentRules,
+  coveredRules,
   isContentRule,
   isReported,
   scopeResults,
@@ -112,6 +117,63 @@ describe('the rules that axe leaves out and the editor asks for', () => {
     for (const id of CONTENT_RULES_ON) {
       expect(rule(id).tags, id).toContain('experimental')
     }
+  })
+})
+
+// A heading that skips a level was reported twice: by the editor's heading
+// structure ("H1 → H3"), and by axe's rule, which says less and can't be
+// ignored.
+describe('the rules that another check of the page covers', () => {
+  it('are the order of headings and a missing alt text', () => {
+    expect(coveredRules(['blokkli:heading-structure'])).toEqual([
+      'heading-order',
+    ])
+    expect(coveredRules(['blokkli:image-alt-text'])).toEqual(['image-alt'])
+  })
+
+  it('are none on a page without those checks', () => {
+    expect(coveredRules(['blokkli:validations', 'axe'])).toEqual([])
+  })
+
+  // A rule that axe renames would be reported again, without a word.
+  it('are rules of the installed axe', () => {
+    for (const id of Object.keys(COVERED_RULES)) {
+      expect(rule(id).id).toBe(id)
+    }
+  })
+
+  it('name the checks by their ids', () => {
+    expect(Object.values(COVERED_RULES).sort()).toEqual(
+      [altTextAnalyzer().id, headingStructureAnalyzer().id].sort(),
+    )
+  })
+})
+
+describe("the rules of a run in the content's scope", () => {
+  it('ask for the rules that axe leaves out', () => {
+    expect(contentRules([])).toEqual({ 'td-has-header': { enabled: true } })
+  })
+
+  it('turn off what another check of the page covers', () => {
+    expect(
+      contentRules(['blokkli:heading-structure', 'blokkli:image-alt-text']),
+    ).toEqual({
+      'td-has-header': { enabled: true },
+      'heading-order': { enabled: false },
+      'image-alt': { enabled: false },
+    })
+  })
+
+  it("keep the site's own setting", () => {
+    expect(
+      contentRules(['blokkli:heading-structure'], {
+        'heading-order': { enabled: true },
+        'td-has-header': { enabled: false },
+      }),
+    ).toEqual({
+      'td-has-header': { enabled: false },
+      'heading-order': { enabled: true },
+    })
   })
 })
 

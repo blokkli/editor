@@ -76,6 +76,11 @@ export class AnalyzerContext {
     private dom: DomProvider,
     private blocks: BlocksProvider,
     private definitions: DefinitionProvider,
+    /**
+     * The ids of the page's analyzers. With them an analyzer can leave to
+     * another what both would report (axe, the order of headings).
+     */
+    public readonly analyzerIds: readonly string[],
   ) {
     this.readability = readability
     this.mutatedFields = JSON.parse(JSON.stringify(state.mutatedFields.value))

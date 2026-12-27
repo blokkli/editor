@@ -49,6 +49,10 @@ export default defineConfig({
               import.meta.dirname,
               './src/runtime/helpers/runtimeHelpers',
             ),
+            '#blokkli/analyzer': path.resolve(
+              import.meta.dirname,
+              './src/runtime/editor/features/analyze/analyzers',
+            ),
             // Must come after the more specific `#blokkli/editor/...` entries
             // above — Vite matches aliases in order.
             '#blokkli/editor': path.resolve(

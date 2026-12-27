@@ -1,6 +1,7 @@
 import { setup } from '@nuxt/test-utils/e2e'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import type { Page } from 'playwright-core'
+import { addBlock } from '../../../support/blocks'
 import { addImageBlock } from '../../../support/media'
 import { openSidebar } from '../../../support/sidebar'
 import { runAgentTool } from '../../../support/agent'
@@ -168,5 +169,38 @@ describe('agent: get_page_issues', async () => {
       .flatMap((issue) => issue.findings)
       .find((v) => v.field === 'field_table')
     expect(finding?.text).toBe(rows.flat().join(' '))
+  })
+
+  // The heading structure and axe's rule `heading-order` flag the same
+  // heading. The editor's check says which levels, and the user can ignore its
+  // finding: axe leaves its rule out on a page that has it.
+  test('reports a heading that skips a level once', async () => {
+    // An accordion's title is an H3, right below the page's H1.
+    const accordion = await addBlock(blank, {
+      bundle: 'accordion',
+      fieldName: 'field_paragraphs',
+    })
+
+    const result = await runAgentTool(blank, 'get_page_issues', {})
+
+    const skipped = result.issues.filter(
+      (issue) => issue.title === 'Skipped heading levels',
+    )
+    expect(skipped).toHaveLength(1)
+    expect(skipped[0]).toMatchObject({ check: 'Heading Structure' })
+    expect(skipped[0]!.findings).toHaveLength(1)
+    expect(skipped[0]!.findings[0]).toMatchObject({
+      paragraph: accordion,
+      description: expect.stringMatching(/^H1 → H3/),
+    })
+    // axe's words for its rule.
+    expect(result.issues.map((issue) => issue.title)).not.toContain(
+      'Ensure the order of headings is semantically correct',
+    )
+    // The check still ran.
+    expect([
+      ...result.checks.flagged,
+      ...result.checks.nothingFlagged,
+    ]).toContain('Axe (accessibility check)')
   })
 })

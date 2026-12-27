@@ -9,7 +9,7 @@ import type {
 import type { AnalyzeNode, AnalyzeResult, AnalyzeStatus } from './types'
 import { falsy } from '#blokkli/helpers'
 import { escapeHtml } from '#blokkli/editor/helpers/string'
-import { CONTENT_RULES_ON, scopeResults } from './helpers/axeScope'
+import { contentRules, scopeResults } from './helpers/axeScope'
 import { placeOf } from './helpers/place'
 import type { Place } from './helpers/place'
 
@@ -147,24 +147,22 @@ export default defineAnalyzer<{
    *   composition has), the rules that the content decides in paragraphs and
    *   the page's fields (alt texts, names, tables, the order of headings), and
    *   nothing of the site's template. It also asks axe for its rule for a
-   *   table without header cells, which axe leaves out by itself.
+   *   table without header cells, which axe leaves out by itself, and leaves
+   *   out the rules that another analyzer of the page covers: the order of
+   *   headings and a missing alt text (`COVERED_RULES`).
    * - `page`: every rule on the whole document, for the site's developers.
    */
   scope?: 'content' | 'page'
 }>((options) => {
   const scope = options?.scope ?? 'content'
-  const runOptions: RunOptions =
+  /** A run's options, on a page with these analyzers. */
+  const runOptionsFor = (analyzerIds: readonly string[]): RunOptions =>
     scope === 'content'
       ? {
           ...options?.runOptions,
           // A node's place is read from its element.
           elementRef: true,
-          rules: {
-            ...Object.fromEntries(
-              CONTENT_RULES_ON.map((id) => [id, { enabled: true }]),
-            ),
-            ...options?.runOptions?.rules,
-          },
+          rules: contentRules(analyzerIds, options?.runOptions?.rules),
         }
       : (options?.runOptions ?? {})
   const userExclude = options?.exclude ?? []
@@ -196,6 +194,7 @@ export default defineAnalyzer<{
         })
       }
 
+      const runOptions = runOptionsFor(ctx.analyzerIds)
       return axe.run(elementContext, runOptions).then((all) => {
         const result =
           scope === 'content' ? scopeResults(all, placeOfNode) : all

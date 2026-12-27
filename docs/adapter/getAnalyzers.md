@@ -73,6 +73,8 @@ needs about the current state:
 - `entity` — the edited host entity (`type`, `uuid`, `bundle`)
 - `mutatedFields` — the current block tree
 - `violations` — backend-reported validation errors
+- `analyzerIds` — the ids of the page's analyzers. With them an analyzer can
+  leave to another what both would report
 - `getTextElements()` — the lowest block elements that contain text
 - `getTextFieldValues()` — the stored (unrendered) values of all text fields.
   The host entity's own fields are listed under `entity.uuid`. Use this when an
@@ -144,6 +146,14 @@ where its element is:
   it, since an editor sets a table's header row. axe applies it to a table of
   three columns and three rows or more. To leave it out:
   `runOptions: { rules: { 'td-has-header': { enabled: false } } }`.
+- **What another analyzer of the page covers** is left out, so that an element
+  isn't reported twice: the order of headings (`heading-order`) on a page with
+  `headingStructureAnalyzer`, and an image without an `alt` attribute
+  (`image-alt`) on a page with `altTextAnalyzer`. Their findings say more (which
+  levels a heading skips), and the user can ignore them. The heading structure
+  reads `h1` to `h6`: if your components make headings with `role="heading"`,
+  keep axe's rule with
+  `runOptions: { rules: { 'heading-order': { enabled: true } } }`.
 - `frame-tested` is never reported: axe can't look into another site's frame.
 - **The whole audit,** every rule on the whole document, is
   `axeAnalyzer({ scope: 'page' })`: for the site's developers.

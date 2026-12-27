@@ -409,11 +409,13 @@ Tools use an MCP-inspired pattern with Zod schemas for parameters.
   return what the checks flag in the composition they wrote (`issues`, by
   `after`), an edit only what it brought (`known`: the keys of the run before).
   It treats every analyzer alike: what axe leaves out (the site's template and
-  design) is the axe analyzer's own (`analyzers/helpers/axeScope.ts`).
-  `get_readability_issues` is the start of a fix: the flagged texts by field,
-  from the readability provider, for `delegate_text_rewrite`. A review reads the
-  first (`get_all_page_content`'s line names it), the readability skill the
-  second.
+  design, and a rule that another analyzer of the page covers: the order of
+  headings, a missing alt text) is the axe analyzer's own
+  (`analyzers/helpers/axeScope.ts`). So a finding that two analyzers have is
+  fixed where it's made, not in the report. `get_readability_issues` is the
+  start of a fix: the flagged texts by field, from the readability provider, for
+  `delegate_text_rewrite`. A review reads the first (`get_all_page_content`'s
+  line names it), the readability skill the second.
 - **One read has what the page says** (`get_all_page_content`): every paragraph
   by its field, with its stored text (`text`). What it shows is `rendered`, only
   on a paragraph with a reference field or without a text of its own (a teaser's

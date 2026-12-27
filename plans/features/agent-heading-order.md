@@ -1,7 +1,8 @@
 # A skipped heading level, reported once
 
-**State: proposed on 2026-12-27, not decided.** From the follow-ups ("A skipped
-heading level is reported twice").
+**State: decided and built on 2026-12-27.** Jan: way A, with the rule for a
+missing alt text, and no check with the model. "Decided and built", at the end.
+From the follow-ups ("A skipped heading level is reported twice").
 
 ## The problem
 
@@ -149,6 +150,28 @@ With A, the page loses what only axe's rule sees:
   set them.
 - The E2E spec of `get_page_issues`: a heading that skips a level is one issue.
 - `docs/adapter/getAnalyzers.md`: "What axe reports".
+
+## Decided and built
+
+Jan, 2026-12-27: "1. A 2. yes, include it 3. agree".
+
+- **Which rule which check covers** (`helpers/axeScope.ts`, `COVERED_RULES`):
+  `heading-order` the heading structure, `image-alt` the alt text check.
+  `contentRules()` makes a run's rules of it: on what axe leaves out and the
+  editor asks for (`td-has-header`), off what another analyzer of the page
+  covers, and the site's own setting over both.
+- **An analyzer knows the page's analyzers** (`AnalyzerContext.analyzerIds`,
+  from the provider). The axe analyzer makes its run's options from them, in the
+  scope `content` only.
+- **A rule that is off isn't listed at all,** not as passed and not as "nothing
+  to check": axe doesn't run it.
+- The unit tests have the analyzers' alias (`#blokkli/analyzer` in
+  `vitest.config.ts`): the spec compares the map's ids with the analyzers' own.
+
+The E2E spec of `get_page_issues` adds an accordion below the page's H1: the
+heading structure reports "H1 → H3" with its paragraph, and no issue has axe's
+words for the rule. Seen failing with them. The rule for a missing alt text has
+its unit spec only: the sandbox's images always have the attribute.
 
 ## Seen on the way
 

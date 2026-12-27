@@ -1,4 +1,10 @@
-import type { AxeResults, ImpactValue, NodeResult, Result } from 'axe-core'
+import type {
+  AxeResults,
+  ImpactValue,
+  NodeResult,
+  Result,
+  RunOptions,
+} from 'axe-core'
 import type { Place } from './place'
 
 /**
@@ -36,6 +42,51 @@ export const CONTENT_CATEGORIES = [
  *   rows or more that it takes for a data table.
  */
 export const CONTENT_RULES_ON = ['td-has-header']
+
+/**
+ * Rules that one of the editor's own checks covers, by the id of its analyzer.
+ * On a page that has the check, axe leaves the rule out: the same element
+ * would be reported twice, and the editor's finding says more of it and can
+ * be ignored.
+ *
+ * - `heading-order`: a heading that skips a level. The heading structure names
+ *   the levels ("H2 → H4"), and also flags the page's first heading.
+ * - `image-alt`: an `<img>` without an `alt` attribute. The alt text check
+ *   flags it, and one whose `alt` is empty.
+ */
+export const COVERED_RULES: Record<string, string> = {
+  'heading-order': 'blokkli:heading-structure',
+  'image-alt': 'blokkli:image-alt-text',
+}
+
+/** The rules that the page's other analyzers cover. */
+export function coveredRules(analyzerIds: readonly string[]): string[] {
+  return Object.entries(COVERED_RULES)
+    .filter(([, analyzer]) => analyzerIds.includes(analyzer))
+    .map(([rule]) => rule)
+}
+
+type Rules = NonNullable<RunOptions['rules']>
+
+/**
+ * The rules a run in the scope `content` sets: on what axe leaves out and the
+ * editor asks for, off what another analyzer of the page covers. What the site
+ * sets itself stays as it is.
+ */
+export function contentRules(
+  analyzerIds: readonly string[],
+  site: Rules = {},
+): Rules {
+  return {
+    ...Object.fromEntries(
+      CONTENT_RULES_ON.map((id) => [id, { enabled: true }]),
+    ),
+    ...Object.fromEntries(
+      coveredRules(analyzerIds).map((id) => [id, { enabled: false }]),
+    ),
+    ...site,
+  }
+}
 
 /**
  * Rules that are reported nowhere: axe can't look into another site's frame,

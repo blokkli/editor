@@ -38,6 +38,7 @@ function createContext(options: {
     dom as never,
     {} as never,
     {} as never,
+    ['blokkli:validations', 'axe'],
   )
 
   return {
@@ -53,6 +54,11 @@ describe('AnalyzerContext', () => {
   it('exposes the host entity', () => {
     const { context } = createContext({})
     expect(context.entity).toEqual(ENTITY)
+  })
+
+  it("names the page's analyzers", () => {
+    const { context } = createContext({})
+    expect(context.analyzerIds).toEqual(['blokkli:validations', 'axe'])
   })
 
   it('returns the text field values from the field value provider', () => {
