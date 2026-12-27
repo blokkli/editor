@@ -33,10 +33,6 @@ left as it is:
   the browser. The site's icons have no text, but a chart is an SVG with its
   labels. To decide: whether a chart's labels belong to "what the page says",
   then either fix the filter or drop `SVG` from it.
-- **A review that finds the table without a header row isn't checked with the
-  model** since the page's text has its tables and axe reports one without
-  header cells (both 2026-12-27): case 9 alone, as in the run `checks`, should
-  now name the Strandbad's admission table, as a finding of the check.
 - **Nothing tells the agent to check a composition it wrote.** axe applies every
   rule in a composition, and `get_page_issues` reports it, but the composition
   skill doesn't name the tool: the agent runs it for a review only. To propose:
@@ -106,7 +102,12 @@ left as it is:
     don't say that one read is enough. In the routing's checks of 2026-12-27 it
     got one read, then two in all three answers (`get_page_structure` with
     `get_page_text` twice), then one read once and the rewriting skill with the
-    style guide twice: its picks differ with every press.
+    style guide twice: its picks differ with every press. A review reads a third
+    time when it links each point to its paragraph: case 9 alone (`checks-2`)
+    called `get_page_text` and `get_page_issues`, then loaded and called
+    `get_all_page_content` for the UUIDs, 5,484 characters beside the text's
+    4,736, and loaded `get_town_data` without calling it: five requests in place
+    of two.
   - **A change to a text from the library gets the tool to write it.** For
     "Ändere in der Tabelle bei Styropor …" the routing picks
     `update_text_fields` (914 tokens of definition) three times of three, with

@@ -1,9 +1,9 @@
 # axe reports what is the content's
 
-**State: built on 2026-12-27; case 9 checked with the model the same day**
-("Checked with the model"), a review of the jubilee page not yet. Decided with
-Jan the same day ("Decided"). From `agent-follow-ups.md`; Jan asked for it as a
-feature of its own (`agent-page-checks.md`, point 3 of "Decided").
+**State: built on 2026-12-27; case 9 checked with the model the same day,
+twice** ("Checked with the model"), a review of the jubilee page not yet.
+Decided with Jan the same day ("Decided"). From `agent-follow-ups.md`; Jan asked
+for it as a feature of its own (`agent-page-checks.md`, point 3 of "Decided").
 
 ## The problem
 
@@ -213,4 +213,26 @@ the tables of `get_page_text`).
 - E2E (`axe-scope.test.ts`): a table of twelve cells without a header cell is
   reported in a paragraph and in a composition, not in the template. Seen
   failing before the rule was on.
-- Not checked with the model.
+- Checked with the model: the run `checks-2`, below.
+
+## Checked with the model again
+
+Case 9 alone once more, with the table's rule on and the page's text with its
+tables (the run `checks-2`, `105406-c09.json`, 2026-12-27).
+
+- **Both mistakes of the page are findings of the checks now,** each with its
+  paragraph: the image without an alt text, and "Die Tabelle hat keine
+  Kopfzellen, deshalb können Screenreader die Preise schlecht zuordnen", with
+  the offer to fix it. The result of `get_page_issues` is 1,185 characters.
+- **The page's text has the two tables:** the opening hours as a Markdown table,
+  the admission prices as HTML with data cells only.
+- **What it says of the other checks is what they returned:** "Lesbarkeit und
+  Titelstruktur werden nicht beanstandet."
+- **Five requests, not two.** After the two reads the model loaded
+  `get_town_data` and didn't call it, then loaded and called
+  `get_all_page_content` (5,484 characters beside the text's 4,736): its reply
+  links every point to its paragraph, and the page's text has no UUIDs. In
+  `agent-follow-ups.md`, with the routing's reads.
+- **The table's excerpt has its cells run together** ("EintrittEinzelnSaison
+  ErwachseneFr. 7.–…"): the excerpt is the element's `textContent`. Fixed after
+  this run.
