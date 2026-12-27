@@ -38,11 +38,19 @@ left as it is:
   image it shows, so the others' alt texts aren't read (9 of 901 paragraphs on
   the 80 pages). The checks have the same limit. To decide: whether that
   matters, and if so where the alt text comes from (the media, not the page).
-- **A skipped heading level is reported twice** by `get_page_issues`: by the
-  editor's heading structure ("H3 → H5") and by axe's `heading-order`, about 400
-  characters each. On the 80 pages axe flags five pages for it, all of them
-  among those the editor's check flags. To decide: leave axe's rule out where
-  the editor's check is there.
+- **A skipped heading level is reported twice** by `get_page_issues`, and in the
+  "Analyze" panel: by the editor's heading structure ("H1 → H3") and by axe's
+  `heading-order`, about 480 characters each. On the 80 pages axe flags five
+  headings, each of them one the editor's check flags too. Proposed on
+  2026-12-27, not decided: axe leaves the rule out where the page has the
+  editor's check (`agent-heading-order.md`).
+- **The editor's heading check reports what nobody can change in the editor**
+  (`headingStructure.ts`): it has no scope by place, as axe's has
+  (`helpers/place.ts`). On the 80 pages, two of its seven skipped levels are in
+  the list of an overview page (not a paragraph, not a field), and "no H2" is
+  flagged on 15 pages: 7 of the 8 events, 3 of the 5 publications, short pages
+  of one or two paragraphs. To decide: whether a finding outside a paragraph and
+  a field is reported, and whether a page without an H2 is a finding at all.
 - **The description of `get_page_issues` is long:** about 480 tokens of
   definition when loaded, twice that of `get_readability_issues`.
 - **A toast lies over the panel's buttons** for the six seconds it's shown.
