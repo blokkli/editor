@@ -28,6 +28,10 @@ const OTHER_IMAGE = seedUuid('paragraph', 'pager-image-2')
 const UNPUBLISHED = seedUuid('paragraph', 'scheduled-in-english')
 const PUBLISHED = seedUuid('paragraph', 'published-everywhere')
 
+// The page "Data sources" (content/nodes/data-sources.yml): a bar chart of the
+// population by year. The site labels a chart for screen readers.
+const CHART = seedUuid('paragraph', 'data-sources-population')
+
 // The page "Field access" (content/nodes/field-access.yml): a link list with
 // a link in the aside, and columns with a title and a text in the main field.
 const ASIDE_TITLE = seedUuid('paragraph', 'field-access-aside-title')
@@ -65,10 +69,12 @@ describe('agent: get_all_page_content', async () => {
   let pager: Page
   /** The page "Market day": a text that visitors don't see. */
   let scheduled: Page
+  /** The page "Data sources": charts. */
+  let charts: Page
 
   beforeAll(async () => {
     resetSandbox(sandbox)
-    ;[page, nested, pager, scheduled] = await Promise.all([
+    ;[page, nested, pager, scheduled, charts] = await Promise.all([
       openEditor(sandbox, 'Anna Keller', editorPath('/en/reading', 'reading')),
       openEditor(
         sandbox,
@@ -81,11 +87,16 @@ describe('agent: get_all_page_content', async () => {
         'Anna Keller',
         editorPath('/en/market-day', 'scheduled-text'),
       ),
+      openEditor(
+        sandbox,
+        'Anna Keller',
+        editorPath('/en/data-sources', 'data-sources'),
+      ),
     ])
     // The test-cases sidebar registers `runAgentTool` on `window.__BLOKKLI__.test`
     // only once its pane mounts.
     await Promise.all(
-      [page, nested, pager, scheduled].map((opened) =>
+      [page, nested, pager, scheduled, charts].map((opened) =>
         openSidebar(opened, 'test-cases'),
       ),
     )
@@ -93,7 +104,7 @@ describe('agent: get_all_page_content', async () => {
 
   afterAll(async () => {
     await Promise.all(
-      [page, nested, pager, scheduled].map((opened) => opened.close()),
+      [page, nested, pager, scheduled, charts].map((opened) => opened.close()),
     )
   })
 
@@ -227,6 +238,29 @@ describe('agent: get_all_page_content', async () => {
       hidden: true,
     })
     expect(paragraphs.find((b) => b.uuid === PUBLISHED)!.hidden).toBeUndefined()
+  })
+
+  // A chart is an element with the role of an image around its drawing. The
+  // read had the drawing's texts, run together: for a bar chart its axis, its
+  // years and its legend, and no value.
+  test('has a chart as its label, which has its values', async () => {
+    // A chart renders in the browser only, once its data has loaded.
+    const rendered = async () => {
+      const result = await runAgentTool(charts, 'get_all_page_content', {})
+      return (
+        result.content.field_paragraphs?.find((b) => b.uuid === CHART)
+          ?.rendered ?? ''
+      )
+    }
+    await expect.poll(rendered).toContain('(image: ')
+
+    const shows = await rendered()
+    // The caption, then the label: the title and each series with its values.
+    expect(shows).toMatch(
+      /^Population by nationality\n\n\(image: Population by nationality\. .+: 2016 \S+, 2017 \S+, /,
+    )
+    // Nothing of the drawing.
+    expect(shows).not.toContain('20162017')
   })
 
   // Last on its page: it changes the view.

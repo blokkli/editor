@@ -2,9 +2,42 @@ import type TurndownService from 'turndown'
 
 /**
  * Elements without anything to read. A filter by node name, since turndown's
- * `TagName` is a key of `HTMLElementTagNameMap`, which has no `svg`.
+ * `TagName` is a key of `HTMLElementTagNameMap`, which has no `svg`. In upper
+ * case: an svg's name is "svg" in an HTML document too, where only the
+ * names of HTML's own elements are upper case.
  */
 const REMOVED_TAGS = new Set(['SVG', 'IFRAME', 'VIDEO', 'AUDIO', 'CANVAS'])
+
+/**
+ * Whether the element is an image: an `<img>`, or what the site marks as one
+ * (`role="img"`: a chart around its drawing, an icon).
+ */
+function isImage(node: Node): node is HTMLElement {
+  return (
+    node.nodeName === 'IMG' ||
+    (node as HTMLElement).getAttribute?.('role') === 'img'
+  )
+}
+
+/**
+ * An image as text: its name, on a line of its own. The address of its file
+ * says nothing, and a page has many. Nothing of what is inside it either: the
+ * texts of a chart's drawing are its axis and legend, and its label has the
+ * values. A screen reader gets the same (WAI-ARIA: the children of the role
+ * `img` are presentational).
+ */
+function imageText(image: HTMLElement): string {
+  const name = (
+    image.getAttribute('aria-label') ||
+    image.getAttribute('alt') ||
+    ''
+  )
+    .replace(/\s+/g, ' ')
+    .trim()
+  return (
+    '\n\n' + (name ? `(image: ${name})` : '(image without alt text)') + '\n\n'
+  )
+}
 
 /** The attributes of a cell that say what the table is. */
 const CELL_ATTRIBUTES = ['colspan', 'rowspan', 'scope']
@@ -106,8 +139,16 @@ export async function toMarkdown(html: string | HTMLElement): Promise<string> {
     headingStyle: 'atx',
     codeBlockStyle: 'fenced',
     bulletListMarker: '-',
+    // turndown asks no rule about an element without text: an icon that the
+    // site marks as an image has only its label.
+    blankReplacement: (_content, node) =>
+      isImage(node)
+        ? imageText(node)
+        : (node as { isBlock?: boolean }).isBlock
+          ? '\n\n'
+          : '',
   })
-  turndown.remove((node) => REMOVED_TAGS.has(node.nodeName))
+  turndown.remove((node) => REMOVED_TAGS.has(node.nodeName.toUpperCase()))
 
   // A cell's content as Markdown, on one line. A table in a cell is its text.
   const cellText = (cell: HTMLTableCellElement) =>
@@ -118,18 +159,9 @@ export async function toMarkdown(html: string | HTMLElement): Promise<string> {
       .replace(/\s*\n\s*/g, ' ')
       .trim()
 
-  // An image is its alt text, on a line of its own. The address of its file
-  // says nothing, and a page has many.
   turndown.addRule('image', {
-    filter: 'img',
-    replacement: (_content, node) => {
-      const alt = ((node as HTMLElement).getAttribute('alt') ?? '')
-        .replace(/\s+/g, ' ')
-        .trim()
-      return (
-        '\n\n' + (alt ? `(image: ${alt})` : '(image without alt text)') + '\n\n'
-      )
-    },
+    filter: isImage,
+    replacement: (_content, node) => imageText(node as HTMLElement),
   })
 
   turndown.addRule('table', {

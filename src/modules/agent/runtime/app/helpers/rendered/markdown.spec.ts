@@ -42,6 +42,59 @@ describe('an image', () => {
   })
 })
 
+// What a site marks as an image is one: a chart is a <div role="img"> with a
+// label around its drawing. A screen reader gets the label and nothing of
+// what is inside (WAI-ARIA: the role's children are presentational).
+describe('an element with the role of an image', () => {
+  it('is its label, without what is inside it', async () => {
+    expect(
+      await toMarkdown(
+        '<figure><figcaption>Main language</figcaption>' +
+          '<div role="img" aria-label="Main language. Share: German 58 %, French 34 %.">' +
+          '<div><svg><text>58.0%</text><text>34.0%</text><text>German</text><text>French</text></svg></div>' +
+          '</div></figure><ol><li>In percent.</li></ol>',
+      ),
+    ).toBe(
+      'Main language\n\n(image: Main language. Share: German 58 %, French 34 %.)\n\n1.  In percent.',
+    )
+  })
+
+  it('without a label says so', async () => {
+    expect(await toMarkdown('<p>Before.</p><span role="img">★★★</span>')).toBe(
+      'Before.\n\n(image without alt text)',
+    )
+  })
+
+  it('without anything inside it has its label too', async () => {
+    expect(
+      await toMarkdown(
+        '<p>Closed <i class="icon" role="img" aria-label="Warning"></i></p>',
+      ),
+    ).toBe('Closed\n\n(image: Warning)')
+  })
+
+  it('that is a drawing is its label', async () => {
+    expect(
+      await toMarkdown(
+        '<svg role="img" aria-label="The town\'s coat of arms"><text>B</text></svg>',
+      ),
+    ).toBe("(image: The town's coat of arms)")
+  })
+})
+
+// The filter compared an element's name with "SVG": in an HTML document an
+// svg's name is "svg", so the texts of every drawing stayed.
+describe('a drawing', () => {
+  it('is left out with its texts', async () => {
+    expect(
+      await toMarkdown(
+        '<p>Before.</p><svg><title>A chart</title><text>0</text><text>100</text>' +
+          '<text>2016</text></svg><p>After.</p>',
+      ),
+    ).toBe('Before.\n\nAfter.')
+  })
+})
+
 describe('a table', () => {
   it('with a header row is a Markdown table', async () => {
     expect(

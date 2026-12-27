@@ -24,13 +24,15 @@ left as it is:
 - **A conversation that can't be continued** isn't shown read-only.
 - **A stored user message that fails its schema** gets a new id when it's read
   (`app/helpers/parseConversationData.ts`) and would count as lost.
-- **The rendered text means to leave SVGs out and doesn't**
-  (`app/helpers/rendered/markdown.ts`): its filter compares node names with
-  `SVG`, and an svg's name is `svg` in the browser too (measured). A chart's
-  `rendered` in `get_all_page_content` so has the texts of its drawing run
-  together, and not its label, which has the values. Proposed on 2026-12-27, not
-  decided: an element with `role="img"` is its label, and the filter is repaired
-  (`agent-chart-labels.md`).
+- **The charts module doesn't label its charts by itself.** A chart is read by
+  its label, by a screen reader and by the agent (`role="img"` with an
+  `aria-label`, `agent-chart-labels.md`). ECharts writes one when its `aria`
+  option is on, and only the site's transform turns it on: the sandbox does,
+  with a description of its own (`chartTransform.ts`). A site that doesn't has
+  charts without a name, and the agent has their caption and footnotes only.
+  Left for later (Jan, 2026-12-27). To decide: whether the module turns it on,
+  and with which words: ECharts' own description is English unless the chart has
+  a locale, and garbles stacked charts (the sandbox's comment).
 - **A paragraph that the editor doesn't show has no `rendered`** in
   `get_all_page_content` (`notRendered`): a gallery as a slider renders the one
   image it shows, so the others' alt texts aren't read (9 of 901 paragraphs on

@@ -421,13 +421,15 @@ Tools use an MCP-inspired pattern with Zod schemas for parameters.
   outside its paragraphs. So nothing rendered stands where a text can be copied
   into a field. `app/helpers/rendered` makes it (`renderedText`: an element as
   Markdown, without the paragraphs inside it; `markdown.ts` is the conversion,
-  with its rules for tables and images). `hidden` is the editor's mark for what
-  visitors don't see (`data-bk-is-muted`); `notRendered` a paragraph that a
-  field in proxy mode doesn't show (`RegisteredField.isPager`,
-  `pager.getShown`): its element is the band's page. In the structure view every
-  element is a proxy: no `rendered`, and a `note`. There was a second read of
-  the rendered page as Markdown (`get_page_text`): it had no UUIDs, so a review
-  read the page twice.
+  with its rules for tables and images: an `<img>` is its alt text, and so is an
+  element with `role="img"` its `aria-label`, without what is inside it, as a
+  screen reader gets it. A chart is such an element around its drawing, and the
+  label has its values). `hidden` is the editor's mark for what visitors don't
+  see (`data-bk-is-muted`); `notRendered` a paragraph that a field in proxy mode
+  doesn't show (`RegisteredField.isPager`, `pager.getShown`): its element is the
+  band's page. In the structure view every element is a proxy: no `rendered`,
+  and a `note`. There was a second read of the rendered page as Markdown
+  (`get_page_text`): it had no UUIDs, so a review read the page twice.
 - **The model learns a result's fields from the tool's description and from the
   result.** A result schema's `describe()` isn't sent (the server gets the tool
   stripped): name a field so that it says what it is.

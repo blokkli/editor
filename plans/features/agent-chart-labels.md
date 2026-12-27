@@ -1,7 +1,10 @@
 # What a chart shows in the content read
 
-**State: proposed on 2026-12-27, not decided.** From the follow-ups ("The
-rendered text means to leave SVGs out and doesn't").
+**State: decided and built on 2026-12-27, the check with the model is open.**
+Jan: way A; the charts module's own label is left for later and noted (the
+follow-ups); the one conversation with the model, yes. "Decided and built", at
+the end. From the follow-ups ("The rendered text means to leave SVGs out and
+doesn't").
 
 ## The problem
 
@@ -148,3 +151,23 @@ shows, with its values, and the rule is the standard's.
 - `markdown.ts`: a rule for `[role="img"]` beside the one for `img`, and the
   filter by the name in upper case. Its unit spec: both, seen failing first.
 - The content read's E2E spec: a chart with a label has it as `rendered`.
+
+## Decided and built
+
+Jan, 2026-12-27: "1. A 2. let's skip and note it 3. yes".
+
+- **An image is its name** (`app/helpers/rendered/markdown.ts`): an `<img>`, or
+  an element with `role="img"`. The name is its `aria-label`, else its `alt`.
+  Nothing of what is inside it. Also when it has no text inside at all (an icon
+  that the site marks as an image): turndown asks no rule about such an element,
+  so its `blankReplacement` does the same.
+- **A drawing is left out:** the filter compares the name in upper case. An svg
+  that is marked as an image itself (`role="img"`) is its label.
+- **The charts' docs** (`docs/modules/charts/agent.md`) say that the agent reads
+  a chart by its label, and that a site turns it on in its transform.
+
+A chart of the sandbox is now its caption, `(image: <the label>)` and its
+footnotes: the E2E spec of the content read has the bar chart of the page "Data
+sources", seen failing with the axis run together.
+
+Open: the check with the model (one conversation on "Blockingen in Zahlen").
