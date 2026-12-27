@@ -109,7 +109,17 @@ left as it is:
     rewriting skill with the style guide twice: its picks differ with every
     press. (A review's second read, for the UUIDs, is gone: the content read has
     what the page shows since 2026-12-27, `agent-page-text-paragraphs.md`. Two
-    reads of the whole page are left, this entry's.)
+    reads of the whole page are left, this entry's.) In the check after that
+    change (`content-read`), the routing picked `get_all_page_content` alone in
+    all three answers. One press.
+  - **A fix of hard texts gets tools beside its skill.** For "Welche Texte
+    dieser Seite sind schwer zu lesen? Verbessere sie." one answer of three
+    picked `get_readability_issues`, `check_readability_for_texts`,
+    `delegate_text_rewrite` and `get_all_page_content` with the readability
+    skill, in the check of 2026-12-27 after the content read's line changed
+    (`content-read`). In the check before, none of the three did. To watch:
+    whether the line's "to find those to change" draws the read where the
+    skill's own tool is enough.
   - **A change to a text from the library gets the tool to write it.** For
     "Ändere in der Tabelle bei Styropor …" the routing picks
     `update_text_fields` (914 tokens of definition) three times of three, with

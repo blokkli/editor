@@ -1,12 +1,13 @@
 # The page's text names its paragraphs
 
-**State: decided and built on 2026-12-27, the check with the model is open.**
-Two ways were proposed: the page's text gets a marker per paragraph (below), or
-the content read gets what a paragraph shows and `get_page_text` goes ("The
-second way, worked out"). Jan: "yes, build the second way as recommended". What
-was built, and what differs from the proposal: "Decided and built", at the end.
-From the follow-ups ("A start with two reads of the same page"): a review read
-the page twice, once for what it shows and once for the paragraphs' UUIDs.
+**State: decided, built and checked with the model on 2026-12-27.** Two ways
+were proposed: the page's text gets a marker per paragraph (below), or the
+content read gets what a paragraph shows and `get_page_text` goes ("The second
+way, worked out"). Jan: "yes, build the second way as recommended". What was
+built, what differs from the proposal and what the model made of it: "Decided
+and built" and "Checked with the model", at the end. From the follow-ups ("A
+start with two reads of the same page"): a review read the page twice, once for
+what it shows and once for the paragraphs' UUIDs.
 
 ## The problem
 
@@ -394,9 +395,56 @@ prototype's: 296,857), 2,259 on the median page, 7,406 for the Strandbad, 11,596
 for the jubilee page. 243 of 901 paragraphs have `rendered`, 9 are
 `notRendered`, none is `hidden`. 2 ms on the median page, 28 ms at most.
 
-Open:
+Open: **whether the project that uses the agent names `get_page_text`** in a
+prompt or a skill of its own (not answered).
 
-- **The check with the model:** the routing once, then cases 9, 7 and 23, each
-  alone.
-- **Whether the project that uses the agent names `get_page_text`** in a prompt
-  or a skill of its own (not answered).
+## Checked with the model
+
+Jan, 2026-12-27, run `content-read`: the routing's check once
+(`routing/123115.json`), then cases 9, 7 and 23, each alone.
+
+### The routing
+
+- **The review (case 9):** `get_all_page_content` and `get_page_issues`, 3 of 3.
+  Before: `get_page_text` and `get_page_issues`.
+- **The summaries (cases 7 and 15):** `get_all_page_content`, 3 of 3 each.
+- **"Mach die Seite attraktiver." (case 8):** `get_all_page_content`, 3 of 3.
+  Before, each of the three reads of the whole page once.
+- **Over all 87 answers** the content read is picked 26 times (12 of 84 before),
+  `get_page_structure` 12 times (24 before). "Kürze den ersten Text." (case 16)
+  now gets the content read 3 of 3, where it got the tree twice.
+- **To watch:** for "Welche Texte dieser Seite sind schwer zu lesen? Verbessere
+  sie." (case 22) one answer of three now picks tools beside the readability
+  skill, the content read among them. Before, none did. One press: the picks
+  differ between presses.
+
+### Case 9, the review of the Strandbad (`123245-c09.json`)
+
+- **Two requests** in place of five (`checks-2`): the first calls
+  `get_all_page_content` (7,406 characters) and `get_page_issues` (1,185), the
+  second is the reply. Before, the two reads were 10,220 characters. Input
+  tokens over all requests: 31,344 in place of 78,897.
+- **Every point has its paragraph,** from the one read: the image without alt
+  text and the table without header cells (the checks' findings), the link to
+  `www.example.com` and the news item dated 23 December (both from `rendered`),
+  two points of the site's rules.
+- **What it says of the checks is true:** nothing flagged for readability and
+  the heading structure.
+- It doesn't mention the contact's opening hours, which `checks-2` did. They are
+  in the read (the contact's `rendered`).
+
+### Case 7, the summary (`123329-c07.json`)
+
+- One read (7,701 characters), then the summary: three points, each fact in the
+  read (the 14 days, the fine, Fr. 20.– a person, the documents, whom to tell).
+- **The second step, "Wo steht das mit der Hundetaxe?", needs no read:** the
+  reply names the paragraph by its UUID (the accordion's text with "Fr. 120.– im
+  Jahr"). The page's text had no UUIDs.
+
+### Case 23, the rewrite (`123410-c23.json`)
+
+- Five requests, as in the runs before (`skills`, `skills-2`). The read is 5,935
+  characters in place of 4,838.
+- It finds the texts below the titles «Gesuch» and «Auflagen», and rewrites them
+  with `delegate_text_rewrite`. The one that was refused with a reason is
+  written again as the reason asks.
