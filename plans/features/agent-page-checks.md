@@ -274,3 +274,98 @@ label), and one in a paragraph (the label of the gallery's image): "outside
 every paragraph" was counted as the template. None of the eight is something an
 editor can change, wherever it is: where a finding is doesn't say who can fix
 it.
+
+## Proposed: a composition that was just written
+
+**State: proposed on 2026-12-27, not decided.** From the follow-ups: axe applies
+every rule in a composition (`axe-content-scope.md`), but nothing tells the
+agent to check one it wrote. It runs `get_page_issues` for a review only.
+
+### Measured
+
+In a throwaway sandbox of the German content, with the tools called as the model
+calls them (2026-12-27):
+
+- **The compositions the model wrote in the model test** (case 12, the runs
+  `baseline`, `new-prompt` and `skills`: three strips of facts, about 1,000
+  characters of source each), created again from their calls: no check flags
+  anything in any of the three.
+- **The jubilee page's eight compositions:** six with nothing flagged. One with
+  two texts over photos whose contrast axe can't measure ("to review"), one with
+  a placed image whose media has no alt text. Nothing that a change of a source
+  would fix.
+- **A composition with two planted mistakes** (a text of `#e4e4e4` on white, an
+  `<h5>` after the page's H3), checked right after `create_composition`: both
+  are reported, with the composition's UUID and the text's field
+  (`field_blokkli_composition_texts:faint`), the contrast with what axe measured
+  ("unzureichenden Kontrast von 1.27 (Vordergrundfarbe: #e4e4e4,
+  Hintergrundfarbe: #ffffff …) Erwartetes Kontrastverhältnis von 4.5:1"). After
+  an `edit_composition` that darkens the text, the contrast finding is gone and
+  the heading's stays. So the checks see a write at once, and what a write
+  brought can be told from what was there before.
+- **Time:** a run of all checks takes 127 to 162 ms on these pages, 340 ms the
+  first time (axe is loaded then). A write takes 230 to 300 ms.
+- **What a separate check costs:** a request more when `get_page_issues` comes
+  with the skill (about 480 tokens of definition in every conversation about a
+  composition), two when the model loads it first. The skill's own note on its
+  tools: "The six others came with this skill in the model test's conversations
+  and were never called: 3,000 tokens of definitions."
+
+### The two ways
+
+- **A. A line in the skill:** "after a write, run `get_page_issues` with the
+  composition's UUID". One or two requests more for every composition, to hear
+  "nothing flagged" in eleven of eleven of the compositions above. And an
+  instruction of a skill is followed or not: the routing's picks "differ with
+  every press" (`agent-follow-ups.md`).
+- **B. The write comes back with what the checks flag.** `create_composition`,
+  `edit_composition` and `update_composition` run the checks on the composition
+  once it's saved, and their result has `issues`, in the shape of
+  `get_page_issues`. Nothing when nothing is flagged: no request, no token. The
+  writes already work this way for the compiler's warnings; the skill's step 5
+  says "A written one may come back with warnings (raw values, CSS the browser
+  doesn't understand): fix those worth fixing."
+
+What Anthropic's docs say fits B ("Define tools", quoted above): "include only
+the fields Claude needs to reason about its next step", and fewer tools "reduce
+selection ambiguity".
+
+**Recommended: B.**
+
+### Open points
+
+1. **A or B.** Recommended: B.
+2. **Which findings a write returns.** Recommended: those of every check of the
+   site, within the composition and the paragraphs it places: what an editor
+   sees for it in the "Analyze" panel, and one rule to explain. The other way:
+   only what the source decides (axe and the heading structure), without an
+   image's alt text and the texts' readability.
+3. **An edit of a composition that already has findings.** Two of the jubilee
+   page's eight have (a contrast "to review", an alt text). Recommended: an edit
+   returns only what it brought, by a run before it and one after (a finding is
+   the same by its check, its title, its field and its excerpt). The other way:
+   every finding with every edit, 500 to 900 characters each time for those two,
+   about something the user didn't ask to change.
+4. **The page jumps for a moment at every write:** axe needs the page without
+   the artboard (`renderArtboard = !ui.isAnalyzing`), for about 130 ms, twice
+   for an edit with point 3. `get_page_issues` says so of itself ("The editor's
+   interface can disappear for a moment while a check runs"). Recommended:
+   accept it. Without axe there is nothing to gain here.
+5. **The words** (the skill's step 5, the three tools' descriptions) need one
+   conversation with the model, with a composition that has a finding: none of
+   the model test's cases writes one. A case to add, on the Strandbad: a section
+   with a photo and a large white heading over it (a contrast that axe can't
+   measure, and an image that may lack its alt text).
+
+### What it takes
+
+- The checks' run moves out of the tool `get_page_issues` into a helper of the
+  agent module, which the composition's tools use too.
+- A mutation tool can add to its result once its change is saved
+  (`MutationAction`, `toolsProvider`): today the result is built before.
+- The three tools, the skill's step 5, specs (the difference of two runs; E2E: a
+  planted contrast comes back with the create, not with a later edit that
+  doesn't touch it), the docs.
+
+Seen on the way: a skipped heading level is reported twice, by the editor's
+heading structure and by axe's `heading-order` (`agent-follow-ups.md`).

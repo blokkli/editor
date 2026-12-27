@@ -32,8 +32,14 @@ left as it is:
   then either fix the filter or drop `SVG` from it.
 - **Nothing tells the agent to check a composition it wrote.** axe applies every
   rule in a composition, and `get_page_issues` reports it, but the composition
-  skill doesn't name the tool: the agent runs it for a review only. To propose:
-  a line in the skill, after a write.
+  skill doesn't name the tool: the agent runs it for a review only. Proposed on
+  2026-12-27, not decided: the writes come back with what the checks flag
+  (`agent-page-checks.md`, "Proposed: a composition that was just written").
+- **A skipped heading level is reported twice** by `get_page_issues`: by the
+  editor's heading structure ("H3 → H5") and by axe's `heading-order`, about 400
+  characters each. On the 80 pages axe flags five pages for it, all of them
+  among those the editor's check flags. To decide: leave axe's rule out where
+  the editor's check is there.
 - **The description of `get_page_issues` is long:** about 480 tokens of
   definition when loaded, twice that of `get_readability_issues`.
 - **A toast lies over the panel's buttons** for the six seconds it's shown.
