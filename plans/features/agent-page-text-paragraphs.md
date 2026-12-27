@@ -1,8 +1,10 @@
 # The page's text names its paragraphs
 
-**State: proposed on 2026-12-27, not decided.** From the follow-ups ("A start
-with two reads of the same page"): a review reads the page twice, once for what
-it shows and once for the paragraphs' UUIDs.
+**State: proposed on 2026-12-27, not decided, and in question since the same
+day:** Jan asked why the agent goes to `get_page_text` first, and whether the
+tool makes sense at all ("Whether the tool makes sense", at the end). From the
+follow-ups ("A start with two reads of the same page"): a review reads the page
+twice, once for what it shows and once for the paragraphs' UUIDs.
 
 ## The problem
 
@@ -112,3 +114,79 @@ die Tabelle an.", should read the table's stored value before it writes.
   conversion, the tool's E2E spec.
 - The tool's description: the sentence "It has no UUIDs …" goes, one on the
   markers comes.
+
+## Whether the tool makes sense
+
+Jan, 2026-12-27: "the question is why the agent tends to go with get_page_text
+first. And if this tool even makes sense."
+
+### Why the agent reads it first
+
+It does where the tools' list says so, and nowhere else. The routing's check of
+2026-12-27 (`checks/routing/095104.json`, 28 first messages, three answers
+each):
+
+- `get_page_text` is picked in 10 of 84 answers: for the review (3 of 3), for
+  the two summaries (cases 7 and 15, 3 of 3 each) and once of three for "Mach
+  die Seite attraktiver."
+- A change gets `get_page_structure` (24 answers), `search_text` (12) or
+  `get_all_page_content` (12).
+
+Its line names those tasks: "what it says, for a summary, an answer or a review.
+A review also takes get_page_issues." The words on the review are of this work
+(the run `review-3`): before them a review got the readability skill and no
+read. The model then calls what was loaded for it.
+
+### What it's for
+
+Added on 2026-06-02 (`f634f16f8`), with the reason in the other read's
+description: `get_all_page_content` "does NOT follow references — a teaser
+appears with empty text".
+
+That gap is real. The content read takes a paragraph's own text from the edit
+state, and of a reference only the field's name:
+
+- **Strandbad:** 7 of 28 paragraphs have a reference. The news teaser and the
+  contact have no text at all, the link no address, the images no alt text.
+- **The jubilee page:** 25 of 33, 18 of them images with nothing.
+- **All 80 pages:** about 250 of 902 paragraphs are of such types (links,
+  teasers, images, contacts, fragments, charts).
+
+Three of the five points of the review `checks-2` are only in the rendered page:
+the link to `example.com`, the news item's date, the contact's opening hours.
+
+### What is wrong with it
+
+- **No UUIDs,** so a review reads the page twice (above).
+- **Only what is shown at the moment:** two of the Strandbad's three gallery
+  images aren't in it (10 paragraphs on two of the 80 pages). The content read
+  has all three.
+- **Addresses of image files:** 438 of the Strandbad's 4,578 characters, 2,019
+  of the jubilee page's 9,576.
+- **The same words as the content read,** mostly: 213,339 characters over the 80
+  pages against 197,976.
+- **Rendered isn't stored,** so its description and its result both warn never
+  to copy from it into a field.
+
+And it's one of three reads of the whole page (`get_page_structure`: 273,516
+characters over the 80 pages). For "Mach die Seite attraktiver." the routing
+picked each of the three once.
+
+### One cause, two ways
+
+No read has both the paragraphs (their UUIDs) and what they show.
+
+- **1. The page's text gets the paragraphs** (way A above). Small. Three reads
+  of the whole page stay, and the warning about rendered text matters more.
+- **2. The content read gets what a paragraph shows, and `get_page_text` goes.**
+  A paragraph with a reference, or without text of its own, also has what it
+  renders (the teaser's page with its date, the contact's hours, a link's
+  address, an image's alt text), and the read has the page's own fields. A
+  paragraph's own text stays the stored one. Then nothing rendered sits where a
+  text can be edited, a review and a summary need one read, and a tool, its
+  warnings and a choice of the routing go. Lost: what the page renders outside
+  its paragraphs and fields (the breadcrumb, what the layout adds).
+
+Way 2 isn't measured: how large the read gets, and whether a review and a
+summary are as good from it (cases 9, 7 and 15). The three points above are all
+in paragraphs with a reference, so it would have them.
