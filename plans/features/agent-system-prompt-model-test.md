@@ -109,8 +109,8 @@ R3, R8). The model starts with the reading tool that the routing loaded.
       be.
    5. _A review's start,_ built 2026-12-27 ("A review starts with the page's
       text and the readability check", below): three lines say what a review
-      reads with. Checked once: the skill is no longer picked for a review, the
-      page's text once of three. One line changed again, not checked yet.
+      reads with. Checked twice: a review gets both reads, and a fix of hard
+      texts now gets the page's text too, which it doesn't use.
    6. _What is left of the routing_ is in `agent-follow-ups.md`, "The routing":
       the read a change of a text starts with, `find_paragraphs`, an answer
       without a call.
@@ -966,12 +966,41 @@ two requests in the run `new-prompt`.
   three** (three of three the press before). The selection's note doesn't make
   that pick certain.
 
-**Changed once more by what that showed** (2026-12-27, not checked yet): the
-line of `get_readability_issues` says what it returns, and names the other read:
-"Find the texts of the page that are hard to read. It returns what it flags, not
-the page: a review takes it together with get_page_text." Both lines named a
-review, and the rule "one tool to read the page with is enough" picked the one
-whose line named it first.
+**Changed once more by what that showed** (2026-12-27): the line of
+`get_readability_issues` says what it returns, and names the other read: "Find
+the texts of the page that are hard to read. It returns what it flags, not the
+page: a review takes it together with get_page_text." Both lines named a review,
+and the rule "one tool to read the page with is enough" picked the one whose
+line named it first.
+
+**Checked again** (the run `review-2`, `review-2/routing/090842.json`: 84
+answers, all the model's):
+
+- **Case 9 gets both reads, three times of three:** `get_page_text` every time;
+  the check by itself twice, and once with the readability skill, which brings
+  its two other tools.
+- **A side effect: cases 10 and 22 get `get_page_text` too,** three times of
+  three each, and never before. Both ask for easier texts and get the skill, and
+  neither called `get_page_text` in a run: 250 tokens of a definition that isn't
+  used. The line's "together with get_page_text" is read for every use of the
+  check, not for a review alone.
+- **Case 8 got two reads in all three answers** (`get_page_structure` with
+  `get_page_text` twice, with `get_all_page_content` once), for
+  `get_page_structure` alone the press before. Its picks differ with every
+  press.
+- **Case 1 got `get_content_fields` three times of three** again.
+- **In all:** 1.2 skills and 1.6 tools an answer (1.2 and 1.5 the press before),
+  the median 1.9 s. Against the run `skills`: 141 tokens of the skills' tools
+  never called (104 the press before, 159 before the change), 176 of the
+  routing's own (162).
+
+**What the two wordings cost** (Sonnet 5.6's prices):
+
+- _The first_ ("for a review, or before they are made easier to read"): a review
+  loads the page's text itself two times of three, a request of 0.3 cents and
+  two to three seconds. Nothing for a fix of hard texts.
+- _The second,_ as built: nothing for a review. A fix of hard texts carries 250
+  tokens it doesn't use, about 0.07 cents a conversation and no time.
 
 ## The skills, as they are
 
