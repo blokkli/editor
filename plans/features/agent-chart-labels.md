@@ -1,10 +1,10 @@
 # What a chart shows in the content read
 
-**State: decided and built on 2026-12-27, the check with the model is open.**
-Jan: way A; the charts module's own label is left for later and noted (the
-follow-ups); the one conversation with the model, yes. "Decided and built", at
-the end. From the follow-ups ("The rendered text means to leave SVGs out and
-doesn't").
+**State: decided, built and checked with the model on 2026-12-27.** Jan: way A;
+the charts module's own label is left for later and noted (the follow-ups); the
+one conversation with the model, yes. "Decided and built" and "Checked with the
+model", at the end. From the follow-ups ("The rendered text means to leave SVGs
+out and doesn't").
 
 ## The problem
 
@@ -170,4 +170,19 @@ A chart of the sandbox is now its caption, `(image: <the label>)` and its
 footnotes: the E2E spec of the content read has the bar chart of the page "Data
 sources", seen failing with the axis run together.
 
-Open: the check with the model (one conversation on "Blockingen in Zahlen").
+## Checked with the model
+
+Jan, 2026-12-27, run `chart-labels` (`125709-conversation.json`): "Fasse diese
+Seite in drei Punkten zusammen." on "Blockingen in Zahlen".
+
+- Two requests, one read: 4,859 characters, 17 paragraphs, three charts. Each
+  chart is its caption, `(image: <the label>)` and its footnote.
+- **The shares of the languages in the reply are the chart's:** "58 % sprechen
+  hauptsächlich Deutsch, 34 % Französisch und 8 % eine andere Sprache". The
+  page's text says "knapp sechs von zehn" and "ein Drittel"; the 8 % are in the
+  chart only.
+- The other figures are in the texts and the table (15 240 inhabitants, 6950
+  households, 68 million francs), and each is as the read has it.
+- The reply doesn't use the values of the bar chart (the population by year): a
+  summary in three points had no need of them. So the check shows that a chart's
+  label is read and used, not that a row of years is.
