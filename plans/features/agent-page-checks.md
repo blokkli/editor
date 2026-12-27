@@ -112,18 +112,34 @@ runs, from the page's Markdown (`![](…/jetty-view.jpg)`), and called it
 
 ## The design
 
-**One tool, `get_page_issues`, in place of `get_readability_issues`.** It runs
-the page's analyzers and returns what they flag.
+**A second tool, `get_page_issues`, beside `get_readability_issues`.** It runs
+the page's analyzers and returns what they flag, as the "Analyze" panel has it.
 
-- **Parameters:** `uuids` (optional, as today: only what is in these
-  paragraphs), and `only: "readability"` (optional: the readability analyzers
-  alone, for the fix of hard texts, without the on-demand checks).
+The first proposal was one tool in place of `get_readability_issues`. Jan
+(2026-12-27): the agent can fix almost every readability issue and few of the
+others, and readability is reported in another way than the rest. Both hold:
+
+- _The two serve different tasks._ `get_readability_issues` is the start of a
+  fix: its result is the fields with their flagged texts, which is what
+  `delegate_text_rewrite` takes and what the prompt "Fix readability" reads in
+  code. The other checks are for a report: of the sandbox's, the agent can act
+  on a text in the wrong language and on some validation errors, and not on an
+  alt text (the media's), a heading's level (the template's) or what axe finds.
+- _One tool would have needed a switch_ (`only: "readability"`) to be the old
+  tool again, and would have put two shapes of result behind one name.
+
+So the readability tool, its skill and its prompt stay as they are, and the new
+tool is the report.
+
+- **It treats every analyzer alike.** The readability analyzer is one of them:
+  its findings come as the panel shows them (the paragraph, the field, a score
+  and an excerpt), enough to name the texts in a review. No case of its own.
+- **Parameters:** `uuids` (optional: only what is in these paragraphs).
 - **What it returns:** the results with the status `violation` or `incomplete`,
   never a pass. Per result: the check's label, the title, the status, the
   impact, the description as text. Per finding: the paragraph's UUID, the
-  field's name, the score, and a text. For a readability finding that text is
-  the flagged text, as today; for another finding it's an excerpt that says
-  which element (a heading's words, an image's file name).
+  field's name, the score, and an excerpt that says which element (a text's
+  first words, a heading's words, an image's file name).
 - **Which checks ran** is part of every result: the ones that flagged something,
   the ones that found nothing, and the ones that didn't run with the reason. So
   the model's sentence about what was checked can be true (F2).
@@ -134,19 +150,24 @@ the page's analyzers and returns what they flag.
   them (`uuids`).
 - **Always declared.** The validations are always there, so the tool always has
   a check; `get_page_text`'s line "A review also takes …" then holds on every
-  site. With `only: "readability"` and no readability analyzer, it says so.
+  site.
 - **In the structure view** it returns an error that says so: the page isn't
   rendered.
+- **Its description says that it reports:** what it finds is mostly for the user
+  to act on, and hard texts are fixed with the readability skill.
 - **No list of checks in the system prompt:** it would be per project and in the
   interface's language. `pageContext.analyzers` goes.
 
-**What follows from the one tool:**
+**What else changes:**
 
-- The skill `assess-and-fix-readability` lists `get_page_issues` and calls it
-  with `only: "readability"`; the prompt "Fix readability" too.
-- `get_page_text`'s line names `get_page_issues` for a review.
+- `get_page_text`'s line names `get_page_issues` for a review, in place of
+  `get_readability_issues`: the report has the hard texts too.
 - The docs of `getAnalyzers` say what makes a finding useful to the agent: a
   node's `uuid`, or a target inside the paragraph.
+
+**The overlap that stays:** both tools know which texts are hard to read. Their
+lines have to keep them apart: one finds the texts to make easier, the other
+says what the editor's checks flag. The routing's check shows whether they do.
 
 **Not in it:**
 
@@ -156,10 +177,10 @@ the page's analyzers and returns what they flag.
 
 ## To decide
 
-1. **One tool or two.** One tool that replaces `get_readability_issues`
-   (recommended: one line for the routing to pick, and a review reads with two
-   tools, not three), or a second tool beside it for the other checks (nothing
-   of the readability flow changes, and the two overlap).
+1. **One tool or two.** Two (recommended, after Jan's remark: above). One tool
+   in place of `get_readability_issues` would be one line for the routing to
+   pick, and would change the readability flow that the model test has shown to
+   work.
 2. **The on-demand checks (axe).** Run them with the others (recommended: the
    result is what "Analyze Page" gives), which hides the editor's interface, the
    agent's panel included, for about a third of a second a call. Or never run
@@ -172,7 +193,8 @@ the page's analyzers and returns what they flag.
 - Unit: the mapping from results to what the model gets (statuses, the paragraph
   and field of a target, the count of the template's, the ignored, the cap).
 - E2E, the tool alone (`runAgentTool`): the fixtures' pages with an image
-  without an alt text, with validation errors, with a wrong heading structure;
-  the prompt "Fix readability" still fixes.
-- With the model, by Jan: "Route the cases" once (cases 9, 10, 22), and the
-  conversations of cases 9, 10, 22 and 23.
+  without an alt text, with validation errors, with a wrong heading structure; a
+  page with hard texts (they come as the panel has them).
+- With the model, by Jan: "Route the cases" once (case 9 with the report, cases
+  10 and 22 with the readability skill as before), and the conversation of
+  case 9.
