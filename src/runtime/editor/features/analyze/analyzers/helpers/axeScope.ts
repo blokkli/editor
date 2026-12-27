@@ -1,0 +1,120 @@
+import type { AxeResults, ImpactValue, NodeResult, Result } from 'axe-core'
+import type { Place } from './place'
+
+/**
+ * Which of axe's findings the editor reports. axe checks the whole document
+ * with every rule, and most of what it flags is the site's: its template, its
+ * design, its components. Nobody can change that in the editor, and it's the
+ * same on every page.
+ *
+ * So a finding is reported by where its element is (`Place`): every rule in
+ * markup that is content, the rules that the content decides in a paragraph or
+ * a field of the page, and nothing of the rest.
+ */
+
+/**
+ * axe's categories of what an editor enters: alt texts, the names of links and
+ * headings, tables, lists, the order of headings, the language of a passage,
+ * a video's captions. The others are the design's and the components'.
+ */
+export const CONTENT_CATEGORIES = [
+  'cat.text-alternatives',
+  'cat.name-role-value',
+  'cat.tables',
+  'cat.structure',
+  'cat.semantics',
+  'cat.language',
+  'cat.time-and-media',
+]
+
+/**
+ * Rules that are reported nowhere: axe can't look into another site's frame,
+ * and nobody can change that.
+ */
+const OFF = ['frame-tested']
+
+type Rule = Pick<Result, 'id' | 'tags'>
+
+/** Whether what an editor enters decides the rule's outcome. */
+export function isContentRule(rule: Rule): boolean {
+  if (rule.tags.some((tag) => CONTENT_CATEGORIES.includes(tag))) {
+    return true
+  }
+  // A missing name is the content's too where axe files it under ARIA: a
+  // tab's label is an editor's text, as a link's is.
+  return rule.tags.includes('cat.aria') && rule.id.endsWith('-name')
+}
+
+/** Whether a finding of the rule is reported for an element at the place. */
+export function isReported(rule: Rule, place: Place): boolean {
+  if (OFF.includes(rule.id)) {
+    return false
+  }
+  if (place === 'markup') {
+    return true
+  }
+  return place === 'content' && isContentRule(rule)
+}
+
+const IMPACTS: ImpactValue[] = ['minor', 'moderate', 'serious', 'critical']
+
+function highestImpact(nodes: NodeResult[]): ImpactValue | undefined {
+  const index = Math.max(
+    ...nodes.map((node) => IMPACTS.indexOf(node.impact ?? null)),
+  )
+  return IMPACTS[index]
+}
+
+type Results = Pick<
+  AxeResults,
+  'violations' | 'incomplete' | 'passes' | 'inapplicable'
+>
+
+/**
+ * A run's results with only the elements that are reported at their place. A
+ * rule that has no element left had nothing to check: it's listed as not
+ * applicable.
+ */
+export function scopeResults(
+  results: Results,
+  placeOf: (node: NodeResult) => Place,
+): Results {
+  const scoped = (list: Result[]): Result[] =>
+    list.flatMap((result) => {
+      const nodes = result.nodes.filter((node) =>
+        isReported(result, placeOf(node)),
+      )
+      if (!nodes.length) {
+        return []
+      }
+      return {
+        ...result,
+        nodes,
+        // The result's impact is its worst element's.
+        impact: highestImpact(nodes) ?? result.impact,
+      }
+    })
+
+  const violations = scoped(results.violations)
+  const incomplete = scoped(results.incomplete)
+  const passes = scoped(results.passes)
+
+  const listed = new Set(
+    [...violations, ...incomplete, ...passes].map((result) => result.id),
+  )
+  const inapplicable: Result[] = []
+  for (const result of [
+    ...results.inapplicable,
+    ...results.violations,
+    ...results.incomplete,
+    ...results.passes,
+  ]) {
+    if (listed.has(result.id) || OFF.includes(result.id)) {
+      continue
+    }
+    listed.add(result.id)
+    inapplicable.push({ ...result, nodes: [], impact: null })
+  }
+
+  return { violations, incomplete, passes, inapplicable }
+}

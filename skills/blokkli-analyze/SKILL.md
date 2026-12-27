@@ -100,7 +100,7 @@ factory function; call it to get the analyzer.
 | `headingStructureAnalyzer()` | Exactly one H1, at least one H2, no skipped levels        | Continuous |
 | `altTextAnalyzer()`          | Images without alt text                                   | Continuous |
 | `readabilityAnalyzer()`      | Hard-to-read text (needs a readability engine, see above) | Continuous |
-| `axeAnalyzer(options?)`      | axe-core accessibility rules on the raw page              | Manual     |
+| `axeAnalyzer(options?)`      | axe-core accessibility rules, of what editors can change  | Manual     |
 
 With the Drupal adapter, extend the adapter it returns:
 
@@ -137,6 +137,14 @@ export default defineBlokkliEditAdapter(async (ctx) => {
 })
 ```
 
+`axeAnalyzer()` reports a finding by where its element is: the rules that the
+content decides (alt texts, names, tables, the order of headings) in paragraphs
+and the page's fields, every rule in markup that is content (the class
+`bk-analyze-full`, which compositions have), and nothing of the site's template.
+`axeAnalyzer({ scope: 'page' })` reports every rule on the whole document, for
+developers: offer it when the developer wants an audit of the site, not a check
+for editors.
+
 Only add the analyzers the developer actually wants. Ask if unclear; e.g. the
 heading structure analyzer makes no sense if the page layout renders the H1
 outside of blökkli.
@@ -156,6 +164,8 @@ implement both methods, and return the stored identifiers as
   heading).
 - Add the class `bk-skip-heading-structure` to the provider root element to
   disable the heading structure analyzer for the whole page.
+- Add the class `bk-analyze-full` to markup that is content, such as an HTML
+  embed that editors write: the axe analyzer then applies every rule inside it.
 
 ## Creating a custom analyzer
 

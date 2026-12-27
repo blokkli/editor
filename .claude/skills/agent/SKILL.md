@@ -401,10 +401,12 @@ Tools use an MCP-inspired pattern with Zod schemas for parameters.
   every analyzer of the editor (`app.analyze`), the on-demand ones on the raw
   page (`ui.isAnalyzing`, as "Analyze Page" does), and returns what they flag
   with the paragraph and field of each target (`get_page_issues/report.ts` makes
-  the result, without the DOM). It treats every analyzer alike.
-  `get_readability_issues` is the start of a fix: the flagged texts by field,
-  from the readability provider, for `delegate_text_rewrite`. A review reads the
-  first (`get_page_text`'s line names it), the readability skill the second.
+  the result, without the DOM). It treats every analyzer alike: what axe leaves
+  out (the site's template and design) is the axe analyzer's own
+  (`analyzers/helpers/axeScope.ts`). `get_readability_issues` is the start of a
+  fix: the flagged texts by field, from the readability provider, for
+  `delegate_text_rewrite`. A review reads the first (`get_page_text`'s line
+  names it), the readability skill the second.
 - **A permission is checked when the tool runs**, never with `isAvailable`
   (which is for what the site has): the tools are the head's beginning, and a
   list that differs by user is shared by nobody in the provider's cache. The

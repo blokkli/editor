@@ -3,6 +3,7 @@
   <div
     v-if="rendered"
     ref="root"
+    class="bk-analyze-full"
     :data-bkc="rendered.scope"
     :style="frameStyle"
   >
@@ -127,6 +128,9 @@ const CHECK_CONTEXT: CheckContext = {
   reservedIds,
 }
 
+// The wrapper has the class "bk-analyze-full": the markup and the styles in it
+// are content, so the editor's axe analyzer applies every rule inside it
+// (src/runtime/editor/features/analyze/analyzers/helpers/place.ts).
 const root = useTemplateRef('root')
 /** The look of the site's controls: the project's, or blökkli's. */
 const controlStyles = controlCss(useCompositionAdapter().styles)

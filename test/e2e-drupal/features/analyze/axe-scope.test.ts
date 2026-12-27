@@ -1,0 +1,106 @@
+import { setup } from '@nuxt/test-utils/e2e'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import type { Page } from 'playwright-core'
+import { addBlock } from '../../support/blocks'
+import {
+  analyzeResult,
+  expandAnalyzeNodes,
+  openSidebar,
+} from '../../support/sidebar'
+import {
+  resetSandbox,
+  sandboxHost,
+  seedUuid,
+  workerSandbox,
+} from '../../support/sandbox'
+import { editorPath, openEditor } from '../../support/session'
+
+/**
+ * What axe reports, by where an element is: every rule in a composition, whose
+ * markup and styles are content; the rules that the content decides in a
+ * paragraph; nothing of the site's template
+ * (src/runtime/editor/features/analyze/analyzers/helpers/axeScope.ts).
+ *
+ * On content/nodes/seeded-composition.yml: a composition with a link placed in
+ * it, and a text paragraph that the spec adds. Four places each get a
+ * button without a name (`button-name`, a rule of the content's) and a text of
+ * too little contrast (`color-contrast`, a rule of the design's), and axe runs
+ * once. axe names an element with an id by it.
+ */
+describe('Analyze — what axe reports, by place', async () => {
+  const sandbox = workerSandbox()
+  await setup({ host: sandboxHost(sandbox) })
+
+  let page: Page
+
+  /** Waits for a result's row to list these elements, by their ids. */
+  async function expectStaged(id: string, expected: string[]) {
+    const row = analyzeResult(page, id, 'violation')
+    await expect.poll(() => row.count(), { timeout: 10000 }).toBe(1)
+    await expandAnalyzeNodes(row)
+    const targets = row.locator('[data-test="analyze-target-button"]')
+    await expect
+      .poll(async () =>
+        (await targets.allTextContents()).map((label) => label.trim()).sort(),
+      )
+      .toEqual(expected)
+  }
+
+  beforeAll(async () => {
+    resetSandbox(sandbox)
+    page = await openEditor(
+      sandbox,
+      'Anna Keller',
+      editorPath('/en/seeded-composition', 'seeded-composition'),
+    )
+    const text = await addBlock(page, { bundle: 'text' })
+
+    await page.evaluate(
+      ({ text, link }) => {
+        const places: Record<string, Element> = {
+          template: document.body,
+          paragraph: document.querySelector(`[data-bk-uuid="${text}"]`)!,
+          composition: document.querySelector('[data-bkc]')!,
+          placed: document.querySelector(
+            `[data-bkc] [data-bk-uuid="${link}"]`,
+          )!,
+        }
+        for (const [name, parent] of Object.entries(places)) {
+          const button = document.createElement('button')
+          button.id = 'button-' + name
+          const faint = document.createElement('p')
+          faint.id = 'faint-' + name
+          faint.textContent = 'A text of too little contrast'
+          faint.style.color = 'rgb(210, 210, 210)'
+          faint.style.backgroundColor = 'rgb(255, 255, 255)'
+          parent.append(button, faint)
+        }
+      },
+      { text, link: seedUuid('paragraph', 'seeded-more') },
+    )
+
+    await openSidebar(page, 'analyze')
+    await page.locator('[data-test="analyze-run"]').click()
+  })
+
+  afterAll(async () => {
+    await page.close()
+  })
+
+  test("reports a rule of the content's in a paragraph and in a composition, not in the template", async () => {
+    await expectStaged('button-name', [
+      '#button-composition',
+      '#button-paragraph',
+      '#button-placed',
+    ])
+  })
+
+  // The link placed in the composition is a paragraph of the site's, but its
+  // colours are often the composition's.
+  test("reports a rule of the design's in a composition only", async () => {
+    await expectStaged('color-contrast', [
+      '#faint-composition',
+      '#faint-placed',
+    ])
+  })
+})

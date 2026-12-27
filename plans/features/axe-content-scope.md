@@ -1,8 +1,8 @@
 # axe reports what is the content's
 
-**State: proposed on 2026-12-27, to decide** ("To decide"). From
-`agent-follow-ups.md`; Jan asked for it as a feature of its own
-(`agent-page-checks.md`, point 3 of "Decided").
+**State: built on 2026-12-27, not checked with the model yet** ("To check").
+Decided with Jan the same day ("Decided"). From `agent-follow-ups.md`; Jan asked
+for it as a feature of its own (`agent-page-checks.md`, point 3 of "Decided").
 
 ## The problem
 
@@ -114,21 +114,55 @@ Computed from the measurement:
 - A component's contrast or ARIA mistake is no longer reported outside a
   composition. That is what is asked for; `scope: 'page'` has it.
 
-## To decide
+## Decided
 
-1. **The mark:** a class on the wrapper (recommended, as the analyzers already
-   have one), or a call with which a module names its selector to the editor (as
-   `types.addBlockTextsResolver`).
-2. **Placed paragraphs in a composition:** every rule (recommended, one place),
-   or the content's rules only.
-3. **The default:** the content (recommended, Jan: "excluded in general"). A
-   project then sees fewer findings of axe after an update.
+Jan, 2026-12-27, "yes" to all three as recommended:
+
+1. **The mark** is a class on the wrapper, `bk-analyze-full`.
+2. **A paragraph placed in a composition** gets every rule.
+3. **The default** is the content.
+
+## As built
+
+- `src/runtime/editor/features/analyze/analyzers/helpers/place.ts`: the class
+  and `placeOf(element)`. The content is what is inside `[data-bk-uuid]`,
+  `[data-blokkli-editable-field]` or `[data-blokkli-droppable-field]`.
+- `helpers/axeScope.ts`, without the DOM: which rules the content decides
+  (`isContentRule`), what is reported where (`isReported`), and a run's results
+  by place (`scopeResults`). A result that loses elements gets the impact of
+  what is left.
+- `analyzers/axe.ts`: the option `scope`. With `content`, the run asks for each
+  node's element (`elementRef`). An element in a frame or a shadow tree has the
+  place of its frame or its host.
+- `CompositionRenderer`: the class on the wrapper.
+- A new category of axe is the site's until it's put with the content's: the
+  spec fails for a rule whose category is on neither side.
 
 ## To check
 
-- Unit: which rules are the content's (from axe's own list, so a new rule of axe
-  has a place), and what is kept of a result by place.
-- E2E: a composition with a text of too little contrast is reported; the
-  template's findings are not; `scope: 'page'` has both.
+- Unit (`helpers/axeScope.spec.ts`): which rules are the content's, from the
+  installed axe's own list; what is reported at each place; what is left of a
+  run's results, and as what a rule is listed that has no element left.
+- E2E (`features/analyze/axe-scope.test.ts`): a button without a name and a text
+  of too little contrast, in the template, in a paragraph, in a composition and
+  in a paragraph placed in it. The button is reported in the three that are
+  content, the text in the composition's two. Seen failing against the code
+  before: it reported the template's, and the paragraph's contrast.
+  `scope: 'page'` is the run's results as they are: no spec of its own.
+- Measured again on the 80 pages: "Measured again", below.
 - With the model, by Jan: case 9 again, whose result should be about 500
   characters; and a review of the jubilee page.
+
+## Measured again
+
+The same 80 pages with the filter as built (2026-12-27), and what it was
+computed to leave is what it leaves:
+
+| Rule             | Before          | With the filter                                        |
+| ---------------- | --------------- | ------------------------------------------------------ |
+| `color-contrast` | 727 on 80 pages | 2 on 1 page, both in a composition of the jubilee page |
+| `heading-order`  | 7 on 7 pages    | 5 on 5 pages, in teasers and contacts                  |
+| `empty-heading`  | 5 on 3 pages    | 5 on 3 pages, in teaser lists                          |
+| `frame-tested`   | 2 on 2 pages    | none                                                   |
+
+No element outside a paragraph, a field of the page or a composition is left.

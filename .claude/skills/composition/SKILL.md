@@ -151,6 +151,12 @@ it's disabled.
   mechanic out.
 - **`guide.md`** is the agent's whole text about the component: what it's for,
   its parts and states to style, an example.
+- **The accessibility check:** the renderer's wrapper has the class
+  `bk-analyze-full`, so the editor's axe analyzer applies every rule inside a
+  composition, its placed paragraphs included (elsewhere only the rules that the
+  content decides, `analyzers/helpers/axeScope.ts`): the agent wrote the markup
+  and the CSS and can fix them. `get_page_issues` reports the findings. axe
+  checks what is rendered: not a closed dialog, nor a tab that isn't shown.
 - Tests: `runtime/blokkli/composition/components/definitions.spec.ts`, the
   mechanics' specs, and
   `test/e2e-drupal/features/composition/own-component.test.ts` (the sandbox's

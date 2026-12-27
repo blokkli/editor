@@ -113,7 +113,35 @@ exported from `#blokkli/analyzer`:
   least one H2, no skipped levels)
 - `altTextAnalyzer` — checks that images have alt text
 - `readabilityAnalyzer` — scores text readability
-- `axeAnalyzer` — runs axe-core accessibility rules
+- `axeAnalyzer` — runs axe-core accessibility rules, and reports what can be
+  changed in the editor (see below)
+
+### What axe reports
+
+axe checks the whole document with every rule. Most of what it flags is the
+site's: its template, its design, its components. Nobody can change that in the
+editor, and it's the same on every page. So `axeAnalyzer()` reports a finding by
+where its element is:
+
+| Where                                                                             | Reported                      |
+| --------------------------------------------------------------------------------- | ----------------------------- |
+| Markup that is content: inside an element with the class `bk-analyze-full`        | every rule                    |
+| A paragraph, or a field of the page (`v-blokkli-editable`, `v-blokkli-droppable`) | the rules the content decides |
+| The rest of the document                                                          | nothing                       |
+
+- **Markup that is content** is written for the page, not by the site's
+  developers, so its colours and its ARIA can be fixed where it's written. The
+  [composition module](/modules/composition/) marks every composition. Add the
+  class to markup of your own that is content, such as an HTML embed.
+- **The rules the content decides** are axe's categories of what an editor
+  enters: alt texts (`cat.text-alternatives`), the names of links, buttons and
+  headings (`cat.name-role-value`), tables, lists and the order of headings
+  (`cat.tables`, `cat.structure`, `cat.semantics`), the language of a passage
+  (`cat.language`) and captions (`cat.time-and-media`). And the rules of
+  `cat.aria` for a missing name, such as a tab without a label.
+- `frame-tested` is never reported: axe can't look into another site's frame.
+- **The whole audit,** every rule on the whole document, is
+  `axeAnalyzer({ scope: 'page' })`: for the site's developers.
 
 ### Result and node fields
 

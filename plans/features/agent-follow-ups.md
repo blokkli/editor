@@ -24,11 +24,14 @@ left as it is:
 - **A conversation that can't be continued** isn't shown read-only.
 - **A stored user message that fails its schema** gets a new id when it's read
   (`app/helpers/parseConversationData.ts`) and would count as lost.
-- **axe flags what only developers can change:** on every page, in the "Analyze"
-  panel and in the agent's `get_page_issues` (727 elements of "color-contrast,
-  incomplete" on the 80 pages of the German content). Proposed in
-  `axe-content-scope.md`, to decide: every rule in a composition, the content's
-  rules in paragraphs and the page's fields, nothing of the template.
+- **What axe reports by place isn't checked with the model** (built 2026-12-27,
+  `axe-content-scope.md`): case 9 again, whose result of `get_page_issues`
+  should be about 500 characters, and a review of the jubilee page, whose
+  compositions axe now checks with every rule.
+- **Nothing tells the agent to check a composition it wrote.** axe applies every
+  rule in a composition, and `get_page_issues` reports it, but the composition
+  skill doesn't name the tool: the agent runs it for a review only. To propose:
+  a line in the skill, after a write.
 - **The description of `get_page_issues` is long:** about 480 tokens of
   definition when loaded, twice that of `get_readability_issues`.
 - **A toast lies over the panel's buttons** for the six seconds it's shown.

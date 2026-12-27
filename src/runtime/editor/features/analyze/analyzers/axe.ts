@@ -9,6 +9,9 @@ import type {
 import type { AnalyzeNode, AnalyzeResult, AnalyzeStatus } from './types'
 import { falsy } from '#blokkli/helpers'
 import { escapeHtml } from '#blokkli/editor/helpers/string'
+import { scopeResults } from './helpers/axeScope'
+import { placeOf } from './helpers/place'
+import type { Place } from './helpers/place'
 
 // Descriptions are HTML, axe's texts are text: its help names elements
 // ("<dl> elements must…"), and its summaries quote the page's values.
@@ -26,6 +29,27 @@ function mapAxeNode(node: NodeResult): AnalyzeNode {
         return v
       })
       .filter(falsy),
+  }
+}
+
+/**
+ * Where a node's element is. One in a frame or in a shadow tree has no element
+ * of the document: its place is its frame's or its host's.
+ */
+function placeOfNode(node: NodeResult): Place {
+  if (node.element) {
+    return placeOf(node.element)
+  }
+  const first = node.target[0]
+  const selector = Array.isArray(first) ? first[0] : first
+  if (typeof selector !== 'string') {
+    return 'template'
+  }
+  try {
+    const element = document.querySelector(selector)
+    return element ? placeOf(element) : 'template'
+  } catch {
+    return 'template'
   }
 }
 
@@ -114,7 +138,20 @@ export default defineAnalyzer<{
    * Run options passed to axe-core.
    */
   runOptions?: RunOptions
+
+  /**
+   * What is reported.
+   *
+   * - `content` (the default): what can be changed in the editor. Every rule
+   *   in markup that is content (the class `bk-analyze-full`, which a
+   *   composition has), the rules that the content decides in paragraphs and
+   *   the page's fields (alt texts, names, tables, the order of headings), and
+   *   nothing of the site's template.
+   * - `page`: every rule on the whole document, for the site's developers.
+   */
+  scope?: 'content' | 'page'
 }>((options) => {
+  const scope = options?.scope ?? 'content'
   const userExclude = options?.exclude ?? []
   const elementContext: ContextObject = {
     exclude: [
@@ -145,8 +182,14 @@ export default defineAnalyzer<{
       }
 
       return axe
-        .run(elementContext, options?.runOptions ?? {})
-        .then((result) => {
+        .run(elementContext, {
+          ...options?.runOptions,
+          // A node's place is read from its element.
+          elementRef: scope === 'content' || options?.runOptions?.elementRef,
+        })
+        .then((all) => {
+          const result =
+            scope === 'content' ? scopeResults(all, placeOfNode) : all
           return [
             ...mapAxeResults(result.incomplete, 'incomplete'),
             ...mapAxeResults(result.inapplicable, 'inapplicable'),
