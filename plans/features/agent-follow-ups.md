@@ -38,13 +38,19 @@ left as it is:
   image it shows, so the others' alt texts aren't read (9 of 901 paragraphs on
   the 80 pages). The checks have the same limit. To decide: whether that
   matters, and if so where the alt text comes from (the media, not the page).
-- **The editor's heading check reports what nobody can change in the editor**
+- **The editor's heading check reports what the content doesn't decide**
   (`headingStructure.ts`): it has no scope by place, as axe's has
   (`helpers/place.ts`). On the 80 pages, two of its seven skipped levels are in
-  the list of an overview page (not a paragraph, not a field), and "no H2" is
-  flagged on 15 pages: 7 of the 8 events, 3 of the 5 publications, short pages
-  of one or two paragraphs. To decide: whether a finding outside a paragraph and
-  a field is reported, and whether a page without an H2 is a finding at all.
+  the list of an overview page (the template's), and "no H2" is flagged on 15
+  pages, by the type's template: 7 of the 8 events, none of the 28 detail pages.
+  Proposed on 2026-12-27, not decided: a skipped level by the heading's place,
+  and no finding "no H2" (`heading-structure-scope.md`).
+- **A heading that is only empty while editing is reported as empty** (axe's
+  `empty-heading`): a component that shows its field's own value in the editor
+  and a fallback to visitors, as the sandbox's teaser list does with its title.
+  5 headings on 3 of the 80 pages. The checks read the editor's page. To decide:
+  whether that is the site's to solve (a placeholder that isn't the heading's
+  text), or the check's.
 - **The description of `get_page_issues` is long:** about 480 tokens of
   definition when loaded, twice that of `get_readability_issues`.
 - **A toast lies over the panel's buttons** for the six seconds it's shown.
