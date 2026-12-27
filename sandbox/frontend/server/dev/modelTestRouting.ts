@@ -10,7 +10,10 @@ import { z } from 'zod'
 const recordSchema = z.looseObject({
   run: z.string(),
   startedAt: z.number(),
-  messages: z.array(z.looseObject({ case: z.number().int() })).max(500),
+  // A probe has no case: only the routing is asked.
+  messages: z
+    .array(z.looseObject({ case: z.number().int().nullable() }))
+    .max(500),
 })
 
 export default defineEventHandler(async (event) => {

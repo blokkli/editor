@@ -123,12 +123,13 @@ it: `docs/modules/agent/architecture.md`, "The Conversation's History".
   tools, the beginning of every request, differ between pages.
 - **The routing request** (`helpers/routing.ts`, `preprocessPrompt`) has one
   system block, kept an hour (`LISTS_LIFETIME`), and the user's words as its
-  only message. Nothing of the message or of the page's state goes into the
-  block: every first message on pages with the same skills and tools reads it
-  from the provider's cache. The block has what the model starts with (the tools
-  that are always loaded, by name), the skills (description, and the lazy tools
-  each loads), the lazy tools (`formatToolGroups`, the lines of the system
-  prompt's "Tools to load") and the rules to pick by. Tools are sorted by name.
+  only message, with a note of what is selected (below). Nothing of the message
+  or of the page's state goes into the block: every first message on pages with
+  the same skills and tools reads it from the provider's cache. The block has
+  what the model starts with (the tools that are always loaded, by name), the
+  skills (description, and the lazy tools each loads), the lazy tools
+  (`formatToolGroups`, the lines of the system prompt's "Tools to load") and the
+  rules to pick by. Tools are sorted by name.
   - It runs at effort `low` where the provider says the model takes one
     (`capabilities(model).effort`). The call of `route_prompt` isn't forced: the
     block's last sentence asks for it. A forced call has no thinking, and the
@@ -141,12 +142,20 @@ it: `docs/modules/agent/architecture.md`, "The Conversation's History".
     the interface's language.
   - The rules and the skills' descriptions decide what a conversation starts
     with: check a change with the routing's check ("The Model Test", below).
+- **The routing is told what is selected,** as types: the editor sends the type
+  of each selected paragraph (`selectedBundles` of the routing request, empty
+  when nothing is selected; `agent.route(prompt, selectedBundles)`), and the
+  server makes a note of it that follows the user's words (`selectedTypesNote`
+  in `helpers/selectionNote.ts`: the types and how many of each, or that nothing
+  is selected). No UUIDs and no texts. A provider sends a note with the system's
+  authority, so a type that the page's context doesn't name is counted without
+  its name. Without `selectedBundles` there is no note. The note's words and the
+  block's sentences about it are the ones the model was checked with.
 - **The routing loads no tool for what a message comes with**
   (`COMES_WITH_THE_MESSAGE` in `helpers/routing.ts`: `get_selected_paragraphs`).
-  The routing model sees the user's words and not the notes, and the
-  conversation's model calls a tool that was loaded for its message: a request
-  for the selection it already has (seen in the model test). A new tool that
-  returns what a note says belongs there.
+  The conversation's model calls a tool that was loaded for its message: a
+  request for the selection it already has (seen in the model test). A new tool
+  that returns what a note says belongs there.
 - **Notes** (`{ type: 'note', text, data? }`) are what the editor observed: the
   editor's state (`helpers/pageStateNote.ts`), the user's language
   (`helpers/language.ts`), the selection (`helpers/selectionNote.ts`), the

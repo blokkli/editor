@@ -18,14 +18,41 @@ export type Pick = {
   ms?: number
 }
 
-/** A case's first prompt, with the routing's answer each time it was asked. */
+/**
+ * A prompt, with the routing's answer each time it was asked: a case's first
+ * prompt, or a probe, which only the routing is asked and no run has.
+ */
 export type RoutedMessage = {
-  case: number
-  conversation: string
-  /** The case is its conversation's first in a run. */
-  opens: boolean
   text: string
+  /**
+   * The types of the paragraphs that were selected, as the routing was told.
+   * A file from before the routing was told has none.
+   */
+  selection?: string[]
   picks: Pick[]
+} & (
+  | {
+      case: number
+      conversation: string
+      /** The case is its conversation's first in a run. */
+      opens: boolean
+    }
+  | { case: null; probe: string }
+)
+
+/** The first prompt of each case that was routed: what a run has it by. */
+export function casePrompts(messages: RoutedMessage[]): Map<number, string> {
+  return new Map(
+    messages.flatMap((message): [number, string][] =>
+      message.case === null ? [] : [[message.case, message.text]],
+    ),
+  )
+}
+
+/** What was selected, in words: null for a file that doesn't say. */
+export function selected(message: RoutedMessage): string | null {
+  if (!message.selection) return null
+  return message.selection.join(', ') || 'nothing'
 }
 
 export type Tool = {
@@ -291,7 +318,8 @@ export function compare(
     loadRequests: 0,
   }
   for (const message of messages) {
-    const part = parts.get(message.case)
+    // A probe is no case of a run.
+    const part = message.case === null ? undefined : parts.get(message.case)
     if (!part) continue
     result.cases++
     result.loadRequests += part.loadRequests

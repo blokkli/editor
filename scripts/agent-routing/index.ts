@@ -2,10 +2,12 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import {
   brought,
+  casePrompts,
   caseParts,
   cents,
   compare,
   seconds,
+  selected,
   skillTools,
   tally,
   tokens,
@@ -19,8 +21,9 @@ import {
 /**
  * Reads what the panel "Model test" stored with "Route the cases": the
  * routing's picks for each case's first prompt, as a conversation's first
- * message. Says how often it picked each skill and tool, whether it picked
- * the same every time, and what the requests cost.
+ * message, and for the probes (prompts on a selection that no case starts
+ * with). Says how often it picked each skill and tool, whether it picked the
+ * same every time, and what the requests cost.
  *
  *   bun run agent:routing <file> [<run's folder>]
  *
@@ -54,7 +57,7 @@ const picks = record.messages.flatMap((message) => message.picks)
 
 // The run's conversations: a case that was run again counts as it was last.
 const run = folder ?? dirname(dirname(file))
-const prompts = new Map(record.messages.map((m) => [m.case, m.text]))
+const prompts = casePrompts(record.messages)
 const parts = new Map<number, CasePart>()
 const conversations: Conversation[] = []
 let tools: Tool[] = []
@@ -92,12 +95,16 @@ if (parts.size) {
 
 for (const message of record.messages) {
   const { skills, tools: picked, same } = tally(message)
-  const part = parts.get(message.case)
+  const part = message.case === null ? undefined : parts.get(message.case)
   const withSkills = message.picks.flatMap((pick) => brought(pick, bySkill))
-  console.log(
-    `\n${String(message.case).padStart(2)}  ${message.conversation}${message.opens ? ', opens it' : ''}${same ? '' : ', not the same each time'}`,
-  )
+  const about =
+    message.case === null
+      ? ` –  only the routing: ${message.probe}`
+      : `${String(message.case).padStart(2)}  ${message.conversation}${message.opens ? ', opens it' : ''}`
+  console.log(`\n${about}${same ? '' : ', not the same each time'}`)
   console.log(`    "${short(message.text, 110)}"`)
+  const selection = selected(message)
+  if (selection) console.log(`    selected  ${selection}`)
   console.log(
     `    skills  ${skills.map(([name, count]) => `${name} ${count}`).join(', ') || 'none'}`,
   )
@@ -151,14 +158,14 @@ for (const [label, messages] of [
   ['every case', record.messages],
   [
     'the cases that open a conversation',
-    record.messages.filter((m) => m.opens),
+    record.messages.filter((m) => m.case !== null && m.opens),
   ],
 ] as const) {
   if (!parts.size) break
   const result = compare(messages, parts, tools, bySkill)
   if (!result.cases) continue
   const asked = messages
-    .filter((message) => parts.has(message.case))
+    .filter((message) => message.case !== null && parts.has(message.case))
     .reduce((sum, message) => sum + message.picks.length, 0)
   const line = (what: string, loads: Loads) =>
     console.log(

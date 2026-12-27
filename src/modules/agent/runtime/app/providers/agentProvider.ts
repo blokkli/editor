@@ -129,10 +129,14 @@ export type AgentOrchestrator = {
   getTranscript: () => void
   /**
    * What the routing would load for a message that began a conversation
-   * now: on this page, in its edit mode. It sends and loads nothing. Null
-   * until the agent has the page's context.
+   * now: on this page, in its edit mode, with paragraphs of these types
+   * selected (none by default). It sends and loads nothing. Null until the
+   * agent has the page's context.
    */
-  route: (prompt: string) => Promise<RoutingResponse | null>
+  route: (
+    prompt: string,
+    selectedBundles?: string[],
+  ) => Promise<RoutingResponse | null>
 
   switchConversation: (id: string) => Promise<void>
   deleteConversation: (id: string) => Promise<void>
@@ -188,6 +192,9 @@ function buildSendContext(options: SendPromptOptions) {
  * Routing calls the model with the server's key, so it needs a fresh token
  * from the adapter, like the WebSocket. Without one, there's no routing.
  *
+ * It's told the types of the selected paragraphs (`selectedBundles`, empty
+ * when nothing is selected): what "this" in the message is.
+ *
  * When `enableMock` is on and a mock script is active, we forward its routing
  * entry (or an empty one) in the body so the server can short-circuit and
  * return it without touching the configured LLM. The full HTTP round-trip
@@ -197,6 +204,7 @@ function buildSendContext(options: SendPromptOptions) {
 async function fetchRouting(
   adapter: FullBlokkliAdapter<any>,
   prompt: string,
+  selectedBundles: string[],
   toolNames: string[],
   pageContext: PageContext,
 ): Promise<RoutingResponse> {
@@ -213,6 +221,7 @@ async function fetchRouting(
       body: JSON.stringify({
         authToken,
         prompt,
+        selectedBundles,
         toolNames,
         pageContext,
         mockRouting,
@@ -898,7 +907,12 @@ export default function agentProvider({
 
     const asked = conversation.generation()
     const routingResult =
-      isFirstMessage && !hasClientDirectives ? await route(prompt) : null
+      isFirstMessage && !hasClientDirectives
+        ? await route(
+            prompt,
+            (selectedBlocks ?? []).map((block) => block.bundle),
+          )
+        : null
 
     if (routingResult) {
       // The usage of the conversation that asked: not of one that the
@@ -1150,7 +1164,10 @@ export default function agentProvider({
     if (!isReady.value) becomeReady()
   }
 
-  function route(prompt: string): Promise<RoutingResponse | null> {
+  function route(
+    prompt: string,
+    selectedBundles: string[] = [],
+  ): Promise<RoutingResponse | null> {
     const pageContext = tools.pageContext.value
     if (!pageContext) return Promise.resolve(null)
     // The init tool list is capability-filtered but mode-agnostic, and the
@@ -1161,6 +1178,7 @@ export default function agentProvider({
     return fetchRouting(
       adapter,
       prompt,
+      selectedBundles,
       filterToolNamesByEditMode(
         mcpTools,
         sentToolNames,

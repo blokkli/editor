@@ -49,11 +49,11 @@ function getRoutingModel(): AgentModelDefinition | null {
  * that is routed.
  *
  * The selection is a note of every message of the user, and a message
- * without it means that nothing was selected. The routing model sees only
- * the user's words, so "make this shorter" makes it pick the tool that reads
- * the selection, and the conversation's model then calls what was loaded for
- * it: a request for what it already has. The model can still load the tool
- * itself, to see what is selected after its own changes.
+ * without it means that nothing was selected. "Make this shorter" makes the
+ * routing model pick the tool that reads the selection, and the
+ * conversation's model then calls what was loaded for it: a request for what
+ * it already has. The model can still load the tool itself, to see what is
+ * selected after its own changes.
  */
 const COMES_WITH_THE_MESSAGE = new Set(['get_selected_paragraphs'])
 
@@ -77,7 +77,7 @@ const ROUTE_TOOL = 'route_prompt'
 /** What the routing model is there for, and what a pick costs. */
 const TASK = `You prepare a conversation with the assistant of blökkli, an editor for the pages of a website. A page is built of paragraphs: texts, images, accordions, tables and other blocks, some of them inside others. The assistant reads and changes the page with tools, and follows skills: guidelines for a kind of task.
 
-You get a user's first message. You don't answer it. You pick the skills and tools the assistant needs for it, so that it starts with them loaded.
+You get a user's first message, and with it a note that says what is selected in the editor: the types of the selected paragraphs, or that nothing is selected. You don't answer the message. You pick the skills and tools the assistant needs for it, so that it starts with them loaded.
 
 What you pick is put into the conversation and read again with every step of it. What you leave out, the assistant loads itself when it needs it, which takes it one more step. So pick what the task needs, not what it might touch.`
 
@@ -85,7 +85,7 @@ What you pick is put into the conversation and read again with every step of it.
 const KNOWN = `Before it reads anything, the assistant knows:
 
 - the page's type and title, its fields for paragraphs, and the paragraph types each field takes;
-- which paragraphs the user has selected in the editor, by type and UUID, without their texts. "This" in a message usually means them.`
+- the selected paragraphs, by type and UUID, without their texts.`
 
 /**
  * How to pick. A change to these words, or to the ones above, is checked
@@ -96,9 +96,10 @@ const KNOWN = `Before it reads anything, the assistant knows:
 const RULES = `## How to pick
 
 - Pick for the task the message names, not for every way to do it. One tool to read the page with is enough: the one whose line fits what the message is about. Don't pick several that would find the same thing.
+- "This", "that" or "these" in a message that names nothing else mean the selected paragraphs, whose UUIDs the assistant has: a task about them needs no tool that finds paragraphs. With nothing selected, they mean the page, or the user forgot to select and the assistant has to ask: no tool reads a paragraph that isn't known.
 - Pick a tool that changes the page only for a change the message asks for.
 - Pick a skill only when the message asks for the kind of task its line names. A word that both have is no reason.
-- Don't guess what is on the page. A pick that depends on what a paragraph turns out to be is the assistant's to make, once it has read the page.
+- Don't guess what is on the page. A pick that depends on what a paragraph turns out to be is the assistant's to make, once it has read the page. The types of the selected paragraphs are no guess: pick a skill whose line names such a type when the task is about that paragraph.
 - A skill loads the tools its line names. Don't pick those as well.
 - Pick nothing for a greeting, a question about the assistant, or a message that has nothing to do with the page or the website.`
 
@@ -164,7 +165,9 @@ function systemPrompt(
  *
  * A request of its own to a small model. Its system prompt has the skills and
  * the tools of the page (`tools`: all of them, the ones that are always
- * loaded too), its only message is what the user wrote.
+ * loaded too), its only message is what the user wrote, with what the editor
+ * says is selected (`selection`, the text of `selectedTypesNote`) as a note
+ * after it: a provider sends a note apart from the user's words.
  *
  * Returns null when routing is not configured, on error, and when the model
  * gave no answer.
@@ -174,6 +177,7 @@ export async function preprocessPrompt(
   prompt: string,
   resolvedSkills: ResolvedSkill[],
   tools: RoutingTool[],
+  selection?: string | null,
   signal?: AbortSignal,
 ): Promise<RoutingResult | null> {
   const routingModelDef = getRoutingModel()
@@ -247,7 +251,17 @@ export async function preprocessPrompt(
             cacheHint: LISTS_LIFETIME,
           },
         ],
-        messages: [{ role: 'user', content: prompt }],
+        messages: [
+          {
+            role: 'user',
+            content: selection
+              ? [
+                  { type: 'text', text: prompt },
+                  { type: 'note', text: selection },
+                ]
+              : prompt,
+          },
+        ],
         tools: [routeTool],
         maxTokens: MAX_OUTPUT_TOKENS,
         // No call is forced: the system prompt's last sentence asks for it.

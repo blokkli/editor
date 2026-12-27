@@ -124,26 +124,35 @@ to the description of a skill or of a tool to load.
 
 "Route the cases", at the end of the panel's list, asks it about every case's
 first prompt, as if the prompt began a conversation on the page that is open,
-three times each (the picks vary). That is 69 requests to the small model, a few
+three times each (the picks vary). That is 84 requests to the small model, a few
 cents, and takes under a minute. Use the Strandbad as the editor, in the edit
 mode: the page and the mode decide what the routing is offered.
 
-It stores `tmp/agent-test/<run>/routing/<time>.json`: per prompt its case, its
-conversation, whether it opens that conversation in a run, and the three answers
-(`skills`, `tools`, `language`, `usage`, and `ms`: how long it took, the time a
-conversation's first reply waits). An answer without `usage` isn't the model's:
-the request failed, the server has no key, or a mock script answered.
+The routing is told the types of the selected paragraphs with a message, so a
+prompt is asked with what its case has selected then (a case's `selection` in
+`cases.ts`; nothing without one). Nothing is selected in the editor for it: the
+panel names the types. The probes (`ROUTING_PROBES` in `cases.ts`) are asked
+too: prompts on a selection that no case starts with, each with what the routing
+should pick. A probe is no case and no conversation to run: add one for a start
+whose pick is in question, with the types of the sandbox's paragraphs.
+
+It stores `tmp/agent-test/<run>/routing/<time>.json`: per prompt its case (null
+for a probe, which has its id as `probe`), its conversation, whether it opens
+that conversation in a run, what was selected (`selection`), and the three
+answers (`skills`, `tools`, `language`, `usage`, and `ms`: how long it took, the
+time a conversation's first reply waits). An answer without `usage` isn't the
+model's: the request failed, the server has no key, or a mock script answered.
 
 ```bash
 bun run agent:routing tmp/agent-test/<run>/routing/<time>.json [<a run's folder>]
 ```
 
-prints, per prompt, how often each skill and tool was picked and whether the
-three answers agree, then what an answer took (its input, and how much of it the
-provider's cache had: all but the message, once the first request has written
-the system prompt), what the requests cost and how long they took. With a run's
-folder (default: the file's own run) it also compares the picks with that run's
-conversations:
+prints, per prompt, what was selected, how often each skill and tool was picked
+and whether the three answers agree, then what an answer took (its input, and
+how much of it the provider's cache had: all but the message, once the first
+request has written the system prompt), what the requests cost and how long they
+took. With a run's folder (default: the file's own run) it also compares the
+picks with that run's conversations:
 
 - which picked tools the case called there (`+`, `-`);
 - the routing's own tools apart from those that come with a picked skill (`*`):
@@ -154,7 +163,8 @@ conversations:
   them now.
 
 Which tools a skill brings is read from the run's own loads, so a skill that no
-conversation of the run loaded counts as bringing none.
+conversation of the run loaded counts as bringing none. A probe is no part of
+the comparison: judge its picks by what its `expected` says.
 
 What a case called depends on what that run's routing had loaded, since the
 model reads with the tool at hand. So the comparison is for two routings against

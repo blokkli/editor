@@ -7,8 +7,10 @@
       <h3 class="text-sm font-semibold text-mono-900">The routing</h3>
       <p class="text-xs text-mono-600">
         What the small model would load for each case's first prompt, if the
-        prompt began a conversation on this page: {{ MESSAGES.length }} prompts,
-        each asked {{ TIMES }} times. No conversation is started.
+        prompt began a conversation on this page, and for
+        {{ ROUTING_PROBES.length }} prompts on a selection that no case starts
+        with: {{ MESSAGES.length }} prompts, each asked {{ TIMES }} times. No
+        conversation is started.
       </p>
     </header>
     <div class="flex flex-col gap-8 p-10 border-t border-mono-200">
@@ -51,10 +53,11 @@
 
 <script setup lang="ts">
 import { ref, useBlokkli, useRoute } from '#imports'
-import { CONVERSATIONS } from '../cases'
+import { CONVERSATIONS, ROUTING_PROBES } from '../cases'
 import { routePrompt } from '../agentPanel'
 import type {
   ModelTestRoutedMessage,
+  ModelTestRoutedPrompt,
   ModelTestRoutingRecord,
   ModelTestStored,
 } from '../types'
@@ -72,23 +75,34 @@ const AT_ONCE = 4
 /**
  * Every case's first prompt, of the full run: an editor mostly starts a
  * conversation for a task, so each is asked as a conversation's first message,
- * also where it follows another case in the run.
+ * also where it follows another case in the run. With what the case has
+ * selected then, which the routing is told. And the probes: prompts on a
+ * selection that no case starts with.
  */
-const MESSAGES = CONVERSATIONS.flatMap((conversation) =>
-  conversation.cases.flatMap((testCase, index) => {
-    const prompt = testCase.steps.find((step) => step.type === 'prompt')
-    return prompt
-      ? [
-          {
-            case: testCase.id,
-            conversation: conversation.id,
-            opens: index === 0,
-            text: prompt.text,
-          },
-        ]
-      : []
-  }),
-)
+const MESSAGES: ModelTestRoutedPrompt[] = [
+  ...CONVERSATIONS.flatMap((conversation) =>
+    conversation.cases.flatMap((testCase, index) => {
+      const prompt = testCase.steps.find((step) => step.type === 'prompt')
+      return prompt
+        ? [
+            {
+              case: testCase.id,
+              conversation: conversation.id,
+              opens: index === 0,
+              text: prompt.text,
+              selection: testCase.selection ?? [],
+            },
+          ]
+        : []
+    }),
+  ),
+  ...ROUTING_PROBES.map((probe) => ({
+    case: null,
+    probe: probe.id,
+    text: probe.text,
+    selection: probe.selection,
+  })),
+]
 const TOTAL = MESSAGES.length * TIMES
 
 const { eventBus, state } = useBlokkli()
@@ -131,7 +145,7 @@ async function routeCases() {
         message = queue.shift()
       ) {
         const asked = performance.now()
-        const picked = await routePrompt(message.text)
+        const picked = await routePrompt(message.text, message.selection)
         if (!picked) {
           isMissing = true
           return

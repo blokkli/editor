@@ -79,7 +79,8 @@ starts with them. It also names the language the message is written in: the
 agent talks to the user in that language, whatever language the page is in. A
 small, fast model is enough, e.g. Claude Haiku next to a larger default model.
 
-The request has the user's words as its message, and a system prompt with every
+The request has the user's words as its message, with the types of the
+paragraphs that are selected in the editor, and a system prompt with every
 skill's description and every tool's `summary` (or its description, on one
 line). So these two are what the routing picks by: say in them what the skill or
 the tool is for. The system prompt is cached for an hour, and it's the same for

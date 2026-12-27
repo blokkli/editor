@@ -61,16 +61,18 @@ export function readTranscript(): Promise<Transcript | null> {
 }
 
 /**
- * What the routing would load for a message that began a conversation now:
- * the agent's own request, which sends and loads nothing. Null if the agent
+ * What the routing would load for a message that began a conversation now,
+ * with paragraphs of these types selected (none: nothing is selected): the
+ * agent's own request, which sends and loads nothing. Null if the agent
  * doesn't answer: its panel was never opened, or it hasn't got the page. The
  * panel loads when it's first opened, so this waits for it a moment.
  */
 export async function routePrompt(
   text: string,
+  selection: string[],
 ): Promise<RoutingResponse | null> {
   for (let attempt = 0; attempt < 30; attempt++) {
-    const picked = await window.__BLOKKLI_AGENT_TEST_ROUTE__?.(text)
+    const picked = await window.__BLOKKLI_AGENT_TEST_ROUTE__?.(text, selection)
     if (picked) return picked
     await new Promise((resolve) => setTimeout(resolve, 100))
   }

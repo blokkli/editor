@@ -39,6 +39,12 @@ export type ModelTestCase = {
   short?: true
   /** What the page has for the case, or what the case is not about. */
   about?: string
+  /**
+   * The types of the paragraphs that are selected when its first prompt is
+   * sent, as a step says to select them: the routing's check tells them to
+   * the routing, as the editor does. Nothing is selected without it.
+   */
+  selection?: string[]
   steps: ModelTestStep[]
   expected: string
   finding: string
@@ -82,16 +88,45 @@ export type ModelTestRecord = {
 }
 
 /**
- * A case's first prompt, and what the routing picked for it as a
- * conversation's first message, each time it was asked.
+ * A prompt that only the routing is asked, as a conversation's first message
+ * with paragraphs of these types selected. For a start that no case has: a
+ * case is a conversation to run, and the routing's pick shows without one.
  */
-export type ModelTestRoutedMessage = {
-  case: number
-  /** The conversation the case is part of in a run. */
-  conversation: string
-  /** The case is that conversation's first: the run routes its prompt too. */
-  opens: boolean
+export type ModelTestRoutingProbe = {
+  /** What the probe is known by. It never changes. */
+  id: string
   text: string
+  /** The types of the selected paragraphs. Empty: nothing is selected. */
+  selection: string[]
+  /** What the routing should pick, to judge its answers by. */
+  expected: string
+}
+
+/**
+ * What the routing's check asks, as a conversation's first message: a case's
+ * first prompt, or a probe.
+ */
+export type ModelTestRoutedPrompt = {
+  text: string
+  /** The types of the paragraphs that are selected, as the routing is told. */
+  selection: string[]
+} & (
+  | {
+      case: number
+      /** The conversation the case is part of in a run. */
+      conversation: string
+      /** The case is that conversation's first: the run routes its prompt too. */
+      opens: boolean
+    }
+  | {
+      /** No case: only the routing is asked. */
+      case: null
+      probe: string
+    }
+)
+
+/** A prompt, and what the routing picked for it each time it was asked. */
+export type ModelTestRoutedMessage = ModelTestRoutedPrompt & {
   picks: ModelTestRoutedPick[]
 }
 

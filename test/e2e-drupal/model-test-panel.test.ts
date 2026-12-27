@@ -3,7 +3,10 @@ import { readFileSync, rmSync } from 'node:fs'
 import { setup } from '@nuxt/test-utils/e2e'
 import type { Page } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
-import { CONVERSATIONS } from '../../sandbox/frontend/blokkli/features/model-test/cases'
+import {
+  CONVERSATIONS,
+  ROUTING_PROBES,
+} from '../../sandbox/frontend/blokkli/features/model-test/cases'
 import { waitForAgentReply } from './support/agent'
 import { ROOT, sandboxHost, seedUuid } from './support/sandbox'
 import { openEditor } from './support/session'
@@ -158,7 +161,16 @@ describe.skipIf(!process.env.MODEL_TEST_PANEL)(
       expect(record.history).toEqual([])
     })
 
-    test('asks the routing about every case, and stores what it picked', async () => {
+    test('asks the routing about every case and every probe, and stores what it picked', async () => {
+      // What the routing was asked with: the prompt, and the types of what
+      // is selected.
+      const asked: { prompt: string; selectedBundles: string[] }[] = []
+      page.on('request', (request) => {
+        if (new URL(request.url()).pathname === '/api/blokkli/agent/route') {
+          asked.push(request.postDataJSON())
+        }
+      })
+
       await page.locator('[data-test="model-test-run"]').fill(RUN)
       await page.locator('[data-test="model-test-route"]').click()
       const stored = page.locator('[data-test="model-test-routed"] code')
@@ -175,15 +187,18 @@ describe.skipIf(!process.env.MODEL_TEST_PANEL)(
       expect(record.times).toBe(3)
 
       // Every case of the full run, whatever "Short run" shows, with its
-      // first prompt.
+      // first prompt and what is selected then.
       type Routed = {
-        case: number
-        conversation: string
-        opens: boolean
+        case: number | null
+        probe?: string
+        conversation?: string
+        opens?: boolean
         text: string
+        selection: string[]
         picks: { ms: number }[]
       }
-      const messages = record.messages as Routed[]
+      const all = record.messages as Routed[]
+      const messages = all.filter((message) => message.case !== null)
       expect(messages.map((message) => message.case).toSorted()).toEqual(
         CASES.map((testCase) => testCase.id).toSorted(),
       )
@@ -191,7 +206,39 @@ describe.skipIf(!process.env.MODEL_TEST_PANEL)(
         conversation: 'strandbad-changes',
         opens: true,
         text: 'Mach das kürzer.',
+        // The case's first step selects the page's first text.
+        selection: ['text'],
       })
+      expect(messages.find((message) => message.case === 2)!.selection).toEqual(
+        [],
+      )
+
+      // And the probes: prompts on a selection that no case starts with.
+      expect(
+        all
+          .filter((message) => message.case === null)
+          .map(({ probe, text, selection }) => ({ probe, text, selection })),
+      ).toEqual(
+        ROUTING_PROBES.map(({ id, text, selection }) => ({
+          probe: id,
+          text,
+          selection,
+        })),
+      )
+
+      // The routing itself was asked with each prompt's selection.
+      expect(asked).toHaveLength(all.length * 3)
+      for (const message of all) {
+        expect(
+          asked.filter(
+            (request) =>
+              request.prompt === message.text &&
+              JSON.stringify(request.selectedBundles) ===
+                JSON.stringify(message.selection),
+          ).length,
+          message.text,
+        ).toBeGreaterThanOrEqual(3)
+      }
       // One case opens each of the run's conversations.
       expect(messages.filter((message) => message.opens)).toHaveLength(
         CONVERSATIONS.length,
@@ -200,10 +247,10 @@ describe.skipIf(!process.env.MODEL_TEST_PANEL)(
 
       // Each was asked three times, and got the script's answer, with the
       // time it took.
-      for (const message of messages) {
+      for (const message of all) {
         expect(
           message.picks.map(({ ms: _, ...picked }) => picked),
-          String(message.case),
+          String(message.case ?? message.probe),
         ).toEqual(
           Array.from({ length: 3 }, () => ({
             skills: ['adding-new-paragraphs'],

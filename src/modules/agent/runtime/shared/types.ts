@@ -1015,6 +1015,12 @@ export const routingRequestSchema = z.object({
   /** A fresh token from the adapter's `getAuthToken('agent')`. */
   authToken: z.string(),
   prompt: z.string(),
+  /**
+   * The type of each paragraph that is selected in the editor, empty when
+   * nothing is. The routing is told the types and how many of each: "make
+   * this shorter" is about a text, an image or nothing.
+   */
+  selectedBundles: z.array(z.string()).optional(),
   toolNames: z.array(z.string()),
   pageContext: pageContextSchema,
   mockRouting: z

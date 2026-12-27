@@ -5,6 +5,7 @@ import type { RoutingRequest, RoutingResponse } from '../shared/types'
 import { stablePageContext } from '../shared/types'
 import { resolveSkills } from './helpers/skills'
 import { preprocessPrompt } from './helpers/routing'
+import { selectedTypesNote } from './helpers/selectionNote'
 import { validateAuthToken } from '#blokkli/server/helpers/authToken'
 
 const config = useRuntimeConfig()
@@ -58,6 +59,10 @@ export default defineEventHandler(async (event): Promise<RoutingResponse> => {
     body.prompt,
     resolvedSkills,
     tools,
+    selectedTypesNote(
+      body.selectedBundles,
+      body.pageContext.bundles.map((bundle) => bundle.id),
+    ),
   )
 
   if (!result) {

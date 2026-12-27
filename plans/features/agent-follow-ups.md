@@ -67,13 +67,6 @@ left as it is:
   `agent-system-prompt-model-test.md`, "To decide with Jan".
 - **The routing,** after its request was rewritten (2026-12-26; the numbers are
   in `agent-system-prompt-model-test.md`, "The routing's request, rewritten"):
-  - **It doesn't know what is selected.** It's told that "this" usually means
-    the selection, and with that it picks `get_content_fields` for "Mach das
-    kürzer." two or three times of three. It can't tell a selected text from a
-    selected image, or from nothing selected. The selection's types could come
-    with the request, as a note of the message: the editor's `route()` would
-    send what `start` sends, and the panel's check would select before it asks.
-    Not built.
   - **A review gets the readability skill and no read.** For "Prüfe diese Seite.
     Was sollte ich verbessern?" it picks `assess-and-fix-readability` all three
     times since the review skill is gone, and no tool that reads the page's

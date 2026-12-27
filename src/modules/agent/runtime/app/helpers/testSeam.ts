@@ -14,16 +14,19 @@ const GLOBAL_KEY = '__BLOKKLI_AGENT_TEST_GET_TRANSCRIPT__' as const
 
 /**
  * A second one: what the routing would load for a message that began a
- * conversation now, without sending it (`agent.route`). The sandbox's model
- * test asks it about each of its cases. Null until the agent has the page's
- * context.
+ * conversation now, with paragraphs of the given types selected, without
+ * sending it (`agent.route`). The sandbox's model test asks it about each of
+ * its cases. Null until the agent has the page's context.
  */
 const ROUTE_KEY = '__BLOKKLI_AGENT_TEST_ROUTE__' as const
 
 declare global {
   interface Window {
     [GLOBAL_KEY]?: () => Promise<Transcript>
-    [ROUTE_KEY]?: (prompt: string) => Promise<RoutingResponse | null>
+    [ROUTE_KEY]?: (
+      prompt: string,
+      selectedBundles?: string[],
+    ) => Promise<RoutingResponse | null>
   }
 }
 
@@ -51,7 +54,8 @@ export function installAgentTestSeam(
       agent.getTranscript()
     })
   }
-  window[ROUTE_KEY] = (prompt) => agent.route(prompt)
+  window[ROUTE_KEY] = (prompt, selectedBundles) =>
+    agent.route(prompt, selectedBundles)
 }
 
 export function uninstallAgentTestSeam(): void {

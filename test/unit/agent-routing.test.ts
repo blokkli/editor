@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  casePrompts,
   caseParts,
   cents,
   compare,
   seconds,
+  selected,
   skillTools,
   tally,
   tokens,
@@ -289,6 +291,61 @@ describe('how long the routing took', () => {
     )
     // A file from before the answers were timed.
     expect(seconds([timed(), timed()])).toBeNull()
+  })
+})
+
+// A probe is a prompt that only the routing is asked, on a selection that no
+// case starts with: no conversation of a run is its own.
+describe('a probe', () => {
+  const probe: RoutedMessage = {
+    case: null,
+    probe: 'summary-of-selected',
+    // The words of case 1, with a paragraph selected.
+    text: 'Summarise the page.',
+    selection: ['text'],
+    picks: [pick(['move_paragraphs'])],
+  }
+
+  it("is no case, whose prompt a run's conversation is found by", () => {
+    expect(casePrompts([routed(1, []), probe, routed(2, [])])).toEqual(
+      new Map([
+        [1, 'Summarise the page.'],
+        [2, 'Move it up.'],
+      ]),
+    )
+  })
+
+  it('is left out of the comparison with a run', () => {
+    const parts = caseParts(conversation, prompts)
+    const tools = conversation.transcript.tools
+    const bySkill = skillTools([conversation])
+    const cases = [routed(1, [pick(['get_page_text'])])]
+    expect(compare([...cases, probe], parts, tools, bySkill)).toEqual(
+      compare(cases, parts, tools, bySkill),
+    )
+  })
+
+  it('is counted like a case, by what was picked for it', () => {
+    expect(tally(probe)).toEqual({
+      skills: [],
+      tools: [['move_paragraphs', 1]],
+      same: true,
+    })
+  })
+})
+
+describe('what was selected', () => {
+  it('is named by the types, or as nothing', () => {
+    const message = routed(1, [])
+    expect(selected({ ...message, selection: ['accordion', 'text'] })).toBe(
+      'accordion, text',
+    )
+    expect(selected({ ...message, selection: [] })).toBe('nothing')
+  })
+
+  // A file from before the routing was told what is selected.
+  it("is not said for a file that doesn't have it", () => {
+    expect(selected(routed(1, []))).toBeNull()
   })
 })
 

@@ -247,6 +247,58 @@ describe('the routing of a first message', () => {
     )
   })
 
+  // "Make this shorter" is about a text, an image or nothing, and only the
+  // editor knows which. What it says comes after the user's words, as a note:
+  // a provider sends it apart from them, as the system's.
+  describe('what is selected', () => {
+    const ask = async (selection?: string | null) => {
+      model.input = { skills: [], tools: [], language: 'de' }
+      model.requests = []
+      await preprocessPrompt(
+        'key',
+        'Mach das kürzer.',
+        skills,
+        pageTools,
+        selection,
+      )
+      return model.requests[0] as StreamOptions
+    }
+
+    it("comes with the message, after the user's words", async () => {
+      const note = 'Selected in the editor: 1 paragraph of the type "text".'
+      expect((await ask(note)).messages).toEqual([
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'Mach das kürzer.' },
+            { type: 'note', text: note },
+          ],
+        },
+      ])
+    })
+
+    it("leaves the message as the user's words when the editor didn't say", async () => {
+      expect((await ask()).messages).toEqual([
+        { role: 'user', content: 'Mach das kürzer.' },
+      ])
+      expect((await ask(null)).messages).toEqual([
+        { role: 'user', content: 'Mach das kürzer.' },
+      ])
+    })
+
+    // In the system prompt, which every message shares: that the note comes,
+    // never what it says.
+    it('is announced in the system prompt, which stays the same', async () => {
+      const text = (request: StreamOptions) =>
+        request.systemPrompt.map((block) => block.text).join('\n')
+      const withNote = await ask('Nothing is selected in the editor.')
+      const without = await ask()
+      expect(text(withNote)).toContain('says what is selected in the editor')
+      expect(text(withNote)).toBe(text(without))
+      expect(text(withNote)).not.toContain('Nothing is selected')
+    })
+  })
+
   describe("the user's language", () => {
     it('is asked for with every message', async () => {
       const { tool } = await route({ skills: [], tools: [], language: 'en' })

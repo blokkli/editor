@@ -103,8 +103,11 @@ R3, R8). The model starts with the reading tool that the routing loaded.
       the routing picks the tool. Built with their texts, as proposed in "The
       skills, as they are" (decided with Jan, 2026-12-26). Not checked with the
       model yet.
-   4. _What is left of the routing_ is in `agent-follow-ups.md`, "The routing":
-      the selection, a review's reads, the read a change of a text starts with,
+   4. _The selection,_ built 2026-12-27 ("The routing is told what is selected",
+      below): the routing gets the types of the selected paragraphs with the
+      message. Not checked with the model yet.
+   5. _What is left of the routing_ is in `agent-follow-ups.md`, "The routing":
+      a review's reads, the read a change of a text starts with,
       `find_paragraphs`, an answer without a call.
 3. **The other skills' texts,** which the rewrite left as they were: built as
    one step with the skills' tool lists ("The skills, as they are", below). The
@@ -803,12 +806,55 @@ them: they follow from what the page holds, or from a later message.
 The check can't show what the model then does with another start: for that, the
 short run of the model test.
 
-**Not built, to decide:** the routing doesn't know what is selected. It's told
-that "this" usually means the selection, and that the model has it without its
-texts. With the selection's types in the request (as a note of the message, the
-way the conversation gets it) it would know that "Mach das kürzer." is about one
-text: the editor's `route()` would send what `start` sends. The panel's check
-would then have to select before it asks (case 1).
+### The routing is told what is selected
+
+Built 2026-12-27 (decided with Jan the same day). Not checked with the model
+yet: "Route the cases" has to be pressed once.
+
+**What it was for.** For a selected text the routing already started right: in
+the runs `new-prompt` and `skills`, case 1 began with `get_content_fields`
+loaded and called, then the change. What it couldn't know:
+
+- a selected paragraph from the library or a composition, whose skill the model
+  then loads in a request of its own (about 0.3 cents and two to three seconds);
+- that nothing is selected: "Mach das kürzer." got `get_content_fields` two or
+  three times of three all the same, since the request was the same.
+
+**What a request has now.** The editor sends the type of each selected paragraph
+(`selectedBundles`, empty when nothing is selected), and the server tells the
+routing model in a note after the user's words (`selectedTypesNote`): "Selected
+in the editor: 2 paragraphs of the type "text", 1 of the type "image"." or
+"Nothing is selected in the editor." No UUID and no text: the routing picks what
+to load. A type that the page's context doesn't name is counted as "of another
+type", so that no text of a client gets into a note.
+
+**Why a note.** Anthropic's "Mid-conversation system messages", on when to use
+one: "State changes your application observes. Your application detects
+something Claude should treat as an operator-level fact". "Prompting Claude
+Haiku 5.5": "Keep harness notices, such as reminders, in a separate
+mid-conversation system message. Never put a notice and the user's words in the
+same block." And on what doesn't belong there: "Not a place for untrusted
+content. […] Do not place text from outside the conversation […] directly in a
+system message". The provider sends a note of a user message as a system message
+where the model takes one (Claude Haiku 5.5 does), else as text in brackets. The
+note comes after the system prompt's cache breakpoint, so every first message
+still reads the lists from the cache.
+
+**What the system prompt says of it:** that the note comes (in the task's
+description), that "this", "that" or "these" in a message that names nothing
+else mean the selected paragraphs, whose UUIDs the assistant has, so that a task
+about them needs no tool that finds paragraphs; that with nothing selected they
+mean the page, or the assistant has to ask; and that a selected paragraph's type
+is no guess about the page: a skill whose line names the type is picked for a
+task about that paragraph.
+
+**What the check asks now:** case 1 with its text selected, every other case
+with nothing selected (as a run has them), and five probes, prompts that only
+the routing is asked (`ROUTING_PROBES` in the panel's `cases.ts`, each with what
+the routing should pick): "Mach das kürzer." with nothing selected, a
+replacement of a selected image, case 13's change with the library's paragraph
+selected, a change of a selected composition, and "Lösch das." with two
+paragraphs selected. 84 requests for 69.
 
 ## The skills, as they are
 

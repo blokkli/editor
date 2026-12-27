@@ -2,6 +2,7 @@ import type {
   ModelTestConversation,
   ModelTestPage,
   ModelTestPageKey,
+  ModelTestRoutingProbe,
 } from './types'
 
 // The model test's cases: what an editor does with the agent, as conversations
@@ -92,6 +93,7 @@ export const CONVERSATIONS: ModelTestConversation[] = [
         title: 'A rewrite of what is selected',
         short: true,
         about: 'The most common task.',
+        selection: ['text'],
         steps: [
           { type: 'do', text: 'Select the first text of the page.' },
           { type: 'prompt', text: 'Mach das kürzer.' },
@@ -602,6 +604,49 @@ export const CONVERSATIONS: ModelTestConversation[] = [
           'Whether the refusal came from the guide or from the write, and whether the composition skill was loaded for it.',
       },
     ],
+  },
+]
+
+/**
+ * What the routing's check asks beside the cases' first prompts: a
+ * conversation's first message on a selection that no case starts with. The
+ * routing is told the types of the selected paragraphs, so the same words are
+ * a different task with another selection, or with none.
+ */
+export const ROUTING_PROBES: ModelTestRoutingProbe[] = [
+  {
+    id: 'shorter-nothing-selected',
+    text: 'Mach das kürzer.',
+    selection: [],
+    expected:
+      'The skills for a rewrite at most. No tool that reads one paragraph (get_content_fields): there is none to read, and the agent has to ask or to read the page. Case 1 is the same words with a text selected.',
+  },
+  {
+    id: 'replace-selected-image',
+    text: 'Ersetze das durch das Bild «Das Strandbad am Morgen».',
+    selection: ['image'],
+    expected:
+      'search_media and replace_media_field. No tool that finds the image on the page (find_paragraphs, get_page_structure, search_text): it is selected.',
+  },
+  {
+    id: 'change-selected-library-paragraph',
+    text: 'Ändere bei Styropor «Entsorgungsstelle» zu «Werkhof».',
+    selection: ['from_library'],
+    expected:
+      "The skill for the library's paragraphs (from-library-reusable-paragraphs). Case 13 is the same change with nothing selected: there the routing can't know where the table comes from.",
+  },
+  {
+    id: 'change-selected-composition',
+    text: 'Ändere den zweiten Fakt auf «Täglich offen».',
+    selection: ['blokkli_composition'],
+    expected: 'The skill for compositions (composition).',
+  },
+  {
+    id: 'delete-selected',
+    text: 'Lösch das.',
+    selection: ['accordion', 'text'],
+    expected:
+      'delete_paragraphs alone: no skill, and no tool that reads or finds.',
   },
 ]
 
