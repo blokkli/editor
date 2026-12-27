@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
+import { toMarkdown } from './markdown'
 
 export const paramsSchema = z.object({})
 
@@ -70,29 +71,7 @@ export default defineBlokkliAgentTool({
       el.remove()
     }
 
-    // Dynamic import keeps turndown out of the base agent bundle for users
-    // who never load this tool. Same pattern as the agent's DropHandler.
-    const { default: TurndownService } = await import('turndown')
-    const turndown = new TurndownService({
-      headingStyle: 'atx',
-      codeBlockStyle: 'fenced',
-      bulletListMarker: '-',
-    })
-    // Filter function (vs a tag array): turndown's `TagName` resolves to
-    // `keyof HTMLElementTagNameMap`, which excludes `svg` (it lives in the SVG
-    // tag map). Filtering by `nodeName` sidesteps the type narrowing and
-    // covers all the decorative wrappers in one pass.
-    const REMOVED_TAGS = new Set([
-      'SVG',
-      'IFRAME',
-      'PICTURE',
-      'VIDEO',
-      'AUDIO',
-      'CANVAS',
-    ])
-    turndown.remove((node) => REMOVED_TAGS.has(node.nodeName))
-
-    let text = turndown.turndown(clone.innerHTML).trim()
+    let text = (await toMarkdown(clone.innerHTML)).trim()
     let truncated = false
     if (text.length > MAX_LENGTH) {
       text = text.slice(0, MAX_LENGTH) + '\n\n[TRUNCATED]'

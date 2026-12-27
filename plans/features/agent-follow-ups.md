@@ -27,17 +27,12 @@ left as it is:
 - **A review of the jubilee page isn't checked with the model** since axe
   reports by place (2026-12-27, `axe-content-scope.md`): its compositions get
   every rule, and two texts there are "to review" for their contrast.
-- **`get_page_text` gives a table as one cell a line.** Its description says
-  "with its headings, lists and tables", but turndown has no rule for a table:
-  "Default rule handles nodes which are not recognised by any other rule. By
-  default, it outputs the node's text content (separated by blank lines if it is
-  a block-level element)" (its README). So a review that starts with the
-  routing's two tools can't see that a table has no header row (case 9 alone,
-  the run `checks`), and a summary gets a table's cells without their columns.
-  To propose. The plugin `turndown-plugin-gfm` writes a table with a heading row
-  as Markdown and keeps one without as HTML ("Tables with no heading row are
-  kept using `keep`", its `src/tables.js`), with the page's attributes, and its
-  `isHeadingRow(node.rows[0])` has no guard for a table without rows.
+- **`get_page_text` means to leave SVGs out and doesn't.** Its filter compares
+  node names with `SVG`, and an `svg` element's name is lower case: in the
+  spec's DOM (jsdom) a `<title>` inside one stays in the text; not checked in
+  the browser. The site's icons have no text, but a chart is an SVG with its
+  labels. To decide: whether a chart's labels belong to "what the page says",
+  then either fix the filter or drop `SVG` from it.
 - **No check flags a table without header cells.** axe's rule for it,
   `td-has-header`, has the tag `experimental`, which axe leaves out unless
   asked. Asked, it flags the Strandbad's admission table and not its two others

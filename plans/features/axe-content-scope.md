@@ -184,5 +184,6 @@ Case 9 alone, as a conversation's first message (the run `checks`,
 - **It didn't see the table without a header row,** which the five runs before
   all named. Not the filter's doing: axe never flagged that table. In those runs
   case 9 came after case 8, whose `get_all_page_content` had the table as HTML.
-  Alone, the model reads the page with `get_page_text`, which gives a table as
-  one cell a line. Two entries in `agent-follow-ups.md`.
+  Alone, the model reads the page with `get_page_text`, which gave a table as
+  one cell a line. Since fixed (2026-12-27): a table with a header row is a
+  Markdown table, any other stays HTML (`get_page_text/markdown.ts`).

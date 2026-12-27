@@ -8,7 +8,7 @@ import {
   sandboxHost,
   workerSandbox,
 } from '../../../support/sandbox'
-import { editorPath, openEditor } from '../../../support/session'
+import { editorPath, openEditor, withApp } from '../../../support/session'
 
 /**
  * E2E for the `get_page_text` tool — the DOM-based Markdown rendering of the
@@ -69,5 +69,50 @@ describe('agent: get_page_text', async () => {
 
       ](/en/blocks)"
     `)
+  })
+
+  // turndown has no rule for a table: each cell was a paragraph of its own,
+  // and nothing said that there was a table (./markdown.ts).
+  test('has a table as a table, and shows one without a header row', async () => {
+    const { entityType, entityUuid } = await withApp(page, (app) => ({
+      entityType: app.context.value.entityType,
+      entityUuid: app.context.value.entityUuid,
+    }))
+    await runAgentTool(page, 'add_paragraphs', {
+      paragraphs: [
+        {
+          bundle: 'table',
+          contentFields: {
+            field_table:
+              '<table><thead><tr><th>Season</th><th>Daily</th></tr></thead>' +
+              '<tbody><tr><td>May</td><td>10 to 19</td></tr></tbody></table>',
+          },
+        },
+        {
+          bundle: 'table',
+          contentFields: {
+            field_table:
+              '<table><tbody><tr><td>Admission</td><td>Single</td></tr>' +
+              '<tr><td>Adults</td><td>Fr. 7</td></tr></tbody></table>',
+          },
+        },
+      ],
+      parent: { type: entityType, uuid: entityUuid, field: 'field_paragraphs' },
+      position: 'end',
+    })
+
+    const { text } = await runAgentTool(page, 'get_page_text', {})
+
+    expect(text).toContain(
+      ['| Season | Daily |', '| --- | --- |', '| May | 10 to 19 |'].join('\n'),
+    )
+    expect(text).toContain(
+      [
+        '<table>',
+        '<tr><td>Admission</td><td>Single</td></tr>',
+        '<tr><td>Adults</td><td>Fr. 7</td></tr>',
+        '</table>',
+      ].join('\n'),
+    )
   })
 })

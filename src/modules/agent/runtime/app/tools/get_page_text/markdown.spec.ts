@@ -1,0 +1,158 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest'
+import { toMarkdown } from './markdown'
+
+describe('the page as Markdown', () => {
+  it('keeps headings, lists and links', async () => {
+    expect(
+      await toMarkdown(
+        '<h2>A section</h2><p>A <a href="/en/blocks">link</a>.</p>' +
+          '<ul><li>One</li><li>Two</li></ul>',
+      ),
+    ).toBe('## A section\n\nA [link](/en/blocks).\n\n-   One\n-   Two')
+  })
+})
+
+describe('a table', () => {
+  it('with a header row is a Markdown table', async () => {
+    expect(
+      await toMarkdown(
+        '<h2>Opening hours</h2>' +
+          '<table><thead><tr><th>Season</th><th>Daily</th></tr></thead>' +
+          '<tbody><tr><td>May</td><td>10 to 19</td></tr>' +
+          '<tr><td>June</td><td>9 to 20</td></tr></tbody></table>' +
+          '<p>After.</p>',
+      ),
+    ).toBe(
+      [
+        '## Opening hours',
+        '',
+        '| Season | Daily |',
+        '| --- | --- |',
+        '| May | 10 to 19 |',
+        '| June | 9 to 20 |',
+        '',
+        'After.',
+      ].join('\n'),
+    )
+  })
+
+  it('whose first row has only header cells is one too', async () => {
+    expect(
+      await toMarkdown(
+        '<table><tbody><tr><th>Season</th><th>Daily</th></tr>' +
+          '<tr><td>May</td><td>10 to 19</td></tr></tbody></table>',
+      ),
+    ).toBe('| Season | Daily |\n| --- | --- |\n| May | 10 to 19 |')
+  })
+
+  // What a Markdown table can't say: that no row is a header.
+  it('without a header row stays HTML, so that it shows', async () => {
+    expect(
+      await toMarkdown(
+        '<p>Before.</p>' +
+          '<table class="prices"><tbody>' +
+          '<tr><td class="first">Admission</td><td>Single</td><td>Season</td></tr>' +
+          '<tr><td>Adults</td><td>Fr. 7</td><td>Fr. 90</td></tr>' +
+          '</tbody></table>',
+      ),
+    ).toBe(
+      [
+        'Before.',
+        '',
+        '<table>',
+        '<tr><td>Admission</td><td>Single</td><td>Season</td></tr>',
+        '<tr><td>Adults</td><td>Fr. 7</td><td>Fr. 90</td></tr>',
+        '</table>',
+      ].join('\n'),
+    )
+  })
+
+  it('with a header cell a row stays HTML', async () => {
+    expect(
+      await toMarkdown(
+        '<table><tr><th scope="row">Monday</th><td>9 to 12</td></tr>' +
+          '<tr><th scope="row">Tuesday</th><td>Closed</td></tr></table>',
+      ),
+    ).toBe(
+      [
+        '<table>',
+        '<tr><th scope="row">Monday</th><td>9 to 12</td></tr>',
+        '<tr><th scope="row">Tuesday</th><td>Closed</td></tr>',
+        '</table>',
+      ].join('\n'),
+    )
+  })
+
+  it('with a cell over several columns stays HTML', async () => {
+    expect(
+      await toMarkdown(
+        '<table><thead><tr><th>Season</th><th>Daily</th></tr></thead>' +
+          '<tbody><tr><td colspan="2">Closed in winter</td></tr></tbody></table>',
+      ),
+    ).toBe(
+      [
+        '<table>',
+        '<tr><th>Season</th><th>Daily</th></tr>',
+        '<tr><td colspan="2">Closed in winter</td></tr>',
+        '</table>',
+      ].join('\n'),
+    )
+  })
+
+  it("has a cell's link and emphasis, on one line", async () => {
+    expect(
+      await toMarkdown(
+        '<table><thead><tr><th>What</th><th>Where</th></tr></thead><tbody>' +
+          '<tr><td><p>One</p><p>Two</p></td>' +
+          '<td><a href="/en/blocks">The page</a> or <strong>here</strong></td></tr>' +
+          '<tr><td>A | B</td><td></td></tr>' +
+          '</tbody></table>',
+      ),
+    ).toBe(
+      [
+        '| What | Where |',
+        '| --- | --- |',
+        '| One Two | [The page](/en/blocks) or **here** |',
+        '| A \\| B |  |',
+      ].join('\n'),
+    )
+  })
+
+  it('has its caption', async () => {
+    expect(
+      await toMarkdown(
+        '<table><caption>Prices of 2026</caption>' +
+          '<thead><tr><th>Who</th><th>Single</th></tr></thead>' +
+          '<tbody><tr><td>Adults</td><td>Fr. 7</td></tr></tbody></table>',
+      ),
+    ).toBe(
+      [
+        'Prices of 2026',
+        '',
+        '| Who | Single |',
+        '| --- | --- |',
+        '| Adults | Fr. 7 |',
+      ].join('\n'),
+    )
+    expect(
+      await toMarkdown(
+        '<table><caption>Prices of 2026</caption>' +
+          '<tr><td>Adults</td><td>Fr. 7</td></tr></table>',
+      ),
+    ).toBe(
+      [
+        '<table>',
+        '<caption>Prices of 2026</caption>',
+        '<tr><td>Adults</td><td>Fr. 7</td></tr>',
+        '</table>',
+      ].join('\n'),
+    )
+  })
+
+  it('without a row is nothing', async () => {
+    expect(await toMarkdown('<p>Before.</p><table></table><p>After.</p>')).toBe(
+      'Before.\n\nAfter.',
+    )
+  })
+})
