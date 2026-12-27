@@ -49,9 +49,34 @@ left as it is:
     `cat.forms`, `cat.parsing`, `cat.sensory-and-visual-cues`). On the Strandbad
     47 of axe's 91 results are of the first kind, all of them passed or not
     applicable.
-  - _Recommended:_ both, as the analyzer's default, with an option for the whole
-    audit (`axeAnalyzer({ scope: 'page' })`). The analyzer already takes
-    `exclude` and `runOptions`, so a project can narrow it today.
+  - _Measured on all 80 pages of the German content_ (2026-12-27, the editor's
+    analyzers in a throwaway sandbox): axe flags four rules, 741 elements, 729
+    of them "incomplete".
+    - `color-contrast`, incomplete: every page, 727 elements. 444 outside
+      paragraphs and fields (the navigation, the breadcrumb, the header), 283
+      inside (the title 79, the lead 78, chart labels 80, image labels 38,
+      teasers' dates 6, a composition 2). No page has a contrast violation.
+    - `heading-order`, violation: 7 pages, 7 headings, 2 of them in the events
+      overview's list, which the template renders. The same 7 pages have
+      blökkli's own "skipped levels".
+    - `empty-heading`, violation: 3 pages, 5 headings, all of teaser lists
+      without a title. Only axe reports them.
+    - `frame-tested`, incomplete: 2 pages, an embed's iframe.
+  - _What the two filters take of that:_ the 727 contrast elements and the 2
+    headings in the template's list. Nothing an editor can change. They leave
+    `frame-tested`, which isn't content: to turn off by its id.
+  - _What they would take that is content,_ on other pages (from the rules, not
+    tested): a contrast violation where the colours are the content's (a
+    composition's CSS, which the agent writes; a colour option), and the
+    `cat.aria` rules for a missing name (`aria-tab-name`, `aria-dialog-name`, …)
+    where the name is an editor's text (a tab of the story, a composition's
+    `<Tabs>` or `<Dialog>`).
+  - _Recommended:_ both filters, as the analyzer's default, with the
+    missing-name rules of `cat.aria` kept and `frame-tested` off, and an option
+    for the whole audit (`axeAnalyzer({ scope: 'page' })`). Contrast inside a
+    composition stays unchecked: an entry of its own if it turns out to matter.
+    The analyzer already takes `exclude` and `runOptions`, so a project can
+    narrow it today.
 - **The description of `get_page_issues` is long:** about 480 tokens of
   definition when loaded, twice that of `get_readability_issues`.
 - **A toast lies over the panel's buttons** for the six seconds it's shown.
