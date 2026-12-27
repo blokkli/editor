@@ -36,7 +36,7 @@ import {
   isMutationAction,
   isToolError,
 } from '#blokkli/agent/app/helpers/index'
-import { buildNewParagraphsTree } from '#blokkli/agent/app/helpers/mutationResult'
+import { buildMutationResult } from '#blokkli/agent/app/helpers/mutationResult'
 import { stripSchemaOverhead } from '#blokkli/agent/server/server-tools'
 import { mcpTools } from '#blokkli-build/agent-client'
 import { itemEntityType } from '#blokkli-build/config'
@@ -60,9 +60,9 @@ import type { BlokkliTestApi } from '../../types'
  * pruning, system prompts, and conversation projection aren't involved.
  *
  * Mutation tools are applied via `state.mutateWithLoadingState` (auto-approved
- * — no diff/approval UI), then the success envelope is built with the same
- * `buildNewParagraphsTree` helper the runtime `toolsProvider` uses, so a test
- * asserting the result shape pins the same code path that ships to the LLM.
+ * — no diff/approval UI), then the result is built with the same
+ * `buildMutationResult` helper the runtime `toolsProvider` uses, so a test
+ * asserting the result pins the same code path that ships to the LLM.
  */
 const emit = defineEmits<{
   register: [api: Partial<BlokkliTestApi>]
@@ -102,16 +102,12 @@ async function runAgentTool<T extends AgentToolName>(
     const newUuids = blokkli.state
       .getAllUuids()
       .filter((uuid) => !uuidsBefore.includes(uuid))
-    const newParagraphs =
-      action.type === 'add'
-        ? buildNewParagraphsTree(newUuids, blokkli, itemEntityType)
-        : []
-    result = {
-      success: true,
-      historyIndex: blokkli.state.currentMutationIndex.value,
-      ...(newParagraphs.length ? { newParagraphs } : {}),
-      ...action.result,
-    } as unknown as AgentToolMap[T]['result']
+    result = (await buildMutationResult(
+      action,
+      newUuids,
+      blokkli,
+      itemEntityType,
+    )) as unknown as AgentToolMap[T]['result']
   } else {
     // Query tools return `{ label, result, affectedUuids }`; unwrap to the
     // tool-defined result shape (the same thing the LLM would see in `content`).

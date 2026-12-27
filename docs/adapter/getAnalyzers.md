@@ -169,6 +169,10 @@ image's file name). So that the agent can say where a finding is:
 
 A finding the user ignored isn't reported.
 
+The agent's tools that write a [composition](/modules/composition/) return the
+same for the composition they wrote, with the write's result: after a change,
+only the findings the change brought.
+
 ### Excluding content
 
 - Add the class `bk-skip-analyze` to any element to exclude it and its children

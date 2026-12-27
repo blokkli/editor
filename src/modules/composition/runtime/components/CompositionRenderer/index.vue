@@ -51,6 +51,7 @@ import {
   INJECT_NESTING_LEVEL,
 } from '#blokkli/helpers/injections'
 import { getTokenProperties } from '../../helpers'
+import { headHasStyle } from '../../helpers/headStyle'
 import { asStoredComposition, verifyComposition } from '../../shared/verify'
 import type { CompositionPublicKey, VerifyOutcome } from '../../shared/verify'
 import { readCompiled } from '../../shared/convert'
@@ -369,22 +370,18 @@ if (isEditing) {
 if (import.meta.client && props.onReady) {
   const onReady = props.onReady
   let observer: MutationObserver | null = null
-  const hasStyle = (css: string) =>
-    [...document.head.querySelectorAll('style')].some(
-      (el) => el.textContent === css,
-    )
   watch(
     () => [root.value, rendered.value?.css] as const,
     ([el, css]) => {
       observer?.disconnect()
       observer = null
       if (!(el instanceof HTMLElement)) return
-      if (!css || hasStyle(css)) {
+      if (!css || headHasStyle(css)) {
         onReady(el)
         return
       }
       observer = new MutationObserver(() => {
-        if (!hasStyle(css)) return
+        if (!headHasStyle(css)) return
         observer?.disconnect()
         observer = null
         onReady(el)

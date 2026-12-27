@@ -166,6 +166,9 @@ implement both methods, and return the stored identifiers as
   disable the heading structure analyzer for the whole page.
 - Add the class `bk-analyze-full` to markup that is content, such as an HTML
   embed that editors write: the axe analyzer then applies every rule inside it.
+- With the agent and compositions: the agent's tools run the analyzers on a
+  composition they wrote and tell the agent what they flag, so a custom
+  analyzer's findings inside a composition reach the agent too.
 
 ## Creating a custom analyzer
 

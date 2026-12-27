@@ -1,6 +1,6 @@
 import type { BlokkliApp } from '#blokkli/editor/types/app'
 import type { Validation } from '#blokkli/editor/types/state'
-import type { AppliedMutation } from '../types'
+import type { AppliedMutation, MutationAction } from '../types'
 
 /**
  * Tree-shaped entry in the `newParagraphs` payload returned by mutation tools.
@@ -148,4 +148,41 @@ export function formatMutationFailure(
   }
 
   return 'The mutation was rejected by the backend.'
+}
+
+/**
+ * What the model gets of a change that was saved: a mutation tool's result.
+ * The tools provider and the test cases' runner both build it here, so a spec
+ * of a tool's result reads what the model reads.
+ *
+ * The tool's own addition (`after`) is from the page as the change left it. An
+ * error it throws leaves its part out: the change is saved.
+ */
+export async function buildMutationResult(
+  action: MutationAction,
+  newUuids: string[],
+  app: BlokkliApp,
+  itemEntityType: string,
+): Promise<Record<string, unknown>> {
+  let added: Record<string, unknown> | undefined
+  if (action.after) {
+    try {
+      added = await action.after()
+    } catch {
+      // Without the tool's addition.
+    }
+  }
+
+  const newParagraphs =
+    action.type === 'add'
+      ? buildNewParagraphsTree(newUuids, app, itemEntityType)
+      : []
+
+  return {
+    success: true,
+    historyIndex: app.state.currentMutationIndex.value,
+    newParagraphs: newParagraphs.length ? newParagraphs : undefined,
+    ...action.result,
+    ...added,
+  }
 }

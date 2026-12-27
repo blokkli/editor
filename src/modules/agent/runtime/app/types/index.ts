@@ -161,6 +161,13 @@ export type MutationAction<
   /** Data to include in the success result sent to AI */
   result?: Record<string, unknown>
   /**
+   * What the tool adds to that result once the change is saved, from the page
+   * as the change left it. Called after a successful apply; what it returns
+   * joins `result`. It can't fail the call: the change is saved, so an error
+   * it throws only leaves its part out.
+   */
+  after?: () => Promise<Record<string, unknown> | undefined>
+  /**
    * UUIDs of blocks affected by this mutation.
    * The framework will select these blocks and scroll them into view after apply.
    */

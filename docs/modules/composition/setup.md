@@ -296,6 +296,11 @@ fragment paragraphBlokkliComposition on ParagraphBlokkliComposition {
   [measuring mode](/components/BlokkliProvider#edit-state), in the field it sits
   in. Render that `<BlokkliField>` even when the field is empty: no `v-if`
   around it. A composition inside another block isn't measured.
+- **What the editor's checks flag:** once a composition is saved, the agent's
+  tool runs the site's [analyzers](/adapter/getAnalyzers) on it and tells the
+  agent what they flag in it, such as a text with too little contrast. With
+  `axeAnalyzer()`, every axe rule applies inside a composition. Nothing to set
+  up: without analyzers, nothing is checked.
 - **`chunkName: 'composition'`** is optional: with `'composition'` in
   [`chunkNames`](/configuration#chunknames), the renderer and the signature
   check load only on pages that have a composition.

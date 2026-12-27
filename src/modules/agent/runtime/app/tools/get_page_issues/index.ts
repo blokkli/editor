@@ -1,21 +1,6 @@
 import { z } from 'zod'
 import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
-import { parseHtml } from '#blokkli/editor/helpers/html'
-import { renderCycle } from '#blokkli/editor/helpers/vue'
-import type { BlokkliApp } from '#blokkli/editor/types/app'
-import type {
-  AnalyzeNode,
-  AnalyzeNodeTarget,
-  AnalyzeResult,
-  Analyzer,
-} from '#blokkli/analyzer/types'
-import type { AnalyzerContext } from '#blokkli/analyzer/helpers/Context'
-import {
-  buildReport,
-  type CheckRun,
-  type FlaggedResult,
-  type FlaggedTarget,
-} from './report'
+import { runPageChecks } from '../../helpers/pageChecks'
 
 const findingSchema = z.object({
   paragraph: z
@@ -92,163 +77,6 @@ export const resultSchema = z.object({
     .describe('Findings the user chose to ignore: left out.'),
 })
 
-/** As much of an element's text as says which element it is. */
-const EXCERPT_LENGTH = 120
-
-/**
- * An analyzer's descriptions are HTML, with the page's own words escaped
- * (docs/adapter/getAnalyzers.md): the model gets their text.
- */
-function asText(html: string | undefined): string | undefined {
-  if (!html) {
-    return
-  }
-  const text = (parseHtml(html).textContent ?? '').replace(/\s+/g, ' ').trim()
-  return text || undefined
-}
-
-function fileName(image: HTMLImageElement): string {
-  const path = (image.currentSrc || image.src).split(/[?#]/)[0] ?? ''
-  return path.split('/').pop() || ''
-}
-
-/** What says which element a finding is about. */
-function excerpt(element: Element): string {
-  if (element instanceof HTMLImageElement) {
-    return `image ${fileName(element)}`.trim()
-  }
-  // The text as it's shown, its words apart: `textContent` has a table's cells
-  // and a list's items without a space between them.
-  const shown =
-    element instanceof HTMLElement ? element.innerText : element.textContent
-  const text = (shown ?? '').replace(/\s+/g, ' ').trim()
-  if (text) {
-    return text.length > EXCERPT_LENGTH
-      ? text.slice(0, EXCERPT_LENGTH).trimEnd() + '…'
-      : text
-  }
-  const image = element.querySelector('img')
-  return image
-    ? `image ${fileName(image)}`.trim()
-    : `<${element.tagName.toLowerCase()}>`
-}
-
-/**
- * The element of a selector. An analyzer's selector is of the whole document
- * (axe's): the page's own element first.
- */
-function query(selector: string, root: HTMLElement): Element | null {
-  try {
-    return root.querySelector(selector) ?? document.querySelector(selector)
-  } catch {
-    return null
-  }
-}
-
-/**
- * Where an analyzer's target is: the innermost paragraph around it, and the
- * field of that paragraph (or of the page) whose element it's in.
- */
-function resolveTarget(
-  target: AnalyzeNodeTarget,
-  node: AnalyzeNode,
-  root: HTMLElement,
-): FlaggedTarget {
-  if (typeof target === 'object' && !(target instanceof HTMLElement)) {
-    return { paragraph: target.uuid }
-  }
-
-  const element = typeof target === 'string' ? query(target, root) : target
-
-  if (!element || element === root) {
-    return node.uuid ? { paragraph: node.uuid } : {}
-  }
-
-  const block = element.closest<HTMLElement>('[data-bk-uuid]')
-  const field = element.closest<HTMLElement>(
-    '[data-blokkli-editable-field], [data-blokkli-droppable-field]',
-  )
-  // A field's element outside the paragraph is an ancestor's: not this one's.
-  const fieldName =
-    field && field.closest('[data-bk-uuid]') === block
-      ? (field.dataset.blokkliEditableField ??
-        field.dataset.blokkliDroppableField)
-      : undefined
-  const paragraph = block?.dataset.bkUuid ?? node.uuid
-
-  return {
-    ...(paragraph ? { paragraph } : {}),
-    ...(fieldName ? { field: fieldName } : {}),
-    text: excerpt(element),
-  }
-}
-
-function toFlagged(result: AnalyzeResult, root: HTMLElement): FlaggedResult {
-  const nodes = Array.isArray(result.nodes) ? result.nodes : [result.nodes]
-  return {
-    id: result.id,
-    title: result.title,
-    status: result.status === 'incomplete' ? 'incomplete' : 'violation',
-    impact: result.impact,
-    description: asText(result.description) ?? '',
-    nodes: nodes.map((node) => {
-      const targets = Array.isArray(node.targets)
-        ? node.targets
-        : [node.targets]
-      return {
-        description: asText(node.description),
-        impact: node.impact,
-        score: node.score,
-        link: node.link,
-        identifier: node.identifier,
-        targets: targets.map((target) => resolveTarget(target, node, root)),
-      }
-    }),
-  }
-}
-
-/**
- * Runs an analyzer and resolves what it flags. Right away: a selector or an
- * element is the page's as the analyzer saw it.
- */
-async function runCheck(
-  app: BlokkliApp,
-  analyzer: Analyzer,
-  context: AnalyzerContext,
-): Promise<CheckRun> {
-  const label =
-    typeof analyzer.label === 'function'
-      ? analyzer.label(app.ui.interfaceLanguage.value, app.$t)
-      : analyzer.label
-  const check = label || analyzer.id
-  try {
-    const results = await app.analyze.runAnalyzer(analyzer, context)
-    return {
-      check,
-      results: results
-        .filter(
-          (result) =>
-            result.status === 'violation' || result.status === 'incomplete',
-        )
-        .map((result) => toFlagged(result, app.ui.providerElement)),
-    }
-  } catch (error) {
-    return {
-      check,
-      results: [],
-      failed: error instanceof Error ? error.message : String(error),
-    }
-  }
-}
-
-function ignoredIdentifiers(app: BlokkliApp): Set<string> {
-  try {
-    return new Set(app.state.getMappedState().ignoredAnalyzeIdentifiers)
-  } catch {
-    return new Set()
-  }
-}
-
 export default defineBlokkliAgentTool({
   name: 'get_page_issues',
   // A line of the system prompt's list: under 180 characters with its name.
@@ -269,54 +97,16 @@ export default defineBlokkliAgentTool({
   paramsSchema,
   resultSchema,
   async execute(ctx, params) {
-    const { analyze, ui, state, $t } = ctx.app
+    const { $t } = ctx.app
 
-    if (ui.isProxyMode.value) {
+    const checks = await runPageChecks(ctx.app, { uuids: params.uuids })
+    if (!checks) {
       return {
         error:
           "The checks need the rendered page, and the editor is in its structure view, which doesn't render it. Ask the user to leave the structure view.",
       }
     }
-
-    await analyze.ensureInitialized()
-    // A change made just before is on the page now.
-    await renderCycle()
-
-    const analyzers = analyze.analyzers.value
-    const runs: CheckRun[] = []
-
-    const context = analyze.createContext(ui.providerElement)
-    for (const analyzer of analyzers.filter((v) => !v.requireRawPage)) {
-      runs.push(await runCheck(ctx.app, analyzer, context))
-    }
-
-    // The checks that need the page without the editor around it (axe): as
-    // the panel's "Analyze Page" runs them.
-    const onRawPage = analyzers.filter((v) => v.requireRawPage)
-    if (onRawPage.length) {
-      const before = ui.isAnalyzing.value
-      ui.isAnalyzing.value = true
-      try {
-        await renderCycle()
-        const rawContext = analyze.createContext(ui.providerElement)
-        for (const analyzer of onRawPage) {
-          runs.push(await runCheck(ctx.app, analyzer, rawContext))
-        }
-      } finally {
-        ui.isAnalyzing.value = before
-      }
-    }
-
-    const uuids = params.uuids
-    const report = buildReport(runs, {
-      ignored: ignoredIdentifiers(ctx.app),
-      within: uuids
-        ? (paragraph) =>
-            uuids.some(
-              (uuid) => uuid === paragraph || state.isChildOf(paragraph, uuid),
-            )
-        : undefined,
-    })
+    const report = checks.report
 
     const count = report.issues.reduce(
       (sum, issue) => sum + issue.findings.length + (issue.more ?? 0),

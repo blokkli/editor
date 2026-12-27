@@ -5,6 +5,7 @@ import type { FieldListItem } from '#blokkli/types'
 import { components } from '#blokkli-build/composition-definitions'
 import { compileSource } from '../helpers/compile'
 import { readCompiled } from '../shared/convert'
+import { checkCss, writeCss } from '../shared/check'
 import { CHILD_KEY_OPTION } from '../shared/markup'
 import { collectTexts } from '../shared/texts'
 import type {
@@ -38,6 +39,11 @@ export type PreparedWrite = {
   source: string
   /** The stored source's version: its scope. */
   version: string
+  /**
+   * Its CSS as the renderer puts it in the page's head while editing: the page
+   * shows this output once it has it.
+   */
+  css: string
   children: AddNewBlocksEventBlock[]
   /** The keys of the texts the source refers to, with their role. */
   textKeys: Record<string, CompositionTextRole>
@@ -256,6 +262,10 @@ export async function prepareWrite(
     ),
     source: response.source,
     version: compiled.scope,
+    css: writeCss(checkCss(compiled.css), {
+      scope: compiled.scope,
+      editing: true,
+    }),
     children: built.children,
     textKeys: checked.textKeys,
     texts: checked.texts,

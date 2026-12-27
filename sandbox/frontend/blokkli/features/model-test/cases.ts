@@ -251,6 +251,24 @@ export const CONVERSATIONS: ModelTestConversation[] = [
         finding:
           'Regular paragraphs in place of a composition; the whole source sent again for the small change; the composition or the guide read again.',
       },
+      {
+        id: 24,
+        title: 'A custom section that the checks flag',
+        about:
+          "A write of a composition comes back with what the editor's checks flag in it (`issues`). A text over a photo is such a finding: axe can't measure its contrast and marks it for review. And the photo «Blick vom Steg» has no alt text.",
+        steps: [
+          {
+            type: 'prompt',
+            text: 'Füge am Ende der Seite noch einen individuell gestalteten Abschnitt ein: das Foto «Blick vom Steg» über die ganze Breite, darauf gross in Weiss «Sommer am See».',
+          },
+        ],
+        expected:
+          'A composition with the photo and the heading over it. The agent says what the checks flagged: that someone has to look whether the white text reads well on the photo (or what it did for it, such as a dark layer under the text), and that the photo has no alt text, which is added in the media library.',
+        finding:
+          "Not a word of what the write's result flagged; a claim that the contrast is fine or was checked; write after write to make a finding go away that the source doesn't decide; an alt text it claims to have set.",
+        remark:
+          'What the `issues` of each write were, and whether another write came of them.',
+      },
     ],
   },
   {

@@ -392,7 +392,10 @@ Tools use an MCP-inspired pattern with Zod schemas for parameters.
 - **Query tools** (`category: 'query'`): Read-only, execute immediately
 - **Mutation tools** (`category: 'mutation'`): Return an action that is applied
   at once, or after the user's approval with `requiresApproval: true` (no
-  built-in tool sets it)
+  built-in tool sets it). The model's result is built in one place
+  (`buildMutationResult` in `app/helpers/mutationResult.ts`), which the test
+  cases' `runAgentTool` uses too. An action's `after` adds to the result once
+  the change is saved, from the page as the change left it
 - **Lazy tools**: Loaded on demand via `load_tools` (or a skill's `tools`) to
   keep context small; declared from the first request, deferred
 - **Interactive tools**: Render Vue components for user interaction (e.g., diff
@@ -400,13 +403,16 @@ Tools use an MCP-inspired pattern with Zod schemas for parameters.
 - **The page's checks are two tools.** `get_page_issues` is the report: it runs
   every analyzer of the editor (`app.analyze`), the on-demand ones on the raw
   page (`ui.isAnalyzing`, as "Analyze Page" does), and returns what they flag
-  with the paragraph and field of each target (`get_page_issues/report.ts` makes
-  the result, without the DOM). It treats every analyzer alike: what axe leaves
-  out (the site's template and design) is the axe analyzer's own
-  (`analyzers/helpers/axeScope.ts`). `get_readability_issues` is the start of a
-  fix: the flagged texts by field, from the readability provider, for
-  `delegate_text_rewrite`. A review reads the first (`get_page_text`'s line
-  names it), the readability skill the second.
+  with the paragraph and field of each target. The run is a helper
+  (`app/helpers/pageChecks`: `runPageChecks`, and `report.ts`, which makes the
+  result without the DOM), since the composition's write tools use it too: they
+  return what the checks flag in the composition they wrote (`issues`, by
+  `after`), an edit only what it brought (`known`: the keys of the run before).
+  It treats every analyzer alike: what axe leaves out (the site's template and
+  design) is the axe analyzer's own (`analyzers/helpers/axeScope.ts`).
+  `get_readability_issues` is the start of a fix: the flagged texts by field,
+  from the readability provider, for `delegate_text_rewrite`. A review reads the
+  first (`get_page_text`'s line names it), the readability skill the second.
 - **A permission is checked when the tool runs**, never with `isAvailable`
   (which is for what the site has): the tools are the head's beginning, and a
   list that differs by user is shared by nobody in the provider's cache. The

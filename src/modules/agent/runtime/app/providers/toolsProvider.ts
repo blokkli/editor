@@ -23,7 +23,7 @@ import {
   splitMeta,
 } from '#blokkli/agent/app/helpers'
 import {
-  buildNewParagraphsTree,
+  buildMutationResult,
   formatMutationFailure,
 } from '#blokkli/agent/app/helpers/mutationResult'
 import { mcpTools } from '#blokkli-build/agent-client'
@@ -290,6 +290,14 @@ export default function toolsProvider({
       const newUuids = state
         .getAllUuids()
         .filter((uuid) => !uuidsBefore.includes(uuid))
+      // Before the selection scrolls into view: what a tool adds to its
+      // result may show the page without the artboard for a moment.
+      const result = await buildMutationResult(
+        action,
+        newUuids,
+        app,
+        itemEntityType,
+      )
       const selectUuids = newUuids.length
         ? newUuids
         : action.affectedUuids || []
@@ -297,21 +305,7 @@ export default function toolsProvider({
         app.eventBus.emit('select', selectUuids)
         app.eventBus.emit('scrollSelectionIntoView', {})
       }
-      return { ok: true, result: buildMutationResult(newUuids), meta: {} }
-    }
-
-    function buildMutationResult(newUuids: string[]) {
-      const newParagraphs =
-        action.type === 'add'
-          ? buildNewParagraphsTree(newUuids, app, itemEntityType)
-          : []
-
-      return {
-        success: true,
-        historyIndex: state.currentMutationIndex.value,
-        newParagraphs: newParagraphs.length ? newParagraphs : undefined,
-        ...action.result,
-      }
+      return { ok: true, result, meta: {} }
     }
 
     if (autoApprove.value || !toolDef.requiresApproval) {

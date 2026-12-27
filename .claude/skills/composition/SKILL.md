@@ -155,8 +155,9 @@ it's disabled.
   `bk-analyze-full`, so the editor's axe analyzer applies every rule inside a
   composition, its placed paragraphs included (elsewhere only the rules that the
   content decides, `analyzers/helpers/axeScope.ts`): the agent wrote the markup
-  and the CSS and can fix them. `get_page_issues` reports the findings. axe
-  checks what is rendered: not a closed dialog, nor a tab that isn't shown.
+  and the CSS and can fix them. `get_page_issues` reports the findings, and so
+  does every write of the agent (below). axe checks what is rendered: not a
+  closed dialog, nor a tab that isn't shown.
 - Tests: `runtime/blokkli/composition/components/definitions.spec.ts`, the
   mechanics' specs, and
   `test/e2e-drupal/features/composition/own-component.test.ts` (the sandbox's
@@ -260,9 +261,21 @@ into the docs and `skills/blokkli-setup-compositions/` too.
   against its type (`runtime/agent/options.ts`) and sent in the same mutation;
   `edit_composition` doesn't (a frame change alone is `set_paragraph_options`).
   `get_composition` reports the frame's value.
+- **A write returns what the editor's checks flag in the composition**
+  (`issues`, in the shape of `get_page_issues`; `runtime/agent/checks.ts`). Once
+  the change is saved (the action's `after`), it waits until the page shows the
+  new output (the wrapper with the version's scope, and its CSS in the head:
+  `helpers/headStyle.ts`, as the renderer's `onReady`), then runs every analyzer
+  within the composition and its placed paragraphs. An edit and an update run
+  them before the write too and return only what the write brought. Nothing in
+  the result when nothing is flagged. The page shows without the artboard for a
+  moment at each run (axe needs the raw page). The skill's step 5 says what to
+  do with them; the agent's model test has a case that writes a composition with
+  findings.
 - Tests: `runtime/agent/agent.spec.ts`, `runtime/agent/edits.spec.ts`,
   `runtime/agent/messages.spec.ts`,
-  `test/e2e-drupal/features/agent/tools/composition.test.ts` and
+  `test/e2e-drupal/features/agent/tools/composition.test.ts`,
+  `composition-checks.test.ts` (a write's `issues`) and
   `composition-texts.test.ts`, `features/agent/composition-read.test.ts` (what
   the model still sees of a read after an edit; the `agent-e2e-testing` skill)
   and `features/agent/composition-permission.test.ts` (a user who may not write

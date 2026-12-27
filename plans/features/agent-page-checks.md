@@ -275,11 +275,12 @@ every paragraph" was counted as the template. None of the eight is something an
 editor can change, wherever it is: where a finding is doesn't say who can fix
 it.
 
-## Proposed: a composition that was just written
+## A composition that was just written
 
-**State: proposed on 2026-12-27, not decided.** From the follow-ups: axe applies
-every rule in a composition (`axe-content-scope.md`), but nothing tells the
-agent to check one it wrote. It runs `get_page_issues` for a review only.
+**State: built on 2026-12-27, not checked with the model** ("Decided and built",
+below). From the follow-ups: axe applies every rule in a composition
+(`axe-content-scope.md`), but nothing told the agent to check one it wrote. It
+ran `get_page_issues` for a review only.
 
 ### Measured
 
@@ -369,3 +370,49 @@ selection ambiguity".
 
 Seen on the way: a skipped heading level is reported twice, by the editor's
 heading structure and by axe's `heading-order` (`agent-follow-ups.md`).
+
+### Decided and built
+
+Jan, 2026-12-27: "I would go ith findings with the write. and go with your
+recommendations". So B, every check's findings within the composition, an edit
+only what it brought, and the jump of the page is accepted.
+
+- **The checks' run is a helper** of the agent module (`app/helpers/pageChecks`:
+  `runPageChecks`, with `report.ts`). The tool `get_page_issues` and the
+  composition's tools use it. A run also returns the key of each of its findings
+  (check, result, paragraph, field, excerpt; not the description, which has what
+  axe measured), and takes the keys of an earlier run as `known`: those are left
+  out.
+- **A mutation tool's `after`** (`MutationAction`): called once the change is
+  saved; what it returns joins the result. The result is built in one place now
+  (`buildMutationResult`), which the test cases' runner uses too: it had a copy,
+  which didn't know `after`.
+- **The three write tools** (`runtime/agent/checks.ts` of the composition
+  module): `create_composition` returns what the checks flag in the new
+  composition, `edit_composition` and `update_composition` run them before the
+  write as well and return what wasn't flagged then. `issues` is only there when
+  something is flagged.
+- **A write waits for the page to show what it stored** before the checks run:
+  the renderer verifies a new output's signature first, and its CSS reaches the
+  page's head after the markup. Without that wait, the first build flagged
+  nothing: the pale text had no styles yet. It waits for the wrapper with the
+  version's scope and for the CSS in the head (the renderer's own test for its
+  `onReady`), three seconds at most; a composition that doesn't show by then
+  isn't checked.
+- **The words:** the skill's step 5 ("It may also come back with `issues` … Fix
+  what the source decides. Tell the user what it doesn't … and what is
+  `to_review`"), and a sentence in each of the three tools' descriptions.
+- **Specs:** the keys and `known` (`report.spec.ts`, seen failing). E2E
+  `composition-checks.test.ts`, seen failing: a clean composition has no
+  `issues`; a pale text comes back with the create, with its field and what axe
+  measured; an edit elsewhere returns nothing; an edit that adds a heading
+  returns the heading's findings only; a whole new source returns only its new
+  pale text.
+
+### To check with the model
+
+Case 24 of the model test, in the conversation "A custom section" after case 12:
+a photo over the whole width with a large white heading on it. The write should
+come back with the contrast "to review" and the photo's missing alt text. To
+see: whether the reply says both, claims nothing of the contrast, and doesn't
+write again and again for what the source doesn't decide.

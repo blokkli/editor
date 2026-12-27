@@ -9,6 +9,7 @@ import {
 import { resolvePosition } from '#blokkli/agent/app/tools/helpers'
 import { findCompositionType, writeDenied } from '../../../agent/composition'
 import { measureAt, prepareWrite } from '../../../agent/write'
+import { issuesAfter } from '../../../agent/checks'
 import { placeIn } from '../../../editor/measure'
 import { resolveOwnOptions } from '../../../agent/options'
 import { paragraphsSchema } from '../../../agent/schemas'
@@ -17,7 +18,7 @@ export default defineBlokkliAgentTool({
   name: 'create_composition',
   summary: 'Add a composition, a custom-designed section.',
   description:
-    "Add a composition: a bespoke section written as markup (HTML elements and the paragraphs it places) and a <style> block. Call get_composition_guide first. The markup refers to each text as {{ texts.key }}; the texts go in texts, in the page language. The placed paragraphs' values go in paragraphs, by key. The result lists warnings worth fixing.",
+    "Add a composition: a bespoke section written as markup (HTML elements and the paragraphs it places) and a <style> block. Call get_composition_guide first. The markup refers to each text as {{ texts.key }}; the texts go in texts, in the page language. The placed paragraphs' values go in paragraphs, by key. The result lists warnings worth fixing. It also lists what the editor's checks flag in the composition as it renders (issues).",
   category: 'mutation',
   modes: ['editing'],
   lazy: true,
@@ -89,6 +90,8 @@ export default defineBlokkliAgentTool({
     )
     if ('error' in write) return write
 
+    const uuid = crypto.randomUUID()
+
     return {
       type: 'add' as const,
       label: ctx.app.$t('aiAgentCreateCompositionDone', 'Added composition'),
@@ -97,6 +100,8 @@ export default defineBlokkliAgentTool({
         ...(write.note ? { note: write.note } : {}),
         version: write.version,
       },
+      // With `issues`: what the editor's checks flag in it.
+      after: issuesAfter(ctx.app, uuid, write),
       // One step: the composition with its options, its output, its source,
       // its texts and the paragraphs it places.
       apply: (adapter) =>
@@ -107,7 +112,7 @@ export default defineBlokkliAgentTool({
             fieldName: params.parent.field,
           },
           afterUuid: resolved.afterUuid,
-          uuid: crypto.randomUUID(),
+          uuid,
           bundle: target.bundle,
           optionKey: target.optionKey,
           value: write.value,

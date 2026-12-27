@@ -7,6 +7,7 @@ import {
 import { findComposition, writeDenied } from '../../../agent/composition'
 import { storedVersion } from '../../../agent/source'
 import { measureAt, prepareWrite } from '../../../agent/write'
+import { findingsBefore, issuesAfter } from '../../../agent/checks'
 import { placeOf } from '../../../editor/measure'
 import { resolveOwnOptions } from '../../../agent/options'
 import { paragraphsSchema } from '../../../agent/schemas'
@@ -15,7 +16,7 @@ export default defineBlokkliAgentTool({
   name: 'update_composition',
   summary: "Replace a composition's whole source.",
   description:
-    'Replace the whole source of a composition paragraph. For changes to parts of it, use edit_composition instead. Give the version of the source this replaces (get_composition and every write return it): a source that changed since is not replaced. Keep the key of each paragraph you keep: a paragraph whose key changes is replaced by a new one. A text the source no longer refers to is deleted, in every language. The result lists warnings worth fixing, and has the new version.',
+    "Replace the whole source of a composition paragraph. For changes to parts of it, use edit_composition instead. Give the version of the source this replaces (get_composition and every write return it): a source that changed since is not replaced. Keep the key of each paragraph you keep: a paragraph whose key changes is replaced by a new one. A text the source no longer refers to is deleted, in every language. The result lists warnings worth fixing and what the editor's checks flag in the composition since this change (issues), and has the new version.",
   category: 'mutation',
   modes: ['editing'],
   lazy: true,
@@ -91,6 +92,9 @@ export default defineBlokkliAgentTool({
     )
     if ('error' in write) return write
 
+    // What the checks flag now is not this change's.
+    const known = await findingsBefore(ctx.app, params.uuid)
+
     return {
       type: 'options' as const,
       label: ctx.app.$t('aiAgentUpdateCompositionDone', 'Updated composition'),
@@ -100,6 +104,8 @@ export default defineBlokkliAgentTool({
         version: write.version,
       },
       affectedUuids: [params.uuid],
+      // With `issues`: what the editor's checks flag since.
+      after: issuesAfter(ctx.app, params.uuid, write, known),
       apply: (adapter) =>
         adapter.updateComposition({
           uuid: params.uuid,

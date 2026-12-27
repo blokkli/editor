@@ -169,9 +169,16 @@ type MutationAction = {
   apply: (adapter) => Promise<MutationResponseLike>
   revert?: () => void // Called if user rejects (for preview-based tools)
   result?: Record<string, unknown> // Extra data included in the LLM response
+  after?: () => Promise<Record<string, unknown> | undefined> // Joins `result` once the change is saved
   affectedUuids?: string[] // Blocks to select and scroll into view
 }
 ```
+
+`result` is built before the change is saved. For what can only be read from the
+page afterwards, return it from `after`: it's called once the change is saved,
+and what it returns joins the result. The composition's tools use it for what
+the editor's checks flag in what they wrote. An error it throws only leaves its
+part out: the change is saved.
 
 ### Example: Mutation Tool
 

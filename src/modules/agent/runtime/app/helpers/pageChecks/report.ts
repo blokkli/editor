@@ -2,8 +2,8 @@
  * What the model gets of a run of the page's analyzers: the results that flag
  * something, each finding with the paragraph and the field it's in.
  *
- * Without the DOM: the tool resolves an analyzer's targets (elements,
- * selectors) to `FlaggedTarget`s, and this makes the report of them.
+ * Without the DOM: the run (./index.ts) resolves an analyzer's targets
+ * (elements, selectors) to `FlaggedTarget`s, and this makes the report of them.
  */
 
 /** Where a finding is. All of it missing: the page as a whole. */
@@ -84,6 +84,11 @@ export type ReportOptions = {
   ignored?: ReadonlySet<string>
   /** Whether a paragraph is one to report on. Without it, the whole page. */
   within?: (paragraph: string) => boolean
+  /**
+   * The findings of an earlier run, by their keys (`findingKeys`): left out,
+   * so that the report has what came since.
+   */
+  known?: ReadonlySet<string>
 }
 
 /** A result with more findings names the rest by their number. */
@@ -131,6 +136,65 @@ function sharedDescription(findings: Finding[]): string | undefined {
     : undefined
 }
 
+/**
+ * What tells a finding from the others of a run, and is the same in the next
+ * run: the check, its result and where the finding is. Not what the analyzer
+ * says of it: axe's description has what it measured.
+ */
+function keyOf(run: CheckRun, result: FlaggedResult, finding: Finding): string {
+  return [
+    run.check,
+    result.id,
+    finding.paragraph ?? '',
+    finding.field ?? '',
+    finding.text ?? '',
+  ].join('\n')
+}
+
+/** A result's findings that the options leave in, and how many were ignored. */
+function reported(
+  run: CheckRun,
+  result: FlaggedResult,
+  options: ReportOptions,
+): { findings: Finding[]; ignored: number } {
+  const findings: Finding[] = []
+  let ignored = 0
+  for (const node of result.nodes) {
+    if (
+      node.identifier &&
+      options.ignored?.has(result.id + ':' + node.identifier)
+    ) {
+      ignored += Math.max(node.targets.length, 1)
+      continue
+    }
+    findings.push(
+      ...findingsOf(result, node, options.within).filter(
+        (finding) => !options.known?.has(keyOf(run, result, finding)),
+      ),
+    )
+  }
+  return { findings, ignored }
+}
+
+/**
+ * The key of every finding that a report of these runs has, the ones beyond
+ * its cap too: what a report of a later run leaves out as `known`.
+ */
+export function findingKeys(
+  runs: CheckRun[],
+  options: ReportOptions,
+): Set<string> {
+  const keys = new Set<string>()
+  for (const run of runs) {
+    for (const result of run.results) {
+      for (const finding of reported(run, result, options).findings) {
+        keys.add(keyOf(run, result, finding))
+      }
+    }
+  }
+  return keys
+}
+
 export function buildReport(
   runs: CheckRun[],
   options: ReportOptions,
@@ -149,17 +213,8 @@ export function buildReport(
 
     let hasIssue = false
     for (const result of run.results) {
-      const findings: Finding[] = []
-      for (const node of result.nodes) {
-        if (
-          node.identifier &&
-          options.ignored?.has(result.id + ':' + node.identifier)
-        ) {
-          ignored += Math.max(node.targets.length, 1)
-          continue
-        }
-        findings.push(...findingsOf(result, node, options.within))
-      }
+      const { findings, ignored: left } = reported(run, result, options)
+      ignored += left
       if (!findings.length) {
         continue
       }

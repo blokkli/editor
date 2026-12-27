@@ -4,6 +4,7 @@ import { mutationResultSchema } from '#blokkli/agent/app/tools/schemas'
 import { findComposition, writeDenied } from '../../../agent/composition'
 import { readSource } from '../../../agent/source'
 import { measureAt, prepareWrite } from '../../../agent/write'
+import { findingsBefore, issuesAfter } from '../../../agent/checks'
 import { placeOf } from '../../../editor/measure'
 import { paragraphsSchema } from '../../../agent/schemas'
 import { applyEdits, describeFailures } from '#blokkli/agent/shared/textEdits'
@@ -14,7 +15,7 @@ export default defineBlokkliAgentTool({
   summary:
     'Change parts of a composition: its source, its texts, the paragraphs it places.',
   description:
-    "Change parts of a composition: each edit replaces old_string in its source (as get_composition returns it) with new_string. Give every change in one call: the edits apply in order, each to the source as the edits before it left it, and are saved together or not at all. An old_string must match the source exactly (whitespace included) and occur exactly once, unless its edit sets replace_all. A text an edit refers to for the first time goes in texts, a paragraph it places for the first time in paragraphs. To change only texts or the placed paragraphs' values, leave out edits. Call get_composition first. The result lists warnings worth fixing, and shows the changed parts of the new source (changed: each with the number of its first line, and the lines around the change): write the next edit from those and from what you read, without reading again.",
+    "Change parts of a composition: each edit replaces old_string in its source (as get_composition returns it) with new_string. Give every change in one call: the edits apply in order, each to the source as the edits before it left it, and are saved together or not at all. An old_string must match the source exactly (whitespace included) and occur exactly once, unless its edit sets replace_all. A text an edit refers to for the first time goes in texts, a paragraph it places for the first time in paragraphs. To change only texts or the placed paragraphs' values, leave out edits. Call get_composition first. The result lists warnings worth fixing and what the editor's checks flag in the composition since this change (issues), and shows the changed parts of the new source (changed: each with the number of its first line, and the lines around the change): write the next edit from those and from what you read, without reading again.",
   category: 'mutation',
   modes: ['editing'],
   lazy: true,
@@ -94,6 +95,9 @@ export default defineBlokkliAgentTool({
     )
     if ('error' in write) return write
 
+    // What the checks flag now is not this change's.
+    const known = await findingsBefore(ctx.app, params.uuid)
+
     return {
       type: 'options' as const,
       label: ctx.app.$t('aiAgentEditCompositionDone', 'Edited composition'),
@@ -108,6 +112,8 @@ export default defineBlokkliAgentTool({
           : {}),
       },
       affectedUuids: [params.uuid],
+      // With `issues`: what the editor's checks flag since.
+      after: issuesAfter(ctx.app, params.uuid, write, known),
       apply: (adapter) =>
         adapter.updateComposition({
           uuid: params.uuid,

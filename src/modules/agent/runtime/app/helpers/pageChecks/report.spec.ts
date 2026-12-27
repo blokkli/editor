@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildReport, MAX_FINDINGS, type CheckRun } from './report'
+import { buildReport, findingKeys, MAX_FINDINGS, type CheckRun } from './report'
 
 const altTexts: CheckRun = {
   check: 'Image Alt Texts',
@@ -254,5 +254,75 @@ describe('the report of the page’s checks', () => {
     )
     expect(result.issues[0]!.findings).toHaveLength(MAX_FINDINGS)
     expect(result.issues[0]!.more).toBe(7)
+  })
+})
+
+/** A composition with a pale text and, in a second run, a heading too. */
+function contrast(texts: string[]): CheckRun {
+  return {
+    check: 'Axe',
+    results: [
+      {
+        id: 'color-contrast',
+        title: 'Elements must meet minimum color contrast',
+        status: 'violation',
+        impact: 'serious',
+        description: 'Too little contrast.',
+        nodes: texts.map((text) => ({
+          description: `Contrast of 1.27 for "${text}"`,
+          targets: [{ paragraph: 'p-comp', field: 'texts:' + text, text }],
+        })),
+      },
+    ],
+  }
+}
+
+describe('what a later run brought', () => {
+  it('has a key for every finding of a run, also beyond the cap', () => {
+    const texts = Array.from({ length: MAX_FINDINGS + 3 }, (_, i) => 'T' + i)
+    expect(findingKeys([contrast(texts), altTexts], {}).size).toBe(
+      MAX_FINDINGS + 4,
+    )
+  })
+
+  it('leaves out the findings of the run before', () => {
+    const known = findingKeys([contrast(['Pale'])], {})
+
+    const after = report([contrast(['Pale', 'Paler']), headings], { known })
+
+    expect(after.issues).toHaveLength(1)
+    expect(after.issues[0]!.findings).toEqual([
+      {
+        paragraph: 'p-comp',
+        field: 'texts:Paler',
+        text: 'Paler',
+        description: 'Contrast of 1.27 for "Paler"',
+      },
+    ])
+  })
+
+  it('has no issue for a result whose findings were all there before', () => {
+    const known = findingKeys([contrast(['Pale'])], {})
+
+    expect(report([contrast(['Pale'])], { known }).issues).toEqual([])
+  })
+
+  // axe measures anew with every run: the same element, another number.
+  it('takes a finding for the same whatever its description says', () => {
+    const before = contrast(['Pale'])
+    const again = contrast(['Pale'])
+    again.results[0]!.nodes[0]!.description = 'Contrast of 1.31 for "Pale"'
+
+    expect(
+      report([again], { known: findingKeys([before], {}) }).issues,
+    ).toEqual([])
+  })
+
+  it('keeps to the given paragraphs, as the report does', () => {
+    expect(
+      findingKeys([contrast(['Pale']), altTexts], {
+        within: (paragraph) => paragraph === 'p-image',
+      }).size,
+    ).toBe(1)
   })
 })
