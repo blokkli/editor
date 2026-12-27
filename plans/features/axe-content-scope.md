@@ -1,10 +1,10 @@
 # axe reports what is the content's
 
-**State: built on 2026-12-27, and checked with the model the same day:** case
-9 twice and a review of the jubilee page ("Checked with the model" and the two
-sections after it).
-Decided with Jan the same day ("Decided"). From `agent-follow-ups.md`; Jan asked
-for it as a feature of its own (`agent-page-checks.md`, point 3 of "Decided").
+**State: built on 2026-12-27, and checked with the model the same day:** case 9
+twice and a review of the jubilee page ("Checked with the model" and the two
+sections after it). Decided with Jan the same day ("Decided"). From
+`agent-follow-ups.md`; Jan asked for it as a feature of its own
+(`agent-page-checks.md`, point 3 of "Decided").
 
 ## The problem
 

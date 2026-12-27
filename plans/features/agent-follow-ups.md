@@ -24,9 +24,6 @@ left as it is:
 - **A conversation that can't be continued** isn't shown read-only.
 - **A stored user message that fails its schema** gets a new id when it's read
   (`app/helpers/parseConversationData.ts`) and would count as lost.
-- **A review of the jubilee page isn't checked with the model** since axe
-  reports by place (2026-12-27, `axe-content-scope.md`): its compositions get
-  every rule, and two texts there are "to review" for their contrast.
 - **`get_page_text` means to leave SVGs out and doesn't.** Its filter compares
   node names with `SVG`, and an `svg` element's name is lower case: in the
   spec's DOM (jsdom) a `<title>` inside one stays in the text; not checked in
@@ -107,7 +104,11 @@ left as it is:
     called `get_page_text` and `get_page_issues`, then loaded and called
     `get_all_page_content` for the UUIDs, 5,484 characters beside the text's
     4,736, and loaded `get_town_data` without calling it: five requests in place
-    of two.
+    of two. The review of the jubilee page (`checks-jubilee`) did the same:
+    9,135 characters beside the text's 9,847. Two of two, so a review reads the
+    page twice, once for what it shows and once for the UUIDs. An idea, not
+    proposed yet: the page's text names each paragraph's UUID, and a review
+    needs one read.
   - **A change to a text from the library gets the tool to write it.** For
     "Ändere in der Tabelle bei Styropor …" the routing picks
     `update_text_fields` (914 tokens of definition) three times of three, with
