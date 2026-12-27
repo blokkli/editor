@@ -999,8 +999,22 @@ answers, all the model's):
 - _The first_ ("for a review, or before they are made easier to read"): a review
   loads the page's text itself two times of three, a request of 0.3 cents and
   two to three seconds. Nothing for a fix of hard texts.
-- _The second,_ as built: nothing for a review. A fix of hard texts carries 250
-  tokens it doesn't use, about 0.07 cents a conversation and no time.
+- _The second:_ nothing for a review. A fix of hard texts carries 250 tokens it
+  doesn't use, about 0.07 cents a conversation and no time.
+
+**A third wording** (2026-12-27, Jan: "try the third wording. but if we don't
+see an improvement, let's stop"; not checked yet): what a review reads with is
+said once, in the line of the tool that is its main read. `get_page_text`: "…as
+a summary, an answer or a review needs it. A review also takes
+get_readability_issues." The line of `get_readability_issues` is as it was
+before this entry, without a review: "Find the texts of the page that are hard
+to read." An improvement is case 9 with both reads, cases 10 and 22 without
+`get_page_text`, and the summaries (cases 7 and 15) without the check. Without
+one, the second wording comes back and this ends.
+
+The line names a tool that a page without analyzers doesn't have
+(`requiredAdapterMethods: ['getAnalyzers']`): the model then finds no such tool
+to load.
 
 ## The skills, as they are
 

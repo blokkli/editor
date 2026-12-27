@@ -30,8 +30,9 @@ type Result = z.infer<typeof resultSchema>
 
 export default defineBlokkliAgentTool({
   name: 'get_readability_issues',
-  summary:
-    'Find the texts of the page that are hard to read. It returns what it flags, not the page: a review takes it together with get_page_text.',
+  // What a review reads with is said once, in get_page_text's line. Said
+  // here, the routing also picked get_page_text for a fix of hard texts.
+  summary: 'Find the texts of the page that are hard to read.',
   description:
     'Run all readability analyzers against the full page. Returns an object keyed by paragraph UUID and field name, with a list of issues for each field. Each issue contains the flagged text segment, impact, and scores. Only the flagged segments are returned: a field can hold more text than its issues show. To fix what it finds, give the fields to delegate_text_rewrite with the template fix_readability.',
   category: 'query',
