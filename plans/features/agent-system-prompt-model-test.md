@@ -109,7 +109,8 @@ R3, R8). The model starts with the reading tool that the routing loaded.
       be.
    5. _A review's start,_ built 2026-12-27 ("A review starts with the page's
       text and the readability check", below): three lines say what a review
-      reads with. Not checked with the model yet.
+      reads with. Checked once: the skill is no longer picked for a review, the
+      page's text once of three. One line changed again, not checked yet.
    6. _What is left of the routing_ is in `agent-follow-ups.md`, "The routing":
       the read a change of a text starts with, `find_paragraphs`, an answer
       without a call.
@@ -901,8 +902,8 @@ Remarks:
 
 ### A review starts with the page's text and the readability check
 
-Built 2026-12-27 (decided with Jan the same day). Not checked with the model
-yet: "Route the cases" has to be pressed once.
+Built 2026-12-27 (decided with Jan the same day), and checked with the model
+once ("Checked with the model", at this section's end).
 
 **What happened.** For "Prüfe diese Seite. Was sollte ich verbessern?" as a
 first message, the routing picked the readability skill in five of the last six
@@ -945,6 +946,32 @@ gaps". The gap is which tools load, not what the model knows of a review.
 texts, with the skill as before; case 7's summary with `get_page_text` as
 before. No conversation is run for it: with both tools loaded, the review took
 two requests in the run `new-prompt`.
+
+**Checked with the model** (the run `review`, 2026-12-27,
+`review/routing/090540.json`: 84 answers, all the model's, 2.2 cents):
+
+- **Case 9 no longer gets the skill:** none of three answers, for five of the
+  six before. `get_readability_issues` three times, `get_page_text` once (with
+  the style guide). So the skill's two other tools and its text are no longer
+  loaded for a review, and the page's text is still the model's to load two
+  times of three: the routing takes the check for the one read that is enough.
+- **Cases 10 and 22 keep the skill,** three times of three each, and cases 7 and
+  15 get `get_page_text` three times as before.
+- **Against the run `skills`:** the tools that come with the picked skills are
+  0.6 an answer for 0.8, and 104 tokens of definitions never called for 159. The
+  routing's own tools are as before (1.4 an answer, 162 tokens never called).
+- **The median was 1.9 s,** for 2.2 s the press before and 2.0 s the one before
+  that: the 2.2 s wasn't the selection's note.
+- **Case 1, with its text selected, got `get_content_fields` two times of
+  three** (three of three the press before). The selection's note doesn't make
+  that pick certain.
+
+**Changed once more by what that showed** (2026-12-27, not checked yet): the
+line of `get_readability_issues` says what it returns, and names the other read:
+"Find the texts of the page that are hard to read. It returns what it flags, not
+the page: a review takes it together with get_page_text." Both lines named a
+review, and the rule "one tool to read the page with is enough" picked the one
+whose line named it first.
 
 ## The skills, as they are
 
