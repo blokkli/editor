@@ -32,6 +32,11 @@ const PUBLISHED = seedUuid('paragraph', 'published-everywhere')
 // population by year. The site labels a chart for screen readers.
 const CHART = seedUuid('paragraph', 'data-sources-population')
 
+// The page "Teasers" (content/nodes/teasers.yml): a teaser list without a
+// title of its own. A visitor reads its source's title, the editor shows that
+// as a placeholder in the empty heading.
+const TEASER_LIST = seedUuid('paragraph', 'teasers-events')
+
 // The page "Field access" (content/nodes/field-access.yml): a link list with
 // a link in the aside, and columns with a title and a text in the main field.
 const ASIDE_TITLE = seedUuid('paragraph', 'field-access-aside-title')
@@ -71,10 +76,12 @@ describe('agent: get_all_page_content', async () => {
   let scheduled: Page
   /** The page "Data sources": charts. */
   let charts: Page
+  /** The page "Teasers": a teaser list with its source's title. */
+  let teasers: Page
 
   beforeAll(async () => {
     resetSandbox(sandbox)
-    ;[page, nested, pager, scheduled, charts] = await Promise.all([
+    ;[page, nested, pager, scheduled, charts, teasers] = await Promise.all([
       openEditor(sandbox, 'Anna Keller', editorPath('/en/reading', 'reading')),
       openEditor(
         sandbox,
@@ -92,11 +99,12 @@ describe('agent: get_all_page_content', async () => {
         'Anna Keller',
         editorPath('/en/data-sources', 'data-sources'),
       ),
+      openEditor(sandbox, 'Anna Keller', editorPath('/en/teasers', 'teasers')),
     ])
     // The test-cases sidebar registers `runAgentTool` on `window.__BLOKKLI__.test`
     // only once its pane mounts.
     await Promise.all(
-      [page, nested, pager, scheduled, charts].map((opened) =>
+      [page, nested, pager, scheduled, charts, teasers].map((opened) =>
         openSidebar(opened, 'test-cases'),
       ),
     )
@@ -104,7 +112,9 @@ describe('agent: get_all_page_content', async () => {
 
   afterAll(async () => {
     await Promise.all(
-      [page, nested, pager, scheduled, charts].map((opened) => opened.close()),
+      [page, nested, pager, scheduled, charts, teasers].map((opened) =>
+        opened.close(),
+      ),
     )
   })
 
@@ -261,6 +271,19 @@ describe('agent: get_all_page_content', async () => {
     )
     // Nothing of the drawing.
     expect(shows).not.toContain('20162017')
+  })
+
+  // The heading's element has no text while editing, and its name says what a
+  // visitor reads there (the component sets it for the editor's checks too).
+  test('has a heading without a text as its name', async () => {
+    const result = await runAgentTool(teasers, 'get_all_page_content', {})
+    const list = result.content.field_paragraphs?.find(
+      (b) => b.uuid === TEASER_LIST,
+    )
+
+    // No title of its own, so no text: the heading is what the list shows.
+    expect(list!.text).toBeUndefined()
+    expect(list!.rendered).toMatch(/^## Events\n/)
   })
 
   // Last on its page: it changes the view.

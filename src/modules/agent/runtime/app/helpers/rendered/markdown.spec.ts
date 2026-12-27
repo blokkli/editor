@@ -82,6 +82,75 @@ describe('an element with the role of an image', () => {
   })
 })
 
+// A component can show the editor an empty element where a visitor reads
+// words: a list's default title, which the editor draws as a placeholder. The
+// site gives the heading those words as its name
+// (docs/define-blokkli/editable.md, "A Field That Is Empty"). A link around an
+// icon has its name the same way.
+describe('a heading or a link without a text', () => {
+  it('is its name: a heading', async () => {
+    expect(
+      await toMarkdown(
+        '<p>Before.</p><h2 aria-label="News" data-placeholder="News"></h2><p>After.</p>',
+      ),
+    ).toBe('Before.\n\n## News\n\nAfter.')
+  })
+
+  it('is its name: a link around an icon', async () => {
+    expect(
+      await toMarkdown(
+        '<ul><li><a href="https://example.com/network" aria-label="The town on the network">' +
+          '<svg><title>Network</title><path d="M0 0"/></svg></a></li>' +
+          '<li><a href="/en/contact">Contact</a></li></ul>',
+      ),
+    ).toBe(
+      '-   [The town on the network](https://example.com/network)\n-   [Contact](/en/contact)',
+    )
+  })
+
+  it('has its name as text, not as Markdown', async () => {
+    expect(await toMarkdown('<h3 aria-label="Open *daily* [9-17]"></h3>')).toBe(
+      '### Open \\*daily\\* \\[9-17\\]',
+    )
+  })
+
+  // What the page shows comes first: the user talks about the words they see.
+  it('with a text is its text', async () => {
+    expect(
+      await toMarkdown(
+        '<h2 aria-label="News">The latest</h2>' +
+          '<p><a href="/en/lake" aria-label="More about the lake">More</a></p>',
+      ),
+    ).toBe('## The latest\n\n[More](/en/lake)')
+  })
+
+  it('around an image is the image', async () => {
+    expect(
+      await toMarkdown(
+        '<p><a href="/en" aria-label="To the front page"><img src="/arms.png" alt="The coat of arms"></a></p>',
+      ),
+    ).toBe('[\n\n(image: The coat of arms)\n\n](/en)')
+  })
+
+  it('without a name is as it was', async () => {
+    expect(
+      await toMarkdown(
+        '<p>Before.</p><h2></h2><p><a href="/en/lake"><svg></svg></a></p>',
+      ),
+    ).toBe('Before.\n\n[](/en/lake)')
+  })
+
+  // A control's name is no content, and a component can have many.
+  it('is no rule for a control', async () => {
+    expect(
+      await toMarkdown(
+        '<div><p>Image 1</p><button aria-label="Next image"><svg></svg></button>' +
+          '<input type="range" aria-label="Year"></div>',
+      ),
+    ).toBe('Image 1')
+  })
+})
+
 // The filter compared an element's name with "SVG": in an HTML document an
 // svg's name is "svg", so the texts of every drawing stayed.
 describe('a drawing', () => {

@@ -38,15 +38,6 @@ left as it is:
   image it shows, so the others' alt texts aren't read (9 of 901 paragraphs on
   the 80 pages). The checks have the same limit. To decide: whether that
   matters, and if so where the alt text comes from (the media, not the page).
-- **The agent doesn't read a heading that the editor shows as a placeholder.**
-  `get_all_page_content` has what the editor's page shows (`rendered`). A teaser
-  list without a title of its own shows a visitor its source's default
-  ("Aktuelles"), and the editor the same word as a CSS placeholder, which is no
-  text: the five teaser lists on the 80 pages have no heading in the read. The
-  heading has the default as its `aria-label` while editing, for the checks; the
-  read takes a name for an image only. Proposed on 2026-12-27, to decide
-  (`agent-read-name-without-text.md`): a heading or a link without a text is
-  read as its name.
 - **A teaser list with a title of its own is that title only, for the model.**
   `rendered` is on a paragraph with a reference field or without a text of its
   own, and the list's content comes from an option: with a title, the read has

@@ -39,6 +39,25 @@ function imageText(image: HTMLElement): string {
   )
 }
 
+/**
+ * The name of a heading or of a link with an address (`aria-label`), or
+ * nothing: for these two, a name is content. A component can show the editor
+ * an empty heading where a visitor reads words (a list's default title, as a
+ * placeholder), and a link can be an icon. Not for a control: a button's or a
+ * slider's name is no content, and a component can have many.
+ */
+function contentName(node: Node): string {
+  const isHeading = /^H[1-6]$/.test(node.nodeName)
+  const isLink =
+    node.nodeName === 'A' && !!(node as HTMLElement).getAttribute('href')
+  if (!isHeading && !isLink) {
+    return ''
+  }
+  return ((node as HTMLElement).getAttribute('aria-label') ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 /** The attributes of a cell that say what the table is. */
 const CELL_ATTRIBUTES = ['colspan', 'rowspan', 'scope']
 
@@ -140,15 +159,44 @@ export async function toMarkdown(html: string | HTMLElement): Promise<string> {
     codeBlockStyle: 'fenced',
     bulletListMarker: '-',
     // turndown asks no rule about an element without text: an icon that the
-    // site marks as an image has only its label.
-    blankReplacement: (_content, node) =>
+    // site marks as an image has only its label, and so has a heading that
+    // has a name.
+    blankReplacement: (content, node) =>
       isImage(node)
         ? imageText(node)
-        : (node as { isBlock?: boolean }).isBlock
-          ? '\n\n'
-          : '',
+        : contentName(node)
+          ? named(content, node)
+          : (node as { isBlock?: boolean }).isBlock
+            ? '\n\n'
+            : '',
   })
   turndown.remove((node) => REMOVED_TAGS.has(node.nodeName.toUpperCase()))
+
+  /**
+   * A heading or a link that has a name, as turndown's own rule writes it:
+   * with what it shows, or with its name when it shows nothing to read (its
+   * Markdown is empty: no text and no image). What the page shows comes first,
+   * since the user talks about the words they see.
+   */
+  function named(content: string, node: Node): string {
+    // turndown's own rules, by name: its types leave the option out.
+    const own = (
+      turndown.options as TurndownService.Options & {
+        rules: Record<'heading' | 'inlineLink', TurndownService.Rule>
+      }
+    ).rules
+    const rule = node.nodeName === 'A' ? own.inlineLink : own.heading
+    return rule.replacement!(
+      content.trim() ? content : turndown.escape(contentName(node)),
+      node as HTMLElement,
+      turndown.options,
+    )
+  }
+
+  turndown.addRule('named', {
+    filter: (node) => !!contentName(node),
+    replacement: named,
+  })
 
   // A cell's content as Markdown, on one line. A table in a cell is its text.
   const cellText = (cell: HTMLTableCellElement) =>

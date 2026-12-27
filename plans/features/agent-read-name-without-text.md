@@ -1,8 +1,9 @@
 # The agent's read: a heading that has a name and no text
 
-**State: proposed on 2026-12-27, to decide** ("Open points", at the end). From
-the follow-ups ("The agent doesn't read a heading that the editor shows as a
-placeholder").
+**State: decided and built on 2026-12-27.** Jan: "yes, build it as recommended":
+way B, no check with the model, and the teaser list with a title of its own is
+the next entry. "Decided and built", at the end. From the follow-ups ("The agent
+doesn't read a heading that the editor shows as a placeholder").
 
 ## The problem
 
@@ -194,3 +195,36 @@ characters more over the 80 pages. Nothing else changes.
   embedded.
 - **`search_text` and `find_paragraphs` search an element's text:** a name isn't
   found, with any of the ways above.
+
+## Decided and built
+
+Jan, 2026-12-27: "yes, build it as recommended".
+
+- **A heading or a link that shows nothing to read is its name**
+  (`helpers/rendered/markdown.ts`, `contentName` and the rule `named`): an `h1`
+  to `h6`, or a link with an address, with an `aria-label`. "Nothing to read" is
+  that its Markdown is empty: no text and no image. turndown's own rule writes
+  it, so a named heading or link with a text reads as before.
+- **The name is text, not Markdown:** it's escaped as a text of the page is.
+- **Not a control:** a button's or an input's name stays out.
+- **Docs:** a sentence in `docs/define-blokkli/editable.md` ("A Field That Is
+  Empty"), and the agent skill.
+
+**Measured again** (a throwaway sandbox, after the change): the 80 reads are
+304,590 characters (304,472 before), as tried. Five entries differ, the five
+teaser lists, each by its heading at the start (`## Aktuelles`,
+`## Veranstaltungen` twice, `## Amtliche Publikationen` twice), and each equals
+what the trial gave.
+
+**Checked:**
+
+- Unit (`markdown.spec.ts`): a heading, a link around an icon and a name with
+  Markdown's characters, all three seen failing. Four cases for what stays: a
+  text wins over the name, a link around an image is the image, no name is as it
+  was, a button and an input are nothing.
+- E2E (`features/agent/tools/get_all_page_content.test.ts`), seen failing: the
+  teaser list of the page "Teasers" has no text of its own, and its `rendered`
+  begins with `## Events`.
+- `bun run verify`: all 12 gates. E2E `features/agent/tools`, `features/analyze`
+  and `features/dragging-overlay` (the page "Teasers" is its fixture too): 25
+  files, 125 tests.

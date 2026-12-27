@@ -90,7 +90,9 @@ template:
   ```
 
 - **A visitor gets other words,** such as a default. Give the element those
-  words as its name while it's empty:
+  words as its name while it's empty. The [agent](/modules/agent/overview) reads
+  a heading without a text as its name too, so it knows what a visitor reads
+  there:
 
   ```vue
   <h2

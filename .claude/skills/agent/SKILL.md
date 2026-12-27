@@ -429,8 +429,11 @@ Tools use an MCP-inspired pattern with Zod schemas for parameters.
   with its rules for tables and images: an `<img>` is its alt text, and so is an
   element with `role="img"` its `aria-label`, without what is inside it, as a
   screen reader gets it. A chart is such an element around its drawing, and the
-  label has its values). `hidden` is the editor's mark for what visitors don't
-  see (`data-bk-is-muted`); `notRendered` a paragraph that a field in proxy mode
+  label has its values. A heading or a link that shows nothing to read is its
+  `aria-label` as well: a list's default title that the editor draws as a
+  placeholder, a link around an icon. Not a control: a button's name is no
+  content). `hidden` is the editor's mark for what visitors don't see
+  (`data-bk-is-muted`); `notRendered` a paragraph that a field in proxy mode
   doesn't show (`RegisteredField.isPager`, `pager.getShown`): its element is the
   band's page. In the structure view every element is a proxy: no `rendered`,
   and a `note`. There was a second read of the rendered page as Markdown
