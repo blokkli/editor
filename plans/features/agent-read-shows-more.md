@@ -1,8 +1,9 @@
 # The agent's read: a paragraph that shows more than its text
 
-**State: proposed on 2026-12-27, to decide** ("Open points", at the end). From
-the follow-ups ("A teaser list with a title of its own is that title only, for
-the model").
+**State: decided and built on 2026-12-27; the check with the model is open.**
+Jan: "A, build it as recommended." "Decided and built", at the end. From the
+follow-ups ("A teaser list with a title of its own is that title only, for the
+model").
 
 ## The problem
 
@@ -202,3 +203,64 @@ nothing else.
 - **A fragment's text is every text it could show.** "Heute" has "Heute
   geöffnet" and "Heute geschlossen" side by side, and nothing in `text` says
   which one the page shows. With A, `rendered` does.
+
+## Decided and built
+
+Jan, 2026-12-27: "A, build it as recommended." So also: a word of any length,
+numbers too; the story's tabs stay in; a check with the model.
+
+- **`showsMoreThan(element, texts)`** (`helpers/rendered/index.ts`): whether the
+  element shows a word that none of the paragraph's own texts has. A word is a
+  run of letters or digits. Each text node by itself, without regard to case and
+  order, and without soft hyphens and zero-width characters. A stored markup
+  value is parsed, a plain one is read as it is. Nothing of what the conversion
+  leaves out counts: the paragraphs inside, what is hidden, a drawing, the
+  inside of an image.
+- **`get_all_page_content`** gives `rendered` to a paragraph with a reference
+  field, without a text of its own, or for which that holds.
+- **The description** has the draft's sentence, word for word: 1,333 characters
+  in place of 1,127. The server sends it without a restart (read from a mock
+  conversation's transcript).
+
+**Measured again** (a throwaway sandbox, with the built rule): 313,414
+characters over the 80 reads and 275 paragraphs with `rendered`, both as the
+prototype said. The 32 more are the same ones, by type: 24 texts, 4
+compositions, 2 calls to action, the fragment and the story. One `rendered`
+differs from the prototype's: the jubilee page's countdown, 17 minutes on. The
+read takes 35 ms on the median page and 57 ms at most.
+
+**Checked:**
+
+- Unit (`helpers/rendered/index.spec.ts`), nine cases, all seen failing: a text
+  that shows its text, a label, a list below a title, a number, the texts
+  together in any order and case, a soft hyphen, what the read leaves out, a
+  plain text with angle brackets, a text shown with other words.
+- E2E, both seen failing: the teaser list of the page "Teasers" gets a title,
+  and the read has it as `text` and the list as `rendered`
+  (`features/agent/tools/get_all_page_content.test.ts`); on the page "Links" a
+  title with "ß" and a text with a link to another site have their stored value
+  as `text` and what the page shows as `rendered`
+  (`features/agent/tools/processed-text.test.ts`).
+- `bun run verify`: all 12 gates. E2E `features/agent` and the model test's
+  panel: 50 files, 241 tests.
+
+**What the second E2E case shows:** a text whose words the backend changes while
+it renders them gets `rendered` too, beside its stored `text`. That is the rule
+as decided ("a site whose filters add words to many texts gets many of them
+twice"), and it's the first time that a plain text paragraph has both. `text` is
+the stored value as before, and the description says never to write `rendered`
+into a field. Whether the model keeps to that for such a paragraph is what the
+check's second case is for.
+
+## The check with the model
+
+Open. Two cases on the Strandbad, each in a conversation of its own ("Discard
+changes, new conversation" first):
+
+- **Case 9,** the review: one read, each point with its paragraph, and nothing
+  said of a `rendered` that isn't so.
+- **Case 2,** "Im Hinweis zum schlechten Wetter soll auch stehen, dass der Kiosk
+  an solchen Tagen geschlossen bleibt.": the notice is the one text of the page
+  that now has `rendered` beside its `text` (its label "Warnung"). The change
+  has to be the stored text with one more sentence: its bold beginning kept, no
+  "Warnung" in it, no Markdown.

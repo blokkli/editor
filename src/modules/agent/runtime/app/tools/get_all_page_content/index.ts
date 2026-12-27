@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
 import type { MutatedField } from '#blokkli/editor/types/state'
-import { renderedText } from '../../helpers/rendered'
+import { renderedText, showsMoreThan } from '../../helpers/rendered'
 import { readBlockContentFields } from '../helpers'
 
 export const paramsSchema = z.object({})
@@ -62,7 +62,7 @@ const paragraphSchema: z.ZodType<PageParagraph> = z.object({
     .string()
     .optional()
     .describe(
-      'What the paragraph shows on the page, as Markdown, without the paragraphs inside it. For a paragraph with a reference field or without a text of its own. The rendered text, not a stored value: the backend changes text while it renders, and much of it belongs to no field of the paragraph.',
+      "What the paragraph shows on the page, as Markdown, without the paragraphs inside it. For a paragraph that shows more than its own text: one with a reference field, one without a text of its own, and one that shows words its text doesn't have. The rendered text, not a stored value: the backend changes text while it renders, and much of it belongs to no field of the paragraph.",
     ),
   children: z
     .record(z.string(), z.array(z.lazy(() => paragraphSchema)))
@@ -108,9 +108,12 @@ export default defineBlokkliAgentTool({
     'value). They come by the paragraph field they are in, in its order, ' +
     'and a paragraph inside another one (an image in a gallery) is in that ' +
     "one's `children`.\n" +
-    "A paragraph that references something (a teaser's page, an image, a " +
-    "link's target) or has no text of its own also has `rendered`: what it " +
-    'shows on the page, as Markdown, an image as its alt text. ' +
+    'A paragraph that shows more than that text also has `rendered`: what ' +
+    'it shows on the page, as Markdown, an image as its alt text. That is ' +
+    "one that references something (a teaser's page, an image, a link's " +
+    'target), one without a text of its own, and one that shows words its ' +
+    "text doesn't have (a list of other pages, a date). Without " +
+    '`rendered`, a paragraph shows the words of its `text` and no others. ' +
     '`page.rendered` is what the page shows outside its paragraphs: its ' +
     'title and lead, the breadcrumb, a list of other pages.\n' +
     'For what the page says (a summary, a review, a question about its ' +
@@ -195,12 +198,13 @@ export default defineBlokkliAgentTool({
 
       const paragraph: PageParagraph = { uuid, bundle: block.bundle }
 
-      const text = readBlockContentFields(
+      const fields = readBlockContentFields(
         ctx.app,
         uuid,
         ctx.itemEntityType,
         block.bundle,
       )
+      const text = fields
         .map((field) => field.value.trim())
         .filter(Boolean)
         .join('\n\n')
@@ -219,9 +223,14 @@ export default defineBlokkliAgentTool({
 
       if (pageIsRendered && !rendered) {
         paragraph.notRendered = true
-      } else if (pageIsRendered && (referenceFields.length || !text)) {
+      } else if (
+        pageIsRendered &&
+        (referenceFields.length || !text || showsMoreThan(element!, fields))
+      ) {
         // What the text of its own doesn't say: the referenced page, image or
-        // address. A paragraph with only a text has that text, as stored.
+        // address, and the words that its type takes from elsewhere (a list's
+        // pages, a date from an option, a fragment's content). A paragraph
+        // that shows only its text has that text, as stored.
         const shows = await renderedText(element!)
         if (shows) paragraph.rendered = shows
       }

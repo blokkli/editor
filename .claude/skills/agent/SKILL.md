@@ -421,15 +421,24 @@ Tools use an MCP-inspired pattern with Zod schemas for parameters.
   line names it), the readability skill the second.
 - **One read has what the page says** (`get_all_page_content`): every paragraph
   by its field, with its stored text (`text`). What it shows is `rendered`, only
-  on a paragraph with a reference field or without a text of its own (a teaser's
-  page, an image's alt text, a link's address), and `page.rendered` is the page
-  outside its paragraphs. So nothing rendered stands where a text can be copied
-  into a field. `app/helpers/rendered` makes it (`renderedText`: an element as
-  Markdown, without the paragraphs inside it; `markdown.ts` is the conversion,
-  with its rules for tables and images: an `<img>` is its alt text, and so is an
-  element with `role="img"` its `aria-label`, without what is inside it, as a
-  screen reader gets it. A chart is such an element around its drawing, and the
-  label has its values. A heading or a link that shows nothing to read is its
+  on a paragraph that shows more than that text: one with a reference field (a
+  teaser's page, an image's alt text, a link's address), one without a text of
+  its own, and one whose element shows a word that none of its own texts has
+  (`showsMoreThan`: a teaser list below its title, a date or a notice's label
+  from an option, a fragment's content, and a text whose words the backend
+  changes while it renders). Words only, each text node by itself, without
+  regard to case, order and soft hyphens; no image and no link's address, since
+  a stored target and a rendered address differ by site. So a paragraph without
+  `rendered` shows the words of its `text` and no others, which the tool's
+  description tells the model. `page.rendered` is the page outside its
+  paragraphs. `text` is always the stored value: what is rendered has its own
+  name and never stands where a text can be copied into a field.
+  `app/helpers/rendered` makes it (`renderedText`: an element as Markdown,
+  without the paragraphs inside it; `markdown.ts` is the conversion, with its
+  rules for tables and images: an `<img>` is its alt text, and so is an element
+  with `role="img"` its `aria-label`, without what is inside it, as a screen
+  reader gets it. A chart is such an element around its drawing, and the label
+  has its values. A heading or a link that shows nothing to read is its
   `aria-label` as well: a list's default title that the editor draws as a
   placeholder, a link around an icon. Not a control: a button's name is no
   content). `hidden` is the editor's mark for what visitors don't see

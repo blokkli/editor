@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { renderedText } from './index'
+import { renderedText, showsMoreThan } from './index'
 
 function element(html: string): HTMLElement {
   const holder = document.createElement('div')
@@ -74,5 +74,124 @@ describe('what an element of the page shows', () => {
     const before = page.outerHTML
     await renderedText(page)
     expect(page.outerHTML).toBe(before)
+  })
+})
+
+// A paragraph's own text isn't all it shows where its type takes content
+// from elsewhere: an option (a notice's label, a date, the list of a teaser
+// list), its own code (a fragment), a composition's structure. The read then
+// has what it shows too.
+describe('whether an element shows more than the texts of its own', () => {
+  const markup = (value: string) => ({ value, fieldType: 'markup' as const })
+  const plain = (value: string) => ({ value, fieldType: 'plain' as const })
+
+  it('is false for a text that shows its text', () => {
+    expect(
+      showsMoreThan(
+        element(
+          '<div data-bk-uuid="a"><div class="rich"><p>One <strong>two</strong> &amp; three.</p><ol><li>Four</li></ol></div></div>',
+        ),
+        [
+          markup(
+            '<p>One <strong>two</strong> &amp; three.</p><ol><li>Four</li></ol>',
+          ),
+        ],
+      ),
+    ).toBe(false)
+  })
+
+  it("is true for a label that the text doesn't have", () => {
+    expect(
+      showsMoreThan(
+        element(
+          '<div data-bk-uuid="a"><span>Warning</span><p>Wait for the permit.</p></div>',
+        ),
+        [markup('<p>Wait for the permit.</p>')],
+      ),
+    ).toBe(true)
+  })
+
+  it('is true for a list below a title of its own', () => {
+    expect(
+      showsMoreThan(
+        element(
+          '<section data-bk-uuid="a"><h2>From the town hall</h2>' +
+            '<a href="/en/news/budget"><h3>The budget</h3></a></section>',
+        ),
+        [plain('From the town hall')],
+      ),
+    ).toBe(true)
+  })
+
+  // A date and a price are numbers.
+  it('is true for a number', () => {
+    expect(
+      showsMoreThan(
+        element(
+          '<div data-bk-uuid="a"><h2>The assembly</h2><p>30 June</p></div>',
+        ),
+        [plain('The assembly'), plain('In June')],
+      ),
+    ).toBe(true)
+  })
+
+  it('takes the texts together, in any order and case', () => {
+    expect(
+      showsMoreThan(
+        element(
+          '<div data-bk-uuid="a"><p>POLITICS</p><h2>The assembly</h2><p>Voters decide.</p></div>',
+        ),
+        [
+          markup('<p>Voters decide.</p>'),
+          plain('Politics'),
+          plain('The assembly'),
+        ],
+      ),
+    ).toBe(false)
+  })
+
+  // A site that hyphenates its texts would get every one of them twice.
+  it("doesn't count a soft hyphen or a zero-width space", () => {
+    expect(
+      showsMoreThan(
+        element(
+          '<h2 data-bk-uuid="a">Ge\u00ADmeinde\u00ADver\u200Bsammlung</h2>',
+        ),
+        [plain('Gemeindeversammlung')],
+      ),
+    ).toBe(false)
+  })
+
+  it("doesn't count what the read leaves out", () => {
+    expect(
+      showsMoreThan(
+        element(
+          '<div data-bk-uuid="a"><h2>A title</h2>' +
+            '<div data-bk-uuid="b"><p>Another paragraph.</p></div>' +
+            '<p hidden>Hidden.</p><span aria-hidden="true">Decoration</span>' +
+            '<svg><text>Drawn</text></svg>' +
+            '<div role="img" aria-label="A chart"><span>Legend</span></div>' +
+            '<style>.a { color: red }</style></div>',
+        ),
+        [plain('A title')],
+      ),
+    ).toBe(false)
+  })
+
+  // A plain text is no markup: its angle brackets are its characters.
+  it('reads a plain text as it is', () => {
+    expect(
+      showsMoreThan(element('<h2 data-bk-uuid="a">If a &lt;b&gt; c</h2>'), [
+        plain('If a <b> c'),
+      ]),
+    ).toBe(false)
+  })
+
+  it('is true for a text that the page shows with other words', () => {
+    expect(
+      showsMoreThan(element('<h2 data-bk-uuid="a">Alpha Fussweg</h2>'), [
+        plain('Alpha Fußweg'),
+      ]),
+    ).toBe(true)
   })
 })

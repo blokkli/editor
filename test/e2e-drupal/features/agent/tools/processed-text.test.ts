@@ -226,11 +226,18 @@ describe('agent: text field values are always unprocessed', async () => {
     expect(result.page!.rendered).toContain('Alpha Strasse Beta')
     expect(result.page!.rendered).not.toContain(RAW_LEAD)
 
-    // A paragraph with a text of its own has only that: the stored value.
+    // A paragraph's `text` is its stored value. Where the page shows other
+    // words than those (the spelling, the link's hint), the read has them
+    // too, as `rendered` beside it.
     const paragraphs = result.content.field_paragraphs!
-    const title = paragraphs.find((b) => b.uuid === TITLE)
-    expect(title).toEqual({ uuid: TITLE, bundle: 'title', text: RAW_TITLE })
-    expect(paragraphs.find((b) => b.uuid === READ)!.rendered).toBeUndefined()
+    const title = paragraphs.find((b) => b.uuid === TITLE)!
+    expect(title.text).toBe(RAW_TITLE)
+    expect(title.rendered).toContain('Alpha Fussweg')
+    expect(title.rendered).not.toContain(RAW_TITLE)
+
+    const read = paragraphs.find((b) => b.uuid === READ)!
+    expect(isProcessed(read.text ?? '')).toBe(false)
+    expect(read.rendered).toContain(HINT)
   })
 
   // ── Writes: what gets persisted ───────────────────────────────────────────

@@ -20,6 +20,15 @@ function isImage(node: Node): node is HTMLElement {
 }
 
 /**
+ * Whether the conversion reads nothing of what is inside the element: a
+ * drawing or an embedded document, which it leaves out, and an image, which is
+ * its name.
+ */
+export function readsNothingInside(node: Node): boolean {
+  return REMOVED_TAGS.has(node.nodeName.toUpperCase()) || isImage(node)
+}
+
+/**
  * An image as text: its name, on a line of its own. The address of its file
  * says nothing, and a page has many. Nothing of what is inside it either: the
  * texts of a chart's drawing are its axis and legend, and its label has the

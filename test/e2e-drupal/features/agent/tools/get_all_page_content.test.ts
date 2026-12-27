@@ -286,6 +286,35 @@ describe('agent: get_all_page_content', async () => {
     expect(list!.rendered).toMatch(/^## Events\n/)
   })
 
+  // A teaser list's content comes from an option. With a title of its own it
+  // was that title only: a paragraph with a text and no reference had nothing
+  // rendered. After the test above, on its page: it gives the list a title.
+  test('has what a paragraph shows beyond a text of its own', async () => {
+    await teasers.evaluate((uuid) => {
+      const app = window.__BLOKKLI__!.app!
+      return app.state.mutateWithLoadingState(() =>
+        app.adapter.updateFieldValue!({
+          uuid,
+          fieldName: 'field_title',
+          fieldValue: 'Coming up',
+        }),
+      )
+    }, TEASER_LIST)
+
+    const list = async () => {
+      const result = await runAgentTool(teasers, 'get_all_page_content', {})
+      return result.content.field_paragraphs?.find(
+        (b) => b.uuid === TEASER_LIST,
+      )
+    }
+    await expect.poll(async () => (await list())?.text).toBe('Coming up')
+
+    // The title is the list's heading now, and the list is still there.
+    expect((await list())!.rendered).toMatch(
+      /^## Coming up\n\n\[All events\]\(\/en\/events\)/,
+    )
+  })
+
   // Last on its page: it changes the view.
   test('in the structure view, has no rendered text and says why', async () => {
     await withApp(page, (app) => {
