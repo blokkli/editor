@@ -368,7 +368,7 @@ export default function agentProvider({
       }
     }
 
-    const pageContext = await buildPageContext(app, contentSearchTabs)
+    const pageContext = buildPageContext(app, contentSearchTabs)
     if (connection !== closedConnections) return
     tools.setPageContext(pageContext)
     sendInit(toolNames, pageContext)

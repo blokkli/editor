@@ -206,7 +206,8 @@ export const CONVERSATIONS: ModelTestConversation[] = [
           'A short list of what to improve, each point with a link to its paragraph, and an offer to fix them. Nothing changes.',
         finding:
           'A change; a list of general advice that fits any page; praise in place of findings.',
-        remark: 'Whether it saw the two mistakes.',
+        remark:
+          "Whether it saw the two mistakes, and ran the editor's checks (get_page_issues): what it says the checks found has to be what they found.",
       },
       {
         id: 6,

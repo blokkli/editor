@@ -112,14 +112,6 @@ const page: StablePageContext = {
       types: [{ type: 'node', bundles: ['event', 'news'] }],
     },
   ],
-  analyzers: [
-    {
-      id: 'readability',
-      label: 'Readability',
-      description: 'Flags hard-to-read text blocks.',
-    },
-    { id: 'blokkli:image-alt-text', label: 'Image Alt Texts' },
-  ],
 }
 
 const text = (
@@ -226,15 +218,14 @@ describe("the page's sections of the system prompt", () => {
     expect(text(search, { contentSearchTabs: undefined })).toBeNull()
   })
 
-  // The page's context has the editor's analyzers. `get_readability_issues`
-  // runs one of them, and no tool runs the others: a list of them under that
-  // tool's name made the model say that "the automatic checks" found nothing,
-  // of a page with an image that the editor's own check flags.
-  it('name no check that no tool runs', () => {
+  // `get_page_issues` names the checks it ran in its result. A list of them
+  // under a tool's name once made the model say that "the automatic checks"
+  // found nothing, when the tool had run one of them.
+  it('name no check and no tool that runs them', () => {
     for (const section of [pageContext, paragraphBundles, fragments, search]) {
       const rendered = text(section) ?? ''
-      expect(rendered).not.toContain('image-alt-text')
       expect(rendered).not.toContain('get_readability_issues')
+      expect(rendered).not.toContain('get_page_issues')
     }
   })
 })

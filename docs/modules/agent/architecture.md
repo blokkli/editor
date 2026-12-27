@@ -714,7 +714,8 @@ Most tools are lazy: the system prompt lists them, and the LLM loads them with
 | `get_referenced_entities`     | The entities (media, nodes, terms) that paragraphs reference                        |
 | `get_all_fragments`           | Get all available fragments                                                         |
 | `get_mutation_history`        | Get undo/redo history information                                                   |
-| `get_readability_issues`      | Run the readability analyzers on the page                                           |
+| `get_page_issues`             | What the page's analyzers flag: every check of the "Analyze" panel                  |
+| `get_readability_issues`      | The texts that are hard to read, by field: the start of a fix                       |
 | `check_readability_for_texts` | Readability scores for given texts                                                  |
 | `search_content`              | Search content items in a content search tab                                        |
 | `search_media`                | Search the media library                                                            |

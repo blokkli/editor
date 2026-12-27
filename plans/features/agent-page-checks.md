@@ -8,7 +8,11 @@ It comes from the model test of the system prompt
 of a page said "the automatic checks report nothing" of a page whose image
 without an alt text the editor's own check flags.
 
-**State: proposed, not decided.** The points to decide are in "To decide".
+**State: built on 2026-12-27, not checked with the model yet** ("To check").
+Decided with Jan the same day: two tools, the on-demand checks run, the agent
+writes no alt text and ignores nothing. What the site's template is flagged for
+is to be left out where it's found, in the axe analyzer, as a feature of its own
+(`agent-follow-ups.md`).
 
 ## What there is
 
@@ -175,26 +179,49 @@ says what the editor's checks flag. The routing's check shows whether they do.
   that changes a media. It reports the image; the user edits the media.
 - _Ignoring a finding._ That is the user's decision.
 
-## To decide
+## Decided
 
-1. **One tool or two.** Two (recommended, after Jan's remark: above). One tool
-   in place of `get_readability_issues` would be one line for the routing to
-   pick, and would change the readability flow that the model test has shown to
-   work.
-2. **The on-demand checks (axe).** Run them with the others (recommended: the
-   result is what "Analyze Page" gives), which hides the editor's interface, the
-   agent's panel included, for about a third of a second a call. Or never run
-   them from the agent: the result then names them as not run.
-3. **Findings in the site's template.** A count (recommended), or listed.
-4. **What is left out:** alt texts and ignoring, as above.
+1. **Two tools** (Jan: readability can be fixed and is reported in another way
+   than the rest).
+2. **The on-demand checks run** with the others ("yes let's run them").
+3. **Findings in the site's template** aren't the tool's to filter: "these
+   should be filtered out directly in the axe analyzer. to me this feels like it
+   should be a feature by itself." The tool lists what the analyzers return; a
+   finding outside every paragraph and field comes without either. So until that
+   feature is built, a review's result has them (two on the fixtures' page
+   "Pager", eight on the Strandbad).
+4. **Left out:** alt texts and ignoring.
+
+## As built
+
+`src/modules/agent/runtime/app/tools/get_page_issues/`: `index.ts` runs the
+analyzers and resolves their targets, `report.ts` makes the result.
+
+- **The result:** `checks` (`flagged`, `nothingFlagged`, `failed` with the
+  reason), `issues` (the check, the title, `violation` or `to_review`, the
+  impact, the description, the findings, `more`), `ignored`.
+- **A finding:** `paragraph`, `field`, `text`, `score`, `impact` (when it isn't
+  the issue's), `description`, `link`. A description that every finding of an
+  issue has is the issue's `note`, said once.
+- **An analyzer that throws** is named in `failed`; the others still run.
+- **A change made just before** is waited for (`renderCycle`), and each target
+  is resolved right after its analyzer ran, the raw page's while the page is
+  still raw.
+- **Not built as proposed:** no count of the template's findings (point 3).
+- **The two lines of the system prompt's list** are under its 180 characters:
+  `get_page_issues` ("Run the editor's checks and list what they flag: missing
+  alt texts, the heading structure, validation errors, hard texts. A report, for
+  a review.") and `get_page_text`, which names it for a review.
 
 ## To check
 
-- Unit: the mapping from results to what the model gets (statuses, the paragraph
-  and field of a target, the count of the template's, the ignored, the cap).
-- E2E, the tool alone (`runAgentTool`): the fixtures' pages with an image
-  without an alt text, with validation errors, with a wrong heading structure; a
-  page with hard texts (they come as the panel has them).
+- Unit (`report.spec.ts`): what is listed, which checks ran and failed, a
+  finding a target, what is said once, the ignored, the given paragraphs, the
+  cap.
+- E2E, the tool alone (`features/agent/tools/get_page_issues.test.ts`): which
+  checks ran, the on-demand one too; a page with validation errors; images
+  without an alt text, with their paragraph and field, and only those of the
+  given paragraph.
 - With the model, by Jan: "Route the cases" once (case 9 with the report, cases
   10 and 22 with the readability skill as before), and the conversation of
   case 9.

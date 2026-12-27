@@ -988,6 +988,22 @@ msgctxt "aiAgentNoticeStopped"
 msgid "You stopped the response."
 msgstr "Sie haben die Antwort abgebrochen."
 
+msgctxt "aiAgentPageIssuesDone"
+msgid "Checked the page: @count findings"
+msgstr "Seite geprüft: @count Befunde"
+
+msgctxt "aiAgentPageIssuesDoneNone"
+msgid "Checked the page: nothing flagged"
+msgstr "Seite geprüft: nichts beanstandet"
+
+msgctxt "aiAgentPageIssuesDoneOne"
+msgid "Checked the page: 1 finding"
+msgstr "Seite geprüft: 1 Befund"
+
+msgctxt "aiAgentPageIssuesRunning"
+msgid "Checking the page"
+msgstr "Seite wird geprüft"
+
 msgctxt "aiAgentPastConversations"
 msgid "Past conversations"
 msgstr "Frühere Konversationen"

@@ -8,6 +8,7 @@ import {
   openSidebar,
 } from '../../support/sidebar'
 import { emitEvent } from '../../support/events'
+import { addImageBlock } from '../../support/media'
 import { canvasAtRest, pointAt } from '../../support/blocks'
 import { resetSandbox, sandboxHost, workerSandbox } from '../../support/sandbox'
 import {
@@ -36,45 +37,6 @@ describe('Analyze — built-in alt text analyzer', async () => {
     analyzeResult(page, 'blokkli:image-alt-text:valid', 'pass')
   const missingResult = () =>
     analyzeResult(page, 'blokkli:image-alt-text:missing', 'violation')
-
-  /**
-   * Add an image paragraph referencing a seeded media item — the same adapter
-   * call a drop from the media library makes, without the drag gesture. The
-   * media is found in the library by its name: Drupal references it by its
-   * numeric ID.
-   */
-  function addImageBlock(mediaName: string): Promise<void> {
-    return page.evaluate(async (mediaName) => {
-      const app = window.__BLOKKLI__!.app!
-      const { items } = await app.adapter.mediaLibraryGetResults!({
-        filters: {},
-        page: 0,
-      })
-      const media = items.find((item) => item.label === mediaName)
-      if (!media) {
-        throw new Error(`The media library has no "${mediaName}".`)
-      }
-      await app.state.mutateWithLoadingState(() =>
-        app.adapter.mediaLibraryAddBlock!({
-          host: {
-            type: app.context.value.entityType,
-            uuid: app.context.value.entityUuid,
-            fieldName: 'field_paragraphs',
-          },
-          preceedingUuid: null,
-          targetBundle: 'image',
-          item: {
-            itemType: 'media_library',
-            element: () => document.body,
-            itemBundles: ['image'],
-            mediaId: media.mediaId,
-            mediaBundle: 'image',
-            label: media.label,
-          },
-        }),
-      )
-    }, mediaName)
-  }
 
   beforeAll(async () => {
     resetSandbox(sandbox)
@@ -106,7 +68,7 @@ describe('Analyze — built-in alt text analyzer', async () => {
   })
 
   test('passes when every image has an alt text', async () => {
-    await addImageBlock('The lake')
+    await addImageBlock(page, 'The lake')
 
     // Pass rows live in the collapsed success section. A single target opens
     // the row by itself; the target list renders lazily.
@@ -118,7 +80,7 @@ describe('Analyze — built-in alt text analyzer', async () => {
   })
 
   test('reports an image without alt text as a violation', async () => {
-    await addImageBlock('The hills')
+    await addImageBlock(page, 'The hills')
 
     await expect.poll(() => missingResult().count()).toBe(1)
     const row = missingResult()
@@ -134,7 +96,7 @@ describe('Analyze — built-in alt text analyzer', async () => {
   })
 
   test('outlines the image where it is after the layout shifts', async () => {
-    await addImageBlock('The hills')
+    await addImageBlock(page, 'The hills')
     await expect.poll(() => missingResult().count()).toBe(1)
 
     const img = page.locator('[data-bk-uuid] img').first()

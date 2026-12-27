@@ -24,6 +24,18 @@ left as it is:
 - **A conversation that can't be continued** isn't shown read-only.
 - **A stored user message that fails its schema** gets a new id when it's read
   (`app/helpers/parseConversationData.ts`) and would count as lost.
+- **axe flags what only developers can change.** On the Strandbad its one result
+  is "color-contrast, incomplete" for eight links, seven of them in the site's
+  template (the breadcrumb and the like); on "Anlässe auf öffentlichem Grund"
+  all ten are. They are reported on every page, in the "Analyze" panel and in
+  the agent's `get_page_issues`. Jan (2026-12-27): leave them out where they are
+  found, in the axe analyzer, as a feature of its own. To propose: what counts
+  as the page's content there (inside a paragraph or a field of the page), and
+  what becomes of a rule about the page as a whole.
+- **`get_page_issues` isn't checked with the model** (built 2026-12-27,
+  `agent-page-checks.md`): one press of "Route the cases" (case 9 with
+  `get_page_text` and `get_page_issues`, cases 10 and 22 with the readability
+  skill as before) and the conversation of case 9.
 - **A toast lies over the panel's buttons** for the six seconds it's shown.
 - **A response that was stopped because it was bad** can't be rated.
 - **Every change of the agent applies at once:** no built-in tool sets

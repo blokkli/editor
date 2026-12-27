@@ -133,8 +133,10 @@ R3, R8). The model starts with the reading tool that the routing loaded.
      easier than the same text with "80 Franken": 10.6 for 17.9, for the page's
      text about the fees. The page writes its sums and times without a period
      for that reason. Not looked at further: it is the check's, not the agent's.
-6. **Whether the agent should run the editor's other checks** (F2): proposed in
-   `agent-page-checks.md`, to decide.
+6. **Whether the agent should run the editor's other checks** (F2): built
+   2026-12-27 as `get_page_issues` (`agent-page-checks.md`). Not checked with
+   the model yet: the line of `get_page_text` now names it for a review, in
+   place of `get_readability_issues`.
 7. **Small:** the reply's quotation marks (R7) and word for a paragraph (R9),
    lists with bold labels after a change (R4), a step completed with its work
    (R6), what a short reply leaves out (R5).
@@ -1033,9 +1035,15 @@ answers, all the model's). All three things that were to hold do:
   `get_page_structure`). No check before picked a skill for it.
 - The median was 2.1 s (1.9 s the two presses before).
 
-The line names a tool that a page without analyzers doesn't have
-(`requiredAdapterMethods: ['getAnalyzers']`): the model then finds no such tool
-to load.
+**Changed since, and not checked** (2026-12-27, with `get_page_issues`,
+`agent-page-checks.md`): the line names `get_page_issues` in place of
+`get_readability_issues`, since that tool's report has the hard texts with every
+other check's findings, and is always declared. It is shorter too: "The page as
+the user sees it, as Markdown: what it says, for a summary, an answer or a
+review. A review also takes get_page_issues. Not a source for a change." The
+third wording was 195 characters with the tool's name, over the 180 that a line
+of the system prompt's list may have (`features/agent/mode-context.test.ts`,
+which wasn't run after that change).
 
 ## The skills, as they are
 

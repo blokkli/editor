@@ -7,9 +7,9 @@ export default defineBlokkliAgentSystemPrompt({
   title: 'Search',
   weight: 830,
   scope: 'page',
-  // Not the editor's analyzers (`pageContext.analyzers`): no tool runs them,
-  // but for the readability one, and a list of them reads as what a tool
-  // checked.
+  // Not the editor's checks: `get_page_issues` names the ones it ran in its
+  // result. A list of them here would be the project's, in the language of
+  // the user's interface.
   getPrompt: ({ pageContext }) => {
     return formatList(
       'search_content searches one of these tabs:',

@@ -1,0 +1,128 @@
+import { setup } from '@nuxt/test-utils/e2e'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import type { Page } from 'playwright-core'
+import { addImageBlock } from '../../../support/media'
+import { openSidebar } from '../../../support/sidebar'
+import { runAgentTool } from '../../../support/agent'
+import {
+  resetSandbox,
+  sandboxHost,
+  workerSandbox,
+} from '../../../support/sandbox'
+import { editorPath, openEditor, withApp } from '../../../support/session'
+
+/** The sandbox's analyzers, by the labels of the "Analyze" panel. */
+const CHECKS = [
+  'Validations',
+  'Readability',
+  'Image Alt Texts',
+  'Heading Structure',
+  'Axe (accessibility check)',
+  'Language of the texts',
+]
+
+/**
+ * The `get_page_issues` tool: what the editor's analyzers flag, for the model.
+ * It runs every analyzer, the ones that the "Analyze" panel runs on demand
+ * too (axe, on the page without the editor's interface), and resolves what an
+ * analyzer points at (an element, a selector) to the paragraph and the field.
+ *
+ * Two pages, opened once: "Faulty" (content/nodes/faulty.yml), whose gallery
+ * holds a title and a text that Drupal refuses, and "Blank"
+ * (content/nodes/blank.yml), which gets two images of a media without an alt
+ * text ("The hills", content/media.yml). The tool changes nothing.
+ */
+describe('agent: get_page_issues', async () => {
+  const sandbox = workerSandbox()
+  await setup({ host: sandboxHost(sandbox) })
+
+  let faulty: Page
+  let blank: Page
+
+  beforeAll(async () => {
+    resetSandbox(sandbox)
+    ;[faulty, blank] = await Promise.all([
+      openEditor(sandbox, 'Anna Keller', editorPath('/en/faulty', 'faulty')),
+      openEditor(sandbox, 'Anna Keller', editorPath('/en/blank', 'blank')),
+    ])
+    await Promise.all([
+      openSidebar(faulty, 'test-cases'),
+      openSidebar(blank, 'test-cases'),
+    ])
+  })
+
+  afterAll(async () => {
+    await Promise.all([faulty.close(), blank.close()])
+  })
+
+  test('says which checks ran, the ones on demand too', async () => {
+    const result = await runAgentTool(faulty, 'get_page_issues', {})
+
+    expect(result.checks.failed).toBeUndefined()
+    expect(
+      [...result.checks.flagged, ...result.checks.nothingFlagged].sort(),
+    ).toEqual([...CHECKS].sort())
+    // axe ran on the page without the editor's interface, which is back.
+    expect(await withApp(faulty, (app) => app.ui.isAnalyzing.value)).toBe(false)
+  })
+
+  test('reports what the backend refuses, with the paragraphs', async () => {
+    const result = await runAgentTool(faulty, 'get_page_issues', {})
+
+    expect(result.checks.flagged).toContain('Validations')
+    const validations = result.issues.find(
+      (issue) => issue.check === 'Validations',
+    )
+    expect(validations).toMatchObject({ status: 'violation' })
+    expect(validations!.findings).toHaveLength(2)
+    const uuids = await withApp(faulty, (app) => app.state.getAllUuids())
+    for (const finding of validations!.findings) {
+      expect(uuids).toContain(finding.paragraph)
+    }
+    // What Drupal says of each is the finding's own, or said once for both.
+    expect(
+      validations!.note ?? validations!.findings[0]!.description,
+    ).toBeTruthy()
+  })
+
+  test('finds an image without an alt text in its paragraph and field', async () => {
+    const first = await addImageBlock(blank, 'The hills')
+    const second = await addImageBlock(blank, 'The hills')
+
+    const altTexts = (issues: { check: string }[]) =>
+      issues.find((issue) => issue.check === 'Image Alt Texts')
+
+    const page = await runAgentTool(blank, 'get_page_issues', {})
+    expect(page.checks.flagged).toContain('Image Alt Texts')
+    expect(altTexts(page.issues)).toMatchObject({
+      status: 'violation',
+      impact: 'serious',
+      // What the analyzer says of each image, said once.
+      note: 'Image without alt text',
+    })
+    expect(
+      page.issues
+        .find((issue) => issue.check === 'Image Alt Texts')!
+        .findings.map((finding) => finding.paragraph)
+        .sort(),
+    ).toEqual([first, second].sort())
+
+    // Only what is in the given paragraph.
+    const one = await runAgentTool(blank, 'get_page_issues', { uuids: [first] })
+    expect(
+      one.issues.find((issue) => issue.check === 'Image Alt Texts')!.findings,
+    ).toEqual([
+      {
+        paragraph: first,
+        field: 'field_media',
+        text: expect.stringMatching(/^image hills.*\.jpg/),
+        description: 'Image without alt text',
+      },
+    ])
+    for (const issue of one.issues) {
+      for (const finding of issue.findings) {
+        expect(finding.paragraph).toBe(first)
+      }
+    }
+  })
+})

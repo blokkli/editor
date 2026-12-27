@@ -10,11 +10,11 @@ import { itemEntityType } from '#blokkli-build/config'
  * Build the PageContext sent to the agent server on init. Pure builder over
  * the BlokkliApp providers — no closures, no refs.
  */
-export async function buildPageContext(
+export function buildPageContext(
   app: BlokkliApp,
   contentSearchTabs?: PageContext['contentSearchTabs'],
-): Promise<PageContext> {
-  const { types, definitions, context, state, ui, $t, analyze } = app
+): PageContext {
+  const { types, definitions, context, state, ui } = app
 
   /**
    * The fields of a bundle that hold blocks, and that blökkli manages: one
@@ -108,22 +108,6 @@ export async function buildPageContext(
       })),
   ]
 
-  await analyze.ensureInitialized()
-  const analyzersList = analyze.analyzers.value
-    .filter((a) => !a.requireRawPage)
-    .map((a) => ({
-      id: a.id,
-      type: a.type,
-      label:
-        typeof a.label === 'function'
-          ? a.label(context.value.language, $t)
-          : a.label,
-      description:
-        typeof a.description === 'function'
-          ? a.description(context.value.language, $t)
-          : a.description,
-    }))
-
   return {
     title: state.entity.value.label || '',
     entityType: context.value.entityType,
@@ -143,6 +127,5 @@ export async function buildPageContext(
       context.value.entityBundle,
     ),
     ...(contentSearchTabs?.length ? { contentSearchTabs } : {}),
-    ...(analyzersList.length ? { analyzers: analyzersList } : {}),
   }
 }

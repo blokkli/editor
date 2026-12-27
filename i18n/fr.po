@@ -974,6 +974,22 @@ msgctxt "aiAgentNoticeStopped"
 msgid "You stopped the response."
 msgstr "Vous avez arrêté la réponse."
 
+msgctxt "aiAgentPageIssuesDone"
+msgid "Checked the page: @count findings"
+msgstr "Page vérifiée : @count points signalés"
+
+msgctxt "aiAgentPageIssuesDoneNone"
+msgid "Checked the page: nothing flagged"
+msgstr "Page vérifiée : rien à signaler"
+
+msgctxt "aiAgentPageIssuesDoneOne"
+msgid "Checked the page: 1 finding"
+msgstr "Page vérifiée : 1 point signalé"
+
+msgctxt "aiAgentPageIssuesRunning"
+msgid "Checking the page"
+msgstr "Vérification de la page"
+
 msgctxt "aiAgentPastConversations"
 msgid "Past conversations"
 msgstr "Conversations précédentes"

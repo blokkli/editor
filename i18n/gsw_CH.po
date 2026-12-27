@@ -971,6 +971,22 @@ msgctxt "aiAgentNoticeStopped"
 msgid "You stopped the response."
 msgstr "Sie hei d'Antwort abbroche."
 
+msgctxt "aiAgentPageIssuesDone"
+msgid "Checked the page: @count findings"
+msgstr "Sitte prüeft: @count Befünd"
+
+msgctxt "aiAgentPageIssuesDoneNone"
+msgid "Checked the page: nothing flagged"
+msgstr "Sitte prüeft: nüt beanstandet"
+
+msgctxt "aiAgentPageIssuesDoneOne"
+msgid "Checked the page: 1 finding"
+msgstr "Sitte prüeft: 1 Befund"
+
+msgctxt "aiAgentPageIssuesRunning"
+msgid "Checking the page"
+msgstr "Sitte würd prüeft"
+
 msgctxt "aiAgentPastConversations"
 msgid "Past conversations"
 msgstr "Vergangeni Konversatione"

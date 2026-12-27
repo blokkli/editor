@@ -123,6 +123,19 @@ write markup into it. A result can carry a `link` to documentation, and a node
 can carry a `link` that helps resolving the finding directly, e.g. the edit form
 of a referenced media entity.
 
+### Analyzers and the agent
+
+The [agent](/modules/agent/) runs every analyzer with its `get_page_issues`
+tool, the ones that aren't `continuous` too, and reports the results with the
+status `violation` or `incomplete`. For each node it tells the model the
+paragraph and the field it found the target in, and the target's first words (an
+image's file name). So that the agent can say where a finding is:
+
+- give a node an element inside the block as its target, or the block's `uuid`;
+- write descriptions that say what is wrong without the highlight on the page.
+
+A finding the user ignored isn't reported.
+
 ### Excluding content
 
 - Add the class `bk-skip-analyze` to any element to exclude it and its children

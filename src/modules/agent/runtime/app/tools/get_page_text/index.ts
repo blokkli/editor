@@ -38,8 +38,9 @@ const STRIP_SELECTOR = [
 
 export default defineBlokkliAgentTool({
   name: 'get_page_text',
+  // A line of the system prompt's list: under 180 characters with its name.
   summary:
-    'The page as the user sees it, as Markdown: for what the page says, as a summary, an answer or a review needs it. A review also takes get_readability_issues. Not a source for a change.',
+    'The page as the user sees it, as Markdown: what it says, for a summary, an answer or a review. A review also takes get_page_issues. Not a source for a change.',
   description:
     'Get the rendered page as Markdown: what the user sees, in reading ' +
     'order, with its headings, lists and tables, and with the content of ' +

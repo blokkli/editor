@@ -397,6 +397,14 @@ Tools use an MCP-inspired pattern with Zod schemas for parameters.
   keep context small; declared from the first request, deferred
 - **Interactive tools**: Render Vue components for user interaction (e.g., diff
   UI for batch rewrites)
+- **The page's checks are two tools.** `get_page_issues` is the report: it runs
+  every analyzer of the editor (`app.analyze`), the on-demand ones on the raw
+  page (`ui.isAnalyzing`, as "Analyze Page" does), and returns what they flag
+  with the paragraph and field of each target (`get_page_issues/report.ts` makes
+  the result, without the DOM). It treats every analyzer alike.
+  `get_readability_issues` is the start of a fix: the flagged texts by field,
+  from the readability provider, for `delegate_text_rewrite`. A review reads the
+  first (`get_page_text`'s line names it), the readability skill the second.
 - **A permission is checked when the tool runs**, never with `isAvailable`
   (which is for what the site has): the tools are the head's beginning, and a
   list that differs by user is shared by nobody in the provider's cache. The
@@ -452,11 +460,11 @@ page's skills), then the `page` ones:
 - **The lists are a line an item** (`system-prompts/helpers.ts`: `formatItem`,
   `formatList`): ``- `id` (Label): what it is``. A bundle's line has its fields
   by name; `get_bundle_info` has them in full.
-- **A list is of what the model can act on.** The editor's analyzers
-  (`pageContext.analyzers`) are in no section: `get_readability_issues` runs the
-  readability one and no tool runs the others, and a list of them under that
-  tool's name made the model report that "the automatic checks" had found
-  nothing (the model test). A tool's summary says what the tool does, no more.
+- **A list is of what the model can act on.** The editor's analyzers are in no
+  section: a list of them under a tool's name once made the model report that
+  "the automatic checks" had found nothing, when the tool had run one of them
+  (the model test). `get_page_issues` names the checks it ran in its result. A
+  tool's summary says what the tool does, no more.
 - **What the model needs for a task's first call is in the head, not behind a
   read.** `page-context` names the page's paragraph fields (from
   `pageContext.entityParagraphFields`, the types' config, as
