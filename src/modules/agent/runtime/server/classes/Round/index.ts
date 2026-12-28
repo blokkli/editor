@@ -123,6 +123,11 @@ export class Round {
     return this.results.size > 0
   }
 
+  /** Whether a call of the response has failed, so far. */
+  get hasFailure(): boolean {
+    return [...this.results.values()].some((result) => result.isErrorResult())
+  }
+
   /** Whether a call of the response has a result that isn't an error. */
   get hasSuccess(): boolean {
     return [...this.results.values()].some((result) => !result.isErrorResult())

@@ -143,7 +143,10 @@ R3, R8). The model starts with the reading tool that the routing loaded.
    returned.
 7. **Small:** the reply's quotation marks (R7) and word for a paragraph (R9),
    lists with bold labels after a change (R4), a step completed with its work
-   (R6), what a short reply leaves out (R5).
+   (R6), what a short reply leaves out (R5). Measured, decided and built on
+   2026-12-28 (`agent-reply-wording.md`): a line each for R7, R9 and R5, a
+   refusal of the server for R6, and R4 left as it is. Open: the check with the
+   model.
 
 ## The conversations
 

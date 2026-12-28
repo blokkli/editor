@@ -65,6 +65,13 @@ export const PLAN_REJECTED =
 export const PLAN_CALL_NOT_MADE =
   "This call wasn't made: it came with the plan, which the user rejected."
 
+/**
+ * What `complete_plan_step` answers in a response in which a call before it
+ * failed: the step isn't ticked before the model has seen that.
+ */
+export const STEP_CALL_FAILED =
+  "A call of this response failed before this one: its result has the error. The step isn't completed. Make the call again so that it succeeds and complete the step after it, or call complete_plan_step by itself if the step can't be done."
+
 export type ServerPlanStep = ServerPlan['steps'][number]
 
 /** Whether two plans are at the same point, or both none. */

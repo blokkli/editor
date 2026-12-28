@@ -21,6 +21,7 @@ function context(rest: Partial<ServerToolContext> = {}): ServerToolContext {
     toClientPlan: () => null,
     waitForPlanApproval: async () => ({ kind: 'approved' }),
     markPlanStepWork: () => {},
+    callFailed: false,
     refusedCall: (handle) =>
       handle === 'r1'
         ? { name: 'write_page', input: { text: LONG, version: 5 } }

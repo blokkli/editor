@@ -1,11 +1,12 @@
 # The replies' small remarks: R4, R5, R6, R7 and R9
 
-**State: measured and proposed on 2026-12-28. To decide with Jan.** The model
-test's remarks on how a reply reads (`agent-system-prompt-model-test.md`, "To
-decide with Jan", 7): quotation marks (R7), the word for a paragraph (R9), a
-list with bold labels after a change (R4), what a short reply leaves out (R5),
-and a plan's step that is completed with its work (R6). Jan picked them as the
-next entry.
+**State: measured, proposed, decided and built on 2026-12-28 (Jan: "yes", to the
+four changes and to leaving R4). Open: Jan's check with the model ("Built", at
+the end).** The model test's remarks on how a reply reads
+(`agent-system-prompt-model-test.md`, "To decide with Jan", 7): quotation marks
+(R7), the word for a paragraph (R9), a list with bold labels after a change
+(R4), what a short reply leaves out (R5), and a plan's step that is completed
+with its work (R6). Jan picked them as the next entry.
 
 ## Measured
 
@@ -38,7 +39,11 @@ to 2026-12-28, every run but the baseline): 117 replies that end a turn.
   runs of 2026-12-26, which were one sentence on what changed.
 - **R6.** The server marks a step as worked on when a call goes out, not when it
   succeeds. A `complete_plan_step` in the same response as a call that failed is
-  taken, and the step is ticked.
+  taken, and the step is ticked. _Wrong as written, found while building:_ a
+  step counts as worked on with its first call that succeeds, so a completion
+  beside the step's only call, failed, was refused already. What was taken is a
+  completion beside a failed call once another call of the step had succeeded, a
+  read before the write for one ("Built").
 - **R4.** The short ones are a sentence and two or three labelled points, each
   with its link, and a remark below where there is one (the caption that no
   longer fits; the text further down that now says the same twice).
@@ -94,3 +99,42 @@ After the build, with the model:
 - How often a production conversation reads nothing of the page, where R7 shows.
 - Whether the sentence of R5 changes anything: one case, three runs. Its check
   has no run of the new case before the change to compare with.
+
+## Built
+
+2026-12-28, in one commit, as proposed.
+
+- **R7:** `talking`'s line on German: "… and quote with «…», as the editor's
+  interface does."
+- **R9:** `role`: "What your tools call a paragraph, the editor's interface
+  calls a block: say "block" when you need the general word."
+- **R5:** `talking`'s line on short replies: "If the change leaves something on
+  the page that no longer fits it (a caption, a text that now says the
+  opposite), say so in a sentence: the user may not see it."
+- **R6:** `complete_plan_step` is refused when a call before it in the same
+  response failed (`STEP_CALL_FAILED`), whatever the step had done before. The
+  measurement above had the gap wider than it was: the loop's spec showed that a
+  completion beside the step's only call, failed, was refused before too ("no
+  work for this step yet"). The spec has both: the step's only call failed, and
+  a write failed after a read that succeeded, which was ticked.
+- **The model test:** case 25, "A change that no longer fits the page" (a
+  summary, then a sentence that contradicts the notice).
+
+### Checked
+
+- The four new specs failed against the unchanged code, and pass.
+- `bun run verify`: all 12 gates. E2E: the specs that run a plan.
+
+### The check with the model
+
+The head changed: the first conversation writes it anew.
+
+1. "What the agent declines" (case 17), its first three prompts: «…» around the
+   page's name, no „…“.
+2. The translation's conversation (case 14): "Blöcke", not "Absätze", where it
+   says that they are deleted in the original language.
+3. "A change that no longer fits the page" (case 25), twice: the sentence is
+   added, and the reply says that the notice says the opposite.
+4. The short run's first conversation (cases 1 to 5), once: no remark where
+   nothing stopped fitting, replies as short as before, and "Block" where a
+   general word is needed.

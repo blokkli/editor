@@ -145,7 +145,9 @@ For complex tasks, the LLM can create a multi-step plan:
 2. The client shows the plan for user approval, with every description in view
 3. On approval, the tool's result names the first step, and says how a plan runs
 4. After each step, the LLM calls `complete_plan_step`, whose result names the
-   next step; after the last one, the plan is done
+   next step; after the last one, the plan is done. A completion that comes in
+   one response with a call that failed is refused: the step isn't ticked before
+   the model has seen the error
 
 While a plan waits, its card is the only way to go on: "Accept plan", or
 "Reject" with a field above it for what should change. The input's buttons (a

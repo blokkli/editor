@@ -1825,6 +1825,7 @@ export class Session {
       toClientPlan: () => this.toClientPlan(),
       waitForPlanApproval: () => this.waitForPlanApproval(),
       markPlanStepWork: () => this.markPlanStepWork(),
+      callFailed: round?.hasFailure ?? false,
       // From the log: a call is refused in an earlier response than the
       // one that makes it again.
       refusedCall: (handle) => this.log.refusedCall(handle),

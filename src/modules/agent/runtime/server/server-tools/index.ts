@@ -68,6 +68,12 @@ export type ServerToolContext = ToolDefinitionContext & {
   /** A tool has done work for the plan's open step, if a plan runs. */
   markPlanStepWork: () => void
   /**
+   * A call of the response that makes this one has failed before it. The
+   * loop makes a response's calls in their order, each after the result of
+   * the one before.
+   */
+  callFailed: boolean
+  /**
    * The refused call that a handle names, with an input that is the
    * caller's to change. None for a handle the conversation doesn't have.
    */

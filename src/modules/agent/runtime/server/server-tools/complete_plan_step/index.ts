@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { defineServerSideTool } from '..'
+import { STEP_CALL_FAILED } from '../../helpers/plan'
 import { transformText } from '../../helpers/text'
 import { ToolResult } from '../../../shared/toolResult'
 
@@ -24,6 +25,14 @@ export default defineServerSideTool({
           'No plan is running, so there is no step to complete. A plan starts with create_plan and the approval of the user.',
         ),
       }
+    }
+
+    // The model sends a step's calls and its completion in one response.
+    // A step has work with its first call that succeeds (a read), so the
+    // check below would let the completion through beside a write that
+    // failed: the step was ticked before the model had seen the error.
+    if (ctx.callFailed) {
+      return { result: ToolResult.error(STEP_CALL_FAILED) }
     }
 
     // Prevent advancing without doing any real work

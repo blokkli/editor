@@ -32,6 +32,7 @@ import {
   PLAN_CHANGES,
   PLAN_CALL_NOT_MADE,
   PLAN_REJECTED,
+  STEP_CALL_FAILED,
 } from '../../helpers/plan'
 import { packState, unpackState } from '../../helpers/storedState'
 import { toolUseEvent } from '../../providers/toolUse'
@@ -2090,6 +2091,73 @@ describe('a plan', () => {
       },
     })
   })
+})
+
+describe("a plan's step", () => {
+  // The model sends a step's call and its completion in one response. A step
+  // counts as worked on with its first call that succeeds (a read), so the
+  // completion was taken although the write beside it had failed.
+  it.each([
+    ['after a call of the step that succeeded', true],
+    ["as the step's only call", false],
+  ])(
+    "isn't completed in the response whose call failed, %s",
+    async (_name, read) => {
+      let writes = 0
+      const env = setup(
+        [
+          agent(
+            call('p1', 'create_plan', {
+              title: 'Two changes',
+              steps: [
+                { label: 'First', description: 'Write the first.' },
+                { label: 'Second', description: 'Write the second.' },
+              ],
+            }),
+          ),
+          agent(
+            ...(read ? [call('r1', 'read_page')] : []),
+            call('t1', 'write_page', { text: 'First' }),
+            call('c1', 'complete_plan_step'),
+          ),
+          agent(
+            call('t2', 'write_page', { text: 'First' }),
+            call('c2', 'complete_plan_step'),
+          ),
+        ],
+        {
+          write_page: () =>
+            writes++ === 0 ? { error: 'Not now.' } : { success: true },
+        },
+      )
+      await env.prompt('Change the page.')
+
+      const results = toolResults(env.stored().map((e) => e.blocks))
+      expect(JSON.parse(results.t1!)).toEqual({ error: 'Not now.' })
+      expect(JSON.parse(results.c1!)).toEqual({ error: STEP_CALL_FAILED })
+      expect(JSON.parse(results.c2!)).toMatchObject({ completed: 'First' })
+
+      // The step is ticked once, after the call that succeeded.
+      expect(
+        env.sent.flatMap((m) =>
+          m.type === 'server_tool_result' && m.tool === 'complete_plan_step'
+            ? [m.label]
+            : [],
+        ),
+      ).toEqual(['First'])
+      expect(
+        env.sent.flatMap((m) =>
+          m.type === 'plan_update' && m.plan
+            ? [m.plan.steps.map((step) => step.status)]
+            : [],
+        ),
+      ).toEqual([
+        ['pending', 'pending'],
+        ['in_progress', 'pending'],
+        ['completed', 'in_progress'],
+      ])
+    },
+  )
 })
 
 describe('a plan that the user rejects', () => {

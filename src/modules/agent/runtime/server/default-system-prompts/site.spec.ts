@@ -64,6 +64,14 @@ describe("the site's sections of the system prompt", () => {
     )
   })
 
+  // The model's own word for one was "Absatz", which is a text's paragraph
+  // to the user: the toolbar and the menus say "block".
+  it("say the editor's word for a paragraph", () => {
+    expect(text(role)).toContain(
+      'What your tools call a paragraph, the editor\'s interface calls a block: say "block" when you need the general word.',
+    )
+  })
+
   // The words the model was checked with: a step's description is what the
   // user approves, not a note of the model to itself.
   it('say what a step of a plan is', () => {

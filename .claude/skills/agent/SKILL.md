@@ -515,6 +515,11 @@ waits and the agent works, so not while the connection is lost).
 - Either way, the response's calls after the plan aren't made
   (`cancelsLaterCalls`, `PLAN_CALL_NOT_MADE`): the loop reads a response's later
   blocks only after the user's answer.
+- **A step is completed after its calls succeeded.** The model sends a step's
+  calls and `complete_plan_step` in one response, and the loop makes them in
+  their order. The completion is refused when a call before it in that response
+  failed (`ctx.callFailed`, `STEP_CALL_FAILED`), and when the step has no call
+  that succeeded (`stepHasWork`, which a read sets too).
 - The `plan_update` that takes the plan back has `rejected: { reason }`: the
   panel adds its notice (`plan_rejected`, with the reason) on that message, not
   on the click, which may never reach the server.
@@ -539,9 +544,11 @@ page's skills), then the `page` ones:
   runs: `PLAN_RULES`).
 - **The words that were checked with the model** stay as they are, or are
   checked again ("The Model Test", below): the lines on the language, on a
-  paragraph's UUID and on attached images (`talking`, with a spec), what a
-  plan's step is (`plans`), and what `create_plan` answers to a rejection
-  (`PLAN_CHANGES`, `PLAN_REJECTED` in `server/helpers/plan.ts`).
+  paragraph's UUID, on attached images, on a German reply's form and marks and
+  on what no longer fits after a change (`talking`, with a spec), the editor's
+  word for a paragraph (`role`), what a plan's step is (`plans`), and what
+  `create_plan` answers to a rejection (`PLAN_CHANGES`, `PLAN_REJECTED` in
+  `server/helpers/plan.ts`).
 - **The lists are a line an item** (`system-prompts/helpers.ts`: `formatItem`,
   `formatList`): ``- `id` (Label): what it is``. A bundle's line has its fields
   by name; `get_bundle_info` has them in full.

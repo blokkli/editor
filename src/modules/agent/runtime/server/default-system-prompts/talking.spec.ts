@@ -51,11 +51,26 @@ describe('the system prompt on talking to the user', () => {
     expect(section).toContain('In German, address the user informally ("du"')
   })
 
+  // A conversation that read nothing of the page had „…“ in its replies:
+  // nothing else of the prompt shows the model Switzerland's marks.
+  it('says which quotation marks a German reply has', () => {
+    expect(section).toContain(
+      "and quote with «…», as the editor's interface does.",
+    )
+  })
+
   it("names the placeholder that becomes the user's name", () => {
     expect(section).toContain(`"${PLACEHOLDER_USER_NAME}"`)
   })
 
   it('says why a reply is short, and what it leaves out', () => {
     expect(section).toContain("don't repeat the new text, which is on the page")
+  })
+
+  // A reply of one sentence left out that the page now said two things.
+  it('says what a short reply still has', () => {
+    expect(section).toContain(
+      'If the change leaves something on the page that no longer fits it (a caption, a text that now says the opposite), say so in a sentence: the user may not see it.',
+    )
   })
 })
