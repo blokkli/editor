@@ -138,6 +138,13 @@ left as it is:
     until a run of the model test has the new ones.
   - **A read that the editor runs before the model's first request** was
     measured and not proposed: a second saved, and about nothing in money.
+- **A rewrite can add what the text didn't say.** "Etwas lockerer im Ton." made
+  "einen Steg in den See" into "springen Sie vom Steg in den See", on a page
+  whose rules say not to jump from it (2026-12-28, run `reply-wording`, case 1).
+  The model flagged its sentence in the reply and changed it two requests later,
+  after it had read the rules. Neither the rewriting skill nor the system prompt
+  says that a rewrite keeps to the text's facts; the user sees the new text in
+  its approval. Seen once in six runs of the prompt.
 - **A code fence around a rewrite's response** would put its closing line into
   the last field's text. Not seen: Claude Haiku 5.5 kept to the format in the
   one response that was read (2026-12-25).

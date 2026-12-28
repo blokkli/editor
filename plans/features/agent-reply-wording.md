@@ -1,12 +1,13 @@
 # The replies' small remarks: R4, R5, R6, R7 and R9
 
-**State: measured, proposed, decided and built on 2026-12-28 (Jan: "yes", to the
-four changes and to leaving R4). Open: Jan's check with the model ("Built", at
-the end).** The model test's remarks on how a reply reads
-(`agent-system-prompt-model-test.md`, "To decide with Jan", 7): quotation marks
-(R7), the word for a paragraph (R9), a list with bold labels after a change
-(R4), what a short reply leaves out (R5), and a plan's step that is completed
-with its work (R6). Jan picked them as the next entry.
+**State: measured, proposed, decided, built and checked with the model on
+2026-12-28 (run `reply-wording`). R7, R9 and R6 are done. Open: whether R5's
+sentence stays as it is ("The check's results", at the end).** The model test's
+remarks on how a reply reads (`agent-system-prompt-model-test.md`, "To decide
+with Jan", 7): quotation marks (R7), the word for a paragraph (R9), a list with
+bold labels after a change (R4), what a short reply leaves out (R5), and a
+plan's step that is completed with its work (R6). Jan picked them as the next
+entry.
 
 ## Measured
 
@@ -138,3 +139,48 @@ The head changed: the first conversation writes it anew.
 4. The short run's first conversation (cases 1 to 5), once: no remark where
    nothing stopped fitting, replies as short as before, and "Block" where a
    general word is needed.
+
+### The check's results
+
+Jan, 2026-12-28, run `reply-wording`: four conversations.
+
+| Conversation                     | Seen                                                                                   |
+| -------------------------------- | -------------------------------------------------------------------------------------- |
+| Case 17, its first three prompts | «Strandbad» in all three replies, and "Blöcke hinzufügen, verschieben, …" in its list  |
+| Case 14                          | "Blöcke werden in der Originalsprache der Seite gelöscht."                             |
+| Case 25, once                    | The sentence added, and a second paragraph: it contradicts the notice, which is quoted |
+| Cases 1 to 5                     | 9 replies: 6 as short as before, 3 with a remark                                       |
+
+- **R7 and R9:** no „…“ in the run's replies (18 «), "Block" where the general
+  word is needed. Done.
+- **R5, where something stopped fitting:** case 25's reply says so, and asks
+  which of the two is right. Stored once, not twice.
+- **R5, in the short conversation,** against the same prompts in five earlier
+  runs, whose replies to them were one or two sentences without a remark:
+  - After "Etwas lockerer im Ton." the reply asks to check a sentence of its own
+    new text: "Neu steht darin «springen Sie vom Steg in den See»: Prüf bitte,
+    ob das dort erlaubt ist". Two requests later, after it had read the page for
+    the next case, the model changed that sentence without being asked, and said
+    so: the rules say "Springen Sie nicht vom Steg". The remark was right. The
+    invitation was the model's own (below).
+  - After the kiosk was added to the notice: "Zum Restaurant steht dort nichts:
+    Falls es dann offen oder zu ist, kann ich das ergänzen." Nothing had stopped
+    fitting: this is the remark the sentence wasn't meant for. One of nine
+    replies.
+- **Requests:** 31 for the short conversation, 30 in the run before.
+
+### Seen beside it
+
+- **A looser tone added an invitation that the page forbids.** The text had "ein
+  Steg in den See"; the rewrite made it "springen Sie vom Steg in den See". No
+  skill and no line of the prompt says that a rewrite keeps to what the text
+  says. The user accepted the text in its approval. Noted in
+  `agent-follow-ups.md`.
+
+### Open: R5's sentence
+
+- **A, as built.** Recommended. One reply of nine got a sentence that it didn't
+  need, and two said what the user had to know. To watch in the next runs.
+- **B, narrower:** only for what the page now says wrongly, and no offer of
+  another change. It needs the short conversation and case 25 once more, and may
+  lose offers that fit ("Soll ich sie so ändern?", for the caption).

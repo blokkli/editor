@@ -145,8 +145,8 @@ R3, R8). The model starts with the reading tool that the routing loaded.
    lists with bold labels after a change (R4), a step completed with its work
    (R6), what a short reply leaves out (R5). Measured, decided and built on
    2026-12-28 (`agent-reply-wording.md`): a line each for R7, R9 and R5, a
-   refusal of the server for R6, and R4 left as it is. Open: the check with the
-   model.
+   refusal of the server for R6, and R4 left as it is. Checked with the model
+   the same day: R7, R9 and R6 are done, R5's sentence is to decide.
 
 ## The conversations
 
