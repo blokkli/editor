@@ -169,11 +169,49 @@ Three phases, each with its specs first. One commit at the end.
   sind." in the field) and what it expects.
 - `bun run verify`, the agent's E2E specs, one commit.
 
+### Changed after the validation
+
+The Plan agent read the plan against the code (2026-12-28). What it found, each
+checked in the code, and what the build does instead:
+
+- **The end of the turn sends `done` without a text.** With the response's text
+  in it, the panel would show a sentence before the plan a second time, after
+  the notice: it only compares with the last item.
+- **The calls of the response after the rejected plan aren't made.** The loop
+  goes on reading the response's blocks after `create_plan`'s answer, so a write
+  that came with the plan would run after its rejection. That is so today too.
+  Such a call gets an error ("not made: the user rejected the plan"), for a
+  rejection with a reason as well.
+- **The row goes while a plan waits and the agent works,** not while a plan
+  waits: a lost connection leaves the plan in the panel until the conversation
+  is restored, and the row's buttons say that the agent isn't ready. The card's
+  buttons are disabled then, and after the first click.
+- **The notice comes with the server's answer,** not with the click: the message
+  that takes the plan back says that it was rejected, and why. A click whose
+  message never arrives, or a second one, would otherwise leave a notice for a
+  rejection that didn't happen.
+- **The notice's field is `reason`,** not `text`: the notice's component has a
+  `text` of its own. A tool's row gets a second line for it.
+- **The panel's own textarea gets a hook of its own** (`agent-input-text`): the
+  reason's field sits in the same box, where the specs and the model test's
+  panel look for "the textarea".
+- **The limit is the message's schema's,** so its spec is of the schema. The
+  panel cuts the reason to the limit before it sends it: a refused message would
+  leave the server waiting and the panel free.
+- **`new-conversation.test.ts`'s case goes,** in place of being rewritten: after
+  a rejection nothing waits. The session's side is the loop's spec ("a new
+  conversation while a plan waits").
+- **The steps scroll from 40% of the window's height on,** as while a plan runs
+  (60% before, with one button below): the panel's footer can't be scrolled.
+- **The model test:** case 20's reason stays a step of the kind "prompt", by
+  which the panel finds the case in a stored conversation.
+
 ### What changes for a user beside the new field
 
 - While a plan waits there is no stop, no new conversation and no list of past
   conversations: "Reject" comes first. Before, each of the three worked with a
-  plan waiting.
+  plan waiting. (A list of past conversations that was open before the plan came
+  stays open.)
 - A rejection without a reason no longer gets a question from the agent.
 
 ## Not known
