@@ -5273,3 +5273,193 @@ describe('a conversation that never reaches the model', () => {
     expect(env.session.isProcessing).toBe(false)
   })
 })
+
+describe('a response that the provider declines', () => {
+  // The provider's safeguards declined the request: a successful response
+  // that ends with `refusal`, without an answer or with a part of one.
+  const declined = (category: string | null = 'cyber'): StreamEvent => ({
+    type: 'message_end',
+    stop_reason: 'refusal',
+    refusalCategory: category,
+  })
+  const said = (text: string, usage: object = {}): StreamEvent[] => [
+    { type: 'block', block: { type: 'text', text } },
+    { type: 'message_end', stop_reason: 'end_turn', ...usage },
+  ]
+  const prompt = (text: string) => ({
+    kind: 'prompt',
+    blocks: [{ type: 'text', text }],
+  })
+  const response = (text: string) => ({
+    kind: 'response',
+    blocks: [{ type: 'text', text }],
+  })
+  const REFUSED = { type: 'done', ended: 'refused' }
+
+  it('keeps nothing of a reply that was declined partway through', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const env = setup([])
+    env.play([
+      [
+        { type: 'text_delta', text: 'Here is how you' },
+        { type: 'block', block: { type: 'text', text: 'Here is how you' } },
+        declined('cyber'),
+      ],
+    ])
+    await env.prompt('Write about X.')
+    const warned = warn.mock.calls.flat().join(' ')
+    warn.mockRestore()
+
+    // Neither the part of a reply nor the message it was for: while a
+    // declined turn is in the history, what follows it is declined too.
+    expect(rows(env.stored())).toEqual([])
+    // The panel removes the text it showed, then says why there is no reply.
+    const types = env.sent.map((m) => m.type)
+    expect(types.filter((type) => type === 'response_discarded')).toHaveLength(
+      1,
+    )
+    expect(types.indexOf('response_discarded')).toBeLessThan(
+      types.lastIndexOf('done'),
+    )
+    expect(env.sent.findLast((m) => m.type === 'done')).toEqual(REFUSED)
+    expect(env.sent.some((m) => m.type === 'error')).toBe(false)
+    // The request succeeded, so no error counts it: the log does.
+    expect(
+      env
+        .transcript()
+        .requests.map((request) => [
+          request.stopReason,
+          request.refusalCategory,
+        ]),
+    ).toEqual([['refusal', 'cyber']])
+    expect(warned).toMatch(/declined a request \(turn, .*category cyber\)/)
+  })
+
+  it('goes on from a conversation without the declined turn', async () => {
+    const env = setup([])
+    const made = env.play([said('One.'), [declined(null)], said('Three.')])
+    await env.prompt('First.')
+    await env.prompt('Write about X.')
+    await env.prompt('Something else.')
+
+    expect(rows(env.stored())).toEqual([
+      prompt('First.'),
+      response('One.'),
+      prompt('Something else.'),
+      response('Three.'),
+    ])
+    // The model doesn't read the declined message again.
+    expect(JSON.stringify(made[2]!.messages)).not.toContain('Write about X.')
+    expect(env.sent.filter((m) => m.type === 'done')).toEqual([
+      { type: 'done', message: 'One.' },
+      REFUSED,
+      { type: 'done', message: 'Three.' },
+    ])
+  })
+
+  it('ends the turn, also while a step of a plan is open', async () => {
+    const env = setup([], { write_page: () => ({ success: true }) })
+    const made = env.play([
+      [
+        { type: 'tool_use_start', id: 'p1', name: 'create_plan' },
+        toolUseEvent(
+          'p1',
+          'create_plan',
+          JSON.stringify({
+            title: 'Two changes',
+            steps: [
+              { label: 'First', description: 'Write the first.' },
+              { label: 'Second', description: 'Write the second.' },
+            ],
+          }),
+        ),
+        { type: 'message_end', stop_reason: 'tool_use' },
+      ],
+      [declined()],
+      said('Never.'),
+    ])
+    await env.prompt('Change the page.')
+
+    // One declined request: the model isn't sent back to the step, where it
+    // would be declined again.
+    expect(made).toHaveLength(2)
+    expect(rows(env.stored())).toEqual([])
+    expect(env.sent.findLast((m) => m.type === 'done')).toEqual(REFUSED)
+    // The plan was the declined turn's: none runs any more.
+    expect(env.sent.findLast((m) => m.type === 'plan_update')).toEqual({
+      type: 'plan_update',
+      plan: null,
+    })
+  })
+
+  it('records nothing of a declined response whose call ran', async () => {
+    // A call runs when its block is complete, while the response still
+    // streams: its end, which says that it was declined, comes after.
+    const env = setup([], { write_page: () => ({ success: true }) })
+    const made = env.play([
+      [
+        { type: 'block', block: { type: 'text', text: 'Writing.' } },
+        { type: 'tool_use_start', id: 't1', name: 'write_page' },
+        toolUseEvent('t1', 'write_page', '{"text":"New"}'),
+        declined(),
+      ],
+      said('Never.'),
+    ])
+    await env.prompt('Change the page.')
+
+    expect(env.sent.filter((m) => m.type === 'tool_call')).toHaveLength(1)
+    // No request follows, and the log has neither the call nor its result.
+    expect(made).toHaveLength(1)
+    expect(rows(env.stored())).toEqual([])
+    expect(env.sent.findLast((m) => m.type === 'done')).toEqual(REFUSED)
+  })
+
+  it('keeps the conversation when its summary is declined', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const env = setup([{ type: 'ceiling', tokens: 1000 }])
+    env.play([
+      said('One.', { inputTokens: 300, outputTokens: 10 }),
+      said('Two.', {
+        inputTokens: 200,
+        outputTokens: 10,
+        cacheReadInputTokens: 900,
+      }),
+      // The summary, declined after its first words.
+      [
+        {
+          type: 'block',
+          block: { type: 'text', text: 'The user asked for two thi' },
+        },
+        declined('general_harms'),
+      ],
+      said('Never.'),
+    ])
+    await env.prompt('First.')
+    await env.prompt('Second.')
+    await env.prompt('Third.')
+    const warned = warn.mock.calls.flat().join(' ')
+    error.mockRestore()
+    warn.mockRestore()
+
+    // A part of a summary is none: the log isn't cut for it.
+    expect(rows(env.stored())).toEqual([
+      prompt('First.'),
+      response('One.'),
+      prompt('Second.'),
+      response('Two.'),
+      prompt('Third.'),
+    ])
+    expect(
+      env.transcript().requests.map((request) => request.purpose ?? 'turn'),
+    ).toEqual(['turn', 'turn', 'summary'])
+    expect(env.sent.some((m) => m.type === 'conversation_summarised')).toBe(
+      false,
+    )
+    // As any summary that failed.
+    expect(env.sent.some((m) => m.type === 'error')).toBe(true)
+    expect(warned).toMatch(
+      /declined a request \(summary, .*category general_harms\)/,
+    )
+  })
+})

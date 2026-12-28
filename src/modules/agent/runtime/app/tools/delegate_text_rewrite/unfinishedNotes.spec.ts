@@ -3,6 +3,7 @@ import {
   cutOffFieldsMessage,
   failedFieldsMessage,
   partlyUnmatchedMessage,
+  refusedFieldsMessage,
   unmatchedFieldsMessage,
   unreadFieldsMessage,
 } from './unfinishedNotes'
@@ -69,6 +70,19 @@ describe('unreadFieldsMessage', () => {
       ]),
     ).toBe(
       'A part of the rewrite\'s response was not an edit of a field of the request, and was dropped. 2 field(s) of the request got no edit and are unchanged: "b" field_text, "c" field_title. Call delegate_text_rewrite again for those that need the change, or write their new text with another tool.',
+    )
+  })
+})
+
+describe('refusedFieldsMessage', () => {
+  it('says nothing when every field was rewritten', () => {
+    expect(refusedFieldsMessage([])).toBeUndefined()
+  })
+
+  it('names the fields without a new text, and does not send the model back', () => {
+    // The same request would be declined again.
+    expect(refusedFieldsMessage([{ uuid: 'b', fieldName: 'field_text' }])).toBe(
+      'The provider of the rewrite\'s model declined its request: its safeguards stopped it. 1 field(s) have no new text and are unchanged: "b" field_text. The same request would be declined again, so don\'t call delegate_text_rewrite again for them: write their new text with another tool, or tell the user.',
     )
   })
 })

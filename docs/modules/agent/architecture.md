@@ -61,7 +61,7 @@ add a [Nitro plugin](https://nitro.build/guide/plugins) that sets
 | ----------------------------- | -------------------------------------------- |
 | `thinking`                    | A request to the model begins                |
 | `text_delta`                  | Streaming text chunk                         |
-| `response_discarded`          | The request is sent again: its text goes     |
+| `response_discarded`          | A response isn't kept: its text goes         |
 | `tool_start`                  | The LLM started a tool call (input streams)  |
 | `tool_call`                   | Request tool execution from the client       |
 | `prompt_recorded`             | The id the user's message is recorded under  |
@@ -302,6 +302,7 @@ the reply.
 | `reply_cut_off` | with a reply that reached the output limit             |
 | `calls_cut_off` | by the server: responses cut off inside a tool call    |
 | `calls_failed`  | by the server: responses without a call that succeeded |
+| `refused`       | without a reply: the provider declined the request     |
 
 A notice is an item of the panel's own, neither the user's nor the assistant's,
 and it's stored with the conversation. The panel has three more: where a
@@ -309,6 +310,52 @@ conversation was summarised, that a lost connection brought it back to its last
 saved state, and that the user stopped the response. The last one is a quiet row
 at the response's end: the user did that. The panel asks for feedback on replies
 only, so not after a notice.
+
+### A Request That the Provider Declines
+
+A provider's safeguards can decline a request. With Anthropic's API that is a
+response that succeeded and ends with the stop reason `refusal`, before any
+output or partway through it. Nothing of such a response is used, wherever the
+agent asks the model:
+
+- **In a conversation,** the response isn't recorded, and `response_discarded`
+  tells the panel to remove what it showed of it. The turn ends without a reply
+  (`done` with `ended: 'refused'`), also while a step of a plan is open, and a
+  notice says that the provider declined the request.
+- **The turn leaves the server's conversation,** from the user's message on:
+  while a declined turn is in the history, the provider declines what follows it
+  too. The panel still shows the message. The user rephrases it (its edit is
+  then a new message, which replaces nothing on the server) or goes on with
+  another one. A plan that the turn began is gone with it.
+- **What the turn did stays done.** A tool call runs when its input is complete,
+  while the response still streams, so a call of a response that is then
+  declined has run. Its change stays on the page and its row in the panel, and
+  so do those of the turn's earlier responses. The conversation has no record of
+  them, so the editor reports what changed since the declined message with the
+  next one, as changes "that this conversation doesn't show" (see
+  [Changes of the Page](#changes-of-the-page)). An edit of the declined message
+  takes the page back to where it was when the message was sent, as any edit
+  does.
+- **A summary** that is declined has failed: the conversation stays as it was
+  (see [The Context Ceiling](#the-context-ceiling)).
+- **A rewrite** that is declined ends as one whose request failed (see below),
+  and the model is told not to ask again.
+- **The routing request** then loads nothing, as whenever it has no answer.
+
+A declined request is no error, and it isn't sent again: the same model usually
+declines the same request again. No other model is asked in its place either
+(Anthropic's server-side fallback isn't used). The server logs each one, with
+the policy area that the provider named, if any:
+
+```
+[blokkli agent] The provider declined a request (turn, model claude-sonnet-5-6, category cyber).
+```
+
+`turn`, `summary`, `rewrite` or `routing` says which request it was. The
+transcript of a conversation has the area on the request too.
+
+Only Anthropic's provider reports a declined request. OpenAI's API returns a
+refusal as content of a response, which the agent shows as the reply it is.
 
 ### A Rewrite That Ends Early
 
@@ -330,6 +377,13 @@ the limit ends in the middle of a field, and so does one whose request fails:
   not to make the same call again.
 - When no field is complete, the call fails. When the complete ones have no
   change, the call reports that, and the fields without a new text.
+- A request that the provider's safeguards decline (see
+  [A Request That the Provider Declines](#a-request-that-the-provider-declines))
+  ends like one that failed, with `refused` on its `error`: the field that was
+  being written isn't offered, and a request declined before any output has
+  failed rather than changed nothing. The approval says that the provider
+  declined, and the model is told not to make the same call again, but to write
+  the texts with another tool or to tell the user.
 
 A request that fails before its response begins (the server refuses it) offers
 nothing: the tool shows the error.
@@ -555,7 +609,9 @@ cache or not), not an estimate.
   summary, so it also stays when the same turn is summarised again. The model is
   told to go on. A response and the results of its calls are never separated.
 - **A summary that fails** (or is stopped) leaves the conversation as it was.
-  The error is shown, and the next request asks again.
+  The error is shown, and the next request asks again. A summary that the
+  provider declines has failed too: what it wrote is a part of a summary at
+  most.
 - **A conversation that begins near the ceiling** (a long system prompt, a
   pasted document) isn't summarised with every request: only once it has also
   doubled since its first request, or its first after the last summary.

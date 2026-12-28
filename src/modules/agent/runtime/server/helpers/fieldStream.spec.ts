@@ -210,6 +210,58 @@ describe('fieldStreamEvents', () => {
     })
   })
 
+  it('leaves the field open when the provider declines the request', async () => {
+    const events = await sent([
+      {
+        type: 'text_delta',
+        text: '[[[FIELD:0]]]\n[[[FULL]]]\nA new title\n[[[FIELD:1]]]\n[[[FULL]]]\nA long te',
+      },
+      {
+        type: 'message_end',
+        stop_reason: 'refusal',
+        refusalCategory: 'cyber',
+        inputTokens: 100,
+        outputTokens: 5,
+      },
+    ])
+
+    // The second field has no end: half a text isn't its new text. And the
+    // stream has none either: a response without edits would mean that
+    // nothing needs a change.
+    expect(names(events)).toEqual([
+      'field_start a',
+      'field_delta a',
+      'field_end a',
+      'field_start b',
+      'error',
+    ])
+    // What it wrote until then is billed.
+    expect(events.at(-1)).toEqual({
+      event: 'error',
+      data: {
+        message: "The model's provider declined the request.",
+        refused: true,
+        usage: usageOf({ inputTokens: 100, outputTokens: 5 }),
+      },
+    })
+  })
+
+  it('says that the provider declined a request before any output', async () => {
+    const events = await sent([
+      { type: 'message_end', stop_reason: 'refusal', refusalCategory: null },
+    ])
+
+    expect(events).toEqual([
+      {
+        event: 'error',
+        data: {
+          message: "The model's provider declined the request.",
+          refused: true,
+        },
+      },
+    ])
+  })
+
   it('says nothing of a limit that a response did not reach', async () => {
     const events = await sent([
       { type: 'text_delta', text: '[[[FIELD:0]]]\n[[[FULL]]]\nA new title' },

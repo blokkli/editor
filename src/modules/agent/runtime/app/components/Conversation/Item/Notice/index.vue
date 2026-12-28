@@ -90,6 +90,11 @@ const text = computed(() => {
         'aiAgentNoticeReplyCutOff',
         'This reply was cut off: it reached the length limit.',
       )
+    case 'refused':
+      return $t(
+        'aiAgentNoticeRefused',
+        "The model's provider declined this request, so there is no reply. Rephrase your message, or go on with another one.",
+      )
   }
   return ''
 })
@@ -102,6 +107,8 @@ const icon = computed<BlokkliIcon>(() => {
       return 'bk_mdi_cloud_off'
     case 'reply_cut_off':
       return 'bk_mdi_content_cut'
+    case 'refused':
+      return 'bk_mdi_block'
   }
   return 'bk_mdi_stop_circle'
 })

@@ -247,6 +247,26 @@ export function withoutNoteRows(transcript: Transcript): TranscriptMessage[] {
 }
 
 /**
+ * The panel's messages and notices, in their order: `user`, `assistant`, or
+ * a notice's name (`data-test-notice`).
+ */
+export function shownConversation(page: Page): Promise<string[]> {
+  return page
+    .locator(
+      '[data-test="agent-user-message"], [data-test="agent-assistant-message"], [data-test="agent-notice"]',
+    )
+    .evaluateAll((elements) =>
+      elements.map(
+        (el) =>
+          el.getAttribute('data-test-notice') ??
+          (el.getAttribute('data-test') === 'agent-user-message'
+            ? 'user'
+            : 'assistant'),
+      ),
+    )
+}
+
+/**
  * The conversation's token counts, in the agent's menu "Show more" (which it
  * leaves open).
  */

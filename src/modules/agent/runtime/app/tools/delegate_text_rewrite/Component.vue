@@ -62,9 +62,9 @@
     />
     <NoticeBubble
       v-if="failedCount > 0"
-      icon="bk_mdi_error"
+      :icon="refused ? 'bk_mdi_block' : 'bk_mdi_error'"
       :text="failedText"
-      data-test="agent-rewrite-failed"
+      :data-test="refused ? 'agent-rewrite-refused' : 'agent-rewrite-failed'"
       :data-test-count="failedCount"
     />
     <NoticeBubble
@@ -122,6 +122,7 @@ import {
   cutOffFieldsMessage,
   failedFieldsMessage,
   partlyUnmatchedMessage,
+  refusedFieldsMessage,
   unmatchedFieldsMessage,
   unreadFieldsMessage,
 } from './unfinishedNotes'
@@ -147,15 +148,18 @@ const skippedNote = skippedFieldsMessage(props.params.skipped)
 
 /**
  * A terminal message for the model, with what it has to know whatever the
- * outcome: the fields that have no new text since a response was cut off or
- * a request failed, those that a complete response had no edit for that
+ * outcome: the fields that have no new text since a response was cut off, a
+ * request failed or the provider declined it, those that a complete response
+ * had no edit for that
  * could be used, the edits that found nothing to replace, and the references
  * that were skipped.
  */
 function withNotes(message: string | undefined): string | undefined {
   const notes = [
     cutOffFieldsMessage(unfinished('cut_off'), cutOffRequested()),
-    failedFieldsMessage(unfinished('failed'), failure()),
+    refused.value
+      ? refusedFieldsMessage(unfinished('failed'))
+      : failedFieldsMessage(unfinished('failed'), failure()),
     unreadFieldsMessage(unfinished('unread')),
     unmatchedFieldsMessage(unfinished('unmatched')),
     partlyUnmatchedMessage(
@@ -220,15 +224,23 @@ const {
   partlyUnmatched,
   cutOffRequested,
   failure,
+  refused,
 } = stream
 
 // What the approval says when it offers fewer fields than were asked for.
 const cutOffCount = computed(() => unfinished('cut_off').length)
 const failedCount = computed(() => unfinished('failed').length)
+// The request failed, or the provider's safeguards declined it.
 const failedText = computed(() =>
-  $t(
-    'aiAgentDelegateRewriteFailedFields',
-    'Fields not rewritten: @count of @total. The request failed.',
+  (refused.value
+    ? $t(
+        'aiAgentDelegateRewriteRefusedFields',
+        "Fields not rewritten: @count of @total. The model's provider declined the request.",
+      )
+    : $t(
+        'aiAgentDelegateRewriteFailedFields',
+        'Fields not rewritten: @count of @total. The request failed.',
+      )
   )
     .replace('@count', String(failedCount.value))
     .replace('@total', String(props.params.fields.length)),

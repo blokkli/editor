@@ -198,6 +198,18 @@ export default defineEditorSnippet({
       }),
     },
     {
+      label: 'Notice: the provider declined the request',
+      description:
+        'In place of a reply: the provider’s safeguards declined the request, and what was shown of a reply is removed. The message stays, to be rephrased.',
+      render: stage({
+        history: [
+          ...turn,
+          user('Write a text about how the town’s network is secured.'),
+          notice('refused'),
+        ],
+      }),
+    },
+    {
       label: 'Notice: the user stopped the response',
       description:
         'A row at the response’s end: after a text, after its tools, and before the response had anything to show.',
@@ -248,6 +260,8 @@ export default defineEditorSnippet({
           notice('calls_failed'),
           notice('calls_cut_off'),
           notice('connection_lost'),
+          user('Write a text about how the town’s network is secured.'),
+          notice('refused'),
           user('Translate the page into French.'),
           assistant('I’ll start with the titles, then the longer'),
           notice('stopped'),

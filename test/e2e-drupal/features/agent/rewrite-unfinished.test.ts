@@ -296,6 +296,43 @@ describe('agent: a rewrite whose response ends early', async () => {
     },
   )
 
+  it('offers the complete fields only when the provider declines the request, and says so', async () => {
+    // The provider's safeguards stop the response while it writes the first
+    // text.
+    page = await open(
+      rewriteScript({ content: HALF, refused: true }, 'Two were declined.'),
+    )
+    const firstText = page.locator(`[data-bk-uuid="${FIRST_TEXT}"]`).first()
+    const before = await firstText.textContent()
+
+    await submitAgentPrompt(page, 'Rewrite the three fields.')
+    await page
+      .locator('[data-test="diff-approval-apply"]')
+      .waitFor({ state: 'visible' })
+
+    const notice = page.locator('[data-test="agent-rewrite-refused"]')
+    await notice.waitFor({ state: 'visible' })
+    expect(await notice.getAttribute('data-test-count')).toBe('2')
+    expect(await firstText.textContent()).toBe(before)
+
+    const stored = nextMutation(page, 'pbBulkUpdateFieldValues')
+    await applyDiff(page)
+    const { items } = await stored
+    expect(items.map((item) => [item?.uuid, item?.name])).toEqual([
+      [TITLE, 'field_title'],
+    ])
+
+    // The model is told not to ask again: the same request would be declined.
+    await waitForAgentReply(page, 'Two were declined.')
+    expect(results).toHaveLength(1)
+    const told = JSON.stringify(results[0]!.result)
+    expect(told).toContain('declined its request')
+    expect(told).toContain("don't call delegate_text_rewrite again")
+    expect(told).toContain('2 field(s) have no new text and are unchanged')
+    expect(told).toContain(FIRST_TEXT)
+    expect(told).toContain(SECOND_TEXT)
+  })
+
   it('reports no change, not a failure, when the complete field has none', async () => {
     page = await open(
       rewriteScript(

@@ -360,6 +360,13 @@ A new message or a new store in the session needs its own limit.
   fails.
 - An end of a stream that isn't the response's own must never close the field
   that was being written: its text would be offered as complete.
+- A request that the provider's safeguards declined (`stop_reason: 'refusal'`)
+  ends with `error` too, with `refused: true` and what it took (`usage`): the
+  open field stays open, and a request declined before any output isn't "no
+  changes". The editor (`refused` of `useFieldRewriteStream`) then says that the
+  provider declined (`agent-rewrite-refused`), and the model is told not to make
+  the call again (`refusedFieldsMessage`): the same request would be declined
+  again.
 - A complete response leaves out the fields that need no change, so a field
   without an event means "no change". That only holds for a response made of
   edits. Two ways it meant a change that the field doesn't get, both told to the
@@ -658,10 +665,33 @@ it:
   (`MAX_FAILED_RESPONSES`, `Round.hasSuccess`). Nothing else ends such a turn
   but the user: a new way for a response to fail has to leave an error result or
   count here. There is no limit on the responses of a turn whose calls succeed.
+- **A provider's safeguards can decline a request** (`helpers/refusal.ts`): a
+  response that succeeded and ends with `stop_reason: 'refusal'` (`message_end`,
+  with `refusalCategory`), before any output or partway through it. No error and
+  no retry catches it, so every place that asks the model checks for it and uses
+  nothing of the response:
+  - The loop (`Session.declineTurn`) records nothing, sends
+    `response_discarded`, removes the turn from the log (`removeFrom` the user's
+    last message: while a declined turn is in the history, what follows it is
+    declined too), sends the plan and `done` with `ended: 'refused'`. No request
+    follows, not for a plan's open step either.
+  - A call runs when its block is complete, so a call of a declined response has
+    run. Its change stays, and the log has no record of it: the client
+    (`declined()` in `agentProvider.ts`) forgets the message's entry id (a retry
+    or an edit of it then replaces nothing) and resumes the page-changes tracker
+    at the message, so what changed since is reported with the next one.
+  - The summary throws (it failed: the log stays). A field edit stream ends with
+    `error` and `refused: true`, without closing the open field. The routing
+    loads nothing.
+  - Each is logged with `logRefusal` (which request, the model, the category);
+    `TranscriptRequest` has `stopReason: 'refusal'` and `refusalCategory`.
+  - Only Anthropic's provider reports one. No fallback to another model
+    (`plans/features/agent-refusals.md` has why, and the docs' rules).
+  - A new request to the model has to check for it, and log it.
 - `done` says how a turn ended if not with a reply that the model finished
   (`ended: TurnEnd` in `shared/types.ts`: `calls_cut_off`, `calls_failed`,
-  `reply_cut_off`). The panel then adds a **notice**: an item of its own
-  (`type: 'notice'`, `conversationNoticeSchema` in `app/types`,
+  `reply_cut_off`, `refused`). The panel then adds a **notice**: an item of its
+  own (`type: 'notice'`, `conversationNoticeSchema` in `app/types`,
   `conversation.pushNotice`, `Conversation/Item/Notice`), as for a summarised
   conversation, a lost connection and a stop by the user (`stopped`, which looks
   like a tool's row since the user did it themselves). What the panel tells the
@@ -669,11 +699,12 @@ it:
   a server tool's row.
 - The panel keeps a response's text unless the server says that it threw the
   response away: `response_discarded`, sent before the same request goes out
-  again. The client then removes every text since the last `thinking`
-  (`conversation.discardResponse`), also one that a `tool_start` had made an
-  item. Never infer from another message (`usage`, `thinking`) that a response
-  is complete or lost: a provider may report no tokens. A new place in the loop
-  that drops a response without recording it has to send it.
+  again, and for a response that the provider declined. The client then removes
+  every text since the last `thinking` (`conversation.discardResponse`), also
+  one that a `tool_start` had made an item. Never infer from another message
+  (`usage`, `thinking`) that a response is complete or lost: a provider may
+  report no tokens. A new place in the loop that drops a response without
+  recording it has to send it.
 - The panel's items can be seen and restyled without a conversation: the
   styleguide's entry "Conversation" (`Conversation/story.ts`, mock items for
   every kind; the sandbox skill, "The styleguide"). A new kind of item gets a

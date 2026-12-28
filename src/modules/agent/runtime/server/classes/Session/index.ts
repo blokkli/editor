@@ -48,6 +48,7 @@ import { ConversationLog } from '../ConversationLog'
 import { ImageStore } from '../ImageStore'
 import { Round } from '../Round'
 import { classifyError } from '../../helpers/errors'
+import { logRefusal } from '../../helpers/refusal'
 import type { ServerPlan } from '../../helpers/plan'
 import { packState, unpackState } from '../../helpers/storedState'
 import { validateMessages } from '../../helpers/messages'
@@ -697,11 +698,43 @@ export class Session {
   private endTurn(
     peer: Peer,
     round: Round,
-    reason: Exclude<TurnEnd, 'reply_cut_off'>,
+    reason: Extract<TurnEnd, 'calls_cut_off' | 'calls_failed'>,
     responses: number,
   ): void {
     this.appendNote(turnEndedNote(reason, responses))
     this.sendDone(peer, round, reason)
+  }
+
+  /**
+   * Ends a turn whose request the provider's safeguards declined
+   * (`helpers/refusal.ts`). Nothing of the response is used: the panel
+   * removes the text it showed of it, and says that there is no reply.
+   *
+   * The turn leaves the log, from the user's message on: while a declined
+   * turn is in the history, the provider declines what follows it too. The
+   * panel still shows the turn, and the user's next message, or an edit of
+   * the declined one, goes on from before it.
+   *
+   * What the turn did before stays done, and the log no longer has it: the
+   * changes of its earlier responses, and of a call of the declined one,
+   * which ran when its block was complete. As after a retry or an edit.
+   */
+  private declineTurn(
+    peer: Peer,
+    model: string,
+    category: string | null,
+  ): void {
+    logRefusal('turn', model, category)
+    this.send(peer, { type: 'response_discarded' })
+    // The message the model worked on. It's the last of the user's also
+    // after a summary in the middle of the turn, which keeps it.
+    const prompt = this.log.userPrompts.at(-1)
+    if (prompt) {
+      this.removeFrom(prompt.id)
+      // The plan is what it was before the message.
+      this.sendPlan(peer)
+    }
+    this.send(peer, { type: 'done', ended: 'refused' })
   }
 
   /**
@@ -1085,6 +1118,9 @@ export class Session {
         // Where the response reached its output limit, if it did: in the
         // input of a call to this tool, or in its text.
         let cutOff: { tool: string | null } | null = null
+        // The provider's safeguards declined the request: the policy area
+        // it named, if any.
+        let refused: { category: string | null } | null = null
         let failure: unknown = null
 
         // Every message as it was recorded: nothing of an earlier request
@@ -1324,6 +1360,9 @@ export class Session {
                   if (unfinished) round.drop(unfinished.id)
                   cutOff = { tool: unfinished?.name ?? openCall }
                 }
+                if (event.stop_reason === 'refusal') {
+                  refused = { category: event.refusalCategory ?? null }
+                }
                 const tokens = this.requestEnded(peer, request, event)
                 // The size of the conversation, as the provider counted it.
                 if (tokens) round.took(contextTokensOf(tokens))
@@ -1388,6 +1427,13 @@ export class Session {
             this.appendNote(FAILED_NOTE)
           }
           throw failure
+        }
+
+        // Declined: no reply, no record of the response, and no request
+        // after it, not for a plan's open step either.
+        if (refused) {
+          this.declineTurn(peer, head.model, refused.category)
+          break
         }
 
         // The response, its calls and their results: recorded in one step.
@@ -1538,6 +1584,9 @@ export class Session {
     event: StreamEvent & { type: 'message_end' },
   ): TranscriptRequest['usage'] {
     request.stopReason = event.stop_reason
+    if (event.stop_reason === 'refusal') {
+      request.refusalCategory = event.refusalCategory ?? null
+    }
     const usage = createUsageTurn(event, getDefaultModel(models))
     if (!usage) return undefined
     const { pricing: _pricing, ...tokens } = usage
@@ -1555,8 +1604,9 @@ export class Session {
    * it reads the cache of the request before it. The log then begins again
    * with the summary, and what the conversation had loaded is loaded again.
    *
-   * Returns false when the request was stopped, and throws when it failed:
-   * the conversation is then as it was.
+   * Returns false when the request was stopped, and throws when it failed
+   * or the provider's safeguards declined it: the conversation is then as
+   * it was.
    */
   private async summarise(args: {
     peer: Peer
@@ -1590,6 +1640,8 @@ export class Session {
     this.reportRewrite(request.verdict)
 
     const texts: string[] = []
+    // The provider's safeguards declined the request for the summary.
+    let refused: { category: string | null } | null = null
     try {
       const stream = this.provider.createStream(
         { apiKey, model: head.model },
@@ -1619,6 +1671,9 @@ export class Session {
             this.requestBegan(peer, request, event)
             break
           case 'message_end':
+            if (event.stop_reason === 'refusal') {
+              refused = { category: event.refusalCategory ?? null }
+            }
             this.requestEnded(peer, request, event)
             break
           case 'error':
@@ -1640,6 +1695,13 @@ export class Session {
       }
     }
     if (signal.aborted) return false
+
+    // What a declined response wrote is a part of a summary at most: the
+    // conversation stays as it is.
+    if (refused) {
+      logRefusal('summary', head.model, refused.category)
+      throw new Error('The provider declined to summarise the conversation.')
+    }
 
     const summary = texts.join('\n\n').trim()
     if (!summary) {

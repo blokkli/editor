@@ -29,7 +29,7 @@ export function cutOffNote(maxTokens: number, tool: string | null): string {
  * call that succeeded (`calls_failed`).
  */
 export function turnEndedNote(
-  reason: Exclude<TurnEnd, 'reply_cut_off'>,
+  reason: Extract<TurnEnd, 'calls_cut_off' | 'calls_failed'>,
   responses: number,
 ): string {
   const what =

@@ -8,6 +8,7 @@ import {
   skills,
 } from '#blokkli-build/agent-server'
 import { fieldStreamEvents } from './helpers/fieldStream'
+import { logRefusal } from './helpers/refusal'
 import { resolveTemplate, type TemplateCall } from './templates'
 import { validateAuthToken } from '#blokkli/server/helpers/authToken'
 import { getStreamModel, createUsageTurn, outputLimit } from './helpers/models'
@@ -37,6 +38,19 @@ async function* withText(
 ): AsyncIterable<StreamEvent> {
   for await (const event of stream) {
     if (event.type === 'text_delta') onText(event.text)
+    yield event
+  }
+}
+
+/** A model's stream as it is, with a request that was declined logged. */
+async function* withRefusalLogged(
+  stream: AsyncIterable<StreamEvent>,
+  model: string,
+): AsyncIterable<StreamEvent> {
+  for await (const event of stream) {
+    if (event.type === 'message_end' && event.stop_reason === 'refusal') {
+      logRefusal('rewrite', model, event.refusalCategory)
+    }
     yield event
   }
 }
@@ -92,6 +106,7 @@ export default defineEventHandler(async (event) => {
             usage: mockStream.usage,
             cutOff: mockStream.cutOff,
             error: mockStream.error,
+            refused: mockStream.refused,
           },
         ])
       : null
@@ -161,7 +176,7 @@ export default defineEventHandler(async (event) => {
 
   try {
     const streaming = mockProvider ?? provider
-    const stream = streaming.createStream(
+    const response = streaming.createStream(
       { apiKey, model: streamModel.name },
       {
         systemPrompt: [{ text: systemPrompt }],
@@ -176,6 +191,8 @@ export default defineEventHandler(async (event) => {
         signal: abortController.signal,
       },
     )
+
+    const stream = withRefusalLogged(response, streamModel.name)
 
     // The dev server keeps the response's text, to show one that the editor
     // can't use: nothing else has what the model wrote instead of an edit.

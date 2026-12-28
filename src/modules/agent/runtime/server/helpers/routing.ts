@@ -1,5 +1,6 @@
 import { provider, models } from '#blokkli-build/agent-server'
 import { createUsageTurn } from './models'
+import { logRefusal } from './refusal'
 import { languageCode } from './language'
 import {
   asSentence,
@@ -287,6 +288,10 @@ export async function preprocessPrompt(
       } else if (event.type === 'message_end') {
         usage = createUsageTurn(event, routingModelDef) ?? usage
         stopReason = event.stop_reason
+        // Nothing is loaded then, as for any response without an answer.
+        if (event.stop_reason === 'refusal') {
+          logRefusal('routing', routingModelDef.name, event.refusalCategory)
+        }
       } else if (event.type === 'error') {
         console.warn('[blokkli:agent] Routing error:', event.error.message)
         return null

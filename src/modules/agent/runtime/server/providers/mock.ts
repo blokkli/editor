@@ -27,6 +27,8 @@ type MockTurn = {
   cutOff?: boolean
   /** The request fails after the content, with this message. */
   error?: string
+  /** The provider's safeguards decline the request, after the content. */
+  refused?: boolean
 }
 
 function toolUseFromBlock(
@@ -50,6 +52,7 @@ function normaliseScript(script: MockScript): MockTurn[] {
         usage: entry.usage,
         cutOff: entry.cutOff,
         error: entry.error,
+        refused: entry.refused,
       })
       continue
     }
@@ -68,6 +71,7 @@ function normaliseScript(script: MockScript): MockTurn[] {
       usage: entry.usage,
       cutOff: entry.cutOff,
       error: entry.error,
+      refused: entry.refused,
     })
   }
   return turns
@@ -89,6 +93,8 @@ function normaliseScript(script: MockScript): MockTurn[] {
  * the last of its tool calls, which then has no block.
  * An entry with `error` ends with an `error` event in place of
  * `message_end`: the request failed after what it had written.
+ * An entry with `refused` ends with `refusal` after its content: the
+ * provider's safeguards declined the request.
  *
  * A `message_end` reports its entry's `usage`, if it has one, and a
  * `message_start` before the response what of it the request took: as a
@@ -192,6 +198,15 @@ export function createMockProvider(script: MockScript): AIProvider {
       if (options.signal?.aborted) return
       if (turn.error) {
         yield { type: 'error', error: new Error(turn.error) }
+        return
+      }
+      if (turn.refused) {
+        yield {
+          type: 'message_end',
+          stop_reason: 'refusal',
+          refusalCategory: null,
+          ...turn.usage,
+        }
         return
       }
       yield {

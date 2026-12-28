@@ -699,6 +699,54 @@ describe('a streamed response', () => {
     })
   })
 
+  // The stream ends as any other: only its stop reason says that the
+  // provider's safeguards declined the request.
+  it('reports a response that the safeguards declined, with the policy area', async () => {
+    const declined = (stop_details: unknown): RawMessageStreamEvent[] => [
+      {
+        type: 'message_delta',
+        delta: { stop_reason: 'refusal', stop_sequence: null, stop_details },
+        usage: { output_tokens: 18 },
+      } as never,
+      { type: 'message_stop' },
+    ]
+
+    const partway = await received([
+      start,
+      ...block(
+        0,
+        { type: 'text', text: '' },
+        { type: 'text_delta', text: 'Here is how you' },
+      ),
+      ...declined({
+        type: 'refusal',
+        category: 'cyber',
+        explanation:
+          'This request was declined because it could enable cyber harm.',
+      }),
+    ])
+    expect(partway.at(-1)).toEqual({
+      type: 'message_end',
+      stop_reason: 'refusal',
+      refusalCategory: 'cyber',
+      inputTokens: 10,
+      outputTokens: 18,
+    })
+
+    // Before any output, and in no named policy area.
+    const before = await received([start, ...declined(null)])
+    expect(before).toEqual([
+      { type: 'message_start', inputTokens: 10 },
+      {
+        type: 'message_end',
+        stop_reason: 'refusal',
+        refusalCategory: null,
+        inputTokens: 10,
+        outputTokens: 18,
+      },
+    ])
+  })
+
   it('hands over each thinking block as it was received', async () => {
     const events = await received([
       start,

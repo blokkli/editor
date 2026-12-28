@@ -65,6 +65,7 @@ export function readMockStream(
     usage: entry?.usage,
     cutOff: entry?.cutOff,
     error: entry?.error,
+    refused: entry?.refused,
   }
 }
 

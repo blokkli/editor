@@ -1,7 +1,10 @@
 # A response that the provider's safeguards refuse
 
-**State: proposed on 2026-12-28; to decide.** From the follow-ups ("A response
+**State: decided and built on 2026-12-28.** From the follow-ups ("A response
 that the provider's safety classifiers refuse is taken for a finished reply").
+Jan: "yes, build it as recommended". What was built and checked, and the limits:
+"Decided and built", at the end. Not checked with the model: a refusal can't be
+asked for.
 
 ## The problem
 
@@ -73,7 +76,7 @@ response as the docs show them (scratch cases in the two specs, not kept).
 - **The routing** logs "Routing got no answer" with the stop reason, and nothing
   is loaded. That is right as it is.
 
-## What the code has
+## What the code had
 
 - The Anthropic provider passes the stop reason on with a cast to the four it
   knows. It doesn't read `stop_details`.
@@ -144,3 +147,93 @@ response as the docs show them (scratch cases in the two specs, not kept).
 - **OpenAI's refusals** have another shape. Not looked at: no key here.
 - **A check with the model:** a refusal can't be asked for. The specs use the
   mock and the docs' stream events.
+
+## Decided and built (2026-12-28)
+
+The four open points as recommended: the declined turn is removed from the log,
+a call that ran stays as it is, no fallback model for now, and the one notice
+text.
+
+- **The provider reports it.** A response's end (`message_end`) can be
+  `refusal`, with `refusalCategory`: the category of `stop_details`, or null.
+  Anthropic's provider reads both from the final message; the SDK keeps
+  `stop_details` from the stream's `message_delta`.
+- **The loop** (`Session.declineTurn`): nothing of the response is recorded,
+  `response_discarded` removes its text from the panel, the turn leaves the log
+  from the user's message on (`removeFrom`, as a retry does: the notes before
+  the message stay, among them the language), the client gets the plan as it was
+  before the message, and `done` says `ended: 'refused'`. The loop ends there,
+  also with a plan's step open.
+- **The panel** adds the notice `refused` ("The model's provider declined this
+  request, so there is no reply. Rephrase your message, or go on with another
+  one."; de, fr, it, gsw_CH), a box with the icon `block`. The message stays,
+  without the id of an entry that the server no longer has: a retry or an edit
+  of it replaces nothing there, and takes the page back to where it was, as any
+  edit does.
+- **More than was decided: the model is told what the declined turn changed.**
+  The plan's first open point named the cost of removing the turn: its changes
+  stay on the page, and the model no longer knows of them. The editor now starts
+  its report of the page's changes again at the declined message, so the next
+  message comes with them, as changes "that this conversation doesn't show".
+  That is the tracker's `resume`, which a replaced message on a page that can't
+  go back uses.
+- **The summary** throws when its response was declined: the log stays, and the
+  error is shown as for any summary that failed.
+- **A rewrite's stream** ends with `error` (`refused: true`, and the tokens it
+  took) in place of `done`, and doesn't close the field that was being written.
+  The editor says "Fields not rewritten: 2 of 3. The model's provider declined
+  the request." (`agent-rewrite-refused`), and the result tells the model: "The
+  provider of the rewrite's model declined its request: its safeguards stopped
+  it. … The same request would be declined again, so don't call
+  delegate_text_rewrite again for them: write their new text with another tool,
+  or tell the user."
+- **The log:**
+  `[blokkli agent] The provider declined a request (turn, model claude-sonnet-5-6, category cyber).`,
+  from all four requests (`helpers/refusal.ts`). The transcript's request has
+  `stopReason: 'refusal'` and `refusalCategory`, and its row shows the category.
+- **The mock:** `refused: true` on an `agent` entry and on a `stream` entry.
+- **Docs:** `docs/modules/agent/architecture.md` ("A Request That the Provider
+  Declines", the `ended` table, the rewrite and the summary), the `agent` and
+  `agent-e2e-testing` skills.
+
+### Checked
+
+- `bun run verify`: all twelve gates. The agent's E2E specs (51 files, 248
+  cases) pass.
+- Specs first, seen failing, then passing. Unit (eleven cases): the loop (a
+  reply declined partway through, the next message after a declined one, a
+  plan's open step, a declined response whose call ran, a declined summary), the
+  stream's helper (partway through a field, before any output), Anthropic's
+  provider with the docs' stream events (with and without `stop_details`), the
+  mock, and the result's note for the model. E2E (five cases):
+  `features/agent/refusal.test.ts` (the notice in place of the reply, the turn
+  gone from the transcript, the declined message rephrased, a declined response
+  whose call ran) and a declined rewrite in `rewrite-unfinished.test.ts`.
+- The case of the call that ran fails without the tracker's restart at the
+  declined message (tried once).
+
+### Limits
+
+- **A call of a declined response has run** when the refusal arrives, against
+  the docs' "Wait for the stop reason before you run a tool that changes
+  anything" (decided: open point 2). The user sees its row and its change, and
+  the model learns of the change with the next message, not of the call.
+- **The mock plays the same declined entry again** for every later message,
+  since the declined response isn't one of the conversation's. That a
+  conversation goes on after a declined request is the unit spec's.
+- **A declined summary reads as any error:** "An unexpected error occurred.",
+  with "Retry". The reason is in the server's log and the browser's console. A
+  conversation over its ceiling whose summary is declined every time can't go
+  on, as with a summary that fails every time: a new conversation is the way
+  out, and nothing tells the user so.
+- **A summary in the middle of the declined turn** was written with the turn's
+  earlier responses in the history, so it tells of them. The turn is then gone
+  from the log except for that.
+- **The routing's loads of a declined first message** go with the turn, and the
+  next message isn't a conversation's first: nothing is loaded for it. The model
+  loads what it needs itself. The language that the routing found stays.
+- **The rewrite's readability retries:** a retry that is declined keeps each
+  field's text of the attempt before, as a retry that failed does. The model
+  isn't told that a retry was declined.
+- **Not known how often it happens**, or for what. The log line is there to find
+  out, and to decide the fallback with (open point 3).

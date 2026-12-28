@@ -250,8 +250,9 @@ with texts that the English analyzer finds hard and easy to read.
 With `cutOff: true` the stream ends at its output limit: the field its `content`
 ends in isn't complete, and the fields after it never came. With
 `error: '<message>'` the request fails after the `content`, as when the provider
-reports an error. `features/agent/rewrite-unfinished.test.ts` uses both, and
-breaks the stream on its way to the page (`breakStream`: a wrapped `fetch`).
+reports an error. With `refused: true` the provider's safeguards decline it
+after the `content`. `features/agent/rewrite-unfinished.test.ts` uses all three,
+and breaks the stream on its way to the page (`breakStream`: a wrapped `fetch`).
 
 Give the entry `usage: { inputTokens, outputTokens }` and each stream reports
 them when it ends, so a test can check the conversation's usage (the menu "Show
@@ -275,6 +276,16 @@ panel gets both responses, then the error. With `cutOff: true` as well, the
 request fails while the model writes the entry's last tool call, so no tool has
 run. `features/agent/response-text.test.ts` uses both; the loop's unit spec
 covers a request that succeeds the second time.
+
+`refused: true` on an `agent` entry ends the response with
+`stop_reason: 'refusal'` after the entry's content: the provider's safeguards
+declined the request. The server records nothing of it and removes the turn, so
+the mock's turn doesn't move: every message after it gets the same entry, and is
+declined too. A script can't have a conversation go on after a declined request
+(the loop's unit spec does, with `play()`). A call of the entry runs before the
+response is declined, and so runs again with every such message.
+`features/agent/refusal.test.ts` has both, with the notice
+`[data-test-notice="refused"]`.
 
 ### Optional `restore` entry — restore the latest conversation
 
@@ -430,6 +441,7 @@ retry, the checks a retried call gets) are in the `Session` spec.
 | `afterOpening(transcript)`                 | The rows after the editor's state that the first message comes with.                                                                                                                                                  |
 | `provideImages(page, images, options?)`    | Pastes or drops images that it draws in the page (`{ color, width?, height? }`; `as: 'drop'`), with `html` beside them if given. Waits for nothing.                                                                   |
 | `withoutNoteRows(transcript)`              | The rows without those that hold only notes: what the user, the model and the tools said.                                                                                                                             |
+| `shownConversation(page)`                  | The panel's messages and notices in their order: `user`, `assistant`, or a notice's name.                                                                                                                             |
 
 To assert the post-mutation page state, prefer `pageStructure(page)` (from
 `support/blocks`) + `toMatchInlineSnapshot` over multiple manual `expect`s. It
@@ -470,6 +482,7 @@ Add new ones following `data-test="agent-<thing>"`:
 | `[data-test="agent-notice"]`                | A notice, the panel's own line; `data-test-notice` names it (`stopped`, `reply_cut_off`, …).                        |
 | `[data-test="agent-rewrite-cut-off"]`       | The rewrite's approval offers fewer fields than were asked for: `data-test-count` is how many it leaves out.        |
 | `[data-test="agent-rewrite-failed"]`        | The same, since the rewrite's request failed.                                                                       |
+| `[data-test="agent-rewrite-refused"]`       | The same, since the provider declined the rewrite's request (in place of `agent-rewrite-failed`).                   |
 | `[data-test="agent-tool"]`                  | A line of one of the page's tools: `data-test-tool` is its name, `data-test-status` `active`, `success` or `error`. |
 | `[data-test="agent-plan"]`                  | The plan above the input, while one runs or waits for its approval.                                                 |
 | `[data-test="agent-plan-step"]`             | A step of it: `data-test-status` is `pending`, `in_progress` or `completed`.                                        |

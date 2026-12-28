@@ -523,7 +523,12 @@ export type TranscriptRequest = {
   purpose?: 'summary'
   verdict: RequestVerdict
   /** Missing while the response is being written, and when it failed. */
-  stopReason?: 'end_turn' | 'tool_use' | 'max_tokens' | 'stop'
+  stopReason?: 'end_turn' | 'tool_use' | 'max_tokens' | 'stop' | 'refusal'
+  /**
+   * The policy area for which the provider's safeguards declined the request
+   * (`stopReason` is `refusal`), or null when the provider named none.
+   */
+  refusalCategory?: string | null
   /** Missing when the provider reported none. */
   usage?: Omit<UsageTurn, 'pricing'>
 }
@@ -888,6 +893,7 @@ export type MockUsage = z.infer<typeof mockUsageSchema>
  * reports none, as the mocked conversation does. With `cutOff` the stream
  * ends at its output limit: the field its `content` ends in isn't complete.
  * With `error` the request fails after the `content`, with that message.
+ * With `refused` the provider's safeguards decline it after the `content`.
  */
 const mockStreamEntrySchema = z.object({
   type: z.literal('stream'),
@@ -895,6 +901,7 @@ const mockStreamEntrySchema = z.object({
   usage: mockUsageSchema.optional(),
   cutOff: z.literal(true).optional(),
   error: z.string().optional(),
+  refused: z.literal(true).optional(),
 })
 
 export type MockStreamEntry = z.infer<typeof mockStreamEntrySchema>
@@ -945,7 +952,10 @@ const mockCeilingEntrySchema = z.object({
  * is a response that reaches its output limit: its text ends there, and the
  * last of its tool calls is never complete. One with `error` is a request
  * that fails after the entry's content, with that message, as when the
- * provider reports an error. The `routing`, `stream` and
+ * provider reports an error. One with `refused` is a request that the
+ * provider's safeguards decline after the entry's content: the response
+ * isn't one of the conversation's, so the request after it gets the same
+ * entry. The `routing`, `stream` and
  * `restore` entries are optional (additive to the transcript shape) and drive
  * the first-message routing preprocess, the field edit streams and the
  * restore of the latest conversation.
@@ -959,6 +969,7 @@ const mockScriptSchema = z.array(
       harness: z.literal(true).optional(),
       cutOff: z.literal(true).optional(),
       error: z.string().optional(),
+      refused: z.literal(true).optional(),
     }),
     mockRoutingEntrySchema,
     mockStreamEntrySchema,
@@ -976,7 +987,10 @@ export type MockScript = z.infer<typeof mockScriptSchema>
  * - `calls_cut_off`, `calls_failed`: the server ended it, since its
  *   responses got nowhere (several in a row reached the output limit inside
  *   a tool call, or had no tool call that succeeded);
- * - `reply_cut_off`: the reply reached the output limit, and ends there.
+ * - `reply_cut_off`: the reply reached the output limit, and ends there;
+ * - `refused`: the provider's safeguards declined the request. There is no
+ *   reply, and the server's conversation no longer has the turn: the
+ *   message it began with has no entry there any more.
  *
  * The panel says so in a line after the reply.
  */
@@ -984,6 +998,7 @@ export const turnEndSchema = z.enum([
   'calls_cut_off',
   'calls_failed',
   'reply_cut_off',
+  'refused',
 ])
 
 export type TurnEnd = z.infer<typeof turnEndSchema>

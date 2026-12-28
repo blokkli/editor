@@ -50,11 +50,13 @@ left as it is:
 - **A stopped response's output tokens** aren't counted, only its input.
 - **`retry_tool_call`** has no path for a property name with a "." (its parent
   is replaced as a whole), and no handle for a server tool's refusal.
-- **A response that the provider's safety classifiers refuse** is taken for a
-  finished reply: by the loop, the summary and a rewrite's stream. Proposed in
-  `plans/features/agent-refusals.md` (unit runs: a refused summary replaces the
-  whole conversation by what was written of it, a refused rewrite's text is
-  offered as complete): to decide. Never seen in a conversation.
+- **No other model is asked after a request that the provider declines.** The
+  turn ends with a notice, and a declined rewrite fails
+  (`plans/features/agent-refusals.md`, built). Left for later (Jan, 2026-12-28):
+  Anthropic's fallback (`fallbacks: "default"`), which also needs the calls of a
+  response to wait for its end, and OpenAI's refusals, which aren't recognised.
+  To decide when the server's log shows declined requests ("The provider
+  declined a request").
 - **Anthropic's own tool search in place of `load_tools`** is an idea, not a
   gap. The list of tools to load is a sixth of the system prompt and the tools
   (4,800 characters, 53 entries, each a name and a sentence). With Anthropic's

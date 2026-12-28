@@ -167,11 +167,19 @@ export function useFieldRewriteStream(options: {
   let responseEnded = false
   let responseCutOff = false
   let responseFailure: string | null = null
+  // Whether that failure is the provider's: its safeguards declined the
+  // request.
+  let responseRefused = false
   // Whether the complete response had text that became no edit of a field.
   let responseUnusedText = false
 
   /** The message of the last request that failed after it had begun. */
   let failure = ''
+  /**
+   * Whether that request was declined by the provider's safeguards: the
+   * same request would be declined again.
+   */
+  const refused = ref(false)
 
   /**
    * Whether a response was cut off whose request asked for one field: that
@@ -521,8 +529,13 @@ export function useFieldRewriteStream(options: {
         }
         case 'error': {
           // The request failed after it had begun: what is complete of its
-          // response stays (`ended`).
+          // response stays (`ended`). A request that the provider declined
+          // is billed for what it wrote until then.
           responseFailure = parsed.message || 'Stream error'
+          responseRefused = parsed.refused === true
+          if (parsed.usage) {
+            context.reportUsage(parsed.usage)
+          }
           break
         }
         case 'done': {
@@ -564,6 +577,7 @@ export function useFieldRewriteStream(options: {
     responseEnded = false
     responseCutOff = false
     responseFailure = null
+    responseRefused = false
     responseUnusedText = false
     // Whether the response has begun: from then on, what is complete of it
     // stays, however it ends.
@@ -700,6 +714,7 @@ export function useFieldRewriteStream(options: {
 
     if (responseFailure) {
       failure = responseFailure
+      refused.value = responseRefused
     } else if (requested.length === 1) {
       cutOffAlone = true
     }
@@ -975,6 +990,8 @@ export function useFieldRewriteStream(options: {
     cutOffRequested: () => (cutOffAlone ? 1 : params.fields.length),
     /** The message of the last request that failed after it had begun. */
     failure: () => failure,
+    /** Whether the provider's safeguards declined that request. */
+    refused,
     start,
     restoreAll,
     abort,

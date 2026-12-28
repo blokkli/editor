@@ -60,6 +60,13 @@ export type ConversationProvider = {
   /** The id under which the server recorded a message of the user. */
   setUserEntryId: (itemId: string, entryId: string) => void
   /**
+   * The server no longer has the entry of a message of the user: the
+   * provider declined the request for it, and the turn left the server's
+   * conversation. The panel keeps showing the message. A retry or an edit of
+   * it then replaces nothing on the server.
+   */
+  forgetUserEntry: (itemId: string) => void
+  /**
    * The server replaced the conversation by a summary of it. Everything
    * before `keptItemId` (the message the user just sent), or everything so
    * far without one, is marked: the user still reads it, the server has only
@@ -185,6 +192,14 @@ export default function conversationProvider({
   function setUserEntryId(itemId: string, entryId: string): void {
     items.value = items.value.map((item) =>
       item.id === itemId && item.type === 'user' ? { ...item, entryId } : item,
+    )
+  }
+
+  function forgetUserEntry(itemId: string): void {
+    items.value = items.value.map((item) =>
+      item.id === itemId && item.type === 'user'
+        ? { ...item, entryId: undefined }
+        : item,
     )
   }
 
@@ -507,6 +522,7 @@ export default function conversationProvider({
 
     pushUser,
     setUserEntryId,
+    forgetUserEntry,
     markSummarised,
     appendToActive,
     setActive,

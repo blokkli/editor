@@ -38,6 +38,19 @@ export function failedFieldsMessage(
 }
 
 /**
+ * What the model is told when the provider's safeguards declined the
+ * rewrite's request: which fields have no new text. The same request would
+ * be declined again, so the model isn't sent back with it.
+ */
+export function refusedFieldsMessage(
+  fields: FieldReference[],
+): string | undefined {
+  if (!fields.length) return undefined
+  const list = fields.map((f) => `"${f.uuid}" ${f.fieldName}`).join(', ')
+  return `The provider of the rewrite's model declined its request: its safeguards stopped it. ${fields.length} field(s) have no new text and are unchanged: ${list}. The same request would be declined again, so don't call delegate_text_rewrite again for them: write their new text with another tool, or tell the user.`
+}
+
+/**
  * What the model is told when a complete response had text that became no
  * edit of a field of the request (no marker, a field without its mode, a
  * field that wasn't asked for): the fields that got no edit. One of them may

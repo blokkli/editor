@@ -458,13 +458,21 @@ export async function* streamEvents(
         case 'message_stop': {
           // Get stop reason and usage from the final message
           const finalMessage = await stream.finalMessage()
+          // The safeguards declined the request: a response as any other,
+          // which only its stop reason tells apart. Its details can be
+          // missing, and its category can be one that isn't known here.
+          const refused = finalMessage.stop_reason === 'refusal'
           yield {
             type: 'message_end',
             stop_reason: finalMessage.stop_reason as
               | 'end_turn'
               | 'tool_use'
               | 'max_tokens'
-              | 'stop',
+              | 'stop'
+              | 'refusal',
+            ...(refused
+              ? { refusalCategory: finalMessage.stop_details?.category ?? null }
+              : {}),
             // Anthropic's `input_tokens` already excludes cached tokens
             // (cache reads/writes are reported separately below), so it is
             // emitted raw. OpenAI's `input_tokens` includes cached tokens, so

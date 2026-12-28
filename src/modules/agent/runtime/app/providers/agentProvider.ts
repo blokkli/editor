@@ -317,6 +317,32 @@ export default function agentProvider({
     ui.setTransform(processing ? agentName : null)
   })
 
+  /**
+   * The server's conversation no longer has the turn of this message: the
+   * provider declined it. The message stays in the panel, without the id
+   * of an entry that is gone, so a retry or an edit of it replaces nothing
+   * there.
+   *
+   * The model knows the page as it was when the message was sent. What the
+   * turn changed before it was declined stays on the page, so what changed
+   * since is reported with the next message, as after a message that was
+   * replaced on a page that couldn't go back.
+   */
+  function declined(itemId: string): void {
+    const item = conversation.items.value.find((it) => it.id === itemId)
+    if (!item || item.type !== 'user') return
+    conversation.forgetUserEntry(itemId)
+    if (
+      item.historyIndexAtSend !== undefined &&
+      item.historySignatureAtSend !== undefined
+    ) {
+      pageChanges.resume({
+        index: item.historyIndexAtSend,
+        signature: item.historySignatureAtSend,
+      })
+    }
+  }
+
   function resetActivityFlags(): void {
     isProcessing.value = false
     isThinking.value = false
@@ -695,7 +721,16 @@ export default function agentProvider({
         // What was shown of a stopped response stays: the server has it.
         conversation.finalizeActive()
         const stopped = isStopping
+        const answered = inFlight
         resetActivityFlags()
+        // The provider declined the request, and the server's conversation
+        // no longer has the turn. A stop that came with it changes nothing
+        // about that.
+        if (data.ended === 'refused') {
+          if (answered) declined(answered)
+          conversation.pushNotice('refused')
+          break
+        }
         if (stopped) {
           conversation.pushNotice('stopped')
         } else if (data.message) {

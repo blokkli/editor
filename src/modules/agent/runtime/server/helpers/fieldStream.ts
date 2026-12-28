@@ -4,6 +4,7 @@ import {
 } from '../classes/FieldStreamParser'
 import type { StreamEvent } from '../providers/types'
 import type { UsageTurn } from '../../shared/types'
+import { REFUSED_MESSAGE } from './refusal'
 
 /** A field of a field edit stream's request. */
 type StreamField = { uuid: string; fieldName: string }
@@ -28,8 +29,15 @@ export type FieldStreamEvent =
    * editor keeps. The deltas are what is shown meanwhile.
    */
   | { event: 'field_end'; data: StreamField & { value?: string } }
-  /** The request failed. Nothing follows, and the open field stays open. */
-  | { event: 'error'; data: { message: string } }
+  /**
+   * The request failed. Nothing follows, and the open field stays open.
+   * `refused`: the provider's safeguards declined it, and the same request
+   * would be declined again. What it took until then is its `usage`.
+   */
+  | {
+      event: 'error'
+      data: { message: string; refused?: true; usage?: UsageTurn }
+    }
   | {
       event: 'done'
       data: {
@@ -126,7 +134,10 @@ function* ofFields(
  *
  * The same holds for a request that fails, whether the provider reports the
  * error or its stream throws: the field stays open, and the stream ends
- * with `error` in place of `done`.
+ * with `error` in place of `done`. And for a request that the provider's
+ * safeguards declined (`helpers/refusal.ts`): what it wrote is a part of a
+ * text at most, and a response without edits would mean that nothing needs
+ * a change.
  *
  * A complete response leaves out the fields that need no change. `done` says
  * when it also had text that became no edit of a field (`unusedText`): the
@@ -143,6 +154,7 @@ export async function* fieldStreamEvents(
   const parser = new FieldStreamParser()
   let usage: UsageTurn | undefined
   let cutOff = false
+  let refused = false
   // Whether an edit was for a field that the request doesn't have.
   let dropped = false
 
@@ -157,6 +169,7 @@ export async function* fieldStreamEvents(
       if (event.type === 'message_end') {
         usage = usageOf(event) ?? usage
         cutOff = event.stop_reason === 'max_tokens'
+        refused = event.stop_reason === 'refusal'
       }
 
       if (event.type === 'error') {
@@ -169,6 +182,18 @@ export async function* fieldStreamEvents(
     yield {
       event: 'error',
       data: { message: error instanceof Error ? error.message : String(error) },
+    }
+    return
+  }
+
+  if (refused) {
+    yield {
+      event: 'error',
+      data: {
+        message: REFUSED_MESSAGE,
+        refused: true,
+        ...(usage ? { usage } : {}),
+      },
     }
     return
   }

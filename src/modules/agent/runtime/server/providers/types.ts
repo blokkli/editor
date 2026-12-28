@@ -68,7 +68,17 @@ export type StreamEvent =
     }
   | {
       type: 'message_end'
-      stop_reason: 'end_turn' | 'tool_use' | 'max_tokens' | 'stop'
+      /**
+       * `refusal`: the provider's safeguards declined the request. The
+       * response succeeded, and has no answer or a part of one: nothing of
+       * it is to be used.
+       */
+      stop_reason: 'end_turn' | 'tool_use' | 'max_tokens' | 'stop' | 'refusal'
+      /**
+       * The policy area a refusal was for, as the provider names it (`cyber`).
+       * Null when it names none.
+       */
+      refusalCategory?: string | null
       inputTokens?: number
       outputTokens?: number
       cacheCreationInputTokens?: number

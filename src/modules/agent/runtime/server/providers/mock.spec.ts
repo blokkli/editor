@@ -259,6 +259,17 @@ describe('createMockProvider', () => {
     ])
   })
 
+  it('ends an entry that is refused as a response that the provider declined', async () => {
+    const events = await run([
+      { type: 'agent', content: 'Here is how you', refused: true },
+    ])
+    expect(events).toEqual([
+      { type: 'text_delta', text: 'Here is how you' },
+      { type: 'block', block: { type: 'text', text: 'Here is how you' } },
+      { type: 'message_end', stop_reason: 'refusal', refusalCategory: null },
+    ])
+  })
+
   it('fails after the content of an entry with an error', async () => {
     const events = await run([
       { type: 'agent', content: 'So far.', error: 'Overloaded' },

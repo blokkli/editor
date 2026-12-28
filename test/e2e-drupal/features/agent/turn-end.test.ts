@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { MockScript } from '#blokkli/agent/shared/types'
 import {
   openAgentPanel,
+  shownConversation,
   submitAgentPrompt,
   waitForAgentReply,
 } from '../../support/agent'
@@ -56,23 +57,6 @@ const script: MockScript = [
   cutOffCall(2),
 ]
 
-/** The panel's messages and notices, in their order. */
-function shown(page: Page): Promise<string[]> {
-  return page
-    .locator(
-      '[data-test="agent-user-message"], [data-test="agent-assistant-message"], [data-test="agent-notice"]',
-    )
-    .evaluateAll((elements) =>
-      elements.map(
-        (el) =>
-          el.getAttribute('data-test-notice') ??
-          (el.getAttribute('data-test') === 'agent-user-message'
-            ? 'user'
-            : 'assistant'),
-      ),
-    )
-}
-
 /**
  * A turn that doesn't end with a reply the model finished says so in the
  * panel: the reply was cut off at the output limit, or the server ended the
@@ -102,7 +86,7 @@ describe('agent: a turn that ends otherwise than with a finished reply', async (
     await waitForAgentReply(page, 'A long re')
 
     await expect
-      .poll(() => shown(page))
+      .poll(() => shownConversation(page))
       .toEqual(['user', 'assistant', 'reply_cut_off'])
   })
 
@@ -111,7 +95,7 @@ describe('agent: a turn that ends otherwise than with a finished reply', async (
 
     // The server refused each call itself: the panel has no row of them.
     await expect
-      .poll(() => shown(page))
+      .poll(() => shownConversation(page))
       .toEqual(['user', 'assistant', 'reply_cut_off', 'user', 'calls_failed'])
     // The turn is over: the panel takes the next message.
     await page.locator('[data-test="agent-cancel"]').waitFor({
@@ -127,7 +111,7 @@ describe('agent: a turn that ends otherwise than with a finished reply', async (
     await submitAgentPrompt(page, 'Build the page.')
 
     await expect
-      .poll(() => shown(page))
+      .poll(() => shownConversation(page))
       .toEqual([
         'user',
         'assistant',
@@ -152,7 +136,7 @@ describe('agent: a turn that ends otherwise than with a finished reply', async (
     await openSidebar(page, 'agent')
 
     await expect
-      .poll(() => shown(page))
+      .poll(() => shownConversation(page))
       .toEqual([
         'user',
         'assistant',

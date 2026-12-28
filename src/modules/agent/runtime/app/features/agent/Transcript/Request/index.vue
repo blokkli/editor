@@ -25,6 +25,8 @@
         )
       }},
       {{ stopReason ?? $t('aiAgentTranscriptNoResponse', 'no response') }}
+      <!-- The policy area for which the provider declined the request. -->
+      <template v-if="refusalCategory">({{ refusalCategory }})</template>
     </div>
     <div v-if="usage" class="font-mono text-sm">
       {{
