@@ -1,10 +1,11 @@
 # A rejected plan's reason
 
-**State: built on 2026-12-28, as decided (Jan, the same day). Open: Jan's check
-with the model ("Built", at the end).** From the model test's open decisions ("A
-rejected plan's reason: the question after it is a guess"). Jan picked it as the
-next entry, and asked for mockups before anything is built: "this is primarily a
-UI/UX issue".
+**State: built on 2026-12-28, as decided (Jan, the same day), and checked with
+the model (run `plan-reject`). Open: whether a rejection with a reason always
+leads to a new plan ("The check's results", at the end).** From the model test's
+open decisions ("A rejected plan's reason: the question after it is a guess").
+Jan picked it as the next entry, and asked for mockups before anything is built:
+"this is primarily a UI/UX issue".
 
 ## The problem
 
@@ -274,3 +275,46 @@ On the Strandbad, the model test's conversation "A plan that is rejected" (case
    field. Expected: the turn ends at once, with the notice and no reply. Then a
    message ("Lass die Preise, wo sie sind."): the agent goes on from it, with a
    new plan or the work.
+
+### The check's results
+
+Jan, 2026-12-28, run `plan-reject`, two conversations on the Strandbad with case
+18's prompt.
+
+|            | With a reason (`124433-c18-c20`)                                                                                  | Without one (`124619-c18`)         |
+| ---------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| The plan   | 3 steps: an introduction, the prices further up, a section "Mit Kindern"                                          | the same 3 steps                   |
+| The result | `approved: false`, the reason, `PLAN_CHANGES`                                                                     | `approved: false`, `PLAN_REJECTED` |
+| After it   | no question and no new plan: two `add_paragraphs` in one response (the introduction, the section), then the reply | nothing: the turn ended            |
+| Requests   | 4 (the read, the plan, the two additions, the reply)                                                              | 2 (the read, the plan)             |
+| The page   | the prices where they were, the two additions made                                                                | unchanged                          |
+
+- **No question,** in either. That was the entry's problem.
+- **Without a reason** the turn ended as built. The message after it isn't in
+  the stored conversation (it was stored before): how the model goes on from a
+  rejection without a reason isn't shown.
+- **With a reason, the work was done without a new plan.** Jan: "the agent
+  didn't present a new plan. it just did it afterwards". The result allows it
+  ("or do the work without one if it no longer needs a plan"), and the system
+  prompt's rule gives the same answer for what was left: two additions are "a
+  few of the same kind", for which it says to make no plan. What was done is
+  what the rejected plan's two other steps described, and the prices stayed.
+
+### Open: a new plan after every rejection with a reason?
+
+The user pressed "Reject", and the page changed without anything being approved.
+The changes were the ones they had read and not objected to, but the button
+didn't say that.
+
+- **A, always a new plan.** Recommended. The result says: nothing is approved,
+  make a new plan from the reason and wait for its approval before any change.
+  After "Reject", the page then never changes without an "Accept plan". It costs
+  a request and a click when the reason only takes a step away, as here, for a
+  case that is rare (few conversations have a plan, fewer a rejected one). It is
+  also the reason given above against an approval with a remark: what runs
+  should be what the user read. A reason that drops the task ("lass es") needs a
+  way out: change nothing and say so.
+- **B, as built:** the model decides by what is left. One click less when the
+  reason only removes something, and "Reject" then sometimes means "yes, but".
+
+Either wording is one the model reads: A needs case 20 once more.
