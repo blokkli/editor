@@ -16,7 +16,9 @@ left as it is:
 - **Images come in by paste and drop only:** there's no button to choose a file,
   and none can be added while a sent message is edited.
 - **The agent can't put an attached image on the page.** That needs an upload to
-  the media library.
+  the media library. Proposed in `plans/features/agent-attached-image-upload.md`
+  (the editor's upload dialog from a tool, a label per image for the model to
+  name it by, the media placed with the tools there are): to decide.
 - **A conversation deleted in the conversations admin** while a panel shows it:
   the panel isn't told, and its next save stores it again.
 - **A turn that a closed connection cut off** isn't recovered. The user gets
