@@ -492,7 +492,7 @@ Add new ones following `data-test="agent-<thing>"`:
 | `[data-test="agent-plan-step-description"]` | The description, only while it's shown.                                                                                                                                                                               |
 | `[data-test="agent-plan-approve"]`          | "Accept plan", while the plan waits for its approval.                                                                                                                                                                 |
 | `[data-test="agent-plan-reason"]`           | The field for what should change, while the plan waits. Enter is a new line in it.                                                                                                                                    |
-| `[data-test="agent-plan-reject"]`           | "Reject", below that field: with a reason the agent goes on, without one its turn ends.                                                                                                                               |
+| `[data-test="agent-plan-reject"]`           | "Reject", below that field: with a reason the agent is told to make a new plan, without one its turn ends.                                                                                                            |
 
 ## Common patterns
 

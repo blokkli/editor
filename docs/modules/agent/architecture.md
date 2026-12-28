@@ -152,8 +152,9 @@ While a plan waits, its card is the only way to go on: "Accept plan", or
 new conversation, the menu, stop) aren't shown meanwhile.
 
 - **A rejection with a reason:** the tool's result has the user's words
-  (`reason`) and says to go on from them. The model makes a new plan, or does
-  the work without one, in the same turn.
+  (`reason`) and says to make a new plan from them, in the same turn, also when
+  little is left to do: after "Reject", nothing changes on the page without an
+  "Accept plan".
 - **A rejection without one:** the result says so, and the turn ends with it. No
   request follows: the model would have nothing to go on from, and a question
   with options would be a guess. The user says what they want with their next

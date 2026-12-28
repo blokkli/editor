@@ -2150,6 +2150,60 @@ describe('a plan that the user rejects', () => {
     ])
   })
 
+  // What the result asks for: the plan before is gone, so the next one isn't
+  // refused as a second plan.
+  it('takes a new plan after the one it rejected', async () => {
+    let plans = 0
+    const env = setup(
+      [
+        agent(call('t1', 'create_plan', twoSteps)),
+        agent(
+          call('t2', 'create_plan', {
+            title: 'One change',
+            steps: [{ label: 'Only', description: 'Write the first.' }],
+          }),
+        ),
+        agent(call('t3', 'write_page', { text: 'First' })),
+        agent(call('t4', 'complete_plan_step')),
+        agent('Done.'),
+      ],
+      { write_page: () => ({ success: true }) },
+      {
+        onMessage: (message) => {
+          if (
+            message.type !== 'server_tool_result' ||
+            message.tool !== 'create_plan'
+          ) {
+            return
+          }
+          plans++
+          const first = plans === 1
+          queueMicrotask(() =>
+            first
+              ? env.session.rejectPlan('Only the first.')
+              : env.session.approvePlan(),
+          )
+          return true
+        },
+      },
+    )
+    await env.prompt('Change the page.')
+
+    expect(env.sent.filter((m) => m.type === 'error')).toEqual([])
+    const results = toolResults(env.stored().map((e) => e.blocks))
+    expect(JSON.parse(results.t1!)).toMatchObject({ approved: false })
+    expect(JSON.parse(results.t2!)).toEqual({
+      approved: true,
+      message: PLAN_APPROVED,
+      current_step: { label: 'Only', description: 'Write the first.' },
+    })
+    expect(env.sent.filter((m) => m.type === 'tool_call')).toHaveLength(1)
+    expect(env.sent.findLast((m) => m.type === 'done')).toEqual({
+      type: 'done',
+      message: 'Done.',
+    })
+  })
+
   // Nothing to go on from: no request, and no question that guesses.
   it('ends the turn when the user gave no reason', async () => {
     const env = rejecting(

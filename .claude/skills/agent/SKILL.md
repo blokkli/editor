@@ -506,10 +506,12 @@ waits and the agent works, so not while the connection is lost).
 - `plan_reject` has an optional `reason` (`MAX_PLAN_REASON`);
   `waitForPlanApproval()` resolves with a `PlanAnswer`
   (`{ kind: 'approved' | 'stopped' }`, or `{ kind: 'rejected', reason }`).
-- With a reason, `create_plan`'s result has it and says to go on from it
-  (`PLAN_CHANGES`). Without one, the result says so (`PLAN_REJECTED`) and ends
-  the turn (`endsTurn`): no request follows, since the model could only ask with
-  options that it guesses.
+- With a reason, `create_plan`'s result has it and says to make a new plan from
+  it, whatever is left to do (`PLAN_CHANGES`): after "Reject", the page doesn't
+  change without an approval. That is why `create_plan` takes a plan of one
+  step. Without one, the result says so (`PLAN_REJECTED`) and ends the turn
+  (`endsTurn`): no request follows, since the model could only ask with options
+  that it guesses.
 - Either way, the response's calls after the plan aren't made
   (`cancelsLaterCalls`, `PLAN_CALL_NOT_MADE`): the loop reads a response's later
   blocks only after the user's answer.

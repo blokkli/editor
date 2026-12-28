@@ -169,6 +169,21 @@ const plan: MockScript[number] = {
   ],
 }
 
+const planWithoutPrices: MockScript[number] = {
+  type: 'agent',
+  content: [
+    {
+      type: 'tool_use',
+      id: 'tu_plan_2',
+      name: 'create_plan',
+      input: {
+        title: 'Rework the page, without the prices',
+        steps: [{ label: 'Title', description: 'A new title.' }],
+      },
+    },
+  ],
+}
+
 /** The rows of buttons below the input: none while a plan waits. */
 const inputButtons = (page: Page) =>
   page
@@ -177,22 +192,19 @@ const inputButtons = (page: Page) =>
     )
     .count()
 
-/** What the model was told about the plan: its call's result. */
-async function planResult(page: Page): Promise<unknown> {
+/** What the model was told about a plan: its call's result. */
+async function planResult(page: Page, id = 'tu_plan'): Promise<unknown> {
   const transcript = await getAgentTranscript(page)
   const result = transcript.messages
     .flatMap((message) => message.seen)
-    .find(
-      (block) =>
-        block.type === 'tool_result' && block.tool_use_id === 'tu_plan',
-    )
+    .find((block) => block.type === 'tool_result' && block.tool_use_id === id)
   return result?.type === 'tool_result' ? JSON.parse(result.content) : null
 }
 
 /**
  * "Reject" is one of the plan's two answers, with what should change in the
- * field above it. With a reason the agent goes on from it; without one its
- * turn ends, and it asks nothing.
+ * field above it. With a reason the agent is told to make a new plan from it;
+ * without one its turn ends, and it asks nothing.
  */
 describe('agent: a plan that the user rejects', async () => {
   const sandbox = workerSandbox()
@@ -222,8 +234,8 @@ describe('agent: a plan that the user rejects', async () => {
     return page
   }
 
-  it('tells the agent why, which goes on from it', async () => {
-    const page = await waiting([plan, text('Without the prices, then.')])
+  it('tells the agent why, which answers with a new plan', async () => {
+    const page = await waiting([plan, planWithoutPrices])
 
     // The plan's card is the only way to go on.
     expect(await inputButtons(page)).toBe(0)
@@ -239,22 +251,35 @@ describe('agent: a plan that the user rejects', async () => {
     expect(await rejected(page).count()).toBe(0)
 
     await page.locator('[data-test="agent-plan-reject"]').click()
-    await waitForAgentReply(page, 'Without the prices, then.')
 
-    await page
-      .locator('[data-test="agent-plan"]')
-      .waitFor({ state: 'detached' })
+    // The new plan has one step, and waits with an empty field: the card of
+    // the plan before may not have left yet.
+    const steps = page.locator('[data-test="agent-plan-step"]')
+    await expect.poll(() => steps.count()).toBe(1)
+    await expect.poll(() => reason.inputValue()).toBe('')
+    expect(await inputButtons(page)).toBe(0)
+
     expect(await rejected(page).count()).toBe(1)
     expect(
       await rejected(page)
         .locator('[data-test="agent-row-detail"]')
         .textContent(),
     ).toContain('Leave the prices.\nKeep the history.')
-    expect(await planResult(page)).toMatchObject({
+    expect(await planResult(page, 'tu_plan')).toMatchObject({
       approved: false,
       reason: 'Leave the prices.\nKeep the history.',
     })
-    await expect.poll(() => inputButtons(page)).toBeGreaterThan(0)
+
+    // The second rejection, without a word, ends the turn.
+    await page.locator('[data-test="agent-plan-reject"]').click()
+    await page
+      .locator('[data-test="agent-plan"]')
+      .waitFor({ state: 'detached' })
+    await page.locator('[data-test="agent-submit"]').waitFor()
+    expect(await rejected(page).count()).toBe(2)
+    expect(await planResult(page, 'tu_plan_2')).toMatchObject({
+      approved: false,
+    })
   })
 
   it('ends the turn without a reason, and asks nothing', async () => {

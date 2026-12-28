@@ -23,8 +23,13 @@ const schema = z.object({
           ),
       }),
     )
-    .min(2)
-    .describe('The steps of the plan'),
+    // One step: the new plan after a rejected one, when the user's reason
+    // leaves a single change. The system prompt and the tool's description
+    // say that a task of one change gets no plan.
+    .min(1)
+    .describe(
+      'The steps of the plan: several, or a single one for what is left after the user rejected a plan.',
+    ),
 })
 
 export default defineServerSideTool({
@@ -112,7 +117,7 @@ export default defineServerSideTool({
     }
 
     // Use the local steps array (ctx.plan is a snapshot from construction time)
-    // The schema asks for at least two steps.
+    // The schema asks for at least one step.
     const firstStep = steps[0]!
     firstStep.status = 'in_progress'
     ctx.send({

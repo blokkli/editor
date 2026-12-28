@@ -1,10 +1,11 @@
 # A rejected plan's reason
 
 **State: built on 2026-12-28, as decided (Jan, the same day), and checked with
-the model (run `plan-reject`). Open: whether a rejection with a reason always
-leads to a new plan ("The check's results", at the end).** From the model test's
-open decisions ("A rejected plan's reason: the question after it is a guess").
-Jan picked it as the next entry, and asked for mockups before anything is built:
+the model (run `plan-reject`). After the check: a rejection with a reason always
+leads to a new plan (Jan), built the same day. Open: case 20 once more with that
+wording ("Always a new plan", at the end).** From the model test's open
+decisions ("A rejected plan's reason: the question after it is a guess"). Jan
+picked it as the next entry, and asked for mockups before anything is built:
 "this is primarily a UI/UX issue".
 
 ## The problem
@@ -318,3 +319,29 @@ didn't say that.
   reason only removes something, and "Reject" then sometimes means "yes, but".
 
 Either wording is one the model reads: A needs case 20 once more.
+
+### Always a new plan
+
+Jan, 2026-12-28: "yes" to A. Built the same day:
+
+- **The result** (`PLAN_CHANGES`): nothing is approved, change nothing, and make
+  a new plan from the reason in this turn, also when little is left to do. A
+  reason that drops the task: no plan, and a sentence that nothing was changed.
+  No question, as before.
+- **A plan of one step is taken.** `create_plan` refused fewer than two, which
+  the loop's new spec showed: a reason that leaves one change would have led to
+  a refused plan. The steps' description says when one step is right (what is
+  left after a rejected plan); the system prompt and the tool's description
+  still say that a task of one change gets no plan.
+- **Not enforced by the server:** a change of the page after a rejection is not
+  refused. It is the result's words that keep the model from it, as for the rest
+  of a plan's flow.
+- Specs: the loop takes a new plan of one step after a rejected one and runs it;
+  the E2E case rejects with a reason, gets a second plan with an empty field,
+  and rejects that one without a word.
+
+**To check, by Jan:** case 20 once more (the reason in the field, "Reject").
+Expected: no question, no change of the page, a new plan without the prices'
+step that waits for its approval; after "Accept plan" it runs. Not shown by one
+conversation: whether the model now makes plans of one step for tasks of one
+change (the short run's first conversation would show it).

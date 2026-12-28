@@ -43,9 +43,15 @@ export const PLAN_APPROVED = `The user approved the plan. Work through it now, i
  *
  * Before, a rejection carried nothing, and the model was told to ask: with
  * options that it had to guess, for a reason the user already had.
+ *
+ * Always a new plan, also when the reason leaves little to do: after "Reject",
+ * the page doesn't change without an "Accept plan". Left to decide, the model
+ * did what was left of a three-step plan at once (two additions, for which
+ * the system prompt says to make no plan). So `create_plan` takes a plan of
+ * one step.
  */
 export const PLAN_CHANGES =
-  "The user rejected the plan and said what should change (`reason`). Go on from that in this turn: make a new plan, or do the work without one if it no longer needs a plan. Don't ask what to change."
+  "The user rejected the plan and said what should change (`reason`). Nothing is approved: change nothing, and make a new plan from the reason with create_plan, in this turn, also when little is left to do (a single step is fine then). The user rejected, and expects to see what will happen before it does. If the reason says to drop the task, make no plan and tell the user that nothing was changed. Don't ask what to change."
 
 /**
  * What it answers when the user rejected the plan without a reason. The turn
