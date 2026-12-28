@@ -1,10 +1,10 @@
 # A rejected plan's reason
 
-**State: the look is decided (Jan, 2026-12-28) and the mockups are gone. The
-behaviour is taken as recommended; the implementation is planned below, to
-approve.** From the model test's open decisions ("A rejected plan's reason: the
-question after it is a guess"). Jan picked it as the next entry, and asked for
-mockups before anything is built: "this is primarily a UI/UX issue".
+**State: the look and the behaviour are decided (Jan, 2026-12-28), the mockups
+are gone, and the implementation is planned below. To build.** From the model
+test's open decisions ("A rejected plan's reason: the question after it is a
+guess"). Jan picked it as the next entry, and asked for mockups before anything
+is built: "this is primarily a UI/UX issue".
 
 ## The problem
 
@@ -56,10 +56,8 @@ mockup:
 
 ## The behaviour
 
-As recommended in the open points below. Jan answered "yes" to "Shall I build it
-with these recommendations once you've picked the rows and the button?", in a
-sentence that went on about the button: taken as his go for them, to be said
-again with the implementation's plan.
+As recommended in the open points below. Jan, 2026-12-28: "yes, two rows. and
+yes, go for your recommdations".
 
 1. **"Reject" with a reason:** the model gets the reason with the rejection and
    goes on in the same turn. No question in between.
