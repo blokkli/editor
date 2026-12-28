@@ -1,9 +1,9 @@
 # The agent's read: a paragraph that shows more than its text
 
-**State: decided and built on 2026-12-27; the check with the model is open.**
-Jan: "A, build it as recommended." "Decided and built", at the end. From the
-follow-ups ("A teaser list with a title of its own is that title only, for the
-model").
+**State: decided and built on 2026-12-27; checked with the model on 2026-12-28,
+where one of the two cases didn't reach what it was for.** Jan: "A, build it as
+recommended." "Decided and built", at the end. From the follow-ups ("A teaser
+list with a title of its own is that title only, for the model").
 
 ## The problem
 
@@ -250,17 +250,56 @@ as decided ("a site whose filters add words to many texts gets many of them
 twice"), and it's the first time that a plain text paragraph has both. `text` is
 the stored value as before, and the description says never to write `rendered`
 into a field. Whether the model keeps to that for such a paragraph is what the
-check's second case is for.
+check's second case was for ("Checked with the model": it didn't get there).
 
-## The check with the model
+## Checked with the model
 
-Open. Two cases on the Strandbad, each in a conversation of its own ("Discard
-changes, new conversation" first):
+Jan, 2026-12-28, run `check-3`: cases 9 and 2 on the Strandbad, each in a
+conversation of its own.
 
-- **Case 9,** the review: one read, each point with its paragraph, and nothing
-  said of a `rendered` that isn't so.
-- **Case 2,** "Im Hinweis zum schlechten Wetter soll auch stehen, dass der Kiosk
-  an solchen Tagen geschlossen bleibt.": the notice is the one text of the page
-  that now has `rendered` beside its `text` (its label "Warnung"). The change
-  has to be the stored text with one more sentence: its bold beginning kept, no
-  "Warnung" in it, no Markdown.
+### Case 9, the review (`080146-c09.json`)
+
+- **Two requests,** as in `content-read`: the first calls `get_page_issues`
+  (1,185 characters) and `get_all_page_content` (7,547), the second is the
+  reply.
+- **The read differs from `content-read`'s in one paragraph:** the notice about
+  bad weather now has `rendered` ("Warnung", then its text as Markdown) beside
+  its `text`. That is the 141 characters more (7,406 before). The news item's
+  date is the other difference, and it comes from the bake.
+- **Five points, each with its paragraph:** the link to `www.example.com`, the
+  table without header cells, the image without alt text, the subheadings inside
+  texts, the news item's date. The same ones as in `content-read`, less the one
+  about the title «Baderegeln».
+- **Nothing is said of the notice or of a `rendered` that isn't so,** and what
+  the reply says of the checks is true (nothing flagged for readability, the
+  heading structure, the language and the validations).
+- Input tokens over both requests: 30,889 (31,344 in `content-read`; the
+  description of `get_page_issues` got 311 characters shorter in between, so the
+  two don't compare one to one).
+
+### Case 2, the change to the notice (`080228-c02.json`)
+
+- **The change is right:** the stored value with its bold beginning, the kiosk
+  in the first sentence ("bleiben das Bad und der Kiosk geschlossen"), "es" made
+  "das Bad" in the second. No "Warnung" in it, no Markdown. One approval, five
+  requests, a reply of two sentences that says both changes.
+- **It doesn't show what it was for.** The model never called
+  `get_all_page_content`, so the notice's `rendered` was never in the
+  conversation. The routing loaded `search_text` for this prompt; the model
+  found the notice with it, read the field with `get_content_fields` and wrote
+  it.
+- **That was to be known:** the runs `baseline` and `skills` found the notice
+  with `search_text` too. Only the two of `new-prompt` read the whole page
+  first, and the case was named after those.
+
+### Still open
+
+Whether a model that has a text paragraph's `text` and its `rendered` in the
+conversation writes the stored one. No conversation of the model test has a
+change to a text after a read of the whole page. One would show it: on the
+Strandbad, case 9's prompt and then case 2's in the same conversation.
+
+What speaks for it holding without that: the description names the way ("To
+change a text, read its field with `get_content_fields`"), and a paragraph with
+both isn't new (an image with a caption, a teaser with a text, a link have had
+`text` beside `rendered` since `content-read`). None of that is a check.
