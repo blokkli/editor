@@ -121,7 +121,7 @@ describe('agent: follows ownership change mid-conversation', async () => {
     // Turn 2 — same conversation, same socket. The message carries the
     // fresh page state: the server tells the model, and lets the call run.
     await page
-      .locator('[data-test="agent-input"] textarea')
+      .locator('[data-test="agent-input-text"]')
       .fill('add a text paragraph')
     await expect
       .poll(() => page.locator('[data-test="agent-submit"]').isEnabled())

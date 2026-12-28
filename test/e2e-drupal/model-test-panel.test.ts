@@ -130,7 +130,7 @@ describe.skipIf(!process.env.MODEL_TEST_PANEL)(
       const prompts = conversation.locator(
         '[data-test="model-test-case"][data-test-id="1"] [data-test="model-test-prompt"]',
       )
-      const input = page.locator('[data-test="agent-input"] textarea')
+      const input = page.locator('[data-test="agent-input-text"]')
       const send = async (index: number, text: string, reply: string) => {
         await prompts.nth(index).click()
         await expect.poll(() => input.inputValue()).toBe(text)

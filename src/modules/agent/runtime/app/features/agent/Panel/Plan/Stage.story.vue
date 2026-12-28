@@ -12,6 +12,7 @@
       is-ready
       has-conversation
       has-active-plan
+      :plan-awaits-answer
       :is-attaching="false"
       :takes-images="false"
       :has-pending-approval="false"
@@ -28,5 +29,7 @@ import AgentInput from '../Input/index.vue'
 defineProps<{
   /** The narrowest sidebar (280px) in place of a usual one (400px). */
   narrow?: boolean
+  /** The agent waits for the plan's answer: the input's row isn't shown. */
+  planAwaitsAnswer?: boolean
 }>()
 </script>

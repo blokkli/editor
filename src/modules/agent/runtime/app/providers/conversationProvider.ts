@@ -88,8 +88,11 @@ export type ConversationProvider = {
   pushServerTool: (
     item: Pick<ServerToolConversationItem, 'tool' | 'label'>,
   ) => void
-  /** A line of the panel's own, at the conversation's end. */
-  pushNotice: (notice: ConversationNotice) => void
+  /**
+   * A line of the panel's own, at the conversation's end. `reason`: the
+   * user's words that belong to it (a rejected plan's).
+   */
+  pushNotice: (notice: ConversationNotice, reason?: string) => void
   pushError: (item: Pick<ErrorConversationItem, 'errorType'>) => void
   pushUsage: (turn: UsageTurn) => void
   /**
@@ -305,12 +308,13 @@ export default function conversationProvider({
     })
   }
 
-  function pushNotice(notice: ConversationNotice): void {
+  function pushNotice(notice: ConversationNotice, reason?: string): void {
     items.value.push({
       type: 'notice',
       id: generateId(),
       timestamp: Date.now(),
       notice,
+      ...(reason ? { reason } : {}),
     })
   }
 

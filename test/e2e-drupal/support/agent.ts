@@ -39,7 +39,8 @@ export async function runAgentTool<T extends AgentToolName>(
  * responses in the conversation, so an earlier one would move the script on.
  *
  * The button is part of the panel from when the agent is ready, hidden while
- * there is no conversation: nothing to wait for when there is none. The
+ * there is no conversation: nothing to wait for when there is none. (Not
+ * while a plan waits for its answer: a test answers it before the next.) The
  * panel appears with the conversation that a script's `restore` entry
  * brings, so that one is cleared too: a test of the restore opens the
  * sidebar itself (`openSidebar(page, 'agent')`).
@@ -79,7 +80,7 @@ export async function breakStoredSignatures(page: Page): Promise<void> {
 /** Pastes a text that is long enough to become an attachment. */
 export async function attachText(page: Page, content: string): Promise<void> {
   await page
-    .locator('[data-test="agent-input"] textarea')
+    .locator('[data-test="agent-input-text"]')
     .evaluate((element, content) => {
       const data = new DataTransfer()
       data.setData('text/plain', content)
@@ -119,7 +120,7 @@ export function provideImages(
   images: TestImage[],
   options: { as?: 'paste' | 'drop'; html?: string } = {},
 ): Promise<void> {
-  return page.locator('[data-test="agent-input"] textarea').evaluate(
+  return page.locator('[data-test="agent-input-text"]').evaluate(
     async (element, { images, as, html }) => {
       const data = new DataTransfer()
       if (html) data.setData('text/html', html)
@@ -165,7 +166,7 @@ export async function submitAgentPrompt(
   page: Page,
   prompt: string,
 ): Promise<void> {
-  await page.locator('[data-test="agent-input"] textarea').fill(prompt)
+  await page.locator('[data-test="agent-input-text"]').fill(prompt)
   await page.locator('[data-test="agent-submit"]').click()
 }
 

@@ -36,10 +36,14 @@ export type ToolDefinitionContext = {
 }
 
 /**
- * How a plan's wait for the user ended: with their answer, or because they
- * stopped the response before giving one.
+ * The user's answer to a plan that waits for it. A rejection has the reason
+ * they gave, or none. `stopped`: they stopped the response before giving
+ * one.
  */
-export type PlanAnswer = 'approved' | 'rejected' | 'stopped'
+export type PlanAnswer =
+  | { kind: 'approved' }
+  | { kind: 'rejected'; reason: string | null }
+  | { kind: 'stopped' }
 
 /**
  * Context passed to `handle()` — provides access to session state
@@ -83,6 +87,18 @@ export type ServerToolResult = {
   result: ToolResult
   /** Text for the model after the results: a loaded skill's content. */
   extraBlocks?: (GenericTextBlock | GenericSkillBlock)[]
+  /**
+   * The user's answer has made the rest of the response pointless (a plan
+   * they rejected): the calls after this one aren't made, and get this text
+   * as their error. The loop reads a response's later blocks only after a
+   * handler returns.
+   */
+  cancelsLaterCalls?: string
+  /**
+   * The turn ends with this response: it's recorded, and no request follows
+   * it. For a result that leaves the model nothing to go on from.
+   */
+  endsTurn?: true
 }
 
 /**

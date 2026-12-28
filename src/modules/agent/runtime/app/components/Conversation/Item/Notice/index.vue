@@ -17,8 +17,9 @@
 
   <!-- What the user did: a row of the response, as its tools'. -->
   <BubbleTool
-    v-else-if="notice === 'stopped'"
+    v-else-if="isOwnAction"
     :text
+    :detail="reason"
     :icon
     role="note"
     data-test="agent-notice"
@@ -47,19 +48,25 @@ import NoticeBubble from '../NoticeBubble/index.vue'
  * A line of the panel's own: neither the user's nor the assistant's. One
  * that marks a place in the conversation (where it was summarised) is a
  * rule across it. One that says why the user's task was interrupted is a
- * box that stands out. That the user stopped the response themselves is a
- * quiet row at the response's end.
+ * box that stands out. What the user did themselves (they stopped the
+ * response, they rejected a plan) is a quiet row at the response's end.
  */
 const props = defineProps<{
   id: string
   timestamp: number
   type: 'notice'
   notice: ConversationNotice
+  /** The user's own words that belong to it: why they rejected a plan. */
+  reason?: string
 }>()
 
 const { $t } = useBlokkli()
 
 const isMarker = computed(() => props.notice === 'conversation_summarised')
+
+const isOwnAction = computed(
+  () => props.notice === 'stopped' || props.notice === 'plan_rejected',
+)
 
 const text = computed(() => {
   switch (props.notice) {
@@ -75,6 +82,8 @@ const text = computed(() => {
       )
     case 'stopped':
       return $t('aiAgentNoticeStopped', 'You stopped the response.')
+    case 'plan_rejected':
+      return $t('aiAgentNoticePlanRejected', 'You rejected the plan.')
     case 'calls_cut_off':
       return $t(
         'aiAgentNoticeCallsCutOff',
@@ -109,6 +118,8 @@ const icon = computed<BlokkliIcon>(() => {
       return 'bk_mdi_content_cut'
     case 'refused':
       return 'bk_mdi_block'
+    case 'plan_rejected':
+      return 'bk_mdi_close'
   }
   return 'bk_mdi_stop_circle'
 })

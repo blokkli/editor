@@ -2,7 +2,12 @@ import { setup } from '@nuxt/test-utils/e2e'
 import type { Page } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { MockScript } from '#blokkli/agent/shared/types'
-import { openAgentPanel, submitAgentPrompt } from '../../support/agent'
+import {
+  getAgentTranscript,
+  openAgentPanel,
+  submitAgentPrompt,
+  waitForAgentReply,
+} from '../../support/agent'
 import { resetSandbox, sandboxHost, workerSandbox } from '../../support/sandbox'
 import { editorPath, openEditor } from '../../support/session'
 
@@ -143,5 +148,142 @@ describe('agent: what a plan shows of its steps', async () => {
     await expect
       .poll(async () => (await steps(page)).map((step) => step.description))
       .toEqual([null, null, null])
+  })
+})
+
+const plan: MockScript[number] = {
+  type: 'agent',
+  content: [
+    {
+      type: 'tool_use',
+      id: 'tu_plan',
+      name: 'create_plan',
+      input: {
+        title: 'Rework the page',
+        steps: [
+          { label: 'Prices', description: 'Move the prices to the top.' },
+          { label: 'Title', description: 'A new title.' },
+        ],
+      },
+    },
+  ],
+}
+
+/** The rows of buttons below the input: none while a plan waits. */
+const inputButtons = (page: Page) =>
+  page
+    .locator(
+      '[data-test="agent-more"], [data-test="agent-new-conversation"], [data-test="agent-cancel"], [data-test="agent-submit"]',
+    )
+    .count()
+
+/** What the model was told about the plan: its call's result. */
+async function planResult(page: Page): Promise<unknown> {
+  const transcript = await getAgentTranscript(page)
+  const result = transcript.messages
+    .flatMap((message) => message.seen)
+    .find(
+      (block) =>
+        block.type === 'tool_result' && block.tool_use_id === 'tu_plan',
+    )
+  return result?.type === 'tool_result' ? JSON.parse(result.content) : null
+}
+
+/**
+ * "Reject" is one of the plan's two answers, with what should change in the
+ * field above it. With a reason the agent goes on from it; without one its
+ * turn ends, and it asks nothing.
+ */
+describe('agent: a plan that the user rejects', async () => {
+  const sandbox = workerSandbox()
+  await setup({ host: sandboxHost(sandbox) })
+
+  const pages: Page[] = []
+
+  beforeAll(() => {
+    resetSandbox(sandbox)
+  })
+
+  afterAll(async () => {
+    await Promise.all(pages.map((page) => page.close()))
+  })
+
+  const rejected = (page: Page) =>
+    page.locator('[data-test="agent-notice"][data-test-notice="plan_rejected"]')
+
+  async function waiting(script: MockScript): Promise<Page> {
+    const page = await openEditor(sandbox, 'Anna Keller', PATH, {
+      mockScript: script,
+    })
+    pages.push(page)
+    await openAgentPanel(page)
+    await submitAgentPrompt(page, 'Rework the page.')
+    await page.locator('[data-test="agent-plan-approve"]').waitFor()
+    return page
+  }
+
+  it('tells the agent why, which goes on from it', async () => {
+    const page = await waiting([plan, text('Without the prices, then.')])
+
+    // The plan's card is the only way to go on.
+    expect(await inputButtons(page)).toBe(0)
+
+    // Enter is a new line in the reason's field, not the answer.
+    const reason = page.locator('[data-test="agent-plan-reason"]')
+    await reason.fill('Leave the prices.')
+    await reason.press('Enter')
+    await reason.pressSequentially('Keep the history.')
+    expect(await page.locator('[data-test="agent-plan-approve"]').count()).toBe(
+      1,
+    )
+    expect(await rejected(page).count()).toBe(0)
+
+    await page.locator('[data-test="agent-plan-reject"]').click()
+    await waitForAgentReply(page, 'Without the prices, then.')
+
+    await page
+      .locator('[data-test="agent-plan"]')
+      .waitFor({ state: 'detached' })
+    expect(await rejected(page).count()).toBe(1)
+    expect(
+      await rejected(page)
+        .locator('[data-test="agent-row-detail"]')
+        .textContent(),
+    ).toContain('Leave the prices.\nKeep the history.')
+    expect(await planResult(page)).toMatchObject({
+      approved: false,
+      reason: 'Leave the prices.\nKeep the history.',
+    })
+    await expect.poll(() => inputButtons(page)).toBeGreaterThan(0)
+  })
+
+  it('ends the turn without a reason, and asks nothing', async () => {
+    const page = await waiting([plan, text('Only the title, then.')])
+
+    await page.locator('[data-test="agent-plan-reject"]').click()
+    await page
+      .locator('[data-test="agent-plan"]')
+      .waitFor({ state: 'detached' })
+
+    // The agent is done: the input is back, with nothing said or asked.
+    await page.locator('[data-test="agent-submit"]').waitFor()
+    expect(await rejected(page).count()).toBe(1)
+    expect(
+      await rejected(page).locator('[data-test="agent-row-detail"]').count(),
+    ).toBe(0)
+    expect(
+      await page.locator('[data-test="agent-assistant-message"]').count(),
+    ).toBe(0)
+    expect(await page.locator('[data-test="agent-ask-question"]').count()).toBe(
+      0,
+    )
+    const transcript = await getAgentTranscript(page)
+    expect(transcript.requests).toHaveLength(1)
+    expect(await planResult(page)).toMatchObject({ approved: false })
+    expect(await planResult(page)).not.toHaveProperty('reason')
+
+    // The user says what they want with their next message.
+    await submitAgentPrompt(page, 'Only the title.')
+    await waitForAgentReply(page, 'Only the title, then.')
   })
 })

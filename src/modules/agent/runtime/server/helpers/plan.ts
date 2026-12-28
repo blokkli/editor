@@ -37,6 +37,28 @@ export const PLAN_RULES =
 /** What `create_plan` answers when the user approved the plan. */
 export const PLAN_APPROVED = `The user approved the plan. Work through it now, in this turn: ${PLAN_RULES}`
 
+/**
+ * What `create_plan` answers when the user rejected the plan and said what
+ * should change: the result has their words as `reason`.
+ *
+ * Before, a rejection carried nothing, and the model was told to ask: with
+ * options that it had to guess, for a reason the user already had.
+ */
+export const PLAN_CHANGES =
+  "The user rejected the plan and said what should change (`reason`). Go on from that in this turn: make a new plan, or do the work without one if it no longer needs a plan. Don't ask what to change."
+
+/**
+ * What it answers when the user rejected the plan without a reason. The turn
+ * ends with that result: there is nothing to go on from, and nothing to ask
+ * that wouldn't be a guess.
+ */
+export const PLAN_REJECTED =
+  'The user rejected the plan and gave no reason. The turn ends here: they say what they want with their next message.'
+
+/** The error of a call that came in one response with a plan the user rejected. */
+export const PLAN_CALL_NOT_MADE =
+  "This call wasn't made: it came with the plan, which the user rejected."
+
 export type ServerPlanStep = ServerPlan['steps'][number]
 
 /** Whether two plans are at the same point, or both none. */

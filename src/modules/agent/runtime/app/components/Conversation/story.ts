@@ -41,10 +41,14 @@ const serverTool = (
   label: string,
 ): ConversationItem => ({ ...base(), type: 'server_tool', tool: name, label })
 
-const notice = (name: ConversationNotice): ConversationItem => ({
+const notice = (
+  name: ConversationNotice,
+  reason?: string,
+): ConversationItem => ({
   ...base(),
   type: 'notice',
   notice: name,
+  ...(reason ? { reason } : {}),
 })
 
 const error = (errorType: AgentErrorType): ConversationItem => ({
@@ -229,6 +233,23 @@ export default defineEditorSnippet({
       }),
     },
     {
+      label: 'Notice: the user rejected a plan',
+      description:
+        'A row after the plan’s: with what they wrote as the reason, from which the agent goes on, and without one, where its turn ends.',
+      render: stage({
+        history: [
+          user('Rework the swimming pool’s page.'),
+          serverTool('create_plan', 'Rework the swimming pool’s page'),
+          notice(
+            'plan_rejected',
+            'Leave the prices where they are.\nAnd keep the building’s history.',
+          ),
+          serverTool('create_plan', 'Rework the page, without the prices'),
+          notice('plan_rejected'),
+        ],
+      }),
+    },
+    {
       label: 'Errors',
       description:
         'A request that failed (with “Retry”), and an item of a stored conversation that the panel can’t read.',
@@ -265,6 +286,8 @@ export default defineEditorSnippet({
           user('Translate the page into French.'),
           assistant('I’ll start with the titles, then the longer'),
           notice('stopped'),
+          serverTool('create_plan', 'Rework the swimming pool’s page'),
+          notice('plan_rejected', 'Leave the prices where they are.'),
         ],
       }),
     },

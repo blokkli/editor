@@ -975,6 +975,10 @@ msgctxt "aiAgentNoticeCallsFailed"
 msgid "The assistant stopped: several attempts in a row failed."
 msgstr "L'assistente si è fermato: diversi tentativi di seguito sono falliti."
 
+msgctxt "aiAgentNoticePlanRejected"
+msgid "You rejected the plan."
+msgstr "Il piano è stato rifiutato."
+
 msgctxt "aiAgentNoticeRefused"
 msgid ""
 "The model's provider declined this request, so there is no reply. Rephrase "
@@ -1022,6 +1026,10 @@ msgstr "Su cosa lavoriamo?"
 msgctxt "aiAgentPlanCompleted"
 msgid "Plan completed: @label"
 msgstr "Piano completato: @label"
+
+msgctxt "aiAgentPlanReasonPlaceholder"
+msgid "What should change? (optional)"
+msgstr "Che cosa va cambiato? (facoltativo)"
 
 msgctxt "aiAgentPopupTitle"
 msgid "AI-Assistant"

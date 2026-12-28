@@ -24,6 +24,14 @@
           />
         </button>
       </div>
+      <!-- Below the icon's column: 20px and the gap. -->
+      <div
+        v-if="detail"
+        class="pl-25 pt-3 text-sm text-mono-600 whitespace-pre-line break-words"
+        data-test="agent-row-detail"
+      >
+        {{ detail }}
+      </div>
       <TransitionHeight
         v-if="$slots.default && expandable"
         :duration="200"
@@ -46,6 +54,8 @@ import { Icon, StatusIcon, TransitionHeight } from '#blokkli/editor/components'
 
 defineProps<{
   text: string
+  /** A second line, always in view: the user's own words that belong to it. */
+  detail?: string
   icon?: BlokkliIcon
   status?: 'pending' | 'active' | 'success' | 'error'
   expandable?: boolean

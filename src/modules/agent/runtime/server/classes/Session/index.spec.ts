@@ -27,7 +27,12 @@ import {
   cutBlocks,
   SUMMARY_REQUEST,
 } from '../../helpers/cut'
-import { PLAN_APPROVED } from '../../helpers/plan'
+import {
+  PLAN_APPROVED,
+  PLAN_CHANGES,
+  PLAN_CALL_NOT_MADE,
+  PLAN_REJECTED,
+} from '../../helpers/plan'
 import { packState, unpackState } from '../../helpers/storedState'
 import { toolUseEvent } from '../../providers/toolUse'
 import { RefusedReasoningError } from '../../providers/types'
@@ -2085,6 +2090,140 @@ describe('a plan', () => {
       },
     })
   })
+})
+
+describe('a plan that the user rejects', () => {
+  const twoSteps = {
+    title: 'Two changes',
+    steps: [
+      { label: 'First', description: 'Write the first.' },
+      { label: 'Second', description: 'Write the second.' },
+    ],
+  }
+
+  /** Rejects the plan when it waits for its answer, with a reason or none. */
+  function rejecting(script: MockScript, reason?: string) {
+    const env = setup(
+      script,
+      { write_page: () => ({ success: true }) },
+      {
+        onMessage: (message) => {
+          if (
+            message.type !== 'server_tool_result' ||
+            message.tool !== 'create_plan'
+          ) {
+            return
+          }
+          queueMicrotask(() => env.session.rejectPlan(reason))
+          return true
+        },
+      },
+    )
+    return env
+  }
+
+  // The model asked what to change before, with options it had to guess.
+  it('tells the model why, and goes on in the same turn', async () => {
+    const env = rejecting(
+      [agent(call('t1', 'create_plan', twoSteps)), agent('Another plan.')],
+      ' Leave the prices where they are. ',
+    )
+    await env.prompt('Change the page.')
+
+    expect(toolResults(env.stored().map((e) => e.blocks))).toEqual({
+      t1: JSON.stringify({
+        approved: false,
+        reason: 'Leave the prices where they are.',
+        message: PLAN_CHANGES,
+      }),
+    })
+    // The plan is taken back, and the panel is told why: its notice says
+    // what the model was told.
+    expect(env.sent.findLast((m) => m.type === 'plan_update')).toEqual({
+      type: 'plan_update',
+      plan: null,
+      rejected: { reason: 'Leave the prices where they are.' },
+    })
+    expect(env.transcript().requests).toHaveLength(2)
+    expect(env.sent.filter((m) => m.type === 'done')).toEqual([
+      { type: 'done', message: 'Another plan.' },
+    ])
+  })
+
+  // Nothing to go on from: no request, and no question that guesses.
+  it('ends the turn when the user gave no reason', async () => {
+    const env = rejecting(
+      [
+        agent('Here is my plan.', call('t1', 'create_plan', twoSteps)),
+        agent('Without the prices, then.'),
+      ],
+      '  ',
+    )
+    await env.prompt('Change the page.')
+
+    expect(env.stored().map((e) => e.kind)).toEqual([
+      'prompt',
+      'response',
+      'results',
+    ])
+    expect(toolResults(env.stored().map((e) => e.blocks))).toEqual({
+      t1: JSON.stringify({ approved: false, message: PLAN_REJECTED }),
+    })
+    expect(env.sent.findLast((m) => m.type === 'plan_update')).toEqual({
+      type: 'plan_update',
+      plan: null,
+      rejected: { reason: null },
+    })
+    expect(env.transcript().requests).toHaveLength(1)
+    // Without the response's text, which the panel has: it would show it a
+    // second time, after its notice.
+    expect(env.sent.filter((m) => m.type === 'done')).toEqual([
+      { type: 'done' },
+    ])
+    expect(env.session.isProcessing).toBe(false)
+
+    // The next message goes on from there, and rewrites nothing.
+    await env.prompt('Leave the prices where they are.')
+    expect(env.sent.filter((m) => m.type === 'error')).toEqual([])
+    expect(env.sent.findLast((m) => m.type === 'done')).toEqual({
+      type: 'done',
+      message: 'Without the prices, then.',
+    })
+    expect(
+      changes(env.transcript())
+        .flat()
+        .filter((c) => c.startsWith('messages')),
+    ).toEqual([])
+  })
+
+  // The loop reads the rest of the response after the user's answer: a
+  // write that came with the plan would change the page after its
+  // rejection.
+  it.each([
+    ['with a reason', 'No tables.', 2],
+    ['without one', undefined, 1],
+  ])(
+    'makes no call that came with the plan, %s',
+    async (_name, reason, requests) => {
+      const env = rejecting(
+        [
+          agent(
+            call('t1', 'create_plan', twoSteps),
+            call('t2', 'write_page', { text: 'First' }),
+          ),
+          agent('Ok.'),
+        ],
+        reason,
+      )
+      await env.prompt('Change the page.')
+
+      expect(env.sent.filter((m) => m.type === 'tool_call')).toEqual([])
+      expect(toolResults(env.stored().map((e) => e.blocks)).t2).toBe(
+        JSON.stringify({ error: PLAN_CALL_NOT_MADE }),
+      )
+      expect(env.transcript().requests).toHaveLength(requests)
+    },
+  )
 })
 
 describe('a message that replaces another', () => {

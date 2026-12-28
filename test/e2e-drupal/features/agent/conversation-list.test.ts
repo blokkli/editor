@@ -139,7 +139,7 @@ describe('agent: the stored conversations', async () => {
   const remove = (uuid: string) =>
     entry(uuid).locator('[data-test="agent-conversation-delete"]')
 
-  const input = () => page.locator('[data-test="agent-input"] textarea')
+  const input = () => page.locator('[data-test="agent-input-text"]')
 
   it('shows a conversation when the server has it, and takes no message before', async () => {
     await openList()

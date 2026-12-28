@@ -628,12 +628,15 @@ const serverToolConversationItemSchema = conversationItemBase.extend({
  * - `connection_lost`: the connection was lost, and the conversation is back
  *   at its last saved state;
  * - `stopped`: the user stopped the response;
+ * - `plan_rejected`: the user rejected a plan, with the item's `reason` or
+ *   without one;
  * - how a turn ended, if not with a reply that the model finished (`TurnEnd`).
  */
 export const conversationNoticeSchema = z.enum([
   'conversation_summarised',
   'connection_lost',
   'stopped',
+  'plan_rejected',
   ...turnEndSchema.options,
 ])
 
@@ -646,6 +649,8 @@ export type ConversationNotice = z.infer<typeof conversationNoticeSchema>
 const noticeConversationItemSchema = conversationItemBase.extend({
   type: z.literal('notice'),
   notice: conversationNoticeSchema,
+  /** The user's own words that belong to it: why they rejected a plan. */
+  reason: z.string().optional(),
 })
 
 /**

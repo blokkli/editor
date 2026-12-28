@@ -32,18 +32,18 @@ Client                          Server
 
 ### Client Messages
 
-| Type                           | Description                                               |
-| ------------------------------ | --------------------------------------------------------- |
-| `init`                         | Send the names of the editor's tools and the page context |
-| `start`                        | Send a user message to start a turn                       |
-| `tool_result`                  | Return the result of a tool call                          |
-| `cancel`                       | Stop the current turn                                     |
-| `plan_approve` / `plan_reject` | Approve or reject a proposed plan                         |
-| `new_conversation`             | Begin a new conversation, also while a response runs      |
-| `image`                        | An image of the `start` or the restore that follows it    |
-| `restore_conversation`         | Continue a stored conversation                            |
-| `get_transcript`               | Request the raw conversation transcript                   |
-| `ping`                         | Keep-alive ping, every 30 seconds                         |
+| Type                           | Description                                                        |
+| ------------------------------ | ------------------------------------------------------------------ |
+| `init`                         | Send the names of the editor's tools and the page context          |
+| `start`                        | Send a user message to start a turn                                |
+| `tool_result`                  | Return the result of a tool call                                   |
+| `cancel`                       | Stop the current turn                                              |
+| `plan_approve` / `plan_reject` | Approve or reject a proposed plan; a rejection can have a `reason` |
+| `new_conversation`             | Begin a new conversation, also while a response runs               |
+| `image`                        | An image of the `start` or the restore that follows it             |
+| `restore_conversation`         | Continue a stored conversation                                     |
+| `get_transcript`               | Request the raw conversation transcript                            |
+| `ping`                         | Keep-alive ping, every 30 seconds                                  |
 
 `start` and `tool_result` carry `pageChanges` when the page changed without the
 agent (see "Changes of the Page"). `start` also names the message's images (see
@@ -146,6 +146,21 @@ For complex tasks, the LLM can create a multi-step plan:
 3. On approval, the tool's result names the first step, and says how a plan runs
 4. After each step, the LLM calls `complete_plan_step`, whose result names the
    next step; after the last one, the plan is done
+
+While a plan waits, its card is the only way to go on: "Accept plan", or
+"Reject" with a field above it for what should change. The input's buttons (a
+new conversation, the menu, stop) aren't shown meanwhile.
+
+- **A rejection with a reason:** the tool's result has the user's words
+  (`reason`) and says to go on from them. The model makes a new plan, or does
+  the work without one, in the same turn.
+- **A rejection without one:** the result says so, and the turn ends with it. No
+  request follows: the model would have nothing to go on from, and a question
+  with options would be a guess. The user says what they want with their next
+  message.
+- Either way, the calls that came in the same response after the plan aren't
+  made: each gets an error that says so. The panel takes the plan back and adds
+  a notice ("You rejected the plan."), with the reason.
 
 The system prompt only says when to make a plan. How one runs comes with the
 approval, and again with a running plan after a summary: few conversations have
@@ -294,6 +309,10 @@ for the model where it ended:
 - **The server ends the turn**, since its responses get nowhere (see the limits
   below). The last response is recorded as it is, and the note says why the turn
   ended.
+- **A tool's result ends the turn:** a plan that the user rejected without a
+  reason (see "Plan System"). The response is recorded with its results, and no
+  request follows. The result says what happened, so there is no note, and
+  `done` has no `ended`: the panel's notice comes with the plan's update.
 
 The user is told as well, when the turn ended otherwise than with a reply that
 the model finished: `done` carries `ended`, and the panel adds a notice after
@@ -307,11 +326,11 @@ the reply.
 | `refused`       | without a reply: the provider declined the request     |
 
 A notice is an item of the panel's own, neither the user's nor the assistant's,
-and it's stored with the conversation. The panel has three more: where a
+and it's stored with the conversation. The panel has four more: where a
 conversation was summarised, that a lost connection brought it back to its last
-saved state, and that the user stopped the response. The last one is a quiet row
-at the response's end: the user did that. The panel asks for feedback on replies
-only, so not after a notice.
+saved state, that the user stopped the response, and that they rejected a plan
+(with their reason). The last two are quiet rows at the response's end: the user
+did that. The panel asks for feedback on replies only, so not after a notice.
 
 ### A Request That the Provider Declines
 

@@ -19,7 +19,7 @@ function context(rest: Partial<ServerToolContext> = {}): ServerToolContext {
     plan: null,
     setPlan: () => {},
     toClientPlan: () => null,
-    waitForPlanApproval: async () => 'approved',
+    waitForPlanApproval: async () => ({ kind: 'approved' }),
     markPlanStepWork: () => {},
     refusedCall: (handle) =>
       handle === 'r1'

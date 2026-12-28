@@ -1,6 +1,11 @@
 import { z } from 'zod'
 import { defineServerSideTool } from '..'
-import { PLAN_APPROVED } from '../../helpers/plan'
+import {
+  PLAN_APPROVED,
+  PLAN_CALL_NOT_MADE,
+  PLAN_CHANGES,
+  PLAN_REJECTED,
+} from '../../helpers/plan'
 import type { ServerPlanStep } from '../../helpers/plan'
 import { transformText } from '../../helpers/text'
 import { ToolResult } from '../../../shared/toolResult'
@@ -70,20 +75,39 @@ export default defineServerSideTool({
     // they have given it.
     const answer = await ctx.waitForPlanApproval()
 
-    if (answer !== 'approved') {
+    if (answer.kind !== 'approved') {
       ctx.setPlan(null)
+      // The panel takes the plan back, and says that it was rejected: with
+      // the reason as the model gets it.
       ctx.send({
         type: 'plan_update',
         plan: null,
+        ...(answer.kind === 'rejected'
+          ? { rejected: { reason: answer.reason } }
+          : {}),
       })
+      if (answer.kind === 'stopped') {
+        return {
+          result: ToolResult.of({
+            approved: false,
+            message: 'The user stopped your response before they answered.',
+          }),
+        }
+      }
+      if (answer.reason) {
+        return {
+          result: ToolResult.of({
+            approved: false,
+            reason: answer.reason,
+            message: PLAN_CHANGES,
+          }),
+          cancelsLaterCalls: PLAN_CALL_NOT_MADE,
+        }
+      }
       return {
-        result: ToolResult.of({
-          approved: false,
-          message:
-            answer === 'stopped'
-              ? 'The user stopped your response before they answered.'
-              : 'The user rejected the plan. Ask what they would like to change.',
-        }),
+        result: ToolResult.of({ approved: false, message: PLAN_REJECTED }),
+        cancelsLaterCalls: PLAN_CALL_NOT_MADE,
+        endsTurn: true,
       }
     }
 

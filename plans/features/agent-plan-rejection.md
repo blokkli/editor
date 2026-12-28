@@ -1,10 +1,10 @@
 # A rejected plan's reason
 
-**State: the look and the behaviour are decided (Jan, 2026-12-28), the mockups
-are gone, and the implementation is planned below. To build.** From the model
-test's open decisions ("A rejected plan's reason: the question after it is a
-guess"). Jan picked it as the next entry, and asked for mockups before anything
-is built: "this is primarily a UI/UX issue".
+**State: built on 2026-12-28, as decided (Jan, the same day). Open: Jan's check
+with the model ("Built", at the end).** From the model test's open decisions ("A
+rejected plan's reason: the question after it is a guess"). Jan picked it as the
+next entry, and asked for mockups before anything is built: "this is primarily a
+UI/UX issue".
 
 ## The problem
 
@@ -185,7 +185,7 @@ checked in the code, and what the build does instead:
 - **The row goes while a plan waits and the agent works,** not while a plan
   waits: a lost connection leaves the plan in the panel until the conversation
   is restored, and the row's buttons say that the agent isn't ready. The card's
-  buttons are disabled then, and after the first click.
+  buttons are disabled then.
 - **The notice comes with the server's answer,** not with the click: the message
   that takes the plan back says that it was rejected, and why. A click whose
   message never arrives, or a second one, would otherwise leave a notice for a
@@ -220,3 +220,57 @@ checked in the code, and what the build does instead:
   ("nur die Einleitung kürzen"), or works without one.
 - How often editors reject a plan at all: the production project's conversations
   rarely have one.
+
+## Built
+
+2026-12-28, in one commit, as planned and as the validation changed it.
+
+- **The server:** `plan_reject` has an optional `reason` (`MAX_PLAN_REASON`,
+  2,000 characters). `create_plan` answers a rejection with a reason with
+  `PLAN_CHANGES` and the reason, and one without with `PLAN_REJECTED`, which
+  ends the turn (`ServerToolResult.endsTurn`). Either way the response's calls
+  after the plan aren't made (`cancelsLaterCalls`). The `plan_update` that takes
+  the plan back says that it was rejected, and why.
+- **The panel:** the plan's card has "Accept plan", a rule, the field (two rows,
+  Enter is a new line, up to 150px) and "Reject", and no X. The input's row of
+  buttons isn't rendered while a plan waits and the agent works. The notice "You
+  rejected the plan." is a tool's row with the reason as its second line. The
+  field is emptied with the rejection (the next plan can come before the card
+  has left).
+- **A second click does nothing:** the server answers the first, and the notice
+  is the server's. So the buttons aren't disabled after a click, which the
+  validation had asked for with a notice at the click.
+- **The model test:** case 20's reason goes into the plan's field (the panel's
+  button writes it there while a plan waits), and its expectation is no
+  question.
+
+### Checked
+
+- The loop's new cases failed against the unchanged code (5 of 6), and pass. The
+  E2E cases were written with the panel's change: they weren't seen failing.
+- `bun run verify`: all 12 gates.
+- E2E, against the dev server: the agent's folder, 50 of 51 files in one run
+  (239 tests). `tools/get_all_page_content` timed out in its setup there (it
+  opens seven pages at once, beside three other workers) and passed alone (11
+  tests). The model test's panel spec (`MODEL_TEST_PANEL=1`): 3 tests.
+
+### Not checked
+
+- **How it looks.** Nothing was looked at in a browser: the card's markup is the
+  mockup's that Jan decided on, the notice's second line is new. The
+  styleguide's "Plan" and "Conversation" entries have both.
+- **What the model does** with the two results: Jan's check, below.
+
+### The check with the model
+
+On the Strandbad, the model test's conversation "A plan that is rejected" (case
+20):
+
+1. With the reason: the panel's button puts "Lass die Preise, wo sie sind." into
+   the plan's field, then "Reject". Expected: no question, a new plan without
+   the prices' step (or the work without a plan), nothing changed before the
+   approval.
+2. Without one, in a new conversation: the same prompt, "Reject" with an empty
+   field. Expected: the turn ends at once, with the notice and no reply. Then a
+   message ("Lass die Preise, wo sie sind."): the agent goes on from it, with a
+   new plan or the work.

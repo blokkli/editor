@@ -492,7 +492,7 @@ export class Session {
     this.abortController?.abort()
     // A plan that waits for its answer gets none.
     if (this.pendingPlanApproval) {
-      this.pendingPlanApproval.resolve('stopped')
+      this.pendingPlanApproval.resolve({ kind: 'stopped' })
       this.pendingPlanApproval = null
     }
     this.stopTimer = setTimeout(() => {
@@ -505,14 +505,21 @@ export class Session {
 
   approvePlan(): void {
     if (this.pendingPlanApproval) {
-      this.pendingPlanApproval.resolve('approved')
+      this.pendingPlanApproval.resolve({ kind: 'approved' })
       this.pendingPlanApproval = null
     }
   }
 
-  rejectPlan(): void {
+  /**
+   * The user rejects the plan that waits for its answer, with what should
+   * change or without a word (`create_plan` says what follows from each).
+   */
+  rejectPlan(reason?: string): void {
     if (this.pendingPlanApproval) {
-      this.pendingPlanApproval.resolve('rejected')
+      this.pendingPlanApproval.resolve({
+        kind: 'rejected',
+        reason: reason?.trim() || null,
+      })
       this.pendingPlanApproval = null
     }
   }
@@ -613,7 +620,7 @@ export class Session {
     }
     this.pendingToolCalls.clear()
     if (this.pendingPlanApproval) {
-      this.pendingPlanApproval.resolve('stopped')
+      this.pendingPlanApproval.resolve({ kind: 'stopped' })
       this.pendingPlanApproval = null
     }
     if (this.stopTimer) {
@@ -856,7 +863,7 @@ export class Session {
    */
   private waitForPlanApproval(): Promise<PlanAnswer> {
     // The conversation has ended: no answer comes.
-    if (this.detached) return Promise.resolve('stopped')
+    if (this.detached) return Promise.resolve({ kind: 'stopped' })
     return new Promise((resolve) => {
       this.pendingPlanApproval = { resolve }
     })
@@ -1121,6 +1128,10 @@ export class Session {
         // The provider's safeguards declined the request: the policy area
         // it named, if any.
         let refused: { category: string | null } | null = null
+        // A server tool's result said that the response's later calls
+        // aren't made (their error), or that the turn ends with it.
+        let cancelledCalls: string | null = null
+        let endsTurn = false
         let failure: unknown = null
 
         // Every message as it was recorded: nothing of an earlier request
@@ -1208,6 +1219,13 @@ export class Session {
                   break
                 }
 
+                // A call after an answer of the user that made it
+                // pointless (a plan they rejected): it isn't made.
+                if (cancelledCalls) {
+                  round.result(toolUseId, ToolResult.error(cancelledCalls))
+                  break
+                }
+
                 const callId = this.nextCallId()
 
                 // Detect repeated identical tool calls (same name + input).
@@ -1256,6 +1274,8 @@ export class Session {
                     if (answer.extraBlocks) {
                       round.attach(...answer.extraBlocks)
                     }
+                    cancelledCalls = answer.cancelsLaterCalls ?? cancelledCalls
+                    endsTurn ||= answer.endsTurn === true
                     break
                   }
                   // The tool answers with a call of one of the page's
@@ -1440,6 +1460,15 @@ export class Session {
         this.record(round)
         if (cutOff) {
           this.appendNote(cutOffNote(this.outputLimit(head), cutOff.tool))
+        }
+
+        // A server tool's result ended the turn (a plan that the user
+        // rejected without a reason): no request follows. The end comes
+        // without the response's text, which the panel has shown: it would
+        // show it once more, after what it says about the result.
+        if (endsTurn) {
+          this.send(peer, { type: 'done' })
+          break
         }
 
         // A turn whose responses get nowhere is ended, since nothing else

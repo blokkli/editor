@@ -160,7 +160,7 @@ const websocket: Partial<Hooks> = {
           break
 
         case 'plan_reject':
-          session.rejectPlan()
+          session.rejectPlan(data.reason)
           break
       }
     } catch (error) {

@@ -766,6 +766,16 @@ export default function agentProvider({
 
       case 'plan_update':
         plan.applyUpdate(data.plan)
+        // The user rejected it. Said here, with the server's answer, and
+        // not with the click: a click whose message never arrives would
+        // leave a notice for a rejection that didn't happen.
+        if (data.rejected) {
+          conversation.finalizeActive()
+          conversation.pushNotice(
+            'plan_rejected',
+            data.rejected.reason ?? undefined,
+          )
+        }
         break
 
       case 'transcript':

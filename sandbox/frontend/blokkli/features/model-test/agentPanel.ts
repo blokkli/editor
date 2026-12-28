@@ -6,15 +6,21 @@ import type { ModelTestCase, ModelTestConversation } from './types'
 // agent's panel the way the E2E tests do: through its `data-test` hooks and
 // the function that returns the transcript (the agent's `testSeam.ts`).
 
-const INPUT = '[data-test="agent-input"] textarea'
+const INPUT = '[data-test="agent-input-text"]'
+// Where the user says why they reject a plan that waits for its answer.
+const PLAN_REASON = '[data-test="agent-plan-reason"]'
 const NEW_CONVERSATION = '[data-test="agent-new-conversation"]'
 
 /**
  * Puts a text into the input of the agent's panel, for the tester to send.
- * False if the panel has no input now: it's closed, or a plan runs.
+ * While a plan waits for its answer, into the field for the reason of its
+ * rejection: the tester then rejects the plan. False if the panel has
+ * neither now: it's closed, or a plan runs.
  */
 export async function writePrompt(text: string): Promise<boolean> {
-  const input = document.querySelector<HTMLTextAreaElement>(INPUT)
+  const input =
+    document.querySelector<HTMLTextAreaElement>(INPUT) ??
+    document.querySelector<HTMLTextAreaElement>(PLAN_REASON)
   if (!input) return false
   input.value = text
   // What Vue's v-model listens to.
@@ -38,7 +44,9 @@ export async function waitForInput(): Promise<boolean> {
 
 /**
  * Starts a new conversation in the agent's panel. False if the panel is
- * closed or not ready. A panel without a conversation stays as it is.
+ * closed or not ready, or shows a plan that waits for its answer (the panel
+ * has no such button then: the plan is rejected first). A panel without a
+ * conversation stays as it is.
  */
 export function startConversation(): boolean {
   const button = document.querySelector<HTMLButtonElement>(NEW_CONVERSATION)

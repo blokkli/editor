@@ -324,9 +324,11 @@ limit:
   for all of the app's WebSockets. The server refuses a larger one by its size,
   before it reads it.
 - **A conversation:** its images (above), the user's text (`MAX_PROMPT_LENGTH`,
-  which the editor checks first) and all of it (`MAX_CONVERSATION_LENGTH`, for
-  one whose requests always fail and that so never reaches its ceiling). Its
-  stored state has to fit into one message, or it can't be opened again.
+  which the editor checks first), the reason for a rejected plan
+  (`MAX_PLAN_REASON`, which the panel cuts to) and all of it
+  (`MAX_CONVERSATION_LENGTH`, for one whose requests always fail and that so
+  never reaches its ceiling). Its stored state has to fit into one message, or
+  it can't be opened again.
 - **What it doesn't read:** `send()` (`server/helpers/socket.ts`) ends a
   connection that leaves more than 32 MB unread.
 - **The connections** are the web server's to limit (the sandbox: 20 WebSockets
@@ -496,6 +498,25 @@ approval (`PLAN_APPROVED`, `create_plan`'s result) and with a running plan after
 a summary (`planProgress`). Few conversations have a plan, and every one begins
 with the system prompt.
 
+**A plan that waits** is answered on its card only (`Panel/Plan`: "Accept plan",
+or "Reject" with a field for what should change). The input's row of buttons
+isn't rendered meanwhile (`planAwaitsAnswer` in `Panel/index.vue`: the plan
+waits and the agent works, so not while the connection is lost).
+
+- `plan_reject` has an optional `reason` (`MAX_PLAN_REASON`);
+  `waitForPlanApproval()` resolves with a `PlanAnswer`
+  (`{ kind: 'approved' | 'stopped' }`, or `{ kind: 'rejected', reason }`).
+- With a reason, `create_plan`'s result has it and says to go on from it
+  (`PLAN_CHANGES`). Without one, the result says so (`PLAN_REJECTED`) and ends
+  the turn (`endsTurn`): no request follows, since the model could only ask with
+  options that it guesses.
+- Either way, the response's calls after the plan aren't made
+  (`cancelsLaterCalls`, `PLAN_CALL_NOT_MADE`): the loop reads a response's later
+  blocks only after the user's answer.
+- The `plan_update` that takes the plan back has `rejected: { reason }`: the
+  panel adds its notice (`plan_rejected`, with the reason) on that message, not
+  on the click, which may never reach the server.
+
 ## System Prompts
 
 Assembled once per conversation from weighted sections in
@@ -516,8 +537,9 @@ page's skills), then the `page` ones:
   runs: `PLAN_RULES`).
 - **The words that were checked with the model** stay as they are, or are
   checked again ("The Model Test", below): the lines on the language, on a
-  paragraph's UUID and on attached images (`talking`, with a spec), and what a
-  plan's step is (`plans`).
+  paragraph's UUID and on attached images (`talking`, with a spec), what a
+  plan's step is (`plans`), and what `create_plan` answers to a rejection
+  (`PLAN_CHANGES`, `PLAN_REJECTED` in `server/helpers/plan.ts`).
 - **The lists are a line an item** (`system-prompts/helpers.ts`: `formatItem`,
   `formatList`): ``- `id` (Label): what it is``. A bundle's line has its fields
   by name; `get_bundle_info` has them in full.
@@ -653,7 +675,9 @@ it:
 - `classes/Round`: one response of the model with its calls and their results,
   appended to the log in one step. A server tool returns its result
   (`ServerToolResult`) and never writes to the log; `retry_tool_call` returns a
-  call for the loop to make in its place.
+  call for the loop to make in its place. A result can say that the response's
+  later calls aren't made (`cancelsLaterCalls`: their error) and that the turn
+  ends with this response (`endsTurn`): `create_plan`'s do, for a rejected plan.
 - A provider hands over each block of a response when it's complete (the `block`
   stream event). Text for the editor's user goes through `transformText`; the
   log keeps what the model wrote.
@@ -667,6 +691,10 @@ it:
   (`MAX_FAILED_RESPONSES`, `Round.hasSuccess`). Nothing else ends such a turn
   but the user: a new way for a response to fail has to leave an error result or
   count here. There is no limit on the responses of a turn whose calls succeed.
+- A server tool's result can end the turn (`ServerToolResult.endsTurn`: a plan
+  rejected without a reason). The response is recorded, then `done` goes out
+  without the response's text (the panel has shown it, and would add it once
+  more after its notice) and without `ended`.
 - **A provider's safeguards can decline a request** (`helpers/refusal.ts`): a
   response that succeeded and ends with `stop_reason: 'refusal'` (`message_end`,
   with `refusalCategory`), before any output or partway through it. No error and
@@ -695,10 +723,11 @@ it:
   `reply_cut_off`, `refused`). The panel then adds a **notice**: an item of its
   own (`type: 'notice'`, `conversationNoticeSchema` in `app/types`,
   `conversation.pushNotice`, `Conversation/Item/Notice`), as for a summarised
-  conversation, a lost connection and a stop by the user (`stopped`, which looks
-  like a tool's row since the user did it themselves). What the panel tells the
-  user about the conversation itself is a notice, never an assistant message or
-  a server tool's row.
+  conversation, a lost connection, a stop by the user (`stopped`) and a plan
+  that they rejected (`plan_rejected`, with the item's `reason` as the row's
+  second line). The last two look like a tool's row, since the user did that
+  themselves. What the panel tells the user about the conversation itself is a
+  notice, never an assistant message or a server tool's row.
 - The panel keeps a response's text unless the server says that it threw the
   response away: `response_discarded`, sent before the same request goes out
   again, and for a response that the provider declined. The client then removes

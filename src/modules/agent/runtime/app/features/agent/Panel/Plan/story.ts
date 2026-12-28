@@ -43,15 +43,26 @@ const running = steps.map(
 const stage =
   (
     planSteps: ClientPlanStep[],
-    options: { pendingApproval?: boolean; narrow?: boolean } = {},
+    options: {
+      pendingApproval?: boolean
+      narrow?: boolean
+      /** The connection is lost: the plan stays, and can't be answered. */
+      disconnected?: boolean
+    } = {},
   ) =>
-  () =>
-    h(Stage, { narrow: options.narrow }, () =>
-      h(Plan, {
-        plan: { title: TITLE, steps: planSteps },
-        pendingApproval: !!options.pendingApproval,
-      }),
+  () => {
+    const canAnswer = !!options.pendingApproval && !options.disconnected
+    return h(
+      Stage,
+      { narrow: options.narrow, planAwaitsAnswer: canAnswer },
+      () =>
+        h(Plan, {
+          plan: { title: TITLE, steps: planSteps },
+          pendingApproval: !!options.pendingApproval,
+          canAnswer,
+        }),
     )
+  }
 
 export default defineEditorSnippet({
   id: 'agent-plan',
@@ -64,8 +75,14 @@ export default defineEditorSnippet({
     {
       label: 'Waits for approval',
       description:
-        'Every step’s description is in view: it’s what the user approves.',
+        'Every step’s description is in view: it’s what the user approves. “Reject” takes what is in the field as the reason, or none. The input’s row of buttons isn’t shown meanwhile.',
       render: stage(steps, { pendingApproval: true }),
+    },
+    {
+      label: 'Waits, and the connection is lost',
+      description:
+        'The plan stays until the conversation is restored, and can’t be answered. The input’s row is back: its buttons say that the agent isn’t ready.',
+      render: stage(steps, { pendingApproval: true, disconnected: true }),
     },
     {
       label: 'Runs',
@@ -75,7 +92,7 @@ export default defineEditorSnippet({
     {
       label: 'A long plan',
       description:
-        'The steps scroll from 60% of the window’s height on (40% while the plan runs), so “Accept plan” stays in view.',
+        'The steps scroll from 40% of the window’s height on, so the two buttons stay in view.',
       render: stage([...steps, ...steps, ...steps], { pendingApproval: true }),
     },
     {

@@ -118,7 +118,7 @@ const messages = (...texts: string[]) =>
  */
 const LONG = 30_000
 
-const input = (page: Page) => page.locator('[data-test="agent-input"] textarea')
+const input = (page: Page) => page.locator('[data-test="agent-input-text"]')
 
 const draft = (page: Page) => input(page).inputValue()
 

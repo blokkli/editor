@@ -780,6 +780,12 @@ export const MAX_PROMPT_LENGTH = 1_000_000
 export const MAX_CONVERSATION_LENGTH = 4_000_000
 
 /**
+ * How long the reason may be that the user gives when they reject a plan, in
+ * characters. It's recorded with the conversation, as the plan's answer.
+ */
+export const MAX_PLAN_REASON = 2000
+
+/**
  * How large a message of the WebSocket may be, in bytes. The server refuses
  * a larger one before it has it in memory, and closes the connection. The
  * largest that the editor sends is a stored conversation.
@@ -1176,7 +1182,14 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
     state: conversationStateSnapshotSchema,
   }),
   z.object({ type: z.literal('plan_approve') }),
-  z.object({ type: z.literal('plan_reject') }),
+  /**
+   * The user rejects the plan that waits for its answer. With a `reason`,
+   * the model goes on from it; without one, the turn ends.
+   */
+  z.object({
+    type: z.literal('plan_reject'),
+    reason: z.string().max(MAX_PLAN_REASON).optional(),
+  }),
   z.object({ type: z.literal('ping') }),
 ])
 
@@ -1243,7 +1256,16 @@ export type ServerMessage =
       tool: 'load_skills' | 'load_tools' | 'create_plan' | 'complete_plan_step'
       label: string
     }
-  | { type: 'plan_update'; plan: ClientPlanState | null }
+  /**
+   * The plan as it is now, or that there is none. `rejected` comes with a
+   * plan that is taken back since the user rejected it, with the reason they
+   * gave: the panel says so in the conversation.
+   */
+  | {
+      type: 'plan_update'
+      plan: ClientPlanState | null
+      rejected?: { reason: string | null }
+    }
   /**
    * The conversation to store. `images` are the ids of the images it has:
    * the client sends their bytes along when it's restored.

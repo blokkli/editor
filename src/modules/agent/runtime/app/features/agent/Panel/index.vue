@@ -78,6 +78,7 @@
           :has-conversation="conversation.length > 0"
           :usage-turns
           :has-active-plan="!!plan"
+          :plan-awaits-answer
           @submit="onSubmit"
           @attach-images="agent.attachImages"
           @cancel="agent.cancel"
@@ -104,6 +105,7 @@
               v-if="plan"
               :plan
               :pending-approval="isPlanPendingApproval"
+              :can-answer="planAwaitsAnswer && isReady"
               @approve="agent.plan.approve"
               @reject="agent.plan.reject"
             />
@@ -300,6 +302,15 @@ const isPlanPendingApproval = computed(() => {
     plan.value !== null && plan.value.steps.every((s) => s.status === 'pending')
   )
 })
+
+/**
+ * The agent waits for the user's answer to a plan. Not while the connection
+ * is lost: the plan then stays in view until the conversation is restored,
+ * and nothing waits for an answer.
+ */
+const planAwaitsAnswer = computed(
+  () => isPlanPendingApproval.value && isProcessing.value,
+)
 
 const showWelcome = computed(() => {
   return !conversation.value.length && !activeItem.value && !isThinking.value

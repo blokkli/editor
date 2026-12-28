@@ -33,12 +33,16 @@
           rows="2"
           :placeholder="placeholder"
           class="min-h-60 w-full resize-none text-base p-10 pb-0 border-none bg-transparent appearance-none text-mono-800 rounded-t-lg focus:outline-none focus:shadow-none placeholder:text-mono-400"
+          data-test="agent-input-text"
           @submit="onSubmit"
         />
       </div>
     </TransitionHeight>
 
+    <!-- Not while a plan waits for its answer: its card has the two ways to
+    go on, and a new conversation or a stop would be a third and a fourth. -->
     <Actions
+      v-if="!planAwaitsAnswer"
       :is-processing="isProcessing"
       :is-ready
       :can-submit="canSubmit"
@@ -76,6 +80,8 @@ const props = defineProps<{
   hasPendingApproval: boolean
   hasConversation: boolean
   hasActivePlan: boolean
+  /** The agent waits for the user's answer to a plan. */
+  planAwaitsAnswer: boolean
   usageTurns: UsageTurn[]
 }>()
 
