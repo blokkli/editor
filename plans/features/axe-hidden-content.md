@@ -1,10 +1,11 @@
 # axe and what is hidden
 
-**State: proposed on 2026-12-28; to decide.** From the follow-ups ("axe doesn't
-test what is hidden"), which the plan for the paragraphs out of sight left
-behind (`agent-read-not-shown.md`). Jan, there: "Also there's modals and other
-things and these would not be considered now?", and earlier: "compositions are
-the thing where axe is most useful".
+**State: proposed on 2026-12-28; left for later, undecided.** Jan, 2026-12-28:
+compositions exist only on this branch and were never released, so it isn't
+urgent. From the follow-ups ("axe doesn't test what is hidden"), which the plan
+for the paragraphs out of sight left behind (`agent-read-not-shown.md`). Jan,
+there: "Also there's modals and other things and these would not be considered
+now?", and earlier: "compositions are the thing where axe is most useful".
 
 ## The problem
 
@@ -171,4 +172,3 @@ user.
 
 - How often the agent's compositions have a finding in a hidden part: no stored
   run has one with a tab or a dialog.
-- Whether the production project uses compositions with tabs or dialogs yet.

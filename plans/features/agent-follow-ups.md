@@ -38,7 +38,8 @@ left as it is:
   of sight. The read, the alt texts and the heading order have them. Proposed in
   `plans/features/axe-hidden-content.md` (measured: the agent is told of a faint
   text in the first tab and not of the same one in the second tab or in a
-  dialog): to decide.
+  dialog). Left for later, undecided (Jan, 2026-12-28): compositions aren't
+  released.
 - **A toast lies over the panel's buttons** for the six seconds it's shown.
 - **A response that was stopped because it was bad** can't be rated.
 - **Every change of the agent applies at once:** no built-in tool sets
