@@ -1,12 +1,12 @@
 # The agent's read and checks: a paragraph that the editor doesn't show
 
-**State: decided and built on 2026-12-28; the check with the model is open.**
-From the follow-ups ("A paragraph that the editor doesn't show has no
-`rendered`"). The first proposal showed each paragraph in turn. Jan: "can't we
-still render all of them just hidden? Also there's modals and other things and
-these would not be considered now?" Both are answered below, and the first
-changed the recommendation. Jan: "I agree with your recommendations". What was
-built, and what it measured: "Decided and built", at the end.
+**State: decided, built and checked with the model on 2026-12-28.** From the
+follow-ups ("A paragraph that the editor doesn't show has no `rendered`"). The
+first proposal showed each paragraph in turn. Jan: "can't we still render all of
+them just hidden? Also there's modals and other things and these would not be
+considered now?" Both are answered below, and the first changed the
+recommendation. Jan: "I agree with your recommendations". What was built, what
+it measured and the check with the model: "Decided and built", at the end.
 
 ## The problem
 
@@ -286,6 +286,21 @@ A throwaway sandbox of the German template.
   field), `features/analyze/not-shown` (the highlight on the page in the band,
   and the row), and a unit spec of the helpers. `features/pager/scene` counted
   the split story's sections: they are there now, and not visible.
+
+### Checked with the model (run `not-shown`)
+
+Case 9 on the Strandbad, with the gallery's second image shown
+(`092256-c09.json`; Sonnet 5.6, medium effort).
+
+- **The image was out of sight:** its finding comes without a `field`. In
+  `check-3`, with its slide shown, the same finding had `field_media`.
+- **The review names it:** "Alt-Text fehlt beim Bild «Blick vom Steg auf die
+  Altstadt». Du kannst ihn beim Bild in der Mediathek ergänzen", with the
+  paragraph 33bf3146…. The caption it names the image by is from the read's
+  `rendered` of that paragraph.
+- Two requests, as before: `load_tools`, then both tools in one response. The
+  read has 7,846 characters and no `notRendered`; the checks' result 1,163.
+  Nothing wrong said of the gallery.
 
 ### Limits
 
