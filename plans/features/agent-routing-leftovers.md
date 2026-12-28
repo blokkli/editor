@@ -1,0 +1,124 @@
+# The routing's leftovers: a finder that is never used, a search that isn't enough, a library text
+
+**State: proposed on 2026-12-28; to decide.** From the follow-ups ("The
+routing": `find_paragraphs` is picked and never called, a change of a text
+starts with a search, a change to a text from the library gets the tool to write
+it). Jan picked it as the next entry.
+
+## Measured
+
+From what is stored: the routing's last check (`content-read`, 2026-12-27: 29
+prompts, three answers each) and the 57 conversations of every run of the model
+test. No request to the model for this.
+
+### `find_paragraphs`
+
+- **The routing picks it in 9 of 87 answers:** for "Verschiebe den Hinweis zum
+  schlechten Wetter …" and "Der Abschnitt «Was Sie erwartet» soll nur zwei
+  Spalten haben." all three times, for the custom section above the opening
+  hours twice, for the gallery's first image once. Each time a message names a
+  paragraph by a word.
+- **The model never calls it:** not once in 57 conversations, also not in the
+  four where it was loaded. It finds such a paragraph with `get_page_structure`
+  (15 calls), `search_text` (9) or the page's content (29).
+- **A pick costs about 540 tokens** of definition, in the conversation from then
+  on.
+- What only it can do: list paragraphs by a type, a nesting or an option's
+  value, without their texts. No case asks for that.
+
+### A search, then the same paragraph again
+
+`search_text` returns a snippet of up to 150 characters around the first match.
+
+- **All 9 searches found their paragraph.** Two were the library's table.
+- **After 5 of the other 7, the model read the paragraph again** to have its
+  whole text: `get_content_fields` four times, `get_paragraph_context` once.
+  Each time it had to load that tool first. Twice it changed the text straight
+  from the snippet.
+- **One request more:** "Der Text zum Kiosk ist noch englisch. Übersetze ihn."
+  took 4 requests where the routing had loaded the page's content (5,506
+  characters read), and 5 where it had loaded the search (279 characters, then
+  315 for the fields).
+- The routing picks the search for a change of a text that the message names by
+  a word: all three times for the kiosk's text and for the notice on bad
+  weather.
+
+### A text from the library
+
+- **With the library's paragraph selected,** the routing picks the library's
+  skill all three times, and beside it `update_text_fields` twice and
+  `get_content_fields` twice. The text can't be changed on that page: the skill
+  says so in its text, and not in the line the routing reads ("Load it before
+  you search that library, or change or detach a paragraph that comes from it").
+- **With nothing selected,** it picks `search_text` and `update_text_fields`. It
+  can't know where the table comes from, and its rules say not to guess. Nothing
+  to change there.
+- `update_text_fields` is about 920 tokens of definition.
+
+## Proposed
+
+1. **`find_paragraphs` goes.** The routing's picks for a paragraph that a
+   message names then fall to the tools the model uses.
+2. **A search's match has the field's whole text** where that is short, so that
+   a hit is enough to change the text or to answer from it: no second read, and
+   no tool to load for it. A long field keeps the snippet, marked as one, and a
+   result with many matches too.
+3. **The library skill's line says what can't be done on the page:** that the
+   texts and media of such a paragraph are changed in the library.
+
+What isn't proposed: steering a change of a text to the page's content in place
+of the search. That read is 5,500 characters on the Strandbad and grows with the
+page; a search doesn't.
+
+## Open points
+
+1. **`find_paragraphs`.**
+   - **A, remove it.** Recommended. One tool and one line fewer in every
+     conversation's head, and nothing left to pick wrongly. What is lost: a list
+     by an option's value ("every section with three columns"), which the model
+     then reads from the structure and the paragraphs' options.
+   - **B, keep it with a narrower line,** such as "List the paragraphs of a
+     type, in a field or with an option's value." The capability stays, for a
+     tool that nothing has used, and the line is one more to check.
+   - **C, keep it and leave it out of the routing's list.** The model can still
+     load it, and hasn't.
+2. **How much of a text a search returns.** Recommended: the whole field up to
+   1,200 characters, for as many matches as fit into 6,000 characters together;
+   after that, snippets as now. The Strandbad's longest text is 462 characters,
+   and its page's content 5,500. A search for a common word then stays about as
+   large as a read of that page.
+3. **The library skill's line.** Recommended: "… A paragraph that comes from it
+   ("from_library") can't be changed on the page: its texts and media are
+   changed in the library." The words are the routing's to read, and the model's
+   in its list of skills.
+4. **The check, by Jan:** one press of "Route the cases", and two conversations
+   of the short run: the translation (`strandbad-translation`) and the questions
+   (`zuzug-questions`, whose second case searches). To see: no pick of a tool
+   that isn't called for cases 4, 5, 6 and 12, the kiosk's text changed without
+   a second read, and the library's paragraph without `update_text_fields`.
+
+## What it takes
+
+- The tool's folder, its line in the docs' table, the hint in
+  `fieldDiffApproval.ts` that names it, the model test's expectation that names
+  it, and its texts in the translation files.
+- `search_text`: the result's `text`, the two limits, its description (words the
+  model reads), and a spec.
+- The skill's description.
+
+## Not known
+
+- Whether the production project's own prompts or skills name `find_paragraphs`.
+- What the routing picks for cases 4 and 5 once the tool is gone: the structure,
+  which fits, or the search, which doesn't for a section's options. The check
+  shows it.
+- How often a search misses when the user names a text by its topic and not by a
+  word in it. None of the nine did.
+
+## Left as it is
+
+- **A start with two reads of the same page:** in the last check only a
+  restructuring of the whole page gets both, and the model calls both there.
+- **A fix of hard texts with tools beside its skill:** one answer of three, as
+  before. To watch.
+- **An answer without a call:** none in 87.

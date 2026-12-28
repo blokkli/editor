@@ -79,7 +79,10 @@ left as it is:
   What its model test showed and what is still to decide of it:
   `agent-system-prompt-model-test.md`, "To decide with Jan".
 - **The routing,** after its request was rewritten (2026-12-26; the numbers are
-  in `agent-system-prompt-model-test.md`, "The routing's request, rewritten"):
+  in `agent-system-prompt-model-test.md`, "The routing's request, rewritten").
+  Three of these are proposed together in
+  `plans/features/agent-routing-leftovers.md` (a change of a text that starts
+  with a search, a text from the library, `find_paragraphs`): to decide.
   - **A rewrite of several texts starts without the tool for it.** For case 23
     (two texts by their titles) the routing picks the rewriting skill, the style
     guide and `get_all_page_content` all three times, and never
