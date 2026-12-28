@@ -189,7 +189,11 @@ read. It did the same from a snippet in two of the three runs before, so this
 shows that nothing broke, not that the whole text saved a read.
 
 **Not shown:** a translation after a search (case 14), the one case where the
-model needs the whole text and read the paragraph again before. And cases 4 and
+model needs the whole text and read the paragraph again before. The translation
+was run for it afterwards (the same run, 11:44): the routing loaded
+`get_all_page_content` for it, its pick in one answer of three, so the model
+read the page (8,321 characters) and never searched. Four requests, the kiosk's
+text translated with its heading, the gallery refused in German. And cases 4 and
 5 as a conversation's first message: in the conversation they came fourth and
 fifth, where nothing is routed (the model loaded `move_paragraphs` and the two
 option tools itself and called them).
