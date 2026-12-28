@@ -1,9 +1,9 @@
 # The agent's read: a paragraph that shows more than its text
 
-**State: decided and built on 2026-12-27; checked with the model on 2026-12-28,
-where one of the two cases didn't reach what it was for.** Jan: "A, build it as
-recommended." "Decided and built", at the end. From the follow-ups ("A teaser
-list with a title of its own is that title only, for the model").
+**State: decided, built (2026-12-27) and checked with the model (2026-12-28).**
+Jan: "A, build it as recommended." "Decided and built", at the end. From the
+follow-ups ("A teaser list with a title of its own is that title only, for the
+model").
 
 ## The problem
 
@@ -292,14 +292,24 @@ conversation of its own.
   with `search_text` too. Only the two of `new-prompt` read the whole page
   first, and the case was named after those.
 
-### Still open
+### The change after a read of the whole page (`083640-c02-c09.json`)
 
-Whether a model that has a text paragraph's `text` and its `rendered` in the
-conversation writes the stored one. No conversation of the model test has a
-change to a text after a read of the whole page. One would show it: on the
-Strandbad, case 9's prompt and then case 2's in the same conversation.
+The second case didn't show whether a model that has a text paragraph's `text`
+and its `rendered` in the conversation writes the stored one. So one more
+conversation on the Strandbad, the same day and run: case 9's prompt, then case
+2's.
 
-What speaks for it holding without that: the description names the way ("To
-change a text, read its field with `get_content_fields`"), and a paragraph with
-both isn't new (an image with a caption, a teaser with a text, a link have had
-`text` beside `rendered` since `content-read`). None of that is a check.
+- **The review reads the page,** as above: the notice has `rendered` ("Warnung",
+  then its text) beside its `text`. Five points with their paragraphs, two small
+  ones without.
+- **The change is a patch of the field:** `update_text_fields` with a search
+  ("bleibt das Bad geschlossen.") and its replacement ("bleiben das Bad und der
+  Kiosk geschlossen."), right away, without a read of the field before it. One
+  approval. The stored value keeps its bold beginning, and has no "Warnung" and
+  no Markdown.
+- **What that shows:** with both in the conversation, nothing of `rendered`
+  reached the field. The model didn't have to choose between the two as a whole
+  value: the words it searched for are in both. A change that replaces the whole
+  value after such a read isn't in any run.
+- Three requests for the change (five in the conversation of its own): the
+  tools' load, the patch, the reply.
