@@ -43,12 +43,14 @@ the field two or three rows tall and a separator before the row with "Reject".
 
 - "Accept plan", green and full width, as it is.
 - Below a separator: a field for the reason ("What should change? (optional)"),
-  always there and never required, and a red "Reject" beside it. At the
-  narrowest sidebar the button wraps below the field.
+  always there and never required, and a red "Reject" below it. Not beside it,
+  as first drawn (Jan: "Maybe the button should be below, because it looks a bit
+  busy").
 - The X in the card's header goes, and so does the row below the input while a
   plan waits.
 
-Open in the look: two rows or three for the field (both are in the styleguide).
+Open in the look: two rows or three for the field, and "Reject" as a small
+button at the right or as wide as the card (all in the styleguide).
 
 ## Proposed: the behaviour
 
