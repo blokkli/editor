@@ -35,12 +35,10 @@ left as it is:
   a locale, and garbles stacked charts (the sandbox's comment).
 - **axe doesn't test what is hidden:** a composition's closed dialog and
   inactive tab, and a slide or a section that a field in proxy mode renders out
-  of sight. The read, the alt texts and the heading order have them. axe's
-  documentation names the way: "write tests that activate or render the regions
-  visible and run the analysis again". The run already has a moment without the
-  editor's interface (`ui.isAnalyzing`). To decide: whether to show each in turn
-  for a run, and what that costs (`plans/features/agent-read-not-shown.md`,
-  "What is hidden, and who sees it").
+  of sight. The read, the alt texts and the heading order have them. Proposed in
+  `plans/features/axe-hidden-content.md` (measured: the agent is told of a faint
+  text in the first tab and not of the same one in the second tab or in a
+  dialog): to decide.
 - **A toast lies over the panel's buttons** for the six seconds it's shown.
 - **A response that was stopped because it was bad** can't be rated.
 - **Every change of the agent applies at once:** no built-in tool sets
