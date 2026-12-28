@@ -125,8 +125,8 @@ left as it is:
   - **A change to a selected paragraph from the library gets the tool to write a
     text:** `update_text_fields` (about 920 tokens) in 3 of 3 answers, also
     after the library skill's line said that such a text is changed in the
-    library (`agent-routing-leftovers.md`, the check). To decide there: whether
-    that sentence stays.
+    library (`agent-routing-leftovers.md`, the check). The sentence stays (Jan,
+    2026-12-28). Left as it is: a rare case.
   - **What the model loads after it has read the page** the routing can't know:
     the library's skill for a table that turns out to come from it, a
     paragraph's context. Six requests that only load in the run's 14

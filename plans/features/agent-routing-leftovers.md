@@ -1,10 +1,10 @@
 # The routing's leftovers: a finder that is never used, a search that isn't enough, a library text
 
-**State: decided and built on 2026-12-28; checked with the model the same day
-(run `routing-leftovers`). To decide: the library skill's line, which changed
-nothing.** From the follow-ups ("The routing": `find_paragraphs` is picked and
-never called, a change of a text starts with a search, a change to a text from
-the library gets the tool to write it). Jan picked it as the next entry.
+**State: decided, built and checked with the model on 2026-12-28 (run
+`routing-leftovers`). Nothing open.** From the follow-ups ("The routing":
+`find_paragraphs` is picked and never called, a change of a text starts with a
+search, a change to a text from the library gets the tool to write it). Jan
+picked it as the next entry.
 
 ## Measured
 
@@ -198,21 +198,18 @@ text translated with its heading, the gallery refused in German. And cases 4 and
 fifth, where nothing is routed (the model loaded `move_paragraphs` and the two
 option tools itself and called them).
 
-## To decide
+## The library skill's sentence stays
 
-**The library skill's sentence.** It was added for the routing, which picks the
-tool to write a text all the same.
+It was added for the routing, which picks the tool to write a text all the same.
+Proposed after the check: to take it out again, as about 20 tokens in every
+conversation's head that no check backs (the conversation's model loads the
+skill for such a paragraph anyway, and reads there what can't be changed).
 
-- **A, take it out again.** Recommended. The conversation's model loads the
-  skill for such a paragraph anyway (the line's "Load it before you … change … a
-  paragraph that comes from it"), and reads there what can't be changed. The
-  sentence is then about 20 tokens in every conversation's head that no check
-  backs.
-- **B, keep it.** It is true, and one press is three answers.
+Jan, 2026-12-28: "I'd leave it." The sentence stays.
 
-Either way the routing keeps picking `update_text_fields` (about 920 tokens) for
-a change to a selected paragraph from the library. A rule of the routing for it
-would be words for a rare case: not proposed.
+The routing keeps picking `update_text_fields` (about 920 tokens) for a change
+to a selected paragraph from the library. A rule of the routing for it would be
+words for a rare case: not proposed.
 
 ## Not known
 
