@@ -645,14 +645,14 @@ export const ROUTING_PROBES: ModelTestRoutingProbe[] = [
     text: 'Ersetze das durch das Bild «Das Strandbad am Morgen».',
     selection: ['image'],
     expected:
-      'search_media and replace_media_field. No tool that finds the image on the page (find_paragraphs, get_page_structure, search_text): it is selected.',
+      'search_media and replace_media_field. No tool that finds the image on the page (get_page_structure, search_text): it is selected.',
   },
   {
     id: 'change-selected-library-paragraph',
     text: 'Ändere bei Styropor «Entsorgungsstelle» zu «Werkhof».',
     selection: ['from_library'],
     expected:
-      "The skill for the library's paragraphs (from-library-reusable-paragraphs). Case 13 is the same change with nothing selected: there the routing can't know where the table comes from.",
+      "The skill for the library's paragraphs (from-library-reusable-paragraphs), and no tool that writes a text (update_text_fields): the skill's line says that such a text is changed in the library. Case 13 is the same change with nothing selected: there the routing can't know where the table comes from.",
   },
   {
     id: 'change-selected-composition',

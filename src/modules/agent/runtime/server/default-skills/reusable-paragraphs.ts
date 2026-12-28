@@ -4,7 +4,7 @@ export default defineBlokkliAgentSkill({
   name: 'from-library-reusable-paragraphs',
   label: { en: 'Reusable paragraphs', de: 'Blöcke aus der Bibliothek' },
   description:
-    'The library of reusable paragraphs: paragraphs that several pages share. Load it before you search that library, or change or detach a paragraph that comes from it ("from_library").',
+    'The library of reusable paragraphs: paragraphs that several pages share. Load it before you search that library, or change or detach a paragraph that comes from it ("from_library"). The texts and media of such a paragraph can\'t be changed on the page: that is done in the library.',
   // No tools: which of the library's three a task takes depends on the task.
   getContents: () => `
 - A paragraph of the type "from_library" shows a paragraph of the library: one original, shared by every page that shows it. A change to the original changes all of those pages.

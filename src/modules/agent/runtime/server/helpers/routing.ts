@@ -59,6 +59,19 @@ function getRoutingModel(): AgentModelDefinition | null {
 const COMES_WITH_THE_MESSAGE = new Set(['get_selected_paragraphs'])
 
 /**
+ * The tools the routing never loads since the assistant has no use for them
+ * at a conversation's start.
+ *
+ * The routing picked find_paragraphs whenever a message named a paragraph by
+ * a word (9 of 87 answers in the model test's check of 2026-12-27), and no
+ * conversation of any run called it: the assistant finds such a paragraph
+ * with the structure, a search or the page's content. A pick is about 540
+ * tokens of definition, in the conversation from then on. The assistant can
+ * still load the tool, to list paragraphs by a type or an option's value.
+ */
+const LEFT_TO_THE_ASSISTANT = new Set(['find_paragraphs'])
+
+/**
  * How long the provider keeps the routing's system prompt. It's the same for
  * every first message on pages with the same skills and tools, and an editor
  * starts a conversation whenever they come to the next task: an hour keeps
@@ -187,7 +200,12 @@ export async function preprocessPrompt(
   // Sorted, so that the request begins the same whatever order the editor
   // names its tools in.
   const toLoad = tools
-    .filter((tool) => tool.lazy && !COMES_WITH_THE_MESSAGE.has(tool.name))
+    .filter(
+      (tool) =>
+        tool.lazy &&
+        !COMES_WITH_THE_MESSAGE.has(tool.name) &&
+        !LEFT_TO_THE_ASSISTANT.has(tool.name),
+    )
     .sort(byName)
   const always = tools.filter((tool) => !tool.lazy).sort(byName)
   const skillNames = resolvedSkills.map((s) => s.name)

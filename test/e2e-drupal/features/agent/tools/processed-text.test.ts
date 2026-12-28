@@ -190,19 +190,22 @@ describe('agent: text field values are always unprocessed', async () => {
     expect(result.structure).toContain(RAW_TITLE)
   })
 
-  test('search_text returns stored snippets for field matches', async () => {
+  test("search_text returns the stored text of a field's match", async () => {
     const result = await runAgentTool(page, 'search_text', {
       query: 'Alpha',
       limit: 20,
     })
     const match = result.matches.find((r) => r.uuid === READ)
     expect(match, 'the text should match the query').toBeDefined()
-    // The snippet is a real substring of the stored value, so the model can
-    // reuse it as a search/replace target.
-    expect(match!.source).toBe('field')
-    expect(match!.fieldName).toBe('field_text')
-    expect(isProcessed(match!.matchedText)).toBe(false)
-    expect(RAW).toContain(match!.matchedText.replace(/^\.\.\.|\.\.\.$/g, ''))
+    // The whole stored value, so the model can change the field from it
+    // without reading the paragraph again.
+    expect(match).toMatchObject({
+      source: 'field',
+      fieldName: 'field_text',
+      text: RAW,
+      matchCount: 1,
+    })
+    expect(match!.snippet).toBeUndefined()
   })
 
   test('find_paragraphs matches containsText against raw text', async () => {

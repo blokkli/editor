@@ -155,7 +155,9 @@ it: `docs/modules/agent/architecture.md`, "The Conversation's History".
   (`COMES_WITH_THE_MESSAGE` in `helpers/routing.ts`: `get_selected_paragraphs`).
   The conversation's model calls a tool that was loaded for its message: a
   request for the selection it already has (seen in the model test). A new tool
-  that returns what a note says belongs there.
+  that returns what a note says belongs there. `LEFT_TO_THE_ASSISTANT` beside it
+  has the tools that the routing picked and the model never called
+  (`find_paragraphs`): the model can still load them.
 - **Notes** (`{ type: 'note', text, data? }`) are what the editor observed: the
   editor's state (`helpers/pageStateNote.ts`), the user's language
   (`helpers/language.ts`), the selection (`helpers/selectionNote.ts`), the

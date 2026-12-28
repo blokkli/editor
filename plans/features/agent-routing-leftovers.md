@@ -1,9 +1,9 @@
 # The routing's leftovers: a finder that is never used, a search that isn't enough, a library text
 
-**State: proposed on 2026-12-28; to decide.** From the follow-ups ("The
-routing": `find_paragraphs` is picked and never called, a change of a text
-starts with a search, a change to a text from the library gets the tool to write
-it). Jan picked it as the next entry.
+**State: decided and built on 2026-12-28; the check with the model is Jan's to
+run.** From the follow-ups ("The routing": `find_paragraphs` is picked and never
+called, a change of a text starts with a search, a change to a text from the
+library gets the tool to write it). Jan picked it as the next entry.
 
 ## Measured
 
@@ -70,7 +70,7 @@ What isn't proposed: steering a change of a text to the page's content in place
 of the search. That read is 5,500 characters on the Strandbad and grows with the
 page; a search doesn't.
 
-## Open points
+## Open points, as proposed
 
 1. **`find_paragraphs`.**
    - **A, remove it.** Recommended. One tool and one line fewer in every
@@ -97,26 +97,80 @@ page; a search doesn't.
    that isn't called for cases 4, 5, 6 and 12, the kiosk's text changed without
    a second read, and the library's paragraph without `update_text_fields`.
 
-## What it takes
+## Decided and built
 
-- The tool's folder, its line in the docs' table, the hint in
-  `fieldDiffApproval.ts` that names it, the model test's expectation that names
-  it, and its texts in the translation files.
-- `search_text`: the result's `text`, the two limits, its description (words the
-  model reads), and a spec.
-- The skill's description.
+Jan, 2026-12-28:
+
+1. **`find_paragraphs` stays, and the routing isn't offered it** (C, not the
+   recommended removal). `LEFT_TO_THE_ASSISTANT` in `server/helpers/routing.ts`,
+   beside the list of what a message comes with: the tool isn't in the routing's
+   list nor among the names its answer may have. The model still has its line in
+   the system prompt and can load it.
+2. **A search's match has the field's whole text,** as recommended: up to 1,200
+   characters a field and 6,000 a result (`tools/search_text/matches.ts`). A
+   match has `text` (the whole stored value) or `snippet` (150 characters around
+   the first hit, as before), never both. `matchedText` is gone.
+3. **The library skill's line,** in these words: "The texts and media of such a
+   paragraph can't be changed on the page: that is done in the library." Not the
+   proposed "can't be changed on the page" for the paragraph as a whole: its
+   options can be, which the skill's text says.
+4. The check is Jan's (below).
+
+Built beside what was decided, since the whole text made it matter:
+
+- **A match is one field, not one paragraph.** Before, a paragraph whose title
+  and text both had the query was one match: the first field's snippet, with the
+  hits of both counted. With the whole text of the first field alone, the model
+  would take the title for all there is. Each field that has the query is now a
+  match with its own count; a paragraph's fields stay together, the paragraph
+  with the most hits first. `totalMatches` counts fields, the row in the panel
+  paragraphs, as before.
+- **Hits are counted with the global flag.** The model writes `/kiosk/i`:
+  without `g`, a field with three hits counted one, and a pattern with groups
+  counted its groups.
+
+The tool's description says what `text` and `snippet` are, and that a rendered
+snippet is no text to change. Its line for the routing is as it was.
+
+## Checked
+
+- Specs first: the routing's case failed against the unchanged code (the request
+  named `find_paragraphs`); the cases of the search's matches are new with their
+  file (`tools/search_text/matches.spec.ts`, six).
+- `bun run verify`: all 12 gates.
+- E2E, the seven specs of the agent that use the search or the routing (among
+  them `tools/processed-text`, which now expects the whole stored value of a
+  field's match): 37 passed.
+- Not checked: the search on a page with a field over 1,200 characters or with
+  more than 6,000 characters of matches (the unit cases hold the limits), and
+  the model.
+
+## The check with the model, by Jan
+
+One press of "Route the cases", and two conversations of the short run: the
+translation (`strandbad-translation`) and the questions (`zuzug-questions`,
+whose second case searches). To see:
+
+- cases 4, 5, 6 and 12: what the routing picks where it picked
+  `find_paragraphs`, and whether the case then calls it;
+- the kiosk's text and the dog tax: the change and the answer from the search's
+  result, without a second read of the paragraph;
+- the probe with the library's paragraph selected: the skill, without
+  `update_text_fields`.
 
 ## Not known
 
-- Whether the production project's own prompts or skills name `find_paragraphs`.
-- What the routing picks for cases 4 and 5 once the tool is gone: the structure,
-  which fits, or the search, which doesn't for a section's options. The check
-  shows it.
+- What the routing picks for cases 4 and 5 now: the structure, which fits, or
+  the search, which doesn't for a section's options. The check shows it.
 - How often a search misses when the user names a text by its topic and not by a
   word in it. None of the nine did.
+- Whether the model changes a field from a `snippet` when a match has no `text`.
+  It did so twice from the snippets before, both times with a search and its
+  replacement, which a part of the stored value allows.
 
 ## Left as it is
 
+- **`find_paragraphs` itself:** declared, and called in no conversation.
 - **A start with two reads of the same page:** in the last check only a
   restructuring of the whole page gets both, and the model calls both there.
 - **A fix of hard texts with tools beside its skill:** one answer of three, as

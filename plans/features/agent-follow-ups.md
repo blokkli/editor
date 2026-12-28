@@ -79,10 +79,7 @@ left as it is:
   What its model test showed and what is still to decide of it:
   `agent-system-prompt-model-test.md`, "To decide with Jan".
 - **The routing,** after its request was rewritten (2026-12-26; the numbers are
-  in `agent-system-prompt-model-test.md`, "The routing's request, rewritten").
-  Three of these are proposed together in
-  `plans/features/agent-routing-leftovers.md` (a change of a text that starts
-  with a search, a text from the library, `find_paragraphs`): to decide.
+  in `agent-system-prompt-model-test.md`, "The routing's request, rewritten"):
   - **A rewrite of several texts starts without the tool for it.** For case 23
     (two texts by their titles) the routing picks the rewriting skill, the style
     guide and `get_all_page_content` all three times, and never
@@ -91,10 +88,6 @@ left as it is:
     cents. Left as it is (Jan, 2026-12-26): the skill's description doesn't say
     to load the tool with it, which would cost its 725 tokens wherever the
     routing then picked it for one short text.
-  - **A change of a text starts with a search.** "Der Text zum Kiosk ist noch
-    englisch" gets `search_text`, where the case read with
-    `get_all_page_content` (cases 2 and 14). Whether the model then reads with
-    what it has, the check can't show: the model test's short run does.
   - **A start with two reads of the same page.** For "Mach die Seite
     attraktiver." the routing loaded `get_page_structure` and
     `get_all_page_content` in the run `skills-2`, and the model called both in
@@ -116,16 +109,10 @@ left as it is:
     (`content-read`). In the check before, none of the three did. To watch:
     whether the line's "to find those to change" draws the read where the
     skill's own tool is enough.
-  - **A change to a text from the library gets the tool to write it.** For
-    "Ändere in der Tabelle bei Styropor …" the routing picks
-    `update_text_fields` (914 tokens of definition) three times of three, with
-    the library's paragraph selected and without (the check of 2026-12-27). The
-    text can't be changed on that page, which the library's skill says in its
-    text and not in the line the routing reads.
-  - **`find_paragraphs` is picked and never called:** for a section's columns
-    all three times, and in no conversation of any run. Either its line misleads
-    the routing, or the model has a use for it that it doesn't see. Not looked
-    at.
+  - **`find_paragraphs` is declared and called in no conversation** of any run
+    of the model test. Kept (Jan, 2026-12-28); the routing is no longer offered
+    it (`agent-routing-leftovers.md`). To look at again when the production
+    project's conversations show whether anything uses it.
   - **An answer without a call:** nothing forces one any more. None in 126, and
     one is logged. Nothing is loaded then, the agent talks in the interface's
     language, and the request's tokens aren't counted: the route returns no

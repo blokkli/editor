@@ -148,6 +148,36 @@ describe('the routing of a first message', () => {
     expect(result?.tools).toEqual(['search_text'])
   })
 
+  // In the model test's check the routing picked find_paragraphs for any
+  // paragraph that a message names by a word, and no conversation called it.
+  it('offers no tool that the assistant has no use for at the start', async () => {
+    model.input = {
+      skills: [],
+      tools: ['find_paragraphs', 'search_text'],
+      language: 'de',
+    }
+    model.requests = []
+    const result = await preprocessPrompt(
+      'key',
+      'Verschiebe den Hinweis zum schlechten Wetter nach oben.',
+      skills,
+      [
+        ...pageTools,
+        {
+          name: 'find_paragraphs',
+          description: 'Finds paragraphs by filters.',
+          summary: 'Find paragraphs by bundle, place, text or options.',
+          category: 'query',
+          lazy: true,
+        },
+      ],
+    )
+
+    expect(JSON.stringify(model.requests[0])).not.toContain('find_paragraphs')
+    // Not loaded either when the model names it all the same.
+    expect(result?.tools).toEqual(['search_text'])
+  })
+
   describe('the request', () => {
     const text = (request: StreamOptions | undefined) =>
       request!.systemPrompt.map((block) => block.text).join('\n')

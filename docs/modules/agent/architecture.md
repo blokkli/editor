@@ -224,11 +224,13 @@ they are from then on:
   selected paragraphs (how many of each, or that nothing is selected), without
   their UUIDs or texts. It's never offered `get_selected_paragraphs`: the
   selection comes with the message, and the model would call a tool that was
-  loaded for it. What it picks from is in its system prompt, the same for every
-  message: the skills' descriptions with the tools each loads, and the lazy
-  tools' summaries. It's also told what the model starts with (the tools that
-  are always loaded, the page's fields, the selection), so that it picks nothing
-  for that.
+  loaded for it. Nor `find_paragraphs`: it picked that for any paragraph a
+  message names by a word, and the model, which finds such a paragraph with
+  another read, never called it. What it picks from is in its system prompt, the
+  same for every message: the skills' descriptions with the tools each loads,
+  and the lazy tools' summaries. It's also told what the model starts with (the
+  tools that are always loaded, the page's fields, the selection), so that it
+  picks nothing for that.
 - **A provider that can't defer tools** (OpenAI, older Claude models) gets every
   tool in full; `load_tools` isn't declared, and `load_skills` returns the text
   only. Each provider says what it can do with a model (`capabilities(model)`):
@@ -756,7 +758,7 @@ Most tools are lazy: the system prompt lists them, and the LLM loads them with
 | Tool                          | Description                                                                         |
 | ----------------------------- | ----------------------------------------------------------------------------------- |
 | `find_paragraphs`             | Find paragraphs matching filters (bundle, structure, content, options)              |
-| `search_text`                 | Search for text in paragraph content                                                |
+| `search_text`                 | Search the paragraphs' texts: a match per field, with its whole text where short    |
 | `get_selected_paragraphs`     | Get the paragraphs the user selected                                                |
 | `get_paragraphs_in_viewport`  | Get the paragraphs visible in the viewport                                          |
 | `get_child_paragraphs`        | Get all child fields and paragraphs of the page or a paragraph                      |
