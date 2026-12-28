@@ -1,10 +1,11 @@
 # The agent puts an attached image on the page
 
-**State: proposed on 2026-12-28; to decide.** From the follow-ups ("The agent
-can't put an attached image on the page. That needs an upload to the media
-library."). It is also the feature that "Alt texts from the agent's model" was
-parked for (`upload-follow-ups.md`, 2026-10-11: "it belongs to a bigger feature,
-images for the agent, such as uploading them in the chat").
+**State: proposed on 2026-12-28; left for later, undecided** (Jan: "I'd defer
+this, it's not super important"). From the follow-ups ("The agent can't put an
+attached image on the page. That needs an upload to the media library."). It is
+also the feature that "Alt texts from the agent's model" was parked for
+(`upload-follow-ups.md`, 2026-10-11: "it belongs to a bigger feature, images for
+the agent, such as uploading them in the chat").
 
 ## The problem
 

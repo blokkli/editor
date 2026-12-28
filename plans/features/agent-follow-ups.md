@@ -18,7 +18,8 @@ left as it is:
 - **The agent can't put an attached image on the page.** That needs an upload to
   the media library. Proposed in `plans/features/agent-attached-image-upload.md`
   (the editor's upload dialog from a tool, a label per image for the model to
-  name it by, the media placed with the tools there are): to decide.
+  name it by, the media placed with the tools there are). Left for later,
+  undecided (Jan, 2026-12-28): not important enough now.
 - **A conversation deleted in the conversations admin** while a panel shows it:
   the panel isn't told, and its next save stores it again.
 - **A turn that a closed connection cut off** isn't recovered. The user gets
