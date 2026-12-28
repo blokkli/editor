@@ -50,7 +50,9 @@ left as it is:
   translations) ask in it.
 - **The user switches languages in the middle of a conversation:** the agent
   keeps to the language of the first message until it's asked for another.
-- **A stopped response's output tokens** aren't counted, only its input.
+- **A stopped response's output tokens** aren't counted, only its input: the API
+  reports them with a response's end, and an estimate from the text would leave
+  out the thinking (`agent-tokens-and-cost.md`).
 - **`retry_tool_call`** has no path for a property name with a "." (its parent
   is replaced as a whole), and no handle for a server tool's refusal.
 - **No other model is asked after a request that the provider declines.** The
@@ -139,14 +141,6 @@ left as it is:
 - **A code fence around a rewrite's response** would put its closing line into
   the last field's text. Not seen: Claude Haiku 5.5 kept to the format in the
   one response that was read (2026-12-25).
-- **A delegated rewrite's request writes a cache that nothing reads:** the
-  request of case 1's rewrite wrote 1,910 tokens for five minutes and read none,
-  as every request of the stream does (the breakpoint on the last message). That
-  is a quarter more for its input. And the small model thinks: 643 output tokens
-  for a text of about 95, in 2.9 seconds, at its default effort (`medium`; the
-  config sets none for it). The routing's request writes one too: its message,
-  190 to 290 tokens with what the API adds for the tool, since the provider
-  marks the last message of every request.
 - **The notice of an editor that another tab locks** shows the icon
   `bk_mdi_select_window`. Jan asked for a better one than the first; whether
   this is it was never said.

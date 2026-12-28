@@ -1,6 +1,7 @@
 # Tokens and cost: what the three open entries are worth
 
-**State: measured and proposed on 2026-12-28. To decide with Jan.** Jan picked
+**State: measured, proposed and decided on 2026-12-28: the three entries are
+closed without a change (Jan: "yes, close them"). Nothing open.** Jan picked
 "Tokens and cost" as the next entry: the cache that a delegated rewrite's
 request writes and nothing reads, the output tokens of a stopped response, and
 what the routing loads at a conversation's start (`agent-follow-ups.md`,
@@ -125,15 +126,18 @@ Named for the record, none proposed here:
   once more (about 20,000 tokens, 0.2 cents, one to two seconds): 2 of the 8
   requests of case 20's last run. It is R6 of the small remarks.
 
-## Open points
+## Decided
 
-1. **The three entries are closed without a change,** as recommended above.
-   - The entry of the rewrite's cache goes from `agent-follow-ups.md`, with a
-     line here.
-   - The stopped response's tokens stay in its list of what is known.
-   - The start's loads: the model test's plan gets the new numbers.
-2. **Or one of the other ways:** the provider's option (1), `low` for the stream
-   with cases 22 and 23 (2).
+Jan, 2026-12-28: "yes, close them". The three entries are closed without a
+change, as recommended.
+
+- The entry of the rewrite's cache and the small model's thinking is gone from
+  `agent-follow-ups.md`: its numbers are here (1 and 2). To take up again if
+  delegated rewrites feel slow in use: `low` for the stream, checked with cases
+  22 and 23.
+- The stopped response's tokens stay in that file's list of what is known, with
+  the reason.
+- The start's loads: the model test's plan has the new numbers.
 
 ## Not known
 

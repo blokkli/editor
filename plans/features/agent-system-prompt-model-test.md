@@ -1415,7 +1415,11 @@ So it's about even in money and a second in time, which isn't what matters (Jan,
   came with a skill in three of them and was never called. A conversation's
   start is what counts most (editors start new, short conversations all the
   time), so after the head this is the next thing to make smaller. The routing's
-  own prompt isn't part of this plan.
+  own prompt isn't part of this plan. Measured again on 2026-12-28, over the 20
+  conversations of two days: 2,100 tokens a conversation and 7.5% of their cost,
+  after the skills' shorter tool lists and the routing's new request
+  (`agent-tokens-and-cost.md`; a review loads little, and 9 of the 20 are
+  reviews).
 - **What the start loads, measured** (after the run, over its 14 conversations;
   a definition's tokens estimated at 2.9 characters each, as the head's are).
   The first requests wrote 70,400 tokens for five minutes after the head: 17.6
