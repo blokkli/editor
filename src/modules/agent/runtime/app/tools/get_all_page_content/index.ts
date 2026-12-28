@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
 import type { MutatedField } from '#blokkli/editor/types/state'
+import { findNotShownElement } from '#blokkli/helpers/notShown'
 import { renderedText, showsMoreThan } from '../../helpers/rendered'
 import { readBlockContentFields } from '../helpers'
 
@@ -21,6 +22,11 @@ type PageParagraph = {
 type Place = {
   /** The editor renders the parent. */
   rendered: boolean
+  /**
+   * Out of sight: the parent is, or the paragraph is one that its field
+   * doesn't show at the moment.
+   */
+  notShown: boolean
   /** Visitors don't see the parent. */
   hidden: boolean
 }
@@ -56,7 +62,7 @@ const paragraphSchema: z.ZodType<PageParagraph> = z.object({
     .literal(true)
     .optional()
     .describe(
-      "The editor doesn't show the paragraph at the moment (a gallery shows another of its images), so nothing says what it shows",
+      'Nothing renders the paragraph at the moment (its parent shows one paragraph at a time and renders no other), so nothing says what it shows',
     ),
   rendered: z
     .string()
@@ -123,9 +129,9 @@ export default defineBlokkliAgentTool({
     'into a field. To change a text, read its field with ' +
     '`get_content_fields`.\n' +
     "`hidden: true`: visitors don't see the paragraph (it is unpublished, " +
-    "or an option hides it). `notRendered: true`: the editor doesn't show " +
-    'it at the moment (a gallery shows another image), so it has no ' +
-    '`rendered`.',
+    'or an option hides it). `notRendered: true`: nothing renders it at ' +
+    'the moment (its parent shows one paragraph at a time and renders no ' +
+    'other), so it has no `rendered`.',
   category: 'query',
   lazy: true,
   modes: ['readonly', 'editing', 'translating', 'review'],
@@ -162,9 +168,10 @@ export default defineBlokkliAgentTool({
     ): Promise<Record<string, PageParagraph[]> | undefined> {
       const byField: Record<string, PageParagraph[]> = {}
       for (const field of fieldsOf.get(entityUuid) ?? []) {
-        // A field in proxy mode (a gallery as a slider) renders the one
-        // paragraph it shows. Each other one's element is its page in the
-        // field's band: the type's name and a number.
+        // A field in proxy mode (a gallery as a slider) shows one of its
+        // paragraphs. Each other one's element is its page in the field's
+        // band, the type's name and a number: what it shows is what the
+        // editor, or the field's slot, renders of it out of sight.
         const shown = dom.getRegisteredField(entityUuid, field.name)?.isPager
           ? pager.getShown(
               entityUuid + ':' + field.name,
@@ -175,8 +182,9 @@ export default defineBlokkliAgentTool({
         const paragraphs: PageParagraph[] = []
         for (const item of field.list) {
           const paragraph = await readParagraph(item.uuid, {
-            rendered:
-              place.rendered && (shown === undefined || shown === item.uuid),
+            rendered: place.rendered,
+            notShown:
+              place.notShown || (shown !== undefined && shown !== item.uuid),
             hidden: place.hidden,
           })
           if (paragraph) paragraphs.push(paragraph)
@@ -215,11 +223,21 @@ export default defineBlokkliAgentTool({
         .map((field) => field.name)
       if (referenceFields.length) paragraph.referenceFields = referenceFields
 
-      const element = dom.registeredBlocks.value[uuid]
-      const rendered = place.rendered && !!element
+      // Its element in the editor: for a paragraph that its field doesn't
+      // show, its page in the field's band.
+      const registered = dom.registeredBlocks.value[uuid]
       const hidden =
-        place.hidden || !block.isPublished || !!element?.closest(MUTED)
+        place.hidden || !block.isPublished || !!registered?.closest(MUTED)
       if (hidden) paragraph.hidden = true
+
+      // What renders it: its element, or what is rendered of it out of sight.
+      // Nothing is, where a field's slot only renders the paragraph it shows.
+      const element = place.rendered
+        ? place.notShown
+          ? findNotShownElement(ui.providerElement, uuid)
+          : registered
+        : undefined
+      const rendered = !!element
 
       if (pageIsRendered && !rendered) {
         paragraph.notRendered = true
@@ -235,7 +253,11 @@ export default defineBlokkliAgentTool({
         if (shows) paragraph.rendered = shows
       }
 
-      const children = await paragraphsOf(uuid, { rendered, hidden })
+      const children = await paragraphsOf(uuid, {
+        rendered,
+        notShown: place.notShown,
+        hidden,
+      })
       if (children) paragraph.children = children
 
       return paragraph
@@ -244,6 +266,7 @@ export default defineBlokkliAgentTool({
     const content =
       (await paragraphsOf(ctx.app.context.value.entityUuid, {
         rendered: pageIsRendered,
+        notShown: false,
         hidden: false,
       })) ?? {}
 

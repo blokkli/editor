@@ -89,7 +89,9 @@ needs about the current state:
   host entity, without grandchildren
 - `getBlockOptions(uuid)` — the resolved option values of a block, the same
   values its component receives from `defineBlokkli()`
-- `getBlockElement(uuid)` — the rendered root element of a block
+- `getBlockElement(uuid)` — the rendered root element of a block. For a block
+  that a field in [proxy mode](/define-blokkli/proxy-mode) doesn't show, that's
+  its page in the field's band.
 - `getBlockUuid(element)` — the UUID of the innermost block rendering an
   element, or undefined if it belongs to the host entity
 - `isSkipped(element)` — whether the element is inside a `bk-skip-analyze`
@@ -100,6 +102,12 @@ needs about the current state:
   text as the default, and the other languages through the module's
   [`translations`](/editor/translations) option.
 - `signal` — an `AbortSignal` that fires when the run is cancelled
+
+A field in [proxy mode](/define-blokkli/proxy-mode) shows one of its blocks
+while editing and renders the other ones out of sight. They are part of the page
+an analyzer reads: `querySelectorAll()` returns their elements, and
+`getBlockUuid()` names their blocks. An element in one has no place on the page,
+so the panel shows a target in it on the block's page in the field's band.
 
 A library an analyzer needs (e.g. for language detection) belongs in a dynamic
 `import()` in `run()` or `init()`, so that it only loads when the analyzer runs.

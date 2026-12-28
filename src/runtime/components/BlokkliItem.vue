@@ -40,6 +40,7 @@
     v-bind="itemProps"
     :key="'proxy'"
     :data-bk-in-proxy="fieldUsesProxy || (isEditing ? 'false' : undefined)"
+    :[NOT_SHOWN_ATTRIBUTE]="isNotShown ? uuid : undefined"
   />
   <Component
     :is="blockNotImplemented"
@@ -61,11 +62,13 @@ import {
   INJECT_FIELD_PARENT_TYPE,
   INJECT_FIELD_USES_PROXY,
   INJECT_GLOBAL_PROXY_MODE,
+  INJECT_IS_NOT_SHOWN,
   INJECT_ITEM_PROPS_OVERRIDE,
   INJECT_PAGER_SLOT,
   INJECT_PROVIDER_TYPE,
 } from '../helpers/injections'
 import { getItemPlacement } from '../helpers/itemPlacement'
+import { NOT_SHOWN_ATTRIBUTE } from '../helpers/notShown'
 import type { BlockBundleWithNested } from '#blokkli-build/generated-types'
 import { fragmentBlockBundle, itemEntityType } from '#blokkli-build/config'
 import type {
@@ -104,6 +107,11 @@ const isEditingComponent = import.meta.blokkliEditing
 const mutatedItemProps = inject(INJECT_ITEM_PROPS_OVERRIDE, null)
 const allComponentsChunk = inject(INJECT_ALL_COMPONENTS_CHUNK, null)
 const fieldUsesProxy = inject(INJECT_FIELD_USES_PROXY, false)
+
+// While editing, in a field in proxy mode that shows another block, or inside
+// such a block: the editor renders the block out of sight. Its element says
+// whose it is, for what reads the page.
+const isNotShown = inject(INJECT_IS_NOT_SHOWN, false)
 const isGlobalProxyMode = inject(INJECT_GLOBAL_PROXY_MODE, null)
 const fieldListType = inject(INJECT_FIELD_LIST_TYPE, undefined)
 const providerType = inject(INJECT_PROVIDER_TYPE, undefined)

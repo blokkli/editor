@@ -23,6 +23,7 @@ import type {
   AnalyzeResult,
   AnalyzeStatus,
 } from '../types'
+import { closestBlockUuid } from '#blokkli/helpers/notShown'
 import { collectTextElements, type TextElement } from './collectTextElements'
 import { isSkipped } from './skip'
 
@@ -132,10 +133,14 @@ export class AnalyzerContext {
    * For nested blocks this is the innermost block, so comparing the result
    * with a block's UUID tells whether the block renders the element itself
    * or one of its children does.
+   *
+   * Also for an element of a block that the editor renders out of sight: a
+   * block of a field in proxy mode that the field doesn't show, or one inside
+   * it. For such a block, `getBlockElement()` returns its page in the field's
+   * band, or nothing.
    */
   public getBlockUuid(element: Element): string | undefined {
-    const block = element.closest('[data-bk-uuid]')
-    return block instanceof HTMLElement ? block.dataset.bkUuid : undefined
+    return closestBlockUuid(element)
   }
 
   /**

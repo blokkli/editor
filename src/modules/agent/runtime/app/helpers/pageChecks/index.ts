@@ -9,6 +9,10 @@ import type {
 } from '#blokkli/analyzer/types'
 import type { AnalyzerContext } from '#blokkli/analyzer/helpers/Context'
 import {
+  closestBlockElement,
+  closestBlockUuid,
+} from '#blokkli/helpers/notShown'
+import {
   buildReport,
   findingKeys,
   type CheckRun,
@@ -115,17 +119,19 @@ function resolveTarget(
     return node.uuid ? { paragraph: node.uuid } : {}
   }
 
-  const block = element.closest<HTMLElement>('[data-bk-uuid]')
+  // Also a paragraph that the editor renders out of sight: a slide that its
+  // gallery doesn't show.
+  const block = closestBlockElement(element)
   const field = element.closest<HTMLElement>(
     '[data-blokkli-editable-field], [data-blokkli-droppable-field]',
   )
   // A field's element outside the paragraph is an ancestor's: not this one's.
   const fieldName =
-    field && field.closest('[data-bk-uuid]') === block
+    field && closestBlockElement(field) === block
       ? (field.dataset.blokkliEditableField ??
         field.dataset.blokkliDroppableField)
       : undefined
-  const paragraph = block?.dataset.bkUuid ?? node.uuid
+  const paragraph = closestBlockUuid(element) ?? node.uuid
 
   return {
     ...(paragraph ? { paragraph } : {}),

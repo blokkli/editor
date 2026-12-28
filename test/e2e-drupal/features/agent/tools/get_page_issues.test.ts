@@ -9,9 +9,16 @@ import { runAgentTool } from '../../../support/agent'
 import {
   resetSandbox,
   sandboxHost,
+  seedUuid,
   workerSandbox,
 } from '../../../support/sandbox'
 import { editorPath, openEditor, withApp } from '../../../support/session'
+
+// The page "Pager" (content/nodes/pager.yml): a gallery as a slider, which
+// shows its first image while editing. Its second image's media has no alt
+// text.
+const GALLERY = seedUuid('paragraph', 'pager-gallery')
+const OTHER_IMAGE = seedUuid('paragraph', 'pager-image-2')
 
 /** The sandbox's analyzers, by the labels of the "Analyze" panel. */
 const CHECKS = [
@@ -32,7 +39,8 @@ const CHECKS = [
  * Two pages, opened once: "Faulty" (content/nodes/faulty.yml), whose gallery
  * holds a title and a text that Drupal refuses, and "Blank"
  * (content/nodes/blank.yml), which gets two images of a media without an alt
- * text ("The hills", content/media.yml). The tool changes nothing.
+ * text ("The hills", content/media.yml). The tool changes nothing. A third
+ * one, "Pager", has a gallery that shows one of its images.
  */
 describe('agent: get_page_issues', async () => {
   const sandbox = workerSandbox()
@@ -40,21 +48,24 @@ describe('agent: get_page_issues', async () => {
 
   let faulty: Page
   let blank: Page
+  let pager: Page
 
   beforeAll(async () => {
     resetSandbox(sandbox)
-    ;[faulty, blank] = await Promise.all([
+    ;[faulty, blank, pager] = await Promise.all([
       openEditor(sandbox, 'Anna Keller', editorPath('/en/faulty', 'faulty')),
       openEditor(sandbox, 'Anna Keller', editorPath('/en/blank', 'blank')),
+      openEditor(sandbox, 'Anna Keller', editorPath('/en/pager', 'pager')),
     ])
     await Promise.all([
       openSidebar(faulty, 'test-cases'),
       openSidebar(blank, 'test-cases'),
+      openSidebar(pager, 'test-cases'),
     ])
   })
 
   afterAll(async () => {
-    await Promise.all([faulty.close(), blank.close()])
+    await Promise.all([faulty.close(), blank.close(), pager.close()])
   })
 
   test('says which checks ran, the ones on demand too', async () => {
@@ -126,6 +137,28 @@ describe('agent: get_page_issues', async () => {
         expect(finding.paragraph).toBe(first)
       }
     }
+  })
+
+  // A gallery as a slider renders the image it shows, and the other ones out
+  // of sight. The check only saw the shown one: whether it reported an image
+  // depended on the slide the gallery was on.
+  test('finds an image without an alt text in a slide the gallery does not show', async () => {
+    const result = await runAgentTool(pager, 'get_page_issues', {
+      uuids: [GALLERY],
+    })
+
+    expect(
+      result.issues.find((issue) => issue.check === 'Image Alt Texts')!
+        .findings,
+    ).toEqual([
+      {
+        // Its own paragraph, not the gallery. Without a field: what the
+        // editor renders out of sight is tied to none.
+        paragraph: OTHER_IMAGE,
+        text: expect.stringMatching(/^image hills.*\.jpg/),
+        description: 'Image without alt text',
+      },
+    ])
   })
 
   // A table's cells have no space between them in its text content.

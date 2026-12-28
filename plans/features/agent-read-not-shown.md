@@ -1,11 +1,12 @@
 # The agent's read and checks: a paragraph that the editor doesn't show
 
-**State: proposed on 2026-12-28, and reworked the same day; to decide.** From
-the follow-ups ("A paragraph that the editor doesn't show has no `rendered`").
-The first proposal showed each paragraph in turn. Jan: "can't we still render
-all of them just hidden? Also there's modals and other things and these would
-not be considered now?" Both are answered below, and the first changes the
-recommendation.
+**State: decided and built on 2026-12-28; the check with the model is open.**
+From the follow-ups ("A paragraph that the editor doesn't show has no
+`rendered`"). The first proposal showed each paragraph in turn. Jan: "can't we
+still render all of them just hidden? Also there's modals and other things and
+these would not be considered now?" Both are answered below, and the first
+changed the recommendation. Jan: "I agree with your recommendations". What was
+built, and what it measured: "Decided and built", at the end.
 
 ## The problem
 
@@ -213,3 +214,91 @@ paragraphs they hold, and whether their images are lazy.
   elements too. Not looked at.
 - The thirty images of the measurement are duplicates of the three: adding an
   image without a media to the slider is refused.
+
+## Decided and built (2026-12-28)
+
+Way A, with the open points as recommended.
+
+- **The mark** is `data-bk-not-shown="<uuid>"` (`NOT_SHOWN_ATTRIBUTE`,
+  `src/runtime/helpers/notShown`): on the elements of a block that the editor
+  renders out of sight, and of every block inside it. One attribute for both
+  kinds of field, beside `data-bk-uuid` for a block the editor shows. The
+  helpers there find a block's element out of sight, the innermost block around
+  an element, and the field's block that has a page in the band.
+- **A field that the editor renders:** `PagerList/Others` renders the other
+  blocks after the shown one, in an element with `hidden` and
+  `display: none !important` (a site's style for the children of the field's
+  element would show it), outside the edit state. `<BlokkliItem>` puts the mark
+  on its type's component wherever a block is out of sight
+  (`INJECT_IS_NOT_SHOWN`), so the blocks inside one have it too.
+- **A field whose slot renders the shown one:** the editor renders nothing.
+  `SlotItem` marks the blocks that aren't shown. The sandbox's story renders
+  every section in its split and tabs layouts and hides the others (the images
+  layout did already); a section that a layout has no place for is rendered only
+  while it's shown, and stays `notRendered`.
+- **Found while building: a block out of sight had no nested blocks.** While
+  editing, a block's props have its nested fields empty: the blocks are in the
+  edit state. A field in a block out of sight now reads them from there
+  (`BlokkliField`), as the field of a shown block does. The docs' line "render
+  their nested fields from their props" was never true for a block of the edit
+  state.
+- **The read** takes the element by the mark, and leaves marked elements out of
+  the `rendered` of what is around them. `hidden` still comes from the band's
+  page. The description's line on `notRendered` changed: "nothing renders it at
+  the moment (its parent shows one paragraph at a time and renders no other)".
+- **The checks:** `resolveTarget` and the analyzers' `getBlockUuid()` take the
+  innermost block by either attribute. In the panel, a highlight of a target out
+  of sight is drawn on the block's page in the band, and pressing its row
+  selects the block, which shows it.
+- **Docs:** `define-blokkli/proxy-mode.md` (the editor renders the others; a
+  slot should render and hide them, with the example changed to do so) and
+  `adapter/getAnalyzers.md`.
+
+### Measured after the build
+
+A throwaway sandbox of the German template.
+
+- **The Strandbad:** no paragraph is `notRendered`. The read has 7,846
+  characters whichever image the gallery shows (7,547 before, with the first one
+  shown), in 14 to 22 ms. "Bilder ohne Alternativtext" has the image 33bf3146…
+  with its paragraph whether its slide is shown or not: with its field while
+  shown, without it out of sight. 10 elements are inside the two images out of
+  sight, of 1,188.
+- **"Blöcke":** none of the 45 paragraphs is `notRendered`, the accordions'
+  texts included. 12,446 characters with either section of the first story
+  shown. 24 elements inside 7 blocks out of sight, of 1,369.
+- **A chart inside a section out of sight** (put into the E2E story's accordion,
+  bound to a data source): it renders, with a drawing of no size, and ECharts
+  warns once in the console ("Can't get DOM width or height"). Shown, it is
+  drawn as ever: the shown block is a new element.
+
+### Checked
+
+- `bun run verify`: all twelve gates. The whole E2E suite, since the field's and
+  the block's components changed: 930 cases pass, and one of the two known flaky
+  ones failed once (`features/editable-field/open`, "with Ctrl held, a double
+  click opens the block's form"; its file passes alone).
+- Specs first, seen failing (seven cases), then passing:
+  `features/agent/tools/get_all_page_content` (a slide out of sight, a story's
+  section and what is inside it, a section that nothing renders),
+  `get_page_issues` (the image without an alt text in a slide that isn't shown),
+  `features/pager/pager` (rendered out of sight, nothing registered or tied to a
+  field), `features/analyze/not-shown` (the highlight on the page in the band,
+  and the row), and a unit spec of the helpers. `features/pager/scene` counted
+  the split story's sections: they are there now, and not visible.
+
+### Limits
+
+- **A slot that renders its blocks without a `<BlokkliItem>`** (the sandbox's
+  slider on the site) gives them no element. Inside a block out of sight they
+  are part of what the gallery shows: the gallery's `rendered` has both images,
+  and the two image paragraphs are `notRendered`.
+- **A block inside one out of sight that visitors don't see** is rendered like
+  the others, since the list comes from the edit state. Its `hidden` only says
+  that it is unpublished: the option that hides one isn't read out of sight.
+- **A page that is cut off in the band** has no element, so a highlight on it
+  has none either. Its row in the panel still shows the block.
+- **A finding's `field`** is missing for a paragraph that the editor renders out
+  of sight: the directives tie nothing there to a field. A slot's own markup of
+  a section has it.
+- Images that aren't lazy, embeds and videos load in a block out of sight.

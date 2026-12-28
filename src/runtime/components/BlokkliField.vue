@@ -91,6 +91,7 @@ import {
   INJECT_FIELD_LIST_TYPE,
   INJECT_FIELD_Z_INDEX,
   INJECT_IS_EDITING,
+  INJECT_IS_NOT_SHOWN,
   INJECT_IS_OUTSIDE_STATE,
   INJECT_IS_NESTED,
   INJECT_IS_PREVIEW,
@@ -248,6 +249,7 @@ defineSlots<{
 const isEditing = inject(INJECT_IS_EDITING, false)
 const isGlobalProxyMode = inject(INJECT_GLOBAL_PROXY_MODE, null)
 const isOutsideState = inject(INJECT_IS_OUTSIDE_STATE, false)
+const isNotShown = inject(INJECT_IS_NOT_SHOWN, false)
 const isPreview = inject(INJECT_IS_PREVIEW, null)
 const isNested = inject(INJECT_IS_NESTED, false)
 const nestingLevel = inject(INJECT_NESTING_LEVEL, 0)
@@ -336,13 +338,13 @@ function filterVisible(
 }
 
 const filteredList = computed<FieldListItemTyped[]>(() => {
-  if (
-    mutatedFields &&
-    !isOutsideState &&
-    editContext &&
-    fieldKey.value &&
-    (isPreview?.value || isEditing)
-  ) {
+  // The field's blocks come from the edit state where the editor renders the
+  // field, and in a block that it renders out of sight: while editing, a
+  // block's props don't have the blocks of its fields.
+  const readsEditState =
+    isNotShown || (!isOutsideState && (isPreview?.value || isEditing))
+
+  if (mutatedFields && editContext && fieldKey.value && readsEditState) {
     return ((mutatedFields[fieldKey.value] || {}).list || []).map((v) => {
       const mutatedOptions = editContext.mutatedOptions[v.uuid] || {}
       return {

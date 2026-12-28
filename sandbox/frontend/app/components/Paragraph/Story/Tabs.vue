@@ -44,42 +44,47 @@
 
     <!--
       The panel is around the section's block, not the block's element: the
-      editor takes the id of a block's element for its anchor.
+      editor takes the id of a block's element for its anchor. While editing,
+      every section's panel is rendered and the ones the field doesn't show
+      are hidden, so that the editor's checks and its assistant read every
+      section, whichever one is shown.
     -->
     <div
-      v-if="active"
-      :id="panelId"
+      v-for="panel in panels"
+      :id="panel.uuid === activeUuid ? panelId : undefined"
+      :key="panel.uuid"
       role="tabpanel"
-      :aria-labelledby="tabId(active.uuid)"
+      :aria-labelledby="tabId(panel.uuid)"
+      :class="{ hidden: panel.uuid !== activeUuid }"
     >
-      <BlokkliItem :key="active.uuid" v-bind="active">
-        <div data-test="story-section" :data-test-uuid="active.uuid">
-          <template v-if="active.bundle === 'teaser'">
+      <BlokkliItem v-bind="panel">
+        <div data-test="story-section" :data-test-uuid="panel.uuid">
+          <template v-if="panel.bundle === 'teaser'">
             <MediaImage
-              v-if="active.props.image"
-              v-bind="active.props.image"
+              v-if="panel.props.image"
+              v-bind="panel.props.image"
               img-class="aspect-[3/2] w-full object-cover"
             />
             <p
-              v-if="active.props.lead || isEditing"
+              v-if="panel.props.lead || isEditing"
               v-blokkli-editable:field_lead
               :data-placeholder="$texts('placeholder.text', 'Text')"
               class="editable-placeholder mt-3 text-lead"
             >
-              {{ active.props.lead }}
+              {{ panel.props.lead }}
             </p>
           </template>
-          <template v-else-if="active.bundle === 'image'">
+          <template v-else-if="panel.bundle === 'image'">
             <MediaImage
-              v-if="active.props.media"
-              v-bind="active.props.media"
+              v-if="panel.props.media"
+              v-bind="panel.props.media"
               img-class="aspect-[3/2] w-full object-cover"
             />
           </template>
           <BlokkliField
             v-else
             name="field_paragraphs"
-            :list="active.props.paragraphs"
+            :list="panel.props.paragraphs"
             edit-class="min-h-16"
           />
         </div>
@@ -89,11 +94,7 @@
       A section without a tab, while it's shown: its own type, nested in the
       story, as the field renders its blocks.
     -->
-    <BlokkliItem
-      v-else-if="otherShown"
-      :key="otherShown.uuid"
-      v-bind="otherShown"
-    />
+    <BlokkliItem v-if="otherShown" :key="otherShown.uuid" v-bind="otherShown" />
   </div>
 </template>
 
@@ -158,6 +159,14 @@ const active = computed<TabItem | null>(() => {
 })
 
 const activeUuid = computed(() => active.value?.uuid ?? null)
+
+// On the site, the active section's panel; while editing, every section's.
+const panels = computed<TabItem[]>(() => {
+  if (props.shownIndex !== null) {
+    return tabs.value
+  }
+  return active.value ? [active.value] : []
+})
 
 const otherShown = computed(() =>
   shown.value && !active.value ? shown.value : null,

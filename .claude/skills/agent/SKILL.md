@@ -404,16 +404,18 @@ Tools use an MCP-inspired pattern with Zod schemas for parameters.
   every analyzer of the editor (`app.analyze`), the on-demand ones on the raw
   page (`ui.isAnalyzing`, as "Analyze Page" does), and returns what they flag
   with the paragraph and field of each target (a field of the page itself has no
-  paragraph; a node without a target is in the paragraph of its `uuid`). The run
-  is a helper (`app/helpers/pageChecks`: `runPageChecks`, and `report.ts`, which
-  makes the result without the DOM), since the composition's write tools use it
-  too: they return what the checks flag in the composition they wrote (`issues`,
-  by `after`), an edit only what it brought (`known`: the keys of the run
-  before). It treats every analyzer alike: what axe leaves out (the site's
-  template and design, a rule that another analyzer of the page covers: the
-  order of headings, a missing alt text, and an element that the site takes out
-  of the analysis with `bk-skip-analyze`, such as an empty field's that only the
-  editor has) is the axe analyzer's own (`analyzers/helpers/axeScope.ts`,
+  paragraph; a node without a target is in the paragraph of its `uuid`; a target
+  in a paragraph that a field in proxy mode doesn't show is in that paragraph,
+  by its mark, see the read below). The run is a helper
+  (`app/helpers/pageChecks`: `runPageChecks`, and `report.ts`, which makes the
+  result without the DOM), since the composition's write tools use it too: they
+  return what the checks flag in the composition they wrote (`issues`, by
+  `after`), an edit only what it brought (`known`: the keys of the run before).
+  It treats every analyzer alike: what axe leaves out (the site's template and
+  design, a rule that another analyzer of the page covers: the order of
+  headings, a missing alt text, and an element that the site takes out of the
+  analysis with `bk-skip-analyze`, such as an empty field's that only the editor
+  has) is the axe analyzer's own (`analyzers/helpers/axeScope.ts`,
   `analyzers/axe.ts`). So a finding that two analyzers have is fixed where it's
   made, not in the report. `get_readability_issues` is the start of a fix: the
   flagged texts by field, from the readability provider, for
@@ -442,11 +444,16 @@ Tools use an MCP-inspired pattern with Zod schemas for parameters.
   `aria-label` as well: a list's default title that the editor draws as a
   placeholder, a link around an icon. Not a control: a button's name is no
   content). `hidden` is the editor's mark for what visitors don't see
-  (`data-bk-is-muted`); `notRendered` a paragraph that a field in proxy mode
-  doesn't show (`RegisteredField.isPager`, `pager.getShown`): its element is the
-  band's page. In the structure view every element is a proxy: no `rendered`,
-  and a `note`. There was a second read of the rendered page as Markdown
-  (`get_page_text`): it had no UUIDs, so a review read the page twice.
+  (`data-bk-is-muted`). A paragraph that a field in proxy mode doesn't show
+  (`RegisteredField.isPager`, `pager.getShown`) has the band's page as its
+  element: what it shows is what is rendered of it out of sight, found by
+  `NOT_SHOWN_ATTRIBUTE` (`#blokkli/helpers/notShown`; the editor renders a
+  field's other blocks, a field's slot its own), and the paragraphs inside it
+  have the mark too. `notRendered` is one that nothing renders: a slot that
+  renders only what it shows, or a nested slot that renders its blocks without a
+  `<BlokkliItem>`. In the structure view every element is a proxy: no
+  `rendered`, and a `note`. There was a second read of the rendered page as
+  Markdown (`get_page_text`): it had no UUIDs, so a review read the page twice.
 - **The model learns a result's fields from the tool's description and from the
   result.** A result schema's `describe()` isn't sent (the server gets the tool
   stripped): name a field so that it says what it is.

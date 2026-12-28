@@ -18,9 +18,11 @@ import {
   INJECT_ENTITY_CONTEXT,
   INJECT_FIELD_USES_PROXY,
   INJECT_IS_EDITING,
+  INJECT_IS_NOT_SHOWN,
   INJECT_IS_OUTSIDE_STATE,
   INJECT_PAGER_SLOT,
 } from '#blokkli/helpers/injections'
+import { NOT_SHOWN_ATTRIBUTE } from '#blokkli/helpers/notShown'
 
 /**
  * A block of a field in proxy mode, rendered by the field's slot
@@ -29,7 +31,8 @@ import {
  * The shown block is the real block. Its first element, the one of the slot or
  * of the type's component, is registered as its element and gets what the
  * editor's lists give a block's element. Every other block renders as on the
- * site: its page stands in for it.
+ * site: its page stands in for it, and its elements say whose they are
+ * (`NOT_SHOWN_ATTRIBUTE`), as do the blocks inside it.
  *
  * `<BlokkliItem>` keys it by uuid and by whether the block is shown, so that a
  * mounted block switches: what it provides and its registration are set up
@@ -77,6 +80,7 @@ export default defineComponent({
       provide(INJECT_IS_OUTSIDE_STATE, true)
       provide(INJECT_IS_EDITING, false)
       provide(INJECT_FIELD_USES_PROXY, true)
+      provide(INJECT_IS_NOT_SHOWN, true)
     } else if (props.hasSlot) {
       // The type's component registers itself (defineBlokkli).
       useBlockRegistration(dom, props.uuid)
@@ -90,6 +94,8 @@ export default defineComponent({
       }
       if (isBlock) {
         marker[SLOT_ITEM_SHOWN_ATTRIBUTE] = ''
+      } else {
+        marker[NOT_SHOWN_ATTRIBUTE] = props.uuid
       }
 
       // Called here, not through <slot>: see withRootProps().

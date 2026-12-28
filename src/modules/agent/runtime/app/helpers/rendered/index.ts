@@ -1,14 +1,17 @@
 import { parseHtml } from '#blokkli/editor/helpers/html'
+import { NOT_SHOWN_ATTRIBUTE } from '#blokkli/helpers/notShown'
 import type { FieldValueType } from '#blokkli/editor/providers/fieldValue'
 import { readsNothingInside, toMarkdown } from './markdown'
 
 /**
  * What of an element's markup is no part of what it shows: the paragraphs
- * inside it, which are told on their own, what is hidden, and the style and
- * script elements that end up in a block's markup.
+ * inside it, which are told on their own (the ones that the editor renders
+ * out of sight too), what is hidden, and the style and script elements that
+ * end up in a block's markup.
  */
 const LEFT_OUT = [
   '[data-bk-uuid]',
+  `[${NOT_SHOWN_ATTRIBUTE}]`,
   '[hidden]',
   '[aria-hidden="true"]',
   'style',

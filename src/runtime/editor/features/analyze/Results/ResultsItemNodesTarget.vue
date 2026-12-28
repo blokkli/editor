@@ -88,6 +88,7 @@ import type {
   AnalyzeNodeTargetMapped,
 } from '#blokkli/analyzer/types'
 import { Icon, Tooltip, Pill } from '#blokkli/editor/components'
+import { notShownFieldBlock } from '#blokkli/helpers/notShown'
 
 const props = defineProps<{
   resultId: string
@@ -190,7 +191,10 @@ async function onClick() {
     return
   }
 
-  const closestUuid = findClosestUuid(element)
+  // A target in a block that its field doesn't show has no place on the page.
+  // Selecting the block shows it.
+  const notShown = notShownFieldBlock(element)
+  const closestUuid = notShown ?? findClosestUuid(element)
 
   if (closestUuid) {
     eventBus.emit('select', closestUuid)
@@ -200,9 +204,7 @@ async function onClick() {
 
   await renderCycle()
 
-  eventBus.emit('scrollIntoView', {
-    element,
-  })
+  eventBus.emit('scrollIntoView', notShown ? { uuid: notShown } : { element })
   ui.activeHighlightId.value =
     props.resultId + '_____' + props.target.globalIndex
 }

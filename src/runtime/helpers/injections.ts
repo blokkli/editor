@@ -94,8 +94,9 @@ export const INJECT_IS_PREVIEW = Symbol('blokkli_is_preview') as InjectionKey<
  * Whether the block is outside the edit state.
  *
  * It's rendered from what it's given, and nothing in it is edited: the block
- * of a library item, the preview of a block, and what a field holds that the
- * editor can't edit.
+ * of a library item, the preview of a block, what a field holds that the
+ * editor can't edit, and a block of a field in proxy mode that the field
+ * doesn't show.
  */
 export const INJECT_IS_OUTSIDE_STATE = Symbol(
   'blokkli_is_outside_state',
@@ -141,13 +142,22 @@ export const INJECT_FIELD_PARENT_TYPE = Symbol(
 ) as InjectionKey<string>
 
 /**
- * Whether the block renders in the slot of a field in proxy mode as it does on
- * the site: on the site, in the preview, in a field the editor can't edit, or,
- * in a field whose slot renders the shown block (`proxy-mode="slot"`), as a
- * block that isn't shown. The block isn't registered in the editor.
+ * Whether the block renders as it does on the site, though its field is in
+ * proxy mode: on the site, in the preview, in a field the editor can't edit,
+ * or, while editing, as a block that the field doesn't show. The block isn't
+ * registered in the editor.
  */
 export const INJECT_FIELD_USES_PROXY = Symbol(
   'blokkli_field_uses_proxy',
+) as InjectionKey<boolean>
+
+/**
+ * Whether the editor renders the block out of sight: a block of a field in
+ * proxy mode that the field doesn't show, or one inside it. Its elements get
+ * `NOT_SHOWN_ATTRIBUTE`.
+ */
+export const INJECT_IS_NOT_SHOWN = Symbol(
+  'blokkli_is_not_shown',
 ) as InjectionKey<boolean>
 
 /**

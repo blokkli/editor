@@ -17,11 +17,24 @@ const READING_TEXT = seedUuid('paragraph', 'reading-text')
 const TEASER = seedUuid('paragraph', 'reading-teaser')
 
 // The page "Pager" (content/nodes/pager.yml): galleries as sliders. The
-// editor renders the image a gallery shows, and a page of its band for each
-// other one.
+// editor shows one image of a gallery, and renders the other ones out of
+// sight. The second image's media has no alt text.
 const GALLERY = seedUuid('paragraph', 'pager-gallery')
 const SHOWN_IMAGE = seedUuid('paragraph', 'pager-image-1')
 const OTHER_IMAGE = seedUuid('paragraph', 'pager-image-2')
+
+// The page "Story" (content/nodes/story.yml): a story per layout, whose field
+// renders the section it shows itself. The split story renders the other
+// sections out of sight; the tabs story has no place for a picture without a
+// caption.
+const SPLIT_STORY = seedUuid('paragraph', 'story-split')
+const STORY_ACCORDION = seedUuid('paragraph', 'story-accordion')
+const STORY_ACCORDION_TEXT = seedUuid('paragraph', 'story-accordion-text')
+const STORY_ACCORDION_GALLERY = seedUuid('paragraph', 'story-accordion-gallery')
+const STORY_IMAGE = seedUuid('paragraph', 'story-image')
+const TABS_STORY = seedUuid('paragraph', 'story-tabs')
+const TABS_IMAGE = seedUuid('paragraph', 'story-tabs-image')
+const TABS_UNCAPTIONED = seedUuid('paragraph', 'story-tabs-uncaptioned')
 
 // The page "Market day" (content/nodes/scheduled-text.yml): its first text is
 // unpublished in English.
@@ -78,33 +91,45 @@ describe('agent: get_all_page_content', async () => {
   let charts: Page
   /** The page "Teasers": a teaser list with its source's title. */
   let teasers: Page
+  /** The page "Story": stories that show one of their sections. */
+  let story: Page
 
   beforeAll(async () => {
     resetSandbox(sandbox)
-    ;[page, nested, pager, scheduled, charts, teasers] = await Promise.all([
-      openEditor(sandbox, 'Anna Keller', editorPath('/en/reading', 'reading')),
-      openEditor(
-        sandbox,
-        'Anna Keller',
-        editorPath('/en/field-access', 'field-access'),
-      ),
-      openEditor(sandbox, 'Anna Keller', editorPath('/en/pager', 'pager')),
-      openEditor(
-        sandbox,
-        'Anna Keller',
-        editorPath('/en/market-day', 'scheduled-text'),
-      ),
-      openEditor(
-        sandbox,
-        'Anna Keller',
-        editorPath('/en/data-sources', 'data-sources'),
-      ),
-      openEditor(sandbox, 'Anna Keller', editorPath('/en/teasers', 'teasers')),
-    ])
+    ;[page, nested, pager, scheduled, charts, teasers, story] =
+      await Promise.all([
+        openEditor(
+          sandbox,
+          'Anna Keller',
+          editorPath('/en/reading', 'reading'),
+        ),
+        openEditor(
+          sandbox,
+          'Anna Keller',
+          editorPath('/en/field-access', 'field-access'),
+        ),
+        openEditor(sandbox, 'Anna Keller', editorPath('/en/pager', 'pager')),
+        openEditor(
+          sandbox,
+          'Anna Keller',
+          editorPath('/en/market-day', 'scheduled-text'),
+        ),
+        openEditor(
+          sandbox,
+          'Anna Keller',
+          editorPath('/en/data-sources', 'data-sources'),
+        ),
+        openEditor(
+          sandbox,
+          'Anna Keller',
+          editorPath('/en/teasers', 'teasers'),
+        ),
+        openEditor(sandbox, 'Anna Keller', editorPath('/en/story', 'story')),
+      ])
     // The test-cases sidebar registers `runAgentTool` on `window.__BLOKKLI__.test`
     // only once its pane mounts.
     await Promise.all(
-      [page, nested, pager, scheduled, charts, teasers].map((opened) =>
+      [page, nested, pager, scheduled, charts, teasers, story].map((opened) =>
         openSidebar(opened, 'test-cases'),
       ),
     )
@@ -112,7 +137,7 @@ describe('agent: get_all_page_content', async () => {
 
   afterAll(async () => {
     await Promise.all(
-      [page, nested, pager, scheduled, charts, teasers].map((opened) =>
+      [page, nested, pager, scheduled, charts, teasers, story].map((opened) =>
         opened.close(),
       ),
     )
@@ -213,7 +238,10 @@ describe('agent: get_all_page_content', async () => {
     `)
   })
 
-  test('says which paragraph the editor does not show at the moment', async () => {
+  // A gallery as a slider shows one image while editing. The other ones had no
+  // `rendered`: the read then missed an image without an alt text whenever the
+  // gallery showed another one.
+  test('has what a paragraph shows that the editor shows another one of', async () => {
     const result = await runAgentTool(pager, 'get_all_page_content', {})
     const gallery = result.content.field_paragraphs?.find(
       (b) => b.uuid === GALLERY,
@@ -226,15 +254,71 @@ describe('agent: get_all_page_content', async () => {
     expect(shown!.rendered).toBe('(image: The lake, under a clear sky)')
     expect(shown!.notRendered).toBeUndefined()
 
-    // The band's page for it ("Image", "2") is no part of the page.
+    // The editor renders it out of sight, as on the site. The band's page for
+    // it ("Image", "2") is no part of the page.
     expect(other).toEqual({
       uuid: OTHER_IMAGE,
       bundle: 'image',
       referenceFields: ['field_media'],
+      rendered: '(image without alt text)',
+    })
+    // Nor is any of it what the gallery shows itself: nothing.
+    expect(gallery!.rendered).toBeUndefined()
+  })
+
+  test('has what a section shows that its story renders out of sight', async () => {
+    const result = await runAgentTool(story, 'get_all_page_content', {})
+    const sections = result.content.field_paragraphs!.find(
+      (b) => b.uuid === SPLIT_STORY,
+    )!.children!.field_paragraphs!
+
+    // The story's own markup of the section: its picture beside its caption.
+    expect(sections.find((b) => b.uuid === STORY_IMAGE)).toEqual({
+      uuid: STORY_IMAGE,
+      bundle: 'image',
+      text: 'The caption',
+      referenceFields: ['field_media'],
+      rendered: '(image without alt text)\n\nThe caption',
+    })
+
+    // The paragraphs inside a section out of sight are rendered with it.
+    const accordion = sections.find((b) => b.uuid === STORY_ACCORDION)!
+    expect(accordion.notRendered).toBeUndefined()
+    const inside = accordion.children!.field_paragraphs!
+    expect(inside.find((b) => b.uuid === STORY_ACCORDION_TEXT)).toEqual({
+      uuid: STORY_ACCORDION_TEXT,
+      bundle: 'text',
+      text: '<p>Inside the accordion.</p>',
+    })
+    // A gallery as a slider renders its slides itself, not as paragraphs: they
+    // are what the gallery shows.
+    const gallery = inside.find((b) => b.uuid === STORY_ACCORDION_GALLERY)!
+    expect(gallery.rendered).toBe(
+      '(image: The lake, under a clear sky)\n\n(image without alt text)',
+    )
+    expect(
+      gallery.children!.field_paragraphs!.map((b) => b.notRendered),
+    ).toEqual([true, true])
+  })
+
+  test('says which paragraph nothing renders at the moment', async () => {
+    const result = await runAgentTool(story, 'get_all_page_content', {})
+    const sections = result.content.field_paragraphs!.find(
+      (b) => b.uuid === TABS_STORY,
+    )!.children!.field_paragraphs!
+
+    // The tabs story renders every section with a tab.
+    expect(
+      sections.find((b) => b.uuid === TABS_IMAGE)!.notRendered,
+    ).toBeUndefined()
+    // A picture without a caption has none: the story renders it only while
+    // the editor shows it.
+    expect(sections.find((b) => b.uuid === TABS_UNCAPTIONED)).toEqual({
+      uuid: TABS_UNCAPTIONED,
+      bundle: 'image',
+      referenceFields: ['field_media'],
       notRendered: true,
     })
-    // Nor of what the gallery shows itself: nothing.
-    expect(gallery!.rendered).toBeUndefined()
   })
 
   test('says which paragraph visitors do not see', async () => {
