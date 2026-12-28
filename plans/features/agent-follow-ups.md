@@ -100,7 +100,10 @@ left as it is:
     what the page shows since 2026-12-27, `agent-page-text-paragraphs.md`. Two
     reads of the whole page are left, this entry's.) In the check after that
     change (`content-read`), the routing picked `get_all_page_content` alone in
-    all three answers. One press.
+    all three answers. One press. In the check of 2026-12-28
+    (`routing-leftovers`) one answer of three got both again, and the section
+    above the opening hours (case 12) got the structure with `search_text` in
+    two of three, where it got `find_paragraphs` before.
   - **A fix of hard texts gets tools beside its skill.** For "Welche Texte
     dieser Seite sind schwer zu lesen? Verbessere sie." one answer of three
     picked `get_readability_issues`, `check_readability_for_texts`,
@@ -113,10 +116,17 @@ left as it is:
     of the model test. Kept (Jan, 2026-12-28); the routing is no longer offered
     it (`agent-routing-leftovers.md`). To look at again when the production
     project's conversations show whether anything uses it.
-  - **An answer without a call:** nothing forces one any more. None in 126, and
-    one is logged. Nothing is loaded then, the agent talks in the interface's
-    language, and the request's tokens aren't counted: the route returns no
-    usage without an answer.
+  - **An answer without a call:** nothing forces one any more. None in 126
+    answers, then one in 87 (2026-12-28, `routing-leftovers`): the response
+    ended with `tool_use`, and its call's input wasn't a JSON object. It is
+    logged. Nothing is loaded then, the agent talks in the interface's language,
+    and the request's tokens aren't counted: the route returns no usage without
+    an answer.
+  - **A change to a selected paragraph from the library gets the tool to write a
+    text:** `update_text_fields` (about 920 tokens) in 3 of 3 answers, also
+    after the library skill's line said that such a text is changed in the
+    library (`agent-routing-leftovers.md`, the check). To decide there: whether
+    that sentence stays.
   - **What the model loads after it has read the page** the routing can't know:
     the library's skill for a table that turns out to come from it, a
     paragraph's context. Six requests that only load in the run's 14

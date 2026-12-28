@@ -1,8 +1,9 @@
 /**
  * A field up to this length is returned whole: the model then has the text
  * it is to change, or to answer from, without reading the paragraph again.
- * In the model test's runs it read the paragraph again after five of seven
- * searches that had found it, each time after loading a tool for that.
+ * In the model test's runs it read the paragraph again before two of four
+ * changes of a text that a search had found, each time after loading a tool
+ * for that; a translation needs the whole text.
  */
 export const WHOLE_FIELD_LENGTH = 1200
 

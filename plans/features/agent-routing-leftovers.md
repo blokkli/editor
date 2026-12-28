@@ -1,9 +1,10 @@
 # The routing's leftovers: a finder that is never used, a search that isn't enough, a library text
 
-**State: decided and built on 2026-12-28; the check with the model is Jan's to
-run.** From the follow-ups ("The routing": `find_paragraphs` is picked and never
-called, a change of a text starts with a search, a change to a text from the
-library gets the tool to write it). Jan picked it as the next entry.
+**State: decided and built on 2026-12-28; checked with the model the same day
+(run `routing-leftovers`). To decide: the library skill's line, which changed
+nothing.** From the follow-ups ("The routing": `find_paragraphs` is picked and
+never called, a change of a text starts with a search, a change to a text from
+the library gets the tool to write it). Jan picked it as the next entry.
 
 ## Measured
 
@@ -31,10 +32,16 @@ test. No request to the model for this.
 `search_text` returns a snippet of up to 150 characters around the first match.
 
 - **All 9 searches found their paragraph.** Two were the library's table.
-- **After 5 of the other 7, the model read the paragraph again** to have its
-  whole text: `get_content_fields` four times, `get_paragraph_context` once.
-  Each time it had to load that tool first. Twice it changed the text straight
-  from the snippet.
+- **Four of the other 7 were followed by a change of the text they found, and
+  before two of those four the model read the paragraph again** to have its
+  whole text (`get_content_fields`, which it had to load first: the notice on
+  bad weather in the run `check-3`, the kiosk's text in `skills`). The other two
+  it changed straight from the snippet, with a search and its replacement. The
+  three searches for the dog tax were answered from the snippet.
+  - Corrected on 2026-12-28, after the check: the proposal that Jan decided on
+    said "after 5 of the other 7". The three reads after the dog tax's search
+    were of a page that the user had changed in between ("Und jetzt?"), not of
+    the search's paragraph for its text.
 - **One request more:** "Der Text zum Kiosk ist noch englisch. Übersetze ihn."
   took 4 requests where the routing had loaded the page's content (5,506
   characters read), and 5 where it had loaded the search (279 characters, then
@@ -145,18 +152,63 @@ snippet is no text to change. Its line for the routing is as it was.
   more than 6,000 characters of matches (the unit cases hold the limits), and
   the model.
 
-## The check with the model, by Jan
+## The check with the model (Jan, 2026-12-28, run `routing-leftovers`)
 
-One press of "Route the cases", and two conversations of the short run: the
-translation (`strandbad-translation`) and the questions (`zuzug-questions`,
-whose second case searches). To see:
+One press of "Route the cases" (87 answers), and two conversations: the
+Strandbad's changes (cases 1 to 5) and its custom section (case 12). Not the two
+that were named for it (the translation and the questions).
 
-- cases 4, 5, 6 and 12: what the routing picks where it picked
-  `find_paragraphs`, and whether the case then calls it;
-- the kiosk's text and the dog tax: the change and the answer from the search's
-  result, without a second read of the paragraph;
-- the probe with the library's paragraph selected: the skill, without
-  `update_text_fields`.
+**The routing, where it picked `find_paragraphs` before:**
+
+| Case                          | Before (`content-read`)                                                                                     | Now                                                                      |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| 4, move the notice            | `find_paragraphs` 3, `move_paragraphs` 3, the structure 2                                                   | `move_paragraphs` 3, with one read each (the content 2, the structure 1) |
+| 5, a section's columns        | `find_paragraphs` 3, the two option tools 3                                                                 | the structure 3, the two option tools 3                                  |
+| 6, the gallery's first image  | the two media tools 3, the structure 2, `find_paragraphs`, `get_child_paragraphs` and `select_media` 1 each | the structure and the two media tools, 3 of 3                            |
+| 12, a section above the hours | `find_paragraphs` 2, the content 1, `move_paragraphs` 1                                                     | the content alone 1, the structure with `search_text` 2                  |
+
+- An answer picks 1.4 tools (1.6 before). The same pick every time: 13 of 29
+  prompts (14 before).
+- **Case 12 still gets two finders in two of three answers:** the search has
+  taken the place of `find_paragraphs` beside the structure. In the conversation
+  the routing loaded the structure alone, and the model called nothing else to
+  find the place.
+- **One answer had no call that could be read** (the restructuring, its third):
+  the response ended with `tool_use`, and the call's input wasn't a JSON object.
+  Nothing was loaded for it.
+
+**The library's paragraph, selected:** the skill in 2 of 3 answers (3 of 3
+before), `update_text_fields` in 3 of 3 (2 of 3 before), `search_text` and
+`get_content_fields` in 2 each. One answer picked what case 13 gets with nothing
+selected. The skill's new sentence changed nothing that three answers can show.
+
+**The search's whole text, in the conversation:** for the notice on bad weather
+(case 2) the model loaded the search, got the notice's whole text (297
+characters in all) and changed it with a search and its replacement. No second
+read. It did the same from a snippet in two of the three runs before, so this
+shows that nothing broke, not that the whole text saved a read.
+
+**Not shown:** a translation after a search (case 14), the one case where the
+model needs the whole text and read the paragraph again before. And cases 4 and
+5 as a conversation's first message: in the conversation they came fourth and
+fifth, where nothing is routed (the model loaded `move_paragraphs` and the two
+option tools itself and called them).
+
+## To decide
+
+**The library skill's sentence.** It was added for the routing, which picks the
+tool to write a text all the same.
+
+- **A, take it out again.** Recommended. The conversation's model loads the
+  skill for such a paragraph anyway (the line's "Load it before you … change … a
+  paragraph that comes from it"), and reads there what can't be changed. The
+  sentence is then about 20 tokens in every conversation's head that no check
+  backs.
+- **B, keep it.** It is true, and one press is three answers.
+
+Either way the routing keeps picking `update_text_fields` (about 920 tokens) for
+a change to a selected paragraph from the library. A rule of the routing for it
+would be words for a rare case: not proposed.
 
 ## Not known
 
