@@ -1,10 +1,10 @@
 # A rejected plan's reason
 
-**State: the look is decided (Jan, 2026-12-28), as mockups in the styleguide;
-the behaviour is proposed, to decide.** From the model test's open decisions ("A
-rejected plan's reason: the question after it is a guess"). Jan picked it as the
-next entry, and asked for mockups before anything is built: "this is primarily a
-UI/UX issue".
+**State: the look is decided (Jan, 2026-12-28) and the mockups are gone. The
+behaviour is taken as recommended; the implementation is planned below, to
+approve.** From the model test's open decisions ("A rejected plan's reason: the
+question after it is a guess"). Jan picked it as the next entry, and asked for
+mockups before anything is built: "this is primarily a UI/UX issue".
 
 ## The problem
 
@@ -32,27 +32,34 @@ for a message: one request and one dialog for nothing.
 
 ## The look (decided)
 
-Mockups: the styleguide's entry "Plan approval (mockups)"
-(`sandbox/frontend/blokkli/features/styleguide/examples/PlanApproval/`, not
-committed: they go when this is built).
+Decided on mockups in the styleguide, which are removed again (Jan: "You can
+remove the mockup and plan the implementation").
 
 Three were drawn: a reply in the panel's own input that rejects, a choice of
-three options with one button, and two buttons with the reason's field beside
-"Reject". Jan, 2026-12-28: the third ("yes C sounds like the way to go"), with
-the field two or three rows tall and a separator before the row with "Reject".
+three options with one button, and two buttons with a field for the reason. Jan,
+2026-12-28: the third ("yes C sounds like the way to go"), and then, on the
+mockup:
 
-- "Accept plan", green and full width, as it is.
-- Below a separator: a field for the reason ("What should change? (optional)"),
-  always there and never required, and a red "Reject" below it. Not beside it,
-  as first drawn (Jan: "Maybe the button should be below, because it looks a bit
-  busy").
+- "Accept plan", green and as wide as the card, as it is.
+- A separator below it ("maybe add a separator before the reject row").
+- The field for the reason: a textarea, "What should change? (optional)", always
+  there and never required. Two rows while it's empty ("I'd make the textarea 2
+  or 3 rows tall"; the variant he then chose had two), growing with its text.
+- "Reject" below the field, red and as wide as the card ("Maybe the button
+  should be below, because it looks a bit busy"; "yes I would make it
+  fullwidth").
+- Enter in the field is a new line, not a submit ("since this is a regular
+  textarea (not the conversation input), I'd not make pressing Enter submit
+  it").
 - The X in the card's header goes, and so does the row below the input while a
-  plan waits.
+  plan waits (more, new conversation, stop).
 
-Open in the look: two rows or three for the field, and "Reject" as a small
-button at the right or as wide as the card (all in the styleguide).
+## The behaviour
 
-## Proposed: the behaviour
+As recommended in the open points below. Jan answered "yes" to "Shall I build it
+with these recommendations once you've picked the rows and the button?", in a
+sentence that went on about the button: taken as his go for them, to be said
+again with the implementation's plan.
 
 1. **"Reject" with a reason:** the model gets the reason with the rejection and
    goes on in the same turn. No question in between.
@@ -98,17 +105,78 @@ button at the right or as wide as the card (all in the styleguide).
    step and without a question. And one rejection without a reason: the turn
    ends, and the next message goes on from there.
 
-## What it takes
+## The implementation
 
-- **Server:** `plan_reject` takes a reason; `rejectPlan(reason)`; the answer
-  carries it; `create_plan`'s two results; a result that ends the turn (a field
-  of `ServerToolResult`, read by the loop after the response is recorded).
-- **Panel:** the plan's card (no X, the row with the field and "Reject"), the
-  input without its row while a plan waits, the notice and its schema (a stored
-  conversation has it), the styleguide's entries.
-- **Texts** in four languages; specs (the loop: a rejection with and without a
-  reason; E2E: both, on a scripted plan); the docs and the agent skill; the
-  model test's case 20.
+Three phases, each with its specs first. One commit at the end.
+
+### 1. The server
+
+- **The message** (`shared/types.ts`): `plan_reject` takes `reason: string`,
+  optional, at most `MAX_PLAN_REASON` (2,000) characters. A longer one fails the
+  message's schema, as every invalid message does.
+- **The answer** (`server-tools/index.ts`): `PlanAnswer` becomes an object,
+  `{ kind: 'approved' | 'stopped' }` or `{ kind: 'rejected', reason }` (the
+  reason trimmed, null when empty). `Session.rejectPlan(reason)` resolves it;
+  `server/agent.ts` passes the message's reason.
+- **`create_plan`'s result:**
+  - with a reason: `approved: false`, `reason`, and the sentence of open point
+    2;
+  - without one: `approved: false`, "The user rejected the plan and gave no
+    reason. The turn ends here: they say what they want with their next
+    message.", and the result ends the turn;
+  - stopped: as it is.
+- **A result that ends the turn:** `ServerToolResult.endsTurn`, read by the loop
+  where it takes a server tool's answer. After the response is recorded (with
+  its other calls' results, which ran), the loop sends `done` and makes no
+  request. No value of `TurnEnd` for it: the panel has its notice from the
+  click.
+- **Specs** (`Session/index.spec.ts`): a rejection with a reason (the result has
+  it, the next request goes out); one without (no request after it, `done`, no
+  plan, and the user's next message goes on without a rewrite of the request
+  before); a reason over the limit.
+
+### 2. The panel
+
+- **`Panel/Plan`:** no X (`hide-cancel` always). While the plan waits: "Accept
+  plan", the separator, the field (`FlexTextarea` without its submit on Enter,
+  which also keeps the editor's shortcuts from the keys typed in it;
+  `maxlength`), "Reject" (`bk-scheme-red`, small, as wide as the card). It emits
+  `reject` with the field's text. Hooks: `agent-plan-reason`,
+  `agent-plan-reject`.
+- **`planProvider.reject(reason)`** sends the message and adds the notice.
+- **The notice** `plan_rejected`: in `conversationNoticeSchema`, with the notice
+  item's new optional `text` (the reason; a stored conversation has it). Shown
+  as the user's own action, a row like "stopped" ("You rejected the plan."),
+  with the reason below it.
+- **The input** (`Panel/Input`): a new prop for a plan that waits; its row of
+  buttons isn't rendered then. The textarea is hidden already.
+- **Texts** in four languages: the placeholder, the notice. "Reject" has one
+  (`aiAgentReject`).
+- **The styleguide:** the plan's entry shows the new card, the conversation's
+  entry the notice with and without a reason.
+
+### 3. E2E, docs, the model test
+
+- **`plan.test.ts`:** a rejection with a reason (the row is gone while the plan
+  waits, the transcript's result has the reason, the notice shows it, the
+  script's next response plays) and one without (the turn is over, the script's
+  next response plays for the next message only).
+- **`new-conversation.test.ts`,** "leaves nothing of a plan that waited for its
+  approval": the button it clicks is no longer there while a plan waits. The
+  case rejects first. That a session's successor leaves a waiting plan behind
+  stays covered where the connection is lost with one (`connection-loss`).
+- **Docs and skills:** the plan's part of `architecture.md`, the agent skill's
+  "Plan System", the hooks in the E2E skill.
+- **The model test:** case 20's steps (reject with "Lass die Preise, wo sie
+  sind." in the field) and what it expects.
+- `bun run verify`, the agent's E2E specs, one commit.
+
+### What changes for a user beside the new field
+
+- While a plan waits there is no stop, no new conversation and no list of past
+  conversations: "Reject" comes first. Before, each of the three worked with a
+  plan waiting.
+- A rejection without a reason no longer gets a question from the agent.
 
 ## Not known
 
