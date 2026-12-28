@@ -8,8 +8,8 @@ the thing where axe is most useful".
 
 ## The problem
 
-axe tests what is rendered and visible. Three kinds of content are in the
-editor's page and hidden:
+axe tests what is rendered and visible. Two kinds of content are in the editor's
+page and hidden:
 
 - **A composition's parts:** the panel of a tab that isn't active, a closed
   dialog, a closed popover. Its mechanics render every part and hide the
@@ -44,13 +44,18 @@ A throwaway sandbox of the German template, 2026-12-28.
   - `create_composition` returns one finding: the first tab's text.
   - With the second tab pressed, `get_page_issues` has the second tab's text,
     and no longer the first's.
-  - With the dialog opened by its trigger, its text still isn't reported. A run
-    of axe's contrast rule on the open dialog alone: "inapplicable", with the
-    editor's interface and without it. While editing, the open dialog is
-    `position: fixed` inside the composition (`mechanics/overlay.ts`), outside
-    the window. Scrolled into the window by hand, with the editor's interface:
-    "to review, covered by another element". Without the interface and in the
-    window: not measured.
+  - With the dialog opened by its trigger, its text still isn't reported.
+- **How axe tests an open part:** axe's contrast rule run on the part alone, on
+  the page without the editor's interface (the same composition, with a popover
+  too).
+  - The second tab's panel, its tab pressed: the violation (1.6 to 1), 37 ms.
+  - The dialog and the popover as the editor opens them (`position: fixed`
+    inside the composition, `mechanics/overlay.ts`): below the window
+    "inapplicable"; scrolled into the window "to review, the background could
+    not be determined, covered by another element".
+  - The dialog as a modal in the top layer, as on the page: "to review" too.
+  - The open dialog and the open popover in the flow (`position: static`): the
+    violation (1.6 to 1), in the window or below it, 32 to 34 ms.
 - **axe told to take hidden elements** (`excludeHidden: false` on every rule),
   the jubilee page as it is: inside the hidden parts a violation, `link-name`
   for the link "Als Helferin oder Helfer melden" in the closed dialog ("Element
@@ -91,6 +96,9 @@ axe-core's documentation (`doc/API.md`, `doc/rule-development.md`,
   `mechanics/reveal.ts`): a tab becomes active, a dialog or a popover opens as
   the editor opens them. There is no call for "show this part", and none that
   puts a part back as it was.
+- A part's open state has styles of its own, written with the composition: the
+  jubilee's dialog is a grid only with `[data-state='open']`. A part forced
+  visible by CSS, without its state, isn't the part a visitor sees.
 - A field in proxy mode shows another block with `pager.show(uuid)`; the block's
   element is there with the next frame.
 - A finding's paragraph is resolved after the analyzer has returned
@@ -108,10 +116,10 @@ join the page's.
   of the result (the covered text above).
 - **What it takes:** a way for whatever hides content to name its hidden parts
   and to show one for a run and put it back. The mechanics have the first half
-  for a selected block. A dialog and a popover need a presentation in which axe
-  tests them: not the editing one (above).
-- **The cost:** a frame and a run on a small part each. The jubilee page has
-  four.
+  for a selected block. A dialog and a popover are open in the flow for the run:
+  axe doesn't tell the contrast in a fixed one (measured).
+- **The cost:** a frame and a run on a small part each, 32 to 37 ms a run. The
+  jubilee page has four.
 - **What the user sees:** the tabs change for a moment while the editor's
   interface is gone.
 
@@ -155,10 +163,7 @@ user.
    the analyzer looks for elements without a box in content markup and asks the
    composition to show what holds each. The second needs no list, and can't put
    a tab back.
-4. **How a dialog is shown for the run:** to find out first, before the rest is
-   built: in which presentation axe tests an open dialog's text and tells its
-   background (in the flow, or in the window as on the page).
-5. **A check with the model:** a brief for a section with tabs and a dialog (the
+4. **A check with the model:** a brief for a section with tabs and a dialog (the
    composition's model test has four briefs): what the write returns, and
    whether the agent fixes a finding in a part it can't see.
 
