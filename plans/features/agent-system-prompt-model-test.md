@@ -119,7 +119,9 @@ R3, R8). The model starts with the reading tool that the routing loaded.
    texts of `composition` and `charts` got one sentence each and are otherwise
    as they were: the charts' is 4,800 characters in the old voice, and says
    again what its tools' descriptions say.
-4. **A rejected plan's reason** (the question after it is a guess).
+4. **A rejected plan's reason** (the question after it is a guess). Proposed in
+   `agent-plan-rejection.md` (2026-12-28): the look is decided, the behaviour to
+   decide.
 5. **What the model test doesn't reach:** a user whose skills or tools differ;
    debug mode. The readability rewrite and the delegated rewrite have cases
    since 2026-12-26, on a page of their own ("Anlässe auf öffentlichem Grund",
