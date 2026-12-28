@@ -1,12 +1,11 @@
 # A rejected plan's reason
 
-**State: built on 2026-12-28, as decided (Jan, the same day), and checked with
-the model (run `plan-reject`). After the check: a rejection with a reason always
-leads to a new plan (Jan), built the same day. Open: case 20 once more with that
-wording ("Always a new plan", at the end).** From the model test's open
-decisions ("A rejected plan's reason: the question after it is a guess"). Jan
-picked it as the next entry, and asked for mockups before anything is built:
-"this is primarily a UI/UX issue".
+**State: decided, built and checked with the model on 2026-12-28 (run
+`plan-reject`, three conversations). After the first check: a rejection with a
+reason always leads to a new plan (Jan), built and checked the same day. Nothing
+open.** From the model test's open decisions ("A rejected plan's reason: the
+question after it is a guess"). Jan picked it as the next entry, and asked for
+mockups before anything is built: "this is primarily a UI/UX issue".
 
 ## The problem
 
@@ -340,8 +339,23 @@ Jan, 2026-12-28: "yes" to A. Built the same day:
   the E2E case rejects with a reason, gets a second plan with an empty field,
   and rejects that one without a word.
 
-**To check, by Jan:** case 20 once more (the reason in the field, "Reject").
-Expected: no question, no change of the page, a new plan without the prices'
-step that waits for its approval; after "Accept plan" it runs. Not shown by one
-conversation: whether the model now makes plans of one step for tasks of one
-change (the short run's first conversation would show it).
+**Checked** (Jan, 2026-12-28, `125448-c18-c20` in the run `plan-reject`): case
+20 with the reason in the field.
+
+- After the rejection: no question and no change. The next response is a new
+  plan, "Strandbad für Familien, Preise bleiben", with the two other steps, and
+  its last step says that the prices and the texts stay where they are.
+- After "Accept plan" it ran: an addition and `complete_plan_step` for each
+  step, then the reply. The prices weren't moved.
+- 8 requests (the read, two plans, two steps of two requests each, the reply),
+  against 4 for the work without a new plan: the second plan is one of them, the
+  rest is what a plan's run takes.
+
+**Not shown:**
+
+- Whether the model now makes plans of one step for tasks of one change: this
+  conversation has no such task. The short run's first conversation would show
+  it.
+- A reason that leaves a single change, and one that drops the task.
+- How the model goes on from the message after a rejection without a reason
+  (that conversation was stored before its second message).

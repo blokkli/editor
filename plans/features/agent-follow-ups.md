@@ -156,7 +156,10 @@ left as it is:
   block rect" (`diff-approval-grouping.test.ts`: in both runs with other files
   beside it, in none of four alone) and "with Ctrl held, a double click opens
   the block's form" (`features/editable-field/open.test.ts`: in the one full
-  run). Both end at the test's 15 seconds, at no assertion. Not looked into.
+  run). Both end at the test's 15 seconds, at no assertion. Not looked into. A
+  third on 2026-12-28, in a run of the agent's folder: the setup of
+  `features/agent/tools/get_all_page_content.test.ts`, which opens seven pages
+  at once, at its 30 seconds; it passed alone.
 
 Never tried, only read in the docs or covered by unit specs: reasoning sent back
 to OpenAI (no key here), the routing with an OpenAI model now that no call is
