@@ -118,17 +118,36 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   space, which the agent then fixed, and one added "pataugeoire" to the
   children's area. The second read the page again after its own change. What the
   backend's service says when it fails wasn't seen: neither called it.
-- **A translation made anew keeps the page's names** (2026-12-29, built, not
-  checked with the model yet). Before, the writer got the original and not the
-  translation there is: "Strandbad" became "Bains de plage" where the page, its
-  path and its notices say "Plage" (both conversations above; the agent's reply
-  named it both times). Now the request has the translation of each field beside
-  the original's text, for its names and terms only. To check, cases 29 to 31:
-  the name stays (29); the kiosk's English text is no guide (29), and nor are
-  last year's hours in an outdated translation (31); a name the user asks for
-  still gets onto the page (30). Case 14 has the same request with one field. If
-  the writer copies the old texts, or case 30 fails: `translate` could take a
-  note from the agent.
+- **A translation made anew keeps the page's names, and nearly all of the old
+  texts** (2026-12-29; run `stream-language-fix`, cases 14, 29, 30 and 31, one
+  conversation each). The writer's request now has the translation of each field
+  beside the original's text, for its names and terms. What that gave:
+  - The name stays: "Plage" and "la plage" in every text ("Bains de plage" in
+    two of two before).
+  - What the old translation had wrong is right: the kiosk's English text is
+    French (cases 14 and 29), and the outdated news item has the original's
+    hours, with nothing else changed in that text ("9 h à 18 h" to "10 h à 19
+    h", case 31).
+  - A name the user asks for got onto the page: the agent wrote the title and
+    the lead itself ("Les bains du lac"), and offered to change the other texts
+    (case 30).
+  - The writer copies: 29 of the Strandbad's 30 texts and 5 of the news item's 6
+    came back word for word (4 and 7 of 30 before, short titles). The template
+    says to write each anew and to take only names from a translation: the small
+    model keeps a translation that is right. So "Übersetze neu" changes what the
+    translation has wrong, and no more. To decide (Jan): whether that is what
+    `translate` does from now on, said as such, or whether the writer gets less
+    of the old translation.
+  - The writer's request has 13,500 characters for 8,200 (the Strandbad).
+  - Beside it:
+    - The result names only the changed fields, so in case 29 the agent read the
+      page again to see what became of the others (a request).
+    - Two captions of the slider's images that aren't shown were offered as
+      changes with the text they had: the approval seems to compare with nothing
+      for a field that isn't rendered. Not looked into.
+    - Case 14 called the site's translation service first, which has no key on
+      this machine, and then the writer.
+    - Case 30 loaded `update_text_fields`, which its skill had loaded.
 - **The other prompt texts** (2026-12-29): the field edit streams' request has
   the page's texts in the user's message and its templates are written anew
   (case 22's system prompt: 4,002 characters for 12,208; case 23's instruction:
