@@ -1,9 +1,10 @@
 # The agent's other prompt texts
 
-Proposed 2026-12-29, undecided. Three texts weren't rewritten with the system
-prompt (2026-12-26): the summary's prompt, the field edit streams' templates and
-the charts skill. What each is, how often the model test's stored runs used it
-(71 conversations under `tmp/agent-test/`), and what to change.
+Proposed 2026-12-29. The templates are decided (below), the charts skill isn't.
+Three texts weren't rewritten with the system prompt (2026-12-26): the summary's
+prompt, the field edit streams' templates and the charts skill. What each is,
+how often the model test's stored runs used it (71 conversations under
+`tmp/agent-test/`), and what to change.
 
 What the system prompt was written by: for the model that reads it (plain
 sentences, a rule with its reason, no capitals for emphasis), each fact once,
@@ -25,8 +26,10 @@ change it by, and a check takes the lowered ceiling and a long conversation.
 `server/templates/` (written 2026-03): the request of `delegate_text_rewrite`,
 to the small model (Claude Haiku 5.5 on the sandbox), with a system prompt of
 its own. Nine calls in the stored runs: seven `rewrite`, two `fix_readability`,
-in cases 22 and 23 and once in case 1. The requests themselves aren't stored: a
-transcript has the call and its result.
+in cases 22 and 23 and once in case 1. The requests themselves weren't stored
+then: a transcript has the call and its result. Since 2026-12-29 a
+conversation's file has them (`streams`: the system prompt and the message as
+the small model got them, and its response).
 
 What is wrong, by weight:
 
@@ -78,6 +81,12 @@ by any of the above: the request isn't stored.
   what to change, and repeats neither.
 
 The format's markers and the parser stay as they are.
+
+### Decided
+
+Jan, 2026-12-29: as proposed. First a run with the templates as they are, so
+that the two compare: cases 22 and 23 and the translation case, with the
+streams' requests in the files.
 
 ### How it's checked
 

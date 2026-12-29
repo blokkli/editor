@@ -156,6 +156,7 @@ export default function toolsProvider({
       adapter,
       pageContext: pageContext.value,
       reportUsage: conversation.pushUsage,
+      recordStream: conversation.pushStream,
       applyMutation: async (callback) => {
         const saved = save(callback, !isGone?.())
         saving = saved

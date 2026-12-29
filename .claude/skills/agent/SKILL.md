@@ -349,6 +349,13 @@ A new message or a new store in the session needs its own limit.
 - `server/helpers/fieldStream.ts` (`fieldStreamEvents`) makes the route's events
   of the model's stream, and has the spec. The route only checks the request and
   writes them.
+- With `enableMock`, the route ends a request with one more event, `record`
+  (`FieldStreamRecord`: the system prompt and the message as the model got them,
+  and the response's text). The editor keeps them with the conversation
+  (`conversation.streams()`, emptied with a new conversation, not stored), and
+  the test seam returns them (`__BLOKKLI_AGENT_TEST_GET_STREAMS__`): the model
+  test's files have them as `streams`. Never without `enableMock`: the record
+  has the site's prompts.
 - A field that was written in full ends with its whole text (`field_end`'s
   `value`), and that is what the editor keeps. The deltas are what is shown
   meanwhile: the last one still has the line break before the next marker.

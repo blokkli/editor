@@ -16,6 +16,7 @@ export async function readPage(app: App): Promise<unknown> {
     adapter: app.adapter,
     pageContext: null,
     reportUsage: () => {},
+    recordStream: () => {},
     applyMutation: app.state.applyMutationSilently,
   }
   const answer: unknown = await executeTool(

@@ -10,6 +10,7 @@ import {
   selectedBlockSchema,
   type SelectedBlock,
   type UsageTurn,
+  type FieldStreamRecord,
   turnEndSchema,
 } from '#blokkli/agent/shared/types'
 import { z } from 'zod'
@@ -210,6 +211,12 @@ export type McpToolContext<
    * the tool ends afterwards, they were spent.
    */
   reportUsage: (usage: UsageTurn) => void
+
+  /**
+   * Keep the record of a field edit stream's request with the conversation.
+   * The server sends one only where the mock is on.
+   */
+  recordStream: (record: FieldStreamRecord) => void
 
   /**
    * Save a change that the tool makes itself (a tool with a component). The

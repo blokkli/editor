@@ -77,6 +77,11 @@ file per conversation. Storing a conversation again replaces its file.
   them, and `requests`: per request the guard's verdict and the tokens (in,
   cache write, cache read, out). `lastRequest` is the last request as it was
   sent, with the model and its effort.
+- `streams`: the requests of the conversation's field edit streams
+  (`delegate_text_rewrite`), which are requests of their own and no part of the
+  transcript: per request the template, the model, the system prompt and the
+  message as the small model got them, and the text it wrote (`response`). A
+  readability fix has one per attempt.
 - `page`: the page as the agent reads it (`get_all_page_content`) when the
   conversation was stored, and `history`: the editor's history, an entry per
   change that was saved.

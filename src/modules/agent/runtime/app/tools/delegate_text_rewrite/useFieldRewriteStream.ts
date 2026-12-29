@@ -553,6 +553,11 @@ export function useFieldRewriteStream(options: {
           }
           break
         }
+        case 'record': {
+          // Only where the mock is on: the request as the model got it.
+          context.recordStream(parsed)
+          break
+        }
       }
     } catch {
       // Ignore malformed SSE events.

@@ -38,7 +38,7 @@
 <script setup lang="ts">
 import { ref, useBlokkli, useRoute } from '#imports'
 import { CONVERSATIONS } from '../cases'
-import { casesOf, readTranscript } from '../agentPanel'
+import { casesOf, readStreams, readTranscript } from '../agentPanel'
 import { readHistory, readPage } from '../page'
 import type { ModelTestRecord, ModelTestStored } from '../types'
 
@@ -90,6 +90,7 @@ async function store() {
       page: await readPage(app),
       history: readHistory(app),
       transcript,
+      streams: readStreams(),
     }
     const answer = await $fetch<ModelTestStored>('/api/model-test/transcript', {
       method: 'POST',

@@ -1,5 +1,9 @@
 import { nextTick } from '#imports'
-import type { RoutingResponse, Transcript } from '#blokkli/agent/shared/types'
+import type {
+  FieldStreamRecord,
+  RoutingResponse,
+  Transcript,
+} from '#blokkli/agent/shared/types'
 import type { ModelTestCase, ModelTestConversation } from './types'
 
 // The model test's panel is a feature beside the agent's, so it reaches the
@@ -66,6 +70,15 @@ export function readTranscript(): Promise<Transcript | null> {
     read(),
     new Promise<null>((resolve) => setTimeout(() => resolve(null), 10_000)),
   ])
+}
+
+/**
+ * The conversation's field edit streams (`delegate_text_rewrite`): each
+ * request as the small model got it, and what it wrote. They are requests of
+ * their own, so the transcript doesn't have them.
+ */
+export function readStreams(): FieldStreamRecord[] {
+  return window.__BLOKKLI_AGENT_TEST_GET_STREAMS__?.() ?? []
 }
 
 /**

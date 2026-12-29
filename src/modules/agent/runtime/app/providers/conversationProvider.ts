@@ -13,6 +13,7 @@ import type {
 import type {
   ConversationStateSnapshot,
   UsageTurn,
+  FieldStreamRecord,
   Transcript,
 } from '#blokkli/agent/shared/types'
 import type {
@@ -96,6 +97,13 @@ export type ConversationProvider = {
   pushError: (item: Pick<ErrorConversationItem, 'errorType'>) => void
   pushUsage: (turn: UsageTurn) => void
   /**
+   * The records of the conversation's field edit streams, which the server
+   * sends only where the mock is on. Not stored with the conversation: a
+   * restored one has none.
+   */
+  pushStream: (record: FieldStreamRecord) => void
+  streams: () => FieldStreamRecord[]
+  /**
    * The usage of a request to the model, as the server tells it: what the
    * request took when its response begins (`partial`), then all of it,
    * which replaces the first.
@@ -167,6 +175,8 @@ export default function conversationProvider({
   const showTranscript = ref(false)
 
   let shownGeneration = 0
+
+  let streamRecords: FieldStreamRecord[] = []
 
   function generation(): number {
     return shownGeneration
@@ -348,8 +358,17 @@ export default function conversationProvider({
     toolDetails.set(callId, details)
   }
 
+  function pushStream(record: FieldStreamRecord): void {
+    streamRecords.push(record)
+  }
+
+  function streams(): FieldStreamRecord[] {
+    return [...streamRecords]
+  }
+
   function clearAll(): void {
     shownGeneration++
+    streamRecords = []
     items.value = []
     activeItem.value = null
     activeConversationId.value = null
@@ -539,6 +558,8 @@ export default function conversationProvider({
     pushNotice,
     pushError,
     pushUsage,
+    pushStream,
+    streams,
     pushRequestUsage,
     setToolDetail,
 

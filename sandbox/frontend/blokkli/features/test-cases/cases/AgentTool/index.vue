@@ -76,6 +76,7 @@ const ctx: McpToolContext = {
   adapter: blokkli.adapter,
   pageContext: null,
   reportUsage: () => {},
+  recordStream: () => {},
   applyMutation: blokkli.state.applyMutationSilently,
 }
 

@@ -426,6 +426,23 @@ export type UsageTurn = {
 // ============================================================================
 
 /**
+ * One request of a field edit stream, as the route sent it to the model, and
+ * what the model wrote. The conversation's transcript doesn't have it: the
+ * stream is a request of its own. The route tells it to the editor only where
+ * the mock is on (the dev server, an E2E build).
+ */
+export type FieldStreamRecord = {
+  /** When the response ended, in milliseconds since the epoch. */
+  at: number
+  template: string
+  model: string
+  system: string
+  message: string
+  /** The response's text, before the parser made edits of it. */
+  response: string
+}
+
+/**
  * What a section of the system prompt is written from, and so who shares
  * it: `site` (nothing of the page: every conversation of a site), `skills`
  * (the page's skills: the pages with the same skills) or `page` (the page:

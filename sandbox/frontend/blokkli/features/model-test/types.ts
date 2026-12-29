@@ -1,4 +1,8 @@
-import type { RoutingResponse, Transcript } from '#blokkli/agent/shared/types'
+import type {
+  FieldStreamRecord,
+  RoutingResponse,
+  Transcript,
+} from '#blokkli/agent/shared/types'
 
 /** A page the model test runs on. */
 export type ModelTestPage = {
@@ -85,6 +89,8 @@ export type ModelTestRecord = {
   /** The editor's history: one entry per change that was saved. */
   history: string[]
   transcript: Transcript
+  /** The requests of the conversation's field edit streams, in their order. */
+  streams: FieldStreamRecord[]
 }
 
 /**

@@ -12,7 +12,11 @@ import { logRefusal } from './helpers/refusal'
 import { resolveTemplate, type TemplateCall } from './templates'
 import { validateAuthToken } from '#blokkli/server/helpers/authToken'
 import { getStreamModel, createUsageTurn, outputLimit } from './helpers/models'
-import type { MockStreamEntry, PageContext } from '../shared/types'
+import type {
+  FieldStreamRecord,
+  MockStreamEntry,
+  PageContext,
+} from '../shared/types'
 import type { StreamEvent } from './providers/types'
 import { stablePageContext } from '../shared/types'
 
@@ -194,11 +198,14 @@ export default defineEventHandler(async (event) => {
 
     const stream = withRefusalLogged(response, streamModel.name)
 
-    // The dev server keeps the response's text, to show one that the editor
-    // can't use: nothing else has what the model wrote instead of an edit.
+    // The response's text is kept where it's shown: the dev server logs one
+    // that the editor can't use, and with the mock on, the editor gets the
+    // request's record.
     let text = ''
     const events = fieldStreamEvents(
-      import.meta.dev ? withText(stream, (delta) => (text += delta)) : stream,
+      import.meta.dev || enableMock
+        ? withText(stream, (delta) => (text += delta))
+        : stream,
       fields,
       (end) => createUsageTurn(end, streamModel),
       abortController.signal,
@@ -210,6 +217,19 @@ export default defineEventHandler(async (event) => {
         )
       }
       writeSSE(res, name, data)
+    }
+    // What the model got and what it wrote, for the model test's files and
+    // the E2E specs. Never from a hosted build: it has the site's prompts.
+    if (enableMock && !abortController.signal.aborted) {
+      const record: FieldStreamRecord = {
+        at: Date.now(),
+        template,
+        model: streamModel.name,
+        system: systemPrompt,
+        message: userMessage,
+        response: text,
+      }
+      writeSSE(res, 'record', record)
     }
   } catch (error) {
     if (!abortController.signal.aborted) {

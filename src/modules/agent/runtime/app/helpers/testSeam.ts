@@ -1,7 +1,11 @@
 import { watch } from '#imports'
 import type { ConversationProvider } from '../providers/conversationProvider'
 import type { AgentOrchestrator } from '../providers/agentProvider'
-import type { RoutingResponse, Transcript } from '../../shared/types'
+import type {
+  FieldStreamRecord,
+  RoutingResponse,
+  Transcript,
+} from '../../shared/types'
 
 /**
  * Dedicated window global where E2E tests reach into the running agent to
@@ -20,9 +24,16 @@ const GLOBAL_KEY = '__BLOKKLI_AGENT_TEST_GET_TRANSCRIPT__' as const
  */
 const ROUTE_KEY = '__BLOKKLI_AGENT_TEST_ROUTE__' as const
 
+/**
+ * A third one: the records of the conversation's field edit streams, which
+ * are requests of their own and so no part of the transcript.
+ */
+const STREAMS_KEY = '__BLOKKLI_AGENT_TEST_GET_STREAMS__' as const
+
 declare global {
   interface Window {
     [GLOBAL_KEY]?: () => Promise<Transcript>
+    [STREAMS_KEY]?: () => FieldStreamRecord[]
     [ROUTE_KEY]?: (
       prompt: string,
       selectedBundles?: string[],
@@ -54,6 +65,7 @@ export function installAgentTestSeam(
       agent.getTranscript()
     })
   }
+  window[STREAMS_KEY] = () => conversation.streams()
   window[ROUTE_KEY] = (prompt, selectedBundles) =>
     agent.route(prompt, selectedBundles)
 }
@@ -63,4 +75,5 @@ export function uninstallAgentTestSeam(): void {
   // oxlint's `no-dynamic-delete`, even though the const is a literal type.
   delete window.__BLOKKLI_AGENT_TEST_GET_TRANSCRIPT__
   delete window.__BLOKKLI_AGENT_TEST_ROUTE__
+  delete window.__BLOKKLI_AGENT_TEST_GET_STREAMS__
 }
