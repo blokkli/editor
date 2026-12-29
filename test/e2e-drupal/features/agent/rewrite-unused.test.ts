@@ -189,6 +189,38 @@ describe("agent: a rewrite whose response can't be used", async () => {
     expect(told).not.toContain(`\\"${TITLE}\\" field_title`)
   })
 
+  // The result names the fields that changed. The model is told how many
+  // others the writer left as they are, or it reads the page again to see
+  // what became of them.
+  it('says how many fields the writer left as they are, beside those it changed', async () => {
+    // A new title; the first text is left out, the second written as it is.
+    page = await open(
+      rewriteScript(
+        '[[[FIELD:0]]]\n[[[FULL]]]\nRewritten title\n[[[FIELD:2]]]\n[[[FULL]]]\n<p>Second text.</p>',
+        'One changed.',
+      ),
+    )
+
+    await submitAgentPrompt(page, 'Rewrite the three fields.')
+    await page
+      .locator('[data-test="diff-approval-apply"]')
+      .waitFor({ state: 'visible' })
+    const stored = nextMutation(page, 'pbBulkUpdateFieldValues')
+    await applyDiff(page)
+    expect((await stored).items).toEqual([
+      { uuid: TITLE, name: 'field_title', value: 'Rewritten title' },
+    ])
+
+    await waitForAgentReply(page, 'One changed.')
+    expect(results).toHaveLength(1)
+    expect(results[0]!.error).toBeUndefined()
+    const told = JSON.stringify(results[0]!.result)
+    expect(told).toContain(TITLE)
+    expect(told).toContain(
+      '2 other field(s) of the request are as they were: the writer changed nothing in them.',
+    )
+  })
+
   it("fails when none of a field's edits finds its text", async () => {
     // The other two fields are left out: they need no change.
     page = await open(

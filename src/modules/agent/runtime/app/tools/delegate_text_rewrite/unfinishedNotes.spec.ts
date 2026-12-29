@@ -4,6 +4,7 @@ import {
   failedFieldsMessage,
   partlyUnmatchedMessage,
   refusedFieldsMessage,
+  unchangedFieldsMessage,
   unmatchedFieldsMessage,
   unreadFieldsMessage,
 } from './unfinishedNotes'
@@ -114,6 +115,26 @@ describe('partlyUnmatchedMessage', () => {
       ]),
     ).toBe(
       'Some of the rewrite\'s edits found nothing to replace and are not part of the new text: "b" field_text (1 of 3 edits), "c" field_title (2 of 4 edits).',
+    )
+  })
+})
+
+// The result names the fields that changed. Without a word about the others,
+// the model read the page again to see what became of them.
+describe('unchangedFieldsMessage', () => {
+  it('says nothing when the writer changed every field', () => {
+    expect(unchangedFieldsMessage(0, false)).toBeUndefined()
+  })
+
+  it('says how many fields the writer left as they are', () => {
+    expect(unchangedFieldsMessage(2, false)).toBe(
+      '2 other field(s) of the request are as they were: the writer changed nothing in them.',
+    )
+  })
+
+  it('says that the writer found their translation right', () => {
+    expect(unchangedFieldsMessage(29, true)).toBe(
+      '29 other field(s) of the request keep the translation they have: the writer found that it still says what the original says.',
     )
   })
 })

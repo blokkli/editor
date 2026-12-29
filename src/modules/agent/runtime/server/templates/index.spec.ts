@@ -140,8 +140,11 @@ describe("a field edit stream's request", () => {
   })
 
   // While a translation is edited, a field's text is the original's, and
-  // the translation that the field has goes along: the page's names and
-  // terms are in it, and other parts of the site use them too.
+  // the translation that the field has goes along. The writer keeps one that
+  // is still right and corrects one that isn't: the small model does that
+  // with a translation in view, whatever it is told, so it is what the
+  // template asks for. The page's names are in the translations, and other
+  // parts of the site use them too.
   describe('with the translations that fields have now', () => {
     const TRANSLATED: FieldInput[] = [
       {
@@ -178,9 +181,7 @@ describe("a field edit stream's request", () => {
       const translation = userMessage.indexOf(
         '<translation field="0">\nPlage\n</translation>',
       )
-      const task = userMessage.indexOf(
-        'Translate every field from German into French.',
-      )
+      const task = userMessage.indexOf('Translate from German into French:')
       expect(field).toBeGreaterThan(-1)
       expect(translation).toBeGreaterThan(userMessage.lastIndexOf('</field>'))
       expect(task).toBeGreaterThan(translation)
@@ -191,11 +192,11 @@ describe("a field edit stream's request", () => {
       expect(userMessage.match(/<translation /g)).toHaveLength(1)
     })
 
-    it('ends with what to take from them, and what not', () => {
+    it('ends with which fields to translate, and which to leave out', () => {
       const { userMessage } = resolveTemplate(CALL, TRANSLATED)
       expect(
         userMessage.endsWith(
-          'Translate every field from German into French. Take the names and terms from the translations above, and what each text says from its field.',
+          "Translate from German into French: the fields that have no translation, and those whose translation doesn't say what their text says or isn't French. Leave out a field whose translation is right. In what you write, use the names and terms of the translations.",
         ),
       ).toBe(true)
     })
@@ -209,12 +210,17 @@ describe("a field edit stream's request", () => {
     })
 
     // The system prompt is the same with and without them.
-    it('is told what they are for, and that one can be outdated or in another language', () => {
+    it('is told to keep a translation that is right, and to correct one that is not', () => {
       const { systemPrompt } = resolveTemplate(CALL, TRANSLATED)
       expect(systemPrompt).toBe(resolveTemplate(CALL, FIELDS).systemPrompt)
-      expect(systemPrompt).toContain('is there for its names and terms')
-      expect(systemPrompt).toContain('can be of an earlier text')
-      expect(systemPrompt).toContain('in another language')
+      expect(systemPrompt).toContain('stays as it is: leave that field out')
+      expect(systemPrompt).toContain('it can be of an earlier text')
+      expect(systemPrompt).toContain('is in another language')
+      expect(systemPrompt).toContain('keep what its translation has right')
+      expect(systemPrompt).toContain('keeps that name in what you write')
+      expect(systemPrompt).toContain(
+        'Translate a field that has no translation',
+      )
     })
 
     it('has them for a translation only', () => {

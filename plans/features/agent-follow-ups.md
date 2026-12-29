@@ -133,11 +133,16 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
     (case 30).
   - The writer copies: 29 of the Strandbad's 30 texts and 5 of the news item's 6
     came back word for word (4 and 7 of 30 before, short titles). The template
-    says to write each anew and to take only names from a translation: the small
+    said to write each anew and to take only names from a translation: the small
     model keeps a translation that is right. So "Übersetze neu" changes what the
-    translation has wrong, and no more. To decide (Jan): whether that is what
-    `translate` does from now on, said as such, or whether the writer gets less
-    of the old translation.
+    translation has wrong, and no more.
+  - Decided (Jan): that is what `translate` does while a translation is edited.
+    The template now asks for it (leave out a field whose translation is right,
+    write anew one that isn't, with the translations' names), the tool's
+    description says it and sends a wish for another wording to `rewrite`, and
+    the result says how many fields the writer left as they are. Built, not
+    checked with the model yet: cases 29 and 31 again. Not tried: a translation
+    that is right and badly worded.
   - The writer's request has 13,500 characters for 8,200 (the Strandbad).
   - Beside it:
     - The result names only the changed fields, so in case 29 the agent read the

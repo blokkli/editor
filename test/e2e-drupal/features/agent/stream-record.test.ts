@@ -163,9 +163,7 @@ describe('agent: the record of a field edit stream', async () => {
     // A field that isn't translated yet has the original's text, which is
     // no translation.
     expect(stream!.message).not.toContain('<translation field="1">')
-    expect(stream!.message).toContain(
-      'Translate every field from English into German.',
-    )
+    expect(stream!.message).toContain('Translate from English into German:')
 
     await page.locator('[data-test="agent-cancel"]').click()
     await page

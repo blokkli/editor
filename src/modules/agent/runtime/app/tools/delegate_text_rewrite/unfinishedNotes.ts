@@ -93,3 +93,20 @@ export function partlyUnmatchedMessage(
     .join(', ')
   return `Some of the rewrite's edits found nothing to replace and are not part of the new text: ${list}.`
 }
+
+/**
+ * What the model is told when the writer left fields of the request as they
+ * are, beside those that the user decided on: how many. The result names the
+ * fields that changed, and the model otherwise reads the page again to see
+ * what became of the others. In a translation that is made from the
+ * original, those are the fields whose translation the writer kept.
+ */
+export function unchangedFieldsMessage(
+  count: number,
+  keptTranslations: boolean,
+): string | undefined {
+  if (!count) return undefined
+  return keptTranslations
+    ? `${count} other field(s) of the request keep the translation they have: the writer found that it still says what the original says.`
+    : `${count} other field(s) of the request are as they were: the writer changed nothing in them.`
+}

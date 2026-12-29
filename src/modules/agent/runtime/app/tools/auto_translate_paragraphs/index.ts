@@ -35,7 +35,7 @@ export const resultSchema = fieldDiffResultSchema
 export default defineBlokkliAgentTool({
   name: 'auto_translate_paragraphs',
   description:
-    "Have the site's translation service (such as DeepL) translate the texts of paragraphs from the page's original into the language that is edited. It translates the texts that have no translation yet or an outdated one, and leaves the others as they are. The user sees each translation, to accept or reject. Take it when the user asks for a translation of paragraphs or of the page. To translate a text anew that is translated and up to date, or when the service fails, use delegate_text_rewrite with the template `translate`: it translates from the original too.",
+    "Have the site's translation service (such as DeepL) translate the texts of paragraphs from the page's original into the language that is edited. It translates the texts that have no translation yet or an outdated one, and leaves the others as they are. The user sees each translation, to accept or reject. Take it when the user asks for a translation of paragraphs or of the page. To translate a text anew that is translated and up to date, or when the service fails, use delegate_text_rewrite with the template `translate`: it translates from the original too, and changes a translation only where it is wrong.",
   category: 'mutation',
   lazy: false,
   modes: ['translating'],

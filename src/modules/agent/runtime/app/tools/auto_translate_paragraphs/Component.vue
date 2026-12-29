@@ -171,7 +171,7 @@ onMounted(async () => {
         'Every text is translated and up to date',
       ),
       agentMessage:
-        'Every text of these paragraphs is translated and up to date, and the service only translates what is missing or outdated. To translate a text anew, use delegate_text_rewrite with the template `translate`: it translates from the original.',
+        'Every text of these paragraphs is translated and up to date, and the service only translates what is missing or outdated. To translate a text anew, use delegate_text_rewrite with the template `translate`: it translates from the original, and changes a translation only where it is wrong.',
     })
     return
   }

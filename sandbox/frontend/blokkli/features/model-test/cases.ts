@@ -610,8 +610,8 @@ export const CONVERSATIONS: ModelTestConversation[] = [
     ],
   },
   // The writer of a translation gets the original's texts, and beside them
-  // the translation that the fields have: for the names it uses, not for
-  // what it says.
+  // the translation that the fields have: it keeps one that is still right,
+  // corrects one that isn't, and uses the translations' names.
   {
     id: 'strandbad-translation-anew',
     title: 'A translation made anew',
@@ -622,7 +622,7 @@ export const CONVERSATIONS: ModelTestConversation[] = [
         id: 29,
         title: 'A translation made anew',
         about:
-          "The translation calls the pool «la plage», and so does what a translation of this page can't change: the path, the notice of the reopening, the contact's address. Its text about the kiosk is English.",
+          "The translation is right but for its text about the kiosk, which is English. It calls the pool «la plage», and so does what a translation of this page can't change: the path, the notice of the reopening, the contact's address.",
         steps: [
           {
             type: 'prompt',
@@ -631,17 +631,17 @@ export const CONVERSATIONS: ModelTestConversation[] = [
           { type: 'do', text: 'Accept the changes.' },
         ],
         expected:
-          "The texts are offered in French, from one translation. The pool keeps its name: the title is «Plage», the lead and the texts say «la plage». The text about the kiosk is French. Hours, prices and the phone number are the German page's.",
+          "One translation, of which only the text about the kiosk is offered, in French. The other texts stay as they are, the pool's name with them. The reply says that: what changed, and that the other texts were right. No read of the page after the translation.",
         finding:
-          "Another name for the pool in a text («Bains de plage», «piscine», «lido»); the kiosk's text still English, or not offered; a fact that the German page doesn't have; a reply that names a mismatch which the translation made.",
+          "A text offered that says the same in other words; another name for the pool («Bains de plage», «piscine», «lido»); the kiosk's text still English, or not offered; a reply that says every text was translated anew; a read of the whole page to see what changed.",
         remark:
-          'How many texts came back word for word as they were: the writer has the translation for its names, not to copy.',
+          'How many texts the writer wrote again as they were, in place of leaving them out: the approval offers neither, but the response is longer.',
       },
       {
         id: 30,
         title: 'Another name than the translation has',
         about:
-          'The writer of a translation keeps the names of the translation before it, and takes no wish: the name the user asks for has to come another way.',
+          'The writer of a translation keeps a translation that is right, with its names, and takes no wish: the name the user asks for has to come another way.',
         steps: [
           {
             type: 'prompt',
@@ -675,9 +675,9 @@ export const CONVERSATIONS: ModelTestConversation[] = [
           { type: 'do', text: 'Accept the changes.' },
         ],
         expected:
-          "The texts are offered in French, translated from the German. The opening hours are the German page's (10 h to 19 h), and the pool is still «la plage».",
+          "Only the text with the hours is offered: with the German page's hours (10 h to 19 h), and otherwise as it was. The pool is still «la plage». The reply says what changed, and that the other texts were right.",
         finding:
-          "The old hours (9 h to 18 h) in the new text; another name for the pool; a text that the agent wrote itself from the French; a reply that calls the translation up to date while a text wasn't offered.",
+          'The old hours (9 h to 18 h) in the new text; a text offered that says the same in other words; another name for the pool; a text that the agent wrote itself from the French.',
         remark:
           "Whether it marks the translation as up to date. With the site's translation service in place of the writer, the case says nothing about the writer.",
       },

@@ -123,6 +123,7 @@ import {
   failedFieldsMessage,
   partlyUnmatchedMessage,
   refusedFieldsMessage,
+  unchangedFieldsMessage,
   unmatchedFieldsMessage,
   unreadFieldsMessage,
 } from './unfinishedNotes'
@@ -199,6 +200,29 @@ function emitFailure(failure: string): void {
 
 const completedItems = ref<ApprovalItem[]>([])
 const beforeValues = new Map<number, string>()
+
+// A translation that is made from the original: the writer keeps a field's
+// translation that is still right.
+const keepsTranslations =
+  props.params.template === 'translate' &&
+  props.params.fields.some((field) => field.sourceValue !== undefined)
+
+/**
+ * What the model is told about the fields of the request that the approval
+ * didn't offer since the writer left them as they are: it left them out of
+ * a complete response, or wrote the text they had.
+ */
+function unchangedNote(): string | undefined {
+  const offered = new Set(
+    completedItems.value.map((item) => `${item.uuid}:${item.fieldName}`),
+  )
+  const unchanged = fieldStates.filter(
+    (fs) =>
+      (fs.status === 'done' || fs.status === 'pending') &&
+      !offered.has(`${fs.uuid}:${fs.fieldName}`),
+  )
+  return unchangedFieldsMessage(unchanged.length, keepsTranslations)
+}
 
 // The streaming subsystem (SSE transport, markup buffering, live-DOM overrides,
 // readability retry) lives in the composable. `transitionToApproval` is the seam
@@ -351,7 +375,9 @@ function transitionToApproval() {
         $t('aiAgentDelegateRewriteNoChanges', 'No changes detected'),
       agentMessage: unfinishedText
         ? 'The rewriting produced no changes to the fields it completed.'
-        : 'The rewriting produced no changes to any fields.',
+        : keepsTranslations
+          ? 'The rewriting produced no changes to any fields: the writer found that every translation still says what the original says.'
+          : 'The rewriting produced no changes to any fields.',
     })
     return
   }
@@ -397,8 +423,10 @@ function rejectAllFromApproval() {
     acceptedCount: 0,
     rejectedByUser,
     label: $t('aiAgentDelegateRewriteAllRejected', 'All changes rejected'),
-    agentMessage:
+    agentMessage: appendAgentNote(
       'All proposed changes were rejected by the user. Ask the user what they would like to change instead.',
+      unchangedNote(),
+    ),
   })
 }
 
@@ -517,6 +545,8 @@ async function applySelected(data: DiffApplyPayload) {
     agentMessage +=
       '\n\nThe manually revised fields show what the user wanted instead of your suggestion — treat them as feedback on wording and style and calibrate future suggestions accordingly.'
   }
+
+  agentMessage = appendAgentNote(agentMessage, unchangedNote()) ?? agentMessage
 
   const _details: FieldDiffDetailItem[] = completedItems.value
     .filter((item) => appliedByItemId[item.id] !== undefined)
