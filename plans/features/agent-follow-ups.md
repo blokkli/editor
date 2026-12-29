@@ -69,8 +69,11 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   2026-12-29, `stream-record` and `stream-record-fix`: with the rule after the
   fields and ahead of them). To decide: whether a site can have a rewrite's text
   corrected after it's written, or the rule gets an example.
-- **A translation by the agent is made from the original** (built, in
-  `agent-translate-from-the-original.md`): waits for its check with the model.
+- **A translation made anew loses the page's terms.** The writer gets the
+  original and not the translation there is, so "Strandbad" became "Bains de
+  plage" where the page, its path and its notices say "Plage" (both
+  conversations of the check). The agent's reply named it both times. To decide:
+  whether the writer also gets the current translation, to keep its terms.
 - **The agent can't read the original while a translation is edited:** no tool
   returns a text in the page's source language then, so it can't check a
   translation against it.
@@ -102,6 +105,16 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
 
 ## To watch in the next runs
 
+- **A translation that the agent delegates is made from the original**
+  (2026-12-29; before, the `translate` template got the translation to
+  translate). Checked in two conversations on the Strandbad's French page
+  ("Übersetze alle Texte dieser Seite neu aus dem Deutschen.", the last two
+  files of the run `charts-skill`): one call of `delegate_text_rewrite` each,
+  without the service first, 30 fields with their German texts, each written
+  anew with its tags as they were. One wrote "couloirs;" without the French
+  space, which the agent then fixed, and one added "pataugeoire" to the
+  children's area. The second read the page again after its own change. What the
+  backend's service says when it fails wasn't seen: neither called it.
 - **The other prompt texts** (2026-12-29): the field edit streams' request has
   the page's texts in the user's message and its templates are written anew
   (case 22's system prompt: 4,002 characters for 12,208; case 23's instruction:
