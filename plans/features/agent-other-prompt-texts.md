@@ -1,0 +1,133 @@
+# The agent's other prompt texts
+
+Proposed 2026-12-29, undecided. Three texts weren't rewritten with the system
+prompt (2026-12-26): the summary's prompt, the field edit streams' templates and
+the charts skill. What each is, how often the model test's stored runs used it
+(71 conversations under `tmp/agent-test/`), and what to change.
+
+What the system prompt was written by: for the model that reads it (plain
+sentences, a rule with its reason, no capitals for emphasis), each fact once,
+and a text only where its task needs it. Anthropic's guide says the same of
+emphasis: "CRITICAL: You MUST …" makes current models apply a rule too widely,
+and plain wording does better
+(https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices).
+
+## The summary's prompt: no change
+
+`SUMMARY_REQUEST` (`server/helpers/cut.ts`) was written on 2026-12-18 and
+changed on 2026-12-21 and 23, a week before the system prompt, and already reads
+as the system prompt does: plain sentences, each rule with its reason, no
+emphasis. No stored conversation has a summary, so there is nothing measured to
+change it by, and a check takes the lowered ceiling and a long conversation.
+
+## The field edit streams' templates
+
+`server/templates/` (written 2026-03): the request of `delegate_text_rewrite`,
+to the small model (Claude Haiku 5.5 on the sandbox), with a system prompt of
+its own. Nine calls in the stored runs: seven `rewrite`, two `fix_readability`,
+in cases 22 and 23 and once in case 1. The requests themselves aren't stored: a
+transcript has the call and its result.
+
+What is wrong, by weight:
+
+1. **The conversation's model writes the style guide into its instruction.** Six
+   of the seven `rewrite` instructions repeat the site's rules ("Schweizer
+   Rechtschreibung (ss statt ß), Anrede «Sie», einfache Sprache, kurze Sätze",
+   "füge keine Fakten hinzu"). The stream's request already has them: a skill
+   with `streamTemplates` goes into it. Nothing tells the model so: neither the
+   tool's description nor the skill `rewrite-and-translate`. It costs output
+   tokens of the large model in every delegated rewrite, and the rules then
+   reach the writer twice, once in the model's own paraphrase.
+2. **The page's text is in the system prompt.** `buildOutputFormatBlock` writes
+   the fields' current values into it, and the skill's rules come after them.
+   Text from the page gets the system's standing there, which the conversation
+   never gives it (a note with `data: true` is always text of the user message).
+   And the instructions sit on both sides of the data.
+3. **`rewrite` has no instructions of its own.** On a site without a style
+   skill, a delegated rewrite is told nothing about keeping to the text. The
+   rule that the skill `rewrite-and-translate` got today is for the
+   conversation's model only.
+4. **`generate_content`'s default says to use headings** in an HTML field
+   ("paragraphs, headings, lists"). A heading is a title paragraph on most
+   sites; the sandbox's style guide says so, and replaces the default.
+5. **Emphasis and repeats.** 18 words in capitals for emphasis ("Do NOT",
+   "ONLY", "ALL", "NO"), two sections that say when to use which mode, and
+   `fix_readability` and `translate` say their task in the system prompt and
+   again as the user's message.
+
+One call in the stored runs came back as "produced no changes" for a request to
+shorten a text (`baseline`, case 1, on 2026-12-26). Seen once, and not explained
+by any of the above: the request isn't stored.
+
+### Proposed
+
+- **The request's two parts.** The system prompt has what the writer is, the
+  task's rules (the template's), the site's rules (the skills' text, or the
+  template's defaults) and the format. The user's message has the fields and
+  then the task (the instruction, the target language, the flagged segments).
+  The fields are numbered as now.
+- **The texts,** written anew by the system prompt's rules: one section on the
+  format with one example of each mode, each rule once, a reason where a rule
+  has one (why plain fields take no tags, why nothing may stand outside the
+  markers: the editor reads the response as edits), no capitals.
+- **`rewrite`'s defaults:** keep the meaning and every piece of information, add
+  none, keep the HTML structure. `generate_content`'s default loses its
+  headings.
+- **The tool's description** of `delegate_text_rewrite` says what the writer
+  has: the fields' texts and the site's writing rules. So an instruction says
+  what to change, and repeats neither.
+
+The format's markers and the parser stay as they are.
+
+### How it's checked
+
+Specs of `resolveTemplate` for where each part goes (no field's value in the
+system prompt, the skill's rules before the format, the defaults only without a
+skill). Then with the model (Jan): cases 22 and 23, and the translation case,
+before and after. What counts: every field gets its edit, no "no changes", no
+text outside the markers (the dev server logs an unused response), the retries
+of case 22 no more than before (11 accepted edits in both stored runs), and
+shorter instructions in case 23.
+
+## The charts skill
+
+`src/modules/charts/runtime/blokkli/skills/charts.ts` (2026-05, its tools list
+changed 2026-12-26): 5,050 characters. Loaded in three stored conversations,
+each with one `get_chart_data` and one `create_chart`, none refused. Once
+loaded, it is in every later request of the conversation.
+
+About half of it says what the tools' descriptions and schemas say: the list of
+tools with what each does, the workflow (read, then update), the advanced tools'
+three descriptions, that colours are in the schema. A section "IMPORTANT" has
+the two rules that no description has.
+
+### Proposed
+
+A text of what no tool says, about a third of today's:
+
+- which tools come with the skill and which to load for which task (as now);
+- a chart is made with `create_chart` and changed with `update_chart`, not with
+  the paragraph tools, and why: they find the option that holds the chart's
+  data;
+- the types in two groups (one series with a colour per category; several series
+  with a colour each), and the age pyramid's split;
+- advanced charts: for what the structured types can't show, and no conversion
+  between the two kinds;
+- a chart bound to a data source: its categories and series can't be changed
+  until the user unbinds it.
+
+Left to the tools: the options of a type (`get_chart_type_options`), the number
+and date formats and the options that take `null` (the schemas' descriptions;
+moved there where one is missing).
+
+### How it's checked
+
+With the model (Jan): the case `numbers-chart`, and one change to an existing
+chart ("Mach daraus ein gestapeltes Balkendiagramm."), which no case has and
+which needs the two tools that the skill doesn't load.
+
+## Order
+
+Two entries, each with its own commit and check: the templates first (used in
+more conversations, and the one with an effect on cost), the charts skill
+second.
