@@ -112,20 +112,34 @@ and the format into the system prompt, and the fields and the task into the
 user's message; `templates/index.spec.ts` has the rules. The tool's description
 and its `instruction` say what the writer has.
 
-### The check that is open (Jan)
+### The run after (`stream-record-fix`, 2026-12-29)
 
-Cases 22 and 23 again, and for the `translate` template one prompt that no case
-has, on the Strandbad page's French translation (the translation case's page):
-"Übersetze alle Texte dieser Seite neu aus dem Deutschen." Only the kiosk's text
-is untranslated there, and one text the model translates itself: the prompt asks
-for all of them, so that it delegates. What counts, read from `streams`:
+|                                            | Before                             | After                      |
+| ------------------------------------------ | ---------------------------------- | -------------------------- |
+| Case 22: the stream's system prompt        | 12,208 characters, with the fields | 4,002, nothing of the page |
+| Case 22: requests of the stream            | 2 (one retry)                      | 1                          |
+| Case 22: edits accepted                    | 11                                 | 11                         |
+| Case 23: the instruction                   | 643 characters                     | 331                        |
+| Case 23: output tokens of the conversation | 944                                | 697                        |
 
-- every field gets its edit, and no request ends with text that is no edit;
-- case 22: no "ß", the retries no more than before, and whether the first
-  request still writes every field anew;
-- case 23: an instruction without the style guide's rules, and texts that still
-  follow them;
-- the translation: every tag kept, names not translated.
+- **Every field got its edit** in both cases, and no response had text outside
+  the markers.
+- **Case 23's instruction** no longer has the style guide's spelling, times and
+  headings. It still says "in kurzen, aktiven Sätzen und einfacher Sprache" and
+  "Behalte alle Angaben … bei, füge nichts hinzu", which the writer has too.
+- **Case 22 still has "Außerdem"**, the same word in the same sentence as
+  before, with the rule now ahead of the format and the fields. The small model
+  writes "gemäss", "massstabgetreu" and "regelmässig" beside it. Not the
+  layout's: a habit of the model with this word. Open.
+- **Case 22 still writes all four fields anew.** Each has two or three flagged
+  sentences that are most of its text.
+- **The `translate` template wasn't reached.** For "Übersetze alle Texte dieser
+  Seite neu aus dem Deutschen." the model called `auto_translate_paragraphs`
+  twice (the backend's service, which has no key on this machine: no results),
+  and then told the user so, without `delegate_text_rewrite`. Its template is
+  checked by its spec only.
+
+One conversation each: a direction, not a measurement.
 
 ## The charts skill
 

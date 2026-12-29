@@ -64,9 +64,15 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   seconds and at no assertion, and the setup of
   `features/agent/tools/get_all_page_content.test.ts` (seven pages at once, 30
   seconds). Not looked into.
-- **What wasn't rewritten with the system prompt:** the field edit streams'
-  templates are built and wait for their check with the model, the charts
-  skill's text is proposed (`agent-other-prompt-texts.md`).
+- **The charts skill's text** repeats its tools' descriptions: proposed in
+  `agent-other-prompt-texts.md`, undecided. (The field edit streams' templates
+  are rewritten and checked, in the same file.)
+- **The small model writes "Außerdem"** in a delegated rewrite, against the
+  site's rule and beside "gemäss" and "regelmässig" (case 22, twice in two
+  runs). To decide: whether a site can have a rewrite's text corrected after
+  it's written, or the rule gets an example.
+- **No case reaches the `translate` template**, and a translation that the
+  backend's service doesn't answer isn't delegated.
 
 ## Proposed or noted, left for later (Jan)
 
