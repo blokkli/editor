@@ -2,9 +2,10 @@
 
 **State: proposed on 2026-12-28; left for later, undecided.** Jan, 2026-12-28:
 compositions exist only on this branch and were never released, so it isn't
-urgent. From the follow-ups ("axe doesn't test what is hidden"), which the plan
-for the paragraphs out of sight left behind (`agent-read-not-shown.md`). Jan,
-there: "Also there's modals and other things and these would not be considered
+urgent. From the follow-ups ("axe doesn't test what is hidden"), left behind
+when the blocks out of sight were built (2026-12-28: a field in proxy mode
+renders its other blocks hidden, for the agent's read and the checks). Jan,
+then: "Also there's modals and other things and these would not be considered
 now?", and earlier: "compositions are the thing where axe is most useful".
 
 ## The problem

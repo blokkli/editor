@@ -34,9 +34,8 @@ Statuses: `todo`, `in progress`.
   `blokkli-setup-drupal` skill covers: the same-origin requirement, the GraphQL
   server config (extensions, `bundles`, `fields`), GraphQL access, the explicit
   allowed types, the library item route, and the header forwarding.
-- **Access links, later** (from chunk 14, done 2026-10-19): the invitation link
-  could log into its sandbox once used, through its access link; extending a
-  premium sandbox's lifetime from the admin page; "Revoke and log out" (a
+- **Access links, later** (from chunk 14, done 2026-10-19): extending a premium
+  sandbox's lifetime from the admin page; "Revoke and log out" (a
   `blokkli-sandbox:logout <id> <user>` drush command), since revoking leaves the
   sessions a link opened.
 

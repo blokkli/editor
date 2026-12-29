@@ -724,8 +724,8 @@ it:
     loads nothing.
   - Each is logged with `logRefusal` (which request, the model, the category);
     `TranscriptRequest` has `stopReason: 'refusal'` and `refusalCategory`.
-  - Only Anthropic's provider reports one. No fallback to another model
-    (`plans/features/agent-refusals.md` has why, and the docs' rules).
+  - Only Anthropic's provider reports one. No fallback to another model: left
+    for later (`plans/features/agent-follow-ups.md`).
   - A new request to the model has to check for it, and log it.
 - `done` says how a turn ended if not with a reply that the model finished
   (`ended: TurnEnd` in `shared/types.ts`: `calls_cut_off`, `calls_failed`,

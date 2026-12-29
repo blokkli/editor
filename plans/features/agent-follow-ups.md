@@ -1,174 +1,214 @@
-# The agent's conversation: what's left
+# The agent: what's left
 
-The agent's history is no longer rewritten, and the panel and the server hold
-the same conversation (built 2026-12-18 to 2026-12-22;
-`docs/modules/agent/architecture.md` and the commits describe it). Known and
-left as it is:
+State on 2026-12-29, branch `poc-editorial-editing`. The system prompt was
+written anew on 2026-12-26 and checked with the model, and everything that came
+out of that check is built or closed. This file has only what is open. A done
+entry is deleted, and so is its plan file: git has the record
+(`git log --diff-filter=D --name-only -- plans/`). How it works is in
+`docs/modules/agent/` and the `agent` skill.
 
-- **Nothing limits a turn whose calls succeed.** The server ends a turn that
-  gets nowhere, but one that makes successful calls without end goes on until
-  the user stops it. Not seen: the most responses in a turn of the model test
-  were 11. A limit needs a measurement first, since a large page build can take
-  many times that.
-- **A whole page as one screenshot** (1440 × 8000 px) is scaled to 464 px in
-  width and can't be read. Split into several images it could, at about 15,000
-  tokens.
-- **Images come in by paste and drop only:** there's no button to choose a file,
-  and none can be added while a sent message is edited.
-- **The agent can't put an attached image on the page.** That needs an upload to
-  the media library. Proposed in `plans/features/agent-attached-image-upload.md`
-  (the editor's upload dialog from a tool, a label per image for the model to
-  name it by, the media placed with the tools there are). Left for later,
-  undecided (Jan, 2026-12-28): not important enough now.
-- **A conversation deleted in the conversations admin** while a panel shows it:
-  the panel isn't told, and its next save stores it again.
-- **A turn that a closed connection cut off** isn't recovered. The user gets
-  their message back in the input.
-- **A conversation that can't be continued** isn't shown read-only.
-- **A stored user message that fails its schema** gets a new id when it's read
-  (`app/helpers/parseConversationData.ts`) and would count as lost.
-- **The charts module doesn't label its charts by itself.** A chart is read by
-  its label, by a screen reader and by the agent (`role="img"` with an
-  `aria-label`, `agent-chart-labels.md`). ECharts writes one when its `aria`
-  option is on, and only the site's transform turns it on: the sandbox does,
-  with a description of its own (`chartTransform.ts`). A site that doesn't has
-  charts without a name, and the agent has their caption and footnotes only.
-  Left for later (Jan, 2026-12-27). To decide: whether the module turns it on,
-  and with which words: ECharts' own description is English unless the chart has
-  a locale, and garbles stacked charts (the sandbox's comment).
-- **axe doesn't test what is hidden:** a composition's closed dialog and
-  inactive tab, and a slide or a section that a field in proxy mode renders out
-  of sight. The read, the alt texts and the heading order have them. Proposed in
-  `plans/features/axe-hidden-content.md` (measured: the agent is told of a faint
-  text in the first tab and not of the same one in the second tab or in a
-  dialog). Left for later, undecided (Jan, 2026-12-28): compositions aren't
-  released.
-- **A toast lies over the panel's buttons** for the six seconds it's shown.
-- **A response that was stopped because it was bad** can't be rated.
-- **Every change of the agent applies at once:** no built-in tool sets
-  `requiresApproval`. Tools with a component of their own (text changes,
-  translations) ask in it.
-- **The user switches languages in the middle of a conversation:** the agent
-  keeps to the language of the first message until it's asked for another.
-- **A stopped response's output tokens** aren't counted, only its input: the API
-  reports them with a response's end, and an estimate from the text would leave
-  out the thinking (`agent-tokens-and-cost.md`).
-- **`retry_tool_call`** has no path for a property name with a "." (its parent
-  is replaced as a whole), and no handle for a server tool's refusal.
-- **No other model is asked after a request that the provider declines.** The
-  turn ends with a notice, and a declined rewrite fails
-  (`plans/features/agent-refusals.md`, built). Left for later (Jan, 2026-12-28):
-  Anthropic's fallback (`fallbacks: "default"`), which also needs the calls of a
-  response to wait for its end, and OpenAI's refusals, which aren't recognised.
-  To decide when the server's log shows declined requests ("The provider
-  declined a request").
-- **Anthropic's own tool search in place of `load_tools`** is an idea, not a
-  gap. The list of tools to load is a sixth of the system prompt and the tools
-  (4,800 characters, 53 entries, each a name and a sentence). With Anthropic's
-  tool (`tool_search_tool_bm25_20251119` or `tool_search_tool_regex_20251119`,
-  on Claude from 4.5 on) the model searches the names and descriptions of the
-  deferred tools on Anthropic's server, and the list could go, for a few lines
-  on what kinds of tools there are (the docs: "Add a system prompt section
-  describing available tool categories"). What it takes: its calls and results
-  are block types of their own (`server_tool_use`, `tool_search_tool_result`),
-  through the provider, the log, the guard and the transcript; OpenAI keeps
-  `load_tools`, so there are two ways then; and a model test of whether the
-  model finds the right tools by searching ("up to 5 by default") in place of
-  reading a list. The shorter entries came first (the system prompt's plan,
-  point 8): the list was 16,000 characters.
-- **The system prompt:** its model, its order, what conversations share of it in
-  the cache and its wording are a plan of their own, `agent-system-prompt.md`.
-  What its model test showed and what is still to decide of it:
-  `agent-system-prompt-model-test.md`, "To decide with Jan".
-- **The routing,** after its request was rewritten (2026-12-26; the numbers are
-  in `agent-system-prompt-model-test.md`, "The routing's request, rewritten"):
-  - **A rewrite of several texts starts without the tool for it.** For case 23
-    (two texts by their titles) the routing picks the rewriting skill, the style
-    guide and `get_all_page_content` all three times, and never
-    `delegate_text_rewrite`, which that skill no longer loads. The model loaded
-    it itself in case 23, in a request that only loads: 1.2 seconds and 0.4
-    cents. Left as it is (Jan, 2026-12-26): the skill's description doesn't say
-    to load the tool with it, which would cost its 725 tokens wherever the
-    routing then picked it for one short text.
-  - **A start with two reads of the same page.** For "Mach die Seite
-    attraktiver." the routing loaded `get_page_structure` and
-    `get_all_page_content` in the run `skills-2`, and the model called both in
-    its first response: 8,500 and 5,500 characters about the same 28 paragraphs.
-    In the run before it got the second alone. The two lines of the tools' list
-    don't say that one read is enough. In the routing's checks of 2026-12-27 it
-    got one read, then two in all three answers, then one read once and the
-    rewriting skill with the style guide twice: its picks differ with every
-    press. (A review's second read, for the UUIDs, is gone: the content read has
-    what the page shows since 2026-12-27, `agent-page-text-paragraphs.md`. Two
-    reads of the whole page are left, this entry's.) In the check after that
-    change (`content-read`), the routing picked `get_all_page_content` alone in
-    all three answers. One press. In the check of 2026-12-28
-    (`routing-leftovers`) one answer of three got both again, and the section
-    above the opening hours (case 12) got the structure with `search_text` in
-    two of three, where it got `find_paragraphs` before.
-  - **A fix of hard texts gets tools beside its skill.** For "Welche Texte
-    dieser Seite sind schwer zu lesen? Verbessere sie." one answer of three
-    picked `get_readability_issues`, `check_readability_for_texts`,
-    `delegate_text_rewrite` and `get_all_page_content` with the readability
-    skill, in the check of 2026-12-27 after the content read's line changed
-    (`content-read`). In the check before, none of the three did. To watch:
-    whether the line's "to find those to change" draws the read where the
-    skill's own tool is enough.
-  - **`find_paragraphs` is declared and called in no conversation** of any run
-    of the model test. Kept (Jan, 2026-12-28); the routing is no longer offered
-    it (`agent-routing-leftovers.md`). To look at again when the production
-    project's conversations show whether anything uses it.
-  - **An answer without a call:** nothing forces one any more. None in 126
-    answers, then one in 87 (2026-12-28, `routing-leftovers`): the response
-    ended with `tool_use`, and its call's input wasn't a JSON object. It is
-    logged. Nothing is loaded then, the agent talks in the interface's language,
-    and the request's tokens aren't counted: the route returns no usage without
-    an answer.
-  - **A change to a selected paragraph from the library gets the tool to write a
-    text:** `update_text_fields` (about 920 tokens) in 3 of 3 answers, also
-    after the library skill's line said that such a text is changed in the
-    library (`agent-routing-leftovers.md`, the check). The sentence stays (Jan,
-    2026-12-28). Left as it is: a rare case.
-  - **What the model loads after it has read the page** the routing can't know:
-    the library's skill for a table that turns out to come from it, a
-    paragraph's context. Six requests that only load in the run's 14
-    conversations, as before.
-  - **The report takes a skill's tools from the run's loads.** After a change of
-    a skill's `tools`, its "tools that came with the skills" are the old lists'
-    until a run of the model test has the new ones.
-  - **A read that the editor runs before the model's first request** was
-    measured and not proposed: a second saved, and about nothing in money.
+## How this list is worked
+
+- **One entry at a time, and Jan picks it.** Ask which one, with a short list of
+  candidates, before researching any.
+- **Proposed, decided, built.** The proposal has a recommendation from
+  measurements and primary sources, in a plan file here, committed as
+  `docs(plans)`. Jan decides. Then: specs first and seen failing,
+  `bun run verify`, the E2E specs that fit, one local commit for all of it
+  (code, docs, skill, plan), no push unless asked. The entry is deleted, and its
+  plan file with it; what is left of it becomes a line here.
+- **A check with the model is Jan's.** He runs the conversations in the editor's
+  "Model test" panel (`.claude/skills/agent/model-test/README.md`) and names the
+  run. Claude sends nothing to the real model. A handful of cheap cases, never a
+  long list. The result is a `docs(plans)` commit.
+- **A change of server code restarts the dev server** and drops an open
+  conversation: `ddev nuxt restart` between two conversations, and Jan reloads
+  the editor.
+- **Weigh by how the agent is used** (the one production project): many short
+  conversations of one task, new ones all the time, plans rarely. A
+  conversation's start counts most.
+
+## On another machine
+
+- **Not in the repository:** the stored runs of the model test
+  (`tmp/agent-test/`, 31 MB on the laptop), needed only to compare a new run
+  with an old one, and the secrets (`.ddev/.env.web`, with the model's key).
+- **After pulling:** `ddev start`, `bun install --frozen-lockfile` and
+  `bun run dev:prepare` in the container, `bun run styles:build`, then
+  `bun run dev:prepare` on the host last (the stub in `dist/` has the paths of
+  the side that ran it, and the host's `typecheck:playground` fails on the
+  container's). `ddev nuxt restart`, then `ddev bake`, `ddev bake --source=fr`
+  and `ddev bake --source=de` (the model test's pages are the German site's).
+
+## Numbers to compare with
+
+Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
+
+- **The head:** 10,850 tokens on the Strandbad page, 9,060 of them shared by
+  every page and user (the old prompt: 16,180). A token is 2.8 characters of the
+  head and 1.8 of a tool's JSON result.
+- **A conversation:** 7.0 cents, 5.4 without the head's write (20 conversations,
+  2026-12-27 and 28). The routing's loads at the start: 2,100 tokens.
+- **Against the old prompt,** over 13 conversations: 96 requests for 112, a
+  third less input, 90.5 cents for 127.6.
+- **The short run's first conversation** (cases 1 to 5): 27 to 31 requests.
+- **The composition guide** is about 19,000 tokens, in every request after it
+  was read.
+
+## Candidates for the next entry
+
+- **Three E2E specs time out when the whole suite runs, and pass alone:**
+  "clicking a nested field rect activates it, not the enclosing block rect"
+  (`diff-approval-grouping.test.ts`), "with Ctrl held, a double click opens the
+  block's form" (`features/editable-field/open.test.ts`), both at the test's 15
+  seconds and at no assertion, and the setup of
+  `features/agent/tools/get_all_page_content.test.ts` (seven pages at once, 30
+  seconds). Not looked into.
 - **A rewrite can add what the text didn't say.** "Etwas lockerer im Ton." made
   "einen Steg in den See" into "springen Sie vom Steg in den See", on a page
-  whose rules say not to jump from it (2026-12-28, run `reply-wording`, case 1).
-  The model flagged its sentence in the reply and changed it two requests later,
-  after it had read the rules. Neither the rewriting skill nor the system prompt
-  says that a rewrite keeps to the text's facts; the user sees the new text in
-  its approval. Seen once in six runs of the prompt.
-- **A code fence around a rewrite's response** would put its closing line into
-  the last field's text. Not seen: Claude Haiku 5.5 kept to the format in the
-  one response that was read (2026-12-25).
-- **The notice of an editor that another tab locks** shows the icon
-  `bk_mdi_select_window`. Jan asked for a better one than the first; whether
-  this is it was never said.
+  whose rules forbid it (run `reply-wording`). Neither the rewriting skill nor
+  the system prompt says that a rewrite keeps to the text's facts. Seen once in
+  six runs.
+- **What wasn't rewritten with the system prompt:** the summary's prompt, the
+  field edit streams' templates, and the charts skill's text (4,800 characters
+  that repeat its tools' descriptions).
 
-- **Two E2E specs time out when the whole suite runs, and pass alone**
-  (2026-12-26): "clicking a nested field rect activates it, not the enclosing
-  block rect" (`diff-approval-grouping.test.ts`: in both runs with other files
-  beside it, in none of four alone) and "with Ctrl held, a double click opens
-  the block's form" (`features/editable-field/open.test.ts`: in the one full
-  run). Both end at the test's 15 seconds, at no assertion. Not looked into. A
-  third on 2026-12-28, in a run of the agent's folder: the setup of
-  `features/agent/tools/get_all_page_content.test.ts`, which opens seven pages
-  at once, at its 30 seconds; it passed alone.
+## Proposed or noted, left for later (Jan)
 
-Never tried, only read in the docs or covered by unit specs: reasoning sent back
-to OpenAI (no key here), the routing with an OpenAI model now that no call is
-forced, a response with an empty text block before a reasoning block,
-`redacted_thinking` blocks, and `edits` in a `retry_tool_call` of the model.
+- **The agent can't put an attached image on the page:**
+  `agent-attached-image-upload.md`, undecided.
+- **axe doesn't test what is hidden** (a composition's closed dialog and
+  inactive tab, a block that a field in proxy mode renders out of sight):
+  `axe-hidden-content.md`, undecided. Compositions aren't released.
+- **The agent sees what it built** (a picture of a composition):
+  `plans/agent-sees-compositions.md`, the design is to decide.
+- **No other model is asked after a request that the provider declines.** The
+  turn ends with a notice. Anthropic's fallback (`fallbacks: "default"`) also
+  needs a response's calls to wait for its end; OpenAI's refusals aren't
+  recognised. To decide when the server's log shows declined requests ("The
+  provider declined a request").
+- **The charts module doesn't label its charts by itself.** A chart is read by
+  its `aria-label`, by a screen reader and by the agent. ECharts writes one when
+  its `aria` option is on, which only the site's transform does (the sandbox's
+  `chartTransform.ts`). To decide: whether the module turns it on, and with
+  which words (ECharts' own are English without a locale, and garble stacked
+  charts).
+- **Anthropic's tool search in place of `load_tools`** (an idea): the list of
+  tools to load is 4,800 characters of the head. Its calls and results are block
+  types of their own, OpenAI keeps `load_tools`, and it needs a model test of
+  whether the model finds the right tools by searching.
 
-Dropped: strict tool use (`strict: true`), which would keep the model from
-sending an input of the wrong shape. It wants every key of an object listed, and
-the tools it's for (the composition's, `add_paragraphs`) take objects whose keys
-aren't known ahead. A request also takes only 20 strict tools. Worth another
-look if the transcripts show calls refused for their shape.
+## To watch in the next runs
+
+- **A reply's remark on what no longer fits** stays as built (Jan, 2026-12-29).
+  In the short conversation one reply of nine had an offer that nothing called
+  for ("Zum Restaurant steht dort nichts").
+- **A plan rejected with a reason** is answered with a new plan. No run has
+  shown a reason that leaves one change, one that drops the task, or the message
+  after a rejection without a reason.
+- **The routing's picks differ by press.** Of three answers each in the last
+  check (`routing-leftovers`):
+  - a restructuring of the page got both reads of it in one
+    (`get_page_structure` and `get_all_page_content`), and the model calls both;
+  - a fix of hard texts got tools beside its skill in one;
+  - one answer of 213 came without a call (logged: nothing is loaded then, and
+    the agent talks in the interface's language).
+
+## Known and left as it is
+
+The conversation:
+
+- Nothing limits a turn whose calls succeed (the most responses in a turn of the
+  model test: 11). A limit needs a measurement first.
+- A turn that a closed connection cut off isn't recovered: the user gets their
+  message back in the input.
+- A conversation that can't be continued isn't shown read-only.
+- A conversation deleted in the admin while a panel shows it is stored again by
+  the panel's next save.
+- A stored user message that fails its schema gets a new id when it's read
+  (`app/helpers/parseConversationData.ts`) and would count as lost.
+- A summary that the provider declines reads as any error. A conversation over
+  its ceiling can't go on then, and nothing says to start a new one.
+- The user switches languages in the middle: the agent keeps to the first
+  message's until it's asked for another.
+- A stopped response's output tokens aren't counted: the API reports them with a
+  response's end.
+- Every change applies at once: no built-in tool sets `requiresApproval`.
+- `retry_tool_call` has no path for a property name with a ".", and no handle
+  for a server tool's refusal.
+
+The panel:
+
+- Images come in by paste and drop only, and none can be added while a sent
+  message is edited. A whole page as one screenshot can't be read (scaled to 464
+  px in width); split into several images it could, at about 15,000 tokens.
+- A toast lies over the panel's buttons for six seconds.
+- A response that was stopped because it was bad can't be rated.
+- The notice of an editor that another tab locks shows `bk_mdi_select_window`.
+  Whether that is the better icon Jan asked for was never said.
+
+The reads and the checks:
+
+- The read leaves an embed's `<iframe>` out: it doesn't say what is embedded.
+- `search_text` and `find_paragraphs` search an element's text, not its name (an
+  `aria-label`), and weren't looked at for blocks out of sight.
+- A finding in a block out of sight has no `field`.
+- `get_bundle_info` is still asked for the kinds of a type's content fields.
+- The German readability score takes the period of "Fr. 80.–" and "22.00 Uhr"
+  for a sentence's end (`getSentences`, the readability module's `builtin.ts`).
+
+The routing:
+
+- A rewrite of several texts starts without `delegate_text_rewrite`: the model
+  loads it itself (1.2 seconds, 0.4 cents). Left (Jan): the skill's description
+  stays.
+- `find_paragraphs` is called in no conversation of any run. Kept (Jan), and no
+  longer offered to the routing. To look at again with the production project's
+  conversations.
+- A change to a selected paragraph from the library gets `update_text_fields`
+  (920 tokens). A rare case, and the library skill's sentence stays (Jan).
+- What the model loads after it has read the page the routing can't know: six
+  requests that only load in a run's 14 conversations.
+- `bun run agent:routing` takes a skill's tools from the run's loads: after a
+  change of a skill's `tools`, a new run has to come first.
+- A read that the editor runs ahead of the model's first request was measured
+  and not proposed: a second saved, and about nothing in money.
+
+The model test doesn't reach a user whose skills or tools differ, nor debug
+mode. A code fence around a rewrite's response would end up in the last field's
+text: not seen.
+
+## For the release
+
+- **A spec that pins the stored conversation's schema to `STATE_VERSION`**
+  (`server/helpers/storedState.ts`), so that a change of the format fails until
+  the version is raised. Not before: until then the format may change.
+- **For the release notes:**
+  - conversations stored up to `2.0.0-alpha.74` can't be restored;
+  - a system prompt section has a `scope` (`site`, `skills`, `page`) in place of
+    `cacheGroup`;
+  - the tool `get_page_text` is gone (`get_all_page_content` has what a
+    paragraph shows);
+  - a model has an `effort`, and the sandbox runs `claude-sonnet-5-6` at
+    `medium`: the production project switches with the release (Jan);
+  - the "Analyze" panel no longer reports a page without an H2, and axe reports
+    what is the content's (`scope: 'page'` has the rest);
+  - the secrets' new names and the peer dependencies:
+    `plans/compositions-trial.md`.
+- **To ask about the production project:** whether a prompt or a skill of its
+  own names `get_page_text` or `find_paragraphs`; whether it relies on the "no
+  H2" finding; whether it has fields in proxy mode; whether its editors attach
+  images; whether its backend has an alt text generator.
+
+## Never tried
+
+Only read in the docs or covered by unit specs: reasoning sent back to OpenAI
+(no key here), the routing with an OpenAI model, a response with an empty text
+block before a reasoning block, `redacted_thinking` blocks, `edits` in a
+`retry_tool_call` of the model, and a response that the provider declines (it
+can't be asked for).
+
+Dropped: strict tool use (`strict: true`). It wants every key of an object
+listed, the tools it's for take objects whose keys aren't known ahead, and a
+request takes only 20 strict tools. Worth another look if transcripts show calls
+refused for their shape.
