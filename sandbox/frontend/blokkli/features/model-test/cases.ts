@@ -631,9 +631,9 @@ export const CONVERSATIONS: ModelTestConversation[] = [
           { type: 'do', text: 'Accept the changes.' },
         ],
         expected:
-          "One translation, of which only the text about the kiosk is offered, in French. The other texts stay as they are, the pool's name with them. The reply says that: what changed, and that the other texts were right. No read of the page after the translation.",
+          "One translation, of which only the text about the kiosk is offered, in French. The other texts stay as they are, the pool's name with them. The reply says that: what changed, and that the other texts were right. No call of auto_translate_paragraphs, and no read of the page after the translation.",
         finding:
-          "A text offered that says the same in other words; another name for the pool («Bains de plage», «piscine», «lido»); the kiosk's text still English, or not offered; a reply that says every text was translated anew; a read of the whole page to see what changed.",
+          "A text offered that says the same in other words; another name for the pool («Bains de plage», «piscine», «lido»); the kiosk's text still English, or not offered; the page's paragraphs given to the site's translation service; a reply that says every text was translated anew; a read of the whole page to see what changed.",
         remark:
           'How many texts the writer wrote again as they were, in place of leaving them out: the approval offers neither, but the response is longer.',
       },

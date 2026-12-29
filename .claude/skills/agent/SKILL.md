@@ -668,7 +668,11 @@ Tools use an MCP-inspired pattern with Zod schemas for parameters.
   the model gave the marked paragraphs to the service, whose description named
   outdated translations. The description now says what the service replaces,
   that it is for paragraphs without a translation, and that a paragraph with one
-  goes to `delegate_text_rewrite` with `translate`. Case 31 checks it.
+  goes to `delegate_text_rewrite` with `translate`, also when the user asks to
+  translate it anew. A first wording said that the service "translates every
+  text anew": asked to translate a page anew, the model gave it every paragraph.
+  So the description doesn't say of the service what a user may ask for. Cases
+  29 and 31 check it.
 - **The model learns a result's fields from the tool's description and from the
   result.** A result schema's `describe()` isn't sent (the server gets the tool
   stripped): name a field so that it says what it is.
