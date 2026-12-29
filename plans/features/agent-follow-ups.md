@@ -85,8 +85,10 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
 - **axe doesn't test what is hidden** (a composition's closed dialog and
   inactive tab, a block that a field in proxy mode renders out of sight):
   `axe-hidden-content.md`, undecided. Compositions aren't released.
-- **The agent takes screenshots of the page:** decided on 2026-12-29, being
-  built: `agent-takes-screenshots.md`.
+- **The agent takes screenshots of the page:** built on 2026-12-29
+  (`take_screenshot`). Open: the check with the model, the conversations
+  "Looking at the page" and "A custom section" and "Route the cases" before and
+  after: `agent-takes-screenshots.md`.
 - **No other model is asked after a request that the provider declines.** The
   turn ends with a notice. Anthropic's fallback (`fallbacks: "default"`) also
   needs a response's calls to wait for its end; OpenAI's refusals aren't

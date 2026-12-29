@@ -4,8 +4,27 @@ The agent changes how a page looks without seeing it. A tool gives it pictures
 of the rendered page: `take_screenshot`. The investigation and the trial with
 the model are in `plans/agent-sees-compositions.md`.
 
-- **Status:** decided on 2026-12-29, being built. The trial's code was never
-  committed; a copy is in `tmp/poc-take-screenshot/` (untracked), for step 2.
+- **Status:** built on 2026-12-29 (`3bc0de8e3`, `4cb131efb`), with its specs,
+  docs and skills. **Open: the check with the model** (step 6 of the
+  verification), which is Jan's to run. Then the last commit: this file and
+  `plans/agent-sees-compositions.md` deleted, the follow-ups below added. The
+  trial's code was never committed; a copy is in `tmp/poc-take-screenshot/`
+  (untracked).
+- **Checked:** all gates of `bun run verify`; the E2E specs of
+  `features/agent/` and `features/composition/` (61 files) and the model test
+  panel's; the two new specs and the images spec against the production build
+  (before the review's fixes, which change no markup or request); the head map
+  before and after (54 tools to load for 53, 100 characters more in the list of
+  tools, nothing else moved); the pictures at a device pixel ratio of 2; the
+  tool's row looked at in the editor.
+- **A review of the diff** (2026-12-29) had six findings. Fixed, each with a
+  spec seen failing: a paragraph's next screens with `skip` went on below the
+  paragraph; a screen listed paragraphs beside the window; one device without a
+  picture lost the other devices' pictures; a summary that was only for a
+  picture's room and failed ended the turn; a need for room outlived its turn.
+  Answered, not changed: a picture that two results of one response have is
+  lost in both when only the second found no room (a lost image is recorded on
+  its entry by id; the summary that follows makes room for another look).
 - **Two parts:** a tool's result can have images (protocol, log, providers,
   panel), then the tool. The trial sent bytes inside the result and only
   Anthropic's provider knew them: no restore, no limits, no second provider.
@@ -264,3 +283,8 @@ In `agent-follow-ups.md` once this is built:
 - `QueryResult.images` for projects' own tools: document it once its edges are
   settled.
 - A screenshot of a paragraph under a sticky header.
+- A lost image of a result is recorded on its entry by id: marked on the
+  result's own image, two results of a response with the same picture could
+  differ (see the review above). Only worth it if it's ever seen.
+- The model test's fixtures have no paragraph beside the window (a carousel):
+  that a screen doesn't list one has a unit spec only.
