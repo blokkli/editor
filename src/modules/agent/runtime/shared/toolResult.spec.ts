@@ -159,4 +159,51 @@ describe('ToolResult', () => {
       })
     })
   })
+
+  describe('with images', () => {
+    const cat = { id: 'a'.repeat(64), width: 40, height: 30 }
+    const dog = { id: 'b'.repeat(64), width: 80, height: 60 }
+
+    it('names them in its block, in their order', () => {
+      const result = ToolResult.of({ text: 'Two.' }).withImages([cat, dog])
+      expect(result.toBlock('t1')).toEqual({
+        type: 'tool_result',
+        tool_use_id: 't1',
+        content: '{"text":"Two."}',
+        images: [cat, dog],
+      })
+      expect(result.keptImages).toEqual([cat, dog])
+      expect(result.lostImages).toEqual([])
+    })
+
+    it('knows which of them the model can not get', () => {
+      const result = ToolResult.of({}).withImages([cat, dog], [dog.id])
+      // The block names every image: which are lost is the entry's to say.
+      expect(result.toBlock('t1').images).toEqual([cat, dog])
+      expect(result.keptImages).toEqual([cat])
+      expect(result.lostImages).toEqual([dog.id])
+    })
+
+    it('is as it was without any', () => {
+      const result = ToolResult.of({ text: 'None.' })
+      expect(result.withImages([])).toBe(result)
+      expect(result.toBlock('t1')).not.toHaveProperty('images')
+      expect(result.keptImages).toEqual([])
+    })
+
+    // The API may refuse an error result that has an image, and the entry
+    // would then fail every request after it.
+    it('has none as an error', () => {
+      for (const failed of [
+        ToolResult.error('Not now.'),
+        ToolResult.denied('Not you.'),
+        ToolResult.of({ error: 'The page is gone.' }),
+      ]) {
+        const result = failed.withImages([cat], [])
+        expect(result.toBlock('t1')).not.toHaveProperty('images')
+        expect(result.keptImages).toEqual([])
+        expect(result.lostImages).toEqual([])
+      }
+    })
+  })
 })

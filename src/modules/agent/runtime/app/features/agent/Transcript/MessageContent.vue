@@ -71,6 +71,21 @@
               }}
             </span>
           </div>
+          <!-- Before the text, as the model gets them. -->
+          <div
+            v-for="(image, k) in block.images"
+            :key="k"
+            class="text-teal-dark text-xs font-sans"
+          >
+            {{
+              $t('aiAgentTranscriptImage', 'Image (@width × @height)')
+                .replace('@width', String(image.width))
+                .replace('@height', String(image.height))
+            }}
+            <span v-if="image.lost" class="text-red-dark ml-5">
+              {{ $t('aiAgentImageMissing', 'Image no longer available') }}
+            </span>
+          </div>
           <pre class="bk-agent-transcript-block">{{
             formatMaybeJson(block.content)
           }}</pre>

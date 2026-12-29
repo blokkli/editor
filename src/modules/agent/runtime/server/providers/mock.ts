@@ -127,8 +127,15 @@ function assertImages({ messages, images }: StreamOptions): void {
   for (const { content } of messages) {
     if (typeof content === 'string') continue
     for (const block of content) {
-      if (block.type === 'image' && !images?.(block.id)) {
-        throw new Error(`The request has no bytes of the image "${block.id}".`)
+      const named =
+        block.type === 'image'
+          ? [block]
+          : block.type === 'tool_result'
+            ? (block.images ?? []).filter((image) => !image.lost)
+            : []
+      for (const { id } of named) {
+        if (images?.(id)) continue
+        throw new Error(`The request has no bytes of the image "${id}".`)
       }
     }
   }

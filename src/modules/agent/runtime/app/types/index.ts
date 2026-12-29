@@ -72,6 +72,20 @@ export type QueryResult<T = unknown> = {
    * the selection — that belongs to the user.
    */
   affectedUuids?: string[]
+  /**
+   * Images that the model gets beside the result, and the user in the
+   * tool's row: a screenshot. The model reads them before the result's
+   * text, each named by its place ("Picture 1"), which is how the text
+   * refers to them. `MAX_RESULT_IMAGES` at most; none where the agent takes
+   * no images.
+   */
+  images?: ToolImage[]
+}
+
+/** An image that a tool returns: what it's made of, and its name for the user. */
+export type ToolImage = {
+  source: Blob | HTMLCanvasElement
+  name?: string
 }
 
 /**
@@ -117,7 +131,7 @@ export type ComponentToolResult<T = Record<string, unknown>> = T & {
  */
 export type ToolOutcome =
   | { ok: false; error: string; denied?: true }
-  | { ok: true; result: unknown; meta: ToolMeta }
+  | { ok: true; result: unknown; meta: ToolMeta; images?: ToolImage[] }
 
 /**
  * Hierarchical API surface exposed via `provide(INJECT_AGENT_APP, ...)`.
@@ -491,6 +505,15 @@ const conversationItemBase = z.object({
   timestamp: z.number(),
 })
 
+/** An image of the conversation: only its name, see {@link ImageAttachment}. */
+const imageAttachmentSchema = z.object({
+  type: z.literal('image'),
+  id: z.string(),
+  width: z.number(),
+  height: z.number(),
+  name: z.string().optional(),
+})
+
 /**
  * A user message in the conversation history.
  */
@@ -519,13 +542,7 @@ const userConversationItemSchema = conversationItemBase.extend({
           content: z.string(),
           format: z.enum(['plaintext', 'markdown', 'html', 'csv', 'code']),
         }),
-        z.object({
-          type: z.literal('image'),
-          id: z.string(),
-          width: z.number(),
-          height: z.number(),
-          name: z.string().optional(),
-        }),
+        imageAttachmentSchema,
       ]),
     )
     .optional(),
@@ -601,6 +618,8 @@ const toolConversationItemSchema = conversationItemBase.extend({
   tool: z.string(),
   label: z.string(),
   status: z.enum(['active', 'success', 'error']),
+  /** The images that the tool returned beside its result: what the model saw. */
+  images: z.array(imageAttachmentSchema).optional(),
 })
 
 /**
@@ -735,8 +754,8 @@ export type TextAttachment = {
 }
 
 /**
- * An image the user attached. Only its name: `agent.images` has its bytes,
- * for as long as the browser keeps them.
+ * An image the user attached, or one that a tool returned. Only its name:
+ * `agent.images` has its bytes, for as long as the browser keeps them.
  */
 export type ImageAttachment = {
   type: 'image'
@@ -744,7 +763,7 @@ export type ImageAttachment = {
   id: string
   width: number
   height: number
-  /** The file's name. */
+  /** The file's name, or what the tool calls it. */
   name?: string
 }
 

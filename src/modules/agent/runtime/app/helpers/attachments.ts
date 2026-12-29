@@ -28,13 +28,18 @@ export function attachedImages(
   return attachments.filter((attachment) => attachment.type === 'image')
 }
 
-/** The images of a conversation's messages. */
+/**
+ * The images of a conversation: those of the user's messages, and those
+ * that the tools returned.
+ */
 export function conversationImages(
   items: ConversationItem[],
 ): ImageAttachment[] {
-  return items.flatMap((item) =>
-    item.type === 'user' ? attachedImages(item.attachments) : [],
-  )
+  return items.flatMap((item) => {
+    if (item.type === 'user') return attachedImages(item.attachments)
+    if (item.type === 'tool') return item.images ?? []
+    return []
+  })
 }
 
 /** Whether a message has words, and not only images. */

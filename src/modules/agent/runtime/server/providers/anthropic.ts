@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import type { MessageStream } from '@anthropic-ai/sdk/lib/MessageStream'
 import type {
   ContentBlock,
+  ImageBlockParam,
   MessageParam,
   TextBlockParam,
   Tool,
@@ -17,11 +18,19 @@ import type {
   StreamOptions,
   StreamEvent,
 } from './types'
-import type { ClientToolDefinition } from '../../shared/types'
+import type {
+  ClientToolDefinition,
+  GenericToolResultBlock,
+} from '../../shared/types'
 import type { SystemPromptBlock } from '../system-prompts/types'
 import type { MessageStreamParams } from '@anthropic-ai/sdk/resources'
 import { toolUseEvent } from './toolUse'
-import { hiddenBytes, IMAGE_MEDIA_TYPE, LOST_IMAGE } from '../helpers/images'
+import {
+  hiddenBytes,
+  IMAGE_MEDIA_TYPE,
+  LOST_IMAGE,
+  pictureName,
+} from '../helpers/images'
 import type { ImageSource } from '../helpers/images'
 import { noteAsText } from '../helpers/notes'
 
@@ -120,15 +129,8 @@ function convertBlock(
       return block.block as unknown as BlockParam
     case 'note':
       return { type: 'text', text: noteAsText(block) }
-    case 'image': {
-      const data = images?.(block.id)
-      return data
-        ? {
-            type: 'image',
-            source: { type: 'base64', media_type: IMAGE_MEDIA_TYPE, data },
-          }
-        : { type: 'text', text: LOST_IMAGE }
-    }
+    case 'image':
+      return imageBlock(images?.(block.id))
     case 'tool_use':
       return {
         type: 'tool_use',
@@ -148,10 +150,41 @@ function convertBlock(
                 type: 'tool_reference' as const,
                 tool_name: name,
               }))
-            : block.content,
+            : resultContent(block, images),
         is_error: block.is_error,
       }
   }
+}
+
+/** An image with its bytes, or the sentence that stands for a lost one. */
+function imageBlock(
+  data: string | undefined,
+): TextBlockParam | ImageBlockParam {
+  return data
+    ? {
+        type: 'image',
+        source: { type: 'base64', media_type: IMAGE_MEDIA_TYPE, data },
+      }
+    : { type: 'text', text: LOST_IMAGE }
+}
+
+/**
+ * What a tool returned: its text, after its images if it has any. Each image
+ * comes after its name, by which the text can tell them apart, and the text
+ * last: the model reads what is said about an image better after it.
+ */
+function resultContent(
+  block: GenericToolResultBlock,
+  images?: ImageSource,
+): string | (TextBlockParam | ImageBlockParam)[] {
+  if (!block.images?.length) return block.content
+  return [
+    ...block.images.flatMap((image, index) => [
+      { type: 'text' as const, text: pictureName(index) },
+      imageBlock(image.lost ? undefined : images?.(image.id)),
+    ]),
+    { type: 'text', text: block.content },
+  ]
 }
 
 /**

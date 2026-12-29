@@ -365,4 +365,44 @@ describe('createMockProvider', () => {
     ctrl.abort()
     expect(await run(script, { signal: ctrl.signal })).toEqual([])
   })
+
+  // The server either has an image's bytes or says that it's gone: a request
+  // that names one without them is a fault that the E2E specs then see.
+  describe('a request that names an image', () => {
+    const ref = (id: string) => ({ id, width: 40, height: 30 })
+    const images = (id: string) => (id === 'a' ? 'Ynl0ZXM=' : undefined)
+    const withResult = (extra: Record<string, unknown>): GenericMessage[] => [
+      {
+        role: 'user',
+        content: [
+          { type: 'tool_result', tool_use_id: 't1', content: '{}', ...extra },
+        ],
+      },
+    ]
+
+    it('fails without the bytes of an image of a message', async () => {
+      const messages: GenericMessage[] = [
+        { role: 'user', content: [{ type: 'image', ...ref('b') }] },
+      ]
+      await expect(run([], { messages, images })).rejects.toThrow(
+        'no bytes of the image "b"',
+      )
+    })
+
+    it("fails without the bytes of an image of a tool's result", async () => {
+      const messages = withResult({ images: [ref('a'), ref('b')] })
+      await expect(run([], { messages, images })).rejects.toThrow(
+        'no bytes of the image "b"',
+      )
+    })
+
+    it('plays when the bytes are there, or the image is told as lost', async () => {
+      const messages = withResult({
+        images: [ref('a'), { ...ref('b'), lost: true }],
+      })
+      expect(await run([], { messages, images })).toEqual([
+        { type: 'message_end', stop_reason: 'end_turn' },
+      ])
+    })
+  })
 })

@@ -36,6 +36,26 @@ const tool = (
   status,
 })
 
+/** A tool's row with the images that the tool returned. */
+const toolWithImages = (
+  label: string,
+  sizes: [width: number, height: number, name: string][],
+): ConversationItem => ({
+  ...base(),
+  type: 'tool',
+  callId: `call-${count}`,
+  tool: 'story_tool',
+  label,
+  status: 'success',
+  images: sizes.map(([width, height, name]) => ({
+    type: 'image',
+    id: `story-${width}-${height}`,
+    width,
+    height,
+    name,
+  })),
+})
+
 const serverTool = (
   name: 'load_skills' | 'create_plan' | 'complete_plan_step' | 'plan_completed',
   label: string,
@@ -81,6 +101,18 @@ const turn: ConversationItem[] = [
   ),
 ]
 
+/** A turn in which the model looks at the page. */
+const looked: ConversationItem[] = [
+  user('Is the table of the opening hours easy to read on a phone?'),
+  toolWithImages('Took 2 screenshots', [
+    [2400, 844, 'Phone'],
+    [2572, 900, 'Desktop'],
+  ]),
+  assistant(
+    'On a phone, the last column is cut off: the table is wider than the screen. On a desktop it fits.',
+  ),
+]
+
 export default defineEditorSnippet({
   id: 'agent-conversation',
   label: 'Conversation',
@@ -121,6 +153,18 @@ export default defineEditorSnippet({
         history: turn.slice(0, 3),
         activeItem: activeTool('Adding 2 paragraphs'),
       }),
+    },
+    {
+      label: 'A tool with images',
+      description:
+        'What a tool returned for the model to look at, below its row: here two screenshots, of six screens of a phone and of two of a desktop. A click opens one large.',
+      render: stage({ history: looked }),
+    },
+    {
+      label: 'A tool with images that are gone',
+      description:
+        'In another browser than the one the conversation was held in, or after a while.',
+      render: stage({ history: looked, imagesGone: true }),
     },
     {
       label: 'Thinking',

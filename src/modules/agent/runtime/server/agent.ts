@@ -113,6 +113,7 @@ const websocket: Partial<Hooks> = {
             denied: data.denied,
             skipLlmResponse: data.skipLlmResponse,
             pageChanges: data.pageChanges,
+            images: data.images,
           })
           break
 

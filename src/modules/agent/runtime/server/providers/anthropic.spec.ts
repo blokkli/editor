@@ -423,6 +423,108 @@ describe('an image', () => {
   })
 })
 
+describe("the images of a tool's result", () => {
+  const ref = (id: string) => ({ id, width: 40, height: 30 })
+  const images = (id: string) => (id === 'a' ? 'Ynl0ZXM=' : undefined)
+  const source = { type: 'base64', media_type: 'image/jpeg', data: 'Ynl0ZXM=' }
+  const LOST = text("[An image was here. It's no longer available.]")
+  const result = (extra: Record<string, unknown>): GenericMessage[] => [
+    {
+      role: 'user',
+      content: [
+        {
+          type: 'tool_result',
+          tool_use_id: 't1',
+          content: '{"screenshots":"Picture 1: phone."}',
+          ...extra,
+        },
+      ],
+    },
+  ]
+
+  // Before the text: the model reads what is said about an image better
+  // after it. Each is named, so that the text can tell them apart.
+  it('come before its text, each after its name', () => {
+    expect(
+      convertMessages(result({ images: [ref('a'), ref('a')] }), all, images),
+    ).toEqual([
+      {
+        role: 'user',
+        content: [
+          {
+            type: 'tool_result',
+            tool_use_id: 't1',
+            content: [
+              text('Picture 1:'),
+              { type: 'image', source },
+              text('Picture 2:'),
+              { type: 'image', source },
+              text('{"screenshots":"Picture 1: phone."}'),
+            ],
+            is_error: undefined,
+          },
+        ],
+      },
+    ])
+  })
+
+  it('are a sentence each when they are lost, or without bytes', () => {
+    const [message] = convertMessages(
+      result({ images: [{ ...ref('a'), lost: true }, ref('b'), ref('a')] }),
+      all,
+      images,
+    )
+    expect(message!.content).toMatchObject([
+      {
+        content: [
+          text('Picture 1:'),
+          LOST,
+          text('Picture 2:'),
+          LOST,
+          text('Picture 3:'),
+          { type: 'image', source },
+          text('{"screenshots":"Picture 1: phone."}'),
+        ],
+      },
+    ])
+  })
+
+  it('leave a result without any as the text it was', () => {
+    expect(convertMessages(result({}), all, images)).toMatchObject([
+      { content: [{ content: '{"screenshots":"Picture 1: phone."}' }] },
+    ])
+    expect(convertMessages(result({ images: [] }), all, images)).toMatchObject([
+      { content: [{ content: '{"screenshots":"Picture 1: phone."}' }] },
+    ])
+  })
+
+  // The API takes nothing beside the names of the tools.
+  it('are left out of a result that makes tools available', () => {
+    const [message] = convertMessages(
+      result({ images: [ref('a')], references: ['search_text'] }),
+      all,
+      images,
+    )
+    expect(message!.content).toMatchObject([
+      { content: [{ type: 'tool_reference', tool_name: 'search_text' }] },
+    ])
+  })
+
+  it('have no bytes in the request that the transcript shows', () => {
+    const config = { apiKey: 'key', model: 'claude-sonnet-5-6' }
+    const options = {
+      systemPrompt: [],
+      tools: [],
+      messages: result({ images: [ref('a')] }),
+      images,
+    }
+    expect(JSON.stringify(buildRequest(config, options))).toContain('Ynl0ZXM=')
+    const shown = JSON.stringify(debugPayload(config, options))
+    expect(shown).not.toContain('Ynl0ZXM=')
+    expect(shown).toContain('"type":"image"')
+  })
+})
+
 describe('convertTools', () => {
   it('defers the tools that are loaded on demand, and marks none', () => {
     const schema = { type: 'object', properties: {} }

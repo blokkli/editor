@@ -842,7 +842,7 @@ export default function agentProvider({
         // have pasted others meanwhile.
         isTooMany = isFull()
         if (isTooMany) break
-        const image = await images.attach(file)
+        const image = await images.attach(file, file.name)
         if (!image) {
           unreadable.push(file.name)
           continue

@@ -3,6 +3,7 @@ import type {
   GenericSkillBlock,
   GenericTextBlock,
   GenericToolUseBlock,
+  ImageRef,
 } from '../../../shared/types'
 import { ToolResult } from '../../../shared/toolResult'
 import { samePlan } from '../../helpers/plan'
@@ -118,6 +119,14 @@ export class Round {
     return this.blocks.filter((block) => block.type === 'tool_use')
   }
 
+  /**
+   * The images of the results so far that the model gets. They take room in
+   * every request from now on, and the log doesn't count them yet.
+   */
+  get keptImages(): ImageRef[] {
+    return [...this.results.values()].flatMap((result) => result.keptImages)
+  }
+
   /** Whether a tool has returned a result in this round. */
   get hasResults(): boolean {
     return this.results.size > 0
@@ -170,18 +179,25 @@ export class Round {
 
     const calls = this.calls
     if (!calls.length) return
+    const results = calls.map((call) => ({
+      call,
+      // The API refuses a call without a result.
+      result:
+        this.results.get(call.id) ??
+        ToolResult.error("The tool call wasn't run."),
+    }))
+    // The images of the results that the model can't get. By their id, as
+    // for a message: a picture that two results of the response have is
+    // lost in both when the second found no room. The summary that follows
+    // makes room for another look.
+    const lostImages = results.flatMap(({ result }) => result.lostImages)
     log.append({
       kind: 'results',
       // A copy: the plan goes on changing.
       ...(samePlan(plan, log.plan) ? {} : { plan: structuredClone(plan) }),
+      ...(lostImages.length ? { lostImages } : {}),
       blocks: [
-        ...calls.map((call) =>
-          // The API refuses a call without a result.
-          (
-            this.results.get(call.id) ??
-            ToolResult.error("The tool call wasn't run.")
-          ).toBlock(call.id),
-        ),
+        ...results.map(({ call, result }) => result.toBlock(call.id)),
         ...this.after,
       ],
     })

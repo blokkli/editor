@@ -32,6 +32,10 @@
       >
         {{ detail }}
       </div>
+      <!-- What the tool made for the user to look at: always in view. -->
+      <div v-if="$slots.below" class="pl-25 pt-5">
+        <slot name="below" />
+      </div>
       <TransitionHeight
         v-if="$slots.default && expandable"
         :duration="200"

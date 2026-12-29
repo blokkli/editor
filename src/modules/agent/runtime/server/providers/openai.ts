@@ -1,7 +1,9 @@
 import OpenAI from 'openai'
 import type {
   ResponseInputContent,
+  ResponseInputImage,
   ResponseInputItem,
+  ResponseInputText,
   ResponseReasoningItem,
   Tool as ResponseTool,
 } from 'openai/resources/responses/responses'
@@ -16,7 +18,12 @@ import type {
 import type { ClientToolDefinition } from '../../shared/types'
 import type { ResponseCreateAndStreamParams } from 'openai/lib/responses/ResponseStream.mjs'
 import { toolUseEvent } from './toolUse'
-import { hiddenBytes, IMAGE_MEDIA_TYPE, LOST_IMAGE } from '../helpers/images'
+import {
+  hiddenBytes,
+  IMAGE_MEDIA_TYPE,
+  LOST_IMAGE,
+  pictureName,
+} from '../helpers/images'
 import type { ImageSource } from '../helpers/images'
 import { noteAsText } from '../helpers/notes'
 
@@ -33,6 +40,19 @@ function userContent(
     part.type === 'input_text' ? [part.text] : [],
   )
   return texts.length === parts.length ? texts.join('\n') : parts
+}
+
+/** An image with its bytes, or the sentence that stands for a lost one. */
+function imagePart(
+  data: string | undefined,
+): ResponseInputText | ResponseInputImage {
+  return data
+    ? {
+        type: 'input_image',
+        image_url: `data:${IMAGE_MEDIA_TYPE};base64,${data}`,
+        detail: 'auto',
+      }
+    : { type: 'input_text', text: LOST_IMAGE }
 }
 
 /**
@@ -117,23 +137,24 @@ export function convertMessages(
         } else if (block.type === 'note') {
           addText(noteAsText(block))
         } else if (block.type === 'image') {
-          const data = images?.(block.id)
-          if (data) {
-            parts.push({
-              type: 'input_image',
-              image_url: `data:${IMAGE_MEDIA_TYPE};base64,${data}`,
-              detail: 'auto',
-            })
-          } else {
-            addText(LOST_IMAGE)
-          }
+          parts.push(imagePart(images?.(block.id)))
         } else if (block.type === 'tool_result') {
           // What comes before the tool result
           flush()
           result.push({
             type: 'function_call_output',
             call_id: block.tool_use_id,
-            output: block.content,
+            // The text, after the result's images if it has any: each after
+            // its name, by which the text can tell them apart.
+            output: block.images?.length
+              ? [
+                  ...block.images.flatMap((image, index) => [
+                    { type: 'input_text' as const, text: pictureName(index) },
+                    imagePart(image.lost ? undefined : images?.(image.id)),
+                  ]),
+                  { type: 'input_text', text: block.content },
+                ]
+              : block.content,
           })
         }
       }

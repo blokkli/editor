@@ -52,7 +52,8 @@ export type LogEntry = {
   language?: string
   /**
    * The ids of the entry's images that the model can't get: a sentence is
-   * sent in their place, from here on.
+   * sent in their place, from here on. The images of a message, and those
+   * of a tool's result.
    */
   lostImages?: string[]
   blocks: GenericContentBlock[]
@@ -109,7 +110,8 @@ function numberOf(entry: LogEntry): number {
  *
  * Two things of an entry can be left out of what is sent: the model's
  * reasoning, once it's no longer valid ({@link forgetReasoning}), and an
- * image whose bytes are gone ({@link loseImages}).
+ * image that the model can't get ({@link loseImages}, or lost when its entry
+ * was recorded).
  */
 export class ConversationLog {
   private list: LogEntry[] = []
@@ -183,10 +185,24 @@ export class ConversationLog {
     return this.list.filter((e) => e.kind === 'prompt' && !e.harness)
   }
 
-  /** The images that a request sends, in order. */
+  /**
+   * The images that a request sends, in order: those of the messages, and
+   * those of the tools' results.
+   */
   get images(): GenericImageBlock[] {
     return this.list.flatMap((entry) =>
-      this.sentBlocks(entry).filter((block) => block.type === 'image'),
+      this.sentBlocks(entry).flatMap((block): GenericImageBlock[] => {
+        if (block.type === 'image') return [block]
+        if (block.type !== 'tool_result') return []
+        return (block.images ?? [])
+          .filter((image) => !image.lost)
+          .map(({ id, width, height }) => ({
+            type: 'image',
+            id,
+            width,
+            height,
+          }))
+      }),
     )
   }
 
@@ -319,6 +335,9 @@ export class ConversationLog {
     this.append({
       kind: 'results',
       harness: true,
+      ...(result.lostImages.length
+        ? { lostImages: [...result.lostImages] }
+        : {}),
       blocks: [result.toBlock(id), ...after],
     })
   }
@@ -419,9 +438,15 @@ export class ConversationLog {
     )
     if (!lost.size) return false
     this.list = this.list.map((entry) => {
-      const ids = entry.blocks.flatMap((block) =>
-        block.type === 'image' && lost.has(block.id) ? [block.id] : [],
-      )
+      const ids = entry.blocks
+        .flatMap((block) => {
+          if (block.type === 'image') return [block.id]
+          if (block.type === 'tool_result') {
+            return (block.images ?? []).map((image) => image.id)
+          }
+          return []
+        })
+        .filter((id) => lost.has(id) && !entry.lostImages?.includes(id))
       return ids.length
         ? { ...entry, lostImages: [...(entry.lostImages ?? []), ...ids] }
         : entry
@@ -458,7 +483,10 @@ export class ConversationLog {
 
   /**
    * The blocks of an entry as a request sends them: all of them, but for
-   * reasoning that was forgotten and images that were lost.
+   * reasoning that was forgotten and images that were lost. A lost image of
+   * a message is the sentence that stands in its place; one of a tool's
+   * result is marked, and the provider writes the sentence where it puts the
+   * result's images.
    */
   sentBlocks(entry: LogEntry): GenericContentBlock[] {
     const blocks =
@@ -467,11 +495,20 @@ export class ConversationLog {
         : entry.blocks
     const { lostImages } = entry
     if (!lostImages) return blocks
-    return blocks.map((block) =>
-      block.type === 'image' && lostImages.includes(block.id)
-        ? { type: 'text', text: LOST_IMAGE }
-        : block,
-    )
+    return blocks.map((block): GenericContentBlock => {
+      if (block.type === 'image' && lostImages.includes(block.id)) {
+        return { type: 'text', text: LOST_IMAGE }
+      }
+      if (block.type === 'tool_result' && block.images) {
+        return {
+          ...block,
+          images: block.images.map((image) =>
+            lostImages.includes(image.id) ? { ...image, lost: true } : image,
+          ),
+        }
+      }
+      return block
+    })
   }
 
   /**

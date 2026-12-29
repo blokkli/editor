@@ -147,7 +147,12 @@ type ClientToolResult = {
   skipLlmResponse?: boolean
   /** What the user changed on the page up to this call. */
   pageChanges?: PageChanges
+  /** The images that the tool returned beside its result. */
+  images?: ImageRef[]
 }
+
+/** A call's result, with the bytes that came ahead of it. */
+type ReceivedToolResult = ClientToolResult & { received: ImageStore }
 
 /**
  * How long the editor has to return the results of its running tool calls
@@ -202,12 +207,20 @@ export class Session {
   /** The bytes of the images that the log names. */
   private images = new ImageStore()
 
-  /** Those that came for the message, or the restore, that follows them. */
+  /**
+   * Those that came for the message, the tool's result or the restore that
+   * follows them.
+   */
   private receivedImages = new ImageStore()
+  /**
+   * An image of a tool's result found no room since the loop last looked:
+   * a reason to start again from a summary, which makes room.
+   */
+  private imageFoundNoRoom = false
   pendingToolCalls = new Map<
     string,
     {
-      resolve: (result: ClientToolResult) => void
+      resolve: (result: ReceivedToolResult) => void
       reject: (error: Error) => void
     }
   >()
@@ -465,11 +478,17 @@ export class Session {
     this.lastDebugPayload = null
   }
 
+  /**
+   * The editor's result of a tool call. Its images are those that came
+   * before it ({@link receiveImage}): taken whether or not anybody waits for
+   * the result, so that none is left for a message to come.
+   */
   resolveToolResult(callId: string, result: ClientToolResult): void {
+    const received = this.takeReceivedImages()
     const pending = this.pendingToolCalls.get(callId)
     if (pending) {
       if (result.pageChanges) this.reportedChanges.push(result.pageChanges)
-      pending.resolve(result)
+      pending.resolve({ ...result, received })
     }
   }
 
@@ -545,14 +564,15 @@ export class Session {
   }
 
   /**
-   * An image of the message, or of the stored conversation, that comes next.
-   * Over the limit it's not taken: the model is then told that there was one.
+   * An image of the message, of the tool's result or of the stored
+   * conversation that comes next. Over the limit it's not taken: the model
+   * is then told that there was one.
    */
   receiveImage(image: ImageUpload): void {
     this.receivedImages.add(image)
   }
 
-  /** The images that came since the last message or restore. */
+  /** The images that came since the last message, result or restore. */
   private takeReceivedImages(): ImageStore {
     const images = this.receivedImages
     this.receivedImages = new ImageStore()
@@ -941,6 +961,9 @@ export class Session {
     const MAX_HIDDEN_VALIDATION_FAILURES = 2
 
     try {
+      // A need for room is the turn's that had it: one that ended before
+      // its next request (a stop) may have been replaced since.
+      this.imageFoundNoRoom = false
       // A conversation over its ceiling starts again from a summary, before
       // this message joins it. A summary that fails leaves the conversation
       // as it was: the message is still recorded, so that its retry can
@@ -1100,16 +1123,30 @@ export class Session {
         // Over the ceiling in the middle of the work: the conversation
         // starts again from a summary, and the model goes on from it. The
         // response before is recorded with its results, so no call is cut
-        // from its result.
-        if (this.overCeiling()) {
-          const summarised = await this.summarise({
-            peer,
-            head,
-            apiKey,
-            signal,
-            state,
-            midTurn: true,
-          })
+        // from its result. The same when an image of a result found no
+        // room: nothing else makes room before the turn ends.
+        const needsRoom = this.needsImageRoom()
+        const overCeiling = this.overCeiling()
+        if (overCeiling || needsRoom) {
+          let summarised = true
+          try {
+            summarised = await this.summarise({
+              peer,
+              head,
+              apiKey,
+              signal,
+              state,
+              midTurn: true,
+            })
+          } catch (error) {
+            if (overCeiling) throw error
+            // It was for the images to come: the one without room is
+            // recorded as lost, and the turn goes on as it is.
+            console.warn(
+              '[blokkli agent] No summary to make room for images:',
+              error,
+            )
+          }
           if (!summarised) break
         }
 
@@ -1353,6 +1390,7 @@ export class Session {
                       callId,
                       input: made.input,
                       peer,
+                      round,
                     }),
                   ),
                 )
@@ -1568,16 +1606,66 @@ export class Session {
   /**
    * How many more images the conversation can have, and how long their bytes
    * can be. Counted as a request sends them: an image that two messages have
-   * is sent twice.
+   * is sent twice. `more` are those that the log doesn't have yet: the
+   * images of a response's results so far.
    */
-  private imageRoom(): { images: number; data: number } {
-    const lengths = this.log.images.map(
+  private imageRoom(more: ImageRef[] = []): { images: number; data: number } {
+    const lengths = [...this.log.images, ...more].map(
       ({ id }) => this.images.get(id)?.length ?? 0,
     )
     return {
       images: Math.max(0, MAX_KEPT_IMAGES - lengths.length),
       data: MAX_CONVERSATION_IMAGE_DATA - sum(lengths),
     }
+  }
+
+  /**
+   * A tool's result with the images that the editor returned beside it:
+   * each is kept, or lost for good. As with a message's images, one is lost
+   * when the model takes none, when its bytes didn't come, and when the
+   * conversation has no room for it. `round` is the response whose call it
+   * is: its results so far aren't in the log yet, and take room too.
+   */
+  private withImages(
+    result: ToolResult,
+    { images = [], received }: ReceivedToolResult,
+    round?: Round,
+  ): ToolResult {
+    // An error has none: their bytes aren't kept.
+    if (!images.length || result.isErrorResult()) return result
+    const room = this.imageRoom(round?.keptImages)
+    const lost = images.flatMap((image) => {
+      // The editor names one that the conversation already has without
+      // sending it again.
+      const data = received.get(image.id) ?? this.images.get(image.id)
+      if (!takesImages(models) || !data) return [image.id]
+      if (!room.images || data.length > room.data) {
+        this.imageFoundNoRoom = true
+        return [image.id]
+      }
+      room.images--
+      room.data -= data.length
+      this.images.keep(image.id, data)
+      return []
+    })
+    return result.withImages(images, lost)
+  }
+
+  /**
+   * Whether an image of a tool's result found no room since this was last
+   * asked, and a summary would make room: the conversation has images
+   * outside the message that the model works on, which a summary keeps.
+   * Without that, every summary would be followed by the next one.
+   */
+  private needsImageRoom(): boolean {
+    const foundNoRoom = this.imageFoundNoRoom
+    this.imageFoundNoRoom = false
+    if (!foundNoRoom) return false
+    const open = this.log.userPrompts.at(-1)
+    const kept = open
+      ? this.log.sentBlocks(open).filter((block) => block.type === 'image')
+      : []
+    return this.log.images.length > kept.length
   }
 
   /**
@@ -1761,6 +1849,11 @@ export class Session {
       open,
     )
     this.guard.cut()
+    // The bytes of what the summary replaced: no message follows that
+    // would drop them, and the tools' results of the turn bring more.
+    if (midTurn) {
+      this.images.retain(new Set(this.log.images.map((image) => image.id)))
+    }
     await this.loadForModel(head, skills, tools)
     if (midTurn) {
       // Text in the user's place, so that the model's turn follows.
@@ -1771,7 +1864,7 @@ export class Session {
     return true
   }
 
-  private waitForToolResult(callId: string): Promise<ClientToolResult> {
+  private waitForToolResult(callId: string): Promise<ReceivedToolResult> {
     // The conversation has ended: the editor's result isn't waited for.
     if (this.detached) {
       return Promise.reject(new Error('The conversation ended.'))
@@ -1989,8 +2082,10 @@ export class Session {
     callId: string
     input: Record<string, unknown>
     peer: Peer
+    /** The response that the call is part of. */
+    round: Round
   }): Promise<ToolResult> {
-    const { toolName, callId, input, peer } = args
+    const { toolName, callId, input, peer, round } = args
 
     this.send(peer, {
       type: 'tool_call',
@@ -2011,7 +2106,11 @@ export class Session {
       // Client-side tool completed successfully — counts as real work.
       this.markPlanStepWork()
 
-      return ToolResult.fromClientResult(clientResult.result)
+      return this.withImages(
+        ToolResult.fromClientResult(clientResult.result),
+        clientResult,
+        round,
+      )
     } catch (error) {
       return ToolResult.error((error as Error).message)
     }
@@ -2101,7 +2200,11 @@ export class Session {
           result = ToolResult.error(clientResult.error)
         } else {
           if (!clientResult.skipLlmResponse) allSkip = false
-          result = ToolResult.fromClientResult(clientResult.result)
+          // Each call is recorded by itself: the log has the ones before.
+          result = this.withImages(
+            ToolResult.fromClientResult(clientResult.result),
+            clientResult,
+          )
         }
       } catch (error) {
         // The conversation has ended: nobody reads the call.

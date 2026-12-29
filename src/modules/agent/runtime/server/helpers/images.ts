@@ -13,3 +13,12 @@ export type ImageSource = (id: string) => string | undefined
  */
 export const hiddenBytes: ImageSource = (id) =>
   `[the bytes of ${id.slice(0, 8)}]`
+
+/**
+ * What an image of a tool's result is called, by its place among the
+ * result's images. It stands before the image, so that the result's text can
+ * name each of them.
+ */
+export function pictureName(index: number): string {
+  return `Picture ${index + 1}:`
+}

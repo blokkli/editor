@@ -143,7 +143,20 @@ export type GenericToolResultBlock = {
    * handle.
    */
   refused?: RefusedCall
+  /**
+   * The images that the tool returned beside its text: a screenshot. The
+   * model gets them before the text, each named by its place ("Picture 1").
+   * Never with `references`, nor with an error.
+   */
+  images?: ResultImage[]
 }
+
+/**
+ * An image of a tool's result, named as an image of a message is. `lost` is
+ * only set in what a request sends: the model can't get the image, and reads
+ * a sentence in its place.
+ */
+export type ResultImage = ImageRef & { lost?: true }
 
 /** A call of a tool: the tool's name and the call's input. */
 export type ToolCall = {
@@ -749,6 +762,9 @@ export const selectedBlockSchema = z.object({
 /** How many images a message of the user may have. */
 export const MAX_MESSAGE_IMAGES = 10
 
+/** How many images the result of a tool call may have. */
+export const MAX_RESULT_IMAGES = 4
+
 /**
  * How many images a conversation may have in a request. With more, it starts
  * again from a summary. The models with the smallest context take 100 in a
@@ -860,6 +876,7 @@ export const genericContentBlockSchema = z.discriminatedUnion('type', [
           .optional(),
       })
       .optional(),
+    images: z.array(imageRefSchema).optional(),
   }),
   z.object({
     type: z.literal('reasoning'),
@@ -1184,14 +1201,20 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
     skipLlmResponse: z.boolean().optional(),
     /** What the user changed on the page up to this call. */
     pageChanges: pageChangesSchema.optional(),
+    /**
+     * The images that the tool returned beside its result. Their bytes came
+     * before it, each as an `image` message.
+     */
+    images: z.array(imageRefSchema).max(MAX_RESULT_IMAGES).optional(),
   }),
   z.object({ type: z.literal('cancel') }),
   z.object({ type: z.literal('get_transcript') }),
   z.object({ type: z.literal('new_conversation') }),
   /**
-   * An image of what follows: of the user's message (`start`), or of the
-   * stored conversation (`restore_conversation`). Each comes on its own: all
-   * of them can be more than a message may hold.
+   * An image of what follows: of the user's message (`start`), of a tool's
+   * result (`tool_result`), or of the stored conversation
+   * (`restore_conversation`). Each comes on its own: all of them can be more
+   * than a message may hold.
    */
   z.object({ type: z.literal('image'), image: imageUploadSchema }),
   z.object({

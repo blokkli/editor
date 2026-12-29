@@ -26,14 +26,16 @@ export function canPrepareImages(): boolean {
 }
 
 /**
- * Makes the agent's image of a file. It's always encoded anew, which leaves
- * out what else the file has (a photo's place and time). Null for a file
- * that the browser can't read as an image.
+ * Makes the agent's image of a file, or of what a canvas shows. It's always
+ * encoded anew, which leaves out what else a file has (a photo's place and
+ * time). Null for a file that the browser can't read as an image.
  */
-export async function prepareImage(file: Blob): Promise<PreparedImage | null> {
+export async function prepareImage(
+  source: Blob | HTMLCanvasElement,
+): Promise<PreparedImage | null> {
   let bitmap: ImageBitmap
   try {
-    bitmap = await createImageBitmap(file)
+    bitmap = await createImageBitmap(source)
   } catch {
     return null
   }

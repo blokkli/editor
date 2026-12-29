@@ -363,4 +363,52 @@ describe('Round', () => {
     round.drop('t3')
     expect(round.refusals).toBe(1)
   })
+
+  describe("the images of its calls' results", () => {
+    const ref = (name: string) => ({ id: name.repeat(64), width: 4, height: 3 })
+
+    it('are recorded with which of them the model can not get', () => {
+      const log = logWithPrompt()
+      const round = new Round()
+      round.received(call('t1', 'look'))
+      round.received(call('t2', 'look'))
+      round.result(
+        't1',
+        ToolResult.of({}).withImages([ref('a'), ref('b')], [ref('b').id]),
+      )
+      // What the round has taken of the conversation's room, so far.
+      expect(round.keptImages).toEqual([ref('a')])
+      round.result(
+        't2',
+        ToolResult.of({}).withImages([ref('c')], [ref('c').id]),
+      )
+      expect(round.keptImages).toEqual([ref('a')])
+
+      round.appendTo(log)
+      expect(log.entries.at(-1)).toMatchObject({
+        kind: 'results',
+        lostImages: [ref('b').id, ref('c').id],
+      })
+      expect(log.images.map((image) => image.id)).toEqual([ref('a').id])
+      expect(validateMessages(log.messages())).toEqual([])
+    })
+
+    it('are recorded without a word when the model gets all of them', () => {
+      const log = logWithPrompt()
+      const round = new Round()
+      round.received(call('t1', 'look'))
+      round.result('t1', ToolResult.of({}).withImages([ref('a')]))
+      round.appendTo(log)
+      expect(log.entries.at(-1)).not.toHaveProperty('lostImages')
+      expect(log.images.map((image) => image.id)).toEqual([ref('a').id])
+    })
+
+    it("are not those of a call's earlier result", () => {
+      const round = new Round()
+      round.received(call('t1', 'look'))
+      round.result('t1', ToolResult.of({}).withImages([ref('a')]))
+      round.result('t1', ToolResult.error('The user stopped.'))
+      expect(round.keptImages).toEqual([])
+    })
+  })
 })

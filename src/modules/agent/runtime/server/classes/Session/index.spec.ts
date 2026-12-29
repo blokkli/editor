@@ -197,6 +197,30 @@ function isOpening(blocks: GenericContentBlock[]): boolean {
 /** An image as the editor has it: without its bytes when they are gone. */
 type Picture = ImageRef & { data?: string }
 
+/** An image as a message names it. */
+const withoutBytes = ({ data: _data, ...image }: Picture): ImageRef => image
+
+/** An image as the editor has it. Its bytes are only compared. */
+const picture = (content: string | Buffer): Required<Picture> => {
+  const bytes = Buffer.from(content)
+  return {
+    id: createHash('sha256').update(bytes).digest('hex'),
+    width: 40,
+    height: 30,
+    data: bytes.toString('base64'),
+  }
+}
+
+/** The same image, of which the editor no longer has the bytes. */
+const gone = ({ data: _data, ...image }: Picture): Picture => image
+
+/** An image of the size that one can have at most. */
+const large = (name: number) => {
+  const bytes = Buffer.alloc((MAX_IMAGE_DATA / 4) * 3)
+  bytes.writeInt32BE(name)
+  return picture(bytes)
+}
+
 /** Sends the bytes of images, ahead of the message that names them. */
 function sendImages(session: Session, images: Picture[] = []): void {
   for (const { id, data } of images) {
@@ -214,12 +238,17 @@ type SetupOptions = {
   capabilities?: ProviderCapabilities
   /** The tools the editor reports. All of them, unless given. */
   toolNames?: string[]
+  /**
+   * The pictures that the editor returns with a call's result. It sends
+   * their bytes ahead of the result, as with a message.
+   */
+  pictures?: (tool: string, params: Record<string, unknown>) => Picture[]
 }
 
 function setup(
   script: MockScript,
   results: Results = {},
-  { onMessage, capabilities, toolNames }: SetupOptions = {},
+  { onMessage, capabilities, toolNames, pictures }: SetupOptions = {},
 ) {
   // The conversation's session: a new conversation has another one.
   let session = new Session(tools)
@@ -242,14 +271,22 @@ function setup(
             : undefined
         const denied =
           typeof result === 'object' && result !== null && 'denied' in result
-        queueMicrotask(() =>
+        const images = pictures?.(message.tool, message.params) ?? []
+        const named = images.length ? { images: images.map(withoutBytes) } : {}
+        queueMicrotask(() => {
+          sendImages(session, images)
           session.resolveToolResult(
             message.callId,
             error
-              ? { result: null, error, ...(denied ? { denied: true } : {}) }
-              : { result },
-          ),
-        )
+              ? {
+                  result: null,
+                  error,
+                  ...(denied ? { denied: true } : {}),
+                  ...named,
+                }
+              : { result, ...named },
+          )
+        })
       } else if (
         message.type === 'server_tool_result' &&
         message.tool === 'create_plan'
@@ -299,7 +336,7 @@ function setup(
         sendImages(session, images)
         session.start(peer, {
           prompt,
-          images: images?.map(({ data: _data, ...image }) => image),
+          images: images?.map(withoutBytes),
           apiKey: '',
           authSecret: SECRET,
           ...options,
@@ -5080,26 +5117,6 @@ describe('a refused call', () => {
 })
 
 describe('the images of a message', () => {
-  /** An image as the editor has it. Its bytes are only compared. */
-  const picture = (content: string | Buffer): Required<Picture> => {
-    const bytes = Buffer.from(content)
-    return {
-      id: createHash('sha256').update(bytes).digest('hex'),
-      width: 40,
-      height: 30,
-      data: bytes.toString('base64'),
-    }
-  }
-  /** The same image, of which the editor no longer has the bytes. */
-  const gone = ({ data: _data, ...image }: Picture): Picture => image
-
-  /** An image of the size that one can have at most. */
-  const large = (name: number) => {
-    const bytes = Buffer.alloc((MAX_IMAGE_DATA / 4) * 3)
-    bytes.writeInt32BE(name)
-    return picture(bytes)
-  }
-
   const block = ({ id, width, height }: ImageRef) => ({
     type: 'image' as const,
     id,
@@ -5473,6 +5490,401 @@ describe('the images of a message', () => {
     await expect
       .poll(() => sent(env))
       .toEqual([[block(eleven[0]!), LOST, text('Look.')]])
+  })
+})
+
+describe("the images of a tool's result", () => {
+  const text = (value: string) => ({ type: 'text' as const, text: value })
+  const LOST = text("[An image was here. It's no longer available.]")
+  const lost = (image: Picture) => ({ ...withoutBytes(image), lost: true })
+
+  const cat = picture('a cat')
+  const dog = picture('a dog')
+
+  /** A response that calls tools. */
+  const calling = (
+    ...calls: [id: string, name: string, input?: object][]
+  ): StreamEvent[] => [
+    ...calls.map(([id, name, input]) =>
+      toolUseEvent(id, name, JSON.stringify(input ?? {})),
+    ),
+    { type: 'message_end', stop_reason: 'tool_use' },
+  ]
+  const saying = (value: string): StreamEvent[] => [
+    { type: 'block', block: text(value) },
+    { type: 'message_end', stop_reason: 'end_turn' },
+  ]
+  const summary = saying('They looked at the page.')
+
+  /** The results as a request sends them. */
+  const resultsOf = (messages: StreamOptions['messages']) =>
+    messages
+      .flatMap((message) =>
+        typeof message.content === 'string' ? [] : message.content,
+      )
+      .filter((block) => block.type === 'tool_result')
+  /** The results as the model gets them now. */
+  const results = (env: ReturnType<typeof setup>) =>
+    blocksOf(env.transcript(), 'tool_result').flatMap(({ block }) =>
+      block.type === 'tool_result' ? [block] : [],
+    )
+  /** What the model gets of the user's messages, without the results. */
+  const said = (env: ReturnType<typeof setup>) =>
+    env
+      .transcript()
+      .messages.filter((row) => row.type === 'user' && !row.harness)
+      .map((row) => row.seen)
+      .filter((blocks) => !blocks.some((b) => b.type === 'tool_result'))
+  const errors = (env: ReturnType<typeof setup>) =>
+    env.sent.filter((m) => m.type === 'error')
+  /** The images that the editor has to keep for a restore. */
+  const needed = (env: ReturnType<typeof setup>) => {
+    const message = env.sent.findLast((m) => m.type === 'conversation_state')
+    return message?.type === 'conversation_state' ? message.images : null
+  }
+  const purposes = (env: ReturnType<typeof setup>) =>
+    env.transcript().requests.map((r) => r.purpose ?? 'turn')
+
+  const look = { read_page: () => ({ text: 'A picture.' }) }
+  /** A turn in which the model looks once, and what follows. */
+  const looking = [
+    agent(call('t1', 'read_page')),
+    agent('I see it.'),
+    agent('Two.'),
+    agent('Three.'),
+  ]
+
+  it('reach the model with the next request, and stay as they were sent', async () => {
+    const env = setup([], look, { pictures: () => [cat, dog] })
+    const made = env.play([
+      calling(['t1', 'read_page']),
+      saying('A cat and a dog.'),
+      saying('Still.'),
+    ])
+    await env.prompt('Look at the page.')
+    await env.prompt('And now?')
+
+    expect(results(env)).toEqual([
+      {
+        type: 'tool_result',
+        tool_use_id: 't1',
+        content: '{"text":"A picture."}',
+        images: [withoutBytes(cat), withoutBytes(dog)],
+      },
+    ])
+    // The bytes are beside the messages, not in them.
+    expect(made).toHaveLength(3)
+    expect(
+      made.slice(1).map(({ images }) => [images?.(cat.id), images?.(dog.id)]),
+    ).toEqual([
+      [cat.data, dog.data],
+      [cat.data, dog.data],
+    ])
+    expect(JSON.stringify(made.map(({ messages }) => messages))).not.toContain(
+      cat.data,
+    )
+    // Each request has the result as the one before had it.
+    expect(resultsOf(made[2]!.messages)).toEqual(resultsOf(made[1]!.messages))
+    expect(changes(env.transcript())).toEqual([[], [], []])
+    expect(errors(env)).toEqual([])
+    expect(JSON.stringify(unpacked(env.state()))).not.toContain(cat.data)
+    expect(needed(env)).toEqual([cat.id, dog.id])
+  })
+
+  it('are told as lost when their bytes are missing or others', async () => {
+    const env = setup(looking, look, {
+      pictures: () => [gone(cat), { ...dog, data: cat.data }],
+    })
+    await env.prompt('Look at the page.')
+    expect(results(env)).toMatchObject([{ images: [lost(cat), lost(dog)] }])
+    // The entry says so, and its block stays what the editor named.
+    expect(env.stored().at(-2)).toMatchObject({
+      kind: 'results',
+      lostImages: [cat.id, dog.id],
+      blocks: [{ images: [withoutBytes(cat), withoutBytes(dog)] }],
+    })
+    expect(errors(env)).toEqual([])
+    expect(needed(env)).toEqual([])
+  })
+
+  it('are told as lost when the model takes none', async () => {
+    build.images = false
+    const env = setup(looking, look, { pictures: () => [cat] })
+    await env.prompt('Look at the page.')
+    expect(results(env)).toMatchObject([{ images: [lost(cat)] }])
+    expect(needed(env)).toEqual([])
+  })
+
+  // The API may refuse an error with an image, in every request from then on.
+  it('are not taken with a result that is an error', async () => {
+    const env = setup(
+      looking,
+      { read_page: () => ({ error: 'The page is gone.' }) },
+      { pictures: () => [cat] },
+    )
+    await env.prompt('Look at the page.')
+    expect(results(env)).toEqual([
+      {
+        type: 'tool_result',
+        tool_use_id: 't1',
+        content: '{"error":"The page is gone."}',
+        is_error: true,
+      },
+    ])
+    expect(needed(env)).toEqual([])
+
+    // Nor do their bytes wait for the next message.
+    await env.prompt('What is this?', { images: [gone(cat)] })
+    expect(said(env).at(-1)).toEqual([LOST, text('What is this?')])
+  })
+
+  it('are not kept for a result that nobody waits for', async () => {
+    const env = setup(looking)
+    env.session.receiveImage({ id: cat.id, data: cat.data })
+    env.session.resolveToolResult('tc_none', {
+      result: {},
+      images: [withoutBytes(cat)],
+    })
+    await env.prompt('What is this?', { images: [gone(cat)] })
+    expect(said(env)).toEqual([[LOST, text('What is this?')]])
+  })
+
+  it('reach the model with a call that a prompt runs', async () => {
+    const env = setup([], look, { pictures: () => [cat] })
+    const made = env.play([saying('A cat.')])
+    await env.prompt('Check the page.', {
+      autoExecuteTools: [{ toolName: 'read_page', params: {} }],
+    })
+    expect(results(env)).toMatchObject([{ images: [withoutBytes(cat)] }])
+    expect(made.map(({ images }) => images?.(cat.id))).toEqual([cat.data])
+    expect(needed(env)).toEqual([cat.id])
+  })
+
+  it('go with a message that is replaced', async () => {
+    const env = setup([], look, { pictures: () => [cat] })
+    env.play([
+      calling(['t1', 'read_page']),
+      saying('I see it.'),
+      saying('Hello.'),
+      saying('It is lost.'),
+    ])
+    await env.prompt('Look at the page.')
+    expect(needed(env)).toEqual([cat.id])
+
+    await env.prompt('Hello.', { replaces: env.recorded()[0] })
+    expect(results(env)).toEqual([])
+    expect(needed(env)).toEqual([])
+    // The server has forgotten the bytes.
+    await env.prompt('What is this?', { images: [gone(cat)] })
+    expect(said(env).at(-1)).toEqual([LOST, text('What is this?')])
+  })
+
+  it('go with a response that the provider declines', async () => {
+    const env = setup([], look, { pictures: () => [cat] })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    env.play([
+      [
+        toolUseEvent('t1', 'read_page', '{}'),
+        { type: 'message_end', stop_reason: 'refusal', refusalCategory: null },
+      ],
+      saying('Hello.'),
+      saying('It is lost.'),
+    ])
+    await env.prompt('Look at the page.')
+    warn.mockRestore()
+    // The editor isn't asked to keep it: nothing of the turn is recorded.
+    expect(results(env)).toEqual([])
+    expect(needed(env)).toEqual([])
+    // Its bytes go when the next message is recorded, as those of a
+    // message that was replaced.
+    await env.prompt('Hello.')
+    await env.prompt('What is this?', { images: [gone(cat)] })
+    expect(said(env).at(-1)).toEqual([LOST, text('What is this?')])
+  })
+
+  describe('of a conversation that is summarised', () => {
+    const ceiling = { type: 'ceiling' as const, tokens: 1000 }
+    const small = { inputTokens: 300, outputTokens: 10 }
+    const over = { inputTokens: 1100, outputTokens: 10 }
+
+    it('go in the middle of a turn, with their bytes', async () => {
+      const env = setup(
+        [
+          ceiling,
+          { ...agent(call('t1', 'read_page')), usage: small },
+          { ...agent(call('t2', 'read_page', { again: true })), usage: over },
+          agent('Done.'),
+          agent('Lost.'),
+        ],
+        look,
+        { pictures: (_tool, params) => [params.again ? dog : cat] },
+      )
+      await env.prompt('Look at the page.')
+      expect(purposes(env)).toEqual(['turn', 'turn', 'summary', 'turn'])
+      expect(errors(env)).toEqual([])
+      expect(results(env).filter((result) => result.images)).toEqual([])
+      expect(needed(env)).toEqual([])
+
+      await env.prompt('What are these?', { images: [gone(cat), gone(dog)] })
+      expect(said(env).at(-1)).toEqual([LOST, LOST, text('What are these?')])
+    })
+
+    // Each takes room: the conversation's images are sent with every request.
+    it("share the conversation's room with the others of their response", async () => {
+      const eight = Array.from({ length: 8 }, (_, i) => large(i))
+      const first = [large(100), large(101)]
+      const second = [large(102), large(103)]
+      const env = setup([], look, {
+        pictures: (_tool, params) => (params.n === 1 ? first : second),
+      })
+      const made = env.play([
+        calling(['t1', 'read_page', { n: 1 }], ['t2', 'read_page', { n: 2 }]),
+        summary,
+        saying('Done.'),
+      ])
+      await env.prompt('Look.', { images: eight })
+
+      // The request for the summary has the turn as it was recorded.
+      expect(
+        resultsOf(made[1]!.messages).map((result) =>
+          result.images?.map((image) => image.lost ?? false),
+        ),
+      ).toEqual([
+        [false, false],
+        [true, true],
+      ])
+      expect(errors(env)).toEqual([])
+    })
+
+    // Without it, every picture from then on would be lost: only a message
+    // of the user asks for a summary for its images.
+    it('are a reason for the summary when one found no room', async () => {
+      const eight = Array.from({ length: 8 }, (_, i) => large(i))
+      const three = [large(100), large(101), large(102)]
+      const env = setup([], look, {
+        pictures: (_tool, params) => (params.again ? [three[2]!] : three),
+      })
+      const made = env.play([
+        calling(['t1', 'read_page']),
+        summary,
+        calling(['t2', 'read_page', { again: true }]),
+        saying('Done.'),
+      ])
+      await env.prompt('Look.', { images: eight })
+
+      expect(purposes(env)).toEqual(['turn', 'summary', 'turn', 'turn'])
+      // The first look had room for two of its three.
+      expect(
+        resultsOf(made[1]!.messages).map((result) => result.images),
+      ).toEqual([
+        [withoutBytes(three[0]!), withoutBytes(three[1]!), lost(three[2]!)],
+      ])
+      // It went with the summary, and the message that the model works on
+      // stayed: the second look has room.
+      expect(results(env).map((result) => result.images)).toEqual([
+        [withoutBytes(three[2]!)],
+      ])
+      expect(needed(env)).toEqual([...eight.map(({ id }) => id), three[2]!.id])
+      const { images } = made.at(-1)!
+      expect(three.map(({ id }) => images?.(id))).toEqual([
+        undefined,
+        undefined,
+        three[2]!.data,
+      ])
+      expect(errors(env)).toEqual([])
+    })
+
+    it('are no reason for it when it would free nothing', async () => {
+      const ten = Array.from({ length: 10 }, (_, i) => large(i))
+      const env = setup([], look, { pictures: () => [large(100)] })
+      env.play([calling(['t1', 'read_page']), saying('Done.')])
+      await env.prompt('Look.', { images: ten })
+      expect(purposes(env)).toEqual(['turn', 'turn'])
+      expect(results(env)).toMatchObject([{ images: [lost(large(100))] }])
+    })
+
+    // The summary was for the pictures to come: the turn doesn't need it.
+    it("don't end the turn when that summary fails", async () => {
+      const eight = Array.from({ length: 8 }, (_, i) => large(i))
+      const three = [large(100), large(101), large(102)]
+      const env = setup([], look, { pictures: () => three })
+      env.play([
+        calling(['t1', 'read_page']),
+        // The model writes no summary.
+        [{ type: 'message_end', stop_reason: 'end_turn' }],
+        saying('Two of them.'),
+      ])
+      await env.prompt('Look.', { images: eight })
+
+      expect(purposes(env)).toEqual(['turn', 'summary', 'turn'])
+      expect(errors(env)).toEqual([])
+      expect(env.sent.findLast((m) => m.type === 'done')).toMatchObject({
+        message: 'Two of them.',
+      })
+      // The conversation is as it was: the turn, with the picture lost.
+      expect(results(env).map((result) => result.images)).toEqual([
+        [withoutBytes(three[0]!), withoutBytes(three[1]!), lost(three[2]!)],
+      ])
+    })
+
+    // A need for room is the turn's: the next one starts without it.
+    it('are no reason for a summary in the turn after the one they were lost in', async () => {
+      const eight = Array.from({ length: 8 }, (_, i) => large(i))
+      const three = [large(100), large(101), large(102)]
+      const env = setup([], look, {
+        pictures: () => three,
+        // The user stops while the editor takes the pictures.
+        onMessage: (message) => {
+          if (message.type === 'tool_call') env.session.cancel(env.peer)
+        },
+      })
+      env.play([calling(['t1', 'read_page']), saying('Nothing new.')])
+      await env.prompt('Look.', { images: eight })
+      expect(results(env).map((result) => result.images)).toEqual([
+        [withoutBytes(three[0]!), withoutBytes(three[1]!), lost(three[2]!)],
+      ])
+
+      await env.prompt('And now?')
+      expect(purposes(env)).toEqual(['turn', 'turn'])
+      expect(errors(env)).toEqual([])
+    })
+  })
+
+  describe('after a restore', () => {
+    async function stored() {
+      const env = setup(looking, look, { pictures: () => [cat] })
+      await env.prompt('Look at the page.')
+      return env.state()
+    }
+
+    it('are there with the bytes that the editor sends', async () => {
+      const env = setup(looking)
+      env.restore(await stored(), SECRET, [cat, dog])
+      expect(results(env)).toMatchObject([{ images: [withoutBytes(cat)] }])
+
+      // The mock fails a request that names an image without its bytes.
+      await env.prompt('And now?')
+      expect(errors(env)).toEqual([])
+      expect(needed(env)).toEqual([cat.id])
+    })
+
+    it.each([
+      ['none', []],
+      ['no bytes', [gone(cat)]],
+      ['other bytes', [{ ...cat, data: dog.data }]],
+    ])('are lost with %s, and stay lost', async (_name, images) => {
+      const env = setup(looking)
+      env.restore(await stored(), SECRET, images)
+      expect(results(env)).toMatchObject([{ images: [lost(cat)] }])
+      await env.prompt('And now?')
+      expect(errors(env)).toEqual([])
+      expect(needed(env)).toEqual([])
+
+      // Another browser has it: what the model was told since stays.
+      const later = setup(looking)
+      later.restore(env.state(), SECRET, [cat])
+      expect(results(later)).toMatchObject([{ images: [lost(cat)] }])
+    })
   })
 })
 

@@ -16,13 +16,17 @@ import type { ImageUpload } from '#blokkli/agent/shared/types'
  * database.
  */
 export type ImagesProvider = {
-  /** Whether a message can have images. */
+  /** Whether a message, or a tool's result, can have images. */
   isAvailable: boolean
   /**
-   * Makes an attachment of a file. Null for one that the browser can't read
-   * as an image.
+   * Makes an attachment of a file, or of what a canvas shows. `name` is the
+   * file's, or what a tool calls its image. Null for one that the browser
+   * can't read as an image.
    */
-  attach: (file: File) => Promise<ImageAttachment | null>
+  attach: (
+    source: Blob | HTMLCanvasElement,
+    name?: string,
+  ) => Promise<ImageAttachment | null>
   /** Where a component finds an image. Null when it's no longer there. */
   url: (id: string) => string | null
   /**
@@ -53,8 +57,11 @@ export default function imagesProvider(): ImagesProvider {
     urls.set(id, URL.createObjectURL(blob))
   }
 
-  async function attach(file: File): Promise<ImageAttachment | null> {
-    const image = await prepareImage(file)
+  async function attach(
+    source: Blob | HTMLCanvasElement,
+    name?: string,
+  ): Promise<ImageAttachment | null> {
+    const image = await prepareImage(source)
     if (!image) return null
     add(image.id, image.blob)
     return {
@@ -62,7 +69,7 @@ export default function imagesProvider(): ImagesProvider {
       id: image.id,
       width: image.width,
       height: image.height,
-      name: file.name || undefined,
+      name: name || undefined,
     }
   }
 

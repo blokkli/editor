@@ -89,6 +89,7 @@ const tools = toolsProvider({
   adapter: props.adapter,
   socket,
   conversation,
+  images,
   pageChanges,
 })
 const agent = agentProvider({

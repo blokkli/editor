@@ -1,14 +1,15 @@
 import { isRecord } from './isRecord'
 import { capResult } from './resultCap'
-import type { GenericToolResultBlock, RefusedCall } from './types'
+import type { GenericToolResultBlock, ImageRef, RefusedCall } from './types'
 
 /**
  * One tool result, as it is recorded in the conversation.
  *
- * A result is a string for the model (both providers' APIs take a string). It
- * is recorded once and sent as it is from then on: nothing shortens or
- * replaces it later. So this is where its length is capped, and where a
- * result that reports an error is marked as one.
+ * A result is a string for the model (both providers' APIs take a string),
+ * and the images that the tool returned beside it, if any. It is recorded
+ * once and sent as it is from then on: nothing shortens or replaces it later.
+ * So this is where its length is capped, and where a result that reports an
+ * error is marked as one.
  */
 export class ToolResult {
   private constructor(
@@ -19,6 +20,10 @@ export class ToolResult {
     readonly refused?: RefusedCall,
     /** No change of the call can make it succeed: it's offered no retry. */
     private readonly isDenied = false,
+    /** The images that the tool returned beside its text. */
+    private readonly images: readonly ImageRef[] = [],
+    /** The ids of those that the model can't get. */
+    readonly lostImages: readonly string[] = [],
   ) {}
 
   /**
@@ -102,6 +107,32 @@ export class ToolResult {
     )
   }
 
+  /**
+   * This result with the images that the tool returned beside it. `lost`
+   * names those that the model can't get: the entry that records the result
+   * says so, and a request then has a sentence in their place.
+   *
+   * An error has none: a provider may refuse an error with an image, and the
+   * result is sent with every request from then on.
+   */
+  withImages(images: ImageRef[], lost: string[] = []): ToolResult {
+    if (!images.length || this.isError) return this
+    return new ToolResult(
+      this.content,
+      this.isError,
+      this.references,
+      this.refused,
+      this.isDenied,
+      images,
+      lost.filter((id) => images.some((image) => image.id === id)),
+    )
+  }
+
+  /** Its images that the model gets: they take room in every request. */
+  get keptImages(): ImageRef[] {
+    return this.images.filter((image) => !this.lostImages.includes(image.id))
+  }
+
   /** The content of its `tool_result` block. */
   toWire(): string {
     return this.content
@@ -120,6 +151,7 @@ export class ToolResult {
       ...(this.isError ? { is_error: true } : {}),
       ...(this.references.length ? { references: this.references } : {}),
       ...(this.refused ? { refused: this.refused } : {}),
+      ...(this.images.length ? { images: [...this.images] } : {}),
     }
   }
 }

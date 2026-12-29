@@ -5,8 +5,8 @@ export default defineBuildConfig({
     /**
      * Exclude styleguide stories and unit tests from the published package.
      *
-     * Story definitions (`**\/story.ts`) and their helper components
-     * (`**\/*.story.vue`) are only consumed by the sandbox's styleguide, and
+     * Story definitions (`**\/story.ts`) and their helpers (`**\/*.story.vue`,
+     * `**\/*.story.ts`) are only consumed by the sandbox's styleguide, and
      * `*.spec`/`*.test` files are tests and `*.bench` files benchmarks — none of
      * them belong in `dist`. mkdist forwards each entry's `pattern` to its glob
      * (negation supported), so we append the ignores to every directory entry —
@@ -22,6 +22,7 @@ export default defineBuildConfig({
       const ignore = [
         '!**/story.ts',
         '!**/*.story.vue',
+        '!**/*.story.ts',
         '!**/*.spec.*',
         '!**/*.test.*',
         '!**/*.bench.*',

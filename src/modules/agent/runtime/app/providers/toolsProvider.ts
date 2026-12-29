@@ -1,13 +1,16 @@
 import { ref, shallowRef, readonly, type Ref } from '#imports'
 import type {
   AppliedMutation,
+  ImageAttachment,
   McpToolContext,
   McpToolDefinition,
   MutationAction,
   ToolError,
+  ToolImage,
   ToolOutcome,
 } from '#blokkli/agent/app/types'
-import type { PageContext } from '#blokkli/agent/shared/types'
+import { MAX_RESULT_IMAGES } from '#blokkli/agent/shared/types'
+import type { ImageUpload, PageContext } from '#blokkli/agent/shared/types'
 import type { BlokkliApp } from '#blokkli/editor/types/app'
 import type { FullBlokkliAdapter } from '#blokkli/editor/adapter'
 import {
@@ -33,6 +36,7 @@ import { generateId } from '#blokkli/agent/app/helpers/id'
 import type { PageChangesTracker } from '#blokkli/agent/app/helpers/pageChanges'
 import type { SocketProvider } from './socketProvider'
 import type { ConversationProvider } from './conversationProvider'
+import type { ImagesProvider } from './imagesProvider'
 
 export type PendingMutationState = {
   action: MutationAction
@@ -48,6 +52,12 @@ const STOPPED_BEFORE_RUN =
   "The user stopped your response before this call ran. It wasn't made."
 const STOPPED_BEFORE_ANSWER =
   'The user stopped your response before they answered.'
+/**
+ * What the agent gets when an image of a result can't be made: the result's
+ * text refers to its images, so it isn't sent without them.
+ */
+const IMAGES_NOT_MADE =
+  "The tool's images couldn't be made, so its result isn't shown. Go on without them."
 
 export type PendingToolCall = {
   toolName: string
@@ -107,12 +117,14 @@ export default function toolsProvider({
   adapter,
   socket,
   conversation,
+  images,
   pageChanges,
 }: {
   app: BlokkliApp
   adapter: FullBlokkliAdapter<any>
   socket: SocketProvider
   conversation: ConversationProvider
+  images: ImagesProvider
   pageChanges: PageChangesTracker
 }): ToolsProvider {
   const { $t, state } = app
@@ -256,7 +268,12 @@ export default function toolsProvider({
       if (uuid) {
         app.eventBus.emit('scrollIntoView', { uuid })
       }
-      return { ok: true, result: result.result, meta: {} }
+      return {
+        ok: true,
+        result: result.result,
+        meta: {},
+        ...(result.images?.length ? { images: result.images } : {}),
+      }
     }
     return { ok: true, result, meta: {} }
   }
@@ -357,6 +374,23 @@ export default function toolsProvider({
     return toolMap[tool]?.label($t) ?? null
   }
 
+  /**
+   * The images of a result as the conversation names them, their bytes with
+   * the images provider. None where the agent takes no images. Null when one
+   * of them can't be made.
+   */
+  async function attachImages(
+    sources: ToolImage[],
+  ): Promise<ImageAttachment[] | null> {
+    if (!images.isAvailable) return []
+    const attached = await Promise.all(
+      sources
+        .slice(0, MAX_RESULT_IMAGES)
+        .map(({ source, name }) => images.attach(source, name)),
+    )
+    return attached.every((image) => image !== null) ? attached : null
+  }
+
   async function dispatch(
     callId: string,
     tool: string,
@@ -394,7 +428,10 @@ export default function toolsProvider({
       timestamp,
     })
 
-    function finishItem(status: 'success' | 'error') {
+    function finishItem(
+      status: 'success' | 'error',
+      pictures: ImageAttachment[] = [],
+    ) {
       conversation.pushTool({
         type: 'tool',
         id: toolId,
@@ -403,6 +440,7 @@ export default function toolsProvider({
         label: currentLabel,
         status,
         timestamp,
+        ...(pictures.length ? { images: pictures } : {}),
       })
       conversation.setActive(null)
     }
@@ -437,7 +475,27 @@ export default function toolsProvider({
         return
       }
 
-      finishItem('success')
+      // The images of the result, while the tool's row still says that it
+      // works: encoding them takes a moment. A result without any is sent
+      // at once.
+      let pictures: ImageAttachment[] = []
+      let uploads: ImageUpload[] = []
+      if (outcome.images?.length) {
+        const attached = await attachImages(outcome.images)
+        if (isGone()) return
+        if (!attached) throw new Error(IMAGES_NOT_MADE)
+        pictures = attached
+        // Kept where the conversation is, as a message's images are: a
+        // restore asks for them again.
+        const conversationId = conversation.activeConversationId.value
+        if (pictures.length && conversationId && adapter.agentConversations) {
+          images.keep(conversationId, pictures)
+        }
+        uploads = await images.uploads(pictures)
+        if (isGone()) return
+      }
+
+      finishItem('success', pictures)
 
       if (toolDef.buildDetails) {
         try {
@@ -451,6 +509,8 @@ export default function toolsProvider({
         }
       }
 
+      // Their bytes go ahead of the result that names them.
+      for (const image of uploads) socket.send({ type: 'image', image })
       socket.send({
         type: 'tool_result',
         callId,
@@ -459,6 +519,15 @@ export default function toolsProvider({
         // What the user changed until now: before the call, and while it ran
         // (a text was written, a question waited for its answer).
         pageChanges: pageChanges.take(),
+        ...(pictures.length
+          ? {
+              images: pictures.map(({ id, width, height }) => ({
+                id,
+                width,
+                height,
+              })),
+            }
+          : {}),
       })
     } catch (error) {
       if (isGone()) return

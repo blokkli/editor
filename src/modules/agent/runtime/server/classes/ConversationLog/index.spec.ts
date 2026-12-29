@@ -927,3 +927,80 @@ describe('ConversationLog', () => {
     ).toBe(false)
   })
 })
+
+describe("the images of a tool's result", () => {
+  const ref = (name: string) => ({ id: name.repeat(64), width: 4, height: 3 })
+  const image = (name: string) => ({ type: 'image' as const, ...ref(name) })
+
+  /** A message with an image, and a call whose result has two. */
+  function withPictures(lost: string[] = []) {
+    const log = new ConversationLog()
+    log.append({
+      kind: 'prompt',
+      blocks: [image('a'), text('Look at the page.')],
+    })
+    log.append({
+      kind: 'response',
+      blocks: [{ type: 'tool_use', id: 't1', name: 'look', input: {} }],
+    })
+    const results = log.append({
+      kind: 'results',
+      ...(lost.length ? { lostImages: lost } : {}),
+      blocks: [
+        ToolResult.of({ text: 'Two.' })
+          .withImages([ref('b'), ref('c')], lost)
+          .toBlock('t1'),
+      ],
+    })
+    return { log, results }
+  }
+
+  it("are among those that a request sends, after the message's own", () => {
+    const { log } = withPictures()
+    expect(log.images).toEqual([image('a'), image('b'), image('c')])
+    expect(validateMessages(log.messages())).toEqual([])
+  })
+
+  it('are marked in what is sent when they are lost, and the entry stays', () => {
+    const { log, results } = withPictures([ref('c').id])
+    expect(log.sentBlocks(results)).toEqual([
+      {
+        type: 'tool_result',
+        tool_use_id: 't1',
+        content: '{"text":"Two."}',
+        images: [ref('b'), { ...ref('c'), lost: true }],
+      },
+    ])
+    expect(results.blocks[0]).toMatchObject({ images: [ref('b'), ref('c')] })
+    expect(log.images).toEqual([image('a'), image('b')])
+    expect(logEntrySchema.parse(results)).toEqual(results)
+  })
+
+  it('can be lost later, and stay lost', () => {
+    const { log } = withPictures()
+    expect(log.loseImages((id) => id === ref('b').id)).toBe(true)
+    expect(log.entries[2]!.lostImages).toEqual([ref('b').id])
+    expect(log.images).toEqual([image('a'), image('c')])
+    // It's told once.
+    expect(log.loseImages((id) => id === ref('b').id)).toBe(false)
+    expect(log.entries[2]!.lostImages).toEqual([ref('b').id])
+  })
+
+  it('are recorded with a call that the server made itself', () => {
+    const log = new ConversationLog()
+    log.appendHarnessCall(
+      'look',
+      {},
+      ToolResult.of({}).withImages([ref('b'), ref('c')], [ref('c').id]),
+    )
+    expect(log.entries[1]).toMatchObject({
+      kind: 'results',
+      harness: true,
+      lostImages: [ref('c').id],
+    })
+    expect(log.images).toEqual([image('b')])
+
+    log.appendHarnessCall('look', {}, ToolResult.of({}).withImages([ref('d')]))
+    expect(log.entries[3]).not.toHaveProperty('lostImages')
+  })
+})
