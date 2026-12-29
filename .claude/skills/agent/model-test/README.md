@@ -63,6 +63,8 @@ build doesn't) and the agent's panel below it:
    that looked wrong, how the reply read), then "Store conversation".
 
 Two conversations need another user: each shows the command that logs them in.
+The last one, "Looking at the page", is on the page of the conversation before
+it, which another user owns by then: take the page over first.
 
 The prompts are German, as the pages are. The agent talks in the language of the
 conversation's first message.
@@ -86,6 +88,12 @@ file per conversation. Storing a conversation again replaces its file.
   conversation was stored, and `history`: the editor's history, an entry per
   change that was saved.
 - `remarks`: the tester's.
+- `pictures`: the conversation's pictures in the order the panel shows them (a
+  tool's screenshots, the user's images), each with its size. The pictures
+  themselves are stored beside the file, as
+  `<time>-<place, from 001>-<width>x<height>.jpg`: what the model was sent,
+  drawn from the panel and encoded again. A case about how something looks is
+  judged with them: whether what the agent says can be seen there.
 
 The agent's transcript panel (the menu "Show more" of its panel) shows the same
 requests while a conversation runs.
@@ -184,9 +192,9 @@ editor on the dev server (`devOnly`). It reaches the agent's panel through the
 hooks the E2E tests use (`agentPanel.ts`): the transcript, and the routing's
 answer for a prompt (`agent.route`, the request a first message makes, which
 sends and loads nothing). It posts a conversation to
-`/api/model-test/transcript` and the routing's picks to
-`/api/model-test/routing` (`sandbox/frontend/server/dev/`), routes that only the
-dev server has.
+`/api/model-test/transcript`, each of its pictures to `/api/model-test/picture`
+and the routing's picks to `/api/model-test/routing`
+(`sandbox/frontend/server/dev/`), routes that only the dev server has.
 
 After a change to it, or to the hooks of the agent's panel it uses:
 

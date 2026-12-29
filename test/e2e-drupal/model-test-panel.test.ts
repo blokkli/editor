@@ -69,7 +69,20 @@ describe.skipIf(!process.env.MODEL_TEST_PANEL)(
           { type: 'user', content: 'Mach das kürzer.' },
           { type: 'agent', content: [{ type: 'text', text: 'Gekürzt.' }] },
           { type: 'user', content: 'Etwas lockerer im Ton.' },
-          { type: 'agent', content: [{ type: 'text', text: 'Lockerer.' }] },
+          // With a look at the page: a picture in the conversation.
+          {
+            type: 'agent',
+            content: [
+              { type: 'text', text: 'Lockerer.' },
+              {
+                type: 'tool_use',
+                id: 'tu_look',
+                name: 'take_screenshot',
+                input: { devices: ['phone'] },
+              },
+            ],
+          },
+          { type: 'agent', content: [{ type: 'text', text: 'Angesehen.' }] },
         ],
       })
       await openSidebar(page, 'model-test')
@@ -138,7 +151,7 @@ describe.skipIf(!process.env.MODEL_TEST_PANEL)(
         await waitForAgentReply(page, reply)
       }
       await send(0, 'Mach das kürzer.', 'Gekürzt.')
-      await send(1, 'Etwas lockerer im Ton.', 'Lockerer.')
+      await send(1, 'Etwas lockerer im Ton.', 'Angesehen.')
 
       await page.locator('[data-test="model-test-remarks"]').fill('A remark.')
       await page.locator('[data-test="model-test-store"]').click()
@@ -159,6 +172,22 @@ describe.skipIf(!process.env.MODEL_TEST_PANEL)(
       // The page as the agent reads it.
       expect(JSON.stringify(record.page)).toContain('Strandbad')
       expect(record.history).toEqual([])
+
+      // The screenshot that the agent took, as a file beside it.
+      expect(record.pictures).toEqual([
+        { width: 390, height: 844, name: expect.any(String) },
+      ])
+      expect(
+        await page
+          .locator('[data-test="model-test-stored"]')
+          .getAttribute('data-test-pictures'),
+      ).toBe('1')
+      const picture = readFileSync(
+        `${ROOT}${file.replace(/-c01\.json$/, '-001-390x844.jpg')}`,
+      )
+      // A JPEG, and more than a blank one.
+      expect([...picture.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff])
+      expect(picture.length).toBeGreaterThan(5000)
     })
 
     test('asks the routing about every case and every probe, and stores what it picked', async () => {

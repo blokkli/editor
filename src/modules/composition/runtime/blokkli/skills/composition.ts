@@ -1,4 +1,27 @@
+import { models } from '#blokkli-build/agent-server'
 import { defineBlokkliAgentSkill } from '#blokkli/agent/server/skills'
+import { takesImages } from '#blokkli/agent/shared/models'
+
+/**
+ * The numbered steps of the workflow, after the ones that are always there.
+ *
+ * Whether the model can look at what it built is read when a conversation
+ * begins, not when this file loads: the build's values import the skills.
+ * Where the model takes no images, take_screenshot isn't one of its tools,
+ * and the text doesn't name it.
+ */
+function lastSteps(): string {
+  return [
+    ...(takesImages(models)
+      ? [
+          "**take_screenshot** shows you the composition as a visitor sees it. It's loaded with this skill. Look at a composition after you created it and after a change to its layout or its look: one call with the composition as `paragraph` and the devices `desktop` and `phone`. Then fix what the screenshots show: elements that overlap or are cut off, a text that is hard to read, uneven spacing, a layout that doesn't work on the phone. Look again after a fix that changed the layout, but not more than three times for one request of the user: tell them what is left.",
+        ]
+      : []),
+    'A long composition (a timeline, many cards) is written in parts: create it with its first parts and their CSS, then add the rest with edit_composition. One tool call has to fit in one response.',
+  ]
+    .map((step, index) => `${index + 6}. ${step}`)
+    .join('\n')
+}
 
 export default defineBlokkliAgentSkill({
   name: 'composition',
@@ -7,8 +30,9 @@ export default defineBlokkliAgentSkill({
     'Load it before you create a composition: a bespoke, custom-designed section (a campaign hero, a landing page section, a custom layout, an animated section) that no paragraph type offers. Also before you change a paragraph that is one ("blokkli_composition").',
   // What writing a new one takes. The six others came with this skill in the
   // model test's conversations and were never called: 3,000 tokens of
-  // definitions. The text says which of them a task needs.
-  tools: ['get_composition_guide', 'create_composition'],
+  // definitions. The text says which of them a task needs. take_screenshot
+  // is only loaded where it's one of the conversation's tools.
+  tools: ['get_composition_guide', 'create_composition', 'take_screenshot'],
   getContents: () => `
 # Compositions
 
@@ -25,7 +49,7 @@ get_composition_guide and create_composition are loaded with this skill. Load th
 3. To add one: **create_composition** with the source, its texts, the values of the paragraphs it places (\`paragraphs\`) and the parent field. Running text with paragraphs, lists or links is a markup text (\`v-html\`), given as HTML, where the guide offers them.
 4. To change one: **get_composition** (its source, texts and paragraphs' values), then **edit_composition** to replace snippets of it (the usual way: every change in one call, as \`edits\`), or **update_composition** to replace it all. To change only an image or a link, give edit_composition just \`paragraphs\`. **get_composition_html** shows how its images and links render, to style them. To change only a wording, use **update_text_fields**: it changes in every place that shows the text. For one place only, edit_composition gives that place a key of its own. Read a composition once: an edit's result shows the lines it changed (\`changed\`), and every write returns the source's new \`version\`, so the next edit or update_composition follows from what you have. Read again when an \`old_string\` isn't found or a version is refused.
 5. A refused source lists every problem with its line and the line's text: fix them all and send it again. A written one may come back with warnings (raw values, CSS the browser doesn't understand): fix those worth fixing. It may also come back with \`issues\`: what the editor's checks flag in the composition as it renders (a text with too little contrast, a skipped heading level), after a change only what the change brought. Fix what the source decides. Tell the user what it doesn't (an image's alt text belongs to its media) and what is \`to_review\`: the check couldn't decide, like the contrast of a text over a photo, so someone has to look.
-6. A long composition (a timeline, many cards) is written in parts: create it with its first parts and their CSS, then add the rest with edit_composition. One tool call has to fit in one response.
+${lastSteps()}
 
 ## IMPORTANT
 

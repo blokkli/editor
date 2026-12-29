@@ -1083,6 +1083,10 @@ msgctxt "aiAgentRetry"
 msgid "Retry"
 msgstr "Riprova"
 
+msgctxt "aiAgentScreenshotName"
+msgid "Screenshot (@width × @height)"
+msgstr "Screenshot (@width × @height)"
+
 msgctxt "aiAgentSearchContentDone"
 msgid "Searched @tab for '@query'"
 msgstr "Ricerca in «@tab» per «@query» completata"
@@ -1162,6 +1166,14 @@ msgstr "Blocchi «@bundleA» e «@bundleB» scambiati"
 msgctxt "aiAgentSwapBlocksRunning"
 msgid "Swapping blocks"
 msgstr "Scambio di blocchi"
+
+msgctxt "aiAgentTakeScreenshotDone"
+msgid "Looked at the page"
+msgstr "Pagina esaminata"
+
+msgctxt "aiAgentTakeScreenshotRunning"
+msgid "Looking at the page"
+msgstr "Esame della pagina"
 
 msgctxt "aiAgentThinking"
 msgid "Thinking"

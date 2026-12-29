@@ -62,6 +62,9 @@ export type OpenEditorOptions = {
    * it, close the browser at the end: `page.context().close()`.
    */
   tabs?: boolean
+
+  /** How many device pixels a CSS pixel has: 2 for a high-density screen. */
+  deviceScaleFactor?: number
 }
 
 /**
@@ -115,7 +118,11 @@ export async function openEditor(
   path: string,
   opts: OpenEditorOptions = {},
 ): Promise<Page> {
-  const browser = { ignoreHTTPSErrors: true, timezoneId: opts.timezoneId }
+  const browser = {
+    ignoreHTTPSErrors: true,
+    timezoneId: opts.timezoneId,
+    deviceScaleFactor: opts.deviceScaleFactor,
+  }
   const page = opts.tabs
     ? await (await (await getBrowser()).newContext(browser)).newPage()
     : await createPage(undefined, browser)

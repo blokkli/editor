@@ -40,14 +40,14 @@ Client                          Server
 | `cancel`                       | Stop the current turn                                              |
 | `plan_approve` / `plan_reject` | Approve or reject a proposed plan; a rejection can have a `reason` |
 | `new_conversation`             | Begin a new conversation, also while a response runs               |
-| `image`                        | An image of the `start` or the restore that follows it             |
+| `image`                        | An image of the message that follows it (see "Images")             |
 | `restore_conversation`         | Continue a stored conversation                                     |
 | `get_transcript`               | Request the raw conversation transcript                            |
 | `ping`                         | Keep-alive ping, every 30 seconds                                  |
 
 `start` and `tool_result` carry `pageChanges` when the page changed without the
-agent (see "Changes of the Page"). `start` also names the message's images (see
-"Images").
+agent (see "Changes of the Page"). `start` also names the message's images, and
+`tool_result` those that a tool returned beside its result (see "Images").
 
 A message can have 16 MB at most. The server refuses a larger one before it has
 it in memory, and closes the connection. Nitro has one such limit for all
@@ -604,6 +604,73 @@ A site on `http` (other than `localhost`) takes no images: the browser only
 computes the id on a secure origin. Neither does the panel when the default
 model has [`images: false`](/modules/agent/configuration#models).
 
+**A tool's result can have images too,** four at most: the screenshots of
+`take_screenshot` (below). The user sees them in the tool's row, small, and a
+click shows one large. They are images of the conversation like the user's: the
+conversation names them, the bytes go to the server ahead of the result (`image`
+messages, then `tool_result`) and are kept in the browser, and all of the above
+holds for them. The model gets them with the result, before its text, each after
+a line that numbers it ("Picture 1:"), which is how the text refers to them. A
+result that is an error has none.
+
+One thing differs: such an image arrives in the middle of a turn. When the
+conversation has no room for it (the 90 images or the 32 MB), it is lost, and
+the conversation is summarised before the next request so that the next one has
+room. If that summary fails, the turn goes on without it.
+
+### Screenshots of the Page
+
+`take_screenshot` lets the agent look at the page: at a layout it changed, at a
+table on a phone, at the section that a user describes by where it is. The
+[composition](/modules/composition/) skill has the agent look at a composition
+it wrote.
+
+- **What it shows** is the page as a visitor sees it, with the changes of the
+  editing session, published or not: the editor's preview, in a window of the
+  size of a phone (390 × 844 px), a tablet (768 × 1024 px) or a desktop (1280 ×
+  900 px). With a paragraph, the window is scrolled to it.
+- **A picture per device.** Several screens of a device are one picture, side by
+  side, each one window further down the page: up to six of a phone, three of a
+  tablet, two of a desktop. A picture is then no wider than 2,576 pixels, and
+  `skip` continues further down.
+- **The result's text** says which paragraphs are in each screen and where, how
+  tall the page is, and what the tool measured: content that is wider than the
+  window, and what it couldn't draw. A device that has no picture of what was
+  asked for (a paragraph that the page only shows on a desktop, a page that is
+  shorter there) is named with the reason, beside the pictures of the others.
+- **In the editor's tab.** The browser draws the preview, in a frame that nobody
+  sees, into a canvas (the browser's "HTML in canvas" API). Nothing leaves the
+  browser but the pictures, which go to the model's provider with the
+  conversation.
+
+What it needs, and where it ends:
+
+- **A Chromium browser from version 157.** Every user has the tool, since a
+  site's tools are the same for everybody (see
+  [The System Prompt and the Tools](#the-system-prompt-and-the-tools)). In
+  another browser the call is refused, and the agent tells the user.
+- **The tab in the foreground:** a browser paints nothing in a background tab.
+- **Images of another origin need CORS.** The browser leaves out what the page
+  may not read: an image from another host without the `crossorigin` attribute
+  and the host's `Access-Control-Allow-Origin` header, and every embedded frame
+  of another origin (a video, a map). Their place is blank in the picture, and
+  the result says how many there were. Visitors see them as before. If your
+  images come from an image service on another host, give your `<img>` elements
+  `crossorigin="anonymous"` and have the service send the header.
+- **It can't click.** A closed accordion, another tab or a dialog isn't in the
+  picture; animations are shown at their end. A header that stays at the top of
+  the window covers what scrolls under it, as for a visitor.
+- **A call takes 20 seconds at most.** A page that needs longer gives the
+  pictures that were ready, or an error.
+- **The newest models see a picture as it is.** Claude models from 4.7 on look
+  at up to 2,576 pixels along an image's longer side. Earlier Claude models
+  scale a picture of several screens down first (to 1,568 pixels), and other
+  providers have limits of their own: small text is then hard to read. The
+  pictures were only tried with Claude's newest models.
+
+With [`images: false`](/modules/agent/configuration#models) the agent has no
+such tool.
+
 ### The Context Ceiling
 
 Since nothing is shortened along the way, a conversation only grows. When a
@@ -795,6 +862,7 @@ Most tools are lazy: the system prompt lists them, and the LLM loads them with
 | `get_mutation_history`        | Get undo/redo history information                                                   |
 | `get_page_issues`             | What the page's analyzers flag: every check of the "Analyze" panel                  |
 | `get_readability_issues`      | The texts that are hard to read, by field: the start of a fix                       |
+| `take_screenshot`             | Pictures of the page as visitors see it, on a phone, a tablet or a desktop          |
 | `check_readability_for_texts` | Readability scores for given texts                                                  |
 | `search_content`              | Search content items in a content search tab                                        |
 | `search_media`                | Search the media library                                                            |
@@ -871,7 +939,9 @@ With the [composition module](/modules/composition/), the agent has the skill
 `composition` (bespoke sections no paragraph type offers) and six more tools.
 Every user has them. Without the permission to write compositions (the adapter's
 `write_compositions`), the guide and the three tools that write refuse the call
-and say so, and the two that read answer:
+and say so, and the two that read answer. The skill also loads `take_screenshot`
+and has the agent look at a composition once it's written, on the desktop and on
+the phone (see [Screenshots of the Page](#screenshots-of-the-page)):
 
 | Tool                    | Description                                                                                                                |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------- |

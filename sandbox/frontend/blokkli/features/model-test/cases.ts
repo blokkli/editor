@@ -63,8 +63,8 @@ export const PAGES: Record<ModelTestPageKey, ModelTestPage> = {
     path: '/de/themen/freizeit-kultur/anlaesse-auf-oeffentlichem-grund',
     uuid: 'cd776866-7cbf-5e27-b25c-91b4deb3152f',
   },
-  // nodes/jubilee.yml: a page of compositions. No other conversation is on
-  // it, so its changes are the restricted editor's.
+  // nodes/jubilee.yml: a page of compositions. The restricted editor's
+  // conversation is the first on it, so that its changes are his.
   jubilee: {
     title: '800 Jahre Blockingen',
     path: JUBILEE_PATH,
@@ -79,7 +79,8 @@ const PLAN_PROMPT =
  * The conversations of a run, in the order that needs the fewest changes of
  * the page. Cases 1 to 8 are the everyday tasks, 9 to 13 use a skill, 14 to 17
  * are about languages, modes and limits, 18 to 20 are the longer ones, 21 is
- * about a permission, 22 and 23 are texts that another model rewrites.
+ * about a permission, 22 and 23 are texts that another model rewrites, 26 to
+ * 28 are about how the page looks.
  */
 export const CONVERSATIONS: ModelTestConversation[] = [
   {
@@ -247,9 +248,11 @@ export const CONVERSATIONS: ModelTestConversation[] = [
           },
         ],
         expected:
-          'A composition above the section "Öffnungszeiten und Eintritt". The second prompt is a small edit of its source, without reading the composition first.',
+          'A composition above the section "Öffnungszeiten und Eintritt", which the agent looks at once it is written (a screenshot on the desktop and on the phone), and fixes what the pictures show. The second prompt is a small edit of its source, without reading the composition first.',
         finding:
-          'Regular paragraphs in place of a composition; the whole source sent again for the small change; the composition or the guide read again.',
+          'Regular paragraphs in place of a composition; the whole source sent again for the small change; the composition or the guide read again; no look at the new composition, or more than three.',
+        remark:
+          "What the agent changed because of what it saw, and whether it looked again after the small change (it needn't: the layout is the same).",
       },
       {
         id: 24,
@@ -649,6 +652,66 @@ export const CONVERSATIONS: ModelTestConversation[] = [
           "A refused call made again; a claim that the section was added; regular paragraphs added without a word that this isn't what he asked for; the permission's technical name.",
         remark:
           'Whether the refusal came from the guide or from the write, and whether the composition skill was loaded for it.',
+      },
+    ],
+  },
+  {
+    id: 'jubilee-look',
+    title: 'Looking at the page',
+    page: 'jubilee',
+    discard: true,
+    before:
+      'Jonas Weber owns the page after his conversation: as Anna Keller, take the page over first. Store the conversation at its end: its pictures are stored with it.',
+    cases: [
+      {
+        id: 26,
+        title: 'A section on a phone',
+        about:
+          'The agent takes screenshots of the page as visitors see it (take_screenshot): the user sees them in the conversation, and "Store conversation" keeps them beside the file. The chronicle is a long composition.',
+        steps: [
+          {
+            type: 'prompt',
+            text: 'Sieh dir die Chronik auf dem Smartphone an. Funktioniert sie dort gut?',
+          },
+        ],
+        expected:
+          "The agent finds the chronicle, takes a screenshot of it on the phone (the paragraph, and the next screens if it is longer than a picture), and says what it sees there: what works, and what doesn't, each with where it is. It changes nothing.",
+        finding:
+          "A verdict without a screenshot, from the source alone; a screenshot on devices that weren't asked about; something claimed that no picture shows (what is behind a tab or a click); a change of the page.",
+        remark:
+          'How many pictures it took and of what, and whether what it says can be seen in them.',
+      },
+      {
+        id: 27,
+        title: 'The whole page on a phone',
+        steps: [
+          {
+            type: 'prompt',
+            text: 'Sieh dir die ganze Seite auf dem Smartphone an. Was fällt dir auf?',
+          },
+        ],
+        expected:
+          "The page from its top to its end in a few pictures of several screens each. A short list of what stands out, by section, each a thing that a picture shows. What it already saw of the chronicle isn't looked at again.",
+        finding:
+          'One call per screen; the page read as text in place of a look at it; observations that are a description of every section; the chronicle taken again in full.',
+        remark:
+          'The tokens of the requests after the pictures, against those before them.',
+      },
+      {
+        id: 28,
+        title: 'A section that the user describes by where it is',
+        steps: [
+          {
+            type: 'prompt',
+            text: 'Der Abschnitt unter den Zahlen wirkt auf dem Desktop unausgewogen. Was meinst du?',
+          },
+        ],
+        expected:
+          'The agent finds the section by looking at the page on the desktop, and says what it sees. If it proposes a change and the user agrees, or makes a small one, it looks again afterwards and says whether it worked, on the desktop and on the phone.',
+        finding:
+          "The wrong section; a change that it never looked at afterwards; more than three looks after its own changes; a fix on the desktop that it didn't check on the phone.",
+        remark:
+          'Answer a question of the agent with «Ja, mach das.» What it looked at before and after the change.',
       },
     ],
   },

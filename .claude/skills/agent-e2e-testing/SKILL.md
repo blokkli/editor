@@ -429,6 +429,8 @@ retry, the checks a retried call gets) are in the `Session` spec.
 | Helper                                     | What it does                                                                                                                                                                                                          |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `runAgentTool(page, name, params)`         | Invoke one tool client-side (no LLM). Returns the tool's `result`. Requires `openSidebar(page, 'test-cases')`.                                                                                                        |
+| `agentToolImages(page)`                    | The pictures that the last `runAgentTool` call returned beside its result: each with its name, its size and the brightness of 8 × 8 cells of it (to compare two pictures, or to tell one from a blank one).           |
+| `keptImages(page, change?)`                | The images in the browser's database (id and when kept). `'clear'` empties it, `'age'` makes them older than they may get.                                                                                            |
 | `openAgentPanel(page)`                     | Open the agent sidebar and clear the conversation of an earlier test on the page. Idempotent.                                                                                                                         |
 | `submitAgentPrompt(page, prompt)`          | Fill the input and click submit.                                                                                                                                                                                      |
 | `attachText(page, content)`                | Paste a text into the input that is long enough (500 characters) to become an attachment.                                                                                                                             |
@@ -476,7 +478,7 @@ Add new ones following `data-test="agent-<thing>"`:
 | `[data-test="agent-welcome"]`               | The welcome screen: the panel has no conversation.                                                                                                                                                                    |
 | `[data-test="agent-attachment"]`            | An attachment: in the input (scope it with `agent-input`), and in a message.                                                                                                                                          |
 | `[data-test="agent-attachment-remove"]`     | The button that removes it from the input.                                                                                                                                                                            |
-| `[data-test="agent-image"]`                 | The image of an attachment; a click opens it large.                                                                                                                                                                   |
+| `[data-test="agent-image"]`                 | The image of an attachment, also of a tool's row (a screenshot); a click opens it large.                                                                                                                              |
 | `[data-test="agent-image-missing"]`         | An image whose bytes are no longer there.                                                                                                                                                                             |
 | `[data-test="agent-error"]`                 | An error's row in the conversation.                                                                                                                                                                                   |
 | `[data-test-server-tool="<name>"]`          | A line of a server tool (`load_skills`, `create_plan`, …).                                                                                                                                                            |
@@ -566,6 +568,23 @@ bytes arrived: an explicit check is only needed for what the transcript shows
 - A browser context starts with an empty database. To have none at all, refuse
   `indexedDB.open` in an init script, so that it also holds after a reload.
 - Whether a model reads the image can only be checked with the real one.
+
+### A tool's pictures
+
+`features/agent/tools/take_screenshot.test.ts` calls the tool by itself: the
+result's text and, through `agentToolImages`, the pictures' sizes. A call takes
+1.5 to 4 seconds (it loads the page's preview), so a test makes one or two. It
+needs the headless browser to paint: a page that a test put in the background
+(`visibilityState`) gets the tool's error, as a real background tab does.
+`openEditor`'s `deviceScaleFactor` opens a page on a denser screen.
+
+`features/agent/screenshot.test.ts` is the conversation: a scripted
+`take_screenshot` call, the pictures in the tool's row (`agent-image` inside
+`[data-test="agent-tool"]`), what the editor sent (`interceptAgentSocket`:
+`image` messages, then the `tool_result` that names them), the transcript's
+result (`images`, with `lost: true` once the browser's database was emptied) and
+a reload. The mock fails a request whose result names an image that it didn't
+get, so the reply after the call says that the bytes arrived.
 
 The conversations admin needs a permission that no role has: open the editor as
 `'admin'`, Drupal's administrator (`images.test.ts`).

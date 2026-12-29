@@ -1071,6 +1071,10 @@ msgctxt "aiAgentRetry"
 msgid "Retry"
 msgstr "Nämol probiere"
 
+msgctxt "aiAgentScreenshotName"
+msgid "Screenshot (@width × @height)"
+msgstr "Screenshot (@width × @height)"
+
 msgctxt "aiAgentSearchContentDone"
 msgid "Searched @tab for '@query'"
 msgstr "«@tab» nach «@query» duregsuecht"
@@ -1150,6 +1154,14 @@ msgstr "@bundleA und @bundleB tuscht"
 msgctxt "aiAgentSwapBlocksRunning"
 msgid "Swapping blocks"
 msgstr "Blöck wärde tuscht"
+
+msgctxt "aiAgentTakeScreenshotDone"
+msgid "Looked at the page"
+msgstr "Sitte aagluegt"
+
+msgctxt "aiAgentTakeScreenshotRunning"
+msgid "Looking at the page"
+msgstr "Sitte würd aagluegt"
 
 msgctxt "aiAgentThinking"
 msgid "Thinking"

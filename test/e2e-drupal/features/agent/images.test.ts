@@ -13,6 +13,7 @@ import { MAX_SOCKET_MESSAGE } from '../../../../src/modules/agent/runtime/shared
 import type { ClientMessage, MockScript } from '#blokkli/agent/shared/types'
 import {
   getAgentTranscript,
+  keptImages,
   openAgentPanel,
   provideImages,
   submitAgentPrompt,
@@ -50,54 +51,6 @@ const script: MockScript = [
   reply('Reply two.'),
   reply('Reply three.'),
 ]
-
-/** An image in the browser's database, decoded. */
-type KeptImage = {
-  conversation: string
-  type: string
-  width: number
-  height: number
-}
-
-/**
- * Runs in the page: what the database has of images. `change` empties it, or
- * makes everything in it 31 days older.
- */
-function database(change?: 'clear' | 'age'): Promise<KeptImage[]> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open('blokkli-agent')
-    // The editor makes it: here it's there, or the test reads nothing.
-    request.onupgradeneeded = () => request.transaction!.abort()
-    request.onerror = () => resolve([])
-    request.onsuccess = () => {
-      const db = request.result
-      const transaction = db.transaction('images', 'readwrite')
-      const store = transaction.objectStore('images')
-      const all = store.getAll()
-      all.onsuccess = () => {
-        if (change === 'clear') store.clear()
-        if (change === 'age') {
-          for (const image of all.result) {
-            image.storedAt -= 31 * 24 * 60 * 60 * 1000
-            store.put(image)
-          }
-        }
-      }
-      transaction.onerror = () => reject(transaction.error)
-      transaction.oncomplete = async () => {
-        db.close()
-        resolve(
-          await Promise.all(
-            all.result.map(async ({ conversation, blob }) => {
-              const { width, height } = await createImageBitmap(blob)
-              return { conversation, type: blob.type, width, height }
-            }),
-          ),
-        )
-      }
-    }
-  })
-}
 
 /**
  * Images in the conversation. The user pastes or drops them; the model looks
@@ -194,7 +147,7 @@ describe('agent: images in the conversation', async () => {
 
   /** How many images the browser keeps for a conversation. */
   const kept = async (conversation: string) =>
-    (await page.evaluate(database, undefined)).filter(
+    (await keptImages(page)).filter(
       (image) => image.conversation === conversation,
     ).length
 
@@ -288,7 +241,7 @@ describe('agent: images in the conversation', async () => {
     const conversation = await send('And this?', 'Reply one.')
 
     expect(await seen()).toEqual([['image 2576 × 1288', 'And this?']])
-    const kept = await page.evaluate(database, undefined)
+    const kept = await keptImages(page)
     expect(kept.filter((image) => image.conversation === conversation)).toEqual(
       [{ conversation, type: 'image/jpeg', width: 2576, height: 1288 }],
     )
@@ -408,7 +361,7 @@ describe('agent: images in the conversation', async () => {
       await nextSecond()
       await attach([{ color: 'teal' }])
       await send('What is this?', 'Reply one.')
-      await page.evaluate(database, change)
+      await keptImages(page, change)
       await reload()
 
       expect(
@@ -488,7 +441,7 @@ describe('agent: images in the conversation', async () => {
     await page.locator('[data-test="agent-new-conversation"]').click()
     await nextSecond()
     await send('Something else', 'Reply one.')
-    await page.evaluate(database, 'age' as const)
+    await keptImages(page, 'age')
     expect(await kept(conversation)).toBe(1)
 
     await reload()
@@ -646,7 +599,7 @@ describe('agent: images of a conversation deleted in the admin', async () => {
     await submitAgentPrompt(page, 'What is this?')
     await waitForAgentReply(page, 'Reply one.')
     const { uuid } = await stored
-    expect(await page.evaluate(database, undefined)).toHaveLength(1)
+    expect(await keptImages(page)).toHaveLength(1)
 
     page.on('dialog', (confirmation) => confirmation.accept())
     await withApp(page, (app) =>
@@ -657,7 +610,7 @@ describe('agent: images of a conversation deleted in the admin', async () => {
     )
     await remove.click()
     await remove.waitFor({ state: 'detached' })
-    await expect.poll(() => page.evaluate(database, undefined)).toEqual([])
+    await expect.poll(() => keptImages(page)).toEqual([])
     await page.close()
   })
 })

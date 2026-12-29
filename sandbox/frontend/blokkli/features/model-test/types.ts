@@ -91,6 +91,31 @@ export type ModelTestRecord = {
   transcript: Transcript
   /** The requests of the conversation's field edit streams, in their order. */
   streams: FieldStreamRecord[]
+  /**
+   * The conversation's pictures, in the order the panel shows them: stored
+   * beside this file, each as `<time>-<its place, from 001>-<size>.jpg`.
+   */
+  pictures: ModelTestPicture[]
+}
+
+/** A picture of a conversation: a tool's screenshot, an image of the user. */
+export type ModelTestPicture = {
+  width: number
+  height: number
+  /** What the panel calls it. */
+  name: string
+}
+
+/** What the panel sends to be stored: one picture of a conversation. */
+export type ModelTestPictureRecord = {
+  run: string
+  startedAt: number
+  /** Its place among the conversation's pictures, from 1. */
+  index: number
+  width: number
+  height: number
+  /** A JPEG, base64. */
+  data: string
 }
 
 /**

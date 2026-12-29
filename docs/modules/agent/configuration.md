@@ -120,8 +120,10 @@ OpenAI it's the request's reasoning effort, which is `low` without the setting.
 **Images:** the user can paste or drop images into the conversation, and the
 default model looks at them (see [Images](/modules/agent/architecture#images)).
 Set `images: false` on a model that can't, since its provider refuses a request
-with an image: the panel then takes none. It also turns images off for a project
-that doesn't want them sent to the provider.
+with an image: the panel then takes none, and the agent can't take
+[screenshots of the page](/modules/agent/architecture#screenshots-of-the-page).
+It also turns images off for a project that doesn't want them sent to the
+provider.
 
 The `pricing` object:
 

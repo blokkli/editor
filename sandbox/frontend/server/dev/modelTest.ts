@@ -4,7 +4,8 @@ import { z } from 'zod'
 
 // Stores one conversation of a model test's run as a file of the repository:
 // tmp/agent-test/<run>/<time>-<cases>.json. The panel "Model test"
-// (blokkli/features/model-test) posts it. The dev server's only
+// (blokkli/features/model-test) posts it, and then the conversation's
+// pictures (modelTestPicture.ts). The dev server's only
 // (server/utils/modelTest.ts).
 
 const recordSchema = z.looseObject({
@@ -22,9 +23,12 @@ export default defineEventHandler(async (event) => {
 
   await mkdir(folder, { recursive: true })
 
-  // A conversation that is stored again, with a case more, replaces its file.
+  // A conversation that is stored again, with a case more, replaces its file
+  // and its pictures, which follow.
   const earlier = (await readdir(folder)).filter(
-    (name) => name.startsWith(`${time}-`) && name.endsWith('.json'),
+    (name) =>
+      name.startsWith(`${time}-`) &&
+      (name.endsWith('.json') || name.endsWith('.jpg')),
   )
   await Promise.all(earlier.map((name) => rm(join(folder, name))))
 

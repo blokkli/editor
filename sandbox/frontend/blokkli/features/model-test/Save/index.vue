@@ -26,8 +26,13 @@
       v-if="stored"
       class="text-xs text-mono-700"
       data-test="model-test-stored"
+      :data-test-pictures="storedPictures"
     >
       Stored as <code class="break-all">{{ stored }}</code>
+      <template v-if="storedPictures">
+        , with {{ storedPictures }}
+        {{ storedPictures === 1 ? 'picture' : 'pictures' }} beside it
+      </template>
     </p>
     <p v-if="error" class="text-xs text-red-dark" data-test="model-test-error">
       {{ error }}
@@ -38,9 +43,18 @@
 <script setup lang="ts">
 import { ref, useBlokkli, useRoute } from '#imports'
 import { CONVERSATIONS } from '../cases'
-import { casesOf, readStreams, readTranscript } from '../agentPanel'
+import {
+  casesOf,
+  readPictures,
+  readStreams,
+  readTranscript,
+} from '../agentPanel'
 import { readHistory, readPage } from '../page'
-import type { ModelTestRecord, ModelTestStored } from '../types'
+import type {
+  ModelTestPictureRecord,
+  ModelTestRecord,
+  ModelTestStored,
+} from '../types'
 
 const props = defineProps<{
   /** The run's name: the folder its conversations are stored in. */
@@ -58,10 +72,12 @@ const route = useRoute()
 
 const isStoring = ref(false)
 const stored = ref('')
+const storedPictures = ref(0)
 const error = ref('')
 
 async function store() {
   stored.value = ''
+  storedPictures.value = 0
   error.value = ''
   // Two runs in one folder can't be told apart afterwards.
   if (!props.run) {
@@ -80,6 +96,7 @@ async function store() {
       error.value = 'The conversation has no message yet.'
       return
     }
+    const pictures = readPictures()
     const record: ModelTestRecord = {
       run: props.run,
       // A conversation that was restored has no request of this connection.
@@ -91,12 +108,33 @@ async function store() {
       history: readHistory(app),
       transcript,
       streams: readStreams(),
+      pictures: pictures.map(({ width, height, name }) => ({
+        width,
+        height,
+        name,
+      })),
     }
     const answer = await $fetch<ModelTestStored>('/api/model-test/transcript', {
       method: 'POST',
       body: record,
     })
+    // After the conversation's file, which replaces its earlier pictures.
+    // One request each: together they can be more than a request may have.
+    for (const [at, { width, height, data }] of pictures.entries()) {
+      await $fetch<ModelTestStored>('/api/model-test/picture', {
+        method: 'POST',
+        body: {
+          run: record.run,
+          startedAt: record.startedAt,
+          index: at + 1,
+          width,
+          height,
+          data,
+        } satisfies ModelTestPictureRecord,
+      })
+    }
     stored.value = answer.file
+    storedPictures.value = pictures.length
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : String(caught)
   } finally {

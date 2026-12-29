@@ -38,6 +38,14 @@ export async function runAgentTool<T extends AgentToolName>(
 }
 
 /**
+ * The images that the last `runAgentTool` of the page returned beside its
+ * result: their sizes, and each as 8 × 8 cells of brightness.
+ */
+export function agentToolImages(page: Page) {
+  return page.evaluate(() => window.__BLOKKLI__!.test!.agentToolImages())
+}
+
+/**
  * Open the agent sidebar and clear the conversation it still shows: one from
  * an earlier test on the same page. The mock provider's turn is the number of
  * responses in the conversation, so an earlier one would move the script on.
@@ -347,4 +355,63 @@ export async function runComponentTool<T = Record<string, unknown>>(
       window.__BLOKKLI__!.test!.runComponentTool(name as AgentToolName, params),
     { name, params },
   ) as Promise<T>
+}
+
+/** An image in the browser's database, decoded. */
+export type KeptImage = {
+  conversation: string
+  type: string
+  width: number
+  height: number
+}
+
+/**
+ * Runs in the page: what the database has of images. `change` empties it, or
+ * makes everything in it 31 days older.
+ */
+function database(change?: 'clear' | 'age'): Promise<KeptImage[]> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('blokkli-agent')
+    // The editor makes it: here it's there, or the test reads nothing.
+    request.onupgradeneeded = () => request.transaction!.abort()
+    request.onerror = () => resolve([])
+    request.onsuccess = () => {
+      const db = request.result
+      const transaction = db.transaction('images', 'readwrite')
+      const store = transaction.objectStore('images')
+      const all = store.getAll()
+      all.onsuccess = () => {
+        if (change === 'clear') store.clear()
+        if (change === 'age') {
+          for (const image of all.result) {
+            image.storedAt -= 31 * 24 * 60 * 60 * 1000
+            store.put(image)
+          }
+        }
+      }
+      transaction.onerror = () => reject(transaction.error)
+      transaction.oncomplete = async () => {
+        db.close()
+        resolve(
+          await Promise.all(
+            all.result.map(async ({ conversation, blob }) => {
+              const { width, height } = await createImageBitmap(blob)
+              return { conversation, type: blob.type, width, height }
+            }),
+          ),
+        )
+      }
+    }
+  })
+}
+
+/**
+ * What the browser's database has of the conversations' images. `change`
+ * empties it, or makes everything in it 31 days older, after reading it.
+ */
+export function keptImages(
+  page: Page,
+  change?: 'clear' | 'age',
+): Promise<KeptImage[]> {
+  return page.evaluate(database, change)
 }

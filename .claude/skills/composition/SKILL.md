@@ -220,6 +220,18 @@ into the docs and `skills/blokkli-setup-compositions/` too.
   skill `runtime/blokkli/skills/composition.ts` loads what writing a new one
   takes (`get_composition_guide`, `create_composition`); its text names the
   others, and the model loads them when a task needs them.
+- **The agent looks at what it wrote.** The skill also loads the agent module's
+  `take_screenshot` and has a step that says when to look (once after a write,
+  on the desktop and on the phone; again after a fix, three times at most). Only
+  where the site's default model takes images (`takesImages(models)`): without
+  it the tool isn't declared, and the server leaves it out of what the skill
+  loads. The skill reads that inside `getContents` (`lastSteps()`), never at the
+  file's top: the build's `agent-server` imports the skills, and `models` isn't
+  initialised when the file loads. The step's words were checked with the model
+  (the agent's model test, "Looking at the page" and "A custom section").
+- **Placed paragraphs are marked in the preview:** `CompositionNodes` gives a
+  placed paragraph's element `data-bk-uuid` there, as a field does for its
+  blocks, so that the preview (and a screenshot) finds it.
 - `edit_composition` takes its changes as a list (`edits`), applied in order,
   each to the source as the ones before it left it (`applyEdits` in the agent
   module's `runtime/shared/textEdits.ts`, which `retry_tool_call` uses too; the

@@ -4,7 +4,11 @@ import type {
   RoutingResponse,
   Transcript,
 } from '#blokkli/agent/shared/types'
-import type { ModelTestCase, ModelTestConversation } from './types'
+import type {
+  ModelTestCase,
+  ModelTestConversation,
+  ModelTestPicture,
+} from './types'
 
 // The model test's panel is a feature beside the agent's, so it reaches the
 // agent's panel the way the E2E tests do: through its `data-test` hooks and
@@ -14,6 +18,9 @@ const INPUT = '[data-test="agent-input-text"]'
 // Where the user says why they reject a plan that waits for its answer.
 const PLAN_REASON = '[data-test="agent-plan-reason"]'
 const NEW_CONVERSATION = '[data-test="agent-new-conversation"]'
+// An image that the conversation shows, and where the unsent ones are.
+const PICTURE = '[data-test="agent-image"] img'
+const INPUT_AREA = '[data-test="agent-input"]'
 
 /**
  * Puts a text into the input of the agent's panel, for the tester to send.
@@ -79,6 +86,44 @@ export function readTranscript(): Promise<Transcript | null> {
  */
 export function readStreams(): FieldStreamRecord[] {
   return window.__BLOKKLI_AGENT_TEST_GET_STREAMS__?.() ?? []
+}
+
+/** A picture of the conversation, drawn anew as a JPEG. */
+export type PanelPicture = ModelTestPicture & {
+  /** Base64. */
+  data: string
+}
+
+/**
+ * The pictures that the conversation in the agent's panel shows: the
+ * screenshots in a tool's row and the images of the user's messages, each
+ * once, in their order. Not those of the input, which aren't sent yet.
+ *
+ * Drawn from what the panel shows and encoded again: the page may not fetch
+ * the image's own bytes (the Content-Security-Policy's `connect-src`). So a
+ * file is the picture that the model got, not byte for byte its file.
+ */
+export function readPictures(): PanelPicture[] {
+  const seen = new Set<string>()
+  return [...document.querySelectorAll<HTMLImageElement>(PICTURE)].flatMap(
+    (image) => {
+      if (image.closest(INPUT_AREA) || !image.naturalWidth) return []
+      if (seen.has(image.src)) return []
+      seen.add(image.src)
+      const canvas = document.createElement('canvas')
+      canvas.width = image.naturalWidth
+      canvas.height = image.naturalHeight
+      canvas.getContext('2d')!.drawImage(image, 0, 0)
+      return [
+        {
+          width: canvas.width,
+          height: canvas.height,
+          name: image.alt,
+          data: canvas.toDataURL('image/jpeg', 0.92).split(',')[1] ?? '',
+        },
+      ]
+    },
+  )
 }
 
 /**

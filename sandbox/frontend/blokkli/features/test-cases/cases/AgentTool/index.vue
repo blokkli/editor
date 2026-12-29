@@ -34,6 +34,7 @@ import {
   executeTool,
   getToolDefinition,
   isMutationAction,
+  isQueryResult,
   isToolError,
 } from '#blokkli/agent/app/helpers/index'
 import { buildMutationResult } from '#blokkli/agent/app/helpers/mutationResult'
@@ -44,8 +45,9 @@ import type { AgentToolMap, AgentToolName } from '#blokkli-build/agent-client'
 import type {
   McpToolContext,
   McpToolDefinition,
+  ToolImage,
 } from '#blokkli/agent/app/types'
-import type { BlokkliTestApi } from '../../types'
+import type { AgentToolImage, BlokkliTestApi } from '../../types'
 
 /**
  * AgentTool test case: lets E2E specs invoke an agent client tool directly,
@@ -81,6 +83,32 @@ const ctx: McpToolContext = {
 }
 
 const lastResult = ref<string | null>(null)
+let lastImages: AgentToolImage[] = []
+
+/** An image's size, and what it shows as a few cells of brightness. */
+async function describeImage({
+  source,
+  name,
+}: ToolImage): Promise<AgentToolImage> {
+  const bitmap = await createImageBitmap(source)
+  const SIDE = 8
+  const canvas = document.createElement('canvas')
+  canvas.width = SIDE
+  canvas.height = SIDE
+  const context = canvas.getContext('2d', { willReadFrequently: true })!
+  context.imageSmoothingQuality = 'high'
+  context.drawImage(bitmap, 0, 0, SIDE, SIDE)
+  const { data } = context.getImageData(0, 0, SIDE, SIDE)
+  const cells: number[] = []
+  for (let index = 0; index < data.length; index += 4) {
+    cells.push(
+      Math.round((data[index]! + data[index + 1]! + data[index + 2]!) / 3),
+    )
+  }
+  const image = { name, width: bitmap.width, height: bitmap.height, cells }
+  bitmap.close()
+  return image
+}
 
 async function runAgentTool<T extends AgentToolName>(
   name: T,
@@ -92,6 +120,10 @@ async function runAgentTool<T extends AgentToolName>(
     ctx,
     params as Record<string, unknown>,
   )) as unknown
+
+  lastImages = await Promise.all(
+    isQueryResult(raw) ? (raw.images ?? []).map(describeImage) : [],
+  )
 
   let result: AgentToolMap[T]['result']
   if (isMutationAction(raw)) {
@@ -182,7 +214,12 @@ function getAgentToolDefinition(name: AgentToolName) {
 }
 
 onMounted(() => {
-  emit('register', { runAgentTool, runComponentTool, getAgentToolDefinition })
+  emit('register', {
+    runAgentTool,
+    agentToolImages: () => lastImages,
+    runComponentTool,
+    getAgentToolDefinition,
+  })
 })
 
 defineOptions({

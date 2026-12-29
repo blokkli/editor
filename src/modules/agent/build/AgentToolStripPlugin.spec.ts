@@ -451,4 +451,22 @@ describe('agentToolStripPlugin', () => {
     expect(code).toContain('"get_all_page_content"')
     expect(watched).toEqual([file])
   })
+
+  // The tool's helpers draw in the browser, and its availability reads the
+  // editor's build: none of it may reach the server's.
+  it("leaves the screenshot tool's browser code out", () => {
+    const file = fileURLToPath(
+      new URL('../runtime/app/tools/take_screenshot/index.ts', import.meta.url),
+    )
+    const code: string = (agentToolStripPlugin().load as any).call(
+      { addWatchFile: () => {} },
+      `${file}?blokkliAgentTool`,
+    )
+    expect(code).toContain('"take_screenshot"')
+    expect(code).toContain('paramsSchema')
+    const imported = [...code.matchAll(/from\s+["']([^"']+)["']/g)].map(
+      (match) => match[1],
+    )
+    expect(imported).toEqual(['zod'])
+  })
 })

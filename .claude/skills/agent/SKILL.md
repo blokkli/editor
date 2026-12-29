@@ -310,6 +310,119 @@ The behaviour, and where an image is lost: "Images" in
   images, so one that two messages have counts twice (`Session.imageRoom`). When
   the summary fails, what is over the limit is lost: the server never has more.
 
+### A tool's result with images
+
+A query tool returns pictures beside its result: `QueryResult.images`
+(`{ source: Blob | HTMLCanvasElement, name? }[]`, `app/types`).
+`take_screenshot` is the only one that does. They are images of the conversation
+like the user's, so all of the above holds; what is their own:
+
+- **The editor** (`toolsProvider`, on a call that succeeded): `attach` each
+  (`MAX_RESULT_IMAGES` at most; none when `agent.images` isn't available),
+  finish the tool's item with them (`images` on the item, drawn below its row
+  through `Attachment`), keep them in the browser's database, then the `image`
+  messages and the `tool_result` that names them, with no `await` between the
+  two. A prompt's pre-seeded result has none (`runForPrompt`).
+  `conversationImages()` (`app/helpers/attachments.ts`) reads the tool items'
+  too, so a restore loads and sends them.
+- **The block** is `GenericToolResultBlock.images` (`shared/types.ts`,
+  `ToolResult.withImages` in `shared/toolResult.ts`): references, and
+  `lost: true` on one whose bytes aren't sent. An error result never has images:
+  a provider may refuse one, and the entry would fail every later request.
+- **A provider** sends such a result as a list: per image a line `Picture N:`
+  and the image (or the lost image's sentence), then the result's text
+  (`server/helpers/images.ts` has the line). `references` win: a result has one
+  or the other. OpenAI's shape (`function_call_output` with `input_image`) has a
+  spec and was never sent to a model.
+- **The room** is taken when the result arrives (`Session.withImages`): the
+  bytes that `receiveImage` staged, then `imageRoom()` less what the round's
+  earlier results took. A picture without room is lost, and the loop asks for a
+  summary before its next request (`needsImageRoom`), which `overCeiling()`
+  alone wouldn't: it looks at the bytes only when a message comes. Not when the
+  log has no image outside the user's open message: a summary frees nothing
+  then. A summary that was only asked for room and fails doesn't end the turn
+  (the picture is recorded as lost already), and the need is the turn's: a new
+  message starts without it, since the turn may have been replaced meanwhile.
+- **A lost image is recorded on its entry by its id** (`Round.record`), as for a
+  message. So a picture that two results of one response have is lost in both
+  when only the second found no room.
+- **A summary or a removed turn** leaves bytes that nothing names: `summarise`
+  calls `images.retain` after the cut, as a new message does.
+- A result for a call that isn't open (after a stop's timeout, after a new
+  conversation) still takes what was staged, so nothing stays staged.
+
+## Screenshots of the Page
+
+`take_screenshot` (`app/tools/take_screenshot/`, a lazy query tool for every
+mode) returns pictures of the page as a visitor sees it. What it does for the
+model and the user: "Screenshots of the Page" in
+`docs/modules/agent/architecture.md`. Its parts, in `app/helpers/screenshot/`:
+
+- `sheet.ts` (pure): the devices, how many screens fit a picture (`MAX_EDGE`), a
+  sheet's size and each screen's place in it.
+- `resultText.ts` (pure): the result's text. Not named `describe`: the strip
+  plugin would keep an import of that name in the server's build.
+- `capture.ts`: the browser's part. `canTakeScreenshots()` is whether the
+  browser has the API; `takeScreenshots()` loads the page's preview (the
+  editor's address with `blokkliPreview` in place of `blokkliEditing`) in a
+  frame and draws it.
+
+The tool's description, its summary, the result's sentences and the composition
+skill's step are the words the model was checked with ("The Model Test", the
+conversation "Looking at the page").
+
+**The capture uses "HTML in canvas"** (`<canvas layoutsubtree>` with the frame
+as its child, `drawElementImage`; Chromium 157 and later). What the trial found,
+and the code keeps:
+
+- The canvas is in the document while it's drawn: fixed at 0/0, `opacity: 0`,
+  behind everything, inert. An element that isn't rendered isn't painted.
+- A paint only happens in a tab in the foreground: `requestPaint()` and the
+  `paint` event, with a timeout that becomes the error about the background tab.
+- Never remove the canvas inside the `paint` event: the browser crashes the tab.
+  It's removed later (`setTimeout` in `finally`).
+- A frame of the same origin only. A frame that ends up elsewhere (a login) is
+  an error. Inside it, the browser leaves out what the page may not read: an
+  image of another origin without CORS, a frame of another origin. They are
+  counted (`fromElsewhere`), and the result says so.
+- The page is measured once it holds still: the preview says that it has loaded
+  its state (`data-bk-preview-ready` on `BlokkliProvider`'s element, which also
+  tells an empty page from one that still loads), then the height has to stay
+  the same, and per screen the images, the fonts and the animations are settled
+  (animations are finished, not waited for).
+- The frame's scrollbar is hidden, or a desktop's picture is 15 px narrower than
+  its window. The scroll is corrected after the page settled: a lazy image above
+  moves everything.
+- A picture has the window's CSS pixels whatever the screen's pixel ratio.
+- One deadline for the whole call (20 s, below the 30 s that the server waits
+  after a stop): the sheets that are done are returned, with what is missing
+  named in the text.
+- A device can have no picture of what was asked for while another has one: a
+  paragraph that isn't rendered or takes no space at its width, a `skip` past
+  the page's end there (`NotOnDevice`). The call returns the others' sheets and
+  the reason (`notTaken`), and fails only when no device has a picture.
+- A screen lists a paragraph by the part of it that the window has
+  (`partInScreen`): not one beside the window (the next slide of a carousel),
+  nor one that the page hides in place (`visibility: hidden`).
+
+**A paragraph is found in the preview by `data-bk-uuid`**, which a field puts on
+its blocks there, and the composition's renderer on the paragraphs it places
+(`CompositionNodes`). A paragraph type that renders nested paragraphs without a
+`<BlokkliItem>` doesn't mark them: such a paragraph "isn't on the page as
+visitors see it" for the tool.
+
+The tool is refused when it runs (`denied: true`) in a browser without the API
+or without `crypto.subtle`; `isAvailable` is only `takesImages(models)`, which
+the site decides. The composition skill reads `takesImages(models)` inside
+`getContents`, never at the module's top: the build's `agent-server` imports the
+skills, so `models` isn't initialised yet when a skill's file loads (the server
+then fails to start).
+
+Tests: the helpers' specs, `build/AgentToolStripPlugin.spec.ts` (the stripped
+tool imports nothing of the browser's),
+`test/e2e-drupal/features/agent/tools/take_screenshot.test.ts` and
+`features/agent/screenshot.test.ts` (the `agent-e2e-testing` skill).
+
 ## What a Client Can Make the Server Hold
 
 Everybody who can reach the site can reach the WebSocket, and on a public
@@ -836,9 +949,10 @@ skills, languages and modes, a plan), how to run them and what counts in each:
 the result, the way there, the reply, the numbers. The user runs them by hand,
 with the editor's panel "Model test" (the dev server's): it lists the cases with
 their prompts and stores each conversation as a file under `tmp/agent-test/`,
-which is what gets judged. The full run before and after a new default model or
-a rewrite of the system prompt; the short run and the cases that fit after a
-change to a section, a tool's description, a skill or a note.
+with its pictures beside it, which is what gets judged. The full run before and
+after a new default model or a rewrite of the system prompt; the short run and
+the cases that fit after a change to a section, a tool's description, a skill or
+a note.
 
 The cases are data: `sandbox/frontend/blokkli/features/model-test/cases.ts`.
 

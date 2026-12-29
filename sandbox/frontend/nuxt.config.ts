@@ -142,7 +142,8 @@ export default defineNuxtConfig({
     // A composition's source, which the server compiles and checks.
     '/api/blokkli/composition/**': { security: { xssValidator: false } },
     // A conversation of the model test, with its transcript: markup, and
-    // megabytes when it is long. The dev server's only (`serverHandlers`).
+    // megabytes when it is long. And its pictures, one request each. The dev
+    // server's only (`serverHandlers`).
     '/api/model-test/**': {
       security: {
         xssValidator: false,
@@ -166,8 +167,9 @@ export default defineNuxtConfig({
     modelTestDirectory: devServer ? modelTestDirectory : '',
   },
 
-  // The routes that store a conversation of the agent's model test, and what
-  // the routing picked for its cases, as files (the panel "Model test",
+  // The routes that store a conversation of the agent's model test, its
+  // pictures, and what the routing picked for its cases, as files (the panel
+  // "Model test",
   // blokkli/features/model-test). They write what a client sends to the disk,
   // so only the dev server has them.
   serverHandlers: devServer
@@ -176,6 +178,11 @@ export default defineNuxtConfig({
           route: '/api/model-test/transcript',
           method: 'post',
           handler: '~~/server/dev/modelTest.ts',
+        },
+        {
+          route: '/api/model-test/picture',
+          method: 'post',
+          handler: '~~/server/dev/modelTestPicture.ts',
         },
         {
           route: '/api/model-test/routing',

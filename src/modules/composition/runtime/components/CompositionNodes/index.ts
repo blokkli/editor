@@ -33,6 +33,7 @@ import type { CompositionImagePlacement } from '../../shared/placement'
 import {
   INJECT_FIELD_PARENT_TYPE,
   INJECT_IS_EDITING,
+  INJECT_IS_PREVIEW,
 } from '#blokkli/helpers/injections'
 import BlokkliItem from '../../../../../runtime/components/BlokkliItem.vue'
 import { INJECT_COMPOSITION_CHILD } from '../../composables/useCompositionChild'
@@ -128,6 +129,7 @@ export default defineComponent({
   },
   setup(props) {
     const isEditing = inject(INJECT_IS_EDITING, false)
+    const isPreview = inject(INJECT_IS_PREVIEW, null)
     const parentType = inject(INJECT_FIELD_PARENT_TYPE, '')
     // Registered by blökkli's plugin; a no-op outside the editor.
     const editable = resolveDirective('blokkli-editable')
@@ -210,6 +212,9 @@ export default defineComponent({
               index,
               parentType,
               class: node.class,
+              // As a field marks its blocks in the preview, which finds a
+              // paragraph by it.
+              'data-bk-uuid': isPreview?.value ? item.uuid : undefined,
             }),
       )
     }

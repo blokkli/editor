@@ -80,6 +80,13 @@ export interface BlokkliTestApi {
   ) => Promise<AgentToolMap[T]['result']>
 
   /**
+   * The images that the last call of `runAgentTool` returned beside its
+   * result (a screenshot), as the model would get them: each with its size
+   * and a coarse picture of it, to compare two of them by.
+   */
+  agentToolImages: () => AgentToolImage[]
+
+  /**
    * A tool's description and parameters (JSON Schema) as the server sends them
    * to the model.
    */
@@ -100,4 +107,16 @@ export interface BlokkliTestApi {
     name: AgentToolName,
     params: Record<string, unknown>,
   ) => Promise<Record<string, unknown>>
+}
+
+/** An image that a tool returned, for a test to look at. */
+export type AgentToolImage = {
+  name?: string
+  width: number
+  height: number
+  /**
+   * The image as 8 × 8 cells, row by row: the brightness of each, from 0
+   * (black) to 255 (white).
+   */
+  cells: number[]
 }

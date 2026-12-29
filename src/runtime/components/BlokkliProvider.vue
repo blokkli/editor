@@ -6,6 +6,7 @@
     :data-provider-entity-type="entityType"
     :data-provider-entity-bundle="entityBundle"
     :data-blokkli-provider-active="isInEditor ? 'true' : 'false'"
+    :data-bk-preview-ready="isPreviewing && isReady ? '' : undefined"
   >
     <ClientOnly v-if="isInEditor">
       <BlokkliRootErrorBoundary :language>

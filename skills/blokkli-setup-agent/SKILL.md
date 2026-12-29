@@ -143,9 +143,13 @@ export default defineNuxtConfig({
     applies, which is `medium` on Claude Sonnet 5.6 and `high` on Claude Sonnet
     5.5. A higher level costs more output tokens and takes longer.
   - Users can paste or drop images into the conversation; they go to the
-    provider with it, and are kept in the user's browser. `images: false` on the
-    default model turns that off: for a model that can't look at images, or a
-    project that doesn't want them sent.
+    provider with it, and are kept in the user's browser. The agent also takes
+    screenshots of the page to look at a layout (`take_screenshot`, in a
+    Chromium browser from version 157): they go the same way. An image from
+    another host is blank in a screenshot unless its `<img>` has
+    `crossorigin="anonymous"` and the host sends `Access-Control-Allow-Origin`.
+    `images: false` on the default model turns both off: for a model that can't
+    look at images, or a project that doesn't want them sent.
 - **The environment:**
 
   ```bash
