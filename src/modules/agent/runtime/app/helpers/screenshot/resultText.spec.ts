@@ -43,6 +43,30 @@ describe('the text of a screenshot', () => {
     )
   })
 
+  // A screen lists what it shows. The one asked for is listed either way:
+  // the picture was taken at its place.
+  it("says that the paragraph asked for isn't drawn", () => {
+    const result = text(
+      [
+        sheet({
+          screens: [
+            {
+              scrollY: 0,
+              paragraphs: [
+                box('a', 80, 140),
+                { ...box('b', 160, 844), hidden: true },
+              ],
+            },
+          ],
+        }),
+      ],
+      { paragraph: 'b' },
+    )
+    expect(result).toContain(
+      '  - table b (the one asked for, not drawn here, as it is hidden or fully transparent): y 160 to 844, x 16 to 374',
+    )
+  })
+
   it('says that a page is no taller than the window', () => {
     expect(
       text([

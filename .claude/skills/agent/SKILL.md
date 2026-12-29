@@ -414,7 +414,11 @@ and the code keeps:
   the reason (`notTaken`), and fails only when no device has a picture.
 - A screen lists a paragraph by the part of it that the window has
   (`partInScreen`): not one beside the window (the next slide of a carousel),
-  nor one that the page hides in place (`visibility: hidden`).
+  nor one that keeps its place and isn't drawn (`isDrawn`: `visibility: hidden`,
+  or an opacity of 0 on it or on an element around it, as the images under the
+  one that a slider shows). The paragraph that was asked for is listed either
+  way, and its line says that it isn't drawn (`ScreenParagraph.hidden`). On the
+  jubilee page, the chronicle's five unseen images were half of a sheet's text.
 
 **A paragraph is found in the preview by `data-bk-uuid`**, which a field puts on
 its blocks there, and the composition's renderer on the paragraphs it places

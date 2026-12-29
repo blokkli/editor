@@ -32,6 +32,11 @@ export type ScreenParagraph = {
   bottom: number
   left: number
   right: number
+  /**
+   * The page doesn't draw it. Only the paragraph that was asked for: a
+   * screen lists no other that isn't drawn.
+   */
+  hidden?: true
 }
 
 export type Screen = {
@@ -113,7 +118,7 @@ export function screenCount(
 export function partInScreen(
   device: Device,
   box: { top: number; bottom: number; left: number; right: number },
-): Omit<ScreenParagraph, 'uuid'> | null {
+): Pick<ScreenParagraph, 'top' | 'bottom' | 'left' | 'right'> | null {
   const top = Math.max(0, Math.round(box.top))
   const bottom = Math.min(device.height, Math.round(box.bottom))
   const left = Math.max(0, Math.round(box.left))

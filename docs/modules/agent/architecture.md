@@ -633,11 +633,13 @@ it wrote.
   side, each one window further down the page: up to six of a phone, three of a
   tablet, two of a desktop. A picture is then no wider than 2,576 pixels, and
   `skip` continues further down.
-- **The result's text** says which paragraphs are in each screen and where, how
+- **The result's text** says which paragraphs each screen shows and where, how
   tall the page is, and what the tool measured: content that is wider than the
-  window, and what it couldn't draw. A device that has no picture of what was
-  asked for (a paragraph that the page only shows on a desktop, a page that is
-  shorter there) is named with the reason, beside the pictures of the others.
+  window, and what it couldn't draw. A paragraph that the page hides or makes
+  fully transparent (an image under the one that a slider shows) isn't listed,
+  unless it was asked for. A device that has no picture of what was asked for (a
+  paragraph that the page only shows on a desktop, a page that is shorter there)
+  is named with the reason, beside the pictures of the others.
 - **In the editor's tab.** The browser draws the preview, in a frame that nobody
   sees, into a canvas (the browser's "HTML in canvas" API). Nothing leaves the
   browser but the pictures, which go to the model's provider with the

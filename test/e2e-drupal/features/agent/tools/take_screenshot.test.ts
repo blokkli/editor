@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import type { Page } from 'playwright-core'
 import { agentToolImages, runAgentTool } from '../../../support/agent'
 import { blockCount } from '../../../support/blocks'
+import { placedLink } from '../../../support/composition'
 import { openSidebar } from '../../../support/sidebar'
 import {
   resetSandbox,
@@ -379,6 +380,78 @@ describe('agent: take_screenshot', async () => {
       expect(outcome.error).toBe(`Paragraph not found: ${COMPOSITION}`)
       expect(outcome.denied).toBeUndefined()
       expect(outcome.images).toEqual([])
+    })
+
+    // After the tests above: it adds a composition to their page. Of its four
+    // links one is shown. The others keep their place and aren't drawn: one
+    // is transparent, one is inside a transparent element, one is hidden.
+    test("leaves out the paragraphs that a screen doesn't draw", async () => {
+      const parent = await withApp(composition, (app) => ({
+        type: app.context.value.entityType,
+        uuid: app.context.value.entityUuid,
+        field: 'field_paragraphs',
+      }))
+      const created = await runAgentTool(composition, 'create_composition', {
+        parent,
+        position: 'end',
+        source: `<section class="stack">
+  <ParagraphLink key="shown" />
+  <ParagraphLink key="faded" class="faded" />
+  <div class="veiled"><ParagraphLink key="veiled" /></div>
+  <ParagraphLink key="unseen" class="unseen" />
+</section>
+<style>
+.stack { display: grid; gap: var(--space-sm); }
+.faded, .veiled { opacity: 0; }
+.unseen { visibility: hidden; }
+</style>`,
+        paragraphs: {
+          ...placedLink('shown', 'internal:/en', 'Shown'),
+          ...placedLink('faded', 'internal:/en', 'Faded'),
+          ...placedLink('veiled', 'internal:/en', 'Veiled'),
+          ...placedLink('unseen', 'internal:/en', 'Unseen'),
+        },
+      })
+      expect(created).toMatchObject({ success: true })
+      const uuidOf = async (key: string) => {
+        const link = composition.locator(
+          `[data-bkc-child="${key}"][data-bk-uuid]`,
+        )
+        await expect.poll(() => link.count()).toBe(1)
+        return (await link.getAttribute('data-bk-uuid'))!
+      }
+      const [shown, faded, veiled, unseen] = await Promise.all(
+        ['shown', 'faded', 'veiled', 'unseen'].map(uuidOf),
+      )
+
+      const outcome = await shoot(composition, {
+        devices: ['desktop'],
+        paragraph: shown,
+      })
+
+      expect(outcome.error).toBeUndefined()
+      expect(outcome.text).toContain(
+        `  - link ${shown} (the one asked for): y `,
+      )
+      for (const uuid of [faded, veiled, unseen]) {
+        expect(outcome.text).not.toContain(uuid)
+      }
+
+      // One that is asked for is listed, with why the picture doesn't have
+      // it: the screenshot was taken at its place.
+      const asked = await shoot(composition, {
+        devices: ['desktop'],
+        paragraph: veiled,
+      })
+
+      expect(asked.error).toBeUndefined()
+      expect(asked.text).toContain(
+        `  - link ${veiled} (the one asked for, not drawn here, as it is hidden or fully transparent): y `,
+      )
+      expect(asked.text).toContain(`  - link ${shown}: y `)
+      for (const uuid of [faded, unseen]) {
+        expect(asked.text).not.toContain(uuid)
+      }
     })
   })
 

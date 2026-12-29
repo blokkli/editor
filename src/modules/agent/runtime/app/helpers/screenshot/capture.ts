@@ -139,6 +139,19 @@ function boxOf(element: Element): DOMRect {
   return range.getBoundingClientRect()
 }
 
+/**
+ * Whether the page draws an element. One that keeps its place and isn't
+ * drawn: a hidden tab's, an image under the one that a slider shows.
+ */
+function isDrawn(element: Element, win: Window): boolean {
+  if (win.getComputedStyle(element).visibility === 'hidden') return false
+  // An element's opacity isn't inherited, and applies to all that is in it.
+  for (let at: Element | null = element; at; at = at.parentElement) {
+    if (win.getComputedStyle(at).opacity === '0') return false
+  }
+  return true
+}
+
 function pastEnd(pageHeight: number, device: Device): Error {
   const screens = Math.ceil(pageHeight / device.height)
   return new NotOnDevice(
@@ -425,11 +438,16 @@ async function takeAt(
       ...(repeated > 0 ? { repeated } : {}),
       paragraphs: [...doc.querySelectorAll('[data-bk-uuid]')].flatMap(
         (element) => {
-          // One that keeps its place and isn't drawn: a hidden tab's.
-          if (win.getComputedStyle(element).visibility === 'hidden') return []
+          const uuid = element.getAttribute('data-bk-uuid')!
+          // The one asked for is listed either way: the screenshot is of
+          // its place.
+          const hidden = !isDrawn(element, win)
+          if (hidden && uuid !== options.paragraph) return []
           const part = partInScreen(device, boxOf(element))
           if (!part) return []
-          return [{ uuid: element.getAttribute('data-bk-uuid')!, ...part }]
+          return [
+            { uuid, ...part, ...(hidden ? { hidden: true as const } : {}) },
+          ]
         },
       ),
     })

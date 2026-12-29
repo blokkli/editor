@@ -92,22 +92,10 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
 - **axe doesn't test what is hidden** (a composition's closed dialog and
   inactive tab, a block that a field in proxy mode renders out of sight):
   `axe-hidden-content.md`, undecided. Compositions aren't released.
-- **The agent takes screenshots of the page:** built on 2026-12-29
-  (`take_screenshot`) and checked with the model (the run `take-screenshot`:
-  cases 12, 24 and 26 to 28 pass, and the routing picks the tool for the three
-  prompts about how the page looks, three times of three, and for no change of
-  wording). What the pictures showed is what the replies said. Proposed from
-  that run, undecided:
-  - **A screen lists paragraphs that it doesn't show.** The chronicle stacks six
-    images and shows one (`opacity: 0` on the others): each screen lists all
-    six, half of a sheet's text (about 450 tokens). Leave out a paragraph that
-    has an opacity of 0 itself or through an ancestor, as one with
-    `visibility: hidden`.
-  - **The composition skill could load `edit_composition`.** A fix after the
-    look needed a response only to load it (case 12, and the trial before). Its
-    definition is then in every conversation with a composition.
-  - **`QueryResult.images` for projects' own tools** isn't documented: once its
-    edges are settled (an http site, more than four pictures).
+- **`QueryResult.images` for projects' own tools** isn't documented. The agent's
+  own screenshots use it (`take_screenshot`, checked with the model in the run
+  `take-screenshot`). To document once its edges are settled: an http site, more
+  than four pictures.
 - **No other model is asked after a request that the provider declines.** The
   turn ends with a notice. Anthropic's fallback (`fallbacks: "default"`) also
   needs a response's calls to wait for its end; OpenAI's refusals aren't
@@ -157,10 +145,22 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
 - **A plan rejected with a reason** is answered with a new plan. No run has
   shown a reason that leaves one change, one that drops the task, or the message
   after a rejection without a reason.
-- **A change that the agent makes after a look at an existing section** (case
-  28): the run `take-screenshot` ended at the agent's question. Answer it with
-  «Ja, mach das.» in the next run: it should look again, on the desktop and on
-  the phone. A new composition's fix and second look are in case 12.
+- **The screenshots, after the run `take-screenshot`** (2026-12-29, not yet run
+  with the model; cases 12, 24, 26 and 28):
+  - The composition skill loads `edit_composition` too. In case 12, the fix
+    after the look took a response that only loaded it (about 1 cent). Its
+    definition is about 1,400 tokens: case 12 should take a request less, and
+    case 24, where no fix follows, about 0.35 cents more.
+  - A screen no longer lists a paragraph that the page doesn't draw (hidden, or
+    an opacity of 0 on it or around it). The chronicle's sheet listed its five
+    unseen images in every screen, half of its text: case 26's result should be
+    about 450 tokens shorter.
+  - A change after a look at an existing section (case 28): the run ended at the
+    agent's question. Answer it with «Ja, mach das.»: it should look again, on
+    the desktop and on the phone.
+  - Route the cases after the conversations (`bun run agent:routing` reads a
+    skill's tools from the run's loads): the routing's block names the tools
+    that the composition skill loads.
 - **The routing's picks differ by press.** Of three answers each in the last
   check (`routing-leftovers`):
   - a restructuring of the page got both reads of it in one

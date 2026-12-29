@@ -218,8 +218,10 @@ into the docs and `skills/blokkli-setup-compositions/` too.
 - `create_composition`, `update_composition` (the whole source) and
   `edit_composition` (strings of it replaced) work in editing mode only. The
   skill `runtime/blokkli/skills/composition.ts` loads what writing a new one
-  takes (`get_composition_guide`, `create_composition`); its text names the
-  others, and the model loads them when a task needs them.
+  takes (`get_composition_guide`, `create_composition`) and `edit_composition`,
+  for the fix after a look at it: in the model test, that fix took a response
+  that only loaded the tool. Its text names the others, and the model loads them
+  when a task needs them.
 - **The agent looks at what it wrote.** The skill also loads the agent module's
   `take_screenshot` and has a step that says when to look (once after a write,
   on the desktop and on the phone; again after a fix, three times at most). Only

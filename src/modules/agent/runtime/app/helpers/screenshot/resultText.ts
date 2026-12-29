@@ -58,7 +58,11 @@ function sheetText(
         const bundle = options.bundleOf(paragraph.uuid)
         if (!bundle) return []
         const mark =
-          paragraph.uuid === options.paragraph ? ' (the one asked for)' : ''
+          paragraph.uuid !== options.paragraph
+            ? ''
+            : paragraph.hidden
+              ? ' (the one asked for, not drawn here, as it is hidden or fully transparent)'
+              : ' (the one asked for)'
         return [
           `  - ${bundle} ${paragraph.uuid}${mark}: y ${paragraph.top} to ${paragraph.bottom}, x ${paragraph.left} to ${paragraph.right}`,
         ]

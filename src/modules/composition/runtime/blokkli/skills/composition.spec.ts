@@ -43,6 +43,16 @@ describe('the composition skill', () => {
     expect(skill).not.toContain('7.')
   })
 
+  // What the look shows is fixed with an edit. Without the tool, the fix
+  // takes a response that only loads it.
+  it('loads the tool that a fix after the look takes', async () => {
+    const { default: definition } = await import('./composition')
+    expect(definition.tools).toContain('edit_composition')
+    expect(await text()).toContain(
+      'get_composition_guide, create_composition and edit_composition are loaded with this skill.',
+    )
+  })
+
   // The build's values import the skills: a skill that read them while it
   // loads would fail the server's start.
   it("reads nothing of the build while it's loaded", async () => {

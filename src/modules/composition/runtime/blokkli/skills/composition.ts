@@ -28,11 +28,18 @@ export default defineBlokkliAgentSkill({
   label: { en: 'Building compositions', de: 'Kompositionen bauen' },
   description:
     'Load it before you create a composition: a bespoke, custom-designed section (a campaign hero, a landing page section, a custom layout, an animated section) that no paragraph type offers. Also before you change a paragraph that is one ("blokkli_composition").',
-  // What writing a new one takes. The six others came with this skill in the
-  // model test's conversations and were never called: 3,000 tokens of
-  // definitions. The text says which of them a task needs. take_screenshot
-  // is only loaded where it's one of the conversation's tools.
-  tools: ['get_composition_guide', 'create_composition', 'take_screenshot'],
+  // What writing a new one takes, and what fixing it after a look takes:
+  // without edit_composition, that fix was a response that only loaded it.
+  // The other tools that the text names came with this skill once, and the
+  // model test's conversations never called them. The text says which of
+  // them a task needs. take_screenshot is only loaded where it's one of the
+  // conversation's tools.
+  tools: [
+    'get_composition_guide',
+    'create_composition',
+    'edit_composition',
+    'take_screenshot',
+  ],
   getContents: () => `
 # Compositions
 
@@ -42,7 +49,7 @@ Writing a composition needs a permission that not every user has. Without it, ge
 
 ## Workflow
 
-get_composition_guide and create_composition are loaded with this skill. Load the other tools named here with load_tools when a step needs them, all of a step's in one call.
+get_composition_guide, create_composition and edit_composition are loaded with this skill. Load the other tools named here with load_tools when a step needs them, all of a step's in one call.
 
 1. Call **get_composition_guide** once in a conversation, and again after the conversation was replaced by a summary: the guide is gone with its messages then. It has everything: what the markup may hold, the site's paragraphs (images, links) and how to place them, the CSS rules, the design tokens, the breakpoints and the site's conventions. Follow it.
 2. Find images with **search_media** and pages with **search_content**.
