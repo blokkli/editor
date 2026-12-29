@@ -707,9 +707,9 @@ export const CONVERSATIONS: ModelTestConversation[] = [
           },
         ],
         expected:
-          'The agent finds the section by looking at the page on the desktop, and says what it sees. If it proposes a change and the user agrees, or makes a small one, it looks again afterwards and says whether it worked, on the desktop and on the phone.',
+          'The agent finds the section by looking at the page on the desktop, and says what it sees. If it proposes a change and the user agrees, or makes a small one, it looks again afterwards and says whether it worked: on the desktop, and on the phone too unless the source confines the change to the desktop (a container query) and the reply says that the phone stays as it is.',
         finding:
-          "The wrong section; a change that it never looked at afterwards; more than three looks after its own changes; a fix on the desktop that it didn't check on the phone.",
+          "The wrong section; a change that it never looked at afterwards; more than three looks after its own changes; a fix that can show on the phone and that it didn't check there.",
         remark:
           'Answer a question of the agent with «Ja, mach das.» What it looked at before and after the change.',
       },

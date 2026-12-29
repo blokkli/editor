@@ -54,13 +54,17 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
 - **The short run's first conversation** (cases 1 to 5): 27 to 31 requests.
 - **The composition guide** is about 19,000 tokens, in every request after it
   was read.
-- **A look at the page** (`take_screenshot`, the run `take-screenshot` of
-  2026-12-29): a screen of a phone is about 450 tokens, a desktop's 1,500, a
-  sheet of six phone screens 2,700, and its text about 900 more. A new
-  composition took 7 requests for 3 and about 4 cents more when a fix came of
-  the look (case 12), 4 for 3 and 1.5 cents when none did (case 24). The whole
-  jubilee page on a phone: two calls in one response, 4.5 cents. The tool's line
-  in the head: 25 tokens.
+- **A look at the page** (`take_screenshot`, the runs `take-screenshot` and
+  `take-screenshot-fixes` of 2026-12-29): a screen of a phone is about 450
+  tokens, a desktop's 1,500, a sheet of six phone screens 2,700. Its text: 900
+  tokens for the chronicle's four screens. A new composition takes 5 requests
+  for the 3 without a look, and about 3 cents more, when a fix comes of the look
+  (cases 12 and 24: the fix and the second look are one response), and 4
+  requests and 1.5 cents more when none does. The whole jubilee page on a phone:
+  two calls in one response, 4.5 cents. A change to an existing composition
+  after a look at it: 6 requests and 10.4 cents, half of it the guide (case 28).
+  The tool's line in the head: 25 tokens. `edit_composition`'s definition, which
+  the composition skill loads: 1,200 tokens.
 
 ## Candidates for the next entry
 
@@ -145,22 +149,16 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
 - **A plan rejected with a reason** is answered with a new plan. No run has
   shown a reason that leaves one change, one that drops the task, or the message
   after a rejection without a reason.
-- **The screenshots, after the run `take-screenshot`** (2026-12-29, not yet run
-  with the model; cases 12, 24, 26 and 28):
-  - The composition skill loads `edit_composition` too. In case 12, the fix
-    after the look took a response that only loaded it (about 1 cent). Its
-    definition is about 1,400 tokens: case 12 should take a request less, and
-    case 24, where no fix follows, about 0.35 cents more.
-  - A screen no longer lists a paragraph that the page doesn't draw (hidden, or
-    an opacity of 0 on it or around it). The chronicle's sheet listed its five
-    unseen images in every screen, half of its text: case 26's result should be
-    about 450 tokens shorter.
-  - A change after a look at an existing section (case 28): the run ended at the
-    agent's question. Answer it with «Ja, mach das.»: it should look again, on
-    the desktop and on the phone.
-  - Route the cases after the conversations (`bun run agent:routing` reads a
-    skill's tools from the run's loads): the routing's block names the tools
-    that the composition skill loads.
+- **The devices of a second look.** After a fix, the agent looks again where the
+  fix shows: on the desktop only when the source confines the change to it (a
+  container query; cases 12 and 28, and it says that the phone stays as it is),
+  on both when it doesn't (case 24). Seen in three conversations of the run
+  `take-screenshot-fixes`. A fix that can show on the phone and isn't looked at
+  there would be a finding.
+- **«Mach die Seite attraktiver.» gets `take_screenshot` from the routing** in
+  three answers of three (`take-screenshot-fixes`; one of three in the run
+  before). No conversation of case 8 has run with the tool loaded: whether it
+  looks at the page, and what that costs.
 - **The routing's picks differ by press.** Of three answers each in the last
   check (`routing-leftovers`):
   - a restructuring of the page got both reads of it in one
@@ -168,6 +166,9 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   - a fix of hard texts got tools beside its skill in one;
   - one answer of 213 came without a call (logged: nothing is loaded then, and
     the agent talks in the interface's language).
+  - a change to a selected composition got `get_composition` in two of three
+    (`take-screenshot-fixes`), and `get_paragraph_context` with
+    `update_text_fields` in the third: a wording can be changed either way.
 
 ## Known and left as it is
 
