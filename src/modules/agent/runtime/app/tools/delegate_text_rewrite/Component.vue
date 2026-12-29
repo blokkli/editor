@@ -119,6 +119,10 @@ import type {
 import type { FieldDiffDetailItem } from '../../components/FieldDiffDetails/index.vue'
 import { useFieldRewriteStream, type FieldState } from './useFieldRewriteStream'
 import {
+  outdatedAmong,
+  stillOutdatedMessage,
+} from '../../helpers/outdatedTranslations'
+import {
   cutOffFieldsMessage,
   failedFieldsMessage,
   partlyUnmatchedMessage,
@@ -222,6 +226,23 @@ function unchangedNote(): string | undefined {
       !offered.has(`${fs.uuid}:${fs.fieldName}`),
   )
   return unchangedFieldsMessage(unchanged.length, keepsTranslations)
+}
+
+/**
+ * What the model is told after a translation from the original about the
+ * request's paragraphs that the editor still marks as outdated: a new text
+ * doesn't clear the mark, and it is the user's to clear.
+ */
+function outdatedNote(): string | undefined {
+  if (!keepsTranslations) return undefined
+  return stillOutdatedMessage(
+    outdatedAmong(
+      blokkli.blocks.getBlock,
+      props.params.fields.map((field) => field.uuid),
+      blokkli.context.value.language,
+    ),
+    !!blokkli.adapter.markTranslationUpToDate,
+  )
 }
 
 // The streaming subsystem (SSE transport, markup buffering, live-DOM overrides,
@@ -376,7 +397,10 @@ function transitionToApproval() {
       agentMessage: unfinishedText
         ? 'The rewriting produced no changes to the fields it completed.'
         : keepsTranslations
-          ? 'The rewriting produced no changes to any fields: the writer found that every translation still says what the original says.'
+          ? appendAgentNote(
+              'The rewriting produced no changes to any fields: the writer found that every translation still says what the original says.',
+              outdatedNote(),
+            )
           : 'The rewriting produced no changes to any fields.',
     })
     return
@@ -547,6 +571,11 @@ async function applySelected(data: DiffApplyPayload) {
   }
 
   agentMessage = appendAgentNote(agentMessage, unchangedNote()) ?? agentMessage
+
+  // Not while the user rejected a text: the translation isn't settled yet.
+  if (!Object.keys(rejectedByUser).length) {
+    agentMessage = appendAgentNote(agentMessage, outdatedNote()) ?? agentMessage
+  }
 
   const _details: FieldDiffDetailItem[] = completedItems.value
     .filter((item) => appliedByItemId[item.id] !== undefined)

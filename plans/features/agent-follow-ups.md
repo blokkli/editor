@@ -84,10 +84,13 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   approval, and the result counts it as accepted. The approval compares with the
   override's stored value, which seems to be empty for a field without an
   element. Not looked into.
-- **An outdated translation stays marked as outdated** after the agent brought
-  it up to date (case 31): no tool of the agent marks a translation as up to
-  date, and its reply doesn't mention the mark. Not looked into: what the editor
-  shows then, and whether a saved text clears the mark of its paragraph.
+- **`auto_translate_paragraphs` says it translates only missing or outdated
+  texts.** That holds for a text by key (a composition's, a fragment's). Of an
+  ordinary field it translates every text of the paragraphs it is given
+  (`needsAutoTranslation`), as the editor's "Auto-translate" does for a
+  selection. The agent now sees which paragraphs are marked
+  (`translationOutdated`), so it can give only those. Not looked into: whether
+  the description or the tool should change.
 
 ## Proposed or noted, left for later (Jan)
 
@@ -157,6 +160,15 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   - Beside it: case 14 called the site's translation service first, which has no
     key on this machine, and then the writer. Case 30 loaded
     `update_text_fields`, which its skill had loaded.
+- **The mark of an outdated translation** (2026-12-29). A translation by the
+  agent leaves the editor's mark, as every write of a translation does: a person
+  says that a translation is up to date. Decided (Jan): the agent sees the mark
+  in `get_all_page_content`, the result of a translation names the paragraphs
+  that are still marked, and a tool clears the mark once the user asks for it
+  (`mark_translations_up_to_date`). Built, not checked with the model yet: cases
+  31 and 32, and the routing's check (a tool to load more). To watch: a call
+  that nobody asked for, and a reply after a translation that says nothing of
+  the mark.
 - **The other prompt texts** (2026-12-29): the field edit streams' request has
   the page's texts in the user's message and its templates are written anew
   (case 22's system prompt: 4,002 characters for 12,208; case 23's instruction:

@@ -124,6 +124,10 @@ export default defineBlokkliAgentSkill({
   translations in what it writes: the page's path or other pages may use them
   too. For another wording of a translation that is right, the agent rewrites it
   by the user's instruction.
+- **A translation leaves the editor's mark of an outdated translation.** The
+  agent sees which paragraphs are marked, says so after a translation, and marks
+  them as up to date once the user asks for it: that a translation is up to date
+  is for a person to say.
 - The templates: `rewrite`, `generate_content`, `fix_readability`, `translate`.
 
 ## Translatable Labels

@@ -892,6 +892,7 @@ Most tools are lazy: the system prompt lists them, and the LLM loads them with
 | `update_text_fields`            | Update text in several fields at once                          |
 | `delegate_text_rewrite`         | Rewrite, translate or generate texts, streamed (see `/stream`) |
 | `auto_translate_paragraphs`     | Translate paragraphs with the backend's translation service    |
+| `mark_translations_up_to_date`  | Clear the mark of an outdated translation, when the user asks  |
 | `set_paragraph_options`         | Set options on paragraphs                                      |
 | `replace_media_field`           | Replace media on an existing paragraph                         |
 | `replace_content_search_item`   | Replace a content reference                                    |

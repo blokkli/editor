@@ -13,6 +13,7 @@ type PageParagraph = {
   text?: string
   referenceFields?: string[]
   hidden?: true
+  translationOutdated?: true
   notRendered?: true
   rendered?: string
   children?: Record<string, PageParagraph[]>
@@ -57,6 +58,12 @@ const paragraphSchema: z.ZodType<PageParagraph> = z.object({
     .optional()
     .describe(
       "Visitors don't see the paragraph: it is unpublished, or hidden by its options or by the page",
+    ),
+  translationOutdated: z
+    .literal(true)
+    .optional()
+    .describe(
+      "While a translation is edited: the editor marks the paragraph's translation as outdated, since its text changed in the page's original",
     ),
   notRendered: z
     .literal(true)
@@ -131,7 +138,9 @@ export default defineBlokkliAgentTool({
     "`hidden: true`: visitors don't see the paragraph (it is unpublished, " +
     'or an option hides it). `notRendered: true`: nothing renders it at ' +
     'the moment (its parent shows one paragraph at a time and renders no ' +
-    'other), so it has no `rendered`.',
+    'other), so it has no `rendered`. `translationOutdated: true`, while a ' +
+    "translation is edited: the editor marks the paragraph's translation " +
+    "as outdated, since its text changed in the page's original.",
   category: 'query',
   lazy: true,
   modes: ['readonly', 'editing', 'translating', 'review'],
@@ -143,8 +152,10 @@ export default defineBlokkliAgentTool({
   paramsSchema,
   resultSchema,
   async execute(ctx) {
-    const { blocks, state, dom, pager, ui, $t } = ctx.app
+    const { blocks, state, dom, pager, ui, context, $t } = ctx.app
     let count = 0
+    // The language that is edited: a translation's can be marked as outdated.
+    const language = context.value.language
 
     // The structure view has a proxy as every paragraph's element: nothing of
     // what the page shows.
@@ -229,6 +240,10 @@ export default defineBlokkliAgentTool({
       const hidden =
         place.hidden || !block.isPublished || !!registered?.closest(MUTED)
       if (hidden) paragraph.hidden = true
+
+      if (block.outdatedTranslations.includes(language)) {
+        paragraph.translationOutdated = true
+      }
 
       // What renders it: its element, or what is rendered of it out of sight.
       // Nothing is, where a field's slot only renders the paragraph it shows.

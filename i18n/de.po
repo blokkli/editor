@@ -942,6 +942,18 @@ msgctxt "aiAgentLoadToolsOne"
 msgid "1 tool loaded"
 msgstr "1 Tool geladen"
 
+msgctxt "aiAgentMarkTranslationsUpToDateDone"
+msgid "Marked @count translations as up to date"
+msgstr "@count Übersetzungen als aktuell markiert"
+
+msgctxt "aiAgentMarkTranslationsUpToDateDoneOne"
+msgid "Marked 1 translation as up to date"
+msgstr "1 Übersetzung als aktuell markiert"
+
+msgctxt "aiAgentMarkTranslationsUpToDateRunning"
+msgid "Marking translations as up to date"
+msgstr "Übersetzungen als aktuell markieren"
+
 msgctxt "aiAgentMessageTooLong"
 msgid "The message is too long. Shorten it, or attach less text."
 msgstr "Die Nachricht ist zu lang. Kürzen Sie den Text oder hängen Sie weniger an."

@@ -35,6 +35,10 @@ import {
   fieldUpdateFailure,
   type RejectedByUser,
 } from '../fieldDiffApproval'
+import {
+  outdatedAmong,
+  stillOutdatedMessage,
+} from '../../helpers/outdatedTranslations'
 import type { ComponentParams, AutoTranslateResult } from './index'
 import type { FieldDiffDetailItem } from '../../components/FieldDiffDetails/index.vue'
 
@@ -315,10 +319,25 @@ async function onApply(data: DiffApplyPayload) {
     label,
     agentMessage: appendAgentNote(
       appendAgentNote(
-        partialRejectionGuidance(rejectedByUser),
-        rejectedWithoutReasonMessage(rejectedByUser),
+        appendAgentNote(
+          partialRejectionGuidance(rejectedByUser),
+          rejectedWithoutReasonMessage(rejectedByUser),
+        ),
+        manualEditsMessage(editedFields),
       ),
-      manualEditsMessage(editedFields),
+      // The service's texts are saved like any other: the editor's mark of
+      // an outdated translation stays, and is the user's to clear. Not while
+      // they rejected a text: the translation isn't settled yet.
+      Object.keys(rejectedByUser).length
+        ? undefined
+        : stillOutdatedMessage(
+            outdatedAmong(
+              blokkli.blocks.getBlock,
+              props.params.uuids,
+              targetLanguage,
+            ),
+            !!adapter.markTranslationUpToDate,
+          ),
     ),
     historyIndex: state.currentMutationIndex.value,
     _details,

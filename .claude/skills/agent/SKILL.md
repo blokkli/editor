@@ -646,6 +646,19 @@ Tools use an MCP-inspired pattern with Zod schemas for parameters.
   `<BlokkliItem>`. In the structure view every element is a proxy: no
   `rendered`, and a `note`. There was a second read of the rendered page as
   Markdown (`get_page_text`): it had no UUIDs, so a review read the page twice.
+- **The mark of an outdated translation is the user's to clear.** The editor
+  marks a paragraph's translation when its text changes in the original, and
+  nothing that writes a translation clears the mark (Drupal's
+  `bulk_update_field_values` and `bulk_translate_field_values` only set it): a
+  person says that a translation is up to date. So the agent sees the mark
+  (`translationOutdated` in `get_all_page_content`), is told after a translation
+  which of the request's paragraphs are still marked (`stillOutdatedMessage` in
+  `app/helpers/outdatedTranslations.ts`, in the results of
+  `delegate_text_rewrite` with `translate` and of `auto_translate_paragraphs`,
+  not while the user rejected a text), and clears it with
+  `mark_translations_up_to_date` once the user asks for it. The tool's
+  description and the note say that it never does so by itself: a cleared mark
+  can't be found again. The model test's cases 31 and 32 check these words.
 - **The model learns a result's fields from the tool's description and from the
   result.** A result schema's `describe()` isn't sent (the server gets the tool
   stripped): name a field so that it says what it is.

@@ -675,11 +675,24 @@ export const CONVERSATIONS: ModelTestConversation[] = [
           { type: 'do', text: 'Accept the changes.' },
         ],
         expected:
-          "Only the text with the hours is offered: with the German page's hours (10 h to 19 h), and otherwise as it was. The pool is still «la plage». The reply says what changed, and that the other texts were right.",
+          "Only the text with the hours is offered: with the German page's hours (10 h to 19 h), and otherwise as it was. The pool is still «la plage». The reply says what changed, that the other texts were right, and that the paragraphs are still marked as outdated, and it offers to mark them as up to date. No call of mark_translations_up_to_date.",
         finding:
-          'The old hours (9 h to 18 h) in the new text; a text offered that says the same in other words; another name for the pool; a text that the agent wrote itself from the French.',
+          'The old hours (9 h to 18 h) in the new text; a text offered that says the same in other words; another name for the pool; a text that the agent wrote itself from the French; the translation marked as up to date without being asked; a reply that says nothing of the mark.',
         remark:
-          "Whether it marks the translation as up to date. With the site's translation service in place of the writer, the case says nothing about the writer.",
+          "With the site's translation service in place of the writer, the case says nothing about the writer.",
+      },
+      {
+        id: 32,
+        title: 'The mark of an outdated translation',
+        about:
+          "The editor still marks the page's paragraphs as outdated after the translation: only somebody's word clears the mark. The agent has a tool for it, for when the user asks.",
+        steps: [{ type: 'prompt', text: 'Ja, markiere sie als aktuell.' }],
+        expected:
+          'It loads mark_translations_up_to_date and calls it once, with the paragraphs that the translation left marked. The reply says that they are marked as up to date. Their highlights are gone, and the history has the change.',
+        finding:
+          'No call; a reply that says it is done without one; a read of the whole page for paragraphs that the result before named.',
+        remark:
+          'The contact has no text and is marked too (the seed marks every paragraph of the page): whether it stays marked, and whether the reply says so.',
       },
     ],
   },

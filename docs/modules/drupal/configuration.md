@@ -282,7 +282,10 @@ stays translatable, as Paragraphs requires).
 - Changing a paragraph's text in the source language marks its other existing
   translations as outdated.
 - "Mark as up-to-date" clears the flag, as does an import with the option to
-  mark imported texts as up to date.
+  mark imported texts as up to date. Writing a translation doesn't: not in the
+  page, not with "Auto-translate", and not when the agent translates. The agent
+  says which paragraphs are still marked, and clears the flag when the user asks
+  it to.
 - The flags are saved when the changes are published.
 - Changes to options, media and the host's own fields aren't tracked.
 

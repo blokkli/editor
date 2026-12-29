@@ -170,7 +170,9 @@ Export the config (`drush cex`).
   fields (title, lead).
 - **What clears them:** "Mark as up-to-date", "Mark all as up-to-date", or
   "Apply" in "Translate texts" or an import with "Mark as up-to-date" on.
-  "Auto-translate" and the agent's translations don't clear them.
+  "Auto-translate" and the agent's translations don't clear them. The agent
+  names the paragraphs that are still marked, and clears their marks when the
+  user asks it to (`mark_translations_up_to_date`).
 - **When they're saved:** on publish, like every other change.
 - Drupal's translation overview doesn't show them; only the editor does.
 
