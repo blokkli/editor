@@ -98,13 +98,13 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
 - **A rewrite that adds what the text didn't say** (case 1, "Etwas lockerer im
   Ton."): "einen Steg in den See" became "springen Sie vom Steg in den See" in
   two of six runs (`skills`, `reply-wording`), on a page that forbids it in
-  another paragraph, with the style guide's "Don't add facts" loaded. The skill
-  `rewrite-and-translate` now says that a rewrite keeps to what the text says,
-  with the reason. Not checked with the model yet (Jan): case 1 a handful of
-  times, and whether the tone still gets lighter.
-- **A reply's remark on what no longer fits** stays as built (Jan, 2026-12-29).
-  In the short conversation one reply of nine had an offer that nothing called
-  for ("Zum Restaurant steht dort nichts").
+  another paragraph, with the style guide's "Don't add facts" loaded. Since then
+  the skill `rewrite-and-translate` says that a rewrite keeps to what the text
+  says, with the reason. Checked in four conversations (run
+  `rewrite-and-translate`, 2026-12-29): no text ends with the jump, and the tone
+  gets lighter in all four. In one, the model first wrote "springen Sie beim
+  Steg in den See" and took it back with a second change in the same turn: a
+  request and an approval more, and a reply that doesn't mention it.
 - **A plan rejected with a reason** is answered with a new plan. No run has
   shown a reason that leaves one change, one that drops the task, or the message
   after a rejection without a reason.
