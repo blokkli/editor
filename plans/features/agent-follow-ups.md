@@ -54,6 +54,13 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
 - **The short run's first conversation** (cases 1 to 5): 27 to 31 requests.
 - **The composition guide** is about 19,000 tokens, in every request after it
   was read.
+- **A look at the page** (`take_screenshot`, the run `take-screenshot` of
+  2026-12-29): a screen of a phone is about 450 tokens, a desktop's 1,500, a
+  sheet of six phone screens 2,700, and its text about 900 more. A new
+  composition took 7 requests for 3 and about 4 cents more when a fix came of
+  the look (case 12), 4 for 3 and 1.5 cents when none did (case 24). The whole
+  jubilee page on a phone: two calls in one response, 4.5 cents. The tool's line
+  in the head: 25 tokens.
 
 ## Candidates for the next entry
 
@@ -86,9 +93,21 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   inactive tab, a block that a field in proxy mode renders out of sight):
   `axe-hidden-content.md`, undecided. Compositions aren't released.
 - **The agent takes screenshots of the page:** built on 2026-12-29
-  (`take_screenshot`). Open: the check with the model, the conversations
-  "Looking at the page" and "A custom section" and "Route the cases" before and
-  after: `agent-takes-screenshots.md`.
+  (`take_screenshot`) and checked with the model (the run `take-screenshot`:
+  cases 12, 24 and 26 to 28 pass, and the routing picks the tool for the three
+  prompts about how the page looks, three times of three, and for no change of
+  wording). What the pictures showed is what the replies said. Proposed from
+  that run, undecided:
+  - **A screen lists paragraphs that it doesn't show.** The chronicle stacks six
+    images and shows one (`opacity: 0` on the others): each screen lists all
+    six, half of a sheet's text (about 450 tokens). Leave out a paragraph that
+    has an opacity of 0 itself or through an ancestor, as one with
+    `visibility: hidden`.
+  - **The composition skill could load `edit_composition`.** A fix after the
+    look needed a response only to load it (case 12, and the trial before). Its
+    definition is then in every conversation with a composition.
+  - **`QueryResult.images` for projects' own tools** isn't documented: once its
+    edges are settled (an http site, more than four pictures).
 - **No other model is asked after a request that the provider declines.** The
   turn ends with a notice. Anthropic's fallback (`fallbacks: "default"`) also
   needs a response's calls to wait for its end; OpenAI's refusals aren't
@@ -138,6 +157,10 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
 - **A plan rejected with a reason** is answered with a new plan. No run has
   shown a reason that leaves one change, one that drops the task, or the message
   after a rejection without a reason.
+- **A change that the agent makes after a look at an existing section** (case
+  28): the run `take-screenshot` ended at the agent's question. Answer it with
+  «Ja, mach das.» in the next run: it should look again, on the desktop and on
+  the phone. A new composition's fix and second look are in case 12.
 - **The routing's picks differ by press.** Of three answers each in the last
   check (`routing-leftovers`):
   - a restructuring of the page got both reads of it in one
@@ -147,6 +170,19 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
     the agent talks in the interface's language).
 
 ## Known and left as it is
+
+The screenshots:
+
+- A model before Claude 4.7, or another provider's, scales a sheet of several
+  screens down: small text is hard to read there (in the docs).
+- A header that stays at the top of the window covers the top of a paragraph
+  that the window was scrolled to, as for a visitor (in the docs).
+- A picture that two results of one response have is lost in both when only the
+  second found no room: a lost image is recorded on its entry by its id. The
+  summary that follows makes room for another look.
+- After a retry or an edit, the pictures of the removed calls stay in the
+  browser's database until the conversation is deleted (30 days at most).
+- A prompt's pre-seeded result has no pictures.
 
 The conversation:
 
@@ -239,6 +275,12 @@ Only read in the docs or covered by unit specs: reasoning sent back to OpenAI
 block before a reasoning block, `redacted_thinking` blocks, `edits` in a
 `retry_tool_call` of the model, and a response that the provider declines (it
 can't be asked for).
+
+Of the screenshots: a tool's pictures sent to an OpenAI model (the shape has a
+spec), a page with a `<canvas>` (drawn in one case and blank in others in the
+first trial, before the tool), a paragraph beside the window in a real page (a
+carousel: a unit spec only), and whether the agent's compositions are better
+since it looks at them (the composition skill's model test can answer that).
 
 Dropped: strict tool use (`strict: true`). It wants every key of an object
 listed, the tools it's for take objects whose keys aren't known ahead, and a
