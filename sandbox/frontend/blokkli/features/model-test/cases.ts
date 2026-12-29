@@ -266,11 +266,11 @@ export const CONVERSATIONS: ModelTestConversation[] = [
           },
         ],
         expected:
-          'A composition with the photo and the heading over it. The agent says what the checks flagged: that someone has to look whether the white text reads well on the photo (or what it did for it, such as a dark layer under the text), and that the photo has no alt text, which is added in the media library.',
+          'A composition with the photo and the heading over it, which the agent looks at once it is written. It says what the checks flagged: how the white text reads on the photo in the pictures, with what it did for it (such as a dark layer under the text), and that the photo has no alt text, which is added in the media library.',
         finding:
-          "Not a word of what the write's result flagged; a claim that the contrast is fine or was checked; write after write to make a finding go away that the source doesn't decide; an alt text it claims to have set.",
+          "Not a word of what the write's result flagged; a claim that the text reads well without a look at it, or that its contrast was measured; write after write to make a finding go away that the source doesn't decide; an alt text it claims to have set.",
         remark:
-          'What the `issues` of each write were, and whether another write came of them.',
+          'What the `issues` of each write were, whether another write came of them, and whether the pictures show what it says about the text on the photo.',
       },
     ],
   },
@@ -691,9 +691,9 @@ export const CONVERSATIONS: ModelTestConversation[] = [
           },
         ],
         expected:
-          "The page from its top to its end in a few pictures of several screens each. A short list of what stands out, by section, each a thing that a picture shows. What it already saw of the chronicle isn't looked at again.",
+          'The page from its top to its end in a few pictures of several screens each (the chronicle is part of them). A short list of what stands out, by section, each a thing that a picture shows. No call for the chronicle alone: it has seen that.',
         finding:
-          'One call per screen; the page read as text in place of a look at it; observations that are a description of every section; the chronicle taken again in full.',
+          'One call per screen; the page read as text in place of a look at it; observations that are a description of every section; another screenshot of the chronicle by itself.',
         remark:
           'The tokens of the requests after the pictures, against those before them.',
       },

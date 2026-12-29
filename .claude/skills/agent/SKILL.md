@@ -376,7 +376,11 @@ as its child, `drawElementImage`; Chromium 157 and later). What the trial found,
 and the code keeps:
 
 - The canvas is in the document while it's drawn: fixed at 0/0, `opacity: 0`,
-  behind everything, inert. An element that isn't rendered isn't painted.
+  behind everything, inert. An element that isn't rendered isn't painted, and
+  one that is entirely outside the window (`left: -10000px`) gives a blank
+  picture without an error.
+- The frame is as tall as the device's window, never as the page: a `vh` in the
+  page's CSS grows with the frame.
 - A paint only happens in a tab in the foreground: `requestPaint()` and the
   `paint` event, with a timeout that becomes the error about the background tab.
 - Never remove the canvas inside the `paint` event: the browser crashes the tab.
@@ -384,7 +388,14 @@ and the code keeps:
 - A frame of the same origin only. A frame that ends up elsewhere (a login) is
   an error. Inside it, the browser leaves out what the page may not read: an
   image of another origin without CORS, a frame of another origin. They are
-  counted (`fromElsewhere`), and the result says so.
+  counted (`fromElsewhere`), and the result says so. The capture never sets
+  `crossOrigin` on the frame's images itself: Chromium then asks for the image
+  again with CORS and gets the cached answer without the header, so an image
+  that the editor's page has loaded breaks (seen with Rokka's images). A site's
+  images need the attribute from the start.
+- A `<canvas>` of the page (a chart that ECharts draws on one) was drawn in one
+  case and blank in others in the first trial. Not tried with the tool, and the
+  result doesn't count them. SVG is drawn.
 - The page is measured once it holds still: the preview says that it has loaded
   its state (`data-bk-preview-ready` on `BlokkliProvider`'s element, which also
   tells an empty page from one that still loads), then the height has to stay
@@ -417,6 +428,10 @@ the site decides. The composition skill reads `takesImages(models)` inside
 `getContents`, never at the module's top: the build's `agent-server` imports the
 skills, so `models` isn't initialised yet when a skill's file loads (the server
 then fails to start).
+
+The API: [the explainer](https://github.com/WICG/html-in-canvas). What a model
+sees of a picture: Anthropic's
+[vision guide](https://platform.claude.com/docs/en/build-with-claude/vision).
 
 Tests: the helpers' specs, `build/AgentToolStripPlugin.spec.ts` (the stripped
 tool imports nothing of the browser's),
