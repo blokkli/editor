@@ -64,15 +64,15 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   seconds and at no assertion, and the setup of
   `features/agent/tools/get_all_page_content.test.ts` (seven pages at once, 30
   seconds). Not looked into.
-- **The charts skill's text** is cut to what no tool says, and waits for its
-  check with the model (`agent-other-prompt-texts.md`): the case
-  `numbers-chart`, and a change to an existing chart.
 - **The small model writes "Außerdem"** in a delegated rewrite, against the
-  site's rule and beside "gemäss" and "regelmässig" (case 22, twice in two
-  runs). To decide: whether a site can have a rewrite's text corrected after
-  it's written, or the rule gets an example.
-- **No case reaches the `translate` template**, and a translation that the
-  backend's service doesn't answer isn't delegated.
+  site's rule and beside "gemäss" and "regelmässig" (case 22, in both runs of
+  2026-12-29, `stream-record` and `stream-record-fix`: with the rule after the
+  fields and ahead of them). To decide: whether a site can have a rewrite's text
+  corrected after it's written, or the rule gets an example.
+- **No case reaches the `translate` template.** "Übersetze alle Texte dieser
+  Seite neu aus dem Deutschen." got two calls of `auto_translate_paragraphs`
+  (the backend's service, without a key on that machine: no results) and then a
+  reply, without `delegate_text_rewrite`. The template has its spec only.
 
 ## Proposed or noted, left for later (Jan)
 
@@ -101,6 +101,14 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
 
 ## To watch in the next runs
 
+- **The other prompt texts** (2026-12-29): the field edit streams' request has
+  the page's texts in the user's message and its templates are written anew
+  (case 22's system prompt: 4,002 characters for 12,208; case 23's instruction:
+  331 for 643, still with "kurze, aktive Sätze" and "füge nichts hinzu" that the
+  writer has too). The charts skill has 1,380 characters for 5,050: case 11 took
+  three requests and no read of the page, and a change to the chart loaded
+  `update_chart` and `get_chart_type_options` by itself (run `charts-skill`).
+  The summary's prompt stayed as it was. One conversation each.
 - **A rewrite that adds what the text didn't say** (case 1, "Etwas lockerer im
   Ton."): "einen Steg in den See" became "springen Sie vom Steg in den See" in
   two of six runs (`skills`, `reply-wording`), on a page that forbids it in
