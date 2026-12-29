@@ -85,8 +85,15 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
 - **axe doesn't test what is hidden** (a composition's closed dialog and
   inactive tab, a block that a field in proxy mode renders out of sight):
   `axe-hidden-content.md`, undecided. Compositions aren't released.
-- **The agent sees what it built** (a picture of a composition):
-  `plans/agent-sees-compositions.md`, the design is to decide.
+- **The agent takes screenshots of the page:** decided on 2026-12-29, being
+  built: `agent-takes-screenshots.md`.
+- **The images' limit is the provider's request limit.** A conversation may hold
+  32,000,000 characters of images (`MAX_CONVERSATION_IMAGE_DATA`), and
+  Anthropic's Messages API takes 32 MB per request (its API overview, read
+  2026-12-29): a conversation at the limit gets a 413, and so does the request
+  for its summary. Ten large photos reach it, and so do screenshots on a site
+  with a raised `contextCeiling`. Lowering it touches the guarantee that a
+  message's ten images always fit (`MAX_IMAGE_DATA` times `MAX_MESSAGE_IMAGES`).
 - **No other model is asked after a request that the provider declines.** The
   turn ends with a notice. Anthropic's fallback (`fallbacks: "default"`) also
   needs a response's calls to wait for its end; OpenAI's refusals aren't
