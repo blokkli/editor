@@ -88,15 +88,43 @@ Jan, 2026-12-29: as proposed. First a run with the templates as they are, so
 that the two compare: cases 22 and 23 and the translation case, with the
 streams' requests in the files.
 
-### How it's checked
+### The run before (`stream-record`, 2026-12-29)
 
-Specs of `resolveTemplate` for where each part goes (no field's value in the
-system prompt, the skill's rules before the format, the defaults only without a
-skill). Then with the model (Jan): cases 22 and 23, and the translation case,
-before and after. What counts: every field gets its edit, no "no changes", no
-text outside the markers (the dev server logs an unused response), the retries
-of case 22 no more than before (11 accepted edits in both stored runs), and
-shorter instructions in case 23.
+With the templates as they were, three conversations:
+
+- **Case 22** (`fix_readability`, four fields): two requests. The first had a
+  system prompt of 12,208 characters and wrote all four fields anew (no search
+  and replace), and one of them with "Außerdem": the style guide stood after the
+  fields, at the prompt's end. The "ß" was accepted and is on the stored page.
+  The second request, a retry for one field, replaced one sentence. 11 edits
+  accepted, as in the two runs before.
+- **Case 23** (`rewrite`, two fields): one request. The instruction has 643
+  characters, of which the task is the first 200: the rest repeats the style
+  guide ("Schweizer Rechtschreibung (ss statt ß)", "nichts hinzufügen", "keine
+  Überschriften").
+- **The translation case** (14) made no stream: the model translates one text
+  itself, with `update_text_fields`. No case reaches the `translate` template.
+
+### Built (2026-12-29)
+
+As proposed. `resolveTemplate` puts the template's own text, the writing rules
+and the format into the system prompt, and the fields and the task into the
+user's message; `templates/index.spec.ts` has the rules. The tool's description
+and its `instruction` say what the writer has.
+
+### The check that is open (Jan)
+
+Cases 22 and 23 again, and for the `translate` template one prompt that no case
+has, on the Strandbad page's French translation after `ddev reset de` with
+untranslated texts: "Übersetze alle Texte dieser Seite, die noch nicht
+französisch sind." What counts, read from `streams`:
+
+- every field gets its edit, and no request ends with text that is no edit;
+- case 22: no "ß", the retries no more than before, and whether the first
+  request still writes every field anew;
+- case 23: an instruction without the style guide's rules, and texts that still
+  follow them;
+- the translation: every tag kept, names not translated.
 
 ## The charts skill
 

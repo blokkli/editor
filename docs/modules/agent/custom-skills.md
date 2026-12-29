@@ -108,8 +108,14 @@ export default defineBlokkliAgentSkill({
 
 - **Every request** of a listed template gets it, whether or not the agent
   loaded the skill.
-- **It replaces the template's default instructions**, e.g. "Preserve the
-  original tone" for translations. Say what still applies in the skill.
+- **It replaces the template's default instructions**, e.g. "Keep the tone and
+  the formality of the original" for translations. Say what still applies in the
+  skill.
+- **It's part of the request's system prompt**, as the site's writing rules. The
+  model that writes sees only the fields and the task, so the text has to stand
+  by itself: rules for writing, nothing about tools or the page.
+- **The agent is told that the writer has them**, so it doesn't repeat them in
+  its instruction.
 - The templates: `rewrite`, `generate_content`, `fix_readability`, `translate`.
 
 ## Translatable Labels

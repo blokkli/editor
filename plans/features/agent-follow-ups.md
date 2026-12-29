@@ -65,8 +65,8 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   `features/agent/tools/get_all_page_content.test.ts` (seven pages at once, 30
   seconds). Not looked into.
 - **What wasn't rewritten with the system prompt:** the field edit streams'
-  templates and the charts skill's text. Proposed in
-  `agent-other-prompt-texts.md`, undecided.
+  templates are built and wait for their check with the model, the charts
+  skill's text is proposed (`agent-other-prompt-texts.md`).
 
 ## Proposed or noted, left for later (Jan)
 

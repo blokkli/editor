@@ -1,74 +1,48 @@
 import type { FieldInput } from './types'
 
 /**
- * Build the output format docs and field listings shared by all templates.
+ * How the writer answers: the format that `FieldStreamParser` reads. The
+ * same for every template and every request.
  */
-export function buildOutputFormatBlock(fields: FieldInput[]): string {
-  const fieldDescriptions = fields
-    .map((f, i) => {
-      const typeLabel = f.fieldType === 'plain' ? 'plain text' : 'HTML'
-      const hasContent = f.currentValue.trim().length > 0
-      if (hasContent) {
-        return `${i}. Type: ${typeLabel}\n   Current value:\n   ${f.currentValue}`
-      }
-      return `${i}. Type: ${typeLabel}\n   (empty — write new content)`
+export const OUTPUT_FORMAT = `## How you answer
+
+A program reads your answer and makes edits of the fields from it. So the answer has only markers and the fields' text: nothing before the first marker, no explanation, no Markdown.
+
+[[[FIELD:N]]] starts the edits of the field with the number N. Leave out a field that needs no change. There are two ways to edit a field.
+
+Write it anew, for a translation, a rewrite of the whole text or an empty field:
+
+[[[FIELD:0]]]
+[[[FULL]]]
+The whole new text of the field
+
+Or replace parts of it, for changes within a text that otherwise stays as it is. A field can have several:
+
+[[[FIELD:1]]]
+[[[SEARCH]]]
+a passage as it stands in the field
+[[[REPLACE]]]
+what takes its place
+[[[SEARCH]]]
+another passage
+[[[REPLACE]]]
+what takes its place
+
+A passage to search for has to stand in the field exactly as you write it, with its tags, and only once. Take no more of the text than that needs.
+
+A field of the type "plain text" takes text without tags: a tag would show on the page as it is written. A field of the type "HTML" takes HTML. Keep to the kinds of elements that its text has, and put no element around the whole text.`
+
+/**
+ * The fields of a request, as the user's message has them: each with its
+ * number (what `[[[FIELD:N]]]` names), its type and its current text.
+ */
+export function fieldsBlock(fields: FieldInput[]): string {
+  const list = fields
+    .map((field, index) => {
+      const type = field.fieldType === 'plain' ? 'plain text' : 'HTML'
+      const value = field.currentValue.trim()
+      return `<field number="${index}" type="${type}">\n${value ? value + '\n' : ''}</field>`
     })
-    .join('\n\n')
-
-  return `## Output Format
-
-Use a search-and-replace format to output only the changed portions. There are two modes:
-
-Search/Replace mode — for targeted edits (typo fixes, small rewrites):
-
-[[[FIELD:0]]]
-[[[SEARCH]]]
-misspelled word
-[[[REPLACE]]]
-correctly spelled word
-
-Multiple search/replace pairs per field are allowed:
-
-[[[FIELD:0]]]
-[[[SEARCH]]]
-first error
-[[[REPLACE]]]
-first fix
-[[[SEARCH]]]
-second error
-[[[REPLACE]]]
-second fix
-
-Full mode — for translations, complete rewrites, or empty fields:
-
-[[[FIELD:2]]]
-[[[FULL]]]
-The complete new value for this field...
-
-Mixed example (search/replace in one field, full replacement in another):
-
-[[[FIELD:0]]]
-[[[SEARCH]]]
-mispelled
-[[[REPLACE]]]
-misspelled
-[[[FIELD:3]]]
-[[[FULL]]]
-Der übersetzte Text...
-
-## Rules
-
-- Use [[[FIELD:N]]] to start edits for the field at 0-based index N.
-- Only include fields that need changes. Omit unchanged fields entirely.
-- Choose the mode per field:
-  - Use [[[SEARCH]]] / [[[REPLACE]]] for targeted edits (typo fixes, small changes). Keep the search text minimal — just the word or phrase being changed. Only add surrounding context if the search text appears multiple times in the field and needs disambiguation.
-  - Use [[[FULL]]] for translations, complete rewrites, or when writing content for empty fields.
-- For "plain text" fields: output plain text only, NO HTML tags.
-- For "HTML" fields: output valid HTML. Preserve the HTML structure (tags like <p>, <ul>, <li>, <h2>, etc.). Do NOT add wrapper elements that weren't there before.
-- Do NOT output anything before the first [[[FIELD:N]]] marker or after the last field's content.
-- Do NOT add any commentary, explanations, or markdown formatting. Output ONLY the raw markers and field content, nothing else.
-
-## Fields
-
-${fieldDescriptions}`
+    .join('\n')
+  return `The fields, each with its number, its type and its current text (none: the field is empty):\n\n${list}`
 }

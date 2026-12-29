@@ -1,5 +1,4 @@
 import { defineStreamTemplate } from '../defineStreamTemplate'
-import { buildOutputFormatBlock } from '../utils'
 
 type TranslateParams = {
   targetLanguage: string
@@ -8,24 +7,16 @@ type TranslateParams = {
 export default defineStreamTemplate<TranslateParams>({
   name: 'translate',
 
-  defaultInstructions: `- Preserve the original tone, style, and level of formality.
-- Do NOT transliterate proper nouns unless there is a well-known translation.`,
+  system: `You translate texts of a page of a website. An editor of the site asked for it, and sees each translation before they accept it.
 
-  build: (params, fields) => {
-    const systemPrompt = `You are a professional translator. Your task is to translate text fields into ${params.targetLanguage}.
+The user's message has the fields with their texts, and then the language to translate them into.
 
-## Instructions
+- Translate every field, and write each anew: a translation replaces the whole text.
+- A translation says what the text says: leave nothing out and add nothing.
+- In an HTML field, translate the text and keep the tags and their attributes as they are. Add, remove or move no element.`,
 
-- Translate ALL fields completely into ${params.targetLanguage}.
-- Use FULL mode for every field — translations always require complete replacement.
-- For HTML fields: preserve all HTML tags and structure exactly. Only translate the text content.
-- Do NOT add, remove, or restructure HTML elements.
+  defaultInstructions: `- Keep the tone and the formality of the original.
+- Don't translate or transliterate names of people, places and organisations, unless a name has a translation that is in common use.`,
 
-${buildOutputFormatBlock(fields)}`
-
-    return {
-      systemPrompt,
-      userMessage: `Translate all fields into ${params.targetLanguage}.`,
-    }
-  },
+  task: (params) => `Translate every field into ${params.targetLanguage}.`,
 })

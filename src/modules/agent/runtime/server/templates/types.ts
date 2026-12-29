@@ -12,9 +12,29 @@ export type TemplateResult = {
   userMessage: string
 }
 
+/**
+ * A kind of field edit stream: what the writer is told about its task.
+ *
+ * A request has two parts. The system prompt is written from nothing of the
+ * page: `system`, the writing rules (a skill's, or `defaultInstructions`) and
+ * the format. The user's message has what comes from the page and from the
+ * conversation: the fields, then `task`.
+ */
 export type StreamTemplateDefinition<TParams = unknown> = {
   name: StreamTemplateName
-  build: (params: TParams, fields: FieldInput[]) => TemplateResult
-  /** Appended to system prompt only when no skill provides context. */
+  /**
+   * Who the writer is, what the user's message has, and the task's own rules.
+   * The same for every request of the template.
+   */
+  system: string
+  /**
+   * What follows the fields in the user's message: the task, with what it
+   * needs from the page beside the fields.
+   */
+  task: (params: TParams) => string
+  /**
+   * Writing rules for a site without its own: left out when a skill has
+   * rules for this template.
+   */
   defaultInstructions?: string
 }

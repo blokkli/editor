@@ -44,35 +44,37 @@ const requestSchema = z
       instruction: z
         .string()
         .describe(
-          'Free-form instruction describing how to rewrite the fields.',
+          'What to change about the texts, in a sentence or two. The writer has the texts, and the writing rules that the site set for it: repeat neither.',
         ),
     }),
     z.object({
       template: z.literal('generate_content'),
       instruction: z
         .string()
-        .describe('What content to write for the (typically empty) fields.'),
+        .describe(
+          'What to write into the fields. The writer has the writing rules that the site set for it: leave them out.',
+        ),
       context: z
         .string()
         .optional()
         .describe(
-          'Optional page or topic context to ground the generated content.',
+          'What the writer has to know of the page or the topic: it sees only the fields, and states nothing that it is not given.',
         ),
     }),
   ])
   .describe(
-    'The transform to perform. Pick a template and provide its parameters:\n' +
-      '- fix_readability: fix flagged readability issues (no extra params — issues are resolved automatically).\n' +
-      '- translate: translate all fields into `targetLanguage`.\n' +
-      '- rewrite: general-purpose rewrite using `instruction`.\n' +
-      '- generate_content: write new content using `instruction` (optional `context`).',
+    'What the writer does with the fields, and what that takes:\n' +
+      '- fix_readability: rewrites what the readability check flags in them. No parameters: the editor adds the flagged passages.\n' +
+      '- translate: translates them into `targetLanguage`.\n' +
+      '- rewrite: changes their texts as `instruction` says.\n' +
+      '- generate_content: writes them anew as `instruction` says, from what `context` gives it.',
   )
 
 export const paramsSchema = z.object({
   request: requestSchema,
   fields: z
     .array(fieldSchema)
-    .describe('The fields to transform (UUIDs and field names only)'),
+    .describe('The fields to write, each by its paragraph and its name.'),
 })
 
 export type StreamTextFieldsParams = z.infer<typeof paramsSchema>
@@ -102,7 +104,7 @@ export default defineBlokkliAgentTool({
   summary:
     'Have texts rewritten, translated or written while the user watches: for several texts, or long ones.',
   description:
-    'Rewrite, translate, fix readability, or generate text fields with live streaming preview. Set `request` to the chosen template and its parameters (see the request field). The content will be streamed live into the page for immediate visual feedback.',
+    "Have another model rewrite, translate or write texts, or make them easier to read. It writes them into the page while the user watches, and the user then accepts or rejects each. `request` says which of the four it does. The writer gets the current text of every field in `fields` and the site's writing rules by itself.",
   category: 'mutation',
   lazy: true,
   modes: ['editing', 'translating'],

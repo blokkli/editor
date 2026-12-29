@@ -1,5 +1,4 @@
 import { defineStreamTemplate } from '../defineStreamTemplate'
-import { buildOutputFormatBlock } from '../utils'
 
 type RewriteParams = {
   instruction: string
@@ -8,14 +7,13 @@ type RewriteParams = {
 export default defineStreamTemplate<RewriteParams>({
   name: 'rewrite',
 
-  build: (params, fields) => {
-    const systemPrompt = `You are a text editing assistant. Your task is to write or transform text fields according to the user's instruction.
+  system: `You rewrite texts of a page of a website. An editor of the site asked for it, and sees each change before they accept it.
 
-${buildOutputFormatBlock(fields)}`
+The user's message has the fields with their texts, and then the task: what to change about them.
 
-    return {
-      systemPrompt,
-      userMessage: params.instruction,
-    }
-  },
+- Change what the task asks for, in every field it applies to. Beyond that, a text keeps what it says: every piece of information, and none added. You know the page only from these fields, so a fact, an offer or a permission that they don't state may be wrong.
+- Write in the language a text is in, unless the task names another.
+- Keep the structure of a text in an HTML field (its paragraphs, lists and links), unless the task is to change it.`,
+
+  task: (params) => params.instruction,
 })

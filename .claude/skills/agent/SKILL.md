@@ -346,6 +346,21 @@ A new message or a new store in the session needs its own limit.
 (`server/stream.ts`, server-sent events), in the format of
 `classes/FieldStreamParser`.
 
+- **The request's two parts** (`server/templates/`, `resolveTemplate`): the
+  system prompt has nothing of the page (the template's `system`, the writing
+  rules, the format: `OUTPUT_FORMAT`), the user's message has the fields
+  (`fieldsBlock`) and then the template's `task`. The rules are the text of the
+  skills that name the template (`streamTemplates`), or else the template's
+  `defaultInstructions`. `templates/index.spec.ts` has the rule: text from the
+  page (a field, the flagged passages, a context) never goes into the system
+  prompt.
+- **The conversation's model is told what the writer has** (the tool's
+  description, and its `instruction`): the fields' texts and the site's writing
+  rules. Before that, six of seven instructions repeated the style guide.
+- The templates' texts, the format's and the tool's are the words the writing
+  model (the small one) was checked with: check a change with the model test's
+  cases 22 and 23, and read `streams` in their files.
+
 - `server/helpers/fieldStream.ts` (`fieldStreamEvents`) makes the route's events
   of the model's stream, and has the spec. The route only checks the request and
   writes them.
