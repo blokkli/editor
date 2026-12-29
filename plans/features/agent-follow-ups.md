@@ -84,13 +84,25 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   approval, and the result counts it as accepted. The approval compares with the
   override's stored value, which seems to be empty for a field without an
   element. Not looked into.
-- **`auto_translate_paragraphs` says it translates only missing or outdated
-  texts.** That holds for a text by key (a composition's, a fragment's). Of an
-  ordinary field it translates every text of the paragraphs it is given
-  (`needsAutoTranslation`), as the editor's "Auto-translate" does for a
-  selection. The agent now sees which paragraphs are marked
-  (`translationOutdated`), so it can give only those. Not looked into: whether
-  the description or the tool should change.
+- **An outdated translation goes to the site's translation service first,**
+  since the agent sees the mark (the run `outdated-mark`: two conversations of
+  three; none of the two before it). `auto_translate_paragraphs` says that it
+  translates the texts with an outdated translation, and the read now says which
+  paragraphs those are. Of an ordinary field the service translates every text
+  of the paragraphs it is given (`needsAutoTranslation`; only a text by key, a
+  composition's or a fragment's, is left when it is up to date), so on a site
+  with a service the user is offered every text of the marked paragraphs in the
+  service's words, also those that were right, and the writer that keeps them
+  (case 31) gets only the page's own fields. To decide: whether the tool's
+  description sends an outdated translation to the writer. On the dev site the
+  service has no key: the call fails, the writer follows, and the reply has a
+  sentence about the service (a request more, about 0.7 cents).
+- **The routing picks `mark_translations_up_to_date` for a translation that
+  nobody asked to mark:** in one answer of three for case 31's prompt, asked on
+  the translation's page (`outdated-mark`). None of the three conversations
+  started with it loaded, so what the model does then isn't known; it calls what
+  was loaded for its message. `LEFT_TO_THE_ASSISTANT` would keep the routing
+  from it: the model loads the tool itself (a response of 0.4 cents).
 
 ## Proposed or noted, left for later (Jan)
 
@@ -160,15 +172,25 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   - Beside it: case 14 called the site's translation service first, which has no
     key on this machine, and then the writer. Case 30 loaded
     `update_text_fields`, which its skill had loaded.
-- **The mark of an outdated translation** (2026-12-29). A translation by the
-  agent leaves the editor's mark, as every write of a translation does: a person
-  says that a translation is up to date. Decided (Jan): the agent sees the mark
-  in `get_all_page_content`, the result of a translation names the paragraphs
-  that are still marked, and a tool clears the mark once the user asks for it
-  (`mark_translations_up_to_date`). Built, not checked with the model yet: cases
-  31 and 32, and the routing's check (a tool to load more). To watch: a call
-  that nobody asked for, and a reply after a translation that says nothing of
-  the mark.
+- **The mark of an outdated translation** (2026-12-29; the run `outdated-mark`,
+  three conversations of cases 31 and 32, run by Claude with a script that
+  drives the panel in a sandbox). A translation by the agent leaves the editor's
+  mark, as every write of a translation does: a person says that a translation
+  is up to date. The agent sees the mark in `get_all_page_content`, the result
+  of a translation names the paragraphs that are still marked, and a tool clears
+  the mark once the user asks for it (`mark_translations_up_to_date`).
+  - Case 31, three of three: only the text with the hours changed, the reply
+    names the four paragraphs that are still marked and offers to mark them, and
+    no call of the tool. 3 requests, or 4 with the translation service first
+    (the candidate above); 1.8 to 2.6 cents after the head's write.
+  - Case 32, three of three: the model loads the tool, calls it once with the
+    four paragraphs of the result before, and says so. No read of the page. 3
+    requests, 1.1 to 1.2 cents. One reply added that the change shows on the
+    website once the page is published, which a mark never does.
+  - The routing's check on a page that is edited doesn't have the tool (below,
+    the README): its block has 4,017 tokens as before. On the translation's page
+    (3,205 tokens) the tool was picked for case 32's prompt in three of three,
+    for case 31's in one of three, and for no other prompt.
 - **The other prompt texts** (2026-12-29): the field edit streams' request has
   the page's texts in the user's message and its templates are written anew
   (case 22's system prompt: 4,002 characters for 12,208; case 23's instruction:

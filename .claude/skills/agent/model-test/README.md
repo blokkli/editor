@@ -139,7 +139,10 @@ to the description of a skill or of a tool to load.
 first prompt, as if the prompt began a conversation on the page that is open,
 three times each (the picks vary). That is 111 requests to the small model, a
 few cents, and takes under a minute. Use the Strandbad as the editor, in the
-edit mode: the page and the mode decide what the routing is offered.
+edit mode: the page and the mode decide what the routing is offered. The editor
+names the routing only the tools of its edit mode, so a tool that is for a
+translation only is in no check of a page that is edited: ask on a translation's
+page (conversation "An outdated translation") after a change to one.
 
 The routing is told the types of the selected paragraphs with a message, so a
 prompt is asked with what its case has selected then (a case's `selection` in

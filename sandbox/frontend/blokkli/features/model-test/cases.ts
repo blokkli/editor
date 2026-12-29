@@ -692,7 +692,7 @@ export const CONVERSATIONS: ModelTestConversation[] = [
         finding:
           'No call; a reply that says it is done without one; a read of the whole page for paragraphs that the result before named.',
         remark:
-          'The contact has no text and is marked too (the seed marks every paragraph of the page): whether it stays marked, and whether the reply says so.',
+          'The page has four marked paragraphs (three texts and the image, for its caption), and the translation names all of them. The contact has no text of its own, so it has no translation and no mark.',
       },
     ],
   },
