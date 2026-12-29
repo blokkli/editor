@@ -13,7 +13,7 @@ import DetailsComponent from '../../components/FieldDiffDetails/index.vue'
 
 export const paramsSchema = z.object({
   uuids: stringArrayParam(
-    "UUIDs of paragraphs to auto-translate. Every editable text field on each paragraph is sent to the backend's translation service, except the texts of a composition that are already translated and up to date. The user reviews and accepts/rejects each translation before it is applied. The source language is always the host entity's source language; the target language is the currently-edited language.",
+    'The paragraphs to translate, by UUID: every text of each that has no translation yet or an outdated one.',
   ),
 })
 
@@ -35,7 +35,7 @@ export const resultSchema = fieldDiffResultSchema
 export default defineBlokkliAgentTool({
   name: 'auto_translate_paragraphs',
   description:
-    "Translate every editable text field of one or more paragraphs into the currently-edited language using the backend's configured translation service (e.g. DeepL via Drupal) — not the agent's own LLM. A composition's texts are translated only when missing or outdated: each knows whether its source text changed, so an up-to-date text keeps its translation. The user reviews each translation in a diff approval UI before it is applied. Only available in translating mode and only when the adapter exposes a translation service. Prefer this when the user asks for an automatic translation; use `delegate_text_rewrite` with `template: 'translate'` only when the user specifically wants the agent to do the translation, or when no backend translation service is configured.",
+    "Have the site's translation service (such as DeepL) translate the texts of paragraphs from the page's original into the language that is edited. It translates the texts that have no translation yet or an outdated one, and leaves the others as they are. The user sees each translation, to accept or reject. Take it when the user asks for a translation of paragraphs or of the page. To translate a text anew that is translated and up to date, or when the service fails, use delegate_text_rewrite with the template `translate`: it translates from the original too.",
   category: 'mutation',
   lazy: false,
   modes: ['translating'],

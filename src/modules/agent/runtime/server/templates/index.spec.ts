@@ -111,6 +111,34 @@ describe("a field edit stream's request", () => {
     },
   )
 
+  // In a translation the editor sends the original's texts and both
+  // languages as codes: the writer is told what it translates from.
+  it('names the language of the original, and both by name', () => {
+    const { userMessage } = resolveTemplate(
+      {
+        template: 'translate',
+        templateParams: { targetLanguage: 'fr', sourceLanguage: 'de' },
+      },
+      FIELDS,
+    )
+    expect(
+      userMessage.endsWith('Translate every field from German into French.'),
+    ).toBe(true)
+  })
+
+  it('takes a target language as the model names it', () => {
+    const { userMessage } = resolveTemplate(
+      {
+        template: 'translate',
+        templateParams: { targetLanguage: 'Swiss French' },
+      },
+      FIELDS,
+    )
+    expect(
+      userMessage.endsWith('Translate every field into Swiss French.'),
+    ).toBe(true)
+  })
+
   // A site without writing rules of its own: a rewrite for a lighter tone
   // made an invitation to jump of a jetty that the text only named.
   it('tells a rewrite to keep to what the text says, with or without site rules', () => {

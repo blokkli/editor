@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
 import { readAgentFieldValue, resolveHost } from '../helpers'
 import { runReadabilityAnalysis } from '../readability'
+import { withSourceTexts } from './sourceTexts'
 import {
   requireBundlePermission,
   requireCanChangeBlockContent,
@@ -37,7 +38,9 @@ const requestSchema = z
       template: z.literal('translate'),
       targetLanguage: z
         .string()
-        .describe('The language to translate every field into, e.g. "German".'),
+        .describe(
+          'The language to translate every field into, e.g. "German". While a translation is edited, it is always that translation\'s language.',
+        ),
     }),
     z.object({
       template: z.literal('rewrite'),
@@ -65,7 +68,7 @@ const requestSchema = z
   .describe(
     'What the writer does with the fields, and what that takes:\n' +
       '- fix_readability: rewrites what the readability check flags in them. No parameters: the editor adds the flagged passages.\n' +
-      '- translate: translates them into `targetLanguage`.\n' +
+      "- translate: translates them into `targetLanguage`. While a translation is edited, from the page's original, whatever the fields have now: also to translate a text anew.\n" +
       '- rewrite: changes their texts as `instruction` says.\n' +
       '- generate_content: writes them anew as `instruction` says, from what `context` gives it.',
   )
@@ -84,6 +87,11 @@ export type ResolvedField = {
   uuid: string
   fieldName: string
   currentValue: string
+  /**
+   * In a translation, the original's text: what a translation is made from.
+   * The current text is the translation the field has.
+   */
+  sourceValue?: string
   fieldType: 'plain' | 'markup'
   entityType: string
   entityBundle: string
@@ -243,10 +251,37 @@ export default defineBlokkliAgentTool({
       }
     }
 
+    // In a translation, a text is translated from the original, in the
+    // host's source language, into the language that is edited: neither is
+    // the model's to say. Without the original's texts (no such adapter
+    // method, or the request fails), the fields' own texts are translated.
+    let fields = resolvedFields
+    const sourceLanguage = ctx.app.state.translation.value.sourceLanguage
+    const targetLanguage = context.value.language
+    const loadTexts = ctx.adapter.loadTextFieldValuesForLanguage
+    if (
+      template === 'translate' &&
+      ctx.app.state.editMode.value === 'translating' &&
+      loadTexts &&
+      sourceLanguage &&
+      sourceLanguage !== targetLanguage
+    ) {
+      try {
+        const sourceTexts = ctx.app.fieldValue.withDefaultTexts(
+          await loadTexts(sourceLanguage),
+          sourceLanguage,
+        )
+        fields = withSourceTexts(resolvedFields, sourceTexts)
+        templateParams = { targetLanguage, sourceLanguage }
+      } catch {
+        fields = resolvedFields
+      }
+    }
+
     return {
       template,
       templateParams,
-      fields: resolvedFields,
+      fields,
       skipped,
     } satisfies ComponentParams
   },

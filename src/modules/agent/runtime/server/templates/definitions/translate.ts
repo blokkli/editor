@@ -1,7 +1,14 @@
 import { defineStreamTemplate } from '../defineStreamTemplate'
+import { languageName } from '../../helpers/language'
 
 type TranslateParams = {
+  /** A language's code, or its name as the model gave it. */
   targetLanguage: string
+  /**
+   * Set while a translation is edited: the fields then have the texts of
+   * the page's original, in this language.
+   */
+  sourceLanguage?: string
 }
 
 export default defineStreamTemplate<TranslateParams>({
@@ -18,5 +25,10 @@ The user's message has the fields with their texts, and then the language to tra
   defaultInstructions: `- Keep the tone and the formality of the original.
 - Don't translate or transliterate names of people, places and organisations, unless a name has a translation that is in common use.`,
 
-  task: (params) => `Translate every field into ${params.targetLanguage}.`,
+  task: (params) => {
+    const target = languageName(params.targetLanguage)
+    return params.sourceLanguage
+      ? `Translate every field from ${languageName(params.sourceLanguage)} into ${target}.`
+      : `Translate every field into ${target}.`
+  },
 })

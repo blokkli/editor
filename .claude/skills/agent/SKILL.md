@@ -354,6 +354,16 @@ A new message or a new store in the session needs its own limit.
   `defaultInstructions`. `templates/index.spec.ts` has the rule: text from the
   page (a field, the flagged passages, a context) never goes into the system
   prompt.
+- **A translation is made from the original.** While a translation is edited
+  (`translating`), a field has the translation, so for the template `translate`
+  the tool loads the texts in the host's source language
+  (`loadTextFieldValuesForLanguage`, as `auto_translate_paragraphs` does) and
+  the request's fields have those (`ResolvedField.sourceValue`,
+  `sourceTexts.ts`). The diff is against the field's own text. Both languages
+  are the editor's (`sourceLanguage`, and the edited one in place of the model's
+  `targetLanguage`), sent as codes and named by the template. Outside a
+  translation, or without the adapter method, the field's own text is translated
+  into the language the model names.
 - **The conversation's model is told what the writer has** (the tool's
   description, and its `instruction`): the fields' texts and the site's writing
   rules. Before that, six of seven instructions repeated the style guide.

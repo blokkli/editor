@@ -1,8 +1,9 @@
 # The agent translates from the original
 
-Proposed 2026-12-29, undecided. It began as "no case of the model test reaches
-the `translate` template". The template isn't reached since it can't do what the
-agent's own texts say it does.
+Proposed 2026-12-29, decided (option A) and built the same day. Open: the check
+with the model. It began as "no case of the model test reaches the `translate`
+template". The template isn't reached since it can't do what the agent's own
+texts say it does.
 
 ## What there is
 
@@ -80,3 +81,17 @@ original while a translation is edited (to check a translation against it).
   Deutschen." on the Strandbad's French page. On a machine without DeepL's key
   the service fails first, which shows whether the reason and the hint now lead
   to the delegated translation.
+
+## Built (2026-12-29)
+
+Option A (Jan). While a translation is edited, `delegate_text_rewrite` with the
+template `translate` loads the texts in the host's source language and the
+request's fields have those; the template names both languages, which are the
+editor's and not the model's. The diff is against the field's own text.
+`auto_translate_paragraphs`' description and hints say what is true now, and a
+failed request tells the service's reason and not to call it again.
+
+Specs: `sourceTexts.spec.ts`, two cases in `templates/index.spec.ts`, and an E2E
+test in `stream-record.test.ts` (a translated title of the fixtures' "Notices",
+translated anew: the request has "Translated notice" and "from English into
+German", whatever language the script's call names).

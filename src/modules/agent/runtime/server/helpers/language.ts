@@ -35,6 +35,15 @@ export function languageCode(value: string | undefined): string | undefined {
 }
 
 /**
+ * A language by its English name, for a text to the model: of a code
+ * ("fr": "French"), or else as it was given (a model's "Swiss French").
+ */
+export function languageName(value: string): string {
+  const code = languageCode(value)
+  return (code && names.of(code)) || value
+}
+
+/**
  * The language of a conversation from a message on: the one the routing
  * `found` the message written in, or the one that was `settled` before, or
  * else the one of the editor's interface.

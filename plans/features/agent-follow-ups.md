@@ -69,10 +69,11 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   2026-12-29, `stream-record` and `stream-record-fix`: with the rule after the
   fields and ahead of them). To decide: whether a site can have a rewrite's text
   corrected after it's written, or the rule gets an example.
-- **The `translate` template never has the original:** in a translation it gets
-  the translated text to translate, and the agent's own hints send the model
-  there to translate anew. Proposed in `agent-translate-from-the-original.md`,
-  undecided.
+- **A translation by the agent is made from the original** (built, in
+  `agent-translate-from-the-original.md`): waits for its check with the model.
+- **The agent can't read the original while a translation is edited:** no tool
+  returns a text in the page's source language then, so it can't check a
+  translation against it.
 
 ## Proposed or noted, left for later (Jan)
 

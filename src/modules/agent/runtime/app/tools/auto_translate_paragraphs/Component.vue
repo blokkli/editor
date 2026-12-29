@@ -66,6 +66,17 @@ const adapter = props.context.adapter
 
 const skippedNote = skippedFieldsMessage(props.params.skipped)
 
+/**
+ * What the model is told when the service translated nothing: the service's
+ * own reason, since the same call fails the same way without one.
+ */
+function serviceFailure(errors: string[] | undefined): string {
+  const reason = errors?.length
+    ? `The site's translation service failed: ${errors.join(' ')}`
+    : "The site's translation service returned no translation."
+  return `${reason} Don't call it again for these texts. Tell the user, or translate them with delegate_text_rewrite and the template \`translate\`, which translates from the original too.`
+}
+
 function emitDone(result: ComponentToolResult<AutoTranslateResult>): void {
   emit('done', {
     ...result,
@@ -160,7 +171,7 @@ onMounted(async () => {
         'Every text is translated and up to date',
       ),
       agentMessage:
-        "Every text of the requested paragraphs is already translated and up to date: auto-translation only fills texts that are missing or outdated. To retranslate a text anyway, use `delegate_text_rewrite` with `template: 'translate'`.",
+        'Every text of these paragraphs is translated and up to date, and the service only translates what is missing or outdated. To translate a text anew, use delegate_text_rewrite with the template `translate`: it translates from the original.',
     })
     return
   }
@@ -184,8 +195,7 @@ onMounted(async () => {
       acceptedCount: 0,
       rejectedByUser: {},
       label: $t('aiAgentAutoTranslateFailed', 'Translation request failed'),
-      agentMessage:
-        'The backend translation service returned no results. Inform the user — they may need to retry, or use delegate_text_rewrite with template "translate" instead.',
+      agentMessage: serviceFailure(response.errors),
     })
     return
   }

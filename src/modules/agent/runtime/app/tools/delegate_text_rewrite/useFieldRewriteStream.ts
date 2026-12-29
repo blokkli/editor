@@ -941,11 +941,12 @@ export function useFieldRewriteStream(options: {
       return { cancelled }
     }
 
-    // First pass: stream all fields.
+    // First pass: stream all fields. A translation is made from the
+    // original's text, where the field has one.
     const requestFields = params.fields.map((f) => ({
       uuid: f.uuid,
       fieldName: f.fieldName,
-      currentValue: f.currentValue,
+      currentValue: f.sourceValue ?? f.currentValue,
       fieldType: f.fieldType,
     }))
 
