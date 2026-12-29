@@ -178,6 +178,40 @@ describe('the routing of a first message', () => {
     expect(result?.tools).toEqual(['search_text'])
   })
 
+  // The mark of an outdated translation is the user's to clear. In the model
+  // test's check the routing picked the tool that clears it for a message
+  // that only asked for a new translation, and the conversation's model
+  // calls what was loaded for its message.
+  it("offers no tool that the assistant takes only on the user's word", async () => {
+    model.input = {
+      skills: [],
+      tools: ['mark_translations_up_to_date', 'search_text'],
+      language: 'de',
+    }
+    model.requests = []
+    const result = await preprocessPrompt(
+      'key',
+      'Die französische Übersetzung ist veraltet. Übersetze die Texte neu.',
+      skills,
+      [
+        ...pageTools,
+        {
+          name: 'mark_translations_up_to_date',
+          description: 'Clears the mark of an outdated translation.',
+          summary: "Clear the editor's mark of an outdated translation.",
+          category: 'mutation',
+          lazy: true,
+        },
+      ],
+    )
+
+    expect(JSON.stringify(model.requests[0])).not.toContain(
+      'mark_translations_up_to_date',
+    )
+    // Not loaded either when the model names it all the same.
+    expect(result?.tools).toEqual(['search_text'])
+  })
+
   describe('the request', () => {
     const text = (request: StreamOptions | undefined) =>
       request!.systemPrompt.map((block) => block.text).join('\n')

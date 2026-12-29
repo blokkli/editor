@@ -124,6 +124,11 @@ export default defineBlokkliAgentSkill({
   translations in what it writes: the page's path or other pages may use them
   too. For another wording of a translation that is right, the agent rewrites it
   by the user's instruction.
+- **The site's translation service is for what has no translation yet.** It
+  translates every text of a paragraph anew, in its own words. So the agent
+  gives it the paragraphs that are still in the original's language, and has the
+  writer translate what has a translation, an outdated one too: only the writer
+  keeps what is still right.
 - **A translation leaves the editor's mark of an outdated translation.** The
   agent sees which paragraphs are marked, says so after a translation, and marks
   them as up to date once the user asks for it: that a translation is up to date

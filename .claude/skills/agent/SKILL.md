@@ -157,7 +157,9 @@ it: `docs/modules/agent/architecture.md`, "The Conversation's History".
   request for the selection it already has (seen in the model test). A new tool
   that returns what a note says belongs there. `LEFT_TO_THE_ASSISTANT` beside it
   has the tools that the routing picked and the model never called
-  (`find_paragraphs`): the model can still load them.
+  (`find_paragraphs`), and the one that the model takes only on the user's word
+  (`mark_translations_up_to_date`, picked for a message that asked for a
+  translation): the model can still load them.
 - **Notes** (`{ type: 'note', text, data? }`) are what the editor observed: the
   editor's state (`helpers/pageStateNote.ts`), the user's language
   (`helpers/language.ts`), the selection (`helpers/selectionNote.ts`), the
@@ -659,6 +661,14 @@ Tools use an MCP-inspired pattern with Zod schemas for parameters.
   `mark_translations_up_to_date` once the user asks for it. The tool's
   description and the note say that it never does so by itself: a cleared mark
   can't be found again. The model test's cases 31 and 32 check these words.
+- **An outdated translation is the writer's, not the translation service's.**
+  `auto_translate_paragraphs` translates every text of the paragraphs it is
+  given anew (`needsAutoTranslation`: only a text by key is left when it is up
+  to date), and the writer keeps what is still right. With the mark in the read,
+  the model gave the marked paragraphs to the service, whose description named
+  outdated translations. The description now says what the service replaces,
+  that it is for paragraphs without a translation, and that a paragraph with one
+  goes to `delegate_text_rewrite` with `translate`. Case 31 checks it.
 - **The model learns a result's fields from the tool's description and from the
   result.** A result schema's `describe()` isn't sent (the server gets the tool
   stripped): name a field so that it says what it is.

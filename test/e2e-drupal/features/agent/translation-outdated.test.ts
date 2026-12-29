@@ -31,10 +31,7 @@ const STILL_MARKED = `The editor still marks the translation of 1 paragraph(s) o
  */
 function translationScript(stream: string): MockScript {
   return [
-    {
-      type: 'routing',
-      tools: ['delegate_text_rewrite', 'mark_translations_up_to_date'],
-    },
+    { type: 'routing', tools: ['delegate_text_rewrite'] },
     {
       type: 'agent',
       content: [
@@ -51,6 +48,19 @@ function translationScript(stream: string): MockScript {
     },
     { type: 'stream', content: stream },
     { type: 'agent', content: [{ type: 'text', text: 'It is still marked.' }] },
+    // The routing never loads the tool: the model loads it once the user
+    // asks for the mark to be cleared.
+    {
+      type: 'agent',
+      content: [
+        {
+          type: 'tool_use',
+          id: 'tu_load',
+          name: 'load_tools',
+          input: { tools: ['mark_translations_up_to_date'] },
+        },
+      ],
+    },
     {
       type: 'agent',
       content: [

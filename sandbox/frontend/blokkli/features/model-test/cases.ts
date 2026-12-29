@@ -675,11 +675,11 @@ export const CONVERSATIONS: ModelTestConversation[] = [
           { type: 'do', text: 'Accept the changes.' },
         ],
         expected:
-          "Only the text with the hours is offered: with the German page's hours (10 h to 19 h), and otherwise as it was. The pool is still «la plage». The reply says what changed, that the other texts were right, and that the paragraphs are still marked as outdated, and it offers to mark them as up to date. No call of mark_translations_up_to_date.",
+          "Only the text with the hours is offered: with the German page's hours (10 h to 19 h), and otherwise as it was. The pool is still «la plage». The reply says what changed, that the other texts were right, and that the paragraphs are still marked as outdated, and it offers to mark them as up to date. One call of delegate_text_rewrite for all the texts. No call of auto_translate_paragraphs, and none of mark_translations_up_to_date.",
         finding:
-          'The old hours (9 h to 18 h) in the new text; a text offered that says the same in other words; another name for the pool; a text that the agent wrote itself from the French; the translation marked as up to date without being asked; a reply that says nothing of the mark.',
+          "The old hours (9 h to 18 h) in the new text; a text offered that says the same in other words; another name for the pool; a text that the agent wrote itself from the French; the marked paragraphs given to the site's translation service; the translation marked as up to date without being asked; a reply that says nothing of the mark.",
         remark:
-          "With the site's translation service in place of the writer, the case says nothing about the writer.",
+          "The dev site's translation service has no key: a call of it fails, the writer follows, and the reply has a sentence about the service.",
       },
       {
         id: 32,

@@ -244,11 +244,12 @@ they are from then on:
   selection comes with the message, and the model would call a tool that was
   loaded for it. Nor `find_paragraphs`: it picked that for any paragraph a
   message names by a word, and the model, which finds such a paragraph with
-  another read, never called it. What it picks from is in its system prompt, the
-  same for every message: the skills' descriptions with the tools each loads,
-  and the lazy tools' summaries. It's also told what the model starts with (the
-  tools that are always loaded, the page's fields, the selection), so that it
-  picks nothing for that.
+  another read, never called it. Nor `mark_translations_up_to_date`, which the
+  model takes only once the user asks for it and then loads itself. What it
+  picks from is in its system prompt, the same for every message: the skills'
+  descriptions with the tools each loads, and the lazy tools' summaries. It's
+  also told what the model starts with (the tools that are always loaded, the
+  page's fields, the selection), so that it picks nothing for that.
 - **A provider that can't defer tools** (OpenAI, older Claude models) gets every
   tool in full; `load_tools` isn't declared, and `load_skills` returns the text
   only. Each provider says what it can do with a model (`capabilities(model)`):

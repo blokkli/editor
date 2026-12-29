@@ -13,7 +13,7 @@ import DetailsComponent from '../../components/FieldDiffDetails/index.vue'
 
 export const paramsSchema = z.object({
   uuids: stringArrayParam(
-    'The paragraphs to translate, by UUID: every text of each that has no translation yet or an outdated one.',
+    'The paragraphs to translate, by UUID: those that have no translation yet. Every text of each is translated.',
   ),
 })
 
@@ -35,7 +35,7 @@ export const resultSchema = fieldDiffResultSchema
 export default defineBlokkliAgentTool({
   name: 'auto_translate_paragraphs',
   description:
-    "Have the site's translation service (such as DeepL) translate the texts of paragraphs from the page's original into the language that is edited. It translates the texts that have no translation yet or an outdated one, and leaves the others as they are. The user sees each translation, to accept or reject. Take it when the user asks for a translation of paragraphs or of the page. To translate a text anew that is translated and up to date, or when the service fails, use delegate_text_rewrite with the template `translate`: it translates from the original too, and changes a translation only where it is wrong.",
+    "Have the site's translation service (such as DeepL) translate paragraphs from the page's original into the language that is edited. It translates every text of the paragraphs you give it anew, in its own words: a translation that was there is replaced, its names and terms with it. Only of a composition or a fragment it leaves the texts whose translation is up to date. The user sees each translation, to accept or reject. Take it for paragraphs that have no translation yet: their texts are still in the original's language. For a paragraph that has a translation, an outdated one too (`translationOutdated: true` in get_all_page_content), use delegate_text_rewrite with the template `translate` instead: it translates from the original as well, but keeps what the translation still says rightly and changes only the rest. Use delegate_text_rewrite too when the service fails.",
   category: 'mutation',
   lazy: false,
   modes: ['translating'],

@@ -68,8 +68,17 @@ const COMES_WITH_THE_MESSAGE = new Set(['get_selected_paragraphs'])
  * with the structure, a search or the page's content. A pick is about 540
  * tokens of definition, in the conversation from then on. The assistant can
  * still load the tool, to list paragraphs by a type or an option's value.
+ *
+ * mark_translations_up_to_date clears a mark that is the user's to clear, so
+ * the assistant takes it only once the user asks for it. The routing picked
+ * it for a message that asked for a new translation of an outdated one (one
+ * answer of three in the check of 2026-12-29), and the assistant calls what
+ * was loaded for its message. It loads the tool itself when the user asks.
  */
-const LEFT_TO_THE_ASSISTANT = new Set(['find_paragraphs'])
+const LEFT_TO_THE_ASSISTANT = new Set([
+  'find_paragraphs',
+  'mark_translations_up_to_date',
+])
 
 /**
  * How long the provider keeps the routing's system prompt. It's the same for
