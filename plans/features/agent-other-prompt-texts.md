@@ -115,9 +115,10 @@ and its `instruction` say what the writer has.
 ### The check that is open (Jan)
 
 Cases 22 and 23 again, and for the `translate` template one prompt that no case
-has, on the Strandbad page's French translation after `ddev reset de` with
-untranslated texts: "Übersetze alle Texte dieser Seite, die noch nicht
-französisch sind." What counts, read from `streams`:
+has, on the Strandbad page's French translation (the translation case's page):
+"Übersetze alle Texte dieser Seite neu aus dem Deutschen." Only the kiosk's text
+is untranslated there, and one text the model translates itself: the prompt asks
+for all of them, so that it delegates. What counts, read from `streams`:
 
 - every field gets its edit, and no request ends with text that is no edit;
 - case 22: no "ß", the retries no more than before, and whether the first
