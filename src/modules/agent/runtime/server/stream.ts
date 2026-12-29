@@ -10,6 +10,7 @@ import {
 import { fieldStreamEvents } from './helpers/fieldStream'
 import { logRefusal } from './helpers/refusal'
 import { resolveTemplate, type TemplateCall } from './templates'
+import type { FieldInput } from './templates/types'
 import { validateAuthToken } from '#blokkli/server/helpers/authToken'
 import { getStreamModel, createUsageTurn, outputLimit } from './helpers/models'
 import type {
@@ -72,12 +73,7 @@ export default defineEventHandler(async (event) => {
     authToken?: string
     template?: string
     templateParams?: Record<string, unknown>
-    fields?: Array<{
-      uuid: string
-      fieldName: string
-      currentValue: string
-      fieldType: 'plain' | 'markup'
-    }>
+    fields?: FieldInput[]
     pageContext?: Record<string, unknown>
     mockStream?: Omit<MockStreamEntry, 'type'>
   }

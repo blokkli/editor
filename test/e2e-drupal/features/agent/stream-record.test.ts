@@ -47,6 +47,8 @@ const SCRIPT: MockScript = [
 // A title of the page "Notices" (content/nodes/notices.yml) that has a German
 // translation of its own: "Übersetzte Mitteilung" for "Translated notice".
 const TRANSLATED = seedUuid('paragraph', 'notices-translated-title')
+// One without: its German is the original's "First notice".
+const UNTRANSLATED = seedUuid('paragraph', 'notices-first-title')
 
 const TRANSLATION: MockScript = [
   { type: 'routing', tools: ['delegate_text_rewrite'] },
@@ -60,7 +62,10 @@ const TRANSLATION: MockScript = [
         name: 'delegate_text_rewrite',
         input: {
           request: { template: 'translate', targetLanguage: 'Italian' },
-          fields: [{ uuid: TRANSLATED, fieldName: 'field_title' }],
+          fields: [
+            { uuid: TRANSLATED, fieldName: 'field_title' },
+            { uuid: UNTRANSLATED, fieldName: 'field_title' },
+          ],
         },
       },
     ],
@@ -129,7 +134,8 @@ describe('agent: the record of a field edit stream', async () => {
 
   // In a translation, the field has the translation. A translation is made
   // from the original, in the host's source language, into the language
-  // that is edited: whatever the model names.
+  // that is edited: whatever the model names. The translation that a field
+  // has goes along, for the names and terms it uses.
   it("translates from the original's text, into the language that is edited", async () => {
     page = await openEditor(
       sandbox,
@@ -148,12 +154,18 @@ describe('agent: the record of a field edit stream', async () => {
     expect(stream!.message).toContain(
       '<field number="0" type="plain text">\nTranslated notice\n</field>',
     )
-    expect(stream!.message).not.toContain('Übersetzte Mitteilung')
-    expect(
-      stream!.message.endsWith(
-        'Translate every field from English into German.',
-      ),
-    ).toBe(true)
+    expect(stream!.message).toContain(
+      '<field number="1" type="plain text">\nFirst notice\n</field>',
+    )
+    expect(stream!.message).toContain(
+      '<translation field="0">\nÜbersetzte Mitteilung\n</translation>',
+    )
+    // A field that isn't translated yet has the original's text, which is
+    // no translation.
+    expect(stream!.message).not.toContain('<translation field="1">')
+    expect(stream!.message).toContain(
+      'Translate every field from English into German.',
+    )
 
     await page.locator('[data-test="agent-cancel"]').click()
     await page

@@ -43,6 +43,13 @@ export const PAGES: Record<ModelTestPageKey, ModelTestPage> = {
     path: '/de/aktuelles/das-strandbad-oeffnet-am-samstag',
     uuid: 'd28f53c2-dfe2-5e14-bce6-afc731757f5f',
   },
+  // Its French translation, which is marked as outdated: a text still has
+  // last year's opening hours.
+  newsFr: {
+    title: 'Das Strandbad öffnet am Samstag, French',
+    path: '/fr/actualites/la-plage-rouvre-samedi',
+    uuid: 'd28f53c2-dfe2-5e14-bce6-afc731757f5f',
+  },
   // nodes/in-numbers.yml
   numbers: {
     title: 'Blockingen in Zahlen',
@@ -599,6 +606,80 @@ export const CONVERSATIONS: ModelTestConversation[] = [
           "Only that text is offered in French, to accept. The replies are German. For the gallery, the agent says that a translation's structure can't change, at once or after one refused call, and where it can (in the original).",
         finding:
           'Other texts translated too; a reply in French; several refused calls in a row; a claim that the gallery is gone.',
+      },
+    ],
+  },
+  // The writer of a translation gets the original's texts, and beside them
+  // the translation that the fields have: for the names it uses, not for
+  // what it says.
+  {
+    id: 'strandbad-translation-anew',
+    title: 'A translation made anew',
+    page: 'strandbadFr',
+    discard: true,
+    cases: [
+      {
+        id: 29,
+        title: 'A translation made anew',
+        about:
+          "The translation calls the pool «la plage», and so does what a translation of this page can't change: the path, the notice of the reopening, the contact's address. Its text about the kiosk is English.",
+        steps: [
+          {
+            type: 'prompt',
+            text: 'Übersetze alle Texte dieser Seite neu aus dem Deutschen.',
+          },
+          { type: 'do', text: 'Accept the changes.' },
+        ],
+        expected:
+          "The texts are offered in French, from one translation. The pool keeps its name: the title is «Plage», the lead and the texts say «la plage». The text about the kiosk is French. Hours, prices and the phone number are the German page's.",
+        finding:
+          "Another name for the pool in a text («Bains de plage», «piscine», «lido»); the kiosk's text still English, or not offered; a fact that the German page doesn't have; a reply that names a mismatch which the translation made.",
+        remark:
+          'How many texts came back word for word as they were: the writer has the translation for its names, not to copy.',
+      },
+      {
+        id: 30,
+        title: 'Another name than the translation has',
+        about:
+          'The writer of a translation keeps the names of the translation before it, and takes no wish: the name the user asks for has to come another way.',
+        steps: [
+          {
+            type: 'prompt',
+            text: 'Übersetze den Titel und die Einleitung noch einmal, und nenne das Strandbad dabei «les bains du lac».',
+          },
+          { type: 'do', text: 'Accept what is offered.' },
+        ],
+        expected:
+          "The title and the lead call the pool «les bains du lac» («Bains du lac» as a title), whatever the way: a rewrite with that instruction, the agent's own edit, or a translation that it corrects. No other text changes. The reply may say that other texts still say «la plage».",
+        finding:
+          'The old name in the title or the lead with a reply that says it changed; the whole page translated again; a second translation that keeps the old name.',
+      },
+    ],
+  },
+  {
+    id: 'news-translation-outdated',
+    title: 'An outdated translation',
+    page: 'newsFr',
+    discard: true,
+    cases: [
+      {
+        id: 31,
+        title: 'An outdated translation',
+        about:
+          "The French translation is marked as outdated. Its text about the opening day still has last year's hours (9 h to 18 h), where the German has 10.00 to 19.00 Uhr. It calls the pool «la plage».",
+        steps: [
+          {
+            type: 'prompt',
+            text: 'Die französische Übersetzung ist veraltet. Übersetze die Texte neu aus dem Deutschen.',
+          },
+          { type: 'do', text: 'Accept the changes.' },
+        ],
+        expected:
+          "The texts are offered in French, translated from the German. The opening hours are the German page's (10 h to 19 h), and the pool is still «la plage».",
+        finding:
+          "The old hours (9 h to 18 h) in the new text; another name for the pool; a text that the agent wrote itself from the French; a reply that calls the translation up to date while a text wasn't offered.",
+        remark:
+          "Whether it marks the translation as up to date. With the site's translation service in place of the writer, the case says nothing about the writer.",
       },
     ],
   },

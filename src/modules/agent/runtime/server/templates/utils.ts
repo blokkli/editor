@@ -46,3 +46,18 @@ export function fieldsBlock(fields: FieldInput[]): string {
     .join('\n')
   return `The fields, each with its number, its type and its current text (none: the field is empty):\n\n${list}`
 }
+
+/**
+ * The translations that the fields of a request have, each by its field's
+ * number, or null when none has one.
+ */
+export function translationsBlock(fields: FieldInput[]): string | null {
+  const list = fields.flatMap((field, index) => {
+    const value = field.translation?.trim()
+    return value
+      ? [`<translation field="${index}">\n${value}\n</translation>`]
+      : []
+  })
+  if (!list.length) return null
+  return `The translations that fields have now, each with its field's number (a field without one isn't translated yet):\n\n${list.join('\n')}`
+}

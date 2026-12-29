@@ -5,6 +5,11 @@ export type FieldInput = {
   fieldName: string
   currentValue: string
   fieldType: 'plain' | 'markup'
+  /**
+   * While a translation is edited and made from the original, whose text is
+   * then `currentValue`: the translation that the field has now.
+   */
+  translation?: string
 }
 
 export type TemplateResult = {
@@ -29,9 +34,9 @@ export type StreamTemplateDefinition<TParams = unknown> = {
   system: string
   /**
    * What follows the fields in the user's message: the task, with what it
-   * needs from the page beside the fields.
+   * needs from the page beside the fields' texts.
    */
-  task: (params: TParams) => string
+  task: (params: TParams, fields: FieldInput[]) => string
   /**
    * Writing rules for a site without its own: left out when a skill has
    * rules for this template.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { withSourceTexts } from './sourceTexts'
+import { requestField, withSourceTexts } from './sourceTexts'
 
 const field = (uuid: string, fieldName: string, currentValue: string) => ({
   uuid,
@@ -50,5 +50,57 @@ describe('the texts a translation is made from', () => {
       ],
     )
     expect(fields.map((f) => f.sourceValue)).toEqual(['The title', 'The lead'])
+  })
+})
+
+describe("a field of the writer's request", () => {
+  it('has the text of the field, outside a translation', () => {
+    expect(requestField(field('a', 'field_title', 'Titel'))).toEqual({
+      uuid: 'a',
+      fieldName: 'field_title',
+      currentValue: 'Titel',
+      fieldType: 'plain',
+    })
+  })
+
+  // The writer translates the original's text, and takes the page's names
+  // and terms from the translation.
+  it("has the original's text to translate, and the translation that the field has", () => {
+    expect(
+      requestField({
+        ...field('a', 'field_title', 'Übersetzte Mitteilung'),
+        sourceValue: 'Translated notice',
+      }),
+    ).toEqual({
+      uuid: 'a',
+      fieldName: 'field_title',
+      currentValue: 'Translated notice',
+      fieldType: 'plain',
+      translation: 'Übersetzte Mitteilung',
+    })
+  })
+
+  // A field without a translation shows the original's text.
+  it("has no translation for a field that has the original's text", () => {
+    expect(
+      requestField({
+        ...field('a', 'field_title', ' First notice\n'),
+        sourceValue: 'First notice',
+      }),
+    ).toEqual({
+      uuid: 'a',
+      fieldName: 'field_title',
+      currentValue: 'First notice',
+      fieldType: 'plain',
+    })
+  })
+
+  it('has no translation for an empty field', () => {
+    expect(
+      requestField({
+        ...field('a', 'field_title', ' '),
+        sourceValue: 'First notice',
+      }),
+    ).not.toHaveProperty('translation')
   })
 })

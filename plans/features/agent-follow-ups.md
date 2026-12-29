@@ -75,11 +75,6 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   seconds and at no assertion, and the setup of
   `features/agent/tools/get_all_page_content.test.ts` (seven pages at once, 30
   seconds). Not looked into.
-- **A translation made anew loses the page's terms.** The writer gets the
-  original and not the translation there is, so "Strandbad" became "Bains de
-  plage" where the page, its path and its notices say "Plage" (both
-  conversations of the check). The agent's reply named it both times. To decide:
-  whether the writer also gets the current translation, to keep its terms.
 - **The agent can't read the original while a translation is edited:** no tool
   returns a text in the page's source language then, so it can't check a
   translation against it.
@@ -123,6 +118,17 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   space, which the agent then fixed, and one added "pataugeoire" to the
   children's area. The second read the page again after its own change. What the
   backend's service says when it fails wasn't seen: neither called it.
+- **A translation made anew keeps the page's names** (2026-12-29, built, not
+  checked with the model yet). Before, the writer got the original and not the
+  translation there is: "Strandbad" became "Bains de plage" where the page, its
+  path and its notices say "Plage" (both conversations above; the agent's reply
+  named it both times). Now the request has the translation of each field beside
+  the original's text, for its names and terms only. To check, cases 29 to 31:
+  the name stays (29); the kiosk's English text is no guide (29), and nor are
+  last year's hours in an outdated translation (31); a name the user asks for
+  still gets onto the page (30). Case 14 has the same request with one field. If
+  the writer copies the old texts, or case 30 fails: `translate` could take a
+  note from the agent.
 - **The other prompt texts** (2026-12-29): the field edit streams' request has
   the page's texts in the user's message and its templates are written anew
   (case 22's system prompt: 4,002 characters for 12,208; case 23's instruction:

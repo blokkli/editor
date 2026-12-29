@@ -116,6 +116,11 @@ export default defineBlokkliAgentSkill({
   by itself: rules for writing, nothing about tools or the page.
 - **The agent is told that the writer has them**, so it doesn't repeat them in
   its instruction.
+- **A translation of a text that is translated already** (while a translation is
+  edited) is made from the page's original, and the request also has the
+  translation that the field has now: the writer keeps that one's names and
+  terms, which the page's path or other pages may use too, and takes nothing
+  else from it.
 - The templates: `rewrite`, `generate_content`, `fix_readability`, `translate`.
 
 ## Translatable Labels

@@ -64,6 +64,6 @@ export function resolveTemplate(
     systemPrompt: [template.system, rules, OUTPUT_FORMAT]
       .filter(Boolean)
       .join('\n\n'),
-    userMessage: `${fieldsBlock(fields)}\n\n${template.task(call.templateParams)}`,
+    userMessage: `${fieldsBlock(fields)}\n\n${template.task(call.templateParams, fields)}`,
   }
 }

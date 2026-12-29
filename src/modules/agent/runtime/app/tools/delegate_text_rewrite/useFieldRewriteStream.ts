@@ -11,6 +11,7 @@ import {
   resolveHost as resolveBlockHost,
 } from '../helpers'
 import { worstReadability, type ReadabilityResult } from '../readability'
+import { requestField, type RequestField } from './sourceTexts'
 import type { TextFieldValue } from '#blokkli/editor/providers/fieldValue'
 
 export type Phase = 'streaming' | 'approval' | 'error'
@@ -570,12 +571,7 @@ export function useFieldRewriteStream(options: {
    */
   async function fetchStream(
     authToken: string,
-    requestFields: Array<{
-      uuid: string
-      fieldName: string
-      currentValue: string
-      fieldType: 'plain' | 'markup'
-    }>,
+    requestFields: RequestField[],
     templateParams: Record<string, unknown>,
   ): Promise<boolean> {
     abortController = new AbortController()
@@ -941,14 +937,8 @@ export function useFieldRewriteStream(options: {
       return { cancelled }
     }
 
-    // First pass: stream all fields. A translation is made from the
-    // original's text, where the field has one.
-    const requestFields = params.fields.map((f) => ({
-      uuid: f.uuid,
-      fieldName: f.fieldName,
-      currentValue: f.sourceValue ?? f.currentValue,
-      fieldType: f.fieldType,
-    }))
+    // First pass: stream all fields.
+    const requestFields = params.fields.map(requestField)
 
     const success = await fetchStream(
       authToken,

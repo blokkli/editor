@@ -139,6 +139,90 @@ describe("a field edit stream's request", () => {
     ).toBe(true)
   })
 
+  // While a translation is edited, a field's text is the original's, and
+  // the translation that the field has goes along: the page's names and
+  // terms are in it, and other parts of the site use them too.
+  describe('with the translations that fields have now', () => {
+    const TRANSLATED: FieldInput[] = [
+      {
+        uuid: 'a',
+        fieldName: 'title',
+        currentValue: 'Strandbad',
+        fieldType: 'plain',
+        translation: 'Plage',
+      },
+      {
+        uuid: 'b',
+        fieldName: 'field_text',
+        currentValue: '<p>Das Strandbad hat einen Steg.</p>',
+        fieldType: 'markup',
+      },
+      {
+        uuid: 'c',
+        fieldName: 'field_title',
+        currentValue: 'Baderegeln',
+        fieldType: 'plain',
+        translation: '  ',
+      },
+    ]
+    const CALL: TemplateCall = {
+      template: 'translate',
+      templateParams: { targetLanguage: 'fr', sourceLanguage: 'de' },
+    }
+
+    it("has each after the fields, with its field's number", () => {
+      const { userMessage } = resolveTemplate(CALL, TRANSLATED)
+      const field = userMessage.indexOf(
+        '<field number="0" type="plain text">\nStrandbad\n</field>',
+      )
+      const translation = userMessage.indexOf(
+        '<translation field="0">\nPlage\n</translation>',
+      )
+      const task = userMessage.indexOf(
+        'Translate every field from German into French.',
+      )
+      expect(field).toBeGreaterThan(-1)
+      expect(translation).toBeGreaterThan(userMessage.lastIndexOf('</field>'))
+      expect(task).toBeGreaterThan(translation)
+    })
+
+    it('has none for a field without one, or with an empty one', () => {
+      const { userMessage } = resolveTemplate(CALL, TRANSLATED)
+      expect(userMessage.match(/<translation /g)).toHaveLength(1)
+    })
+
+    it('ends with what to take from them, and what not', () => {
+      const { userMessage } = resolveTemplate(CALL, TRANSLATED)
+      expect(
+        userMessage.endsWith(
+          'Translate every field from German into French. Take the names and terms from the translations above, and what each text says from its field.',
+        ),
+      ).toBe(true)
+    })
+
+    it('says nothing of translations when no field has one', () => {
+      const { userMessage } = resolveTemplate(CALL, FIELDS)
+      expect(userMessage).not.toContain('translation')
+      expect(
+        userMessage.endsWith('Translate every field from German into French.'),
+      ).toBe(true)
+    })
+
+    // The system prompt is the same with and without them.
+    it('is told what they are for, and that one can be outdated or in another language', () => {
+      const { systemPrompt } = resolveTemplate(CALL, TRANSLATED)
+      expect(systemPrompt).toBe(resolveTemplate(CALL, FIELDS).systemPrompt)
+      expect(systemPrompt).toContain('is there for its names and terms')
+      expect(systemPrompt).toContain('can be of an earlier text')
+      expect(systemPrompt).toContain('in another language')
+    })
+
+    it('has them for a translation only', () => {
+      const { userMessage } = resolveTemplate(CALLS[0]!, TRANSLATED)
+      expect(userMessage).not.toContain('<translation')
+    })
+  })
+
   // A site without writing rules of its own: a rewrite for a lighter tone
   // made an invitation to jump of a jetty that the text only named.
   it('tells a rewrite to keep to what the text says, with or without site rules', () => {

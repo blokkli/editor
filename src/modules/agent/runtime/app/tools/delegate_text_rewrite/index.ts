@@ -68,7 +68,7 @@ const requestSchema = z
   .describe(
     'What the writer does with the fields, and what that takes:\n' +
       '- fix_readability: rewrites what the readability check flags in them. No parameters: the editor adds the flagged passages.\n' +
-      "- translate: translates them into `targetLanguage`. While a translation is edited, from the page's original, whatever the fields have now: also to translate a text anew.\n" +
+      "- translate: translates them into `targetLanguage`. While a translation is edited, from the page's original, whatever the fields have now: also to translate a text anew. The writer then keeps the names and terms that the fields' translations use now.\n" +
       '- rewrite: changes their texts as `instruction` says.\n' +
       '- generate_content: writes them anew as `instruction` says, from what `context` gives it.',
   )
@@ -89,7 +89,8 @@ export type ResolvedField = {
   currentValue: string
   /**
    * In a translation, the original's text: what a translation is made from.
-   * The current text is the translation the field has.
+   * The current text is the translation the field has, which the writer gets
+   * beside it (`requestField`).
    */
   sourceValue?: string
   fieldType: 'plain' | 'markup'

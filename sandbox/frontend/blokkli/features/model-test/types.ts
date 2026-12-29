@@ -22,6 +22,7 @@ export type ModelTestPageKey =
   | 'strandbadFr'
   | 'zuzug'
   | 'news'
+  | 'newsFr'
   | 'numbers'
   | 'sorting'
   | 'publicGround'

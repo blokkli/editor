@@ -496,6 +496,16 @@ A new message or a new store in the session needs its own limit.
   `targetLanguage`), sent as codes and named by the template. Outside a
   translation, or without the adapter method, the field's own text is translated
   into the language the model names.
+- **The translation there is goes along, for its names.** A field that is
+  translated already has its translation in the request too (`requestField` in
+  `sourceTexts.ts`, `FieldInput.translation`), in a block of its own after the
+  fields (`translationsBlock`): a page's name and its terms are also where a
+  translation can't change them (the path, a notice, another page). Not a text
+  that equals the original's: such a field isn't translated yet. The template
+  says what the writer takes from it (names and terms) and what not (what a text
+  says: a translation can be outdated, or in another language), and the tool's
+  description tells the conversation's model that the names stay. The model
+  test's cases 29 to 31 check these words.
 - **The conversation's model is told what the writer has** (the tool's
   description, and its `instruction`): the fields' texts and the site's writing
   rules. Before that, six of seven instructions repeated the style guide.
