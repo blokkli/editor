@@ -45,6 +45,10 @@ export default defineConfig({
               import.meta.dirname,
               './src/modules/agent/runtime/shared',
             ),
+            '#blokkli/agent/server': path.resolve(
+              import.meta.dirname,
+              './src/modules/agent/runtime/server',
+            ),
             '#blokkli/runtime-helpers': path.resolve(
               import.meta.dirname,
               './src/runtime/helpers/runtimeHelpers',

@@ -9,16 +9,18 @@ which are discovered automatically — no extra wiring is needed.
 
 The module registers a skill named `charts`. Skills are loaded on demand: the
 LLM pulls in the charts skill when the user asks about charts or when a chart
-needs to be created or edited. Loading it injects chart-specific guidance and
-makes the chart tools available.
+needs to be created or edited. Its text is short: what the tools' descriptions
+don't say (which tool a task takes, the kinds of chart types, advanced charts,
+data sources). It loads the two tools that a new chart takes, `create_chart` and
+`get_chart_data`; the agent loads the others when a task needs them.
 
 See [Custom Skills](/modules/agent/custom-skills) for how the skill system works
 in general.
 
 ## Tools
 
-The skill exposes seven tools — four for structured charts and three for
-`advanced` (raw ECharts) charts:
+The module has seven tools — four for structured charts and three for `advanced`
+(raw ECharts) charts:
 
 | Tool                        | Kind     | Purpose                                                                                                                               |
 | --------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------- |

@@ -1,10 +1,10 @@
 # The agent's other prompt texts
 
-Proposed 2026-12-29. The templates are decided (below), the charts skill isn't.
-Three texts weren't rewritten with the system prompt (2026-12-26): the summary's
-prompt, the field edit streams' templates and the charts skill. What each is,
-how often the model test's stored runs used it (71 conversations under
-`tmp/agent-test/`), and what to change.
+Proposed 2026-12-29, decided and built the same day. Open: the charts skill's
+check with the model. Three texts weren't rewritten with the system prompt
+(2026-12-26): the summary's prompt, the field edit streams' templates and the
+charts skill. What each is, how often the model test's stored runs used it (71
+conversations under `tmp/agent-test/`), and what to change.
 
 What the system prompt was written by: for the model that reads it (plain
 sentences, a rule with its reason, no capitals for emphasis), each fact once,
@@ -178,8 +178,13 @@ With the model (Jan): the case `numbers-chart`, and one change to an existing
 chart ("Mach daraus ein gestapeltes Balkendiagramm."), which no case has and
 which needs the two tools that the skill doesn't load.
 
-## Order
+### Built (2026-12-29)
 
-Two entries, each with its own commit and check: the templates first (used in
-more conversations, and the one with an effect on cost), the charts skill
-second.
+Jan: as proposed. The text has 1,380 characters for 5,050, in six lines, and a
+spec (`skills/charts.spec.ts`: its length, every chart tool by name, the
+paragraph tools with the reason). Nothing had to move into a schema: the
+formats, the options that take `null` and the colours are described there, a
+type's options come from `get_chart_type_options`, and `update_chart` says
+itself why it refuses the data of a chart with a data source.
+
+The check with the model is open (Jan), as above.
