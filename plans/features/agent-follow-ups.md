@@ -75,11 +75,6 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   seconds and at no assertion, and the setup of
   `features/agent/tools/get_all_page_content.test.ts` (seven pages at once, 30
   seconds). Not looked into.
-- **The small model writes "Außerdem"** in a delegated rewrite, against the
-  site's rule and beside "gemäss" and "regelmässig" (case 22, in both runs of
-  2026-12-29, `stream-record` and `stream-record-fix`: with the rule after the
-  fields and ahead of them). To decide: whether a site can have a rewrite's text
-  corrected after it's written, or the rule gets an example.
 - **A translation made anew loses the page's terms.** The writer gets the
   original and not the translation there is, so "Strandbad" became "Bains de
   plage" where the page, its path and its notices say "Plage" (both
@@ -242,6 +237,19 @@ The routing:
   change of a skill's `tools`, a new run has to come first.
 - A read that the editor runs ahead of the model's first request was measured
   and not proposed: a second saved, and about nothing in money.
+
+The writer of a delegated rewrite:
+
+- The small model writes "Außerdem" at a sentence's start, on a site whose rules
+  say "always ss, never ß" with two examples, which are in its system prompt
+  (case 22: in both runs of `stream-record` and `stream-record-fix`). The words
+  it spells with "ss" there are in the texts it was given. With the rules of
+  German alone (the run `stream-language`, three conversations, the site's skill
+  changed by hand): once more in three first requests, "Zudem" once, and
+  "ausserdem" within a sentence once. So rules for the written language alone
+  don't cure it, and three runs don't show whether it is rarer. Left (Jan):
+  blökkli corrects no text after it's written. A site can name the word in its
+  own rules.
 
 The model test doesn't reach a user whose skills or tools differ, nor debug
 mode. A code fence around a rewrite's response would end up in the last field's
