@@ -254,14 +254,13 @@ The sandbox `poc1` is deleted at the end
 
 ## Noted, not built
 
-In `agent-follow-ups.md` once this is built (the first is there already):
+In `agent-follow-ups.md` once this is built:
 
-- **The images' limit is the provider's request limit.** A conversation may hold
-  32,000,000 characters of images, and Anthropic's Messages API takes 32 MB per
-  request (API overview, read 2026-12-29): a conversation at the limit gets
-  a 413. It predates this (ten large photos reach it), but screenshots on a site
-  with a raised `contextCeiling` do too. Lowering it touches the guarantee that
-  a message's ten images always fit.
+- Not an item after all: the images' limit against the provider's request limit.
+  Anthropic's Messages API takes 128 MB per request (its API overview and vision
+  guide, read again on 2026-12-29; the 32 MB noted here first is the limit it
+  had before), and the provider only talks to that API. A conversation at its
+  32,000,000 characters of images fits.
 - `QueryResult.images` for projects' own tools: document it once its edges are
   settled.
 - A screenshot of a paragraph under a sticky header.
