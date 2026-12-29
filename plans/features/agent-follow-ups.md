@@ -64,11 +64,6 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   seconds and at no assertion, and the setup of
   `features/agent/tools/get_all_page_content.test.ts` (seven pages at once, 30
   seconds). Not looked into.
-- **A rewrite can add what the text didn't say.** "Etwas lockerer im Ton." made
-  "einen Steg in den See" into "springen Sie vom Steg in den See", on a page
-  whose rules forbid it (run `reply-wording`). Neither the rewriting skill nor
-  the system prompt says that a rewrite keeps to the text's facts. Seen once in
-  six runs.
 - **What wasn't rewritten with the system prompt:** the summary's prompt, the
   field edit streams' templates, and the charts skill's text (4,800 characters
   that repeat its tools' descriptions).
@@ -100,6 +95,13 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
 
 ## To watch in the next runs
 
+- **A rewrite that adds what the text didn't say** (case 1, "Etwas lockerer im
+  Ton."): "einen Steg in den See" became "springen Sie vom Steg in den See" in
+  two of six runs (`skills`, `reply-wording`), on a page that forbids it in
+  another paragraph, with the style guide's "Don't add facts" loaded. The skill
+  `rewrite-and-translate` now says that a rewrite keeps to what the text says,
+  with the reason. Not checked with the model yet (Jan): case 1 a handful of
+  times, and whether the tone still gets lighter.
 - **A reply's remark on what no longer fits** stays as built (Jan, 2026-12-29).
   In the short conversation one reply of nine had an offer that nothing called
   for ("Zum Restaurant steht dort nichts").

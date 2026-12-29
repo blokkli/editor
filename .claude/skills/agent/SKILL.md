@@ -819,7 +819,9 @@ a skill or of a tool to load.
 
 It doesn't test the server: the specs do. Words that were checked with the model
 are checked again by its cases: the language rule and its note (cases 14 and
-15), a paragraph's UUID as a link (cases 7 and 9), a plan's step (case 18).
+15), a paragraph's UUID as a link (cases 7 and 9), a plan's step (case 18), that
+a rewrite keeps to what the text says (case 1; the skill
+`rewrite-and-translate`, with a spec).
 
 Two things no case reaches by itself, for a change to their words:
 
