@@ -25,7 +25,8 @@ export default defineBlokkliAgentTool({
   description:
     'Mark the translation of paragraphs as up to date, in the language that ' +
     "is edited. The editor marks a paragraph's translation as outdated " +
-    "when its text changes in the page's original, and shows the mark to " +
+    "when its text changes in the page's source language, and shows the " +
+    'mark to ' +
     'translators until somebody says that the translation is up to date ' +
     "again. Writing a translation doesn't clear the mark, and you don't " +
     'clear it by yourself: call this only once the user asks for it. A ' +

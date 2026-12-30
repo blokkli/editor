@@ -17,7 +17,7 @@ const row = (uuid: string, fieldName: string, value: string) => ({
 })
 
 describe('the texts a translation is made from', () => {
-  it("gives a field the original's text, beside the translation it has", () => {
+  it('gives a field its text in the source language, beside the translation it has', () => {
     const [title] = withSourceTexts(
       [field('a', 'field_title', 'Übersetzte Mitteilung')],
       [row('a', 'field_title', 'Translated notice')],
@@ -30,7 +30,7 @@ describe('the texts a translation is made from', () => {
 
   // The translation is then made from what the field has, as outside a
   // translation.
-  it('leaves a field without a text in the original as it is', () => {
+  it('leaves a field without a text in the source language as it is', () => {
     const fields = withSourceTexts(
       [
         field('a', 'field_title', 'Nur auf Deutsch'),
@@ -63,9 +63,9 @@ describe("a field of the writer's request", () => {
     })
   })
 
-  // The writer translates the original's text, and takes the page's names
-  // and terms from the translation.
-  it("has the original's text to translate, and the translation that the field has", () => {
+  // The writer translates the source language's text, and takes the page's
+  // names and terms from the translation.
+  it("has the source language's text to translate, and the translation that the field has", () => {
     expect(
       requestField({
         ...field('a', 'field_title', 'Übersetzte Mitteilung'),
@@ -80,8 +80,8 @@ describe("a field of the writer's request", () => {
     })
   })
 
-  // A field without a translation shows the original's text.
-  it("has no translation for a field that has the original's text", () => {
+  // A field without a translation shows the source language's text.
+  it("has no translation for a field that has the source language's text", () => {
     expect(
       requestField({
         ...field('a', 'field_title', ' First notice\n'),

@@ -6,8 +6,8 @@ export type FieldInput = {
   currentValue: string
   fieldType: 'plain' | 'markup'
   /**
-   * While a translation is edited and made from the original, whose text is
-   * then `currentValue`: the translation that the field has now.
+   * While a translation is edited and made from the source language, whose
+   * text is then `currentValue`: the translation that the field has now.
    */
   translation?: string
 }

@@ -1,11 +1,11 @@
 /**
- * The fields of a translation, each with the text to translate from: the
- * original's (`sourceValue`), from the texts of the page in its source
- * language. A field has the translation as its current text, which is what
- * the user compares the new one with, and which isn't what to translate.
+ * The fields of a translation, each with the text to translate from
+ * (`sourceValue`): its text in the page's source language. A field has the
+ * translation as its current text, which is what the user compares the new
+ * one with, and which isn't what to translate.
  *
- * A field without a text in the original gets none: it's translated from
- * the text it has.
+ * A field without a text in the source language gets none: it's translated
+ * from the text it has.
  */
 export function withSourceTexts<T extends { uuid: string; fieldName: string }>(
   fields: T[],
@@ -30,11 +30,11 @@ export type RequestField = {
 }
 
 /**
- * A field of the writer's request. A translation is made from the original's
- * text, where the field has one, and the text that the field has then goes
- * along as its translation: the writer takes the page's names and terms from
- * it, which other parts of the site use too. Not a text that is the
- * original's: the field isn't translated yet, and shows the original.
+ * A field of the writer's request. A translation is made from the field's
+ * text in the source language, where it has one, and the text that the field
+ * has then goes along as its translation: the writer takes the page's names
+ * and terms from it, which other parts of the site use too. Not a text that
+ * is the source language's: the field isn't translated yet, and shows it.
  */
 export function requestField(field: {
   uuid: string

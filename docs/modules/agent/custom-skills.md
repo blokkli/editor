@@ -117,16 +117,16 @@ export default defineBlokkliAgentSkill({
 - **The agent is told that the writer has them**, so it doesn't repeat them in
   its instruction.
 - **A translation of texts that are translated already** (while a translation is
-  edited) is made from the page's original, and the request also has the
+  edited) is made from the page's source language, and the request also has the
   translation that each field has now. The writer leaves a translation that
-  still says what the original says as it is, corrects one that is outdated,
-  incomplete or in another language, and uses the names and terms of the
-  translations in what it writes: the page's path or other pages may use them
-  too. For another wording of a translation that is right, the agent rewrites it
-  by the user's instruction.
+  still says what the text in the source language says as it is, corrects one
+  that is outdated, incomplete or in another language, and uses the names and
+  terms of the translations in what it writes: the page's path or other pages
+  may use them too. For another wording of a translation that is right, the
+  agent rewrites it by the user's instruction.
 - **The site's translation service is for what has no translation yet.** It
   translates every text of a paragraph anew, in its own words. So the agent
-  gives it the paragraphs that are still in the original's language, and has the
+  gives it the paragraphs that are still in the source language, and has the
   writer translate what has a translation, an outdated one too: only the writer
   keeps what is still right.
 - **A translation leaves the editor's mark of an outdated translation.** The

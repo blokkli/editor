@@ -1,6 +1,6 @@
 /**
  * The editor marks a paragraph's translation as outdated when its text
- * changes in the page's original. Nothing that writes a translation clears
+ * changes in the page's source language. Nothing that writes a translation clears
  * the mark: somebody says that the translation is up to date ("Mark as
  * up-to-date"). The agent sees the mark and clears it once the user asks for
  * it (`mark_translations_up_to_date`).

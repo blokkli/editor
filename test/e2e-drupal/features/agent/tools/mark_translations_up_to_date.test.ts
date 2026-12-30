@@ -35,8 +35,8 @@ async function readsAsOutdated(page: Page): Promise<boolean> {
 
 /**
  * The editor marks a paragraph's translation as outdated when its text
- * changes in the page's original, and only somebody's word clears the mark:
- * "Mark as up-to-date". The agent sees the mark in what it reads of the
+ * changes in the page's source language, and only somebody's word clears the
+ * mark: "Mark as up-to-date". The agent sees the mark in what it reads of the
  * page, and clears it with a tool of its own once the user asks for it.
  *
  * Page lifecycle: the German translation of the page "Waste collection"

@@ -47,7 +47,7 @@ const SCRIPT: MockScript = [
 // A title of the page "Notices" (content/nodes/notices.yml) that has a German
 // translation of its own: "Übersetzte Mitteilung" for "Translated notice".
 const TRANSLATED = seedUuid('paragraph', 'notices-translated-title')
-// One without: its German is the original's "First notice".
+// One without: its German is the source language's "First notice".
 const UNTRANSLATED = seedUuid('paragraph', 'notices-first-title')
 
 const TRANSLATION: MockScript = [
@@ -133,10 +133,10 @@ describe('agent: the record of a field edit stream', async () => {
   })
 
   // In a translation, the field has the translation. A translation is made
-  // from the original, in the host's source language, into the language
-  // that is edited: whatever the model names. The translation that a field
-  // has goes along, for the names and terms it uses.
-  it("translates from the original's text, into the language that is edited", async () => {
+  // from the host's source language into the language that is edited:
+  // whatever the model names. The translation that a field has goes along,
+  // for the names and terms it uses.
+  it("translates from the source language's text, into the language that is edited", async () => {
     page = await openEditor(
       sandbox,
       'Anna Keller',
@@ -160,8 +160,8 @@ describe('agent: the record of a field edit stream', async () => {
     expect(stream!.message).toContain(
       '<translation field="0">\nÜbersetzte Mitteilung\n</translation>',
     )
-    // A field that isn't translated yet has the original's text, which is
-    // no translation.
+    // A field that isn't translated yet has the source language's text,
+    // which is no translation.
     expect(stream!.message).not.toContain('<translation field="1">')
     expect(stream!.message).toContain('Translate from English into German:')
 

@@ -111,9 +111,9 @@ describe("a field edit stream's request", () => {
     },
   )
 
-  // In a translation the editor sends the original's texts and both
+  // In a translation the editor sends the source language's texts and both
   // languages as codes: the writer is told what it translates from.
-  it('names the language of the original, and both by name', () => {
+  it('names the source language, and both by name', () => {
     const { userMessage } = resolveTemplate(
       {
         template: 'translate',
@@ -139,10 +139,10 @@ describe("a field edit stream's request", () => {
     ).toBe(true)
   })
 
-  // While a translation is edited, a field's text is the original's, and
-  // the translation that the field has goes along. The writer keeps one that
-  // is still right and corrects one that isn't: the small model does that
-  // with a translation in view, whatever it is told, so it is what the
+  // While a translation is edited, a field's text is the source language's,
+  // and the translation that the field has goes along. The writer keeps one
+  // that is still right and corrects one that isn't: the small model does
+  // that with a translation in view, whatever it is told, so it is what the
   // template asks for. The page's names are in the translations, and other
   // parts of the site use them too.
   describe('with the translations that fields have now', () => {

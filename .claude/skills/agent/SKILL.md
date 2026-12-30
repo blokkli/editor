@@ -488,9 +488,9 @@ A new message or a new store in the session needs its own limit.
   `defaultInstructions`. `templates/index.spec.ts` has the rule: text from the
   page (a field, the flagged passages, a context) never goes into the system
   prompt.
-- **A translation is made from the original.** While a translation is edited
-  (`translating`), a field has the translation, so for the template `translate`
-  the tool loads the texts in the host's source language
+- **A translation is made from the source language.** While a translation is
+  edited (`translating`), a field has the translation, so for the template
+  `translate` the tool loads the texts in the host's source language
   (`loadTextFieldValuesForLanguage`, as `auto_translate_paragraphs` does) and
   the request's fields have those (`ResolvedField.sourceValue`,
   `sourceTexts.ts`). The diff is against the field's own text. Both languages
@@ -502,15 +502,15 @@ A new message or a new store in the session needs its own limit.
   that is translated already has its translation in the request too
   (`requestField` in `sourceTexts.ts`, `FieldInput.translation`), in a block of
   its own after the fields (`translationsBlock`). Not a text that equals the
-  original's: such a field isn't translated yet. The template tells the writer
-  to leave out a field whose translation still says what the original says, to
-  write anew one that is outdated, incomplete or in another language, and to use
-  the translations' names: a page's name is also where a translation can't
-  change it (the path, a notice, another page). It was first told to take only
-  the names and to write every text anew: the small model copied 29 of 30 right
-  translations word for word, so the template asks for what it does. A wish for
-  another wording is a `rewrite`, which the tool's description says. The model
-  test's cases 29 to 31 check these words.
+  source language's: such a field isn't translated yet. The template tells the
+  writer to leave out a field whose translation still says what the text in the
+  source language says, to write anew one that is outdated, incomplete or in
+  another language, and to use the translations' names: a page's name is also
+  where a translation can't change it (the path, a notice, another page). It was
+  first told to take only the names and to write every text anew: the small
+  model copied 29 of 30 right translations word for word, so the template asks
+  for what it does. A wish for another wording is a `rewrite`, which the tool's
+  description says. The model test's cases 29 to 31 check these words.
 - **The result says how many fields the writer left as they are**
   (`unchangedFieldsMessage`): those that a complete response left out, and those
   it wrote with the text they had. The result names the fields that changed, and
@@ -656,8 +656,8 @@ Tools use an MCP-inspired pattern with Zod schemas for parameters.
   `rendered`, and a `note`. There was a second read of the rendered page as
   Markdown (`get_page_text`): it had no UUIDs, so a review read the page twice.
 - **The mark of an outdated translation is the user's to clear.** The editor
-  marks a paragraph's translation when its text changes in the original, and
-  nothing that writes a translation clears the mark (Drupal's
+  marks a paragraph's translation when its text changes in the page's source
+  language, and nothing that writes a translation clears the mark (Drupal's
   `bulk_update_field_values` and `bulk_translate_field_values` only set it): a
   person says that a translation is up to date. So the agent sees the mark
   (`translationOutdated` in `get_all_page_content`), is told after a translation

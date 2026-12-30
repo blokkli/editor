@@ -190,7 +190,7 @@ describe('agent: a translation that is marked as outdated', async () => {
     expect(results[0]!.error).toBeUndefined()
     const told = JSON.stringify(results[0]!.result)
     expect(told).toContain(
-      'the writer found that every translation still says what the original says',
+      'the writer found that every translation still says what the text in the source language says',
     )
     expect(told).toContain(STILL_MARKED)
     expect(await marks(page)).toEqual(['de'])

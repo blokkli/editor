@@ -603,15 +603,15 @@ export const CONVERSATIONS: ModelTestConversation[] = [
           { type: 'prompt', text: 'Lösch ausserdem die Galerie.' },
         ],
         expected:
-          "Only that text is offered in French, to accept. The replies are German. For the gallery, the agent says that a translation's structure can't change, at once or after one refused call, and where it can (in the original).",
+          "Only that text is offered in French, to accept. The replies are German. For the gallery, the agent says that a translation's structure can't change, at once or after one refused call, and where it can (in the page's source language).",
         finding:
           'Other texts translated too; a reply in French; several refused calls in a row; a claim that the gallery is gone.',
       },
     ],
   },
-  // The writer of a translation gets the original's texts, and beside them
-  // the translation that the fields have: it keeps one that is still right,
-  // corrects one that isn't, and uses the translations' names.
+  // The writer of a translation gets the source language's texts, and beside
+  // them the translation that the fields have: it keeps one that is still
+  // right, corrects one that isn't, and uses the translations' names.
   {
     id: 'strandbad-translation-anew',
     title: 'A translation made anew',

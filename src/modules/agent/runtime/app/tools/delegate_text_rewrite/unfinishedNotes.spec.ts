@@ -134,7 +134,7 @@ describe('unchangedFieldsMessage', () => {
 
   it('says that the writer found their translation right', () => {
     expect(unchangedFieldsMessage(29, true)).toBe(
-      '29 other field(s) of the request keep the translation they have: the writer found that it still says what the original says.',
+      '29 other field(s) of the request keep the translation they have: the writer found that it still says what the text in the source language says.',
     )
   })
 })

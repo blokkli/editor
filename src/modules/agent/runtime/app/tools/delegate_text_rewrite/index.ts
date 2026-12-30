@@ -68,7 +68,7 @@ const requestSchema = z
   .describe(
     'What the writer does with the fields, and what that takes:\n' +
       '- fix_readability: rewrites what the readability check flags in them. No parameters: the editor adds the flagged passages.\n' +
-      "- translate: translates them into `targetLanguage`. While a translation is edited, from the page's original, whatever the fields have now. A field without a translation gets one. A translation that still says what the original says stays as it is; one that is outdated, incomplete or in another language is corrected. For another wording of a translation that is right, use rewrite and say what to change.\n" +
+      "- translate: translates them into `targetLanguage`. While a translation is edited, from the page's source language, whatever the fields have now. A field without a translation gets one. A translation that still says what the text in the source language says stays as it is; one that is outdated, incomplete or in another language is corrected. For another wording of a translation that is right, use rewrite and say what to change.\n" +
       '- rewrite: changes their texts as `instruction` says.\n' +
       '- generate_content: writes them anew as `instruction` says, from what `context` gives it.',
   )
@@ -88,7 +88,8 @@ export type ResolvedField = {
   fieldName: string
   currentValue: string
   /**
-   * In a translation, the original's text: what a translation is made from.
+   * In a translation, the text in the page's source language: what a
+   * translation is made from.
    * The current text is the translation the field has, which the writer gets
    * beside it (`requestField`).
    */
@@ -252,10 +253,10 @@ export default defineBlokkliAgentTool({
       }
     }
 
-    // In a translation, a text is translated from the original, in the
-    // host's source language, into the language that is edited: neither is
-    // the model's to say. Without the original's texts (no such adapter
-    // method, or the request fails), the fields' own texts are translated.
+    // In a translation, a text is translated from the host's source
+    // language into the language that is edited: neither is the model's to
+    // say. Without the source language's texts (no such adapter method, or
+    // the request fails), the fields' own texts are translated.
     let fields = resolvedFields
     const sourceLanguage = ctx.app.state.translation.value.sourceLanguage
     const targetLanguage = context.value.language

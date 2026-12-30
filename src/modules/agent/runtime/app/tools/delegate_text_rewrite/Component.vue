@@ -205,8 +205,8 @@ function emitFailure(failure: string): void {
 const completedItems = ref<ApprovalItem[]>([])
 const beforeValues = new Map<number, string>()
 
-// A translation that is made from the original: the writer keeps a field's
-// translation that is still right.
+// A translation that is made from the source language: the writer keeps a
+// field's translation that is still right.
 const keepsTranslations =
   props.params.template === 'translate' &&
   props.params.fields.some((field) => field.sourceValue !== undefined)
@@ -229,9 +229,9 @@ function unchangedNote(): string | undefined {
 }
 
 /**
- * What the model is told after a translation from the original about the
- * request's paragraphs that the editor still marks as outdated: a new text
- * doesn't clear the mark, and it is the user's to clear.
+ * What the model is told after a translation from the source language about
+ * the request's paragraphs that the editor still marks as outdated: a new
+ * text doesn't clear the mark, and it is the user's to clear.
  */
 function outdatedNote(): string | undefined {
   if (!keepsTranslations) return undefined
@@ -398,7 +398,7 @@ function transitionToApproval() {
         ? 'The rewriting produced no changes to the fields it completed.'
         : keepsTranslations
           ? appendAgentNote(
-              'The rewriting produced no changes to any fields: the writer found that every translation still says what the original says.',
+              'The rewriting produced no changes to any fields: the writer found that every translation still says what the text in the source language says.',
               outdatedNote(),
             )
           : 'The rewriting produced no changes to any fields.',

@@ -6,8 +6,8 @@ type TranslateParams = {
   /** A language's code, or its name as the model gave it. */
   targetLanguage: string
   /**
-   * Set while a translation is edited: the fields then have the texts of
-   * the page's original, in this language.
+   * Set while a translation is edited: the fields then have their texts in
+   * the page's source language, which is this one.
    */
   sourceLanguage?: string
 }

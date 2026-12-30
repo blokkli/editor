@@ -63,7 +63,7 @@ const paragraphSchema: z.ZodType<PageParagraph> = z.object({
     .literal(true)
     .optional()
     .describe(
-      "While a translation is edited: the editor marks the paragraph's translation as outdated, since its text changed in the page's original",
+      "While a translation is edited: the editor marks the paragraph's translation as outdated, since its text changed in the page's source language",
     ),
   notRendered: z
     .literal(true)
@@ -140,7 +140,7 @@ export default defineBlokkliAgentTool({
     'the moment (its parent shows one paragraph at a time and renders no ' +
     'other), so it has no `rendered`. `translationOutdated: true`, while a ' +
     "translation is edited: the editor marks the paragraph's translation " +
-    "as outdated, since its text changed in the page's original.",
+    "as outdated, since its text changed in the page's source language.",
   category: 'query',
   lazy: true,
   modes: ['readonly', 'editing', 'translating', 'review'],

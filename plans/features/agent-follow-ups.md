@@ -216,10 +216,12 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
     (2 answers of 3 do, as in the checks before).
   - To watch: a translation that the agent writes itself from the two texts it
     now reads, in place of the writer. Not seen.
-  - Left as they are: the other tools' texts, which say "the page's original"
+  - One term since: the other tools' texts said "the page's original"
     (`delegate_text_rewrite`, `auto_translate_paragraphs`,
-    `mark_translations_up_to_date`, `get_all_page_content`). They were checked
-    with the model in these words; one term for both needs their cases again.
+    `mark_translations_up_to_date`, `get_all_page_content`, and the results of
+    the first two) and now say "the page's source language", a kept translation
+    "still says what the text in the source language says". They were checked
+    with the model in the old words: cases 29 to 32 are to run again.
   - Not built: the page's source language as a fact for the model. A read-only
     editor has one mode for the source language and for a translation, so the
     model learns which is open only from the tool's answer.

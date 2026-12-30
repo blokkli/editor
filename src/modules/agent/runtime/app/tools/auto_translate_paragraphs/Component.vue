@@ -78,7 +78,7 @@ function serviceFailure(errors: string[] | undefined): string {
   const reason = errors?.length
     ? `The site's translation service failed: ${errors.join(' ')}`
     : "The site's translation service returned no translation."
-  return `${reason} Don't call it again for these texts. Tell the user, or translate them with delegate_text_rewrite and the template \`translate\`, which translates from the original too.`
+  return `${reason} Don't call it again for these texts. Tell the user, or translate them with delegate_text_rewrite and the template \`translate\`, which translates from the source language too.`
 }
 
 function emitDone(result: ComponentToolResult<AutoTranslateResult>): void {
@@ -175,7 +175,7 @@ onMounted(async () => {
         'Every text is translated and up to date',
       ),
       agentMessage:
-        'Every text of these paragraphs is translated and up to date, and the service only translates what is missing or outdated. To translate a text anew, use delegate_text_rewrite with the template `translate`: it translates from the original, and changes a translation only where it is wrong.',
+        'Every text of these paragraphs is translated and up to date, and the service only translates what is missing or outdated. To translate a text anew, use delegate_text_rewrite with the template `translate`: it translates from the source language, and changes a translation only where it is wrong.',
     })
     return
   }
