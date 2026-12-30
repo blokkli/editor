@@ -78,12 +78,14 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
 - **The agent can't read the original while a translation is edited:** no tool
   returns a text in the page's source language then, so it can't check a
   translation against it.
-- **A text that isn't rendered is offered as a change with the text it has.** A
-  rewrite that writes such a field as it was (the captions of a slider's second
-  and third image, case 29 in the run `stream-language-fix`) shows it in the
-  approval, and the result counts it as accepted. The approval compares with the
-  override's stored value, which seems to be empty for a field without an
-  element. Not looked into.
+- **A new text for a field that the page doesn't show is approved unseen.** The
+  caption of a slider's image that isn't the shown one has no element while the
+  page is edited, so the approval has nowhere to draw the diff: it marks the
+  image's page in the band and names the field ("Caption · Image"), and the user
+  accepts or rejects a text that they only see behind "Edit". Seen on the E2E
+  page "Pager" (2026-12-30). Since then such a text is only offered when it
+  changed: before, also with the text it had, since the override of a field
+  without an element and a mapped prop had an empty stored value.
 
 ## Proposed or noted, left for later (Jan)
 

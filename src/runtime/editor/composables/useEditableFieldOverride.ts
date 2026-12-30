@@ -144,8 +144,11 @@ function createPlace(
  *
  * A field can be shown in several places: each of them shows the preview.
  *
- * If neither strategy applies or the field type is unsupported (e.g.
- * 'table'), returns a no-op override with empty values.
+ * If neither strategy applies, the override previews nothing: nothing shows
+ * the field (a block that a field in proxy mode renders as a page of its
+ * band only). Its values are still the field's, so that a caller can tell
+ * whether a new value is a change. A field without a config or of a type
+ * that isn't supported (e.g. 'table') has a no-op override with empty values.
  */
 export function useEditableFieldOverride(
   fieldName: string,
@@ -292,7 +295,9 @@ export function useEditableFieldOverride(
     // directive, but its value flows into the component via propsFieldMapping.
     // Everything goes through the reactive prop — the DOM is never touched.
     if (!matchingProp) {
-      return NOOP_OVERRIDE
+      // Nothing shows the field: there is nothing to preview in. What is
+      // stored is still its value.
+      return { ...NOOP_OVERRIDE, originalValue, rawOriginalValue, fieldType }
     }
     return {
       element: null,

@@ -515,6 +515,13 @@ A new message or a new store in the session needs its own limit.
   (`unchangedFieldsMessage`): those that a complete response left out, and those
   it wrote with the text they had. The result names the fields that changed, and
   without a word about the others the model read the page again.
+- **Whether a text changed is decided against what is stored**: the
+  `rawOriginalValue` of the field's override (`useEditableFieldOverride`). A
+  field that nothing shows while the page is edited (the caption of a slider's
+  image that isn't the shown one: no element, no mapped prop) has an override
+  that previews nothing and still has the stored value. It once had an empty
+  one: the writer's unchanged text was offered as a change and counted as
+  accepted (`rewrite-not-shown.test.ts`).
 - **The conversation's model is told what the writer has** (the tool's
   description, and its `instruction`): the fields' texts and the site's writing
   rules. Before that, six of seven instructions repeated the style guide.
