@@ -291,13 +291,14 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   - A project's section without a scope is a `page` section, and stands after
     the last breakpoint as well: what it says about a kind of page belongs in
     `pageType`.
-- **A question's options have a description, and no value** (2026-12-30; not yet
-  checked with the model). An option of `ask_question` was a value and a label;
-  it is a label and an optional description, shown below the label. The answer
-  is the picked label (`selected`, a list where several can be picked), an
-  answer that the user typed is `ownAnswer` with `selected: null`, and two
-  options with the same label are refused. The tool's description says to put
-  what an option means into its description, not into a text before the call.
+- **A question's options have a description, and no value** (2026-12-30; the run
+  `ask-question`: cases 8, 11 and 13). An option of `ask_question` was a value
+  and a label; it is a label and an optional description, shown below the label.
+  The answer is the picked label (`selected`, a list where several can be
+  picked), an answer that the user typed is `ownAnswer` with `selected: null`,
+  and two options with the same label are refused. The tool's description says
+  to put what an option means into its description, not into a text before the
+  call.
   - Why: in the production project the agent lists the options twice, as text
     with what each means and then as the question's options. The stored runs
     don't show it (145 conversations, 22 questions, none with text before the
@@ -306,11 +307,18 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
     the median label has 70 characters, 14 have 90 or more, and about 40 explain
     themselves in a bracket or after a colon. The 68 values were slugs that no
     answer needed.
-  - To check: cases 8, 13 and 21 (also 11 and 18) ask a question. Whether the
-    labels get short and the descriptions are used, whether the model goes on
-    from the label it gets back, and what it does with an `ownAnswer`. The
-    double listing itself only shows on a model that returns the text before a
-    call.
+  - With the model: two questions (case 8 with four options and several answers,
+    case 13 with two), and every option has a description. The labels have 18 to
+    24 characters, where the same cases had 42 to 130 before; the descriptions
+    78 to 134. The questions have 107 and 116 characters (before: 70 to 168).
+    The model went on from the label it got back: for «Übersichtlicher gliedern»
+    it rearranged the page, for «Im Original ändern» it said how to open the
+    library's table. Case 8 took 5 requests, case 13 took 4 as before. Case 11
+    asked nothing. No request rewrote its beginning. In the editor, Jan saw a
+    description on every option he was asked with.
+  - Not in the run: cases 18 and 21, an answer that the user typed
+    (`ownAnswer`), and a refusal for two options with the same label. The double
+    listing itself only shows on a model that returns the text before a call.
 - **The other prompt texts** (2026-12-29): the field edit streams' request has
   the page's texts in the user's message and its templates are written anew
   (case 22's system prompt: 4,002 characters for 12,208; case 23's instruction:

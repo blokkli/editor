@@ -704,6 +704,8 @@ Tools use an MCP-inspired pattern with Zod schemas for parameters.
   and `execute` refuses two options with the same label
   (`ask_question/answer.ts`). The description is there so that the model doesn't
   explain the options in a text before the call: the tool's description says so.
+  Its words and the option's parameter descriptions are the ones the model was
+  checked with.
 - **The model learns a result's fields from the tool's description and from the
   result.** A result schema's `describe()` isn't sent (the server gets the tool
   stripped): name a field so that it says what it is.
