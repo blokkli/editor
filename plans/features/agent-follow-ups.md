@@ -75,9 +75,6 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   seconds and at no assertion, and the setup of
   `features/agent/tools/get_all_page_content.test.ts` (seven pages at once, 30
   seconds). Not looked into.
-- **The agent can't read the original while a translation is edited:** no tool
-  returns a text in the page's source language then, so it can't check a
-  translation against it.
 - **A new text for a field that the page doesn't show is approved unseen.** The
   caption of a slider's image that isn't the shown one has no element while the
   page is edited, so the approval has nowhere to draw the diff: it marks the
@@ -196,6 +193,27 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
     wording, as before: the model writes the one text itself.
   - To watch: a page with paragraphs that have no translation yet, which is the
     service's. No case has one, and the dev site's service has no key.
+- **The source language's texts, read by the agent** (2026-12-30; not checked
+  with the model yet). Every read returned the language that is open, so in a
+  translation the agent could only have the writer translate anew.
+  `get_source_language_texts` returns the source language's texts beside their
+  translations, for the page or for paragraphs; the mode "translating" of the
+  system prompt says "source language" where it said "original language".
+  - To run: case 33 («Stimmt die französische Übersetzung noch …? Ändere
+    nichts.», the conversation "A translation compared with its source"), and
+    cases 29 and 31 for what the new tool changes in them: a read of the source
+    language before a delegated translation would be a finding, since the writer
+    reads it itself.
+  - The routing's check on the translation's page ("Route the cases" on the news
+    item's French page): whether the tool is picked for case 33's prompt, and
+    whether it is picked for a prompt that asks for a translation.
+  - Left as they are: the other tools' texts, which say "the page's original"
+    (`delegate_text_rewrite`, `auto_translate_paragraphs`,
+    `mark_translations_up_to_date`, `get_all_page_content`). They were checked
+    with the model in these words; one term for both needs their cases again.
+  - Not built: the page's source language as a fact for the model. A read-only
+    editor has one mode for the source language and for a translation, so the
+    model learns which is open only from the tool's answer.
 - **The other prompt texts** (2026-12-29): the field edit streams' request has
   the page's texts in the user's message and its templates are written anew
   (case 22's system prompt: 4,002 characters for 12,208; case 23's instruction:

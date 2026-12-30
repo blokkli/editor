@@ -890,6 +890,18 @@ msgctxt "aiAgentGetSelectedBlocksRunning"
 msgid "Getting selected blocks"
 msgstr "Lecture des blocs sélectionnés"
 
+msgctxt "aiAgentGetSourceLanguageTextsDone"
+msgid "Read @count texts in the source language"
+msgstr "@count textes lus dans la langue source"
+
+msgctxt "aiAgentGetSourceLanguageTextsDoneOne"
+msgid "Read 1 text in the source language"
+msgstr "1 texte lu dans la langue source"
+
+msgctxt "aiAgentGetSourceLanguageTextsRunning"
+msgid "Reading the texts in the source language"
+msgstr "Lecture des textes dans la langue source"
+
 msgctxt "aiAgentGoToHistoryIndexRunning"
 msgid "Navigating history"
 msgstr "Navigation dans l'historique"

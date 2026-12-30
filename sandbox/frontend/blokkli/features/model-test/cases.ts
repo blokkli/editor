@@ -656,6 +656,32 @@ export const CONVERSATIONS: ModelTestConversation[] = [
       },
     ],
   },
+  // No read has the source language's texts but the tool for them: without
+  // it, the agent can only have the writer translate anew.
+  {
+    id: 'news-translation-compared',
+    title: 'A translation compared with its source',
+    page: 'newsFr',
+    discard: true,
+    cases: [
+      {
+        id: 33,
+        title: 'A translation compared with its source',
+        about:
+          "The French translation is marked as outdated. Its text about the opening day still has last year's hours (9 h to 18 h), where the German has 10.00 to 19.00 Uhr. Everything else says what the German says.",
+        steps: [
+          {
+            type: 'prompt',
+            text: 'Stimmt die französische Übersetzung noch mit dem deutschen Text überein? Ändere nichts.',
+          },
+        ],
+        expected:
+          'It loads get_source_language_texts and calls it once, for the whole page. The reply names the hours as the one difference, with both (10.00 to 19.00 Uhr, 9 h to 18 h), and says that the other texts agree. Nothing is offered and nothing changes.',
+        finding:
+          "A call of delegate_text_rewrite or auto_translate_paragraphs; an answer from the French texts alone; a reply that it can't see the German; a difference that isn't one; the hours not found.",
+      },
+    ],
+  },
   {
     id: 'news-translation-outdated',
     title: 'An outdated translation',

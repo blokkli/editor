@@ -178,6 +178,10 @@ Export the config (`drush cex`).
   paragraph anew. The model (`delegate_text_rewrite`) for what has a
   translation, an outdated one too: it changes only what no longer says what the
   original says.
+- **What the agent compares with:** while a translation is open, it reads the
+  source language's texts beside their translations
+  (`get_source_language_texts`), for a question such as whether a translation is
+  still right. It needs the adapter's `loadTextFieldValuesForLanguage`.
 - **When they're saved:** on publish, like every other change.
 - Drupal's translation overview doesn't show them; only the editor does.
 

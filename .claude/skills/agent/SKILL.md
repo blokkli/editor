@@ -680,6 +680,17 @@ Tools use an MCP-inspired pattern with Zod schemas for parameters.
   text anew": asked to translate a page anew, the model gave it every paragraph.
   So the description doesn't say of the service what a user may ask for. Cases
   29 and 31 check it.
+- **The source language's texts are a tool of their own**
+  (`get_source_language_texts`). Every other read returns the language that is
+  open, so in a translation the model couldn't say what the source says, nor
+  whether a translation still says it, without having the writer translate anew.
+  The tool loads both languages with the adapter, as the editor's translation
+  views do, and pairs them per field (`pairTexts`, with
+  `getValueTranslationState()`: a field without a text of its own in the
+  language is `untranslated`). Not in the mode `editing`, where the page is open
+  in its source language; a read-only editor can have either open, so the tool
+  says itself when there is nothing to compare with. Its description is two
+  sentences: the result's fields say what they are.
 - **The model learns a result's fields from the tool's description and from the
   result.** A result schema's `describe()` isn't sent (the server gets the tool
   stripped): name a field so that it says what it is.

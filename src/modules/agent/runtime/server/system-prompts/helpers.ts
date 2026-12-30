@@ -4,7 +4,7 @@ import type { BlockBundleContentField, EditMode } from '../../shared/types'
 export const EDIT_MODES: Record<EditMode, string> = {
   editing: 'the user can change everything on the page.',
   translating:
-    "the page is open in a translation. Only its texts can be changed, to translate them. Paragraphs are added, moved and deleted in the page's original language, which the user opens themselves.",
+    "the page is open in a translation. Only its texts can be changed, to translate them. Paragraphs are added, moved and deleted in the page's source language, which the user opens themselves.",
   readonly:
     "the user can't change this page: they may not edit it, or someone else is working on it.",
   review: "the user reviews the page and can't change it.",
