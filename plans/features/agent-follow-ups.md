@@ -193,20 +193,29 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
     wording, as before: the model writes the one text itself.
   - To watch: a page with paragraphs that have no translation yet, which is the
     service's. No case has one, and the dev site's service has no key.
-- **The source language's texts, read by the agent** (2026-12-30; not checked
-  with the model yet). Every read returned the language that is open, so in a
-  translation the agent could only have the writer translate anew.
-  `get_source_language_texts` returns the source language's texts beside their
-  translations, for the page or for paragraphs; the mode "translating" of the
-  system prompt says "source language" where it said "original language".
-  - To run: case 33 («Stimmt die französische Übersetzung noch …? Ändere
-    nichts.», the conversation "A translation compared with its source"), and
-    cases 29 and 31 for what the new tool changes in them: a read of the source
-    language before a delegated translation would be a finding, since the writer
-    reads it itself.
-  - The routing's check on the translation's page ("Route the cases" on the news
-    item's French page): whether the tool is picked for case 33's prompt, and
-    whether it is picked for a prompt that asks for a translation.
+- **The source language's texts, read by the agent** (2026-12-30; the run
+  `get-source-language-texts`, cases 33, 29 and 31 once each, and the routing's
+  check on the news item's French page). Every read returned the language that
+  is open, so in a translation the agent could only have the writer translate
+  anew. `get_source_language_texts` returns the source language's texts beside
+  their translations, for the page or for paragraphs; the mode "translating" of
+  the system prompt says "source language" where it said "original language".
+  - Case 33 («Stimmt die französische Übersetzung noch …? Ändere nichts.»): one
+    call for the page (2,971 characters), and the reply names the hours as the
+    one difference, with both, says that the other texts agree though they are
+    marked, and that nothing changed. 2 requests, 1.6 cents after the head's
+    write.
+  - Cases 29 and 31, as before: one call of the writer for every text, one text
+    changed (the kiosk's, the hours), the mark named. The new tool is now their
+    read, in place of `get_all_page_content`: the routing picks it for a
+    translation "aus dem Deutschen" (2, 3 and 3 answers of 3 for cases 29, 30
+    and 31; none for case 14, all three for case 33). It costs the same: the
+    context at the end is 21,200 tokens for case 29 and 16,900 for case 31,
+    where it was 21,300 to 21,500 and 16,800 to 17,100. Case 29 took 4 requests
+    for 3, since that conversation's routing didn't load `delegate_text_rewrite`
+    (2 answers of 3 do, as in the checks before).
+  - To watch: a translation that the agent writes itself from the two texts it
+    now reads, in place of the writer. Not seen.
   - Left as they are: the other tools' texts, which say "the page's original"
     (`delegate_text_rewrite`, `auto_translate_paragraphs`,
     `mark_translations_up_to_date`, `get_all_page_content`). They were checked

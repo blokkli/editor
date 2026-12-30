@@ -690,7 +690,10 @@ Tools use an MCP-inspired pattern with Zod schemas for parameters.
   language is `untranslated`). Not in the mode `editing`, where the page is open
   in its source language; a read-only editor can have either open, so the tool
   says itself when there is nothing to compare with. Its description is two
-  sentences: the result's fields say what they are.
+  sentences: the result's fields say what they are. The routing also picks it as
+  the read of a translation that is made anew, in place of
+  `get_all_page_content` and at the same size. The model test's case 33 checks
+  it, cases 29 and 31 what it does to a translation.
 - **The model learns a result's fields from the tool's description and from the
   result.** A result schema's `describe()` isn't sent (the server gets the tool
   stripped): name a field so that it says what it is.
