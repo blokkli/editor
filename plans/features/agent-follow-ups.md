@@ -108,13 +108,24 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   `chartTransform.ts`). To decide: whether the module turns it on, and with
   which words (ECharts' own are English without a locale, and garble stacked
   charts).
-- **The model's notes before a call aren't shown.** On Claude Sonnet and Opus
-  from 5.5 on, what the model writes before a tool call comes back as a thinking
-  block, empty by default; `thinking.display: "updates"` (a beta,
-  `thinking-display-updates-2026-08-18`; Anthropic's docs, read 2026-12-30)
-  returns it as a short note, billed as output either way. The provider sends no
-  `display`. To decide: a line of the panel's status for these notes. It would
-  also bring back a text before a question (the entry on `ask_question` below).
+- **The model writes no notes before its calls** (2026-12-30; the run
+  `thinking`: cases 1 to 5 and 8, with a throwaway switch in the provider). On
+  Claude Sonnet and Opus from 5.5 on, a note that the model writes before a tool
+  call comes back as a thinking block, empty by default;
+  `thinking.display: "updates"` (a beta, `thinking-display-updates-2026-08-18`;
+  Anthropic's docs, read 2026-12-30) returns its text. With it, 37 responses of
+  Sonnet 5.6 at effort medium had 15 thinking blocks, none with text, and no
+  text before a call: nothing is thrown away. Notes would have to be asked for
+  in the system prompt, and cost output and a pause before each call.
+  - Where the user waits, from the same run: the first block of a response comes
+    after 0.8 s, a thinking block is open for 0.3 to 3.2 s (median 0.8 s), and a
+    call is written in 2.2 s at most. Over all stored runs (857 responses), the
+    median response has 132 output tokens; the 39 over 1,000 are a quarter of
+    all output and write a large call or a long reply (`create_composition` up
+    to 4,183, `create_plan`, `delegate_text_rewrite`). The panel shows the
+    tool's label meanwhile.
+  - Not tried: `"summarized"` and `"titles"` (the reasoning as text or as status
+    lines), and a composition, where the model thinks longest.
 - **A long question has no place for its reasoning.** 5 of 22 stored questions
   are over 200 characters (the longest 534): the model puts what it found into
   the question, since nothing else of its turn is shown. Left out of the
@@ -302,11 +313,11 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   - Why: in the production project the agent lists the options twice, as text
     with what each means and then as the question's options. The stored runs
     don't show it (145 conversations, 22 questions, none with text before the
-    call in its turn): all ran on Sonnet 5.5 or 5.6, where that text is a
-    thinking block that isn't returned. They show the other side: of 68 options
-    the median label has 70 characters, 14 have 90 or more, and about 40 explain
-    themselves in a bracket or after a colon. The 68 values were slugs that no
-    answer needed.
+    call in its turn): all ran on Sonnet 5.5 or 5.6, which write no text before
+    a call here, hidden or not (the run `thinking`, above). They show the other
+    side: of 68 options the median label has 70 characters, 14 have 90 or more,
+    and about 40 explain themselves in a bracket or after a colon. The 68 values
+    were slugs that no answer needed.
   - With the model: two questions (case 8 with four options and several answers,
     case 13 with two), and every option has a description. The labels have 18 to
     24 characters, where the same cases had 42 to 130 before; the descriptions
@@ -318,7 +329,8 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
     description on every option he was asked with.
   - Not in the run: cases 18 and 21, an answer that the user typed
     (`ownAnswer`), and a refusal for two options with the same label. The double
-    listing itself only shows on a model that returns the text before a call.
+    listing itself wasn't seen on Sonnet 5.6: it shows on a model that writes a
+    text before its calls.
 - **The other prompt texts** (2026-12-29): the field edit streams' request has
   the page's texts in the user's message and its templates are written anew
   (case 22's system prompt: 4,002 characters for 12,208; case 23's instruction:
