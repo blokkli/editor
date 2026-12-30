@@ -123,6 +123,15 @@ const text = (
   } as unknown as SystemPromptContext)
 
 describe("the page's sections of the system prompt", () => {
+  // The pages of a type read the lists from the provider's cache: only the
+  // section that names the page is the page's own, and it stands last.
+  it('are written from the type of page, but for the one that names the page', () => {
+    expect(
+      [paragraphBundles, fragments, search].map((section) => section.scope),
+    ).toEqual(['pageType', 'pageType', 'pageType'])
+    expect(pageContext.scope).toBe('page')
+  })
+
   // A paragraph for the page needs the name of one of the page's fields. The
   // section had a placeholder for it, and the model listed the page's
   // paragraphs before every add to learn it (the model test).

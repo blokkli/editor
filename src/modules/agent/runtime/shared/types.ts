@@ -464,10 +464,11 @@ export type FieldStreamRecord = {
 /**
  * What a section of the system prompt is written from, and so who shares
  * it: `site` (nothing of the page: every conversation of a site), `skills`
- * (the page's skills: the pages with the same skills) or `page` (the page:
- * the conversations on it). The system prompt has them in this order.
+ * (the page's skills: the pages with the same skills), `pageType` (the
+ * page's type: the pages of that type) or `page` (the page itself: the
+ * conversations on it). The system prompt has them in this order.
  */
-export type SystemPromptScope = 'site' | 'skills' | 'page'
+export type SystemPromptScope = 'site' | 'skills' | 'pageType' | 'page'
 
 /**
  * A single system prompt entry in the structured transcript.

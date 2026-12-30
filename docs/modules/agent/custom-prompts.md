@@ -165,60 +165,70 @@ export default defineBlokkliAgentSystemPrompt({
 
 ### Properties
 
-| Property    | Type                            | Description                                                |
-| ----------- | ------------------------------- | ---------------------------------------------------------- |
-| `id`        | `string`                        | Unique section identifier                                  |
-| `title`     | `string`                        | Section heading in the assembled prompt                    |
-| `weight`    | `number`                        | Position among the sections of its scope (lower = earlier) |
-| `scope`     | `'site' \| 'skills' \| 'page'?` | What the section is written from (see below)               |
-| `getPrompt` | `(context) => string \| null`   | Returns the prompt text, or `null` to exclude              |
+| Property    | Type                                          | Description                                                |
+| ----------- | --------------------------------------------- | ---------------------------------------------------------- |
+| `id`        | `string`                                      | Unique section identifier                                  |
+| `title`     | `string`                                      | Section heading in the assembled prompt                    |
+| `weight`    | `number`                                      | Position among the sections of its scope (lower = earlier) |
+| `scope`     | `'site' \| 'skills' \| 'pageType' \| 'page'?` | What the section is written from (see below)               |
+| `getPrompt` | `(context) => string \| null`                 | Returns the prompt text, or `null` to exclude              |
 
 ### Scopes
 
 A section's `scope` says what it's written from, and its `getPrompt` gets only
 that:
 
-| Scope      | Written from                              | Its context            | The same text for              |
-| ---------- | ----------------------------------------- | ---------------------- | ------------------------------ |
-| `'site'`   | Nothing of the page                       | `tools`, `isDebugMode` | every conversation of a site   |
-| `'skills'` | The page's skills                         | also `skills`          | the pages with the same skills |
-| `'page'`   | The page. The default when it's left out. | also `pageContext`     | the conversations on a page    |
+| Scope        | Written from                                     | Its context                                                   | The same text for              |
+| ------------ | ------------------------------------------------ | ------------------------------------------------------------- | ------------------------------ |
+| `'site'`     | Nothing of the page                              | `tools`, `isDebugMode`                                        | every conversation of a site   |
+| `'skills'`   | The page's skills                                | also `skills`                                                 | the pages with the same skills |
+| `'pageType'` | The page's type, not which page it is            | also `pageContext`, without `entityUuid` and `sourceLanguage` | the pages of a type            |
+| `'page'`     | The page itself. The default when it's left out. | all of `pageContext`                                          | the conversations on a page    |
 
 The system prompt is the `site` sections, then the `skills` ones, then the
-`page` ones. A provider's cache reads the beginning of a request that is the
-same as an earlier request's, so what more conversations share stands first:
-every conversation of a site reads the tools and the `site` sections from the
-cache, whatever the page and whoever the user (Anthropic: a breakpoint where
-each scope ends; OpenAI: automatic prefix caching).
+`pageType` ones, then the `page` ones. A provider's cache reads the beginning of
+a request that is the same as an earlier request's, so what more conversations
+share stands first: every conversation of a site reads the tools and the `site`
+sections from the cache, whatever the page and whoever the user, and every
+conversation on a page of a type everything up to the page's own part
+(Anthropic: a breakpoint where each of the first three scopes ends; OpenAI:
+automatic prefix caching).
 
 - **A project's rules are a `site` section.** What you say about a kind of page
-  is a `page` section. `skills` is there for the list of skills: a project
+  is a `pageType` section. `skills` is there for the list of skills: a project
   rarely needs it.
+- **`page` is for what names the one page:** its UUID, its source language. The
+  `page` sections stand last and have no breakpoint of their own, since no other
+  page could read them: a provider caches them with the conversation's messages,
+  and every conversation writes them anew. A section without a `scope` is a
+  `page` section, so give a section about a kind of page its `pageType`.
 - **The types do the checking:** a `site` section whose `getPrompt` reads
-  `context.pageContext` doesn't compile.
+  `context.pageContext` doesn't compile, nor does a `pageType` section that
+  reads `pageContext.entityUuid`.
 - **Don't get around them.** A `site` section that has something of the page or
   the user another way (a value from a request, a global) is another text on
   every page, and ends there what conversations share, without a sign.
-- **In a `page` section, `pageContext.interfaceLanguage` is the user's:** a text
-  written from it is shared only by the users with that language.
+- **`pageContext.interfaceLanguage` is the user's:** a text written from it is
+  shared only by the users with that language.
 
 ### Weight System
 
 Within its scope, the `weight` says where a section stands: lower weights come
 first. The built-in sections:
 
-| Scope    | Weight  | Built-in Section                                                    |
-| -------- | ------- | ------------------------------------------------------------------- |
-| `site`   | 100     | Who the agent is, and for whom                                      |
-| `site`   | 200     | How a page is built                                                 |
-| `site`   | 300     | What the editor tells the agent: its notes, the edit modes, history |
-| `site`   | 400     | How the agent works                                                 |
-| `site`   | 500     | When to make a plan                                                 |
-| `site`   | 600     | Talking to the user                                                 |
-| `site`   | 700     | What the agent doesn't do                                           |
-| `site`   | 10000   | Tools to load                                                       |
-| `skills` | 900     | Skills                                                              |
-| `page`   | 800–830 | The page, its paragraph types, fragments and search tabs            |
+| Scope      | Weight  | Built-in Section                                                    |
+| ---------- | ------- | ------------------------------------------------------------------- |
+| `site`     | 100     | Who the agent is, and for whom                                      |
+| `site`     | 200     | How a page is built                                                 |
+| `site`     | 300     | What the editor tells the agent: its notes, the edit modes, history |
+| `site`     | 400     | How the agent works                                                 |
+| `site`     | 500     | When to make a plan                                                 |
+| `site`     | 600     | Talking to the user                                                 |
+| `site`     | 700     | What the agent doesn't do                                           |
+| `site`     | 10000   | Tools to load                                                       |
+| `skills`   | 900     | Skills                                                              |
+| `pageType` | 810–830 | The paragraph types, fragments and search tabs                      |
+| `page`     | 800     | The page: its UUID, its fields, its source language                 |
 
 Place custom sections where they make sense. For general project rules, a `site`
 section with a weight around 800 works well: after the built-in rules, which it
@@ -253,12 +263,12 @@ condition ("For German content: …"), or put the rules into a
 The `getPrompt` function receives the context of the section's scope. Each scope
 has what the one before it has, and more:
 
-| Property      | Scopes           | Type                                                           | Description                                                                                                                                                                                       |
-| ------------- | ---------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tools`       | all              | `{ name, description, summary?, category, modes, deferred }[]` | Every tool of the conversation. `deferred`: the model loads it with `load_tools` before using it. `summary`: what the tool is for, if its definition says                                         |
-| `isDebugMode` | all              | `boolean`                                                      | Whether debug mode is enabled                                                                                                                                                                     |
-| `skills`      | `skills`, `page` | `{ name, label, description, tools }[]`                        | Every skill of the page, with its English label. Not its text: the model loads that                                                                                                               |
-| `pageContext` | `page`           | `StablePageContext`                                            | What stays as it is while the editor is open: the page's type and bundle, its fields, its source language (`sourceLanguage`, for a page that can have translations), the bundles, the UI language |
+| Property      | Scopes                       | Type                                                           | Description                                                                                                                                                                                                                                                    |
+| ------------- | ---------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tools`       | all                          | `{ name, description, summary?, category, modes, deferred }[]` | Every tool of the conversation. `deferred`: the model loads it with `load_tools` before using it. `summary`: what the tool is for, if its definition says                                                                                                      |
+| `isDebugMode` | all                          | `boolean`                                                      | Whether debug mode is enabled                                                                                                                                                                                                                                  |
+| `skills`      | `skills`, `pageType`, `page` | `{ name, label, description, tools }[]`                        | Every skill of the page, with its English label. Not its text: the model loads that                                                                                                                                                                            |
+| `pageContext` | `pageType`, `page`           | `StablePageContext`                                            | What stays as it is while the editor is open: the page's type and bundle, its fields, the bundles, the UI language. Only in a `page` section: the page's UUID (`entityUuid`) and its source language (`sourceLanguage`, for a page that can have translations) |
 
 ### Context-Aware Example
 
@@ -267,9 +277,9 @@ export default defineBlokkliAgentSystemPrompt({
   id: 'news-rules',
   title: 'News Rules',
   weight: 550,
-  scope: 'page',
+  scope: 'pageType',
   getPrompt: (context) => {
-    // Only for news pages: the page's bundle doesn't change.
+    // Only for news pages: every news page gets this text.
     if (context.pageContext.entityBundle !== 'news') {
       return null
     }

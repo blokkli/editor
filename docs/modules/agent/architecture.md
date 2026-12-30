@@ -766,19 +766,29 @@ before what fewer share.
    page is built, the list of tools to load)
 3. **The `skills` section** — the list of the page's skills, shared by the pages
    with the same skills
-4. **The `page` sections** — written from the page (the page, its paragraph
-   types, fragments)
+4. **The `pageType` sections** — written from the page's type, not from which
+   page it is (the paragraph types, fragments and search tabs), shared by the
+   pages of a type
+5. **The `page` sections** — written from the page itself (its UUID, its fields,
+   its source language)
 
-Cache breakpoints are where each scope ends (the last of them covers the whole
-head), and on the last message: four, which is as many as a request may have.
-For Anthropic, these are explicit `cache_control` markers. For OpenAI, the
-stable prefix enables automatic prefix caching.
+Cache breakpoints are where each of the first three scopes ends, and on the last
+message: four, which is as many as a request may have. For Anthropic, these are
+explicit `cache_control` markers. For OpenAI, the stable prefix enables
+automatic prefix caching.
 
-So another conversation on the same page reads all of the head from the cache,
-one on another page with the same skills everything up to the page's part, and
-one on any page of the site, by any user, the tools and the site's sections.
-What ends that: a tool whose `isAvailable` depends on the page or the user, and
-a `site` section that has something of the page another way than its context.
+A provider writes its cache only at a breakpoint. So the page's own sections,
+which no other page could read, stand after the system prompt's last one: they
+are cached with the messages, and each conversation writes them with its first
+request.
+
+So another conversation on the same page, or on another page of its type, reads
+everything up to the page's own part from the cache, one on another type of page
+with the same skills everything up to the type's part, and one on any page of
+the site, by any user, the tools and the site's sections. What ends that: a tool
+whose `isAvailable` depends on the page or the user, and a section that has
+something its scope doesn't give it another way than its context (a `site`
+section something of the page, a `pageType` section the page's UUID).
 
 The system prompt's breakpoints are kept for an hour, the one on the last
 message for five minutes. An editor often opens the next conversation more than

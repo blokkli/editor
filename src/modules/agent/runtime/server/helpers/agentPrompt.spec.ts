@@ -28,6 +28,7 @@ const pageContext: StablePageContext = {
   fragments: [],
   entityContentFields: [],
   entityParagraphFields: [],
+  sourceLanguage: 'de',
 }
 
 const tools: SystemPromptTool[] = [
@@ -78,9 +79,10 @@ describe('buildSystemPrompt', () => {
 
   // A part that more conversations share stands before one that fewer
   // share: a request's beginning is all that the provider's cache reads.
-  it("puts the site's sections first, then the list of skills, then the page's", () => {
+  it("puts the site's sections first, then the list of skills, then the page type's, then the page's", () => {
     const { sections } = prompt([
       section('page-late', 20, 'page'),
+      section('type', 9000, 'pageType'),
       section('skills', 900, 'skills'),
       section('site-late', 9000, 'site'),
       // A section that doesn't say is the page's.
@@ -92,20 +94,26 @@ describe('buildSystemPrompt', () => {
       ['site-early', 'site'],
       ['site-late', 'site'],
       ['skills', 'skills'],
+      ['type', 'pageType'],
       ['page-early', 'page'],
       ['page-late', 'page'],
     ])
   })
 
-  it('ends every scope with a part to cache, for an hour', () => {
+  // A request may have four hints, and its last message has one. So the
+  // page's own sections, which no other page reads, stand after the last
+  // hint here: they are cached with the messages.
+  it('ends every scope that pages share with a part to cache, for an hour', () => {
     expect(
       hints(
         prompt([
           section('a', 1, 'site'),
           section('b', 2, 'site'),
           section('c', 1, 'skills'),
-          section('d', 1, 'page'),
-          section('e', 2),
+          section('d', 1, 'pageType'),
+          section('e', 2, 'pageType'),
+          section('f', 1, 'page'),
+          section('g', 2),
         ]),
       ),
     ).toEqual([
@@ -115,8 +123,11 @@ describe('buildSystemPrompt', () => {
       // What the pages with these skills share.
       ['## C', '1h'],
       ['## D', null],
-      // This page's.
+      // What the pages of this type share.
       ['## E', '1h'],
+      // This page's own.
+      ['## F', null],
+      ['## G', null],
     ])
   })
 
@@ -127,14 +138,15 @@ describe('buildSystemPrompt', () => {
           section('a', 1, 'site'),
           // It returns nothing: the page has no skills.
           { ...section('c', 1, 'skills'), getPrompt: () => null },
-          section('d', 1, 'page'),
+          section('d', 1, 'pageType'),
         ]),
       ),
     ).toEqual([
       ['## A', '1h'],
       ['## D', '1h'],
     ])
-    expect(hints(prompt([section('d', 1)]))).toEqual([['## D', '1h']])
+    // Nor for the page's own sections alone.
+    expect(hints(prompt([section('d', 1)]))).toEqual([['## D', null]])
   })
 
   // The types keep a section from reading more than its scope has. This
@@ -148,8 +160,9 @@ describe('buildSystemPrompt', () => {
     prompt([
       { ...section('a', 1, 'site'), getPrompt: keep('site') },
       { ...section('b', 1, 'skills'), getPrompt: keep('skills') },
-      { ...section('c', 1, 'page'), getPrompt: keep('page') },
-      { ...section('d', 2), getPrompt: keep('none') },
+      { ...section('c', 1, 'pageType'), getPrompt: keep('pageType') },
+      { ...section('d', 1, 'page'), getPrompt: keep('page') },
+      { ...section('e', 2), getPrompt: keep('none') },
     ])
 
     expect(seen.site).toEqual({ tools, isDebugMode: false })
@@ -167,6 +180,12 @@ describe('buildSystemPrompt', () => {
         },
       ],
     })
+    // The page's type without what names the one page: its UUID, and the
+    // language it was written in.
+    const { entityUuid, sourceLanguage, ...ofType } = pageContext
+    expect(entityUuid).toBe('1')
+    expect(sourceLanguage).toBe('de')
+    expect(seen.pageType).toEqual({ ...seen.skills, pageContext: ofType })
     expect(seen.page).toEqual({ ...seen.skills, pageContext })
     expect(seen.none).toEqual(seen.page)
   })
@@ -225,11 +244,28 @@ describe('buildSystemPrompt', () => {
         getPrompt: (context) => context.pageContext.entityBundle,
       }),
       defineBlokkliAgentSystemPrompt({
+        id: 'type',
+        title: 'Type',
+        weight: 0,
+        scope: 'pageType',
+        getPrompt: (context) =>
+          context.pageContext.entityBundle + context.skills.length,
+      }),
+      defineBlokkliAgentSystemPrompt({
+        id: 'type-page',
+        title: 'Type',
+        weight: 0,
+        scope: 'pageType',
+        // @ts-expect-error A page type's section doesn't know which page.
+        getPrompt: (context) => context.pageContext.entityUuid,
+      }),
+      defineBlokkliAgentSystemPrompt({
         id: 'page',
         title: 'Page',
         weight: 0,
         scope: 'page',
-        getPrompt: (context) => context.pageContext.entityBundle,
+        getPrompt: (context) =>
+          context.pageContext.entityBundle + context.pageContext.entityUuid,
       }),
       defineBlokkliAgentSystemPrompt({
         id: 'unscoped',
@@ -239,6 +275,6 @@ describe('buildSystemPrompt', () => {
           context.pageContext.entityBundle + context.skills.length,
       }),
     ]
-    expect(definitions).toHaveLength(7)
+    expect(definitions).toHaveLength(9)
   })
 })

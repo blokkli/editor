@@ -49,9 +49,17 @@ vi.mock('#blokkli-build/agent-server', async () => {
           Object.keys(context.pageContext).sort().join(),
       },
       {
+        id: 'this',
+        title: 'This page',
+        weight: 5,
+        getPrompt: (context: { pageContext: { entityUuid: string } }) =>
+          `The page ${context.pageContext.entityUuid}.`,
+      },
+      {
         id: 'bundles',
         title: 'Bundles',
         weight: 20,
+        scope: 'pageType',
         getPrompt: (context: { pageContext: { bundles: { id: string }[] } }) =>
           context.pageContext.bundles.map((bundle) => bundle.id).join(),
       },
@@ -214,7 +222,7 @@ describe('buildHead', () => {
     ])
   })
 
-  it("puts the site's sections first, then the skills, then the page's", () => {
+  it("puts the site's sections first, then the skills, then the page type's, then the page's", () => {
     const { sections, systemPrompt } = head()
     expect(sections.map((s) => [s.id, s.scope])).toEqual([
       ['role', 'site'],
@@ -222,8 +230,9 @@ describe('buildHead', () => {
       // The list of the tools to load is the site's, and its last section.
       ['available-tools', 'site'],
       ['available-skills', 'skills'],
+      ['bundles', 'pageType'],
+      ['this', 'page'],
       ['page', 'page'],
-      ['bundles', 'page'],
     ])
     expect(
       systemPrompt.map((b) => [b.text.split('\n')[0], b.cacheHint]),
@@ -234,14 +243,19 @@ describe('buildHead', () => {
       ['## Tools to load', '1h'],
       // What the pages with the same skills share.
       ['## Skills', '1h'],
-      ['## Page', undefined],
-      // This page's tools and system prompt.
+      // What the pages of this type share.
       ['## Bundles', '1h'],
+      // This page's own: cached with the messages.
+      ['## This page', undefined],
+      ['## Page', undefined],
     ])
   })
 
   describe('what conversations share', () => {
-    /** The system prompt up to the end of a scope: what one cache entry holds. */
+    /**
+     * The system prompt up to the end of a scope: what one cache entry
+     * holds, for a scope that pages share.
+     */
     const upTo = (of: ReturnType<typeof head>, scope: string) => {
       const last = of.sections.findLastIndex((s) => s.scope === scope)
       return JSON.stringify(of.systemPrompt.slice(0, last + 1))
@@ -271,6 +285,7 @@ describe('buildHead', () => {
         'site',
         'site',
         'site',
+        'pageType',
         'page',
         'page',
       ])
@@ -284,8 +299,28 @@ describe('buildHead', () => {
 
       expect(upTo(event, 'skills')).toBe(upTo(page, 'skills'))
       expect(upTo(news, 'skills')).not.toBe(upTo(page, 'skills'))
-      // Only the page's part is the page's own.
-      expect(upTo(event, 'page')).not.toBe(upTo(page, 'page'))
+      // Another type of page has other paragraph types.
+      expect(upTo(event, 'pageType')).not.toBe(upTo(page, 'pageType'))
+    })
+
+    it("is the page type's part too, on the pages of a type", () => {
+      const page = head()
+      // Another page of the type, written in another language.
+      const sibling = head({
+        pageContext: {
+          ...pageContext,
+          title: 'Buses',
+          entityUuid: '2',
+          sourceLanguage: 'fr',
+        },
+      })
+
+      expect(upTo(sibling, 'pageType')).toBe(upTo(page, 'pageType'))
+      // Only the page's part is the page's own. No hint is on it: a request
+      // may have four, and the last message has one.
+      expect(upTo(sibling, 'page')).not.toBe(upTo(page, 'page'))
+      const lastHint = sibling.systemPrompt.findLastIndex((b) => b.cacheHint)
+      expect(sibling.sections[lastHint]!.scope).toBe('pageType')
     })
   })
 
@@ -441,8 +476,9 @@ describe('buildHead', () => {
       'role',
       'rules',
       'available-skills',
-      'page',
       'bundles',
+      'this',
+      'page',
     ])
   })
   describe('a tool that the conversation names and that is gone', () => {

@@ -6,6 +6,7 @@ import type {
 import type { ResolvedSkill } from '../skills/types'
 import type {
   CacheLifetime,
+  PageTypeSystemPromptContext,
   SiteSystemPromptContext,
   SkillsSystemPromptContext,
   SystemPromptBlock,
@@ -27,7 +28,7 @@ const HEAD_LIFETIME: CacheLifetime = '1h'
  * The scopes in the system prompt's order: what more conversations share
  * stands before what fewer share.
  */
-const SCOPES: SystemPromptScope[] = ['site', 'skills', 'page']
+const SCOPES: SystemPromptScope[] = ['site', 'skills', 'pageType', 'page']
 
 /** What the system prompt is written from. */
 type SystemPromptInput = {
@@ -45,8 +46,8 @@ function scopeOf(sp: SystemPromptDefinition): SystemPromptScope {
 
 /**
  * Renders the sections of the system prompt: the site's first, then the list
- * of skills, then the page's, each scope by weight. A section that returns
- * nothing is left out.
+ * of skills, then the page type's, then the page's, each scope by weight. A
+ * section that returns nothing is left out.
  *
  * Each scope's context is an object of its own, with only what the scope is
  * written from: the types keep a section from reading more, and this keeps a
@@ -68,6 +69,12 @@ function renderSections(input: SystemPromptInput): TranscriptSystemPrompt[] {
       tools: skill.tools,
     })),
   }
+  // Without what names the one page: the pages of a type share this part.
+  const { entityUuid, sourceLanguage, ...ofType } = input.pageContext
+  const pageType: PageTypeSystemPromptContext = {
+    ...skills,
+    pageContext: ofType,
+  }
   const page: SystemPromptContext = {
     ...skills,
     pageContext: input.pageContext,
@@ -79,6 +86,8 @@ function renderSections(input: SystemPromptInput): TranscriptSystemPrompt[] {
         return sp.getPrompt(site)
       case 'skills':
         return sp.getPrompt(skills)
+      case 'pageType':
+        return sp.getPrompt(pageType)
       default:
         return sp.getPrompt(page)
     }
@@ -99,11 +108,14 @@ function renderSections(input: SystemPromptInput): TranscriptSystemPrompt[] {
  * The system prompt of a conversation: its blocks as a provider sends them,
  * and its sections for the transcript.
  *
- * A cache hint is on the last block of each scope that has a section. With
- * the tools before them, the first covers what every conversation of the
- * site begins with, the second what the pages with the same skills share,
- * and the third the whole head of this page. A provider may have four hints
- * in a request: the fourth is on the last message.
+ * A cache hint is on the last block of each scope that pages share and that
+ * has a section. With the tools before them, the first covers what every
+ * conversation of the site begins with, the second what the pages with the
+ * same skills share, and the third what the pages of a type share. A
+ * provider may have four hints in a request, and writes its cache only where
+ * one is: the fourth is on the last message. So the page's own sections,
+ * which no other page reads, stand after the last hint here, and are cached
+ * with the messages.
  */
 export function buildSystemPrompt(input: SystemPromptInput): {
   blocks: SystemPromptBlock[]
@@ -114,11 +126,12 @@ export function buildSystemPrompt(input: SystemPromptInput): {
   const blocks = sections.map((section, i): SystemPromptBlock => {
     const next = sections[i + 1]
     const endsScope = !next || next.scope !== section.scope
+    const isShared = section.scope !== 'page'
     return {
       text: section.name
         ? `## ${section.name}\n\n${section.content}`
         : section.content,
-      ...(endsScope ? { cacheHint: HEAD_LIFETIME } : {}),
+      ...(endsScope && isShared ? { cacheHint: HEAD_LIFETIME } : {}),
     }
   })
 

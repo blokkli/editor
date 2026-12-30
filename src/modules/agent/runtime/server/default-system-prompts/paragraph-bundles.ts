@@ -31,7 +31,7 @@ export default defineBlokkliAgentSystemPrompt({
   id: 'paragraph-bundles',
   title: 'Paragraph types',
   weight: 810,
-  scope: 'page',
+  scope: 'pageType',
   getPrompt: (context) => {
     return formatList(
       "The bundles that can be used on this page. get_bundle_info says which of them a field takes, and has a bundle's fields in full.",

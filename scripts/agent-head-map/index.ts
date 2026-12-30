@@ -13,8 +13,10 @@ import { readFileSync } from 'node:fs'
  * four characters each.
  *
  * The cache reads a request's beginning up to a breakpoint, and the system
- * prompt has one where each scope of its sections ends (`site`, `skills`,
- * `page`). A capture from before the sections had a scope has none here.
+ * prompt has one where each scope of its sections ends that pages share
+ * (`site`, `skills`, `pageType`). The page's own sections (`page`) come
+ * after the last of them: a request's fourth breakpoint is on its last
+ * message. A capture from before the sections had a scope has none here.
  */
 
 type Tool = {
@@ -84,14 +86,15 @@ function parts(head: Head): Part[] {
 
 /**
  * Where a head has its cache breakpoints, in characters from its beginning:
- * after the last section of each scope.
+ * after the last section of each scope but the page's own.
  */
 function breakpoints(list: Part[]): number[] {
   const ends: number[] = []
   let chars = 0
   for (const [index, part] of list.entries()) {
     chars += part.text.length
-    if (part.scope && list[index + 1]?.scope !== part.scope) ends.push(chars)
+    const endsScope = part.scope && list[index + 1]?.scope !== part.scope
+    if (endsScope && part.scope !== 'page') ends.push(chars)
   }
   return ends
 }

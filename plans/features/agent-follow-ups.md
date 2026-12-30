@@ -228,6 +228,23 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
     translation, and the model learned which is open only from the tool's
     answer. To check with the model: case 33, and the same question as Marc
     Brunner on a page in its source language.
+- **The page's own part stands last in the system prompt** (2026-12-30; not yet
+  checked with the model). `page-context` stood before the lists of paragraph
+  types, fragments and search tabs, which the pages of a type share. Another
+  page of the type read nothing of them from the cache: a provider writes an
+  entry only at a breakpoint, and the page's was at the head's end. The lists
+  are a scope of their own now (`pageType`), with the system prompt's third
+  breakpoint at its end; `page-context` follows it and is cached with the
+  messages, since a request may have four.
+  - Measured (the head map of 2026-12-30, Anna Keller/home): another page of the
+    type begins the same for 29,782 of 31,034 characters and reads all of them
+    (96%); before, it read 86%. The same page again reads 96% too, where it read
+    all: it writes `page-context` (1,252 characters) anew.
+  - To check with the model: the short run. The model reads "This page" after
+    the three lists now.
+  - A project's section without a scope is a `page` section, and stands after
+    the last breakpoint as well: what it says about a kind of page belongs in
+    `pageType`.
 - **The other prompt texts** (2026-12-29): the field edit streams' request has
   the page's texts in the user's message and its templates are written anew
   (case 22's system prompt: 4,002 characters for 12,208; case 23's instruction:

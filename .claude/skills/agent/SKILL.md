@@ -189,9 +189,12 @@ it: `docs/modules/agent/architecture.md`, "The Conversation's History".
 - **The cache's breakpoints:** a block of the system prompt with a `cacheHint`
   (a lifetime: `HEAD_LIFETIME` in `helpers/agentPrompt.ts`, an hour) and the
   last message (five minutes, `withCacheBreakpoint`). A longer lifetime can't
-  follow a shorter one, and a request takes four at most. A hint is no part of
-  what the guard compares or the head's hash. A usage turn says how much was
-  written for an hour (`cacheCreation1hInputTokens`); `usageCost`
+  follow a shorter one, and a request takes four at most. The provider writes an
+  entry only where a breakpoint is, and a read finds only such entries: a part
+  that conversations share is read from the cache only when a breakpoint ends it
+  (Anthropic's prompt caching page, read 2026-12-30). A hint is no part of what
+  the guard compares or the head's hash. A usage turn says how much was written
+  for an hour (`cacheCreation1hInputTokens`); `usageCost`
   (`app/helpers/requestUsage.ts`) prices it (`pricing.cacheWrite1h`, else twice
   the input's).
 - **A request's output limit** is `outputLimit(model, capabilities)`
@@ -758,13 +761,15 @@ waits and the agent works, so not while the connection is lost).
 Assembled once per conversation from weighted sections in
 `runtime/server/default-system-prompts/`, by their `scope`: the `site` ones
 first (written from nothing of the page), then the `skills` one (the list of the
-page's skills), then the `page` ones:
+page's skills), then the `pageType` ones (the page's type, not which page it
+is), then the `page` one:
 
-| Scope    | Sections, in order                                                                                                                                                                                                                      |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `site`   | `role` (who the agent is, for whom), `page-structure` (the tools' terms), `editor` (the notes, the edit modes, the history), `work`, `plans` (when to make one), `talking`, `limits`, `available-tools` (the list of the tools to load) |
-| `skills` | `available-skills`                                                                                                                                                                                                                      |
-| `page`   | `page-context`, `paragraph-bundles`, `fragments`, `search` (the tabs of `search_content`)                                                                                                                                               |
+| Scope      | Sections, in order                                                                                                                                                                                                                      |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `site`     | `role` (who the agent is, for whom), `page-structure` (the tools' terms), `editor` (the notes, the edit modes, the history), `work`, `plans` (when to make one), `talking`, `limits`, `available-tools` (the list of the tools to load) |
+| `skills`   | `available-skills`                                                                                                                                                                                                                      |
+| `pageType` | `paragraph-bundles`, `fragments`, `search` (the tabs of `search_content`)                                                                                                                                                               |
+| `page`     | `page-context` (the page's UUID, its fields, its source language)                                                                                                                                                                       |
 
 - **What a text of these sections is written by:** for the model that reads it
   (plain sentences, a rule with its reason, no capitals for emphasis), each fact
@@ -807,15 +812,26 @@ page's skills), then the `page` ones:
 
 - A scope's context has only what the scope is written from
   (`system-prompts/types.ts`: `tools` and `isDebugMode`; then `skills`, without
-  a skill's text and with its English label; then `pageContext`). The types
-  check it, and each scope gets an object of its own (`helpers/agentPrompt.ts`).
-  A section without a scope is the page's.
-- A cache hint is on the last block of each scope that has a section, for an
-  hour; with the one on the last message that is four, all a request may have.
-  So every conversation of a site shares the tools and the `site` sections,
-  whatever the page and the user. `helpers/requestHead.spec.ts` ("what
+  a skill's text and with its English label; then `pageContext`, for `pageType`
+  without the page's `entityUuid` and `sourceLanguage`). The types check it, and
+  each scope gets an object of its own (`helpers/agentPrompt.ts`). A section
+  without a scope is the page's.
+- A cache hint is on the last block of `site`, `skills` and `pageType` (each if
+  it has a section), for an hour; with the one on the last message that is four,
+  all a request may have. So every conversation of a site shares the tools and
+  the `site` sections, whatever the page and the user, and the pages of a type
+  everything but `page-context`. `helpers/requestHead.spec.ts` ("what
   conversations share") has the rule: a new `site` section, or anything that
-  goes into a tool's definition, must not differ between pages or users.
+  goes into a tool's definition, must not differ between pages or users, and a
+  `pageType` section not between the pages of a type.
+- **The `page` sections have no hint,** and stand last: no other page reads
+  them, so they are written with a conversation's first request and cached with
+  its messages (five minutes). A later conversation on the same page writes them
+  again. What is said about a kind of page belongs in `pageType`: a new section
+  there costs nothing on the next page of the type, one in `page` is written by
+  every conversation. `page-context` is one section on purpose: its words were
+  checked with the model, and its part that the type decides (the fields) is
+  small.
 - The transcript's sections carry their scope (`TranscriptSystemPrompt`).
 - A tool's `summary` is its line in the list of tools to load, in place of its
   description (`available-tools`): a sentence on what it's for. The list has two
@@ -1079,8 +1095,9 @@ its language) and how much of it two conversations share is measured, not
 estimated: `test/e2e-drupal/head-map.test.ts` captures the heads of the dev
 site's roles and kinds of page, and `bun run agent:head-map <file>` reads them.
 It also says what a request reads from the cache: up to the last breakpoint (the
-end of a scope) before the first difference. That two kinds of page and two
-users with other permissions share the tools and the site's part is a spec:
+end of a scope that pages share) before the first difference. That two kinds of
+page and two users with other permissions share the tools and the site's part,
+and two pages of a type everything but the page's own, is a spec:
 `test/e2e-drupal/features/agent/shared-head.test.ts`. The spec is skipped unless
 `HEAD_MAP_OUT` names a file (its comment has the commands); it needs the English
 template (`ddev bake`). Run it before and after a change to the system prompt's

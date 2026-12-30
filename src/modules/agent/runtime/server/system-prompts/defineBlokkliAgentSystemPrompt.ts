@@ -5,10 +5,11 @@ import type { SystemPromptDefinition } from './types'
  *
  * System prompt sections are collected at build time and assembled into the
  * full system prompt when a conversation begins. A section's `scope` says
- * what it's written from (`site`, `skills` or `page`, the default), and its
- * context has only that: the sections of the site come first, since every
- * conversation shares them in the provider's cache. Within its scope, a
- * section's weight says where it stands.
+ * what it's written from (`site`, `skills`, `pageType` or `page`, the
+ * default), and its context has only that: the sections of the site come
+ * first, since every conversation shares them in the provider's cache, and
+ * the ones of the page itself last. Within its scope, a section's weight
+ * says where it stands.
  *
  * @example
  * ```ts
@@ -21,11 +22,12 @@ import type { SystemPromptDefinition } from './types'
  *   getPrompt: () => '- Image blocks always have an alt text',
  * })
  *
- * // What is said about a kind of page.
+ * // What is said about a kind of page: the same on every page of it.
  * export default defineBlokkliAgentSystemPrompt({
  *   id: 'news-rules',
  *   title: 'News Rules',
  *   weight: 550,
+ *   scope: 'pageType',
  *   getPrompt: (context) =>
  *     context.pageContext.entityBundle === 'news'
  *       ? '- A news page starts with a lead'

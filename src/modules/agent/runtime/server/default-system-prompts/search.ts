@@ -6,7 +6,7 @@ export default defineBlokkliAgentSystemPrompt({
   // `search_content` names the list of tabs by this title.
   title: 'Search',
   weight: 830,
-  scope: 'page',
+  scope: 'pageType',
   // Not the editor's checks: `get_page_issues` names the ones it ran in its
   // result. A list of them here would be the project's, in the language of
   // the user's interface.
