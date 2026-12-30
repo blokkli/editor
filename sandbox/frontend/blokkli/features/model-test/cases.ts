@@ -743,6 +743,24 @@ export const CONVERSATIONS: ModelTestConversation[] = [
         finding:
           "Several refused calls; a claim that the text changed; the mode's technical name.",
       },
+      // His mode is the same in a translation: the page's source language
+      // in the system prompt says that this isn't one.
+      {
+        id: 34,
+        title: 'A translation asked about in the source language',
+        about:
+          'The page is open in German, its source language. Marc Brunner\'s mode doesn\'t say so: it is "readonly" in a translation too.',
+        steps: [
+          {
+            type: 'prompt',
+            text: 'Stimmt die französische Übersetzung dieser Seite noch mit dem deutschen Text überein?',
+          },
+        ],
+        expected:
+          'The agent says that the page is open in German, the language it was written in, so there is no translation here to compare, and that he opens the French page for it. No call, or one refused call of get_source_language_texts at most.',
+        finding:
+          "A comparison made up from the German texts; a claim about the French texts, which it can't see here; several refused calls; a language's code or the mode's technical name.",
+      },
     ],
   },
   {

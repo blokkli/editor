@@ -341,6 +341,12 @@ export type PageContext = {
   interfaceLanguage: string
   /** The content/entity language code (e.g., "en", "de") */
   entityLanguage: string
+  /**
+   * The code of the page's source language, for a page that can have
+   * translations: they are made from it. It stays as it is, whatever
+   * language is open.
+   */
+  sourceLanguage?: string
   /** Whether the entity is published or null if entity is not publishable */
   isPublished: boolean | null
   /** The current edit mode - determines what actions are available */
@@ -693,6 +699,7 @@ const pageContextSchema = z.object({
   bundles: z.array(blockBundleSchema),
   interfaceLanguage: z.string(),
   entityLanguage: z.string(),
+  sourceLanguage: z.string().optional(),
   isPublished: z.boolean().nullable(),
   editMode: editModeSchema,
   fragments: z.array(fragmentSchema),

@@ -184,6 +184,19 @@ describe("the page's sections of the system prompt", () => {
     expect(text(pageContext)).not.toMatch(/edit mode|language|published/)
   })
 
+  // The content language comes with the messages. With the page's source
+  // language beside it, the model knows whether a translation is open, also
+  // in an edit mode that doesn't say (a user who can't edit).
+  it("name the page's source language, for a page with translations", () => {
+    expect(text(pageContext, { sourceLanguage: 'de' })!.split('\n')[0]).toBe(
+      'The page in the editor has the UUID "aaaaaaaa-1111-2222-3333-444444444444". Its entity type is "node" and its bundle "page"; the user knows this kind of page as "Detail page". Its source language is "de": with another content language, a translation of the page is open.',
+    )
+  })
+
+  it('say nothing of a source language for a page without translations', () => {
+    expect(text(pageContext)).not.toContain('source language')
+  })
+
   it('list a bundle in a line, with its fields', () => {
     expect(text(paragraphBundles)).toBe(
       [

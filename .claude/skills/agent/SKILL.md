@@ -794,6 +794,11 @@ page's skills), then the `page` ones:
   the `parent` parameter (`parentSchema`) and the skill `adding-new-paragraphs`
   once said to call `get_child_paragraphs` first, and every add to the page took
   a request for the field's name (the model test).
+- **Whether a translation is open is read from two facts.** `page-context` names
+  the page's source language (`pageContext.sourceLanguage`, only for a page that
+  can have translations; it stays, whatever language is open), and the editor's
+  state note the content language. The edit mode alone doesn't say: a user who
+  can't edit is `readonly` in the source language and in a translation.
 - **A text that names a section names its title:** `load_tools`' description
   ("Tools to load"), `search_content`'s ("Search"), the refusal of a call that
   the mode doesn't allow ("Edit modes", a heading in `editor`).

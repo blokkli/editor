@@ -222,9 +222,12 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
     the first two) and now say "the page's source language", a kept translation
     "still says what the text in the source language says". They were checked
     with the model in the old words: cases 29 to 32 are to run again.
-  - Not built: the page's source language as a fact for the model. A read-only
-    editor has one mode for the source language and for a translation, so the
-    model learns which is open only from the tool's answer.
+  - The page's source language is a fact for the model since: a sentence of the
+    system prompt's section "This page", for a page that can have translations.
+    A read-only editor has one mode for the source language and for a
+    translation, and the model learned which is open only from the tool's
+    answer. To check with the model: case 33, and the same question as Marc
+    Brunner on a page in its source language.
 - **The other prompt texts** (2026-12-29): the field edit streams' request has
   the page's texts in the user's message and its templates are written anew
   (case 22's system prompt: 4,002 characters for 12,208; case 23's instruction:

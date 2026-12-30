@@ -108,6 +108,12 @@ export function buildPageContext(
       })),
   ]
 
+  // Only for a page that can have translations: another page has a
+  // language, and nothing is made from it.
+  const translation = state.translation.value
+  const sourceLanguage =
+    (translation.isTranslatable && translation.sourceLanguage) || undefined
+
   return {
     title: state.entity.value.label || '',
     entityType: context.value.entityType,
@@ -118,6 +124,7 @@ export function buildPageContext(
     bundles,
     interfaceLanguage: ui.interfaceLanguage.value,
     entityLanguage: context.value.language,
+    ...(sourceLanguage ? { sourceLanguage } : {}),
     isPublished: state.entity.value.status ?? null,
     editMode: state.editMode.value,
     fragments,

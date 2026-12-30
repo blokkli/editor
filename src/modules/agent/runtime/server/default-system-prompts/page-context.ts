@@ -28,9 +28,15 @@ export default defineBlokkliAgentSystemPrompt({
   getPrompt: ({ pageContext }) => {
     // What can change while the editor is open isn't here: this text is
     // written once for a conversation.
-    const { entityType, entityUuid } = pageContext
+    const { entityType, entityUuid, sourceLanguage } = pageContext
+    // The language that is open comes with the messages. This one stays, and
+    // says whether that is a translation: the edit mode of a user who can't
+    // edit doesn't.
+    const source = sourceLanguage
+      ? ` Its source language is "${sourceLanguage}": with another content language, a translation of the page is open.`
+      : ''
     const lines = [
-      `The page in the editor has the UUID "${entityUuid}". Its entity type is "${entityType}" and its bundle "${pageContext.entityBundle}"; the user knows this kind of page as "${pageContext.bundleLabel}".`,
+      `The page in the editor has the UUID "${entityUuid}". Its entity type is "${entityType}" and its bundle "${pageContext.entityBundle}"; the user knows this kind of page as "${pageContext.bundleLabel}".${source}`,
     ]
 
     // The fields by name, so that an add to the page needs no read: the

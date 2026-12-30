@@ -253,12 +253,12 @@ condition ("For German content: …"), or put the rules into a
 The `getPrompt` function receives the context of the section's scope. Each scope
 has what the one before it has, and more:
 
-| Property      | Scopes           | Type                                                           | Description                                                                                                                                               |
-| ------------- | ---------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tools`       | all              | `{ name, description, summary?, category, modes, deferred }[]` | Every tool of the conversation. `deferred`: the model loads it with `load_tools` before using it. `summary`: what the tool is for, if its definition says |
-| `isDebugMode` | all              | `boolean`                                                      | Whether debug mode is enabled                                                                                                                             |
-| `skills`      | `skills`, `page` | `{ name, label, description, tools }[]`                        | Every skill of the page, with its English label. Not its text: the model loads that                                                                       |
-| `pageContext` | `page`           | `StablePageContext`                                            | What stays as it is while the editor is open: the page's type and bundle, its fields, the bundles, the UI language                                        |
+| Property      | Scopes           | Type                                                           | Description                                                                                                                                                                                       |
+| ------------- | ---------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tools`       | all              | `{ name, description, summary?, category, modes, deferred }[]` | Every tool of the conversation. `deferred`: the model loads it with `load_tools` before using it. `summary`: what the tool is for, if its definition says                                         |
+| `isDebugMode` | all              | `boolean`                                                      | Whether debug mode is enabled                                                                                                                                                                     |
+| `skills`      | `skills`, `page` | `{ name, label, description, tools }[]`                        | Every skill of the page, with its English label. Not its text: the model loads that                                                                                                               |
+| `pageContext` | `page`           | `StablePageContext`                                            | What stays as it is while the editor is open: the page's type and bundle, its fields, its source language (`sourceLanguage`, for a page that can have translations), the bundles, the UI language |
 
 ### Context-Aware Example
 

@@ -253,4 +253,15 @@ describe('agent: edit mode context and tool availability', async () => {
     expect(editing.messages[0]!.harness).toBe(true)
     expect(editing.messages[1]!.seen).toEqual([{ type: 'text', text: 'hello' }])
   })
+
+  // The content language comes with the message, the page's source language
+  // is in the system prompt: together they say whether a translation is
+  // open, also in a mode that doesn't (a user who can't edit).
+  test("the system prompt names the page's source language, whatever language is open", () => {
+    for (const transcript of [editing, translating, readonly]) {
+      expect(systemSection(transcript, 'page-context')).toContain(
+        ' Its source language is "en": ',
+      )
+    }
+  })
 })
