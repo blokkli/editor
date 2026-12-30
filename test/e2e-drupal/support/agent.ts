@@ -184,8 +184,8 @@ export async function submitAgentPrompt(
 
 /**
  * Pick an option in the `ask_question` tool UI and confirm. Waits for the
- * question card to render, clicks the radio whose `value` matches, then clicks
- * Confirm. Use with mock-script tests where a scripted `ask_question` tool
+ * question card to render, clicks the radio of the option at `position` (0 is
+ * the first), then clicks Confirm. Use with mock-script tests where a scripted `ask_question` tool
  * call is followed by a subsequent agent turn that depends on a user choice
  * (the mock provider replays linearly, so the script's next agent turn fires
  * regardless of which option was picked — the test asserts the post-pick
@@ -193,11 +193,11 @@ export async function submitAgentPrompt(
  */
 export async function answerAgentQuestion(
   page: Page,
-  value: string,
+  position: number,
 ): Promise<void> {
   const card = page.locator('[data-test="agent-ask-question"]')
   await card.waitFor({ state: 'visible', timeout: 10_000 })
-  await card.locator(`input[type="radio"][value="${value}"]`).click()
+  await card.locator('[data-test="form-radio-input"]').nth(position).click()
   await page.locator('[data-test="agent-ask-question-confirm"]').click()
 }
 

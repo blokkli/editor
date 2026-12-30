@@ -5,6 +5,7 @@ import type { MockScript } from '#blokkli/agent/shared/types'
 import { pageStructure } from '../../support/blocks'
 import {
   answerAgentQuestion,
+  getAgentTranscript,
   openAgentPanel,
   submitAgentPrompt,
   waitForAgentReply,
@@ -37,14 +38,11 @@ const SCRIPT: MockScript = [
           question: 'Which title fits best?',
           options: [
             {
-              value: 'agent',
               label: 'Meet your new blökkli AI agent',
+              description: 'It says what is new.',
             },
-            { value: 'partner', label: 'Your AI editing partner' },
-            {
-              value: 'magic',
-              label: 'AI magic, built into blökkli',
-            },
+            { label: 'Your AI editing partner' },
+            { label: 'AI magic, built into blökkli' },
           ],
           multiSelect: false,
         },
@@ -153,10 +151,30 @@ describe('agent: ask_question, then add_paragraphs', async () => {
     await openAgentPanel(page)
     await submitAgentPrompt(page, PROMPT)
 
-    await answerAgentQuestion(page, 'agent')
+    await answerAgentQuestion(page, 0)
 
     // The reply comes after the tool's mutation, so Drupal has stored it.
     await waitForAgentReply(page, 'Done!')
+
+    // The agent got the answer as the label it had written.
+    const blocks = (await getAgentTranscript(page)).messages.flatMap(
+      (row) => row.seen,
+    )
+    const call = blocks.find(
+      (block) => block.type === 'tool_use' && block.name === 'ask_question',
+    )
+    const answer = blocks.find(
+      (block) =>
+        block.type === 'tool_result' &&
+        call?.type === 'tool_use' &&
+        block.tool_use_id === call.id,
+    )
+    expect(
+      answer?.type === 'tool_result' && JSON.parse(String(answer.content)),
+    ).toEqual({
+      selected: 'Meet your new blökkli AI agent',
+      label: 'Which title fits best? -> Meet your new blökkli AI agent',
+    })
 
     expect(await pageStructure(page, { rootField: 'field_paragraphs' }))
       .toMatchInlineSnapshot(`

@@ -25,6 +25,29 @@ export default defineEditorComponent({
       },
     },
     {
+      label: 'Options with a description',
+      description:
+        'An option may say what it means below its label. Not every option needs to.',
+      props: {
+        id: 'size-described',
+        label: 'Size',
+        options: [
+          {
+            value: 'sm',
+            label: 'Small',
+            description: 'Half of the column. Two fit next to each other.',
+          },
+          {
+            value: 'md',
+            label: 'Medium',
+            description: 'As wide as the text.',
+          },
+          { value: 'lg', label: 'Large' },
+        ],
+        modelValue: 'md',
+      },
+    },
+    {
       label: 'Inline',
       props: {
         id: 'size-inline',

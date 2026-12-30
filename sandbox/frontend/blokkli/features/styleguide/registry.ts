@@ -26,6 +26,7 @@ import panelSection from '#blokkli/editor/components/Panel/Section/story'
 import agentAttachment from '#blokkli/agent/app/components/Attachment/story'
 import agentConversation from '#blokkli/agent/app/components/Conversation/story'
 import agentPlan from '#blokkli/agent/app/features/agent/Panel/Plan/story'
+import agentQuestion from '#blokkli/agent/app/tools/ask_question/story'
 import cssButton from './snippets/button'
 import cssPill from './snippets/pill'
 import cssShortcut from './snippets/shortcut'
@@ -67,6 +68,7 @@ export const editorEntries: EditorEntry[] = [
   agentAttachment,
   agentConversation,
   agentPlan,
+  agentQuestion,
   examplePanel,
   exampleProxyMode,
   cssButton,

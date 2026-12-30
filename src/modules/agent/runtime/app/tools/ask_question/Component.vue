@@ -10,7 +10,7 @@
         v-if="params.multiSelect"
         id="ask-question"
         v-model="selectedMulti"
-        :options="params.options"
+        :options="choices"
         class="bk-agent-tool-question-options"
       />
 
@@ -26,6 +26,7 @@
             ref="otherTextarea"
             v-model="otherText"
             class="bk-form-input bk-is-small mt-10"
+            data-test="agent-ask-question-own-answer"
             :rows="2"
             :placeholder="
               $t('aiAgentAskQuestionOtherPlaceholder', 'Type your answer', {
@@ -52,11 +53,20 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, watch, nextTick, onMounted, useBlokkli } from '#imports'
+import {
+  ref,
+  computed,
+  watch,
+  nextTick,
+  onMounted,
+  useBlokkli,
+  useTemplateRef,
+} from '#imports'
 import { Icon, FormRadio, FormCheckboxes } from '#blokkli/editor/components'
 import ToolCard from '../../features/agent/Panel/ToolCard/index.vue'
 import type { McpToolContext } from '#blokkli/agent/app/types'
 import type { AskQuestionParams, AskQuestionResult } from './index'
+import { pickedAnswer, typedAnswer } from './answer'
 
 const OTHER_VALUE = '__other__'
 
@@ -81,10 +91,18 @@ onMounted(() => {
 const selectedSingle = ref<string>('')
 const selectedMulti = ref<string[]>([])
 const otherText = ref('')
-const otherTextarea = ref<HTMLTextAreaElement | null>(null)
+const otherTextarea = useTemplateRef('otherTextarea')
+
+// An option has no id: in the form, its key is its position.
+const choices = computed(() =>
+  props.params.options.map((option, index) => ({
+    ...option,
+    value: String(index),
+  })),
+)
 
 const radioOptions = computed(() => [
-  ...props.params.options,
+  ...choices.value,
   {
     value: OTHER_VALUE,
     label: $t('aiAgentAskQuestionOther', 'None of the above'),
@@ -111,32 +129,13 @@ const hasSelection = computed(() => {
   return selectedSingle.value !== ''
 })
 
-function getSelectedLabel(): string {
-  if (props.params.multiSelect) {
-    const labels = selectedMulti.value
-      .map((v) => props.params.options.find((o) => o.value === v)?.label)
-      .filter(Boolean)
-    return labels.join(', ')
-  }
-  if (isOtherSelected.value) {
-    return otherText.value.trim()
-  }
-  return (
-    props.params.options.find((o) => o.value === selectedSingle.value)?.label ||
-    selectedSingle.value
-  )
-}
-
 function confirm() {
-  const selectedLabel = getSelectedLabel()
-  const label = `${props.params.question} -> ${selectedLabel}`
   if (props.params.multiSelect) {
-    emit('done', { selected: selectedMulti.value, label })
+    emit('done', pickedAnswer(props.params, selectedMulti.value.map(Number)))
+  } else if (isOtherSelected.value) {
+    emit('done', typedAnswer(props.params.question, otherText.value))
   } else {
-    const value = isOtherSelected.value
-      ? otherText.value.trim()
-      : selectedSingle.value
-    emit('done', { selected: value, label })
+    emit('done', pickedAnswer(props.params, [Number(selectedSingle.value)]))
   }
 }
 
@@ -150,7 +149,7 @@ function cancel() {
   .bk-radio,
   .bk-checkbox {
     input + span {
-      @apply font-medium text-sm;
+      @apply text-sm;
     }
   }
 }

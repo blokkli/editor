@@ -93,9 +93,6 @@
 
   .bk-radio {
     @apply flex-wrap;
-    .bk-radio-description {
-      @apply w-full pl-[24px];
-    }
     span:before {
       @apply !rounded-full;
     }

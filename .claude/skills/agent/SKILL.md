@@ -697,6 +697,13 @@ Tools use an MCP-inspired pattern with Zod schemas for parameters.
   the read of a translation that is made anew, in place of
   `get_all_page_content` and at the same size. The model test's case 33 checks
   it, cases 29 and 31 what it does to a translation.
+- **A question's option has no id** (`ask_question`): the model writes a label,
+  and a description where the option needs one, and gets the picked label back
+  (`selected`; a list where several can be picked; an answer that the user typed
+  is `ownAnswer`, with `selected: null`). The card keys its inputs by position,
+  and `execute` refuses two options with the same label
+  (`ask_question/answer.ts`). The description is there so that the model doesn't
+  explain the options in a text before the call: the tool's description says so.
 - **The model learns a result's fields from the tool's description and from the
   result.** A result schema's `describe()` isn't sent (the server gets the tool
   stripped): name a field so that it says what it is.

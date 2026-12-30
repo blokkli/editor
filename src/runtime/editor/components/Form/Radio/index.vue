@@ -12,8 +12,15 @@
           :required
           :name="id"
           :disabled
+          data-test="form-radio-input"
         />
         <span>{{ option.label }}</span>
+        <span
+          v-if="option.description"
+          data-test="form-option-description"
+          class="block w-full pb-5 pl-24 text-sm font-normal text-mono-600 text-pretty"
+          >{{ option.description }}</span
+        >
       </label>
     </div>
     <div v-if="description" class="bk-form-description">{{ description }}</div>
@@ -24,7 +31,7 @@
 defineProps<{
   id: string
   label?: string
-  options: { value: string; label: string }[]
+  options: { value: string; label: string; description?: string }[]
   required?: boolean
   disabled?: boolean
   description?: string

@@ -55,10 +55,7 @@ describe('agent: a stopped response', async () => {
           name: 'ask_question',
           input: {
             question: 'Which title fits best?',
-            options: [
-              { value: 'trams', label: 'Trams' },
-              { value: 'buses', label: 'Buses' },
-            ],
+            options: [{ label: 'Trams' }, { label: 'Buses' }],
             multiSelect: false,
           },
         },

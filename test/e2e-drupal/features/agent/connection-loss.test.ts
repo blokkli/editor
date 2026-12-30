@@ -45,10 +45,7 @@ const question: MockScript[number] = {
       name: 'ask_question',
       input: {
         question: 'Which one?',
-        options: [
-          { value: 'a', label: 'The first' },
-          { value: 'b', label: 'The second' },
-        ],
+        options: [{ label: 'The first' }, { label: 'The second' }],
         multiSelect: false,
       },
     },
@@ -269,7 +266,7 @@ describe('agent: a connection that closes', async () => {
 
       // Sent again, it's the stored conversation's second message.
       await page.locator('[data-test="agent-submit"]').click()
-      await answerAgentQuestion(page, 'a')
+      await answerAgentQuestion(page, 0)
       await waitForAgentReply(page, 'After.')
     })
 
@@ -405,7 +402,7 @@ describe('agent: a connection that closes', async () => {
         if (earlier) {
           const first = stored(page, 'Earlier', 'After.')
           await submitAgentPrompt(page, 'Earlier')
-          await answerAgentQuestion(page, 'a')
+          await answerAgentQuestion(page, 0)
           await first
           await page.locator('[data-test="agent-new-conversation"]').click()
         }

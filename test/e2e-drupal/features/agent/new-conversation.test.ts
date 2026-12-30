@@ -29,10 +29,7 @@ const question: MockScript[number] = {
       name: 'ask_question',
       input: {
         question: 'Which one?',
-        options: [
-          { value: 'a', label: 'The first' },
-          { value: 'b', label: 'The second' },
-        ],
+        options: [{ label: 'The first' }, { label: 'The second' }],
         multiSelect: false,
       },
     },
@@ -90,7 +87,7 @@ describe('agent: a new conversation while the agent works', async () => {
     // The new conversation is the server's too: its first message gets the
     // script's first reply.
     await submitAgentPrompt(page, 'Second')
-    await answerAgentQuestion(page, 'a')
+    await answerAgentQuestion(page, 0)
     await waitForAgentReply(page, 'After.')
     expect(await rows(page)).toEqual({
       user: 1,

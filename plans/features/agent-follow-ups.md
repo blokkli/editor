@@ -108,6 +108,17 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   `chartTransform.ts`). To decide: whether the module turns it on, and with
   which words (ECharts' own are English without a locale, and garble stacked
   charts).
+- **The model's notes before a call aren't shown.** On Claude Sonnet and Opus
+  from 5.5 on, what the model writes before a tool call comes back as a thinking
+  block, empty by default; `thinking.display: "updates"` (a beta,
+  `thinking-display-updates-2026-08-18`; Anthropic's docs, read 2026-12-30)
+  returns it as a short note, billed as output either way. The provider sends no
+  `display`. To decide: a line of the panel's status for these notes. It would
+  also bring back a text before a question (the entry on `ask_question` below).
+- **A long question has no place for its reasoning.** 5 of 22 stored questions
+  are over 200 characters (the longest 534): the model puts what it found into
+  the question, since nothing else of its turn is shown. Left out of the
+  options' description; goes with the entry above.
 - **Anthropic's tool search in place of `load_tools`** (an idea): the list of
   tools to load is 4,800 characters of the head. Its calls and results are block
   types of their own, OpenAI keeps `load_tools`, and it needs a model test of
@@ -280,6 +291,26 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   - A project's section without a scope is a `page` section, and stands after
     the last breakpoint as well: what it says about a kind of page belongs in
     `pageType`.
+- **A question's options have a description, and no value** (2026-12-30; not yet
+  checked with the model). An option of `ask_question` was a value and a label;
+  it is a label and an optional description, shown below the label. The answer
+  is the picked label (`selected`, a list where several can be picked), an
+  answer that the user typed is `ownAnswer` with `selected: null`, and two
+  options with the same label are refused. The tool's description says to put
+  what an option means into its description, not into a text before the call.
+  - Why: in the production project the agent lists the options twice, as text
+    with what each means and then as the question's options. The stored runs
+    don't show it (145 conversations, 22 questions, none with text before the
+    call in its turn): all ran on Sonnet 5.5 or 5.6, where that text is a
+    thinking block that isn't returned. They show the other side: of 68 options
+    the median label has 70 characters, 14 have 90 or more, and about 40 explain
+    themselves in a bracket or after a colon. The 68 values were slugs that no
+    answer needed.
+  - To check: cases 8, 13 and 21 (also 11 and 18) ask a question. Whether the
+    labels get short and the descriptions are used, whether the model goes on
+    from the label it gets back, and what it does with an `ownAnswer`. The
+    double listing itself only shows on a model that returns the text before a
+    call.
 - **The other prompt texts** (2026-12-29): the field edit streams' request has
   the page's texts in the user's message and its templates are written anew
   (case 22's system prompt: 4,002 characters for 12,208; case 23's instruction:
