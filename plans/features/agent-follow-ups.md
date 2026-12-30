@@ -109,9 +109,9 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   which words (ECharts' own are English without a locale, and garble stacked
   charts).
 - **The model writes no notes before its calls** (2026-12-30; the run
-  `thinking`: cases 1 to 5 and 8, with a throwaway switch in the provider). On
-  Claude Sonnet and Opus from 5.5 on, a note that the model writes before a tool
-  call comes back as a thinking block, empty by default;
+  `thinking`: cases 1 to 5, 8 and 12, with a throwaway switch in the provider).
+  On Claude Sonnet and Opus from 5.5 on, a note that the model writes before a
+  tool call comes back as a thinking block, empty by default;
   `thinking.display: "updates"` (a beta, `thinking-display-updates-2026-08-18`;
   Anthropic's docs, read 2026-12-30) returns its text. With it, 37 responses of
   Sonnet 5.6 at effort medium had 15 thinking blocks, none with text, and no
@@ -124,8 +124,21 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
     all output and write a large call or a long reply (`create_composition` up
     to 4,183, `create_plan`, `delegate_text_rewrite`). The panel shows the
     tool's label meanwhile.
-  - Not tried: `"summarized"` and `"titles"` (the reasoning as text or as status
-    lines), and a composition, where the model thinks longest.
+  - Titles (`"titles"`, a beta, `thinking-display-titles-2026-12-01`: status
+    lines while the model thinks), in case 12, a composition: 9 titles in 4
+    thinking blocks, 4 to 8 words each, such as «Gestaltung der Anzeige mit
+    Datenliste.» and "Finalizing the column widths." Five were German and four
+    English, by block, in a German conversation. Five arrived in the instant
+    their block closed, none more than 0.9 s before: a status line would show
+    them for less than a second. The blocks were open for 1.2 to 2.4 s.
+  - A large call takes longer than any thinking: the composition's source of
+    1,575 characters was written in 3.0 s, its response of 1,023 output tokens
+    in 5.5 s. At that rate the largest stored one (4,183 tokens) took about 22
+    s.
+  - Not tried: `"summarized"`, whose text arrives when its block ends. Left as
+    it is: nothing of the thinking is shown. If the wait comes up: how far a
+    large call is, while the model writes it (the provider has the input as it
+    arrives).
 - **A long question has no place for its reasoning.** 5 of 22 stored questions
   are over 200 characters (the longest 534): the model puts what it found into
   the question, since nothing else of its turn is shown. Left out of the
