@@ -44,9 +44,11 @@ entry is deleted, and so is its plan file: git has the record
 
 Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
 
-- **The head:** 10,850 tokens on the Strandbad page, 9,060 of them shared by
-  every page and user (the old prompt: 16,180). A token is 2.8 characters of the
-  head and 1.8 of a tool's JSON result.
+- **The head:** about 11,100 tokens on the Strandbad page (2026-12-30): 9,287
+  shared by every page and user, 1,307 by the editorial pages in German, the
+  rest the page's own. Before the page's own part stood last: 10,850, 9,060 of
+  them shared (the old prompt: 16,180). A token is 2.8 characters of the head
+  and 1.8 of a tool's JSON result.
 - **A conversation:** 7.0 cents, 5.4 without the head's write (20 conversations,
   2026-12-27 and 28). The routing's loads at the start: 2,100 tokens.
 - **Against the old prompt,** over 13 conversations: 96 requests for 112, a
@@ -220,28 +222,61 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
     (`delegate_text_rewrite`, `auto_translate_paragraphs`,
     `mark_translations_up_to_date`, `get_all_page_content`, and the results of
     the first two) and now say "the page's source language", a kept translation
-    "still says what the text in the source language says". They were checked
-    with the model in the old words: cases 29 to 32 are to run again.
+    "still says what the text in the source language says". Checked in these
+    words (the run `page-context-prompt`, cases 29 to 32, once each): as before.
+    Case 29: one call of the writer for the page's 30 texts, only the kiosk's
+    offered, in French, and the reply says that the others still agree. Case 30:
+    the agent writes the title and the lead itself, with «les bains du lac», and
+    names where the page still says «la plage». Case 31: the hours corrected (10
+    h à 19 h), the mark named, the offer to clear it. Case 32: one call of
+    `mark_translations_up_to_date` for the four paragraphs. 5 and 6 requests,
+    7.5 and 4.4 cents.
+  - To watch: in case 31 the writer got the four marked texts, not the title and
+    the lead with them (six in the runs before). The reply says that these two
+    weren't marked, and the result is the same.
   - The page's source language is a fact for the model since: a sentence of the
     system prompt's section "This page", for a page that can have translations.
     A read-only editor has one mode for the source language and for a
     translation, and the model learned which is open only from the tool's
-    answer. To check with the model: case 33, and the same question as Marc
-    Brunner on a page in its source language.
-- **The page's own part stands last in the system prompt** (2026-12-30; not yet
-  checked with the model). `page-context` stood before the lists of paragraph
-  types, fragments and search tabs, which the pages of a type share. Another
-  page of the type read nothing of them from the cache: a provider writes an
-  entry only at a breakpoint, and the page's was at the head's end. The lists
-  are a scope of their own now (`pageType`), with the system prompt's third
-  breakpoint at its end; `page-context` follows it and is cached with the
-  messages, since a request may have four.
+    answer. Checked in the same run. Case 33 as before: one call, the hours
+    named with both, 2 requests. Case 34, new (Marc Brunner on the Strandbad's
+    German page, «Stimmt die französische Übersetzung dieser Seite noch …?»):
+    the reply says that the German page is open, that the French texts can't be
+    seen from there, and to ask again on the French page, which a reader can do
+    too. No call of `get_source_language_texts`, nothing made up, no code and no
+    mode's name.
+  - To watch: case 34 took 3 requests for 1. The routing had loaded the skill
+    `rewrite-and-translate`, the style guide and `get_source_language_texts`;
+    the model then loaded `search_content`, `web_fetch` and
+    `get_all_page_content` and searched the site for the page, before it
+    answered. It fetched nothing.
+- **The page's own part stands last in the system prompt** (2026-12-30; the run
+  `page-context-prompt`: the short run and cases 29 to 34). `page-context` stood
+  before the lists of paragraph types, fragments and search tabs, which the
+  pages of a type share. Another page of the type read nothing of them from the
+  cache: a provider writes an entry only at a breakpoint, and the page's was at
+  the head's end. The lists are a scope of their own now (`pageType`), with the
+  system prompt's third breakpoint at its end; `page-context` follows it and is
+  cached with the messages, since a request may have four.
   - Measured (the head map of 2026-12-30, Anna Keller/home): another page of the
     type begins the same for 29,782 of 31,034 characters and reads all of them
     (96%); before, it read 86%. The same page again reads 96% too, where it read
     all: it writes `page-context` (1,252 characters) anew.
-  - To check with the model: the short run. The model reads "This page" after
-    the three lists now.
+  - With the model, which reads "This page" after the three lists now: the short
+    run as before. Cases 1, 3 and 4 in one conversation of 18 requests (13.2
+    cents with the head's first write), case 7 in 3, case 15 in 5, case 17 in 5.
+    The adds to the page (cases 3 and 15) name the page's field and parent
+    without a read for them. No request rewrote its beginning.
+  - The provider's counts, in tokens: 9,287 up to the skills' breakpoint, 1,066
+    to 1,307 for a type's part (a news item in French, an editorial page in
+    German), about 500 for the page's own. The first conversation on a type
+    wrote only the type's part for an hour. One on a page whose type was warm
+    wrote nothing for an hour and read 10,353 to 10,594 tokens (cases 15, 17, 33
+    and 34: the same page again, case 34 as another user); it wrote the page's
+    part for five minutes with its first message (584 tokens in case 17, where
+    it wrote 103 before).
+  - Not in the run: a second page of a type within the hour, the case the change
+    is for. Its first request has no write for an hour.
   - A project's section without a scope is a `page` section, and stands after
     the last breakpoint as well: what it says about a kind of page belongs in
     `pageType`.
