@@ -1,7 +1,9 @@
 # A new text for a field that the page doesn't show is approved unseen
 
-**State: measured and proposed on 2026-12-31. To decide with Jan.** From the
-follow-ups; Jan picked it as the next entry.
+**State: measured and proposed on 2026-12-31; then Jan's idea of a panel in
+place of the toolbar, which is what to look at next ("A panel in place of the
+sidebar", below). Nothing decided, nothing to build yet.** From the follow-ups;
+Jan picked it as the next entry.
 
 ## The problem
 
@@ -21,7 +23,57 @@ By the code, not measured: a block inside a block out of sight (a paragraph of a
 story's other section) has no page in the band either. All such texts of a page
 share one stop, drawn around the whole page.
 
-## The ways
+## A panel in place of the sidebar (Jan, 2026-12-31)
+
+"The horizontal toolbar might not be a good fit to handle this. […] if it was
+vertical, then it could also display a list of all changes. The user could click
+on it, scroll to it and accept/decline it there as well." With the first
+proposal below, the user "would have to either use Tab or the arrow buttons in
+the toolbar to stumble upon the currently hidden diff". And: "During approval,
+the sidebar is of no use anyway. So the editor could render the diff toolbar
+(which would become more like a panel) in place of the sidebar (but without
+unmounting it […])". "That's just an idea, not an instruction to build".
+
+What the code has for it:
+
+- **The right sidebar is one element of the layout's grid**
+  (`.bk-sidebar-right-wrapper`, with two slots for a split sidebar). A third
+  child that is shown while approving, with the two slots hidden, unmounts
+  nothing. Below `md` the sidebar lies over the page, so the panel needs another
+  form there: today's bar at the bottom, or a sheet.
+- **The toolbar is only the approval's chrome.** The stops, the decisions, the
+  previews and the highlights are apart from it (`types.ts`,
+  `useApprovalOverrides`, `Highlight/`), and the toolbar and the highlights'
+  pills write one state already. A panel replaces `Toolbar/` and reads the same.
+- **Four users:** three tools of the agent, and the translations' "Auto-
+  translate", which can run with no sidebar open. The panel then opens the
+  sidebar's area, and the page gets narrower.
+- **In the agent's panel, a waiting approval is only its tool's row:** nothing
+  is lost under the approval's panel. The rewrite's notices (fields left out,
+  cut off) have to move into it.
+- **About twelve E2E specs** use the toolbar's hooks (`diff-approval-toolbar`,
+  `-apply`, `-cancel`, `-edit`, `-reason`): the panel keeps the names.
+
+What it changes of the problem:
+
+- **The list shows every change as text,** so nothing is approved unseen,
+  whatever hides it. The list alone closes this entry, without machinery in the
+  page.
+- **Showing the place becomes a convenience,** per kind of hiding, and can come
+  later where it is cheap: a field in proxy mode (way A below, `pager.show`,
+  measured), a composition's tab or slide (its mechanics' reveal, for a text's
+  element). A dialog and a field that nothing renders stay in the list only,
+  marked as not shown on the page.
+- **Room for what is cramped today:** the reason of a rejection, the notices,
+  and all changes at a glance.
+
+To settle with mockups in the styleguide, as for the plan's card (proposed, not
+decided): a row, collapsed and current; a long text with several changed
+paragraphs, which are stops of their own today; a change that the page doesn't
+show; the reason; the notices; a small screen; and what the page's own pills
+still do.
+
+## The first proposal: the ways
 
 - **A, the approval shows the block.** When the user steps to a stop whose block
   is out of sight, its field shows that block, as selecting it does
@@ -33,7 +85,7 @@ share one stop, drawn around the whole page.
   doesn't fit one.
 - **C, leave it:** "Edit" shows the new text.
 
-## Recommended: A
+## Recommended then: A
 
 The text is judged where it stands, with the same diff as every other stop, and
 nothing new to learn. While a block isn't shown, its page in the band keeps its
