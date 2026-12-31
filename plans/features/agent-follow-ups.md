@@ -108,9 +108,8 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   during an approval; "Cancel" rejects the changes and the agent answers.
 - **A component that a template uses without importing it passes every gate**
   (2026-12-31: the approval's panel had no field for the reason of a whole
-  block; an E2E spec found it). The typecheck could see it
-  (`vueCompilerOptions`: `strictTemplates` or `checkUnknownComponents`): not
-  tried, nor how many places it would report.
+  block; an E2E spec found it). Proposed, undecided:
+  `unknown-components-check.md`.
 
 ## Proposed or noted, left for later (Jan)
 
