@@ -267,7 +267,7 @@ export default function toolsProvider({
       const uuid = result.affectedUuids?.[0]
       if (uuid) {
         // So that the user can spot what the agent reads: nothing scrolls
-        // when some of it is in view.
+        // when some of it is in view. As with every scroll of the agent's.
         app.eventBus.emit('scrollIntoView', { uuid, inView: 'some' })
       }
       return {

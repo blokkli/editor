@@ -84,7 +84,7 @@ const { $t, eventBus } = useBlokkli()
 onMounted(() => {
   if (props.params.paragraphUuids?.length) {
     eventBus.emit('select', props.params.paragraphUuids)
-    eventBus.emit('scrollSelectionIntoView', {})
+    eventBus.emit('scrollSelectionIntoView', { inView: 'some' })
   }
 })
 

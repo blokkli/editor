@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import type { Page } from 'playwright-core'
 import type { MockScript } from '#blokkli/agent/shared/types'
 import {
+  answerAgentQuestion,
   openAgentPanel,
   submitAgentPrompt,
   waitForAgentReply,
@@ -25,6 +26,7 @@ import { openSidebar } from '../../support/sidebar'
 
 const COMPOSITION = seedUuid('paragraph', 'texts-composition')
 const WIDE_COMPOSITION = seedUuid('paragraph', 'seeded-composition')
+const ASKED_ABOUT = seedUuid('paragraph', 'flip-composition')
 
 /**
  * Where the page of the composition starts: zoomed out to half, with the
@@ -76,6 +78,28 @@ function script(uuid: string, look = false): MockScript {
     { type: 'agent', content: [{ type: 'text', text: 'Renamed.' }] },
   ]
 }
+
+/** The agent asks about a paragraph: the editor selects it and scrolls to it. */
+const QUESTION: MockScript = [
+  { type: 'user', content: 'Which one?' },
+  {
+    type: 'agent',
+    content: [
+      {
+        type: 'tool_use',
+        id: 'tu_ask',
+        name: 'ask_question',
+        input: {
+          question: 'Keep this one?',
+          options: [{ label: 'Yes' }, { label: 'No' }],
+          multiSelect: false,
+          paragraphUuids: [ASKED_ABOUT],
+        },
+      },
+    ],
+  },
+  { type: 'agent', content: [{ type: 'text', text: 'Fine.' }] },
+]
 
 type Transform = { x: number; y: number; scale: number }
 
@@ -207,11 +231,12 @@ describe('Analyze: the artboard after a check that hides the editor', async () =
 
   let composition: Page
   let wide: Page
+  let question: Page
   let unpersisted: Page
 
   beforeAll(async () => {
     resetSandbox(sandbox)
-    ;[composition, wide, unpersisted] = await Promise.all([
+    ;[composition, wide, question, unpersisted] = await Promise.all([
       openEditor(
         sandbox,
         'Anna Keller',
@@ -230,6 +255,12 @@ describe('Analyze: the artboard after a check that hides the editor', async () =
         editorPath('/en/seeded-composition', 'seeded-composition'),
         { mockScript: script(WIDE_COMPOSITION, true) },
       ),
+      openEditor(
+        sandbox,
+        'Anna Keller',
+        editorPath('/en/flip-composition', 'flip-composition'),
+        { mockScript: QUESTION },
+      ),
       // The setting "Persist position and zoom" is off: it's for the next
       // visit, not for this one.
       openEditor(sandbox, 'Anna Keller', BLOCKS_EDITOR_PATH, {
@@ -244,7 +275,7 @@ describe('Analyze: the artboard after a check that hides the editor', async () =
 
   afterAll(async () => {
     await Promise.all(
-      [composition, wide, unpersisted].map((page) => page.close()),
+      [composition, wide, question, unpersisted].map((page) => page.close()),
     )
   })
 
@@ -328,6 +359,19 @@ describe('Analyze: the artboard after a check that hides the editor', async () =
     expect((await shown(page, COMPOSITION)).ofWhatFits).toBeGreaterThan(0.75)
     // Not sideways: across, the composition was in view.
     expect(after.x).toBe(before.x)
+  })
+
+  test("the agent's question about a paragraph that is partly in view moves nothing", async () => {
+    const page = question
+    await openAgentPanel(page)
+    const before = await showAtBottom(page, ASKED_ABOUT, 0.3)
+
+    await submitAgentPrompt(page, 'Which one?')
+    await page.locator('[data-test="agent-ask-question"]').waitFor()
+    expect(await settledTransform(page)).toEqual(before)
+
+    await answerAgentQuestion(page, 0)
+    await waitForAgentReply(page, 'Fine.')
   })
 
   test('a position that is not persisted is kept too', async () => {

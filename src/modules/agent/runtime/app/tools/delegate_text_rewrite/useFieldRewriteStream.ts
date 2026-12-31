@@ -419,7 +419,11 @@ export function useFieldRewriteStream(options: {
     const override = findOverride(uuid, fieldName)
     if (!override?.element) {
       // Fall back to block-level scroll.
-      eventBus.emit('scrollIntoView', { uuid, immediate: false })
+      eventBus.emit('scrollIntoView', {
+        uuid,
+        immediate: false,
+        inView: 'some',
+      })
       return
     }
     const target =
@@ -430,7 +434,11 @@ export function useFieldRewriteStream(options: {
       uuid + ':' + fieldName + ':' + (target?.textContent?.slice(0, 20) || '')
     if (key === lastScrollTarget) return
     lastScrollTarget = key
-    eventBus.emit('scrollIntoView', { element: target, immediate: false })
+    eventBus.emit('scrollIntoView', {
+      element: target,
+      immediate: false,
+      inView: 'some',
+    })
   }
 
   function handleSSEEvent(eventType: string, data: string) {

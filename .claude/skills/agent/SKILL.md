@@ -720,8 +720,10 @@ Tools use an MCP-inspired pattern with Zod schemas for parameters.
 
 After a call, the editor scrolls to what the tool read (the first of its
 `affectedUuids`) or changed (which it selects), so that the user can spot it:
-nothing scrolls when a fifth of it is in view (`inView: 'some'` in
-`toolsProvider`; `ScrollInView` in the editor's events).
+nothing scrolls when a fifth of it is in view (`inView: 'some'`; `ScrollInView`
+in the editor's events). Every scroll of the agent's asks for that, also one
+that a tool's component or the panel makes: a new `scrollIntoView` or
+`scrollSelectionIntoView` in the module passes it too.
 
 Built-in tools are in `runtime/app/tools/`. Projects can add custom tools in
 `blokkli/tools/*.ts` using `defineBlokkliAgentTool()`.

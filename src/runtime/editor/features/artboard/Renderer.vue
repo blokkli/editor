@@ -525,7 +525,7 @@ onBlokkliEvent('scrollIntoView', (e) => {
     })
   } else {
     if (artboardElement.contains(e.element)) {
-      const axis = axesOutOfView(e.element.getBoundingClientRect())
+      const axis = axesOutOfView(e.element.getBoundingClientRect(), e.inView)
       if (!axis) {
         return
       }

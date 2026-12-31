@@ -71,7 +71,7 @@ function onClick(e: MouseEvent) {
   if (!UUID_REGEX.test(uuid)) return
 
   e.preventDefault()
-  eventBus.emit('scrollIntoView', { uuid, center: true })
+  eventBus.emit('scrollIntoView', { uuid, center: true, inView: 'some' })
 
   const block = blocks.getBlock(uuid)
   if (!block) return

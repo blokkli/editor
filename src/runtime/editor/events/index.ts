@@ -22,8 +22,8 @@ export type SelectStartEvent = {
  * axis. The scroll moves only the axes on which there is less.
  *
  * - `most`: three quarters. The user asked to see it.
- * - `some`: a fifth. The user only has to be able to spot it: what the agent
- *   changed or read.
+ * - `some`: a fifth. The user only has to be able to spot it. Every scroll of
+ *   the agent's asks for this: to what it changed, read, writes or asks about.
  */
 export type ScrollInView = 'most' | 'some'
 
@@ -41,6 +41,9 @@ export type ScrollIntoViewEvent =
       center?: boolean
       immediate?: boolean
       highlight?: boolean
+
+      /** Defaults to `most`. */
+      inView?: ScrollInView
     }
   | {
       /**
