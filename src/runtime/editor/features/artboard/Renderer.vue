@@ -46,7 +46,7 @@ import {
   defineAsyncComponent,
 } from '#imports'
 import {
-  calculateIntersection,
+  calculateShownShare,
   isInsideRect,
   subtractRectFromViewport,
 } from '#blokkli/editor/helpers/geometry'
@@ -69,7 +69,7 @@ import {
   mouse,
   dom as domPlugin,
 } from 'artboard-deluxe'
-import type { Coord } from '#blokkli/editor/types/geometry'
+import type { Coord, Rectangle } from '#blokkli/editor/types/geometry'
 
 const Overview = defineAsyncComponent(() => import('./Overview/index.vue'))
 
@@ -457,6 +457,16 @@ function whenRendered(uuids: string[], callback: () => void) {
   )
 }
 
+/**
+ * Whether a rect of the window is in view: the part of the window that shows
+ * the page has most of what it can show of it. Nothing scrolls then. That
+ * includes a block larger than that part which fills it: it can't be shown
+ * any better, and the page is where the user has it.
+ */
+function isInView(rect: Rectangle): boolean {
+  return calculateShownShare(rect, ui.visibleViewport.value) >= 0.75
+}
+
 function scrollToBlock(uuid: string, immediate?: boolean) {
   dom.refreshBlockRect(uuid)
   const rect = dom.getBlockRect(uuid)
@@ -464,13 +474,7 @@ function scrollToBlock(uuid: string, immediate?: boolean) {
     return
   }
 
-  const viewportRelativeRect = ui.getViewportRelativeRect(rect)
-
-  // Skip scrolling if at least half of the block is already visible.
-  if (
-    calculateIntersection(viewportRelativeRect, ui.visibleViewport.value) >=
-    0.75
-  ) {
+  if (isInView(ui.getViewportRelativeRect(rect))) {
     return
   }
 
@@ -498,10 +502,7 @@ onBlokkliEvent('scrollIntoView', (e) => {
     })
   } else {
     if (artboardElement.contains(e.element)) {
-      const elRect = e.element.getBoundingClientRect()
-
-      // Skip scrolling if at least half of the element is already visible.
-      if (calculateIntersection(elRect, ui.visibleViewport.value) >= 0.75) {
+      if (isInView(e.element.getBoundingClientRect())) {
         return
       }
 
@@ -565,13 +566,7 @@ function scrollToBlocks(uuids: string[], immediate?: boolean) {
     height: maxY - minY,
   }
 
-  const viewportRelativeRect = ui.getViewportRelativeRect(boundingRect)
-
-  // Skip scrolling if most of the selection is already visible.
-  if (
-    calculateIntersection(viewportRelativeRect, ui.visibleViewport.value) >=
-    0.75
-  ) {
+  if (isInView(ui.getViewportRelativeRect(boundingRect))) {
     return
   }
 

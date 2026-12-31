@@ -99,12 +99,16 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
     although the save's request was sent. Not reproduced in 14 runs alone; by
     the code, the save didn't change the state.
 
-- **A scroll to a block sets the zoom to 100 %** (found 2026-12-31). Every
-  scroll to a block does it, when the block isn't in view: the agent's
-  selection, a search result, a finding. `artboard-deluxe`'s `scrollIntoView`
-  takes `scale: 'none'` as the scale 1 (`targetScale` in its
-  `createArtboard.ts`); its docs say "Keeps the current artboard scale". Not
-  asked yet whether it's meant.
+- **Where a scroll to a block puts the page** (found 2026-12-31). The editor
+  scrolls to what the agent changed or read, to a search result and to a
+  finding, when it isn't in view. Not asked yet whether either is meant:
+  - It sets the zoom to 100 %. `artboard-deluxe`'s `scrollIntoView` takes
+    `scale: 'none'` as the scale 1 (`targetScale` in its `createArtboard.ts`);
+    its docs say "Keeps the current artboard scale".
+  - The scroll to a selection (`scrollToBlocks`) centres it in the window on
+    both axes, not in what the sidebars leave of it: at 1680 px with the agent's
+    panel open, the page went 168 px to the right, further under the panel. The
+    scroll to one block (`scrollToBlock`) keeps to the vertical.
 
 ## Proposed or noted, left for later (Jan)
 

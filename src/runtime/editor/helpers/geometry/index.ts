@@ -79,6 +79,33 @@ export function calculateIntersection(
 }
 
 /**
+ * How much of a rectangle an area shows, of what it can show of it, as a value
+ * from 0 to 1. A rectangle that is wider or taller than the area can't be
+ * shown whole: on that axis, the area's size is the most.
+ *
+ * So 1 for a rectangle that lies in the area, and for one that covers it.
+ */
+export function calculateShownShare(rect: Rectangle, area: Rectangle): number {
+  const most =
+    Math.min(rect.width, area.width) * Math.min(rect.height, area.height)
+  if (most <= 0) {
+    return 0
+  }
+  const xOverlap = Math.max(
+    0,
+    Math.min(rect.x + rect.width, area.x + area.width) -
+      Math.max(rect.x, area.x),
+  )
+  const yOverlap = Math.max(
+    0,
+    Math.min(rect.y + rect.height, area.y + area.height) -
+      Math.max(rect.y, area.y),
+  )
+
+  return (xOverlap * yOverlap) / most
+}
+
+/**
  * Return the closest rectangle.
  */
 export function findClosestRectangle<T extends Rectangle>(

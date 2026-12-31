@@ -7,6 +7,7 @@ import {
   submitAgentPrompt,
   waitForAgentReply,
 } from '../../support/agent'
+import { emitEvent } from '../../support/events'
 import {
   resetSandbox,
   sandboxHost,
@@ -22,6 +23,7 @@ import {
 import { openSidebar } from '../../support/sidebar'
 
 const COMPOSITION = seedUuid('paragraph', 'texts-composition')
+const WIDE_COMPOSITION = seedUuid('paragraph', 'seeded-composition')
 
 /**
  * Where the page of the composition starts: zoomed out to half, with the
@@ -29,27 +31,50 @@ const COMPOSITION = seedUuid('paragraph', 'texts-composition')
  */
 const START = { offset: { x: 110, y: -100 }, scale: 0.5 }
 
-const SCRIPT: MockScript = [
-  { type: 'routing', tools: ['get_composition', 'edit_composition'] },
-  { type: 'user', content: 'Rename the second panel.' },
-  {
-    type: 'agent',
-    content: [
-      {
-        type: 'tool_use',
-        id: 'tu_edit',
-        name: 'edit_composition',
-        input: {
-          uuid: COMPOSITION,
-          edits: [
-            { old_string: 'The second panel.', new_string: 'The last panel.' },
-          ],
+/**
+ * The agent edits the composition, which runs the checks on it before and
+ * after the write, and with `look` takes a picture of it in the same response.
+ * The editor scrolls to what a tool changed, and to what one read.
+ */
+function script(uuid: string, look = false): MockScript {
+  return [
+    {
+      type: 'routing',
+      tools: ['get_composition', 'edit_composition', 'take_screenshot'],
+    },
+    { type: 'user', content: 'Rename the second panel.' },
+    {
+      type: 'agent',
+      content: [
+        {
+          type: 'tool_use',
+          id: 'tu_edit',
+          name: 'edit_composition',
+          input: {
+            uuid,
+            edits: [
+              {
+                old_string: 'The second panel.',
+                new_string: 'The last panel.',
+              },
+            ],
+          },
         },
-      },
-    ],
-  },
-  { type: 'agent', content: [{ type: 'text', text: 'Renamed.' }] },
-]
+        ...(look
+          ? [
+              {
+                type: 'tool_use' as const,
+                id: 'tu_look',
+                name: 'take_screenshot',
+                input: { devices: ['phone'], paragraph: uuid, screens: 1 },
+              },
+            ]
+          : []),
+      ],
+    },
+    { type: 'agent', content: [{ type: 'text', text: 'Renamed.' }] },
+  ]
+}
 
 type Transform = { x: number; y: number; scale: number }
 
@@ -79,20 +104,35 @@ async function settledTransform(page: Page): Promise<Transform> {
   return last
 }
 
-/** How much of the block is in the part of the window that shows the page. */
-function shownShare(page: Page, uuid: string): Promise<number> {
+/**
+ * How much of the block is in the part of the window that shows the page: of
+ * the block, and of what that part can show of it (a block that is larger
+ * can't be shown whole).
+ */
+function shown(
+  page: Page,
+  uuid: string,
+): Promise<{ ofBlock: number; ofWhatFits: number }> {
   return page.evaluate((uuid) => {
     const block = document
       .querySelector(`[data-bk-uuid="${uuid}"]`)!
       .getBoundingClientRect()
     const area = window.__BLOKKLI__!.app!.ui.visibleViewport.value
-    const width =
-      Math.min(block.right, area.x + area.width) - Math.max(block.x, area.x)
-    const height =
-      Math.min(block.bottom, area.y + area.height) - Math.max(block.y, area.y)
-    return (
-      (Math.max(width, 0) * Math.max(height, 0)) / (block.width * block.height)
+    const width = Math.max(
+      Math.min(block.right, area.x + area.width) - Math.max(block.x, area.x),
+      0,
     )
+    const height = Math.max(
+      Math.min(block.bottom, area.y + area.height) - Math.max(block.y, area.y),
+      0,
+    )
+    return {
+      ofBlock: (width * height) / (block.width * block.height),
+      ofWhatFits:
+        (width * height) /
+        (Math.min(block.width, area.width) *
+          Math.min(block.height, area.height)),
+    }
   }, uuid)
 }
 
@@ -123,29 +163,38 @@ function hiddenAndBack(page: Page): Promise<void> {
 /**
  * axe needs the page without the editor around it: for its run the editor is
  * hidden and the artboard taken off the page (`ui.isAnalyzing`). Afterwards
- * the page is where it was, at the zoom it had.
+ * the page is where it was, at the zoom it had: also after the agent's write
+ * to a composition, which runs the checks and then scrolls to the composition
+ * if it isn't in view.
  */
 describe('Analyze: the artboard after a check that hides the editor', async () => {
   const sandbox = workerSandbox()
   await setup({ host: sandboxHost(sandbox) })
 
   let composition: Page
+  let wide: Page
   let unpersisted: Page
 
   beforeAll(async () => {
     resetSandbox(sandbox)
-    ;[composition, unpersisted] = await Promise.all([
+    ;[composition, wide, unpersisted] = await Promise.all([
       openEditor(
         sandbox,
         'Anna Keller',
         editorPath('/en/texts-composition', 'texts-composition'),
         {
-          mockScript: SCRIPT,
+          mockScript: script(COMPOSITION),
           localStorage: {
             [`blokkli:artboard:${seedUuid('node', 'texts-composition')}desktop`]:
               JSON.stringify(START),
           },
         },
+      ),
+      openEditor(
+        sandbox,
+        'Anna Keller',
+        editorPath('/en/seeded-composition', 'seeded-composition'),
+        { mockScript: script(WIDE_COMPOSITION, true) },
       ),
       // The setting "Persist position and zoom" is off: it's for the next
       // visit, not for this one.
@@ -160,7 +209,9 @@ describe('Analyze: the artboard after a check that hides the editor', async () =
   })
 
   afterAll(async () => {
-    await Promise.all([composition.close(), unpersisted.close()])
+    await Promise.all(
+      [composition, wide, unpersisted].map((page) => page.close()),
+    )
   })
 
   test("the agent's write to a composition in view leaves the page where it is", async () => {
@@ -169,9 +220,38 @@ describe('Analyze: the artboard after a check that hides the editor', async () =
     const before = await settledTransform(page)
     expect(before.scale).toBe(START.scale)
     // In view: the agent's scroll to what it changed has nothing to do.
-    expect(await shownShare(page, COMPOSITION)).toBeGreaterThan(0.9)
+    expect((await shown(page, COMPOSITION)).ofBlock).toBeGreaterThan(0.9)
 
     // The write runs the checks on the composition before and after it.
+    await submitAgentPrompt(page, 'Rename the second panel.')
+    await waitForAgentReply(page, 'Renamed.')
+
+    expect(await settledTransform(page)).toEqual(before)
+  })
+
+  test('nor does a composition that is larger than what the window shows of the page', async () => {
+    const page = wide
+    await openAgentPanel(page)
+    // At 100 %, with the composition's top at the top of what the agent's
+    // panel leaves of the window. It's wider than that: it can't be in view
+    // any better.
+    const top = await page.evaluate((uuid) => {
+      const block = document.querySelector(`[data-bk-uuid="${uuid}"]`)!
+      const ui = window.__BLOKKLI__!.app!.ui
+      return Math.round(
+        ui.artboardOffset.value.y +
+          ui.visibleViewport.value.y +
+          8 -
+          block.getBoundingClientRect().y,
+      )
+    }, WIDE_COMPOSITION)
+    await emitEvent(page, 'setArtboardOffset', { y: top, immediate: true })
+    const before = await settledTransform(page)
+    expect(before).toMatchObject({ y: top, scale: 1 })
+    const share = await shown(page, WIDE_COMPOSITION)
+    expect(share.ofBlock).toBeLessThan(0.75)
+    expect(share.ofWhatFits).toBeGreaterThan(0.9)
+
     await submitAgentPrompt(page, 'Rename the second panel.')
     await waitForAgentReply(page, 'Renamed.')
 
