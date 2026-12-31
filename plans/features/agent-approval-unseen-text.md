@@ -1,9 +1,9 @@
 # A new text for a field that the page doesn't show is approved unseen
 
 **State: measured and proposed on 2026-12-31; then Jan's idea of a panel in
-place of the toolbar, which is what to look at next ("A panel in place of the
-sidebar", below). Nothing decided, nothing to build yet.** From the follow-ups;
-Jan picked it as the next entry.
+place of the toolbar ("A panel in place of the sidebar", below). Its look is
+being settled with a mockup in the editor. Nothing decided, nothing built.**
+From the follow-ups; Jan picked it as the next entry.
 
 ## The problem
 
@@ -67,11 +67,25 @@ What it changes of the problem:
 - **Room for what is cramped today:** the reason of a rejection, the notices,
   and all changes at a glance.
 
-To settle with mockups in the styleguide, as for the plan's card (proposed, not
-decided): a row, collapsed and current; a long text with several changed
-paragraphs, which are stops of their own today; a change that the page doesn't
-show; the reason; the notices; a small screen; and what the page's own pills
-still do.
+### The mockup
+
+In the editor, not the styleguide, whose width is limited (Jan): the Test Cases
+sidebar's button "Approval panel (mockup)"
+(`sandbox/frontend/blokkli/features/test-cases/cases/ApprovalPanel/`). Seven
+made-up changes, nothing of the page changes. It goes when the look is settled.
+
+The first take (2026-12-31), to react to:
+
+- The panel lies in the sidebar's grid area, on top of it. A dark title bar with
+  "Cancel", a line of help, the list, and "Apply n of m" at the bottom.
+- A row: a square to accept or reject (lime check, red cross: the page's
+  colours), the field and what it belongs to, the diff in full, and "Not shown
+  on the page" where that holds. A rejected row is dimmed and has its reason
+  below it. The current row has the accent colour, and "Edit".
+
+Not in it yet: a text's paragraphs as a group, the rewrite's notices, the
+keyboard, previous and next, a small screen, and what the page's own pills still
+do.
 
 ## The first proposal: the ways
 

@@ -17,6 +17,7 @@
            trigger(s) and registers its slice of the imperative test API. -->
       <DiffApprovalCase @register="register" />
       <AgentToolCase @register="register" />
+      <ApprovalPanelCase />
     </div>
   </PluginSidebar>
 </template>
@@ -26,6 +27,7 @@ import { defineBlokkliFeature, onMounted, onBeforeUnmount } from '#imports'
 import { PluginSidebar } from '#blokkli/editor/plugins'
 import DiffApprovalCase from './cases/DiffApproval/index.vue'
 import AgentToolCase from './cases/AgentTool/index.vue'
+import ApprovalPanelCase from './cases/ApprovalPanel/index.vue'
 import type { BlokkliTestApi } from './types'
 
 defineBlokkliFeature({
