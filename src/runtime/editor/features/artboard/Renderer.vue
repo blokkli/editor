@@ -73,10 +73,27 @@ import type { Coord } from '#blokkli/editor/types/geometry'
 
 const Overview = defineAsyncComponent(() => import('./Overview/index.vue'))
 
+/** Where the artboard has the page, and at which zoom. */
+export type ArtboardPosition = {
+  offset: Coord
+  scale: number
+}
+
 const props = defineProps<{
   persist: boolean
   momentum: boolean
   scrollSpeed: number
+
+  /**
+   * Where the artboard was when it was last taken off the page. It starts
+   * there, rather than at the stored position.
+   */
+  resumeAt: ArtboardPosition | null
+}>()
+
+const emit = defineEmits<{
+  /** The artboard is taken off the page, from this position. */
+  (e: 'leave', position: ArtboardPosition): void
 }>()
 
 addElementClasses(document.documentElement, 'bk-is-artboard')
@@ -164,17 +181,13 @@ watch(options, function (newOptions) {
   artboard.setOptions(newOptions)
 })
 
-type SavedState = {
-  offset: Coord
-  scale: number
-}
 const storageKey = computed(
   () =>
     'artboard:' +
     context.value.entityUuid +
     (ui.isMobile.value ? 'mobile' : 'desktop'),
 )
-const savedState = storage.use<SavedState | null>(storageKey, null)
+const savedState = storage.use<ArtboardPosition | null>(storageKey, null)
 
 const saveState = () => {
   if (!props.persist) {
@@ -212,6 +225,7 @@ watch(selection.uuids, function () {
 
 function getArtboard(): Artboard {
   pluginWheel = wheel(wheelOptions.value)
+  const start = props.resumeAt ?? (props.persist ? savedState.value : null)
   return createArtboard(
     ui.rootElement(),
     [
@@ -225,14 +239,13 @@ function getArtboard(): Artboard {
       }),
     ],
     {
-      initTransform:
-        savedState.value && props.persist
-          ? {
-              x: savedState.value.offset.x,
-              y: savedState.value.offset.y,
-              scale: savedState.value.scale,
-            }
-          : undefined,
+      initTransform: start
+        ? {
+            x: start.offset.x,
+            y: start.offset.y,
+            scale: start.scale,
+          }
+        : undefined,
       ...options.value,
     },
   )
@@ -320,9 +333,8 @@ function handleAutoScroll(mouseX: number, mouseY: number) {
   }
 }
 
-onBlokkliEvent('animationFrame:before', ({ time, mouseY, mouseX }) => {
-  handleAutoScroll(mouseX, mouseY)
-
+/** A frame of the artboard: it places the page, and the editor knows where. */
+function runFrame(time: number) {
   const frame = artboard.loop(time)
 
   // We don't need much precision here, so we can round it.
@@ -335,11 +347,22 @@ onBlokkliEvent('animationFrame:before', ({ time, mouseY, mouseX }) => {
   if (frame.changed) {
     animation.requestDraw()
   }
+}
+
+onBlokkliEvent('animationFrame:before', ({ time, mouseY, mouseX }) => {
+  handleAutoScroll(mouseX, mouseY)
+  runFrame(time)
 })
 
 // The canvas draws on request: the artboard requests a frame whenever it
 // changes (a scroll, a zoom, a new size).
 const stopFrameRequests = artboard.onRequestFrame(animation.requestDraw)
+
+// The first frame at once: until it, the page's element has the stylesheet's
+// transform, and a block that is measured meanwhile has a wrong rect. The
+// scroll to the agent's selection, right after a check that took the artboard
+// off the page, then moved the page away.
+runFrame(performance.now())
 
 onMounted(() => {
   window.addEventListener('beforeunload', saveState)
@@ -347,6 +370,11 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   saveState()
+  // Where a running animation ends, not where it is.
+  emit('leave', {
+    offset: artboard.getFinalOffset(),
+    scale: artboard.getFinalScale(),
+  })
   stopFrameRequests()
   artboard.destroy()
   window.removeEventListener('beforeunload', saveState)

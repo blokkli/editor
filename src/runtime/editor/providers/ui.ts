@@ -95,9 +95,11 @@ export type UiProvider = {
   isAnimating: Ref<boolean>
 
   /**
-   * Whether the analyzer is currently active.
+   * Whether a check has the page without the editor around it (axe).
    *
-   * When true, adds 'bk-is-analyzing' class to document root.
+   * When true, adds 'bk-is-analyzing' class to document root, which hides the
+   * editor, and the artboard is taken off the page. The editor doesn't
+   * measure itself meanwhile: it comes back as it was.
    */
   isAnalyzing: Ref<boolean>
 
@@ -723,7 +725,7 @@ export default function (
   let visibleViewportResizeTimeout: number | null = null
 
   function updateVisibleViewport() {
-    if (!visibleViewportElement.value) {
+    if (!visibleViewportElement.value || isAnalyzing.value) {
       return
     }
 
@@ -735,6 +737,15 @@ export default function (
   }
 
   const resizeObserver = new ResizeObserver((entries) => {
+    // Hidden for a check: the editor's elements have no box, and the page
+    // isn't laid out as the artboard has it. What would be measured now is
+    // wrong once the editor is back, until the next report: the scroll to a
+    // block right after the check took the block for out of view. A size that
+    // differs then is reported again.
+    if (isAnalyzing.value) {
+      return
+    }
+
     for (const entry of entries) {
       const size = entry.contentBoxSize[0]
       if (!size) {

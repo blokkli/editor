@@ -99,8 +99,12 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
     although the save's request was sent. Not reproduced in 14 runs alone; by
     the code, the save didn't change the state.
 
-- **axe hides the editor, and the artboard's position is lost after it** (Jan,
-  2026-12-31). Measured, with a recommendation, undecided: `axe-raw-page.md`.
+- **A scroll to a block sets the zoom to 100 %** (found 2026-12-31). Every
+  scroll to a block does it, when the block isn't in view: the agent's
+  selection, a search result, a finding. `artboard-deluxe`'s `scrollIntoView`
+  takes `scale: 'none'` as the scale 1 (`targetScale` in its
+  `createArtboard.ts`); its docs say "Keeps the current artboard scale". Not
+  asked yet whether it's meant.
 
 ## Proposed or noted, left for later (Jan)
 
@@ -261,6 +265,10 @@ The approval of text changes:
 
 The reads and the checks:
 
+- The editor is hidden while axe runs, on every page. A composition's contrast
+  needs it (126 texts looked at on the jubilee page, 13 with the editor shown);
+  on pages without one no finding differs, and it stays (Jan, 2026-12-31: only
+  the artboard's position after it was fixed).
 - The read leaves an embed's `<iframe>` out: it doesn't say what is embedded.
 - `search_text` and `find_paragraphs` search an element's text, not its name (an
   `aria-label`), and weren't looked at for blocks out of sight.

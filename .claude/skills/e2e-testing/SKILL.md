@@ -424,6 +424,12 @@ Where a helper takes a field, it defaults to `field_paragraphs`.
   assert the _decision_ to begin a drag, emit the trigger and read
   `app.selection.isDragging` / `dragItems` (then
   `emitEvent(page, 'dragging:end')`).
+- **The artboard's position:** to start a page at a position and zoom, store
+  them before the editor loads, with `openEditor`'s `localStorage`:
+  `blokkli:artboard:<the node's uuid>desktop` holds
+  `{ offset: { x, y }, scale }` (`features/analyze/artboard-position.test.ts`).
+  A wheel and a scroll to a block animate: read `ui.artboardOffset` and
+  `ui.artboardScale` once they no longer change.
 - **Deterministic time:** `setFixedTime(page, instant)` fakes only `Date`
   (rAF/timers keep running). Pair with `openEditor`'s `timezoneId: 'UTC'`.
   **TRAP**: a frozen `Date.now()` stalls the canvas drag (move throttling reads
