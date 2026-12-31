@@ -90,14 +90,9 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   seconds and at no assertion, and the setup of
   `features/agent/tools/get_all_page_content.test.ts` (seven pages at once, 30
   seconds). Not looked into.
-- **A new text for a field that the page doesn't show is approved unseen.** The
-  caption of a slider's image that isn't the shown one has no element while the
-  page is edited, so the approval has nowhere to draw the diff: it marks the
-  image's page in the band and names the field ("Caption · Image"), and the user
-  accepts or rejects a text that they only see behind "Edit". Seen on the E2E
-  page "Pager" (2026-12-30). Since then such a text is only offered when it
-  changed: before, also with the text it had, since the override of a field
-  without an element and a mapped prop had an empty stored value.
+- **A new text for a field that the page doesn't show is approved unseen** (the
+  caption of a slider's image that isn't the shown one): measured and proposed
+  in `agent-approval-unseen-text.md` (2026-12-31), to decide.
 
 ## Proposed or noted, left for later (Jan)
 
