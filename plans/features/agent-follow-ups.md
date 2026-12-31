@@ -98,14 +98,6 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
     once (2026-12-31), the page still showed the old text after "Apply",
     although the save's request was sent. Not reproduced in 14 runs alone; by
     the code, the save didn't change the state.
-- **The approval's panel covers a part of the page when no sidebar was open**
-  (measured 2026-12-31, auto-translate at 1280 px: the page stays centred in the
-  old width, its right 160 px under the panel; a change counts as in view when
-  three quarters of it are, `features/artboard/Renderer.vue`). The same happens
-  when a sidebar opens. Proposed: the page moves left by half of the width the
-  panel takes, and back when the approval closes (`setArtboardOffset`). Also
-  Jan's to decide: under the panel, the agent's stop button can't be reached
-  during an approval; "Cancel" rejects the changes and the agent answers.
 
 ## Proposed or noted, left for later (Jan)
 
@@ -256,6 +248,13 @@ The panel:
 - A response that was stopped because it was bad can't be rated.
 - The notice of an editor that another tab locks shows `bk_mdi_select_window`.
   Whether that is the better icon Jan asked for was never said.
+
+The approval of text changes:
+
+- Its panel lies over the right of the page when no sidebar was open: the page
+  stays centred in the old width. No issue (Jan, 2026-12-31).
+- Under the panel, the agent's stop button can't be reached. "Cancel" rejects
+  the changes, and the agent answers.
 
 The reads and the checks:
 
