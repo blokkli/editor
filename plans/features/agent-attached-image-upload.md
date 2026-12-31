@@ -7,6 +7,11 @@ also the feature that "Alt texts from the agent's model" was parked for
 (`upload-follow-ups.md`, 2026-10-11: "it belongs to a bigger feature, images for
 the agent, such as uploading them in the chat").
 
+Since then (2026-12-29) a tool's result can have images (`QueryResult.images`,
+the agent's screenshots). The model reads them named by their place in the
+result ("Picture 1"). The label proposed below for an attached image ("Image
+3:") would be a second way to name an image: to settle with open point 2.
+
 ## The problem
 
 The user attaches a photo and writes "put this below the intro" or "use it as

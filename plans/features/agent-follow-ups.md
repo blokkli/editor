@@ -1,6 +1,6 @@
 # The agent: what's left
 
-State on 2026-12-29, branch `poc-editorial-editing`. The system prompt was
+State on 2026-12-30, branch `poc-editorial-editing`. The system prompt was
 written anew on 2026-12-26 and checked with the model, and everything that came
 out of that check is built or closed. This file has only what is open. A done
 entry is deleted, and so is its plan file: git has the record
@@ -31,14 +31,17 @@ entry is deleted, and so is its plan file: git has the record
 ## On another machine
 
 - **Not in the repository:** the stored runs of the model test
-  (`tmp/agent-test/`, 31 MB on the laptop), needed only to compare a new run
-  with an old one, and the secrets (`.ddev/.env.web`, with the model's key).
-- **After pulling:** `ddev start`, `bun install --frozen-lockfile` and
-  `bun run dev:prepare` in the container, `bun run styles:build`, then
-  `bun run dev:prepare` on the host last (the stub in `dist/` has the paths of
-  the side that ran it, and the host's `typecheck:playground` fails on the
-  container's). `ddev nuxt restart`, then `ddev bake`, `ddev bake --source=fr`
-  and `ddev bake --source=de` (the model test's pages are the German site's).
+  (`tmp/agent-test/`), needed only to compare a new run with an old one: those
+  up to `reply-wording` (2026-12-28) are on the laptop, the later ones on the
+  other machine. And the secrets (`.ddev/.env.web`, with the model's key).
+- **After pulling:** `ddev start`, `bun run dev:prepare` in the container,
+  `bun run styles:build`, then `bun run dev:prepare` on the host last (the stub
+  in `dist/` has the paths of the side that ran it, and the host's
+  `typecheck:playground` fails on the container's), and `ddev nuxt restart`.
+  Only when they changed: `bun install --frozen-lockfile` in the container
+  (`bun.lock`), and `ddev bake`, `ddev bake --source=fr` and
+  `ddev bake --source=de` (`sandbox/drupal/`, the compositions' compiler; the
+  model test's pages are the German site's).
 
 ## Numbers to compare with
 
@@ -92,7 +95,9 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   `agent-attached-image-upload.md`, undecided.
 - **axe doesn't test what is hidden** (a composition's closed dialog and
   inactive tab, a block that a field in proxy mode renders out of sight):
-  `axe-hidden-content.md`, undecided. Compositions aren't released.
+  `axe-hidden-content.md`, undecided. Compositions aren't released. The agent's
+  screenshots don't show a closed dialog or another tab either
+  (`take_screenshot` can't click).
 - **`QueryResult.images` for projects' own tools** isn't documented. The agent's
   own screenshots use it (`take_screenshot`, checked with the model in the run
   `take-screenshot`). To document once its edges are settled: an http site, more
@@ -483,8 +488,9 @@ text: not seen.
   the version is raised. Not before: until then the format may change.
 - **For the release notes:**
   - conversations stored up to `2.0.0-alpha.74` can't be restored;
-  - a system prompt section has a `scope` (`site`, `skills`, `page`) in place of
-    `cacheGroup`;
+  - a system prompt section has a `scope` (`site`, `skills`, `pageType`, `page`)
+    in place of `cacheGroup`. A section about a kind of page is a `pageType`
+    one: without a scope it stands last, and every conversation writes it anew;
   - the tool `get_page_text` is gone (`get_all_page_content` has what a
     paragraph shows);
   - a model has an `effort`, and the sandbox runs `claude-sonnet-5-6` at
