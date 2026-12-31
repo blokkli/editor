@@ -97,7 +97,8 @@ Jan so far (2026-12-31):
 
 The fifth take:
 
-- A title bar as high as the toolbar, with previous, "n / m", next and "Cancel";
+- A title bar as high as the toolbar and a shade lighter (in the toolbar's own
+  colour it "bleeds" into it, Jan), with previous, "n / m", next and "Cancel";
   the groups on grey; the keys' hint and "Apply n of m" at the bottom.
 - **A `PanelSection` per block** (and one for the page's own fields): its type
   as the title with "n of m", a line for where it is and "Not shown on the
