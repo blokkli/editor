@@ -11,7 +11,7 @@
     <button
       type="button"
       class="absolute top-0 left-0 size-full"
-      :aria-label="'Show the change: ' + label + ', ' + context"
+      :aria-label="'Show the change: ' + label"
       @click.prevent="$emit('activate')"
     />
 
@@ -37,7 +37,7 @@
       <div class="flex-1 min-w-0 flex flex-col gap-5">
         <div class="h-24 flex items-center gap-8 text-sm">
           <span class="font-semibold">{{ label }}</span>
-          <span class="text-mono-600 truncate">{{ context }}</span>
+          <span v-if="part" class="text-mono-600 truncate">{{ part }}</span>
           <button
             v-if="current"
             type="button"
@@ -50,27 +50,9 @@
         </div>
 
         <div
-          v-if="notShown"
-          class="flex items-center gap-5 text-xs text-mono-600"
-        >
-          <Icon name="bk_mdi_visibility_off" class="size-15" />
-          <span>Not shown on the page</span>
-        </div>
-
-        <div
           class="bk-inline-diff text-sm leading-relaxed"
           :class="{ 'opacity-50': !accepted }"
           v-html="diff"
-        />
-
-        <input
-          v-if="!accepted"
-          v-model="reason"
-          type="text"
-          class="bk-form-input bk-is-small pointer-events-auto mt-3"
-          placeholder="Reason for rejection (optional)"
-          @keydown.stop
-          @keyup.stop
         />
       </div>
     </div>
@@ -81,7 +63,7 @@
 import { computed } from '#imports'
 import { Icon } from '#blokkli/editor/components'
 import { computeDiff } from '#blokkli/editor/helpers/diff'
-import type { MockChange } from '../mock'
+import type { MockChange } from '../../mock'
 
 const props = defineProps<
   MockChange & {
@@ -95,7 +77,6 @@ defineEmits<{
 }>()
 
 const accepted = defineModel<boolean>('accepted', { required: true })
-const reason = defineModel<string>('reason', { required: true })
 
 const diff = computed<string>(() => computeDiff(props.before, props.after))
 </script>

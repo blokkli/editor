@@ -74,16 +74,28 @@ sidebar's button "Approval panel (mockup)"
 (`sandbox/frontend/blokkli/features/test-cases/cases/ApprovalPanel/`). Seven
 made-up changes, nothing of the page changes. It goes when the look is settled.
 
-The first take (2026-12-31), to react to:
+Jan on the first take (2026-12-31): the placement works, the styling too. To
+iterate on: the rejection's reason, and, from this week's testing, rejecting
+several changes at once with one reason, "e.g. grouped by paragraph". (Before
+the panel he had ruled out a "reject all" with a field of its own.) The panel
+has to keep the wheel from the page, as a sidebar does (`ScrollBoundary`).
+
+The second take:
 
 - The panel lies in the sidebar's grid area, on top of it. A dark title bar with
   "Cancel", a line of help, the list, and "Apply n of m" at the bottom.
-- A row: a square to accept or reject (lime check, red cross: the page's
-  colours), the field and what it belongs to, the diff in full, and "Not shown
-  on the page" where that holds. A rejected row is dimmed and has its reason
-  below it. The current row has the accent colour, and "Edit".
+- **A group per block** (and one for the page's own fields): a header that stays
+  in view with the block's icon and type, "n of m", "Reject all" or "Accept all"
+  when it has several changes, and where the block is and "Not shown on the
+  page" where that holds.
+- **A row per change:** a square to accept or reject (lime check, red cross: the
+  page's colours), the field and its part, the diff in full, dimmed when
+  rejected. The current row has the accent colour, and "Edit".
+- **One reason per group,** below its rows once one of them is rejected: two
+  rows tall, Enter is a new line. A rejection by a click puts the cursor there
+  while it's empty. Two reasons within one block share the field.
 
-Not in it yet: a text's paragraphs as a group, the rewrite's notices, the
+Not in it yet: the same reason across blocks, the rewrite's notices, the
 keyboard, previous and next, a small screen, and what the page's own pills still
 do.
 

@@ -9,12 +9,13 @@
   </button>
 
   <!-- In the right sidebar's place in the layout's grid, on top of it: the
-       sidebar stays mounted below. -->
+       sidebar stays mounted below. The boundary keeps the wheel from the page,
+       as a sidebar does. -->
   <Teleport
     v-if="isOpen && ui.mainLayoutElement.value"
     :to="ui.mainLayoutElement.value"
   >
-    <div
+    <ScrollBoundary
       class="bk [grid-area:viewport] md:[grid-area:sidebar-right] justify-self-end w-sidebar-right relative z-sidebar pointer-events-auto min-h-0 overflow-hidden flex flex-col bg-white border-l border-l-mono-400"
     >
       <div
@@ -32,20 +33,20 @@
       </div>
 
       <p
-        class="shrink-0 px-15 py-10 text-sm text-mono-700 bg-mono-100 border-b border-b-mono-300"
+        class="shrink-0 px-15 py-10 text-sm text-mono-700 border-b border-b-mono-300"
       >
         Accept or reject each change. A click on one shows it on the page.
       </p>
 
       <ul class="flex-1 min-h-0 overflow-y-auto bk-scrollbar-light">
-        <ApprovalPanelRow
-          v-for="row in rows"
-          :key="row.change.id"
-          v-bind="row.change"
-          v-model:accepted="row.accepted"
-          v-model:reason="row.reason"
-          :current="current === row.change.id"
-          @activate="current = row.change.id"
+        <ApprovalPanelGroup
+          v-for="state in groups"
+          :key="state.group.id"
+          v-bind="state.group"
+          v-model:accepted="state.accepted"
+          v-model:reason="state.reason"
+          :current
+          @activate="current = $event"
         />
       </ul>
 
@@ -55,22 +56,23 @@
           class="bk-button bk-scheme-lime bk-is-fullwidth"
           @click.prevent="close"
         >
-          Apply {{ acceptedCount }} of {{ rows.length }}
+          Apply {{ acceptedCount }} of {{ total }}
         </button>
       </div>
-    </div>
+    </ScrollBoundary>
   </Teleport>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useBlokkli } from '#imports'
-import { Icon } from '#blokkli/editor/components'
-import ApprovalPanelRow from './Row/index.vue'
-import { MOCK_CHANGES, type MockChange } from './mock'
+import { Icon, ScrollBoundary } from '#blokkli/editor/components'
+import ApprovalPanelGroup from './Group/index.vue'
+import { MOCK_GROUPS, type MockGroup } from './mock'
 
-type Row = {
-  change: MockChange
-  accepted: boolean
+type GroupState = {
+  group: MockGroup
+  /** Per change, in the order of the group's changes. */
+  accepted: boolean[]
   reason: string
 }
 
@@ -83,19 +85,26 @@ const { ui } = useBlokkli()
 
 const isOpen = ref(false)
 const current = ref('')
-const rows = ref<Row[]>([])
+const groups = ref<GroupState[]>([])
 
-const acceptedCount = computed<number>(
-  () => rows.value.filter((row) => row.accepted).length,
+const total = computed<number>(() =>
+  groups.value.reduce((sum, state) => sum + state.accepted.length, 0),
+)
+
+const acceptedCount = computed<number>(() =>
+  groups.value.reduce(
+    (sum, state) => sum + state.accepted.filter(Boolean).length,
+    0,
+  ),
 )
 
 function open() {
-  rows.value = MOCK_CHANGES.map((change) => ({
-    change,
-    accepted: !change.rejectedFor,
-    reason: change.rejectedFor ?? '',
+  groups.value = MOCK_GROUPS.map((group) => ({
+    group,
+    accepted: group.changes.map((change) => !change.rejected),
+    reason: group.reason ?? '',
   }))
-  current.value = MOCK_CHANGES[0]?.id ?? ''
+  current.value = MOCK_GROUPS[0]?.changes[0]?.id ?? ''
   isOpen.value = true
   // As the real approval does: the rest of the editor is dimmed and takes no
   // input.
