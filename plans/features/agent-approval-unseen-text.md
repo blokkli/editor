@@ -88,8 +88,11 @@ Jan so far (2026-12-31):
   "reject all" with a field of its own.
 - **The panel keeps the wheel from the page,** as a sidebar does
   (`ScrollBoundary`).
+- **The reason is per change, shown at the change.** "Unless all are rejected,
+  then there'd be a single input."
+- The third take's "styling/layout works extremely good".
 
-The third take:
+The fourth take:
 
 - A title bar as high as the toolbar, with "Cancel"; the groups on grey; "Apply
   n of m" at the bottom.
@@ -100,9 +103,12 @@ The third take:
 - **A row per change:** a square to accept or reject (lime check, red cross: the
   page's colours), the field and its part, the diff in full, dimmed when
   rejected. The current row has the accent colour, and "Edit".
-- **One reason per block,** below its rows once one of them is rejected: two
-  rows tall, Enter is a new line. A rejection by a click puts the cursor there
-  while it's empty. Two reasons within one block share the field.
+- **The reason** is a field at the rejected change: two rows tall, Enter is a
+  new line, and a rejection by a click puts the cursor there. When all of a
+  block's changes are rejected and none has a reason of its own, they have one
+  field below them. Which of the two is decided when a change is accepted or
+  rejected, never while typing. Accepting one of them again gives the others the
+  shared reason, each as its own.
 
 Not in it yet: the same reason across blocks, the rewrite's notices, the
 keyboard, previous and next, a small screen, and what the page's own pills still
