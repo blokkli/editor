@@ -5,7 +5,12 @@ import type { BatchRewriteResult } from '../../../../src/modules/agent/runtime/a
 import { runComponentTool } from '../../support/agent'
 import { doubleClick, pointAt, selectBlock } from '../../support/blocks'
 import { commandIds } from '../../support/commands'
-import { applyDiff, cancelDiff, editDiff } from '../../support/diff'
+import {
+  applyDiff,
+  cancelDiff,
+  cancelLeftoverDiff,
+  editDiff,
+} from '../../support/diff'
 import {
   discardEditable,
   editableElement,
@@ -56,17 +61,16 @@ async function propose(
   return { done }
 }
 
-/** Close what a failed test left open. */
+/**
+ * Close what a failed test left open. The text first: while one is edited by
+ * hand, its approval takes no input.
+ */
 async function closeAll(page: Page) {
-  const cancel = page.locator('[data-test="diff-approval-cancel"]')
-  if (await cancel.isVisible()) {
-    await cancel.click()
-    await cancel.waitFor({ state: 'detached' })
-  }
   if (await editableOverlay(page).isVisible()) {
     await saveByClickAway(page)
     await editableOverlay(page).waitFor({ state: 'detached' })
   }
+  await cancelLeftoverDiff(page)
 }
 
 /**

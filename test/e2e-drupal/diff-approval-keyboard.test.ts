@@ -1,25 +1,27 @@
 import { setup } from '@nuxt/test-utils/e2e'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import type { Page, Locator } from 'playwright-core'
-import { runDiffApproval, cancelDiff } from './support/diff'
+import {
+  cancelDiff,
+  currentDiffRow,
+  diffPanel,
+  runDiffApproval,
+} from './support/diff'
 import { openSidebar } from './support/sidebar'
 import { resetSandbox, sandboxHost, workerSandbox } from './support/sandbox'
 import { editorPath, openEditor } from './support/session'
 
 /**
- * Regression test for the DiffApproval keyboard-sync bug between the toolbar
- * and the canvas highlight.
+ * The approval's keys decide the same change in the panel's list and on the
+ * page.
  *
- * Before the fix, `currentItem` indexed into the unsorted `props.items` while
- * `<Highlight>` and the Space handler used the locally-sorted `items`. When
- * prop order differed from visual sort order, Space would toggle the highlight
- * but not the toolbar's accept toggle, and Enter would do the inverse — each
- * key wrote into a different `selected[id]` entry.
+ * The regression this guards: the list and the page's rectangles once read
+ * the changes in two orders (the one they were handed in, and the page's), so
+ * Space rejected one change on the page and Enter another in the list.
  *
  * The scenario passes items in reverse visual order (`reverseOrder: true`) so
- * the two arrays differ; without that, both indices would resolve to the same
- * item and the bug would be invisible. On the page "Reading"
- * (content/nodes/reading.yml), its items are the node's title and
+ * the two orders differ; without that, the bug would be invisible. On the page
+ * "Reading" (content/nodes/reading.yml), its items are the node's title and
  * `field_lead`, and its title paragraph's `field_title`.
  */
 describe('DiffApproval keyboard sync', async () => {
@@ -35,16 +37,15 @@ describe('DiffApproval keyboard sync', async () => {
     )
   }
 
-  function toolbar(): Locator {
-    return page.locator('[data-test="diff-approval-toolbar"]')
-  }
-
+  /** What is decided about the current change, as each place says it. */
   async function readSelected(): Promise<{
-    toolbar: string | null
+    panel: string | null
+    row: string | null
     highlight: string | null
   }> {
     return {
-      toolbar: await toolbar().getAttribute('data-test-selected'),
+      panel: await diffPanel(page).getAttribute('data-test-selected'),
+      row: await currentDiffRow(page).getAttribute('data-test-selected'),
       highlight: await activeHighlight().getAttribute('data-test-selected'),
     }
   }
@@ -65,9 +66,9 @@ describe('DiffApproval keyboard sync', async () => {
     await page.close()
   })
 
-  test('Space and Enter both update the toolbar and the active highlight in sync', async () => {
+  test('Space and Enter both update the list and the active highlight in sync', async () => {
     const done = runDiffApproval(page, { reverseOrder: true })
-    await toolbar().waitFor()
+    await diffPanel(page).waitFor()
     await activeHighlight().waitFor()
     // Reversing only matters with several items: the node's title and lead,
     // and the title paragraph's title.
@@ -77,28 +78,39 @@ describe('DiffApproval keyboard sync', async () => {
       )
       .toBe(3)
 
-    // Initial state: all items start accepted, so both surfaces agree on `true`.
-    const initial = await readSelected()
-    expect(initial.toolbar).toBe('true')
-    expect(initial.highlight).toBe('true')
+    // The current row and the active highlight are the same change.
+    expect(await currentDiffRow(page).getAttribute('data-test-key')).toBe(
+      await activeHighlight().getAttribute('data-test-key'),
+    )
+
+    // Initial state: all items start accepted, so all places agree on `true`.
+    expect(await readSelected()).toEqual({
+      panel: 'true',
+      row: 'true',
+      highlight: 'true',
+    })
 
     // Space — the bug: only the highlight flipped.
     await page.keyboard.press('Space')
     await expect
-      .poll(() => toolbar().getAttribute('data-test-selected'))
+      .poll(() => diffPanel(page).getAttribute('data-test-selected'))
       .toBe('false')
-    const afterSpace = await readSelected()
-    expect(afterSpace.toolbar).toBe('false')
-    expect(afterSpace.highlight).toBe('false')
+    expect(await readSelected()).toEqual({
+      panel: 'false',
+      row: 'false',
+      highlight: 'false',
+    })
 
-    // Enter — the bug: only the toolbar flipped.
+    // Enter — the bug: only the list flipped.
     await page.keyboard.press('Enter')
     await expect
-      .poll(() => toolbar().getAttribute('data-test-selected'))
+      .poll(() => diffPanel(page).getAttribute('data-test-selected'))
       .toBe('true')
-    const afterEnter = await readSelected()
-    expect(afterEnter.toolbar).toBe('true')
-    expect(afterEnter.highlight).toBe('true')
+    expect(await readSelected()).toEqual({
+      panel: 'true',
+      row: 'true',
+      highlight: 'true',
+    })
 
     await cancelDiff(page)
     await done

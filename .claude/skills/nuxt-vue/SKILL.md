@@ -45,6 +45,14 @@ underlying architecture problem and can be seen as a "dirty workaround". There
 are valid use cases, so doing that is not forbidden, but it needs a very good
 reason.
 
+## Events on an ancestor
+
+Between two listeners of one event from the user, microtasks run. What a child's
+handler does after `await nextTick()` (a render, a `focus()`) has happened by
+the time an ancestor's handler for the same click runs, and the clicked element
+may no longer be in the document. An ancestor that has to see the state from
+before the click listens in the capture phase (`@click.capture`).
+
 ## Props
 
 - Prefer using props over `provide`/`inject`. Dependency injection should

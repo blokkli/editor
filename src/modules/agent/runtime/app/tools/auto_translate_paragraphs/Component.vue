@@ -248,13 +248,7 @@ async function onApply(data: DiffApplyPayload) {
   const items = approvalItems.value
 
   const { updates, rejectedByUser, acceptedCount, totalCount, editedFields } =
-    decideFieldUpdates(
-      items,
-      data.selected,
-      data.reasons,
-      data.edited,
-      data.atomicItemIds,
-    )
+    decideFieldUpdates(items, data.selected, data.reasons, data.edited)
 
   if (updates.length) {
     // Without the editor's own error message: the conversation shows that the

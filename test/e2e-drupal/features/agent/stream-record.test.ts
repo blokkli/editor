@@ -7,6 +7,7 @@ import {
   openAgentPanel,
   submitAgentPrompt,
 } from '../../support/agent'
+import { cancelDiff } from '../../support/diff'
 import {
   resetSandbox,
   sandboxHost,
@@ -122,7 +123,7 @@ describe('agent: the record of a field edit stream', async () => {
       'Make it shorter.',
     )
 
-    await page.locator('[data-test="agent-cancel"]').click()
+    await cancelDiff(page)
     await page
       .locator('[data-test="diff-approval-apply"]')
       .waitFor({ state: 'detached' })
@@ -165,7 +166,7 @@ describe('agent: the record of a field edit stream', async () => {
     expect(stream!.message).not.toContain('<translation field="1">')
     expect(stream!.message).toContain('Translate from English into German:')
 
-    await page.locator('[data-test="agent-cancel"]').click()
+    await cancelDiff(page)
     await page
       .locator('[data-test="diff-approval-apply"]')
       .waitFor({ state: 'detached' })

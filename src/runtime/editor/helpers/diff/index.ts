@@ -706,6 +706,30 @@ function injectAttribute(openTag: string, name: string, value: string): string {
   return openTag.slice(0, -1) + ` ${name}="${value}">`
 }
 
+/**
+ * One chunk's change as proposed, without the chunk's own tags: a new chunk
+ * as an insertion, a removed one as a deletion, a changed one as the diff of
+ * its content (or as one insertion with `insertionsOnly`).
+ */
+export function renderSegmentChange(
+  seg: AtomicSegment,
+  opts: { insertionsOnly?: boolean } = {},
+): string {
+  if (seg.status === 'inserted') {
+    return `<ins>${seg.afterHtml}</ins>`
+  }
+  if (seg.status === 'deleted') {
+    return `<del>${seg.beforeHtml}</del>`
+  }
+  if (opts.insertionsOnly) {
+    return `<ins>${seg.afterHtml}</ins>`
+  }
+  if (seg.beforeHtml === seg.afterHtml) {
+    return seg.afterHtml
+  }
+  return cleanupDiffMods(diff(seg.beforeHtml, seg.afterHtml))
+}
+
 function renderAtomicDiffMarkup(
   seg: AtomicSegment,
   opts: {
@@ -716,24 +740,17 @@ function renderAtomicDiffMarkup(
   const open = injectAttribute(seg.openTag, 'data-chunk-index', seg.id)
   const accepted = opts.acceptedById?.[seg.id] !== false
 
-  if (seg.status === 'inserted') {
-    // Rejecting an insertion drops the block from the final value — but the
-    // DOM node has to stay so the rectangle still outlines something and the
-    // user can re-toggle it. Render it as a deletion to signal "won't land".
-    if (!accepted) {
+  if (!accepted) {
+    if (seg.status === 'inserted') {
+      // Rejecting an insertion drops the block from the final value — but the
+      // DOM node has to stay so the rectangle still outlines something and the
+      // user can re-toggle it. Render it as a deletion to signal "won't land".
       return `${open}<del>${seg.afterHtml}</del>${seg.closeTag}`
     }
-    return `${open}<ins>${seg.afterHtml}</ins>${seg.closeTag}`
-  }
-  if (seg.status === 'deleted') {
-    // Rejecting a deletion = the block stays. Show it plain, no del markers.
-    if (!accepted) {
+    if (seg.status === 'deleted') {
+      // Rejecting a deletion = the block stays. Show it plain, no del markers.
       return `${open}${seg.beforeHtml}${seg.closeTag}`
     }
-    return `${open}<del>${seg.beforeHtml}</del>${seg.closeTag}`
-  }
-  // matched
-  if (!accepted) {
     // Rejecting a modification reverts the chunk to its original content and
     // open tag (attributes may have changed too). No diff markers — the user
     // sees what would actually land on apply.
@@ -744,14 +761,8 @@ function renderAtomicDiffMarkup(
     )
     return `${beforeOpen}${seg.beforeHtml}${seg.closeTag}`
   }
-  if (opts.insertionsOnly) {
-    return `${open}<ins>${seg.afterHtml}</ins>${seg.closeTag}`
-  }
-  if (seg.beforeHtml === seg.afterHtml) {
-    return `${open}${seg.afterHtml}${seg.closeTag}`
-  }
-  const innerDiff = diff(seg.beforeHtml, seg.afterHtml)
-  return `${open}${cleanupDiffMods(innerDiff)}${seg.closeTag}`
+
+  return `${open}${renderSegmentChange(seg, opts)}${seg.closeTag}`
 }
 
 /**

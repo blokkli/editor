@@ -8,7 +8,7 @@ import {
   submitAgentPrompt,
   waitForAgentReply,
 } from '../../support/agent'
-import { applyDiff } from '../../support/diff'
+import { applyDiff, cancelDiff } from '../../support/diff'
 import { nextMutation } from '../../support/mutations'
 import {
   resetSandbox,
@@ -116,16 +116,19 @@ describe('agent: the usage of a field edit stream', async () => {
     await expectAgentTokenUsage(page, USAGE)
   })
 
-  it('counts the tokens of a rewrite that is stopped during its approval', async () => {
+  // The approval's panel covers the conversation, with its stop button: the
+  // way out of an approval is its own "Cancel".
+  it('counts the tokens of a rewrite that is cancelled at its approval', async () => {
     page = await openEditor(sandbox, 'Anna Keller', BLOCKS_EDITOR_PATH, {
-      mockScript: rewriteScript('Never applied', 'Unreachable.'),
+      mockScript: rewriteScript('Never applied', 'Then not.'),
     })
     await startRewrite(page)
 
-    await page.locator('[data-test="agent-cancel"]').click()
+    await cancelDiff(page)
     await page
       .locator('[data-test="diff-approval-apply"]')
       .waitFor({ state: 'detached' })
+    await waitForAgentReply(page, 'Then not.')
 
     await expectAgentTokenUsage(page, USAGE)
   })

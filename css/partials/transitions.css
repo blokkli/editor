@@ -243,4 +243,21 @@
       transform: translateY(100%);
     }
   }
+
+  /* The approval's panel: in from the right edge. */
+
+  .bk-approval-panel-enter-active,
+  .bk-approval-panel-leave-active {
+    @apply transition-transform ease-swing duration-300;
+  }
+
+  /* On its way out it's over the sidebar, which takes clicks again. */
+  .bk-approval-panel-leave-active {
+    pointer-events: none !important;
+  }
+
+  .bk-approval-panel-enter-from,
+  .bk-approval-panel-leave-to {
+    transform: translateX(100%);
+  }
 }

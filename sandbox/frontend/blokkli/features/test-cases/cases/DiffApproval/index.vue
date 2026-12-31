@@ -23,7 +23,7 @@
   </p>
 
   <!-- DiffApproval teleports its UI into the canvas overlay + main layout, so it
-       renders correctly even though this host is otherwise invisible. -->
+       renders correctly even though this host is behind its panel. -->
   <DiffApproval
     v-if="pendingDiff"
     :items="pendingDiff"
@@ -134,8 +134,8 @@ function runDiffApproval(opts?: {
     return Promise.resolve({ applied: false })
   }
   // Pass items in reverse so prop order ≠ visual sort order — required to
-  // exercise the keyboard-sync bug between toolbar and highlight (Space/Enter
-  // would silently agree if both orders matched).
+  // exercise the keyboard-sync bug between the list and the page's rectangles
+  // (Space/Enter would silently agree if both orders matched).
   if (opts?.reverseOrder) {
     items = items.slice().reverse()
   }
@@ -188,11 +188,12 @@ function applyFieldDiff(target: {
  * The other scenarios all start at `directive.getAllEditables()`, so they can
  * only ever target fields that carry the editable directive — which makes the
  * interesting case unreachable. A field declared purely through
- * `propsFieldMapping` has no element of its own, so its highlight falls back to
- * the block, and several of them collapse into one merged stop.
+ * `propsFieldMapping` has no element of its own: its change is a row of the
+ * approval's list without a rectangle on the page, and its block is marked
+ * while it's the current one.
  *
- * Applying persists every accepted field, so a spec can assert that one
- * decision on a merged stop really did write (or skip) all of them.
+ * Applying persists every accepted field, so a spec can assert what each
+ * decision wrote (or skipped).
  */
 function runFieldsDiffApproval(target: {
   uuid?: string

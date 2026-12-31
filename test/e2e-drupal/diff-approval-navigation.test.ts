@@ -4,7 +4,7 @@ import type { Locator, Page } from 'playwright-core'
 import type { BatchRewriteResult } from '../../src/modules/agent/runtime/app/tools/update_text_fields/index'
 import { runComponentTool } from './support/agent'
 import { pointAt } from './support/blocks'
-import { applyDiff, cancelDiff } from './support/diff'
+import { applyDiff, cancelDiff, cancelLeftoverDiff } from './support/diff'
 import { editableElement, pageEditableElement } from './support/editable'
 import { nextMutation } from './support/mutations'
 import {
@@ -81,11 +81,7 @@ describe('Going through the proposals', async () => {
   })
 
   afterEach(async () => {
-    const cancel = page.locator('[data-test="diff-approval-cancel"]')
-    if (await cancel.isVisible()) {
-      await cancel.click()
-      await cancel.waitFor({ state: 'detached' })
-    }
+    await cancelLeftoverDiff(page)
   })
 
   function propose(): Promise<BatchRewriteResult> {

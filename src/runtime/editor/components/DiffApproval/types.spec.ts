@@ -2,10 +2,10 @@
 import { describe, it, expect } from 'vitest'
 import { splitIntoSegments } from '../../helpers/diff'
 import {
+  groupsFromUnits,
+  orderItems,
   unitsFromItems,
-  stopsFromUnits,
   type ApprovalItem,
-  type ApprovalUnit,
 } from './types'
 
 function makeItem(before: string, after: string): ApprovalItem {
@@ -92,143 +92,122 @@ function segmentedItem(id: number, uuid: string, count: number): ApprovalItem {
   }
 }
 
-function keysOf(units: ApprovalUnit[]): string[] {
-  return units.map((u) => u.key)
+function idsOf(items: ApprovalItem[]): number[] {
+  return items.map((item) => item.id)
 }
 
-describe('stopsFromUnits', () => {
-  it('is 1:1 with units when every item has its own element', () => {
-    const units = unitsFromItems([
-      plainItem(0, BLOCK_A, 'title'),
-      segmentedItem(1, BLOCK_B, 3),
-    ])
-    const stops = stopsFromUnits(
-      units,
-      new Map([
-        [0, null],
-        [1, null],
-      ]),
-    )
+describe('orderItems', () => {
+  const noPosition = () => null
 
-    expect(stops).toHaveLength(units.length)
-    expect(stops.map((s) => s.key)).toEqual(keysOf(units))
-    expect(stops.map((s) => s.kind)).toEqual(units.map((u) => u.kind))
+  it("puts the page's own fields first, then the blocks in the page's order", () => {
+    const items = [
+      plainItem(0, BLOCK_B, 'title'),
+      plainItem(1, HOST, 'title'),
+      plainItem(2, BLOCK_A, 'title'),
+      plainItem(3, BLOCK_B, 'lead'),
+    ]
+    const ordered = orderItems(items, [HOST, BLOCK_A, BLOCK_B], noPosition)
+    expect(idsOf(ordered)).toEqual([1, 2, 0, 3])
   })
 
-  // The reported bug: a card whose `title` carries the editable directive but
-  // whose `text` is only prop-mapped. Both got their own rectangle, and the
-  // text's — drawn on the whole card — swallowed every click on the title.
-  it('gives an unanchored field its own group stop next to an anchored one', () => {
-    const units = unitsFromItems([
-      plainItem(0, BLOCK_A, 'title'),
-      plainItem(1, BLOCK_A, 'text'),
-    ])
-    const stops = stopsFromUnits(
-      units,
-      new Map([
-        [0, null],
-        [1, `block:${BLOCK_A}`],
-      ]),
-    )
-
-    expect(stops).toHaveLength(2)
-    expect(stops[0]!.kind).toBe('whole')
-    expect(stops[1]!.kind).toBe('group')
-    expect(stops[1]!.key).toBe(`group:block:${BLOCK_A}`)
-    expect(stops[1]!.units).toHaveLength(1)
-  })
-
-  // The spec's worst case: "a block with 5 fields, all have changes, none have
-  // an editable element: you can just approve/reject all of them."
-  it('merges five unanchored fields on one block into a single stop', () => {
-    const items = ['a', 'b', 'c', 'd', 'e'].map((name, i) =>
-      plainItem(i, BLOCK_A, name),
-    )
-    const units = unitsFromItems(items)
-    const stops = stopsFromUnits(
-      units,
-      new Map(items.map((item) => [item.id, `block:${BLOCK_A}`])),
-    )
-
-    expect(stops).toHaveLength(1)
-    expect(stops[0]!.kind).toBe('group')
-    expect(stops[0]!.units).toHaveLength(5)
-    expect(stops[0]!.key).toBe(`group:block:${BLOCK_A}`)
-  })
-
-  // Without this, an unanchored *segmented* item drew one identical
-  // block-sized rectangle per chunk, all stacked on the same spot.
-  it('merges every chunk of an unanchored segmented field into one stop', () => {
-    const units = unitsFromItems([segmentedItem(0, BLOCK_A, 5)])
-    expect(units).toHaveLength(5)
-
-    const stops = stopsFromUnits(units, new Map([[0, `block:${BLOCK_A}`]]))
-    expect(stops).toHaveLength(1)
-    expect(stops[0]!.kind).toBe('group')
-    expect(stops[0]!.units).toHaveLength(5)
-  })
-
-  it('merges a segmented and an unsegmented field sharing a key, in reading order', () => {
-    const units = unitsFromItems([
-      segmentedItem(0, BLOCK_A, 2),
+  // An item of a block that the page's fields don't have is still applied, so
+  // it has to be in the list.
+  it("keeps an item whose block the order doesn't know, at the end", () => {
+    const items = [
+      plainItem(0, 'unknown', 'title'),
       plainItem(1, BLOCK_A, 'title'),
-    ])
-    const stops = stopsFromUnits(
-      units,
-      new Map([
-        [0, `block:${BLOCK_A}`],
-        [1, `block:${BLOCK_A}`],
-      ]),
-    )
-
-    expect(stops).toHaveLength(1)
-    expect(keysOf(stops[0]!.units)).toEqual(keysOf(units))
+    ]
+    const ordered = orderItems(items, [HOST, BLOCK_A], noPosition)
+    expect(idsOf(ordered)).toEqual([1, 0])
   })
 
-  // Grouping keys on the resolved element, not the uuid: a host-entity field
-  // and a block field with no findable block element both fall back to the
-  // provider root, and keying on uuid would stack two identical rectangles.
-  it('keeps distinct group keys in distinct stops', () => {
-    const units = unitsFromItems([
+  it("orders a block's fields by where they are drawn", () => {
+    const items = [plainItem(0, HOST, 'lead'), plainItem(1, HOST, 'title')]
+    const positions: Record<number, { x: number; y: number }> = {
+      0: { x: 0, y: 200 },
+      1: { x: 0, y: 50 },
+    }
+    const ordered = orderItems(
+      items,
+      [HOST],
+      (item) => positions[item.id] ?? null,
+    )
+    expect(idsOf(ordered)).toEqual([1, 0])
+  })
+
+  it('orders fields on one line from left to right', () => {
+    const items = [plainItem(0, HOST, 'right'), plainItem(1, HOST, 'left')]
+    const positions: Record<number, { x: number; y: number }> = {
+      0: { x: 400, y: 50 },
+      1: { x: 0, y: 50 },
+    }
+    const ordered = orderItems(
+      items,
+      [HOST],
+      (item) => positions[item.id] ?? null,
+    )
+    expect(idsOf(ordered)).toEqual([1, 0])
+  })
+
+  // A field that nothing draws has no position: it stays where the input has
+  // it, and the drawn ones are ordered among themselves around it.
+  it('leaves a field without a position at its place in the input', () => {
+    const items = [
       plainItem(0, BLOCK_A, 'text'),
-      plainItem(1, HOST, 'summary'),
-    ])
-    const stops = stopsFromUnits(
-      units,
-      new Map([
-        [0, `block:${BLOCK_A}`],
-        [1, `host:${HOST}`],
-      ]),
+      plainItem(1, BLOCK_A, 'lead'),
+      plainItem(2, BLOCK_A, 'title'),
+    ]
+    const positions: Record<number, { x: number; y: number }> = {
+      0: { x: 0, y: 300 },
+      2: { x: 0, y: 10 },
+    }
+    const ordered = orderItems(
+      items,
+      [BLOCK_A],
+      (item) => positions[item.id] ?? null,
     )
+    expect(idsOf(ordered)).toEqual([2, 1, 0])
+  })
+})
 
-    expect(stops).toHaveLength(2)
-    expect(stops.map((s) => s.key)).toEqual([
-      `group:block:${BLOCK_A}`,
-      `group:host:${HOST}`,
+describe('groupsFromUnits', () => {
+  it('makes one group per block, in the order of the units', () => {
+    const units = unitsFromItems([
+      plainItem(0, HOST, 'title'),
+      plainItem(1, HOST, 'lead'),
+      plainItem(2, BLOCK_A, 'title'),
+      plainItem(3, BLOCK_B, 'title'),
+    ])
+    const groups = groupsFromUnits(units)
+    expect(groups.map((group) => group.uuid)).toEqual([HOST, BLOCK_A, BLOCK_B])
+    expect(groups.map((group) => group.units.length)).toEqual([2, 1, 1])
+  })
+
+  it('has every changed chunk of a text as a unit of its own', () => {
+    const units = unitsFromItems([
+      plainItem(0, BLOCK_A, 'title'),
+      segmentedItem(1, BLOCK_A, 3),
+    ])
+    const groups = groupsFromUnits(units)
+    expect(groups).toHaveLength(1)
+    expect(groups[0]!.units.map((unit) => unit.key)).toEqual([
+      '0',
+      '1:0',
+      '1:1',
+      '1:2',
     ])
   })
 
-  // An empty stop would read as accepted (`[].every(...)` is true) and its
-  // toggle would be a silent no-op, so it must never be created.
-  it('creates no stop for an item with no changed segments', () => {
-    const unchanged = segmentedItem(0, BLOCK_A, 2)
-    unchanged.segments = splitIntoSegments(
-      '<p>Same</p><p>Also same</p>',
-      '<p>Same</p><p>Also same</p>',
-      'markup',
-    )!
-    const units = unitsFromItems([unchanged])
-    expect(units).toHaveLength(0)
-
-    expect(stopsFromUnits(units, new Map([[0, `block:${BLOCK_A}`]]))).toEqual(
-      [],
-    )
-  })
-
-  it('treats an item missing from the map as anchored', () => {
-    const units = unitsFromItems([plainItem(0, BLOCK_A, 'title')])
-    const stops = stopsFromUnits(units, new Map())
-    expect(stops).toHaveLength(1)
-    expect(stops[0]!.kind).toBe('whole')
+  it('makes no group for an item without a changed chunk', () => {
+    const same = '<p>Same</p>'
+    const item: ApprovalItem = {
+      id: 0,
+      uuid: BLOCK_A,
+      fieldName: 'text',
+      fieldLabel: 'Text',
+      value: same,
+      segments: splitIntoSegments(same, same, 'markup') ?? undefined,
+    }
+    expect(groupsFromUnits(unitsFromItems([item]))).toEqual([])
   })
 })

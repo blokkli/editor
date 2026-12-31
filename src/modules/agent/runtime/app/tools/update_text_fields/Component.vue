@@ -10,7 +10,7 @@
 </template>
 
 <script lang="ts" setup>
-import { useBlokkli, ref, onMounted } from '#imports'
+import { useBlokkli, onMounted } from '#imports'
 import { DiffApproval } from '#blokkli/editor/components'
 import {
   segmentsHaveChanges,
@@ -58,8 +58,6 @@ const emit = defineEmits<{
 const blokkli = useBlokkli()
 const { $t, state, types } = blokkli
 
-const isApplying = ref(false)
-
 // References that `execute` dropped because the paragraph/field doesn't exist.
 // Appended to every terminal agentMessage so the agent learns what was skipped.
 const skippedNote = skippedFieldsMessage(props.params.skipped)
@@ -88,9 +86,8 @@ function emitFailure(failure: string): void {
 
 onMounted(() => {
   // No applicable changes (e.g. the proposed values already match the current
-  // field values, so every item was filtered out). DiffApproval renders no
-  // toolbar — and therefore no cancel button — for an empty item list, so emit
-  // immediately to avoid a stuck state with no way out.
+  // field values, so every item was filtered out). There is nothing to
+  // approve: the tool ends at once, rather than with an empty approval.
   if (items.length === 0) {
     // A change was meant, and none came of it: not the same as a call whose
     // values are the stored ones.
@@ -114,9 +111,6 @@ onMounted(() => {
       selected: Object.fromEntries(items.map((item) => [item.id, true])),
       reasons: Object.fromEntries(items.map((item) => [item.id, ''])),
       edited: {},
-      // Nothing was merged: there is no approval UI on this path, so every
-      // item keeps its own per-chunk resolution.
-      atomicItemIds: [],
     })
   }
 })
@@ -258,9 +252,7 @@ for (const draft of buildItems()) {
 }
 
 async function applySelected(data: DiffApplyPayload) {
-  const { selected, reasons, edited, atomicItemIds } = data
-
-  isApplying.value = true
+  const { selected, reasons, edited } = data
 
   const {
     acceptedCount,
@@ -269,14 +261,7 @@ async function applySelected(data: DiffApplyPayload) {
     appliedByItemId,
     editedFields,
     failure,
-  } = await applyFieldDiffs(
-    props.context,
-    items,
-    selected,
-    reasons,
-    edited,
-    atomicItemIds,
-  )
+  } = await applyFieldDiffs(props.context, items, selected, reasons, edited)
 
   if (failure) {
     emitFailure(failure)

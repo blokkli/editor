@@ -143,101 +143,43 @@ describe('decideFieldUpdates with a text whose every change is rejected', () => 
 })
 
 /**
- * Fields whose changes shared a single highlight — because the field has no
- * editable element of its own — are decided in one click. The user never saw
- * the chunks as separate choices, so the result must not claim they judged
- * each one.
+ * What the agent is told to do about a rejection without a reason depends on
+ * how many there are: a text whose chunks are all rejected is one.
  */
-describe('decideFieldUpdates with atomic items', () => {
-  const before = '<p>Alt A</p><p>Alt B</p>'
-  const after = '<p>Neu A</p><p>Neu B</p>'
+describe('rejectedWithoutReasonMessage for a text whose every change is rejected', () => {
+  const threeChunks = item(
+    '<p>Alt A</p><p>Alt B</p><p>Alt C</p>',
+    '<p>Neu A</p><p>Neu B</p><p>Neu C</p>',
+  )
+  const selected = { '1:0': false, '1:1': false, '1:2': false }
 
-  it('counts a merged field as one decision, not one per chunk', () => {
-    const result = decideFieldUpdates([item(before, after)], {}, {}, {}, [1])
-    expect(result.totalCount).toBe(1)
-    expect(result.acceptedCount).toBe(1)
+  // Three entries would get the vague "some changes were rejected".
+  it('asks for alternatives for the text when no chunk has a reason', () => {
+    const result = decideFieldUpdates([threeChunks], selected, {})
+    const message = rejectedWithoutReasonMessage(result.rejectedByUser)
+    expect(message).toContain('ask_question')
+    expect(message).toContain('"text" of paragraph block-1')
   })
 
-  it('writes the proposed value verbatim when accepted', () => {
-    // Not the reassembled value: that round-trips the field through the DOM
-    // and rewrites content the user never touched.
-    const result = decideFieldUpdates([item(before, after)], {}, {}, {}, [1])
-    expect(result.updates).toHaveLength(1)
-    expect(result.updates[0]!.fieldValue).toBe(after)
-  })
-
-  it('reports a plain field rejection, with no invented per-chunk verdict', () => {
-    // The decision is read off any chunk key — they move together.
-    const result = decideFieldUpdates(
-      [item(before, after)],
-      { '1:0': false, '1:1': false },
-      { '1:0': 'Zu werblich' },
-      {},
-      [1],
-    )
-    expect(result.updates).toHaveLength(0)
-    const field = result.rejectedByUser['block-1']!.text!
-    expect(field.reasonForRejection).toBe('Zu werblich')
-    expect(field.partial).toBeUndefined()
-  })
-
-  // The same input without the flag, with a reason of its own for each chunk:
-  // the user told the chunks apart, so each is reported.
-  it('still reports per-chunk detail when the item was NOT merged', () => {
-    const result = decideFieldUpdates(
-      [item(before, after)],
-      { '1:0': false, '1:1': false },
-      { '1:0': 'Zu werblich', '1:1': 'Zu lang' },
-      {},
-      [],
-    )
-    expect(result.totalCount).toBe(2)
-    const field = result.rejectedByUser['block-1']!.text!
-    expect(field.partial?.accepted).toBe(0)
-    expect(field.partial?.rejectedSegments).toHaveLength(2)
-  })
-
-  // The downstream consequence: a per-chunk verdict pushes enough entries
-  // into the follow-up message to trip its "3 or more" branch, losing the
-  // specific instruction for a single field. A text whose chunks were each
-  // rejected without a reason is one rejected text too, so it keeps it as well.
-  it('keeps the precise follow-up instruction when rejected without a reason', () => {
-    const threeChunks = {
-      ...item(
-        '<p>Alt A</p><p>Alt B</p><p>Alt C</p>',
-        '<p>Neu A</p><p>Neu B</p><p>Neu C</p>',
-      ),
-    }
-    const selected = { '1:0': false, '1:1': false, '1:2': false }
-
-    const merged = decideFieldUpdates([threeChunks], selected, {}, {}, [1])
-    expect(rejectedWithoutReasonMessage(merged.rejectedByUser)).toContain(
-      'ask_question',
-    )
-    expect(rejectedWithoutReasonMessage(merged.rejectedByUser)).toContain(
-      '"text" of paragraph block-1',
-    )
-
-    const perChunk = decideFieldUpdates([threeChunks], selected, {}, {}, [])
-    expect(rejectedWithoutReasonMessage(perChunk.rejectedByUser)).toBe(
-      rejectedWithoutReasonMessage(merged.rejectedByUser),
-    )
-
-    // Chunks that the user told apart, by reasons that differ, are still
-    // asked about chunk by chunk: here the third, which has none.
-    const apart = decideFieldUpdates(
-      [threeChunks],
-      selected,
-      { '1:0': 'Zu lang', '1:1': 'Zu werblich' },
-      {},
-      [],
-    )
-    expect(rejectedWithoutReasonMessage(apart.rejectedByUser)).toContain(
+  // Chunks that the user told apart, by reasons that differ, are asked about
+  // chunk by chunk: here the third, which has none.
+  it('asks about the chunk without a reason when the others have their own', () => {
+    const result = decideFieldUpdates([threeChunks], selected, {
+      '1:0': 'Zu lang',
+      '1:1': 'Zu werblich',
+    })
+    expect(rejectedWithoutReasonMessage(result.rejectedByUser)).toContain(
       'a <p> change in "text" of paragraph block-1',
     )
   })
+})
 
-  it('leaves an unsegmented item alone even when listed as atomic', () => {
+/**
+ * The approval's field for a reason has two rows, and Enter is a new line. In
+ * the message to the agent a rejection is one line of a list.
+ */
+describe('a reason of several lines', () => {
+  it('is put on one line for a rejected field', () => {
     const plain: ApprovalItem = {
       id: 2,
       uuid: 'block-2',
@@ -245,21 +187,68 @@ describe('decideFieldUpdates with atomic items', () => {
       fieldLabel: 'Title',
       value: 'Neuer Titel',
     }
-    const result = decideFieldUpdates([plain], {}, {}, {}, [2])
-    expect(result.totalCount).toBe(1)
-    expect(result.updates[0]!.fieldValue).toBe('Neuer Titel')
+    const result = decideFieldUpdates(
+      [plain],
+      { '2': false },
+      { '2': '  Zu lang.\n\nUnd zu förmlich.\n' },
+    )
+    const field = result.rejectedByUser['block-2']!.title!
+    expect(field.reasonForRejection).toBe('Zu lang. Und zu förmlich.')
+    expect(rejectedFieldLines('block-2', 'title', field)).toEqual([
+      '- block-2 "title" (reason: Zu lang. Und zu förmlich.)',
+    ])
   })
 
-  it('lets a manual edit win over the atomic flag', () => {
-    // An edited item collapses to a whole-field unit keyed by item id, which
-    // the edit branch handles before segmentation is considered at all.
+  it('is put on one line for a rejected chunk', () => {
     const result = decideFieldUpdates(
-      [item(before, after)],
+      [item('<p>Alt A</p><p>Alt B</p>', '<p>Neu A</p><p>Neu B</p>')],
+      { '1:1': false },
+      { '1:1': 'Zu lang.\nUnd zu förmlich.' },
+    )
+    const field = result.rejectedByUser['block-1']!.text!
+    expect(field.partial?.rejectedSegments[0]!.reasonForRejection).toBe(
+      'Zu lang. Und zu förmlich.',
+    )
+  })
+
+  // The block's one reason is written to each chunk: with the line break at
+  // the same place, it is still one reason.
+  it('is still one reason between the chunks of a text', () => {
+    const reason = 'Zu lang.\nUnd zu förmlich.'
+    const result = decideFieldUpdates(
+      [item('<p>Alt A</p><p>Alt B</p>', '<p>Neu A</p><p>Neu B</p>')],
+      { '1:0': false, '1:1': false },
+      { '1:0': reason, '1:1': reason },
+    )
+    expect(result.rejectedByUser).toEqual({
+      'block-1': { text: { reasonForRejection: 'Zu lang. Und zu förmlich.' } },
+    })
+  })
+})
+
+/**
+ * Every changed chunk of a text is a decision of its own, whether the page
+ * shows the text or not: the approval lists each of them.
+ */
+describe('decideFieldUpdates counts every changed chunk', () => {
+  it('as a decision of its own', () => {
+    const result = decideFieldUpdates(
+      [item('<p>Alt A</p><p>Alt B</p>', '<p>Neu A</p><p>Neu B</p>')],
+      { '1:1': false },
+      {},
+    )
+    expect(result.totalCount).toBe(2)
+    expect(result.acceptedCount).toBe(1)
+  })
+
+  it('lets a manual edit stand for the whole text', () => {
+    const result = decideFieldUpdates(
+      [item('<p>Alt A</p><p>Alt B</p>', '<p>Neu A</p><p>Neu B</p>')],
       {},
       {},
       { '1': 'Von Hand geschrieben' },
-      [1],
     )
+    expect(result.totalCount).toBe(1)
     expect(result.updates[0]!.fieldValue).toBe('Von Hand geschrieben')
     expect(result.editedFields).toHaveLength(1)
   })

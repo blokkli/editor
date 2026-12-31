@@ -34,12 +34,12 @@ import {
   type Orientation,
 } from '#blokkli/editor/helpers/dropTargets'
 import type { RGB } from './../../../../../global/types/theme'
+import { fragmentBlockBundle, itemEntityType } from '#blokkli-build/config'
 import {
-  fragmentBlockBundle,
-  fromLibraryBlockBundle,
-  itemEntityType,
-} from '#blokkli-build/config'
-import { defineRenderer, onBlokkliEvent } from '#blokkli/editor/composables'
+  defineRenderer,
+  onBlokkliEvent,
+  useBlockLabel,
+} from '#blokkli/editor/composables'
 import type { DropTargetEvent } from '#blokkli/editor/events'
 import type { Coord, Rectangle } from '#blokkli/editor/types/geometry'
 import type { DraggableItem } from '#blokkli/editor/types/draggable'
@@ -65,7 +65,6 @@ const {
   state,
   types,
   fields,
-  definitions,
   context,
   permissions,
   selection,
@@ -640,23 +639,7 @@ const fieldTrailCache: Record<string, DropTargetLabelPart[]> = {}
 // Cache for parent block chains.
 const parentChainCache: Record<string, DropTargetLabelPart[]> = {}
 
-function getBlockLabel(bundle: string, props?: Record<string, any>): string {
-  // Fragment: Use fragment definition label.
-  if (bundle === fragmentBlockBundle && props?.name) {
-    const fragmentDef = definitions.getFragmentDefinition(props.name)
-    if (fragmentDef?.label) {
-      return fragmentDef.label
-    }
-  }
-
-  // Reusable block: Use library item label.
-  if (bundle === fromLibraryBlockBundle && props?.libraryItem?.label) {
-    return props.libraryItem.label
-  }
-
-  // Default: Use bundle definition label.
-  return types.getBlockBundleDefinition(bundle)?.label || bundle
-}
+const getBlockLabel = useBlockLabel()
 
 function getFieldLabel(
   entityType: string,

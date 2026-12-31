@@ -12,13 +12,20 @@
     ]"
     :style="rect"
     data-test="diff-approval-highlight-item"
+    :data-test-key="unit.key"
     :data-test-active="isActive"
     :data-test-selected="selected"
-    :data-test-kind="stop.kind"
-    :data-test-fallback="stop.kind === 'group'"
+    :data-test-kind="unit.kind"
     :data-test-segment-id="segmentId"
   >
-    <button class="size-full block" @click.prevent="emit('activate')" />
+    <!-- The buttons take no focus: one that a click left focused would take
+         Space and Enter as another click, and they accept and reject the
+         current change. -->
+    <button
+      class="size-full block"
+      @mousedown.prevent
+      @click.prevent="emit('activate')"
+    />
     <div v-show="isActive" class="absolute left-[-3px] bottom-full flex gap-3">
       <button
         class="h-30 px-8 flex items-center justify-center gap-5 text-white rounded-t-md"
@@ -27,6 +34,7 @@
             ? 'bg-lime-normal hover:bg-lime-dark'
             : 'bg-red-normal hover:bg-red-dark'
         "
+        @mousedown.prevent
         @click.prevent="emit('toggle')"
       >
         <Icon
@@ -48,6 +56,7 @@
         v-if="canEdit"
         class="h-30 px-8 flex items-center justify-center gap-5 text-white rounded-t-md bg-mono-800 hover:bg-mono-700"
         data-test="diff-approval-highlight-edit"
+        @mousedown.prevent
         @click.prevent="emit('edit')"
       >
         <Icon name="bk_mdi_edit" class="size-20 p-2" />
@@ -64,20 +73,20 @@
 <script lang="ts" setup>
 import { computed, useBlokkli } from '#imports'
 import { Icon } from '#blokkli/editor/components'
-import type { ApprovalStop, StopRect } from '../types'
+import type { ApprovalUnit, HighlightRect } from '../../types'
 
 /**
- * One accept/reject rectangle. Purely presentational: it resolves nothing and
- * owns no state — the owning DiffApproval decides what a stop covers, whether
- * it is accepted, and where it sits.
+ * The rectangle of a change on the page, with its accept/reject pill while
+ * it's the current one. Purely presentational: the owning DiffApproval decides
+ * whether the change is accepted, and the highlight where it sits.
  */
 const props = defineProps<{
-  stop: ApprovalStop
-  rect: StopRect
+  unit: ApprovalUnit
+  rect: HighlightRect
   selected: boolean
   isActive: boolean
   /**
-   * Whether a manual edit is open on this stop's field, in which case the
+   * Whether a manual edit is open on the change's field, in which case the
    * rectangle steps aside so the editable overlay owns the field.
    */
   hidden?: boolean
@@ -90,8 +99,7 @@ const emit = defineEmits<{
 
 const { $t } = useBlokkli()
 
-const segmentId = computed(() => {
-  const unit = props.stop.units[0]
-  return unit?.kind === 'segment' ? unit.segment.id : null
-})
+const segmentId = computed(() =>
+  props.unit.kind === 'segment' ? props.unit.segment.id : null,
+)
 </script>

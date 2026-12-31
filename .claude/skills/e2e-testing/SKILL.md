@@ -106,6 +106,7 @@ so reorder-by-mistake doesn't break it.
 | Lingering drag                                                                          | `if (await withApp(page, a => a.selection.isDragging.value)) emitEvent(page, 'dragging:end')` |
 | App menu                                                                                | `closeAppMenu(page)`                                                                          |
 | `BlokkliTransition` leave-DOM ghost (e.g. `BundleSelector` via `caret-tooltip`, ~150ms) | `loc.waitFor({ state: 'detached' })`                                                          |
+| An approval of text changes left open                                                   | `cancelLeftoverDiff(page)`                                                                    |
 
 ### Reset without reloading
 
@@ -254,8 +255,25 @@ matches either; assert exact: `getAttribute === 'true'`.
 - `toolbarButton`, `undo`, `openAppMenu`, `closeAppMenu`, `appMenuButton`,
   `openSidebar`, `dialog`, `dialogSubmit`, `closeFormOverlay`,
   `dismissMessages`, `plaintextEditor`.
-- Editable/diff: `openEditableField`, `editableText`, `waitForEditableText`,
-  `runDiffApproval`, `applyFieldDiff`, `applyDiff`, `cancelDiff`.
+- Editable: `openEditableField`, `editableText`, `waitForEditableText`.
+- The approval of text changes (`support/diff.ts`): `runDiffApproval`,
+  `applyFieldDiff`, `applyChunkFieldDiff` and `runFieldsDiffApproval` open one
+  from the Test Cases sidebar (an agent tool: `runComponentTool`); `applyDiff`,
+  `cancelDiff` and `editDiff` click in its panel. End an approval with
+  `applyDiff` or `cancelDiff`, not with a click of your own: after "Apply" the
+  panel slides out for 300 ms with all its hooks (after "Cancel" it's gone at
+  once), and the two wait until it's gone. An approval that opens meanwhile
+  would otherwise be a second match of every locator. The panel (`diffPanel`,
+  `data-test="diff-approval-panel"`) lists every change as a row (`diffRows`,
+  `currentDiffRow`, `diffSegmentRow`; `diffGroup(page, uuid)` is a block's):
+  `data-test-key`, `-active`, `-selected`, `-kind`, `-shown`.
+  `toggleDiffRow(row)` and `rejectDiffSegment` click a row's square; a rejection
+  by a click puts the cursor into the reason's field (`diff-approval-reason`, or
+  `diff-approval-shared-reason` when all of a block's changes are rejected), so
+  keys pressed after it are typed there. On the page, only a change whose field
+  has an element has a rectangle (`diff-approval-highlight-item`); the current
+  one without has `diff-approval-marker`. In an `afterEach`:
+  `cancelLeftoverDiff(page)`.
 - `getPreviewFrame(page)` — preview iframe `Frame`, gated on hydration.
 - `dragNewBlockIntoPage(page, bundle, { fieldName, entityUuid? })` — real
   pointer drag onto a canvas-rendered drop slot. Use ONLY when the drag gesture
@@ -379,6 +397,14 @@ Where a helper takes a field, it defaults to `field_paragraphs`.
 
 ## Gotchas
 
+- **`if (await x.isVisible()) await x.click()` can hang until the hook's
+  timeout:** an element that leaves with a transition is still visible for its
+  duration and takes no click, and once it's gone the click waits for another
+  one. Decide by the state behind it (`cancelLeftoverDiff` reads
+  `ui.isApproving`), or give the click a `timeout`.
+- **A component that a template uses without importing it** passes the typecheck
+  and the linter. It renders nothing, with "Failed to resolve component" in the
+  console: only a spec of what it shows finds it.
 - Dropping a block with `addBehaviour` opens its editable, whose overlay
   intercepts pointer input. The text's frame editor has no Escape handler in the
   main document: close it with `saveByClickAway` (an unchanged overlay saves

@@ -1,6 +1,6 @@
 import { setup } from '@nuxt/test-utils/e2e'
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest'
-import type { Page } from 'playwright-core'
+import type { Locator, Page } from 'playwright-core'
 import {
   waitForEditorReady,
   editorPath,
@@ -8,7 +8,14 @@ import {
   withApp,
 } from '../../support/session'
 import { emitEvent } from '../../support/events'
-import { applyDiff, cancelDiff, editDiff } from '../../support/diff'
+import {
+  applyDiff,
+  cancelDiff,
+  cancelLeftoverDiff,
+  diffPanel,
+  diffRows,
+  editDiff,
+} from '../../support/diff'
 import {
   editableState,
   blockHost,
@@ -89,7 +96,7 @@ describe('Auto-translate', async () => {
     await autoTranslateButton.waitFor({ state: 'visible' })
     await autoTranslateButton.click()
 
-    // DiffApproval mounts once requestTranslation resolves — the toolbar's
+    // DiffApproval mounts once requestTranslation resolves — the panel's
     // Apply button is the stable readiness signal.
     await target
       .locator('[data-test="diff-approval-apply"]')
@@ -97,18 +104,19 @@ describe('Auto-translate', async () => {
   }
 
   /**
-   * Make the unit of the element-less `field_lead` the active one: a
-   * block-level group. Fields without an element keep the order they came in,
-   * so it may already be.
+   * Make the change of the element-less `field_lead` the current one, with a
+   * click on its row: the one whose change has no rectangle on the page.
    */
-  async function activateGroupUnit(target: Page): Promise<void> {
-    const toolbar = target.locator('[data-test="diff-approval-toolbar"]')
-    if ((await toolbar.getAttribute('data-test-unit-kind')) !== 'group') {
-      await target.keyboard.press('ArrowDown')
-    }
-    await expect
-      .poll(() => toolbar.getAttribute('data-test-unit-kind'))
-      .toBe('group')
+  async function activateElementlessRow(target: Page): Promise<Locator> {
+    const drawn = await target
+      .locator('[data-test="diff-approval-highlight-item"]')
+      .getAttribute('data-test-key')
+    const row = target.locator(
+      `[data-test="diff-approval-row"]:not([data-test-key="${drawn}"])`,
+    )
+    await row.click()
+    await expect.poll(() => row.getAttribute('data-test-active')).toBe('true')
+    return row
   }
 
   beforeAll(async () => {
@@ -135,6 +143,8 @@ describe('Auto-translate', async () => {
   })
 
   afterEach(async () => {
+    // An approval that a failed test left open would fail the next one too.
+    await Promise.all([page, widgetPage].map(cancelLeftoverDiff))
     await dismissMessages(page)
   })
 
@@ -230,36 +240,42 @@ describe('Auto-translate', async () => {
       .toBe('Hand-revised translated title')
   })
 
-  test('every translated field gets a visible highlight', async () => {
+  test('every translated field can be seen on the page', async () => {
     const { uuid, sourceText } = FIRST_WIDGET
     await autoTranslate(widgetPage, uuid)
 
-    // Both widget fields (title + text) are translated, so two approval units
-    // exist...
+    // Both widget fields (title + text) are translated, so the list has two
+    // changes...
+    await expect.poll(() => diffRows(widgetPage).count()).toBe(2)
+
+    // ...and the page says where each of them is. The title has an element,
+    // with a rectangle on it.
     const items = widgetPage.locator(
-      '[data-test="diff-approval-highlight-item"]',
+      '[data-test="diff-approval-highlight-item"]:visible',
     )
-    await expect.poll(() => items.count()).toBe(2)
+    await expect.poll(() => items.count()).toBe(1)
 
-    // ...and both must be visible in the canvas. A unit whose highlight can't
-    // be placed is still counted in the toolbar, so hiding it leaves the user
-    // approving something they cannot see.
+    // No sidebar was open, so the panel took a part of the page's place. The
+    // page stays where it is, as when a sidebar opens, and the first change
+    // is in view by the editor's measure: most of it beside the panel.
+    const { width, height } = widgetPage.viewportSize()!
     await expect
-      .poll(() =>
-        widgetPage
-          .locator('[data-test="diff-approval-highlight-item"]:visible')
-          .count(),
-      )
-      .toBe(2)
-
-    // The `field_lead` highlight anchors to the block element as a fallback.
-    expect(
-      await widgetPage
-        .locator(
-          '[data-test="diff-approval-highlight-item"][data-test-fallback="true"]:visible',
+      .poll(async () => {
+        const panel = (await diffPanel(widgetPage).boundingBox())!
+        return Math.round(panel.x + panel.width)
+      })
+      .toBe(width)
+    const panel = (await diffPanel(widgetPage).boundingBox())!
+    await expect
+      .poll(async () => {
+        const box = await items.boundingBox()
+        if (!box) return false
+        const beside = Math.min(box.x + box.width, panel.x) - box.x
+        return (
+          beside / box.width >= 0.7 && box.y > 0 && box.y + box.height < height
         )
-        .count(),
-    ).toBe(1)
+      })
+      .toBe(true)
 
     // The element-less field previews through the block's props: while the
     // unit is accepted (the default), the widget renders the proposed
@@ -267,9 +283,19 @@ describe('Auto-translate', async () => {
     const block = widgetPage.locator(`[data-bk-uuid="${uuid}"]`)
     await expect.poll(() => block.textContent()).toContain(`[DE] ${sourceText}`)
 
-    // Rejecting the unit restores the original value reactively.
-    await activateGroupUnit(widgetPage)
+    // The text has none: while its change is the current one, the widget is
+    // marked, and its row says that the page shows the text.
+    const row = await activateElementlessRow(widgetPage)
+    await widgetPage
+      .locator('[data-test="diff-approval-marker"]')
+      .waitFor({ state: 'visible' })
+    expect(await row.getAttribute('data-test-shown')).toBe('true')
+
+    // Rejecting the change restores the original value reactively.
     await widgetPage.keyboard.press('Space')
+    await expect
+      .poll(() => row.getAttribute('data-test-selected'))
+      .toBe('false')
     await expect
       .poll(async () =>
         (await block.textContent())?.includes(`[DE] ${sourceText}`),
@@ -290,9 +316,9 @@ describe('Auto-translate', async () => {
     const { uuid, sourceText } = SECOND_WIDGET
     await autoTranslate(widgetPage, uuid)
 
-    // Activate the element-less `field_lead` unit and open the manual edit
-    // overlay for it.
-    await activateGroupUnit(widgetPage)
+    // Make the change of the element-less `field_lead` the current one and
+    // open the manual edit overlay for it.
+    await activateElementlessRow(widgetPage)
     await editDiff(widgetPage)
     const overlay = editableOverlay(widgetPage)
     await overlay.waitFor({ state: 'visible' })

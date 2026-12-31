@@ -1,4 +1,4 @@
-import type { Page } from 'playwright-core'
+import type { Locator, Page } from 'playwright-core'
 
 /**
  * Trigger the diff-approval test scenario (host title + lead + a card title).
@@ -92,33 +92,110 @@ export async function runFieldsDiffApproval(
   )
 }
 
+/** The approval's panel: the list of all changes, over the editor's right edge. */
+export function diffPanel(page: Page): Locator {
+  return page.locator('[data-test="diff-approval-panel"]')
+}
+
 /**
- * Reject one chunk of a chunk-level DiffApproval: a click on its highlight
- * makes it the current one, a click on its pill rejects it. `segmentId` is the
+ * The rows of the panel's list, one per change, in the order of the page.
+ * `data-test-key` is the change's key (`<item>` for a whole text,
+ * `<item>:<chunk>` for a chunk of one), `data-test-active` whether it's the
+ * current one, `data-test-selected` whether it's accepted, `data-test-shown`
+ * whether the page shows its text.
+ */
+export function diffRows(page: Page): Locator {
+  return page.locator('[data-test="diff-approval-row"]')
+}
+
+/** The row of the current change: the one that the page shows. */
+export function currentDiffRow(page: Page): Locator {
+  return page.locator(
+    '[data-test="diff-approval-row"][data-test-active="true"]',
+  )
+}
+
+/**
+ * The row of one chunk of a chunk-level DiffApproval. `segmentId` is the
  * chunk's place in the field's markup: `1` is its second block, `1/1` that
  * block's second child (a list's item).
  */
-export async function rejectDiffSegment(
-  page: Page,
-  segmentId: string,
-): Promise<void> {
-  const rect = page.locator(
-    `[data-test="diff-approval-highlight-item"][data-test-segment-id="${segmentId}"]`,
+export function diffSegmentRow(page: Page, segmentId: string): Locator {
+  return page.locator(
+    `[data-test="diff-approval-row"][data-test-key$=":${segmentId}"]`,
   )
-  await rect.locator('button').first().click()
-  await rect.locator('button').nth(1).waitFor({ state: 'visible' })
-  await rect.locator('button').nth(1).click()
-  await rect
-    .and(page.locator('[data-test-selected="false"]'))
+}
+
+/** The changes of one block in the panel's list (the page's own: its uuid). */
+export function diffGroup(page: Page, uuid: string): Locator {
+  return page.locator(
+    `[data-test="diff-approval-group"][data-test-uuid="${uuid}"]`,
+  )
+}
+
+/**
+ * Accept or reject the change of a row with its square. A rejection by a click
+ * puts the cursor into the reason's field, where there is one.
+ */
+export async function toggleDiffRow(row: Locator): Promise<void> {
+  const before = await row.getAttribute('data-test-selected')
+  await row.locator('[data-test="diff-approval-toggle"]').click()
+  await row
+    .and(
+      row
+        .page()
+        .locator(
+          `[data-test-selected="${before === 'false' ? 'true' : 'false'}"]`,
+        ),
+    )
     .waitFor({ state: 'attached' })
 }
 
-/** Click the DiffApproval toolbar's Cancel button. */
-export function cancelDiff(page: Page): Promise<void> {
-  return page.locator('[data-test="diff-approval-cancel"]').click()
+/** Reject one chunk of a chunk-level DiffApproval, in the panel's list. */
+export function rejectDiffSegment(
+  page: Page,
+  segmentId: string,
+): Promise<void> {
+  return toggleDiffRow(diffSegmentRow(page, segmentId))
 }
 
-/** Click the DiffApproval toolbar's Edit button (manual revision). */
+/**
+ * Click a button that ends the approval, and wait until its panel is gone.
+ * After "Apply" it slides out for 300 ms, still with all its hooks: an
+ * approval that opens meanwhile would be a second match of every locator.
+ */
+async function endDiff(page: Page, hook: string): Promise<void> {
+  const panel = await diffPanel(page).elementHandle()
+  await page.locator(`[data-test="${hook}"]`).click()
+  await panel?.waitForElementState('hidden')
+  await panel?.dispose()
+}
+
+/** Click the panel's Cancel button, and wait until the panel is gone. */
+export function cancelDiff(page: Page): Promise<void> {
+  return endDiff(page, 'diff-approval-cancel')
+}
+
+/**
+ * For an `afterEach`: cancel an approval that a failed test left open, and
+ * wait until no panel is there. The panel of an applied approval is still on
+ * its way out for a moment: it takes no click, and is only waited for.
+ */
+export async function cancelLeftoverDiff(page: Page): Promise<void> {
+  const isOpen = await page.evaluate(
+    () => !!window.__BLOKKLI__?.app?.ui.isApproving.value,
+  )
+  if (isOpen) {
+    // Applied and still being saved, the approval has no panel to click in.
+    await page
+      .locator('[data-test="diff-approval-cancel"]')
+      .click({ timeout: 2000 })
+      .catch(() => {})
+  }
+  await diffPanel(page).waitFor({ state: 'detached' })
+}
+
+/** Click the current row's Edit button (manual revision). */
 export function editDiff(page: Page): Promise<void> {
   return page.locator('[data-test="diff-approval-edit"]').click()
 }
@@ -134,7 +211,10 @@ export function editDiffFromHighlight(page: Page): Promise<void> {
     .click()
 }
 
-/** Click the DiffApproval toolbar's Apply button. */
+/**
+ * Click the panel's Apply button, and wait until the panel is gone. What the
+ * approval's owner does with the changes (a save) is not waited for.
+ */
 export function applyDiff(page: Page): Promise<void> {
-  return page.locator('[data-test="diff-approval-apply"]').click()
+  return endDiff(page, 'diff-approval-apply')
 }

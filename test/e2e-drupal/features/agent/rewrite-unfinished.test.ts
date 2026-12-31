@@ -12,7 +12,7 @@ import {
   waitForAgentReply,
 } from '../../support/agent'
 import { interceptAgentSocket } from '../../support/agentSocket'
-import { applyDiff, cancelDiff } from '../../support/diff'
+import { applyDiff, cancelDiff, diffPanel } from '../../support/diff'
 import { countMutations, nextMutation } from '../../support/mutations'
 import {
   resetSandbox,
@@ -172,8 +172,11 @@ describe('agent: a rewrite whose response ends early', async () => {
       .locator('[data-test="diff-approval-apply"]')
       .waitFor({ state: 'visible' })
 
-    // The approval says how many fields it doesn't offer.
-    const notice = page.locator('[data-test="agent-rewrite-cut-off"]')
+    // The approval says how many fields it doesn't offer, in its panel: the
+    // conversation is behind it.
+    const notice = diffPanel(page).locator(
+      '[data-test="agent-rewrite-cut-off"]',
+    )
     await notice.waitFor({ state: 'visible' })
     expect(await notice.getAttribute('data-test-count')).toBe('2')
     // The page shows the first text as it was, not half a new one.
@@ -238,7 +241,7 @@ describe('agent: a rewrite whose response ends early', async () => {
       .locator('[data-test="diff-approval-apply"]')
       .waitFor({ state: 'visible' })
 
-    const notice = page.locator('[data-test="agent-rewrite-failed"]')
+    const notice = diffPanel(page).locator('[data-test="agent-rewrite-failed"]')
     await notice.waitFor({ state: 'visible' })
     expect(await notice.getAttribute('data-test-count')).toBe('2')
     expect(await firstText.textContent()).toBe(before)
@@ -278,7 +281,9 @@ describe('agent: a rewrite whose response ends early', async () => {
       await page
         .locator('[data-test="diff-approval-apply"]')
         .waitFor({ state: 'visible' })
-      const notice = page.locator('[data-test="agent-rewrite-failed"]')
+      const notice = diffPanel(page).locator(
+        '[data-test="agent-rewrite-failed"]',
+      )
       await notice.waitFor({ state: 'visible' })
       expect(await notice.getAttribute('data-test-count')).toBe('2')
 
@@ -310,7 +315,9 @@ describe('agent: a rewrite whose response ends early', async () => {
       .locator('[data-test="diff-approval-apply"]')
       .waitFor({ state: 'visible' })
 
-    const notice = page.locator('[data-test="agent-rewrite-refused"]')
+    const notice = diffPanel(page).locator(
+      '[data-test="agent-rewrite-refused"]',
+    )
     await notice.waitFor({ state: 'visible' })
     expect(await notice.getAttribute('data-test-count')).toBe('2')
     expect(await firstText.textContent()).toBe(before)

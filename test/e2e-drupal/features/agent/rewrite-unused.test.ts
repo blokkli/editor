@@ -8,7 +8,7 @@ import {
   waitForAgentReply,
 } from '../../support/agent'
 import { interceptAgentSocket } from '../../support/agentSocket'
-import { applyDiff } from '../../support/diff'
+import { applyDiff, diffPanel } from '../../support/diff'
 import { countMutations, nextMutation } from '../../support/mutations'
 import {
   resetSandbox,
@@ -166,8 +166,9 @@ describe("agent: a rewrite whose response can't be used", async () => {
       .locator('[data-test="diff-approval-apply"]')
       .waitFor({ state: 'visible' })
 
-    // The approval says how many fields it doesn't offer.
-    const notice = page.locator('[data-test="agent-rewrite-unused"]')
+    // The approval says how many fields it doesn't offer, in its panel: the
+    // conversation is behind it.
+    const notice = diffPanel(page).locator('[data-test="agent-rewrite-unused"]')
     await notice.waitFor({ state: 'visible' })
     expect(await notice.getAttribute('data-test-count')).toBe('2')
     expect(await firstText.textContent()).toBe(before)

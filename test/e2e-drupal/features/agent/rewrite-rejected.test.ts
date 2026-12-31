@@ -8,7 +8,7 @@ import {
   waitForAgentReply,
 } from '../../support/agent'
 import { interceptAgentSocket } from '../../support/agentSocket'
-import { applyDiff, rejectDiffSegment } from '../../support/diff'
+import { applyDiff, diffPanel, rejectDiffSegment } from '../../support/diff'
 import { storedFieldValue } from '../../support/editable'
 import { countMutations } from '../../support/mutations'
 import {
@@ -86,17 +86,22 @@ describe('agent: a rewrite whose every change is rejected', async () => {
     const stepsBefore = await steps()
 
     await submitAgentPrompt(page, 'Rewrite the first text.')
-    await page.locator('[data-test="diff-approval-toolbar"]').waitFor()
+    await diffPanel(page).waitFor()
     await expect
       .poll(() =>
         page.locator('[data-test="diff-approval-highlight-item"]').count(),
       )
       .toBe(2)
 
-    // Both rejected, the reason given at the second.
+    // Both rejected: the text has one field for the reason of both.
     await rejectDiffSegment(page, '0')
     await rejectDiffSegment(page, '1')
-    await page.locator('[data-test="diff-approval-reason"]').fill(REASON)
+    const reason = page.locator('[data-test="diff-approval-shared-reason"]')
+    await reason.waitFor()
+    expect(
+      await page.locator('[data-test="diff-approval-reason"]').count(),
+    ).toBe(0)
+    await reason.fill(REASON)
     await applyDiff(page)
     await waitForAgentReply(page, 'As a list, then.')
 

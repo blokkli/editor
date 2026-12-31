@@ -11,18 +11,33 @@ import {
   renderSegmentDiff,
 } from '#blokkli/editor/helpers/diff'
 import { escapeHtml } from '#blokkli/editor/helpers/string'
+import type { BlockPlace } from './shown'
 import type { ApprovalItem } from './types'
 
 export type ApprovalOverrides = {
   /**
-   * The identity of the element this item's highlight is drawn on, but only
-   * when that element is a *fallback* (an enclosing block, or the provider
-   * root). Returns `null` when the field has its own element, i.e. the item
-   * gets its own stop. Feed straight into `stopsFromUnits`.
+   * The field's own element, if it has one that is drawn. An element without a
+   * box (in a tab that isn't the active one, in a closed dialog) counts as
+   * none: nothing can be marked or anchored there.
    */
-  anchorGroupKey(itemId: number): string | null
-  /** The element this item's highlight is drawn on, whatever its level. */
+  fieldElement(itemId: number): HTMLElement | null
+  /**
+   * The element that stands for the item on the page: the field's own, or what
+   * `standInElement` finds. The page scrolls to it and a manual edit is
+   * anchored at it.
+   */
   anchorElement(itemId: number): HTMLElement | null
+  /**
+   * For a field without an element of its own, the nearest element that
+   * stands for it: the page in the band of a block that its field doesn't
+   * show, else the nearest block that is drawn, else the page's root. Null
+   * for a field with an element of its own.
+   */
+  standInElement(itemId: number): HTMLElement | null
+  /** Whether the page shows the field's value. */
+  isShown(itemId: number): boolean
+  /** What a change of the whole field is a change of. */
+  original(itemId: number): { value: string; fieldType: 'plain' | 'markup' }
   /** Apply the live preview for these items, honouring the current decisions. */
   apply(itemIds: Iterable<number>): void
   /** Apply the live preview for every item. */
@@ -42,21 +57,25 @@ export type ApprovalOverrides = {
 
 type Entry = {
   override: EditableFieldOverride
-  /** Resolved once: the directive registry and these roots don't move. */
-  anchorElement: HTMLElement | null
-  anchorGroupKey: string | null
+  /** The entity that has the field: a block, or the host. */
+  uuid: string
   isEditing: boolean
   committed: boolean
+}
+
+function hasBox(
+  element: HTMLElement | null | undefined,
+): element is HTMLElement {
+  return !!element && element.getClientRects().length > 0
 }
 
 /**
  * Own the live-preview overrides for a whole approval batch.
  *
  * This deliberately lives above the highlight layer. Whether a field has its
- * own element decides *both* how its preview is applied and whether its
- * highlight has to merge with its siblings' — so both answers must come from
- * one object. Resolving it separately per rectangle is what let the toolbar's
- * count and the canvas rectangles disagree in the first place.
+ * own element decides how its preview is applied, whether the page can mark
+ * its changes and whether the list says that it isn't shown: all of these
+ * answers come from one object.
  *
  * `items` is treated as frozen: every consumer builds its item list before
  * mounting DiffApproval (the sibling `sortedItems` snapshot relies on the same
@@ -74,8 +93,10 @@ export function useApprovalOverrides(options: {
   selected: Record<string, boolean>
   /** See DiffApproval's prop of the same name. */
   insertionsOnly: () => boolean
+  /** Where a block is on the page (`walkPage`). */
+  placeOf: (uuid: string) => BlockPlace | undefined
 }): ApprovalOverrides {
-  const { blocks, context, dom } = useBlokkli()
+  const { blocks, context, dom, ui } = useBlokkli()
 
   /**
    * Strict host resolution: an unknown block yields no host at all, rather than
@@ -95,56 +116,57 @@ export function useApprovalOverrides(options: {
     return { type: itemEntityType, bundle: block.bundle, uuid }
   }
 
-  /**
-   * The element a highlight can be drawn on, most specific first:
-   *
-   * 1. the field's own element, via the editable directive;
-   * 2. the enclosing block;
-   * 3. the provider root, for host-entity fields — without it those rectangles
-   *    have no element at all and are counted in the toolbar while being
-   *    invisible on the canvas.
-   *
-   * Levels 2 and 3 are shared by every field behind them, so they also return
-   * the key those fields group under.
-   */
-  function resolveAnchor(
-    override: EditableFieldOverride,
-    host: EntityContext,
-  ): Pick<Entry, 'anchorElement' | 'anchorGroupKey'> {
-    if (override.element) {
-      return { anchorElement: override.element, anchorGroupKey: null }
-    }
+  /** A block's element, if it is drawn. */
+  function blockElement(uuid: string): HTMLElement | null {
+    // The registered one first: the block that a field in proxy mode shows
+    // also has a page in the band, earlier in the document.
+    const element =
+      dom.registeredBlocks.value[uuid] ??
+      document.querySelector<HTMLElement>(
+        `[data-bk-uuid="${CSS.escape(uuid)}"]`,
+      )
+    return hasBox(element) ? element : null
+  }
 
-    if (host.type === itemEntityType) {
-      // The block's own element first: the block that a field in proxy mode
-      // shows also has a page in the band, earlier in the document.
-      const blockElement =
-        dom.registeredBlocks.value[host.uuid] ??
-        document.querySelector<HTMLElement>(
-          `[data-bk-uuid="${CSS.escape(host.uuid)}"]`,
-        )
-      if (blockElement) {
-        return {
-          anchorElement: blockElement,
-          anchorGroupKey: `block:${host.uuid}`,
-        }
-      }
-    }
-
-    const entityUuid = context.value.entityUuid
-    const providerElement = document.querySelector<HTMLElement>(
-      `[data-provider-uuid="${CSS.escape(entityUuid)}"][data-blokkli-provider-active="true"]`,
+  function providerElement(): HTMLElement | null {
+    const element = document.querySelector<HTMLElement>(
+      `[data-provider-uuid="${CSS.escape(context.value.entityUuid)}"][data-blokkli-provider-active="true"]`,
     )
-    if (providerElement) {
-      return {
-        anchorElement: providerElement,
-        anchorGroupKey: `host:${entityUuid}`,
+    return hasBox(element) ? element : null
+  }
+
+  /**
+   * The element that stands for the fields of an entity that have none of
+   * their own, most specific first:
+   *
+   * 1. for a block that its field doesn't show, or one inside such a block:
+   *    the page that the outermost of them has in the field's band (it's the
+   *    block's registered element, and the only place the page has for it);
+   * 2. the nearest block around it that is drawn;
+   * 3. the provider root, also for the host entity's own fields.
+   *
+   * Never a block's uuid for the page to find: scrolling to a block without a
+   * registered element makes its field show it, and the previews are resolved
+   * for the page as it was when the approval opened.
+   */
+  function standIn(uuid: string): HTMLElement | null {
+    const hostUuid = context.value.entityUuid
+    if (uuid !== hostUuid) {
+      const notShownIn = options.placeOf(uuid)?.notShownIn
+      const page = notShownIn ? blockElement(notShownIn) : null
+      if (page) {
+        return page
+      }
+      let current: string | undefined = uuid
+      while (current && current !== hostUuid) {
+        const element = blockElement(current)
+        if (element) {
+          return element
+        }
+        current = options.placeOf(current)?.parentUuid
       }
     }
-
-    // Nothing to draw on. Still grouped, so the batch collapses to one
-    // (invisible) stop instead of a stack of them.
-    return { anchorElement: null, anchorGroupKey: 'none' }
+    return providerElement()
   }
 
   const entries = new Map<number, Entry>()
@@ -155,10 +177,49 @@ export function useApprovalOverrides(options: {
     const override = useEditableFieldOverride(item.fieldName, host)
     entries.set(item.id, {
       override,
-      ...resolveAnchor(override, host),
+      uuid: item.uuid,
       isEditing: false,
       committed: false,
     })
+  }
+
+  function fieldElement(itemId: number): HTMLElement | null {
+    const element = entries.get(itemId)?.override.element
+    return hasBox(element) ? element : null
+  }
+
+  function standInElement(itemId: number): HTMLElement | null {
+    const entry = entries.get(itemId)
+    if (!entry || fieldElement(itemId)) {
+      return null
+    }
+    return standIn(entry.uuid)
+  }
+
+  /**
+   * A field is shown by an element of its own that is drawn, or by a prop of
+   * its block's component, if the block is drawn and no field on the way to it
+   * shows another block. Nothing is shown in the structure view, where a proxy
+   * is every block's element.
+   */
+  function isShown(itemId: number): boolean {
+    const entry = entries.get(itemId)
+    if (!entry) {
+      return false
+    }
+    if (fieldElement(itemId)) {
+      return true
+    }
+    if (entry.override.shownBy !== 'prop' || ui.isProxyMode.value) {
+      return false
+    }
+    if (entry.uuid === context.value.entityUuid) {
+      return !!providerElement()
+    }
+    if (options.placeOf(entry.uuid)?.notShownIn) {
+      return false
+    }
+    return !!blockElement(entry.uuid)
   }
 
   /** Per-segment acceptance for the item, derived from `selected`. */
@@ -171,11 +232,7 @@ export function useApprovalOverrides(options: {
     return out
   }
 
-  /**
-   * How much of the item the user currently accepts. `partial` is only
-   * reachable for a field with its own element: an unanchored field's chunks all
-   * belong to one stop and therefore move together.
-   */
+  /** How much of the item the user currently accepts. */
   function acceptance(item: ApprovalItem): 'all' | 'none' | 'partial' {
     if (item.segments) {
       const atoms = flattenSegments(item.segments).filter((s) => s.changed)
@@ -219,10 +276,9 @@ export function useApprovalOverrides(options: {
    *   original content, so the markup tracks the decisions.
    * - Without an element: diff markup cannot render (the component may escape
    *   the value, e.g. via `v-text`), so the preview is the real value that would
-   *   land. Never the reassembled hybrid — `reassembleValue` round-trips through
-   *   the DOM and is not byte-identical to `item.value`, so previewing it would
-   *   show something other than what apply writes. Grouping makes these
-   *   all-or-nothing, so a hybrid is unreachable here anyway.
+   *   land: the proposed one as it is when all of it is accepted (reassembling
+   *   it round-trips through the DOM and is not byte-identical), and the
+   *   reassembled one when a part is.
    */
   function applyOne(itemId: number): void {
     const entry = entries.get(itemId)
@@ -269,8 +325,19 @@ export function useApprovalOverrides(options: {
   }
 
   return {
-    anchorGroupKey: (itemId) => entries.get(itemId)?.anchorGroupKey ?? null,
-    anchorElement: (itemId) => entries.get(itemId)?.anchorElement ?? null,
+    fieldElement,
+    standInElement,
+    anchorElement: (itemId) => fieldElement(itemId) ?? standInElement(itemId),
+    isShown,
+    original(itemId) {
+      const override = entries.get(itemId)?.override
+      return {
+        value: override?.rawOriginalValue ?? '',
+        // Not known for a block that the page doesn't have: as text, which
+        // is shown and never rendered.
+        fieldType: override?.fieldType ?? 'plain',
+      }
+    },
     apply,
     applyAll,
     commitAll() {

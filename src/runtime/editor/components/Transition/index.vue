@@ -24,6 +24,7 @@ type TransitionName =
   | 'command-palette'
   | 'caret-tooltip'
   | 'panel-sheet'
+  | 'approval-panel'
 
 const props = withDefaults(
   defineProps<{
@@ -53,6 +54,7 @@ const DURATION: Partial<Record<TransitionName, number>> = {
   'caret-tooltip': 150,
   'drop-up': 200,
   'panel-sheet': 500,
+  'approval-panel': 300,
 }
 
 const name = computed(() => {

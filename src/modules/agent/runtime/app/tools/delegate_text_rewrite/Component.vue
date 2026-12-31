@@ -49,32 +49,33 @@
     editable
     @apply="applySelected"
     @cancel="rejectAllFromApproval"
-  />
-
-  <!-- The approval offers fewer fields than were asked for. -->
-  <template v-if="phase === 'approval'">
-    <NoticeBubble
-      v-if="cutOffCount > 0"
-      icon="bk_mdi_content_cut"
-      :text="cutOffText"
-      data-test="agent-rewrite-cut-off"
-      :data-test-count="cutOffCount"
-    />
-    <NoticeBubble
-      v-if="failedCount > 0"
-      :icon="refused ? 'bk_mdi_block' : 'bk_mdi_error'"
-      :text="failedText"
-      :data-test="refused ? 'agent-rewrite-refused' : 'agent-rewrite-failed'"
-      :data-test-count="failedCount"
-    />
-    <NoticeBubble
-      v-if="unusedCount > 0"
-      icon="bk_mdi_error"
-      :text="unusedText"
-      data-test="agent-rewrite-unused"
-      :data-test-count="unusedCount"
-    />
-  </template>
+  >
+    <!-- The approval offers fewer fields than were asked for. Said in its
+         panel, which covers the conversation. -->
+    <template v-if="hasNotices" #notices>
+      <NoticeBubble
+        v-if="cutOffCount > 0"
+        icon="bk_mdi_content_cut"
+        :text="cutOffText"
+        data-test="agent-rewrite-cut-off"
+        :data-test-count="cutOffCount"
+      />
+      <NoticeBubble
+        v-if="failedCount > 0"
+        :icon="refused ? 'bk_mdi_block' : 'bk_mdi_error'"
+        :text="failedText"
+        :data-test="refused ? 'agent-rewrite-refused' : 'agent-rewrite-failed'"
+        :data-test-count="failedCount"
+      />
+      <NoticeBubble
+        v-if="unusedCount > 0"
+        icon="bk_mdi_error"
+        :text="unusedText"
+        data-test="agent-rewrite-unused"
+        :data-test-count="unusedCount"
+      />
+    </template>
+  </DiffApproval>
 
   <ToolCard
     v-if="phase === 'error'"
@@ -312,6 +313,11 @@ const unusedText = computed(() =>
     .replace('@total', String(props.params.fields.length)),
 )
 
+/** Whether the approval has something to say above its list. */
+const hasNotices = computed<boolean>(
+  () => cutOffCount.value > 0 || failedCount.value > 0 || unusedCount.value > 0,
+)
+
 function transitionToApproval() {
   let idCounter = 0
   const items: ApprovalItem[] = []
@@ -455,7 +461,7 @@ function rejectAllFromApproval() {
 }
 
 async function applySelected(data: DiffApplyPayload) {
-  const { selected, reasons, edited, atomicItemIds } = data
+  const { selected, reasons, edited } = data
 
   const {
     acceptedCount,
@@ -470,7 +476,6 @@ async function applySelected(data: DiffApplyPayload) {
     selected,
     reasons,
     edited,
-    atomicItemIds,
   )
 
   if (failure) {

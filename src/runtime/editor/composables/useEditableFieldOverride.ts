@@ -31,6 +31,12 @@ export type EditableFieldOverride = {
   /** The field type (plain or markup). */
   fieldType: 'plain' | 'markup'
   /**
+   * What shows the field: an element of its own (`element`), a prop of its
+   * component, or nothing (`none`), as for a block that a field in proxy mode
+   * renders as a page of its band only.
+   */
+  shownBy: 'element' | 'prop' | 'none'
+  /**
    * Apply a value — updates live preview via the correct strategy. A formatted
    * field's value is sanitised first: the preview shows its markup, but never
    * runs it.
@@ -56,6 +62,7 @@ const NOOP_OVERRIDE: EditableFieldOverride = {
   originalValue: '',
   rawOriginalValue: '',
   fieldType: 'plain',
+  shownBy: 'none',
   setValue() {},
   setDiffHtml() {},
   restore() {},
@@ -304,6 +311,7 @@ export function useEditableFieldOverride(
       originalValue,
       rawOriginalValue,
       fieldType,
+      shownBy: 'prop',
       setValue: (value) => setMutatedProp(toShown(value)),
       // Diff markup needs an element to render into; a prop can only carry a
       // real value (the component may escape it, e.g. via v-text).
@@ -407,6 +415,7 @@ export function useEditableFieldOverride(
     originalValue,
     rawOriginalValue,
     fieldType,
+    shownBy: 'element',
     setValue,
     setDiffHtml,
     restore,

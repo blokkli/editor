@@ -4,7 +4,12 @@ import type { Locator, Page } from 'playwright-core'
 import type { BatchRewriteResult } from '../../src/modules/agent/runtime/app/tools/update_text_fields/index'
 import { runComponentTool } from './support/agent'
 import { compositionText } from './support/composition'
-import { applyDiff, cancelDiff, editDiff } from './support/diff'
+import {
+  applyDiff,
+  cancelDiff,
+  cancelLeftoverDiff,
+  editDiff,
+} from './support/diff'
 import {
   editableElement,
   editableOverlay,
@@ -69,11 +74,7 @@ describe.each(PARAGRAPHS)(
     })
 
     afterEach(async () => {
-      const cancel = page.locator('[data-test="diff-approval-cancel"]')
-      if (await cancel.isVisible()) {
-        await cancel.click()
-        await cancel.waitFor({ state: 'detached' })
-      }
+      await cancelLeftoverDiff(page)
     })
 
     const element = (fieldName: string): Locator =>

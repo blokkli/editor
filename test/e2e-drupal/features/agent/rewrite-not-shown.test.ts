@@ -9,9 +9,10 @@ import {
   waitForAgentReply,
 } from '../../support/agent'
 import { interceptAgentSocket } from '../../support/agentSocket'
-import { applyDiff } from '../../support/diff'
+import { applyDiff, diffGroup, diffRows } from '../../support/diff'
 import { storedFieldValue } from '../../support/editable'
 import { countMutations, nextMutation } from '../../support/mutations'
+import { pageOf, registeredAs } from '../../support/pager'
 import {
   resetSandbox,
   sandboxHost,
@@ -24,6 +25,7 @@ import { openSidebar } from '../../support/sidebar'
 // The page "Pager" (content/nodes/pager.yml): its first gallery is a slider of
 // three images. While editing, the field shows the first one, and the other
 // two only as pages of its band: nothing renders their captions.
+const FIRST = seedUuid('paragraph', 'pager-image-1')
 const SECOND = seedUuid('paragraph', 'pager-image-2')
 const THIRD = seedUuid('paragraph', 'pager-image-3')
 
@@ -67,6 +69,9 @@ function rewriteScript(stream: string, reply: string): MockScript {
  * show while it is edited: the caption of a slider's image that isn't the
  * shown one. The writer returns many texts as they are, and such a text is no
  * change to approve.
+ *
+ * The approval lists a change of such a field with the text that goes and the
+ * one that comes, and says that the page doesn't show it.
  *
  * Page lifecycle: a page per test, for its script, and a fresh sandbox: the
  * captions are written by each test.
@@ -164,6 +169,47 @@ describe("agent: a rewrite of texts that the page doesn't show", async () => {
 
     await submitAgentPrompt(page, 'Rewrite the two captions.')
     await expect.poll(() => rewriteState(page!)).toBe('approval')
+
+    // The list has the change, as the third image's, with the caption that
+    // goes and the one that comes: the page shows neither.
+    const row = diffRows(page)
+    await expect.poll(() => row.count()).toBe(1)
+    expect(
+      await diffGroup(page, THIRD)
+        .locator('[data-test="diff-approval-row"]')
+        .count(),
+    ).toBe(1)
+    expect(await row.getAttribute('data-test-shown')).toBe('false')
+    expect((await row.locator('del').allTextContents()).join(' ')).toContain(
+      'third picture',
+    )
+    expect((await row.locator('ins').allTextContents()).join(' ')).toContain(
+      'new caption',
+    )
+
+    // A caption that isn't rendered has no rectangle: the image's page in the
+    // slider's band is marked.
+    expect(
+      await page.locator('[data-test="diff-approval-highlight-item"]').count(),
+    ).toBe(0)
+    const marker = page.locator('[data-test="diff-approval-marker"]')
+    await marker.waitFor()
+    await expect
+      .poll(async () => {
+        const frame = await marker.boundingBox()
+        const place = await pageOf(page!, THIRD).boundingBox()
+        return (
+          !!frame &&
+          !!place &&
+          Math.abs(frame.x + frame.width / 2 - place.x - place.width / 2) < 3 &&
+          Math.abs(frame.y + frame.height / 2 - place.y - place.height / 2) < 3
+        )
+      })
+      .toBe(true)
+    // The slider shows the image it showed: the approval moves nothing.
+    expect(await registeredAs(page, FIRST)).toBe('block')
+    expect(await registeredAs(page, THIRD)).toBe('page')
+
     const stored = nextMutation(page, 'pbBulkUpdateFieldValues')
     await applyDiff(page)
     expect((await stored).items).toEqual([

@@ -21,6 +21,7 @@ const zIndexKeys = [
   'sidebar',
   'sidebar-tabs',
   'toolbar',
+  'approval-panel',
   'actions',
   'selection-add',
   'add-buttons-label',

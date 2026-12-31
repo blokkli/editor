@@ -280,47 +280,111 @@ msgctxt "aiAgentAnalyzeContentRunning"
 msgid "Analyzing content"
 msgstr "Inhalt würd analysiert"
 
-msgctxt "aiAgentApprovalAccept"
-msgid "Accept"
-msgstr "Akzeptiere"
+msgctxt "aiAgentApprovalAcceptAll"
+msgid "Accept all"
+msgstr "Alli akzeptiere"
 
 msgctxt "aiAgentApprovalAccepted"
 msgid "Accepted"
 msgstr "Akzeptiert"
 
+msgctxt "aiAgentApprovalChunkHeading"
+msgid "Heading @number"
+msgstr "Überschrift @number"
+
+msgctxt "aiAgentApprovalChunkList"
+msgid "List @number"
+msgstr "Lischte @number"
+
+msgctxt "aiAgentApprovalChunkListItem"
+msgid "List item @number"
+msgstr "Lischtepunkt @number"
+
+msgctxt "aiAgentApprovalChunkParagraph"
+msgid "Paragraph @number"
+msgstr "Absatz @number"
+
+msgctxt "aiAgentApprovalChunkQuote"
+msgid "Quote @number"
+msgstr "Zitat @number"
+
+msgctxt "aiAgentApprovalChunkTable"
+msgid "Table @number"
+msgstr "Tabälle @number"
+
 msgctxt "aiAgentApprovalEdit"
 msgid "Edit"
 msgstr "Bearbeite"
 
-msgctxt "aiAgentApprovalEditText"
-msgid ""
-"Manually edit the suggested text. The editor opens with the entire field "
-"value."
-msgstr "Dr vorgschlageni Text manuell bearbeite. Dr Editor zeigt dr ganz Fäldinhalt."
+msgctxt "aiAgentApprovalFormattingOnly"
+msgid "Only the formatting changes, not the text."
+msgstr "Nume d'Formatierig änderet sich, nid dr Text."
 
-msgctxt "aiAgentApprovalHint"
-msgid ""
-"Review changes and accept or reject them individually. Tab/Arrow keys: "
-"navigate, Space/Enter: accept/reject."
+msgctxt "aiAgentApprovalGroupCount"
+msgid "@accepted of @total"
+msgstr "@accepted vo @total"
+
+msgctxt "aiAgentApprovalGroupUnknown"
+msgid "Other changes"
+msgstr "Wiiteri Änderige"
+
+msgctxt "aiAgentApprovalHelp"
+msgid "Accept or reject each change. A click on one shows it on the page."
 msgstr ""
-"Überprüef d'Änderige und akzeptier oder lehn si einzeln ab. Tab/Pfiiltaste: "
-"navigiere, Leertaste/Enter: akzeptiere/abläne."
+"Akzeptiere Sie jedi Änderig oder lähne Sie se ab. E Klick uf e Änderig "
+"zeigt se uf dr Siite."
+
+msgctxt "aiAgentApprovalKeysNavigate"
+msgid "Navigate"
+msgstr "Navigiere"
+
+msgctxt "aiAgentApprovalKeysReason"
+msgid "Reason"
+msgstr "Grund"
+
+msgctxt "aiAgentApprovalKeysToggle"
+msgid "Accept or reject"
+msgstr "Akzeptiere oder ablähne"
 
 msgctxt "aiAgentApprovalNextChange"
 msgid "Next change"
 msgstr "Nächschti Änderig"
 
+msgctxt "aiAgentApprovalNotShown"
+msgid "Not shown on the page"
+msgstr "Uf dr Siite nid sichtbar"
+
+msgctxt "aiAgentApprovalPlace"
+msgid "@block @position of @total in @parent"
+msgstr "@block @position vo @total i @parent"
+
+msgctxt "aiAgentApprovalPlaceIn"
+msgid "In @parent"
+msgstr "I @parent"
+
 msgctxt "aiAgentApprovalPrevChange"
 msgid "Previous change"
 msgstr "Vorherigi Änderig"
+
+msgctxt "aiAgentApprovalRejectAll"
+msgid "Reject all"
+msgstr "Alli ablähne"
 
 msgctxt "aiAgentApprovalRejected"
 msgid "Rejected"
 msgstr "Abglähnt"
 
-msgctxt "aiAgentApprovalToggle"
-msgid "Toggle approval"
-msgstr "Bestätigung umschalte"
+msgctxt "aiAgentApprovalSharedReasonPlaceholder"
+msgid "Reason for rejecting all @total changes (optional)"
+msgstr "Grund für d'Ablähnig vo allne @total Änderige (optional)"
+
+msgctxt "aiAgentApprovalShowChange"
+msgid "Show the change: @label"
+msgstr "Änderig aazeige: @label"
+
+msgctxt "aiAgentApprovalTitle"
+msgid "Review changes"
+msgstr "Änderige prüefe"
 
 msgctxt "aiAgentApprove"
 msgid "Approve"
