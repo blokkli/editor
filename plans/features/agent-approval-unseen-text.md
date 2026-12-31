@@ -71,33 +71,46 @@ What it changes of the problem:
 
 In the editor, not the styleguide, whose width is limited (Jan): the Test Cases
 sidebar's button "Approval panel (mockup)"
-(`sandbox/frontend/blokkli/features/test-cases/cases/ApprovalPanel/`). Seven
-made-up changes, nothing of the page changes. It goes when the look is settled.
+(`sandbox/frontend/blokkli/features/test-cases/cases/ApprovalPanel/`). Made-up
+changes, nothing of the page changes. It goes when the look is settled. Git has
+its first two takes only: a throwaway mockup isn't committed (Jan).
 
-Jan on the first take (2026-12-31): the placement works, the styling too. To
-iterate on: the rejection's reason, and, from this week's testing, rejecting
-several changes at once with one reason, "e.g. grouped by paragraph". (Before
-the panel he had ruled out a "reject all" with a field of its own.) The panel
-has to keep the wheel from the page, as a sidebar does (`ScrollBoundary`).
+Jan so far (2026-12-31):
 
-The second take:
+- **A panel on the right works.** As an overlay over the editor's right edge,
+  from the top: the toolbars there are visible but inactive, "so they basically
+  just waste space". As wide as the right sidebar and the strip of its buttons.
+  It comes in from the right.
+- **"Real" boxes,** to see what belongs together. To try: the panel section
+  components.
+- **Several changes rejected at once with one reason** (from this week's
+  testing), "e.g. grouped by paragraph". Before the panel he had ruled out a
+  "reject all" with a field of its own.
+- **The panel keeps the wheel from the page,** as a sidebar does
+  (`ScrollBoundary`).
 
-- The panel lies in the sidebar's grid area, on top of it. A dark title bar with
-  "Cancel", a line of help, the list, and "Apply n of m" at the bottom.
-- **A group per block** (and one for the page's own fields): a header that stays
-  in view with the block's icon and type, "n of m", "Reject all" or "Accept all"
-  when it has several changes, and where the block is and "Not shown on the
-  page" where that holds.
+The third take:
+
+- A title bar as high as the toolbar, with "Cancel"; the groups on grey; "Apply
+  n of m" at the bottom.
+- **A `PanelSection` per block** (and one for the page's own fields): its type
+  as the title with "n of m", a line for where it is and "Not shown on the
+  page", its changes as rows, and "Accept all" and "Reject all" as the section's
+  actions when it has several.
 - **A row per change:** a square to accept or reject (lime check, red cross: the
   page's colours), the field and its part, the diff in full, dimmed when
   rejected. The current row has the accent colour, and "Edit".
-- **One reason per group,** below its rows once one of them is rejected: two
+- **One reason per block,** below its rows once one of them is rejected: two
   rows tall, Enter is a new line. A rejection by a click puts the cursor there
   while it's empty. Two reasons within one block share the field.
 
 Not in it yet: the same reason across blocks, the rewrite's notices, the
 keyboard, previous and next, a small screen, and what the page's own pills still
 do.
+
+For the build: the overlay needs a z-index name above the toolbar and a
+transition of its own, and the layout has to keep the sidebar's column when no
+sidebar is open (the mockup has a spacer for it).
 
 ## The first proposal: the ways
 
