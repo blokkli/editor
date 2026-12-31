@@ -99,6 +99,9 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
     although the save's request was sent. Not reproduced in 14 runs alone; by
     the code, the save didn't change the state.
 
+- **axe hides the editor, and the artboard's position is lost after it** (Jan,
+  2026-12-31). Measured, with a recommendation, undecided: `axe-raw-page.md`.
+
 ## Proposed or noted, left for later (Jan)
 
 - **The approval doesn't show the place of a change that the page doesn't show**
