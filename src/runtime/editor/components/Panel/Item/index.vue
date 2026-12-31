@@ -28,7 +28,7 @@
           </div>
         </div>
       </button>
-      <Component
+      <component
         :is="renderAsButton ? 'button' : 'div'"
         class="p-panel-gap flex gap-8 w-full col-start-1 -col-end-1 row-start-1"
         type="button"
@@ -59,7 +59,7 @@
             <slot name="description">{{ description }}</slot>
           </div>
         </div>
-      </Component>
+      </component>
       <div
         v-if="$slots.actions"
         class="row-start-1 col-start-2 flex items-center pr-15 relative opacity-50 group-hover/panel-item:opacity-100"

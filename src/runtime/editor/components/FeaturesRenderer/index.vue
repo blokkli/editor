@@ -1,5 +1,5 @@
 <template>
-  <Component
+  <component
     :is="featureComponents[feature]"
     v-for="feature in availableFeatures"
     :key="feature"

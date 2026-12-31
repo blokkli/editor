@@ -1,5 +1,5 @@
 <template>
-  <Component
+  <component
     :is="component"
     v-if="isGlobalProxyMode"
     :key="'component'"
@@ -14,7 +14,7 @@
     (proxy-mode="slot"), while editing: the shown block is the real block, the
     others render as on the site. Keyed by both, so that a block switches.
   -->
-  <Component
+  <component
     :is="pagerSlot.component"
     v-else-if="pagerSlot && isInPagerSlot"
     :key="pagerSlotKey"
@@ -24,17 +24,17 @@
     :has-slot="!!$slots.default"
   >
     <slot v-if="$slots.default" />
-    <Component :is="component" v-else-if="component" v-bind="itemProps" />
-    <Component
+    <component :is="component" v-else-if="component" v-bind="itemProps" />
+    <component
       :is="blockNotImplemented"
       v-else-if="isEditingComponent && blockNotImplemented"
       :uuid
       :bundle
     />
-  </Component>
+  </component>
   <!-- The project's markup as the block. -->
   <slot v-else-if="$slots.default" />
-  <Component
+  <component
     :is="component"
     v-else-if="component"
     v-bind="itemProps"
@@ -42,7 +42,7 @@
     :data-bk-in-proxy="fieldUsesProxy || (isEditing ? 'false' : undefined)"
     :[NOT_SHOWN_ATTRIBUTE]="isNotShown ? uuid : undefined"
   />
-  <Component
+  <component
     :is="blockNotImplemented"
     v-else-if="isEditingComponent && blockNotImplemented"
     :uuid

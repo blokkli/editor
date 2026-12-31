@@ -1,8 +1,8 @@
 <template>
   <div>
-    <Component :is="options.level || 'h2'">
+    <component :is="options.level || 'h2'">
       <span v-blokkli-editable:title v-text="title" />
-    </Component>
+    </component>
   </div>
 </template>
 

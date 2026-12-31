@@ -47,3 +47,7 @@ Pick based on the files you modified:
   may be stale — run `bun run dev:prepare` before typechecking
 - The runtime typecheck is typically the most useful one during development
   since most editor code lives in `src/runtime/`
+- `vueCompilerOptions` (the four apps' `nuxt.config.ts`, `typescript.tsConfig`)
+  turn on `checkUnknownComponents`. The root's typechecks are incremental, and a
+  change of these options doesn't invalidate their cache: delete
+  `.nuxt/cache/typecheck/` after one, or unchanged files aren't checked again.

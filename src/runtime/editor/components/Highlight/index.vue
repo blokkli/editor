@@ -1,10 +1,10 @@
 <template>
-  <Component :is="tag || 'div'" class="bk-highlight">
+  <component :is="tag || 'div'" class="bk-highlight">
     <template v-for="(segment, i) in segments" :key="i">
       <em v-if="segment.match">{{ segment.text }}</em>
       <template v-else>{{ segment.text }}</template>
     </template>
-  </Component>
+  </component>
 </template>
 
 <script lang="ts" setup>

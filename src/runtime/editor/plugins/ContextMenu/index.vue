@@ -1,5 +1,5 @@
 <template>
-  <Component :is="tag" @contextmenu.stop.prevent="onContextMenu">
+  <component :is="tag" @contextmenu.stop.prevent="onContextMenu">
     <slot />
     <Teleport :to="ui.mainLayoutElement.value">
       <BlokkliTransition name="context-menu">
@@ -12,7 +12,7 @@
         />
       </BlokkliTransition>
     </Teleport>
-  </Component>
+  </component>
 </template>
 
 <script lang="ts" setup>

@@ -1,5 +1,5 @@
 <template>
-  <Component
+  <component
     :is="tag"
     ref="providerEl"
     :data-provider-uuid="entityUuid"
@@ -89,7 +89,7 @@
         @edit="edit"
       />
     </ClientOnly>
-  </Component>
+  </component>
 </template>
 
 <script lang="ts" setup generic="T">
@@ -222,7 +222,8 @@ defineSlots<{
 
 const isClient = import.meta.client
 
-const providerEl = useTemplateRef('providerEl')
+// The tag is an element's: the dynamic component's ref has no type of its own.
+const providerEl = useTemplateRef<HTMLElement>('providerEl')
 
 // Guard editor imports with import.meta.client so the server build
 // tree-shakes the entire editor — these components only render inside

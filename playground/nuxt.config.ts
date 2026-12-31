@@ -95,6 +95,11 @@ export default defineNuxtConfig({
       compilerOptions: {
         noUncheckedIndexedAccess: true,
       },
+      // A component that a template uses without importing it fails the
+      // typecheck. Vue only warns in the browser, and renders nothing.
+      vueCompilerOptions: {
+        checkUnknownComponents: true,
+      },
     },
   },
 

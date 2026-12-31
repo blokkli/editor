@@ -6,7 +6,7 @@
       v-if="measured"
       :class="[attrs.class, listClass, nonEmptyClass]"
     >
-      <Component
+      <component
         :is="measured.component"
         :key="measured.id"
         v-bind="measured.props"
@@ -20,7 +20,7 @@
       :items="filteredList"
       :shown-index="null"
     />
-    <Component
+    <component
       :is="DraggableList"
       v-if="rendersEditorList"
       :list="filteredList"
@@ -45,7 +45,7 @@
       <template v-if="rendersSlot" #default="slotProps">
         <slot v-bind="slotProps" />
       </template>
-    </Component>
+    </component>
     <component
       :is="tag"
       v-else-if="
@@ -365,7 +365,7 @@ const filteredList = computed<FieldListItemTyped[]>(() => {
 const editorListClass = computed(() => [
   props.listClass,
   props.editClass,
-  { [props.nonEmptyClass]: filteredList.value.length },
+  { [props.nonEmptyClass]: filteredList.value.length > 0 },
 ])
 
 provide(INJECT_IS_NESTED, true)

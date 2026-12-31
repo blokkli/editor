@@ -25,7 +25,7 @@
     -->
     <slot v-if="rendersSlot" :items="slotItems" :shown-index />
     <template v-else>
-      <Component :is="tag" v-if="shownItem" ref="list" :class="listClass">
+      <component :is="tag" v-if="shownItem" ref="list" :class="listClass">
         <BlokkliItem
           :key="shownItem.uuid + fieldData.fieldListType"
           class="bk-field-list-item"
@@ -39,7 +39,7 @@
           :data-bk-uuid="shownItem.uuid"
           :data-bk-is-muted="isMuted(shownItem)"
         />
-      </Component>
+      </component>
       <Others v-if="otherItems.length" :items="otherItems" />
     </template>
   </div>
@@ -105,7 +105,7 @@ const { dom, pager, types, state, fields, permissions, adapter } = useBlokkli()
 
 const band = useTemplateRef('band')
 const wrapper = useTemplateRef('wrapper')
-const listElement = useTemplateRef('list')
+const listElement = useTemplateRef<HTMLElement>('list')
 const addArea = useTemplateRef<HTMLDivElement>('addArea')
 
 const maxNestingLevel = adapter.getMaxNestingLevel?.()

@@ -526,6 +526,11 @@ export default defineNuxtConfig({
         '../../../src/modules/composition/runtime/server/**/*',
         '../../../src/modules/composition/runtime/blokkli/skills/**/*',
       ],
+      // A component that a template uses without importing it fails the
+      // typecheck. Vue only warns in the browser, and renders nothing.
+      vueCompilerOptions: {
+        checkUnknownComponents: true,
+      },
     },
   },
 

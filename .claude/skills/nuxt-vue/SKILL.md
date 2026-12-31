@@ -30,7 +30,13 @@ description: Rules when creating or editing Vue components
 - Generally: Components should always be `index.vue` in a folder, e.g.
   `MyComponent/index.vue` instead of `MyComponent.vue`.
 - Component can and should be nested. Without auto-imports (see above), the
-  components need to be imported as needed.
+  components need to be imported as needed. A tag that a template doesn't know
+  fails the typecheck (`checkUnknownComponents`): "Property 'Foo' does not exist
+  on type '{}'". In the browser, Vue would only warn and render nothing.
+- The dynamic component is `<component :is="…">`, in lower case. Vue's compiler
+  takes `<Component>` too, but vue-tsc reports it as an unknown component and
+  checks neither its props nor its ref. A template ref on one whose `:is` is a
+  tag's name needs its type: `useTemplateRef<HTMLElement>('list')`.
 
 ## Using watchers
 

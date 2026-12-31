@@ -402,9 +402,6 @@ Where a helper takes a field, it defaults to `field_paragraphs`.
   duration and takes no click, and once it's gone the click waits for another
   one. Decide by the state behind it (`cancelLeftoverDiff` reads
   `ui.isApproving`), or give the click a `timeout`.
-- **A component that a template uses without importing it** passes the typecheck
-  and the linter. It renders nothing, with "Failed to resolve component" in the
-  console: only a spec of what it shows finds it.
 - Dropping a block with `addBehaviour` opens its editable, whose overlay
   intercepts pointer input. The text's frame editor has no Escape handler in the
   main document: close it with `saveByClickAway` (an unchanged overlay saves

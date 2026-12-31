@@ -71,6 +71,13 @@ export default defineNuxtConfig({
 
   typescript: {
     strict: true,
+    tsConfig: {
+      // A component that a template uses without importing it fails the
+      // typecheck. Vue only warns in the browser, and renders nothing.
+      vueCompilerOptions: {
+        checkUnknownComponents: true,
+      },
+    },
   },
 
   $production: {

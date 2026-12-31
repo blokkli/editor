@@ -1,6 +1,6 @@
 <template>
   <div class="container mt-25">
-    <Component
+    <component
       :is="isExternal ? 'a' : NuxtLink"
       v-bind="attributes"
       class="playground-link"
@@ -13,7 +13,7 @@
       <span v-blokkli-editable="{ name: 'link.title' }">{{
         link?.title || 'Read more'
       }}</span>
-    </Component>
+    </component>
   </div>
 </template>
 

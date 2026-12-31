@@ -1,5 +1,5 @@
 <template>
-  <Component
+  <component
     :is="isExternal ? 'a' : NuxtLink"
     v-bind="attributes"
     class="button shrink-0 grow-0 max-w-fit playground-button"
@@ -16,7 +16,7 @@
       </template>
     </ClientOnly>
     <span v-blokkli-editable:title>{{ title || 'Learn more' }}</span>
-  </Component>
+  </component>
 </template>
 
 <script lang="ts" setup>
