@@ -90,12 +90,15 @@ Jan so far (2026-12-31):
   (`ScrollBoundary`).
 - **The reason is per change, shown at the change.** "Unless all are rejected,
   then there'd be a single input."
-- The third take's "styling/layout works extremely good".
+- The third take's "styling/layout works extremely good", and the reason as
+  built in the fourth "works really well".
+- **Previous and next and the keys' hint were missing.** The keys "should work
+  the same as before (tab and arrow keys etc intercepted to navigate the diff)".
 
-The fourth take:
+The fifth take:
 
-- A title bar as high as the toolbar, with "Cancel"; the groups on grey; "Apply
-  n of m" at the bottom.
+- A title bar as high as the toolbar, with previous, "n / m", next and "Cancel";
+  the groups on grey; the keys' hint and "Apply n of m" at the bottom.
 - **A `PanelSection` per block** (and one for the page's own fields): its type
   as the title with "n of m", a line for where it is and "Not shown on the
   page", its changes as rows, and "Accept all" and "Reject all" as the section's
@@ -110,8 +113,14 @@ The fourth take:
   rejected, never while typing. Accepting one of them again gives the others the
   shared reason, each as its own.
 
-Not in it yet: the same reason across blocks, the rewrite's notices, the
-keyboard, previous and next, a small screen, and what the page's own pills still
+- **The keys,** as today: Tab and the arrows go from change to change, Space and
+  Enter accept or reject the current one. From the keys, a rejection leaves the
+  cursor where it is, so that the same key takes it back. New: R rejects the
+  current change if need be and puts the cursor into its reason; there, Tab goes
+  on to the next change and Escape leaves the field.
+
+Not in it yet: the same reason across blocks, the rewrite's notices, "Edit" (the
+button and E do nothing), a small screen, and what the page's own pills still
 do.
 
 For the build: the overlay needs a z-index name above the toolbar and a
