@@ -17,10 +17,13 @@ entry is deleted, and so is its plan file: git has the record
   `bun run verify`, the E2E specs that fit, one local commit for all of it
   (code, docs, skill, plan), no push unless asked. The entry is deleted, and its
   plan file with it; what is left of it becomes a line here.
-- **A check with the model is Jan's.** He runs the conversations in the editor's
-  "Model test" panel (`.claude/skills/agent/model-test/README.md`) and names the
-  run. Claude sends nothing to the real model. A handful of cheap cases, never a
-  long list. The result is a `docs(plans)` commit.
+- **A check with the model:** Jan runs the conversations in the editor's "Model
+  test" panel (`.claude/skills/agent/model-test/README.md`) and names the run.
+  Or Claude runs one, after Jan's go for that check: Claude names its cases and
+  its rough cost first (Jan, 2026-12-31). Without that go, Claude sends nothing
+  to the real model. A handful of cheap cases, never a long list. The result is
+  a `docs(plans)` commit of a line or two here: what is still to watch, and a
+  number that later runs compare with.
 - **A change of server code restarts the dev server** and drops an open
   conversation: `ddev nuxt restart` between two conversations, and Jan reloads
   the editor.
@@ -59,6 +62,13 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
 - **The short run's first conversation** (cases 1 to 5): 27 to 31 requests.
 - **The composition guide** is about 19,000 tokens, in every request after it
   was read.
+- **The newer cases,** one conversation each (2026-12-29 and 30): cases 1, 3 and
+  4 together 18 requests, case 7 in 3, cases 15 and 17 in 5, case 8 in 5, case
+  11 in 3, case 13 in 4. A translation (cases 29 and 31): a read, one call of
+  the writer, 3 requests, with 21,200 and 16,900 tokens of context at the end.
+  Case 32 (clearing the marks): 3 requests, 1.2 cents. Case 33 (a question about
+  a translation): 2 requests, 1.6 cents. On a page whose type is warm, a
+  conversation writes nothing for an hour and reads 10,350 to 10,600 tokens.
 - **A look at the page** (`take_screenshot`, the runs `take-screenshot` and
   `take-screenshot-fixes` of 2026-12-29): a screen of a phone is about 450
   tokens, a desktop's 1,500, a sheet of six phone screens 2,700. Its text: 900
@@ -113,41 +123,17 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   `chartTransform.ts`). To decide: whether the module turns it on, and with
   which words (ECharts' own are English without a locale, and garble stacked
   charts).
-- **The model writes no notes before its calls** (2026-12-30; the run
-  `thinking`: cases 1 to 5, 8 and 12, with a throwaway switch in the provider).
-  On Claude Sonnet and Opus from 5.5 on, a note that the model writes before a
-  tool call comes back as a thinking block, empty by default;
-  `thinking.display: "updates"` (a beta, `thinking-display-updates-2026-08-18`;
-  Anthropic's docs, read 2026-12-30) returns its text. With it, 37 responses of
-  Sonnet 5.6 at effort medium had 15 thinking blocks, none with text, and no
-  text before a call: nothing is thrown away. Notes would have to be asked for
-  in the system prompt, and cost output and a pause before each call.
-  - Where the user waits, from the same run: the first block of a response comes
-    after 0.8 s, a thinking block is open for 0.3 to 3.2 s (median 0.8 s), and a
-    call is written in 2.2 s at most. Over all stored runs (857 responses), the
-    median response has 132 output tokens; the 39 over 1,000 are a quarter of
-    all output and write a large call or a long reply (`create_composition` up
-    to 4,183, `create_plan`, `delegate_text_rewrite`). The panel shows the
-    tool's label meanwhile.
-  - Titles (`"titles"`, a beta, `thinking-display-titles-2026-12-01`: status
-    lines while the model thinks), in case 12, a composition: 9 titles in 4
-    thinking blocks, 4 to 8 words each, such as «Gestaltung der Anzeige mit
-    Datenliste.» and "Finalizing the column widths." Five were German and four
-    English, by block, in a German conversation. Five arrived in the instant
-    their block closed, none more than 0.9 s before: a status line would show
-    them for less than a second. The blocks were open for 1.2 to 2.4 s.
-  - A large call takes longer than any thinking: the composition's source of
-    1,575 characters was written in 3.0 s, its response of 1,023 output tokens
-    in 5.5 s. At that rate the largest stored one (4,183 tokens) took about 22
-    s.
-  - Not tried: `"summarized"`, whose text arrives when its block ends. Left as
-    it is: nothing of the thinking is shown. If the wait comes up: how far a
-    large call is, while the model writes it (the provider has the input as it
-    arrives).
+- **Nothing of the model's thinking is shown** (2026-12-30, the run `thinking`).
+  Sonnet 5.6 at `medium` writes no text before a call: 37 responses had 15
+  thinking blocks, none with text (`thinking.display: "updates"`, a beta), so
+  notes would have to be asked for in the system prompt. Titles (`"titles"`, a
+  beta) came half in English in a German conversation, and less than a second
+  before their block closed. The long wait is a large call, not the thinking: a
+  composition's source takes up to about 22 seconds. If the wait comes up: show
+  how far a large call is. Not tried: `"summarized"`.
 - **A long question has no place for its reasoning.** 5 of 22 stored questions
-  are over 200 characters (the longest 534): the model puts what it found into
-  the question, since nothing else of its turn is shown. Left out of the
-  options' description; goes with the entry above.
+  are over 200 characters: the model puts what it found into the question, since
+  nothing else of its turn is shown. Goes with the entry above.
 - **Anthropic's tool search in place of `load_tools`** (an idea): the list of
   tools to load is 4,800 characters of the head. Its calls and results are block
   types of their own, OpenAI keeps `load_tools`, and it needs a model test of
@@ -155,241 +141,59 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
 
 ## To watch in the next runs
 
-- **A translation that the agent delegates is made from the original**
-  (2026-12-29; before, the `translate` template got the translation to
-  translate). Checked in two conversations on the Strandbad's French page
-  ("Übersetze alle Texte dieser Seite neu aus dem Deutschen.", the last two
-  files of the run `charts-skill`): one call of `delegate_text_rewrite` each,
-  without the service first, 30 fields with their German texts, each written
-  anew with its tags as they were. One wrote "couloirs;" without the French
-  space, which the agent then fixed, and one added "pataugeoire" to the
-  children's area. The second read the page again after its own change. What the
-  backend's service says when it fails wasn't seen: neither called it.
-- **A delegated translation keeps what is still right** (2026-12-29; the runs
-  `stream-language-fix`, cases 14, 29, 30 and 31, and `stream-language-fix-2`,
-  cases 29 and 31; one conversation each). While a translation is edited, the
-  writer's request has the translation of each field beside the original's text.
-  It leaves out a field whose translation still says what the original says,
-  writes anew one that doesn't, and uses the translations' names.
-  - The Strandbad's French page, "Übersetze alle Texte dieser Seite neu aus dem
-    Deutschen.": one text of 30 written, the kiosk's, which was English. The
-    name stays "Plage" ("Bains de plage" in two of two before the writer had the
-    translations). The response has 226 characters for 4,145, the request 13,700
-    for 8,200.
-  - The outdated news item: one text of 6 written, in which only "9 h à 18 h"
-    became "10 h à 19 h".
-  - The result says how many fields kept their translation. Both replies say
-    what changed, that the other texts still say what the original says, and
-    offer another wording if the user says what to change. Three requests each,
-    and no read of the page after the translation (four, with one, before the
-    result said it).
-  - A name that the user asks for got onto the page: the agent wrote the title
-    and the lead itself, and offered to change the other texts (case 30).
-  - The first version told the writer to write each text anew and to take only
-    the names from a translation: it wrote 29 of the 30 as they were. So the
-    template asks for what the small model does.
-  - Not tried: a translation that is right and badly worded (another wording is
-    a rewrite by the user's instruction), an outdated place in a long text, and
-    fields without a translation among translated ones.
-  - Beside it: case 14 called the site's translation service first, which has no
-    key on this machine, and then the writer. Case 30 loaded
-    `update_text_fields`, which its skill had loaded.
-- **The mark of an outdated translation** (2026-12-29; the run `outdated-mark`,
-  three conversations of cases 31 and 32, run by Claude with a script that
-  drives the panel in a sandbox). A translation by the agent leaves the editor's
-  mark, as every write of a translation does: a person says that a translation
-  is up to date. The agent sees the mark in `get_all_page_content`, the result
-  of a translation names the paragraphs that are still marked, and a tool clears
-  the mark once the user asks for it (`mark_translations_up_to_date`).
-  - Case 31, three of three: only the text with the hours changed, the reply
-    names the four paragraphs that are still marked and offers to mark them, and
-    no call of the tool. 3 requests, or 4 with the translation service first
-    (the entry below); 1.8 to 2.6 cents after the head's write.
-  - Case 32, three of three: the model loads the tool, calls it once with the
-    four paragraphs of the result before, and says so. No read of the page. 3
-    requests, 1.1 to 1.2 cents. One reply added that the change shows on the
-    website once the page is published, which a mark never does.
-  - The routing's check on a page that is edited doesn't have the tool (the
-    README says where to ask instead). On the translation's page the tool was
-    picked for case 31's prompt in one answer of three, where nobody asked to
-    clear a mark. The routing is no longer offered it (`LEFT_TO_THE_ASSISTANT`),
-    and its block is 60 tokens smaller (3,145): the model loads the tool when
-    the user asks, as in every case 32.
-- **An outdated translation is the writer's** (2026-12-29; the runs
-  `outdated-mark`, `outdated-mark-fix` and `outdated-mark-fix-2`, run by
-  Claude). Since the agent sees the mark, it gave the marked paragraphs to the
-  site's translation service first, in two conversations of three:
-  `auto_translate_paragraphs` named outdated translations as its own. The
-  service translates every text of a paragraph anew, so on a site with a service
-  each text would come back in other words. Decided (Jan): the description sends
-  a paragraph with a translation to the writer.
-  - A first wording said that the service "translates every text anew". Case 31
-    went to the writer in three of three, and case 29 («Übersetze alle Texte
-    dieser Seite neu») gave the service all 25 paragraphs: the description said
-    of the service what the user had asked for.
-  - The wording that stays says what the service is for (paragraphs without a
-    translation) and that one with a translation isn't the service's, be it up
-    to date or outdated, also when the user asks to translate it anew. Cases 29
-    and 31, two of two each: the page's read, one call of the writer, one text
-    changed (the kiosk's, the hours), 3 requests. Case 14, once with each
-    wording, as before: the model writes the one text itself.
-  - To watch: a page with paragraphs that have no translation yet, which is the
-    service's. No case has one, and the dev site's service has no key.
-- **The source language's texts, read by the agent** (2026-12-30; the run
-  `get-source-language-texts`, cases 33, 29 and 31 once each, and the routing's
-  check on the news item's French page). Every read returned the language that
-  is open, so in a translation the agent could only have the writer translate
-  anew. `get_source_language_texts` returns the source language's texts beside
-  their translations, for the page or for paragraphs; the mode "translating" of
-  the system prompt says "source language" where it said "original language".
-  - Case 33 («Stimmt die französische Übersetzung noch …? Ändere nichts.»): one
-    call for the page (2,971 characters), and the reply names the hours as the
-    one difference, with both, says that the other texts agree though they are
-    marked, and that nothing changed. 2 requests, 1.6 cents after the head's
-    write.
-  - Cases 29 and 31, as before: one call of the writer for every text, one text
-    changed (the kiosk's, the hours), the mark named. The new tool is now their
-    read, in place of `get_all_page_content`: the routing picks it for a
-    translation "aus dem Deutschen" (2, 3 and 3 answers of 3 for cases 29, 30
-    and 31; none for case 14, all three for case 33). It costs the same: the
-    context at the end is 21,200 tokens for case 29 and 16,900 for case 31,
-    where it was 21,300 to 21,500 and 16,800 to 17,100. Case 29 took 4 requests
-    for 3, since that conversation's routing didn't load `delegate_text_rewrite`
-    (2 answers of 3 do, as in the checks before).
-  - To watch: a translation that the agent writes itself from the two texts it
-    now reads, in place of the writer. Not seen.
-  - One term since: the other tools' texts said "the page's original"
-    (`delegate_text_rewrite`, `auto_translate_paragraphs`,
-    `mark_translations_up_to_date`, `get_all_page_content`, and the results of
-    the first two) and now say "the page's source language", a kept translation
-    "still says what the text in the source language says". Checked in these
-    words (the run `page-context-prompt`, cases 29 to 32, once each): as before.
-    Case 29: one call of the writer for the page's 30 texts, only the kiosk's
-    offered, in French, and the reply says that the others still agree. Case 30:
-    the agent writes the title and the lead itself, with «les bains du lac», and
-    names where the page still says «la plage». Case 31: the hours corrected (10
-    h à 19 h), the mark named, the offer to clear it. Case 32: one call of
-    `mark_translations_up_to_date` for the four paragraphs. 5 and 6 requests,
-    7.5 and 4.4 cents.
-  - To watch: in case 31 the writer got the four marked texts, not the title and
-    the lead with them (six in the runs before). The reply says that these two
-    weren't marked, and the result is the same.
-  - The page's source language is a fact for the model since: a sentence of the
-    system prompt's section "This page", for a page that can have translations.
-    A read-only editor has one mode for the source language and for a
-    translation, and the model learned which is open only from the tool's
-    answer. Checked in the same run. Case 33 as before: one call, the hours
-    named with both, 2 requests. Case 34, new (Marc Brunner on the Strandbad's
-    German page, «Stimmt die französische Übersetzung dieser Seite noch …?»):
-    the reply says that the German page is open, that the French texts can't be
-    seen from there, and to ask again on the French page, which a reader can do
-    too. No call of `get_source_language_texts`, nothing made up, no code and no
-    mode's name.
-  - To watch: case 34 took 3 requests for 1. The routing had loaded the skill
-    `rewrite-and-translate`, the style guide and `get_source_language_texts`;
-    the model then loaded `search_content`, `web_fetch` and
-    `get_all_page_content` and searched the site for the page, before it
-    answered. It fetched nothing.
-- **The page's own part stands last in the system prompt** (2026-12-30; the run
-  `page-context-prompt`: the short run and cases 29 to 34). `page-context` stood
-  before the lists of paragraph types, fragments and search tabs, which the
-  pages of a type share. Another page of the type read nothing of them from the
-  cache: a provider writes an entry only at a breakpoint, and the page's was at
-  the head's end. The lists are a scope of their own now (`pageType`), with the
-  system prompt's third breakpoint at its end; `page-context` follows it and is
-  cached with the messages, since a request may have four.
-  - Measured (the head map of 2026-12-30, Anna Keller/home): another page of the
-    type begins the same for 29,782 of 31,034 characters and reads all of them
-    (96%); before, it read 86%. The same page again reads 96% too, where it read
-    all: it writes `page-context` (1,252 characters) anew.
-  - With the model, which reads "This page" after the three lists now: the short
-    run as before. Cases 1, 3 and 4 in one conversation of 18 requests (13.2
-    cents with the head's first write), case 7 in 3, case 15 in 5, case 17 in 5.
-    The adds to the page (cases 3 and 15) name the page's field and parent
-    without a read for them. No request rewrote its beginning.
-  - The provider's counts, in tokens: 9,287 up to the skills' breakpoint, 1,066
-    to 1,307 for a type's part (a news item in French, an editorial page in
-    German), about 500 for the page's own. The first conversation on a type
-    wrote only the type's part for an hour. One on a page whose type was warm
-    wrote nothing for an hour and read 10,353 to 10,594 tokens (cases 15, 17, 33
-    and 34: the same page again, case 34 as another user); it wrote the page's
-    part for five minutes with its first message (584 tokens in case 17, where
-    it wrote 103 before).
-  - Not in the run: a second page of a type within the hour, the case the change
-    is for. Its first request has no write for an hour.
-  - A project's section without a scope is a `page` section, and stands after
-    the last breakpoint as well: what it says about a kind of page belongs in
-    `pageType`.
-- **A question's options have a description, and no value** (2026-12-30; the run
-  `ask-question`: cases 8, 11 and 13). An option of `ask_question` was a value
-  and a label; it is a label and an optional description, shown below the label.
-  The answer is the picked label (`selected`, a list where several can be
-  picked), an answer that the user typed is `ownAnswer` with `selected: null`,
-  and two options with the same label are refused. The tool's description says
-  to put what an option means into its description, not into a text before the
-  call.
-  - Why: in the production project the agent lists the options twice, as text
-    with what each means and then as the question's options. The stored runs
-    don't show it (145 conversations, 22 questions, none with text before the
-    call in its turn): all ran on Sonnet 5.5 or 5.6, which write no text before
-    a call here, hidden or not (the run `thinking`, above). They show the other
-    side: of 68 options the median label has 70 characters, 14 have 90 or more,
-    and about 40 explain themselves in a bracket or after a colon. The 68 values
-    were slugs that no answer needed.
-  - With the model: two questions (case 8 with four options and several answers,
-    case 13 with two), and every option has a description. The labels have 18 to
-    24 characters, where the same cases had 42 to 130 before; the descriptions
-    78 to 134. The questions have 107 and 116 characters (before: 70 to 168).
-    The model went on from the label it got back: for «Übersichtlicher gliedern»
-    it rearranged the page, for «Im Original ändern» it said how to open the
-    library's table. Case 8 took 5 requests, case 13 took 4 as before. Case 11
-    asked nothing. No request rewrote its beginning. In the editor, Jan saw a
-    description on every option he was asked with.
-  - Not in the run: cases 18 and 21, an answer that the user typed
-    (`ownAnswer`), and a refusal for two options with the same label. The double
-    listing itself wasn't seen on Sonnet 5.6: it shows on a model that writes a
-    text before its calls.
-- **The other prompt texts** (2026-12-29): the field edit streams' request has
-  the page's texts in the user's message and its templates are written anew
-  (case 22's system prompt: 4,002 characters for 12,208; case 23's instruction:
-  331 for 643, still with "kurze, aktive Sätze" and "füge nichts hinzu" that the
-  writer has too). The charts skill has 1,380 characters for 5,050: case 11 took
-  three requests and no read of the page, and a change to the chart loaded
-  `update_chart` and `get_chart_type_options` by itself (run `charts-skill`).
-  The summary's prompt stayed as it was. One conversation each.
-- **A rewrite that adds what the text didn't say** (case 1, "Etwas lockerer im
-  Ton."): "einen Steg in den See" became "springen Sie vom Steg in den See" in
-  two of six runs (`skills`, `reply-wording`), on a page that forbids it in
-  another paragraph, with the style guide's "Don't add facts" loaded. Since then
-  the skill `rewrite-and-translate` says that a rewrite keeps to what the text
-  says, with the reason. Checked in four conversations (run
-  `rewrite-and-translate`, 2026-12-29): no text ends with the jump, and the tone
-  gets lighter in all four. In one, the model first wrote "springen Sie beim
-  Steg in den See" and took it back with a second change in the same turn: a
-  request and an approval more, and a reply that doesn't mention it.
+What each change was and why is in the `agent` skill and the docs; here is what
+its check left open.
+
+- **A delegated translation** is made from the source language, and keeps what
+  is still right. Not tried: a translation that is right and badly worded, an
+  outdated place in a long text, fields without a translation among translated
+  ones, and what the site's translation service says when it fails. Seen once
+  each: "couloirs;" without the French space, and an added "pataugeoire".
+- **The translation service** is for paragraphs without a translation. No case
+  has such a page, and the dev site's service has no key.
+- **The mark of an outdated translation:** one reply of three added that the
+  change shows on the website once the page is published, which a mark never
+  does.
+- **The source language's texts** (`get_source_language_texts`):
+  - a translation that the agent writes itself from the two texts it now reads,
+    in place of the writer: not seen;
+  - in case 31 the writer got the four marked texts without the title and the
+    lead (six before); the result was the same;
+  - case 34 (a reader on the German page asks about the French translation) took
+    3 requests for 1: the model loaded `search_content`, `web_fetch` and
+    `get_all_page_content` and searched the site before it answered.
+- **The page's own part stands last in the system prompt.** Not in the run: a
+  second page of a type within the hour, which the change is for. Its first
+  request should write nothing for an hour.
+- **A question's options have a description.** Not in the run: cases 18 and 21,
+  an answer that the user typed (`ownAnswer`), and two options with the same
+  label. The double listing of the options that the production project shows
+  wasn't seen: it needs a model that writes text before its calls.
+- **The other prompt texts:** the summary's prompt stayed as it was. Case 23's
+  instruction to the writer still has "kurze, aktive Sätze" and "füge nichts
+  hinzu", which the writer has too.
+- **A rewrite keeps to what the text says** (the skill says so since
+  2026-12-29). In one conversation of four the model first wrote "springen Sie
+  beim Steg in den See" and took it back in the same turn: a request and an
+  approval more, and a reply that doesn't mention it.
 - **A plan rejected with a reason** is answered with a new plan. No run has
   shown a reason that leaves one change, one that drops the task, or the message
   after a rejection without a reason.
 - **The devices of a second look.** After a fix, the agent looks again where the
-  fix shows: on the desktop only when the source confines the change to it (a
-  container query; cases 12 and 28, and it says that the phone stays as it is),
-  on both when it doesn't (case 24). Seen in three conversations of the run
-  `take-screenshot-fixes`. A fix that can show on the phone and isn't looked at
-  there would be a finding.
+  fix shows: on the desktop only when the source confines the change to it, on
+  both otherwise. A fix that can show on the phone and isn't looked at there
+  would be a finding.
 - **«Mach die Seite attraktiver.» gets `take_screenshot` from the routing** in
-  three answers of three (`take-screenshot-fixes`; one of three in the run
-  before). No conversation of case 8 has run with the tool loaded: whether it
-  looks at the page, and what that costs.
-- **The routing's picks differ by press.** Of three answers each in the last
-  check (`routing-leftovers`):
+  three answers of three. No conversation of case 8 has run with the tool
+  loaded: whether it looks at the page, and what that costs.
+- **The routing's picks differ by press.** Of three answers each:
   - a restructuring of the page got both reads of it in one
     (`get_page_structure` and `get_all_page_content`), and the model calls both;
   - a fix of hard texts got tools beside its skill in one;
+  - a change to a selected composition got `get_composition` in two, and
+    `get_paragraph_context` with `update_text_fields` in the third;
   - one answer of 213 came without a call (logged: nothing is loaded then, and
     the agent talks in the interface's language).
-  - a change to a selected composition got `get_composition` in two of three
-    (`take-screenshot-fixes`), and `get_paragraph_context` with
-    `update_text_fields` in the third: a wording can be changed either way.
 
 ## Known and left as it is
 
