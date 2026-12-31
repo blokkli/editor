@@ -83,14 +83,19 @@
               </Tooltip>
             </button>
 
+            <!-- Its label is in the tooltip: the bar has no room for it. -->
             <button
               type="button"
-              class="h-full px-15 flex items-center gap-5 text-sm border-l border-l-mono-600 hover:bg-mono-700"
+              class="bk-toolbar-button group/tooltip relative h-full! border-l border-l-mono-600"
+              :aria-label="$t('cancel', 'Cancel')"
               data-test="diff-approval-cancel"
               @click.prevent="$emit('cancel')"
             >
-              <span>{{ $t('cancel', 'Cancel') }}</span>
-              <Icon name="bk_mdi_close" class="size-20" />
+              <Icon name="bk_mdi_close" />
+              <Tooltip
+                :label="$t('cancel', 'Cancel')"
+                placement="below-right"
+              />
             </button>
           </div>
 
@@ -98,7 +103,7 @@
             ref="list"
             class="flex-1 min-h-0 overflow-y-auto bk-scrollbar-light p-15 border-l border-l-mono-400"
           >
-            <p class="mb-15 text-sm text-mono-700">
+            <p class="mb-10 text-sm text-mono-700">
               {{
                 $t(
                   'aiAgentApprovalHelp',
@@ -106,6 +111,32 @@
                 )
               }}
             </p>
+
+            <!-- The keys, with the intro: they scroll away with the list. -->
+            <div
+              class="mb-15 flex flex-wrap items-center gap-x-15 gap-y-5 text-xs text-mono-700 select-none"
+            >
+              <span class="flex items-center gap-5">
+                <ShortcutIndicator view-only key-code="Tab" />
+                <ShortcutIndicator view-only key-code="ArrowUp" />
+                <ShortcutIndicator view-only key-code="ArrowDown" />
+                <span>{{ $t('aiAgentApprovalKeysNavigate', 'Navigate') }}</span>
+              </span>
+              <span class="flex items-center gap-5">
+                <ShortcutIndicator view-only key-code=" " />
+                <span>{{
+                  $t('aiAgentApprovalKeysToggle', 'Accept or reject')
+                }}</span>
+              </span>
+              <span v-if="showReason" class="flex items-center gap-5">
+                <ShortcutIndicator view-only key-code="r" />
+                <span>{{ $t('aiAgentApprovalKeysReason', 'Reason') }}</span>
+              </span>
+              <span v-if="editable" class="flex items-center gap-5">
+                <ShortcutIndicator view-only key-code="e" />
+                <span>{{ $t('aiAgentApprovalEdit', 'Edit') }}</span>
+              </span>
+            </div>
 
             <!-- What the user has to know before deciding, e.g. that not every
                  text that was asked for is offered. -->
@@ -130,32 +161,8 @@
           </div>
 
           <div
-            class="shrink-0 p-15 flex flex-col gap-10 bg-mono-50 border-t border-t-mono-300 border-l border-l-mono-400"
+            class="shrink-0 p-15 bg-mono-50 border-t border-t-mono-300 border-l border-l-mono-400"
           >
-            <div
-              class="flex flex-wrap items-center gap-x-15 gap-y-5 text-xs text-mono-700 select-none"
-            >
-              <span class="flex items-center gap-5">
-                <ShortcutIndicator view-only key-code="Tab" />
-                <ShortcutIndicator view-only key-code="ArrowUp" />
-                <ShortcutIndicator view-only key-code="ArrowDown" />
-                <span>{{ $t('aiAgentApprovalKeysNavigate', 'Navigate') }}</span>
-              </span>
-              <span class="flex items-center gap-5">
-                <ShortcutIndicator view-only key-code=" " />
-                <span>{{
-                  $t('aiAgentApprovalKeysToggle', 'Accept or reject')
-                }}</span>
-              </span>
-              <span v-if="showReason" class="flex items-center gap-5">
-                <ShortcutIndicator view-only key-code="r" />
-                <span>{{ $t('aiAgentApprovalKeysReason', 'Reason') }}</span>
-              </span>
-              <span v-if="editable" class="flex items-center gap-5">
-                <ShortcutIndicator view-only key-code="e" />
-                <span>{{ $t('aiAgentApprovalEdit', 'Edit') }}</span>
-              </span>
-            </div>
             <button
               type="button"
               class="bk-button bk-scheme-lime bk-is-fullwidth"
