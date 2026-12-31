@@ -92,12 +92,19 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   seconds). Not looked into.
 - **A new text for a field that the page doesn't show is approved unseen** (the
   caption of a slider's image that isn't the shown one). The answer is the
-  approval as a panel with a list of all changes: its look is settled with a
-  mockup, the build is planned in `approval-panel.md` (2026-12-31), with open
-  points to decide.
+  approval as a panel with a list of all changes, in place of the toolbar:
+  decided and being built, `approval-panel.md` (2026-12-31).
 
 ## Proposed or noted, left for later (Jan)
 
+- **The approval doesn't show the place of a change that the page doesn't show**
+  (Jan, 2026-12-31: after the panel's build): its row has the old and the new
+  text, and the page marks the block's page in the band. Showing it (the slider
+  moves to that image, a composition's tab or dialog opens) needs the approval's
+  previews resolved again after `pager.show`: they are resolved once, when it
+  opens (measured: the other fields' rectangles moved to the page's corner).
+  Known gap of "not shown": a box isn't being seen (a composition's other slide
+  in a scrolling track, a clamped text).
 - **The agent can't put an attached image on the page:**
   `agent-attached-image-upload.md`, undecided.
 - **axe doesn't test what is hidden** (a composition's closed dialog and
