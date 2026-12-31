@@ -91,8 +91,10 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   `features/agent/tools/get_all_page_content.test.ts` (seven pages at once, 30
   seconds). Not looked into.
 - **A new text for a field that the page doesn't show is approved unseen** (the
-  caption of a slider's image that isn't the shown one): measured and proposed
-  in `agent-approval-unseen-text.md` (2026-12-31), to decide.
+  caption of a slider's image that isn't the shown one): measured in
+  `agent-approval-unseen-text.md` (2026-12-31). Jan's idea since: the approval
+  as a panel with a list of all changes, in place of the sidebar. Mockups in the
+  styleguide next, if he wants them.
 
 ## Proposed or noted, left for later (Jan)
 
