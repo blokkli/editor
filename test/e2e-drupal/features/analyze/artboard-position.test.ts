@@ -18,6 +18,7 @@ import {
   BLOCKS_EDITOR_PATH,
   editorPath,
   openEditor,
+  revertAllChanges,
   withApp,
 } from '../../support/session'
 import { openSidebar } from '../../support/sidebar'
@@ -134,6 +135,39 @@ function shown(
           Math.min(block.height, area.height)),
     }
   }, uuid)
+}
+
+/**
+ * Moves the page up or down, so that this share of the block's height is in
+ * view at the bottom of the part of the window that shows the page. Below 0,
+ * the block is out of view.
+ */
+async function showAtBottom(
+  page: Page,
+  uuid: string,
+  share: number,
+): Promise<Transform> {
+  const y = await page.evaluate(
+    ({ uuid, share }) => {
+      const block = document
+        .querySelector(`[data-bk-uuid="${uuid}"]`)!
+        .getBoundingClientRect()
+      const ui = window.__BLOKKLI__!.app!.ui
+      const area = ui.visibleViewport.value
+      return Math.round(
+        ui.artboardOffset.value.y +
+          area.y +
+          area.height -
+          share * block.height -
+          block.y,
+      )
+    },
+    { uuid, share },
+  )
+  await emitEvent(page, 'setArtboardOffset', { y, immediate: true })
+  const placed = await settledTransform(page)
+  expect(placed.y).toBe(y)
+  return placed
 }
 
 /**
@@ -256,6 +290,44 @@ describe('Analyze: the artboard after a check that hides the editor', async () =
     await waitForAgentReply(page, 'Renamed.')
 
     expect(await settledTransform(page)).toEqual(before)
+  })
+
+  // The agent's scroll is there for the user to spot what it changed.
+  test('a part of the composition in view is enough', async () => {
+    const page = composition
+    // The edit of the test before undone: the script's edit applies again.
+    await revertAllChanges(page)
+    await openAgentPanel(page)
+    const before = await showAtBottom(page, COMPOSITION, 0.3)
+    const share = await shown(page, COMPOSITION)
+    expect(share.ofBlock).toBeGreaterThan(0.2)
+    expect(share.ofBlock).toBeLessThan(0.4)
+
+    await submitAgentPrompt(page, 'Rename the second panel.')
+    await waitForAgentReply(page, 'Renamed.')
+
+    expect(await settledTransform(page)).toEqual(before)
+  })
+
+  test('a composition out of view is scrolled to, up or down only', async () => {
+    const page = composition
+    await revertAllChanges(page)
+    await openAgentPanel(page)
+    // Beside the middle of the window, whatever the test before left.
+    await emitEvent(page, 'setArtboardOffset', {
+      x: START.offset.x,
+      immediate: true,
+    })
+    const before = await showAtBottom(page, COMPOSITION, -0.5)
+    expect((await shown(page, COMPOSITION)).ofBlock).toBe(0)
+
+    await submitAgentPrompt(page, 'Rename the second panel.')
+    await waitForAgentReply(page, 'Renamed.')
+
+    const after = await settledTransform(page)
+    expect((await shown(page, COMPOSITION)).ofWhatFits).toBeGreaterThan(0.75)
+    // Not sideways: across, the composition was in view.
+    expect(after.x).toBe(before.x)
   })
 
   test('a position that is not persisted is kept too', async () => {

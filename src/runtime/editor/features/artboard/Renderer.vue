@@ -70,6 +70,7 @@ import {
   dom as domPlugin,
 } from 'artboard-deluxe'
 import type { Coord, Rectangle } from '#blokkli/editor/types/geometry'
+import type { ScrollInView } from '#blokkli/editor/events'
 
 const Overview = defineAsyncComponent(() => import('./Overview/index.vue'))
 
@@ -457,24 +458,46 @@ function whenRendered(uuids: string[], callback: () => void) {
   )
 }
 
-/**
- * Whether a rect of the window is in view: the part of the window that shows
- * the page has most of what it can show of it. Nothing scrolls then. That
- * includes a block larger than that part which fills it: it can't be shown
- * any better, and the page is where the user has it.
- */
-function isInView(rect: Rectangle): boolean {
-  return calculateShownShare(rect, ui.visibleViewport.value) >= 0.75
+/** How much of a scroll's target has to be in view for nothing to scroll. */
+const IN_VIEW: Record<ScrollInView, number> = {
+  most: 0.75,
+  some: 0.2,
 }
 
-function scrollToBlock(uuid: string, immediate?: boolean) {
+/**
+ * The axes on which a rect of the window isn't in view: the part of the window
+ * that shows the page has less than asked for of what it can show of it. The
+ * artboard scrolls on these only. On the others the page stays where the user
+ * has it: a block that fills the view, or one of the page's width beside a
+ * sidebar, can't be shown any better.
+ */
+function axesOutOfView(
+  rect: Rectangle,
+  inView: ScrollInView = 'most',
+): 'x' | 'y' | 'both' | null {
+  const shown = calculateShownShare(rect, ui.visibleViewport.value)
+  const x = shown.x < IN_VIEW[inView]
+  const y = shown.y < IN_VIEW[inView]
+  if (x && y) {
+    return 'both'
+  }
+  return x ? 'x' : y ? 'y' : null
+}
+
+/** Scrolls to the block, up or down. */
+function scrollToBlock(
+  uuid: string,
+  immediate?: boolean,
+  inView?: ScrollInView,
+) {
   dom.refreshBlockRect(uuid)
   const rect = dom.getBlockRect(uuid)
   if (!rect) {
     return
   }
 
-  if (isInView(ui.getViewportRelativeRect(rect))) {
+  const axis = axesOutOfView(ui.getViewportRelativeRect(rect), inView)
+  if (axis !== 'y' && axis !== 'both') {
     return
   }
 
@@ -488,7 +511,7 @@ function scrollToBlock(uuid: string, immediate?: boolean) {
 
 onBlokkliEvent('scrollIntoView', (e) => {
   if ('uuid' in e) {
-    whenRendered([e.uuid], () => scrollToBlock(e.uuid, e.immediate))
+    whenRendered([e.uuid], () => scrollToBlock(e.uuid, e.immediate, e.inView))
   } else if ('rect' in e) {
     // Always center the given artboard-space rect on both axes within the full
     // viewport, regardless of how much of it is already visible.
@@ -502,13 +525,14 @@ onBlokkliEvent('scrollIntoView', (e) => {
     })
   } else {
     if (artboardElement.contains(e.element)) {
-      if (isInView(e.element.getBoundingClientRect())) {
+      const axis = axesOutOfView(e.element.getBoundingClientRect())
+      if (!axis) {
         return
       }
 
       artboard.scrollElementIntoView(e.element, {
         scale: 'none',
-        axis: 'both',
+        axis,
         behavior: e.immediate ? 'instant' : 'auto',
         area: 'blocking',
         block: 'auto',
@@ -532,10 +556,14 @@ onBlokkliEvent('scrollSelectionIntoView', (e) => {
     return
   }
 
-  whenRendered(uuids, () => scrollToBlocks(uuids, e.immediate))
+  whenRendered(uuids, () => scrollToBlocks(uuids, e.immediate, e.inView))
 })
 
-function scrollToBlocks(uuids: string[], immediate?: boolean) {
+function scrollToBlocks(
+  uuids: string[],
+  immediate?: boolean,
+  inView?: ScrollInView,
+) {
   // Calculate the bounding rect that covers all selected blocks.
   let minX = Infinity
   let minY = Infinity
@@ -566,14 +594,17 @@ function scrollToBlocks(uuids: string[], immediate?: boolean) {
     height: maxY - minY,
   }
 
-  if (isInView(ui.getViewportRelativeRect(boundingRect))) {
+  const axis = axesOutOfView(ui.getViewportRelativeRect(boundingRect), inView)
+  if (!axis) {
     return
   }
 
+  // Sideways, into the middle of what the sidebars leave of the window.
   artboard.scrollIntoView(boundingRect, {
     scale: 'none',
-    axis: 'both',
+    axis,
     behavior: immediate ? 'instant' : 'auto',
+    area: 'blocking',
   })
 }
 </script>

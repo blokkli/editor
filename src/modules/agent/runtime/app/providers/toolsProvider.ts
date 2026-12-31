@@ -266,7 +266,9 @@ export default function toolsProvider({
       if (setLabel) setLabel(result.label)
       const uuid = result.affectedUuids?.[0]
       if (uuid) {
-        app.eventBus.emit('scrollIntoView', { uuid })
+        // So that the user can spot what the agent reads: nothing scrolls
+        // when some of it is in view.
+        app.eventBus.emit('scrollIntoView', { uuid, inView: 'some' })
       }
       return {
         ok: true,
@@ -321,7 +323,9 @@ export default function toolsProvider({
         : action.affectedUuids || []
       if (selectUuids.length) {
         app.eventBus.emit('select', selectUuids)
-        app.eventBus.emit('scrollSelectionIntoView', {})
+        // So that the user can spot what the agent changed: nothing scrolls
+        // when some of it is in view.
+        app.eventBus.emit('scrollSelectionIntoView', { inView: 'some' })
       }
       return { ok: true, result, meta: {} }
     }

@@ -718,6 +718,11 @@ Tools use an MCP-inspired pattern with Zod schemas for parameters.
   (`writeDenied`); `app/helpers/index.spec.ts` has the rule for the tools the
   editor names.
 
+After a call, the editor scrolls to what the tool read (the first of its
+`affectedUuids`) or changed (which it selects), so that the user can spot it:
+nothing scrolls when a fifth of it is in view (`inView: 'some'` in
+`toolsProvider`; `ScrollInView` in the editor's events).
+
 Built-in tools are in `runtime/app/tools/`. Projects can add custom tools in
 `blokkli/tools/*.ts` using `defineBlokkliAgentTool()`.
 

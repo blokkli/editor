@@ -16,11 +16,25 @@ export type SelectStartEvent = {
   mode: InteractionMode
 }
 
+/**
+ * How much of a scroll's target has to be in view for nothing to scroll: of
+ * what the part of the window that shows the page can show of it, on each
+ * axis. The scroll moves only the axes on which there is less.
+ *
+ * - `most`: three quarters. The user asked to see it.
+ * - `some`: a fifth. The user only has to be able to spot it: what the agent
+ *   changed or read.
+ */
+export type ScrollInView = 'most' | 'some'
+
 export type ScrollIntoViewEvent =
   | {
       uuid: string
       center?: boolean
       immediate?: boolean
+
+      /** Defaults to `most`. */
+      inView?: ScrollInView
     }
   | {
       element: HTMLElement
@@ -244,6 +258,9 @@ export type GlobalPointerUpEvent = GlobalPointerEvent & {
 export type ScrollSelectionIntoViewEvent = {
   center?: boolean
   immediate?: boolean
+
+  /** Defaults to `most`. */
+  inView?: ScrollInView
 }
 
 /**
