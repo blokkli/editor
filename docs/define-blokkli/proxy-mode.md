@@ -17,7 +17,8 @@ field then renders as a pager:
   field, whatever is selected.
 - Clicking a page selects its block, which shows it. The field also shows a
   block when the block, or a block inside it, is selected anywhere else: in the
-  structure, search, history or comments.
+  structure, search, history or comments. While proposed text changes are
+  approved, it shows the block of the change the user is looking at.
 - When the pages don't fit, they get smaller. The ones that still don't fit are
   cut off.
 

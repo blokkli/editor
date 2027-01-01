@@ -62,10 +62,11 @@ export interface BlokkliTestApi {
    * their highlight to the block, so several of them merge into one stop.
    *
    * Applying persists every accepted field. Omit `uuid` for host-entity fields.
+   * A field's own `uuid` is its block, in place of the target's.
    */
   runFieldsDiffApproval: (target: {
     uuid?: string
-    fields: Array<{ fieldName: string; value: string }>
+    fields: Array<{ uuid?: string; fieldName: string; value: string }>
   }) => Promise<{ applied: boolean }>
 
   /**

@@ -22,6 +22,19 @@
     {{ chunkMessage }}
   </p>
 
+  <button
+    type="button"
+    class="bk-button bk-scheme-mono bk-is-small"
+    data-test="run-texts-diff-approval"
+    :disabled="!!pendingDiff"
+    @click.prevent="runTextsDemo"
+  >
+    Diff approval (every text of the selection, or of the page)
+  </button>
+  <p v-if="textsMessage" class="text-xs text-mono-500 px-5">
+    {{ textsMessage }}
+  </p>
+
   <!-- DiffApproval teleports its UI into the canvas overlay + main layout, so it
        renders correctly even though this host is behind its panel. -->
   <DiffApproval
@@ -59,8 +72,16 @@ const emit = defineEmits<{
   register: [api: Partial<BlokkliTestApi>]
 }>()
 
-const { directive, fieldValue, context, state, adapter, types, blocks } =
-  useBlokkli()
+const {
+  directive,
+  fieldValue,
+  context,
+  state,
+  adapter,
+  types,
+  blocks,
+  selection,
+} = useBlokkli()
 
 const pendingDiff = ref<ApprovalItem[] | null>(null)
 let resolvePending: ((result: { applied: boolean }) => void) | null = null
@@ -71,12 +92,21 @@ let applyMutates = false
 /** Inline hint shown below the chunk-demo button (e.g. "add a text first"). */
 const chunkMessage = ref('')
 
+/** Inline hint shown below the button for every text. */
+const textsMessage = ref('')
+
 /**
  * Produce a value that visibly differs from the original so the diff preview
  * renders insertion/deletion markup. Works for both plain and markup fields.
  */
 function makeProposedValue(current: string): string {
   return current ? `${current} — edited by test` : 'edited by test'
+}
+
+/** The same for markup: the change is at the end of its last element. */
+function makeProposedMarkup(current: string): string {
+  const changed = current.replace(/(<\/[a-z0-9]+>\s*)$/i, ' — edited by test$1')
+  return changed === current ? makeProposedValue(current) : changed
 }
 
 /**
@@ -192,26 +222,29 @@ function applyFieldDiff(target: {
  * approval's list without a rectangle on the page, and its block is marked
  * while it's the current one.
  *
+ * A field can name its own block, so that one approval has the changes of
+ * several: the way to a block that the page doesn't show, which has no
+ * editable element either.
+ *
  * Applying persists every accepted field, so a spec can assert what each
  * decision wrote (or skipped).
  */
 function runFieldsDiffApproval(target: {
   uuid?: string
-  fields: Array<{ fieldName: string; value: string }>
+  fields: Array<{ uuid?: string; fieldName: string; value: string }>
 }): Promise<{ applied: boolean }> {
-  const uuid = target.uuid ?? context.value.entityUuid
-  const isHost = uuid === context.value.entityUuid
-  const entityType = isHost ? context.value.entityType : itemEntityType
-  const bundle = isHost
-    ? context.value.entityBundle
-    : (blocks.getBlock(uuid)?.bundle ?? '')
-
   const items: ApprovalItem[] = []
   let id = 0
   for (const field of target.fields) {
-    const config = types.editableFieldConfig.forName(
-      entityType,
-      bundle,
+    const uuid = field.uuid ?? target.uuid ?? context.value.entityUuid
+    const isHost = uuid === context.value.entityUuid
+    const entityType = isHost ? context.value.entityType : itemEntityType
+    const bundle = isHost
+      ? context.value.entityBundle
+      : (blocks.getBlock(uuid)?.bundle ?? '')
+    // By the block, not by its type: a composition's texts are the block's.
+    const config = types.getEditableField(
+      { type: entityType, bundle, uuid },
       field.fieldName,
     )
     if (!config) continue
@@ -233,6 +266,79 @@ function runFieldsDiffApproval(target: {
   return new Promise((resolve) => {
     resolvePending = resolve
   })
+}
+
+/**
+ * The selected blocks with every block inside them, or every block of the
+ * page when nothing is selected. In the order of the page's fields.
+ */
+function blocksInScope(): string[] {
+  const childrenOf = new Map<string, string[]>()
+  for (const field of state.mutatedFields.value) {
+    const children = childrenOf.get(field.entityUuid) ?? []
+    children.push(...field.list.map((item) => item.uuid))
+    childrenOf.set(field.entityUuid, children)
+  }
+  const selected = selection.uuids.value
+  const roots = selected.length
+    ? selected
+    : (childrenOf.get(context.value.entityUuid) ?? [])
+  const found: string[] = []
+  const visit = (uuid: string) => {
+    if (found.includes(uuid)) return
+    found.push(uuid)
+    for (const child of childrenOf.get(uuid) ?? []) {
+      visit(child)
+    }
+  }
+  roots.forEach(visit)
+  return found
+}
+
+/**
+ * A look at the approval with many changes, also of texts that the page
+ * doesn't show: the captions of a slider's other images, the texts in a
+ * composition's other tabs or in its dialog. Every text with a value gets a
+ * change. "Apply" saves nothing.
+ */
+function runTextsDemo() {
+  textsMessage.value = ''
+  const items: ApprovalItem[] = []
+  let id = 0
+  for (const uuid of blocksInScope()) {
+    const block = blocks.getBlock(uuid)
+    if (!block) continue
+    const host = { type: itemEntityType, bundle: block.bundle, uuid }
+    for (const config of types.getEditableFields(host)) {
+      if (config.type === 'table') continue
+      const isMarkup = config.type !== 'plain'
+      // The stored value: a block that the page doesn't show has nothing
+      // rendered to read a value from.
+      const current = fieldValue.readRawValue(
+        host.type,
+        uuid,
+        host.bundle,
+        config.name,
+        isMarkup ? 'markup' : 'plain',
+      )
+      if (!current) continue
+      items.push({
+        id: id++,
+        uuid,
+        fieldName: config.name,
+        fieldLabel: config.label,
+        value: isMarkup
+          ? makeProposedMarkup(current)
+          : makeProposedValue(current),
+      })
+    }
+  }
+  if (!items.length) {
+    textsMessage.value = 'No block here has a text.'
+    return
+  }
+  applyMutates = false
+  pendingDiff.value = items
 }
 
 /** Persist one accepted item via the adapter (host vs. block field). */

@@ -101,11 +101,21 @@ export default function (
   // the block is shown in the same render. Not while dragging: pressing a page
   // selects its block, and the block below the band would change mid-drag.
   // Once the drag ends, the selected block is shown.
+  //
+  // By what the path says, not by the list itself, which is a new one with
+  // every change of the page's state: a block that something else has shown
+  // since (navigation, the approval of text changes) stays shown when a change
+  // is saved.
   watch(
-    () => (selection.isDragging.value ? null : selectedPath.value),
-    (path) => {
-      if (path) {
-        showPath(path)
+    () =>
+      selection.isDragging.value
+        ? null
+        : selectedPath.value
+            .map((step) => `${step.fieldKey}:${step.uuid}:${step.index}`)
+            .join(' '),
+    (key) => {
+      if (key !== null) {
+        showPath(selectedPath.value)
       }
     },
   )

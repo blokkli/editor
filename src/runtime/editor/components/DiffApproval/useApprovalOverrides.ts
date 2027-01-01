@@ -1,8 +1,10 @@
 import { useBlokkli } from '#imports'
-import { useEditableFieldOverride } from '#blokkli/editor/composables'
 import { itemEntityType } from '#blokkli-build/config'
 import type { EntityContext } from '#blokkli/types'
-import type { EditableFieldOverride } from '#blokkli/editor/composables/useEditableFieldOverride'
+import {
+  createEditableFieldOverride,
+  type EditableFieldOverride,
+} from '#blokkli/editor/composables/useEditableFieldOverride'
 import {
   computeDiff,
   computeInsertion,
@@ -34,10 +36,42 @@ export type ApprovalOverrides = {
    * for a field with an element of its own.
    */
   standInElement(itemId: number): HTMLElement | null
+  /**
+   * The field's own element, with or without a box: what hides it can be
+   * asked to show it.
+   */
+  ownElement(itemId: number): HTMLElement | null
   /** Whether the page shows the field's value. */
   isShown(itemId: number): boolean
-  /** What a change of the whole field is a change of. */
+  /**
+   * Whether the page could show the field's value though it doesn't now: a
+   * field in proxy mode shows another block than the one that has it, or its
+   * element has no box (a composition's other tab, a closed dialog). Whether
+   * it then does is only known once it's asked to.
+   */
+  canBecomeShown(itemId: number): boolean
+  /**
+   * What a change of the whole field is a change of: as it was when the
+   * approval opened, whatever the page shows since.
+   */
   original(itemId: number): { value: string; fieldType: 'plain' | 'markup' }
+  /**
+   * Take the items' previews back, ahead of a change to what the page renders
+   * of their blocks (a field in proxy mode shows another block). Until they
+   * are resolved again they have no element and no preview.
+   */
+  release(itemIds: Iterable<number>): void
+  /**
+   * Resolve the items' previews for the page as it is now, and apply them as
+   * they are decided.
+   */
+  resolve(itemIds: Iterable<number>): void
+  /**
+   * Whether the page has another element for the item's field than the one
+   * its preview was resolved with: its block was rendered anew, came late, or
+   * another place of the field is the one in sight.
+   */
+  isOutdated(itemId: number): boolean
   /** Apply the live preview for these items, honouring the current decisions. */
   apply(itemIds: Iterable<number>): void
   /** Apply the live preview for every item. */
@@ -59,8 +93,19 @@ type Entry = {
   override: EditableFieldOverride
   /** The entity that has the field: a block, or the host. */
   uuid: string
+  fieldName: string
+  host: EntityContext
+  /** The field's value when the approval opened. */
+  original: { value: string; fieldType: 'plain' | 'markup' }
+  /**
+   * Whether the field can have a preview at all: not one without a config or
+   * of a type that has none (a table), whose override does nothing.
+   */
+  hasPreview: boolean
   isEditing: boolean
   committed: boolean
+  /** Its preview is taken back until it's resolved again. */
+  released: boolean
 }
 
 function hasBox(
@@ -80,6 +125,11 @@ function hasBox(
  * `items` is treated as frozen: every consumer builds its item list before
  * mounting DiffApproval (the sibling `sortedItems` snapshot relies on the same
  * thing). Items appearing later simply have no override and are skipped.
+ *
+ * An item's preview is resolved for the page as it is: what shows its field,
+ * and the elements. When the approval makes the page render a block anew (a
+ * field in proxy mode shows another block), the previews in it are taken back
+ * first (`release`) and resolved again after (`resolve`).
  */
 export function useApprovalOverrides(options: {
   /** The batch, as a stable snapshot. */
@@ -96,7 +146,9 @@ export function useApprovalOverrides(options: {
   /** Where a block is on the page (`walkPage`). */
   placeOf: (uuid: string) => BlockPlace | undefined
 }): ApprovalOverrides {
-  const { blocks, context, dom, ui } = useBlokkli()
+  // Kept for the overrides that are created after the setup.
+  const app = useBlokkli()
+  const { blocks, context, directive, dom, types, ui } = app
 
   /**
    * Strict host resolution: an unknown block yields no host at all, rather than
@@ -174,23 +226,39 @@ export function useApprovalOverrides(options: {
   for (const item of options.items) {
     const host = resolveHost(item.uuid)
     if (!host) continue
-    const override = useEditableFieldOverride(item.fieldName, host)
+    const override = createEditableFieldOverride(app, item.fieldName, host)
+    const config = types.getEditableField(host, item.fieldName)
     entries.set(item.id, {
       override,
       uuid: item.uuid,
+      fieldName: item.fieldName,
+      host,
+      hasPreview: !!config && config.type !== 'table',
+      original: {
+        value: override.rawOriginalValue,
+        fieldType: override.fieldType,
+      },
       isEditing: false,
       committed: false,
+      released: false,
     })
   }
 
+  function ownElement(itemId: number): HTMLElement | null {
+    const entry = entries.get(itemId)
+    return entry && !entry.released ? entry.override.element : null
+  }
+
   function fieldElement(itemId: number): HTMLElement | null {
-    const element = entries.get(itemId)?.override.element
+    const element = ownElement(itemId)
     return hasBox(element) ? element : null
   }
 
+  // Nothing stands in for a released item either: what would (its block's
+  // page in a band) is about to go.
   function standInElement(itemId: number): HTMLElement | null {
     const entry = entries.get(itemId)
-    if (!entry || fieldElement(itemId)) {
+    if (!entry || entry.released || fieldElement(itemId)) {
       return null
     }
     return standIn(entry.uuid)
@@ -204,7 +272,7 @@ export function useApprovalOverrides(options: {
    */
   function isShown(itemId: number): boolean {
     const entry = entries.get(itemId)
-    if (!entry) {
+    if (!entry || entry.released) {
       return false
     }
     if (fieldElement(itemId)) {
@@ -220,6 +288,22 @@ export function useApprovalOverrides(options: {
       return false
     }
     return !!blockElement(entry.uuid)
+  }
+
+  function canBecomeShown(itemId: number): boolean {
+    const entry = entries.get(itemId)
+    if (!entry || ui.isProxyMode.value) {
+      return false
+    }
+    // On its way: the page renders its block anew.
+    if (entry.released) {
+      return true
+    }
+    if (options.placeOf(entry.uuid)?.notShownIn) {
+      return true
+    }
+    const element = entry.override.element
+    return !!element && element.isConnected && !hasBox(element)
   }
 
   /** Per-segment acceptance for the item, derived from `selected`. */
@@ -282,7 +366,7 @@ export function useApprovalOverrides(options: {
    */
   function applyOne(itemId: number): void {
     const entry = entries.get(itemId)
-    if (!entry || entry.isEditing) return
+    if (!entry || entry.isEditing || entry.released) return
     const item = options.effectiveItem(itemId)
     if (!item) return
 
@@ -324,25 +408,70 @@ export function useApprovalOverrides(options: {
     apply(entries.keys())
   }
 
+  function release(itemIds: Iterable<number>): void {
+    for (const itemId of itemIds) {
+      const entry = entries.get(itemId)
+      if (!entry || entry.released || entry.committed) continue
+      entry.override.restore()
+      entry.released = true
+    }
+  }
+
+  function resolve(itemIds: Iterable<number>): void {
+    for (const itemId of itemIds) {
+      const entry = entries.get(itemId)
+      if (!entry || entry.committed || entry.isEditing) continue
+      // What the new override puts back is read from the page: the preview
+      // of the one before must be gone by then.
+      if (!entry.released) {
+        entry.override.restore()
+      }
+      entry.override = createEditableFieldOverride(
+        app,
+        entry.fieldName,
+        entry.host,
+      )
+      entry.released = false
+      applyOne(itemId)
+    }
+  }
+
+  function isOutdated(itemId: number): boolean {
+    const entry = entries.get(itemId)
+    if (!entry || entry.released || entry.committed || entry.isEditing) {
+      return false
+    }
+    // Resolved again, it would still do nothing.
+    if (!entry.hasPreview) {
+      return false
+    }
+    const element =
+      directive.findEditableElement(entry.fieldName, entry.host) ?? null
+    return element !== entry.override.element
+  }
+
   return {
     fieldElement,
     standInElement,
     anchorElement: (itemId) => fieldElement(itemId) ?? standInElement(itemId),
+    ownElement,
     isShown,
+    canBecomeShown,
     original(itemId) {
-      const override = entries.get(itemId)?.override
-      return {
-        value: override?.rawOriginalValue ?? '',
-        // Not known for a block that the page doesn't have: as text, which
-        // is shown and never rendered.
-        fieldType: override?.fieldType ?? 'plain',
-      }
+      // Not known for a block that the page doesn't have: as text, which is
+      // shown and never rendered.
+      return entries.get(itemId)?.original ?? { value: '', fieldType: 'plain' }
     },
+    release,
+    resolve,
+    isOutdated,
     apply,
     applyAll,
     commitAll() {
       for (const entry of entries.values()) {
-        entry.override.restore()
+        if (!entry.released) {
+          entry.override.restore()
+        }
         entry.committed = true
       }
     },
@@ -360,7 +489,7 @@ export function useApprovalOverrides(options: {
     },
     restoreAll() {
       for (const entry of entries.values()) {
-        if (entry.committed) continue
+        if (entry.committed || entry.released) continue
         entry.override.restore()
       }
     },

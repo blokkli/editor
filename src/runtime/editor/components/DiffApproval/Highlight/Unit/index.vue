@@ -23,6 +23,7 @@
          current change. -->
     <button
       class="size-full block"
+      data-test="diff-approval-highlight-activate"
       @mousedown.prevent
       @click.prevent="emit('activate')"
     />

@@ -156,9 +156,11 @@ isn't shown while editing.
   [Clickable](/define-blokkli/clickable)): while editing, a click on any other
   element selects the block instead of reaching it.
 - **Hidden content** (an inactive panel, a closed dialog) must show a block that
-  is selected while editing, for example from the structure panel:
+  is selected while editing, for example from the structure panel, and a text
+  whose proposed change the editor is asking the user to approve:
   - `onReveal((element) => …)` is called with the selected element when one
-    block in the composition is selected;
+    block in the composition is selected, and with the element of such a text.
+    It needn't be a block's element: only test which holder contains it;
   - `holderIndex(holders, element)` says which of the component's holders has
     it, or `-1`;
   - `useOneAtATime()` is the state, roles and keyboard handling of a tab list,

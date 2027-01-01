@@ -266,7 +266,7 @@ matches either; assert exact: `getAttribute === 'true'`.
   would otherwise be a second match of every locator. The panel (`diffPanel`,
   `data-test="diff-approval-panel"`) lists every change as a row (`diffRows`,
   `currentDiffRow`, `diffSegmentRow`; `diffGroup(page, uuid)` is a block's):
-  `data-test-key`, `-active`, `-selected`, `-kind`, `-shown`.
+  `data-test-key`, `-active`, `-selected`, `-kind`, `-shown`, `-can-show`.
   `toggleDiffRow(row)` and `rejectDiffSegment` click a row's square; a rejection
   by a click puts the cursor into the reason's field (`diff-approval-reason`, or
   `diff-approval-shared-reason` when all of a block's changes are rejected), so
@@ -274,6 +274,18 @@ matches either; assert exact: `getAttribute === 'true'`.
   has an element has a rectangle (`diff-approval-highlight-item`); the current
   one without has `diff-approval-marker`. In an `afterEach`:
   `cancelLeftoverDiff(page)`.
+  - A change that the page doesn't show (`data-test-shown="false"`: another
+    image of a slider, a composition's other tab or closed dialog) is shown once
+    it's the current one, a render and two frames later: poll what follows a go
+    (`diff-approval-show.test.ts`). The approval then scrolls to it, so another
+    change's rectangle can be out of view: click it through
+    `diff-approval-highlight-activate` with `dispatchEvent('click')`.
+  - `-shown` is what the page shows right now. The note "Not shown on the page"
+    is `data-test-can-show="false"`: only a change that the page can't show at
+    all has it (the Structure view, a field that nothing renders, one that
+    stayed out of sight when it was the current change).
+  - A field of `runFieldsDiffApproval` can name its own block (`uuid`), for an
+    approval with the changes of several blocks.
 - `getPreviewFrame(page)` — preview iframe `Frame`, gated on hydration.
 - `dragNewBlockIntoPage(page, bundle, { fieldName, entityUuid? })` — real
   pointer drag onto a canvas-rendered drop slot. Use ONLY when the drag gesture
@@ -385,6 +397,10 @@ Where a helper takes a field, it defaults to `field_paragraphs`.
   shows each of its texts in several places (`features/editable-field/places`);
   the composition below it does too (`compositions/repeated.composition`,
   `features/composition/repeated`).
+- **The composition with texts out of sight** (`nodes/hidden-composition.yml`,
+  `/en/hidden-composition`): a text in its second tab and one in its dialog,
+  which is closed. The other composition fixtures have no text that is only out
+  of sight; the flip composition's link is a block on the card's back.
 - **The hydration page** (`nodes/hydration.yml`, `/en/hydration`): the test
   fragments `hydrate_default` (no `hydrate`), `hydrate_never`, `hydrate_idle`
   and, below the fold, `hydrate_visible`

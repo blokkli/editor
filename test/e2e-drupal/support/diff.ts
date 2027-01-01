@@ -77,11 +77,15 @@ export async function applyChunkFieldDiff(
  * Drive a DiffApproval for named fields, resolved from the editable field
  * config rather than the rendered editable elements — the only way to target a
  * field that has no element of its own. Applying persists every accepted field.
- * Resolves on apply/cancel. Omit `uuid` for host-entity fields.
+ * Resolves on apply/cancel. Omit `uuid` for host-entity fields. A field can
+ * name its own block (`uuid`), for an approval of several blocks' changes.
  */
 export async function runFieldsDiffApproval(
   page: Page,
-  args: { uuid?: string; fields: Array<{ fieldName: string; value: string }> },
+  args: {
+    uuid?: string
+    fields: Array<{ uuid?: string; fieldName: string; value: string }>
+  },
 ): Promise<{ applied: boolean }> {
   await page.waitForFunction(
     () => typeof window.__BLOKKLI__?.test?.runFieldsDiffApproval === 'function',

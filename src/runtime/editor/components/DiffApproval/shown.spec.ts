@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { walkPage, type WalkedField } from './shown'
+import {
+  changedBlocks,
+  pathOf,
+  shownWithPath,
+  walkPage,
+  type WalkedField,
+} from './shown'
 
 const HOST = 'host'
 
@@ -97,5 +103,122 @@ describe('walkPage', () => {
       return undefined
     })
     expect(calls).toEqual([[HOST, 'main', ['a', 'b']]])
+  })
+})
+
+describe('pathOf', () => {
+  it('is the block and the blocks around it, innermost first', () => {
+    const fields = [
+      field(HOST, 'main', ['story']),
+      field('story', 'sections', ['section-1', 'section-2']),
+      field('section-2', 'content', ['text']),
+    ]
+    const { places } = walkPage(HOST, fields, allShown)
+    expect(pathOf(places, 'text')).toEqual(['text', 'section-2', 'story'])
+    expect(pathOf(places, 'story')).toEqual(['story'])
+  })
+
+  it("is empty for the page and for a block that the page doesn't have", () => {
+    const { places } = walkPage(HOST, [field(HOST, 'main', ['text'])], allShown)
+    expect(pathOf(places, HOST)).toEqual([])
+    expect(pathOf(places, 'lost')).toEqual([])
+  })
+})
+
+describe('changedBlocks', () => {
+  // The slider goes from its first image to its third.
+  it('names the blocks that come into sight and the ones that go out of it', () => {
+    const fields = [
+      field(HOST, 'main', ['text', 'gallery']),
+      field('gallery', 'images', ['image-1', 'image-2', 'image-3']),
+      field('image-1', 'credits', ['credit']),
+    ]
+    const showing = (shown: string) => (entityUuid: string) =>
+      entityUuid === 'gallery' ? shown : undefined
+    const before = walkPage(HOST, fields, showing('image-1')).places
+    const after = walkPage(HOST, fields, showing('image-3')).places
+    expect([...changedBlocks(before, after)].sort()).toEqual([
+      'credit',
+      'image-1',
+      'image-3',
+    ])
+  })
+
+  it('names nothing when the fields show what they showed', () => {
+    const fields = [
+      field(HOST, 'main', ['gallery']),
+      field('gallery', 'images', ['image-1', 'image-2']),
+    ]
+    const shownOf = (entityUuid: string) =>
+      entityUuid === 'gallery' ? 'image-2' : undefined
+    const { places } = walkPage(HOST, fields, shownOf)
+    expect(
+      changedBlocks(places, walkPage(HOST, fields, shownOf).places),
+    ).toEqual(new Set())
+  })
+})
+
+describe('shownWithPath', () => {
+  const fields = [
+    field(HOST, 'main', ['story']),
+    field('story', 'sections', ['section-1', 'section-2']),
+    field('section-2', 'content', ['gallery']),
+    field('gallery', 'images', ['image-1', 'image-2']),
+  ]
+
+  it("shows the path's block in a field in proxy mode, and else what it shows", () => {
+    const shownOf = shownWithPath(
+      (entityUuid) => (entityUuid === 'story' ? 'section-1' : undefined),
+      ['gallery', 'section-2', 'story'],
+    )
+    expect(shownOf('story', 'sections', ['section-1', 'section-2'])).toBe(
+      'section-2',
+    )
+    // Not in proxy mode: it shows all of its blocks.
+    expect(shownOf('section-2', 'content', ['gallery'])).toBeUndefined()
+    // None of the path's blocks is in the field.
+    expect(
+      shownWithPath(() => 'a', ['gallery'])('other', 'items', ['a', 'b']),
+    ).toBe('a')
+  })
+
+  // The gallery in the section that isn't shown isn't rendered as a slider
+  // yet: nothing says that it is one. The walk it predicts names every block
+  // that the show changes, and may name more.
+  it('predicts at least the blocks that a show changes', () => {
+    // Before: the story shows its first section.
+    const before = walkPage(HOST, fields, (entityUuid) =>
+      entityUuid === 'story' ? 'section-1' : undefined,
+    ).places
+    const path = pathOf(before, 'image-2')
+    const predicted = walkPage(
+      HOST,
+      fields,
+      shownWithPath(
+        (entityUuid) => (entityUuid === 'story' ? 'section-1' : undefined),
+        path,
+      ),
+    ).places
+    // After: the story shows the second, and the gallery, now a slider, the
+    // second image.
+    const after = walkPage(HOST, fields, (entityUuid) =>
+      entityUuid === 'story'
+        ? 'section-2'
+        : entityUuid === 'gallery'
+          ? 'image-2'
+          : undefined,
+    ).places
+
+    const named = changedBlocks(before, predicted)
+    for (const uuid of changedBlocks(before, after)) {
+      expect(named.has(uuid)).toBe(true)
+    }
+    expect([...named].sort()).toEqual([
+      'gallery',
+      'image-1',
+      'image-2',
+      'section-1',
+      'section-2',
+    ])
   })
 })

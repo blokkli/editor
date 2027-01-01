@@ -13,6 +13,7 @@
     :data-test-selected="accepted"
     :data-test-kind="kind"
     :data-test-shown="isShown"
+    :data-test-can-show="canBeShown"
   >
     <!-- The whole row shows its change on the page. -->
     <button
@@ -137,8 +138,8 @@ defineProps<
      */
     withReason: boolean
     /**
-     * Say that the page doesn't show the change. The block says it for all of
-     * its changes if it shows none.
+     * Say that the page can't show the change. The block says it for all of
+     * its changes if it can show none.
      */
     noteNotShown: boolean
   }

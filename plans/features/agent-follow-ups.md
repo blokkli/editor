@@ -81,19 +81,18 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   The tool's line in the head: 25 tokens. `edit_composition`'s definition, which
   the composition skill loads: 1,200 tokens.
 
-## The current entry
-
-- **The approval shows a change that the page doesn't show** (picked by Jan,
-  2027-01-01): `approval-show-unseen.md`, proposed, to decide.
-
 ## Candidates for the next entry
 
 - **E2E specs that fail when the whole suite runs, and pass alone.** Not looked
   into.
   - `features/editable-field/open.test.ts`: "with Ctrl held, a double click
-    opens the block's form" and "after a text above it grew, a double click
-    still finds the text" (2026-12-31), at the test's 15 seconds and at no
-    assertion.
+    opens the block's form" (2026-12-31, and 2027-01-01 in a run of 41 files)
+    and "after a text above it grew, a double click still finds the text"
+    (2026-12-31), at the test's 15 seconds and at no assertion.
+  - `features/composition/measured.test.ts`, "compiles a verified, measured
+    composition again, and measures it anew": once (2027-01-01), in a run of 41
+    files right after `ddev nuxt restart`. The value it stored had no
+    measurement.
   - The setup of `features/agent/tools/get_all_page_content.test.ts` (seven
     pages at once, 30 seconds).
   - `add-block-drag.test.ts`, "dragging a text block from the add-list adds it
@@ -112,6 +111,13 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
 
 ## Proposed or noted, left for later (Jan)
 
+- **A paragraph that hides its own content can't show a change that is being
+  approved** (Jan, 2027-01-01: left out). The approval shows what a field in
+  proxy mode or a composition hides; a paragraph with a state of its own (its
+  own tabs, a closed accordion) has no documented way to be asked. The editor's
+  `reveal` event carries the element, and the compositions' `onReveal` is the
+  shape a composable for paragraphs would have. Today such a paragraph shows
+  everything while editing, as the sandbox's accordion does.
 - **The agent can't put an attached image on the page:**
   `agent-attached-image-upload.md`, undecided.
 - **axe doesn't test what is hidden** (a composition's closed dialog and
@@ -258,6 +264,17 @@ The approval of text changes:
   stays centred in the old width. No issue (Jan, 2026-12-31).
 - Under the panel, the agent's stop button can't be reached. "Cancel" rejects
   the changes, and the agent answers.
+- A change that the page doesn't show is shown once it's the current one (a
+  slider's image, a composition's tab or dialog), and has no note until then
+  (Jan, 2027-01-01: the note is for what truly can't be seen). "Not shown on the
+  page" is only on a change that the page can't show: in the Structure view, a
+  field that nothing renders, and one that stayed out of sight when it was the
+  current change. Nothing tells the last beforehand, so its note comes when the
+  user first goes to it. A box that isn't seen counts as shown: a clamped text,
+  a text behind something else.
+- A block that mounts later than a second after a slider showed it, and isn't
+  the current change's, has its preview without an element until the user goes
+  to its change.
 
 The reads and the checks:
 

@@ -38,7 +38,7 @@
         v-bind="row"
         :current="currentKey === row.unitKey"
         :with-reason="showReason && !single"
-        :note-not-shown="!notShown && !row.isShown"
+        :note-not-shown="!notShown && !row.canBeShown"
         @activate="$emit('activate', row.unitKey)"
         @toggle="$emit('toggle', row.unitKey)"
         @edit="$emit('edit', row.unitKey)"

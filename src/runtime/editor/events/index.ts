@@ -57,6 +57,19 @@ export type ScrollIntoViewEvent =
       immediate?: boolean
     }
 
+/**
+ * Asks whatever keeps an element out of sight to show it: a composition shows
+ * the tab, the slide or the step that holds it, and opens its dialog. With
+ * `null` nothing is asked to be shown any more: what had opened for an element
+ * can close again.
+ *
+ * A field in proxy mode isn't asked this way: its other blocks have no
+ * element, and `pager.show()` shows one.
+ */
+export type RevealEvent = {
+  element: HTMLElement | null
+}
+
 export type KeyPressedEvent = {
   code: string
   meta: boolean
@@ -326,6 +339,7 @@ export interface EventbusEvents {
 
   scrollIntoView: ScrollIntoViewEvent
   scrollSelectionIntoView: ScrollSelectionIntoViewEvent
+  reveal: RevealEvent
   setArtboardOffset: SetArtboardOffsetEvent
   'actions:scrollIntoView': ActionsScrollIntoViewEvent
   highlight: HTMLElement | null

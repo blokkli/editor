@@ -1,4 +1,5 @@
 import type { EntityContext } from '#blokkli/types'
+import type { BlokkliApp } from '#blokkli/editor/types/app'
 import { useBlokkli } from '#imports'
 import { itemEntityType } from '#blokkli-build/config'
 import { sanitizeHtml, setSanitizedHtml } from '#blokkli/editor/helpers/html'
@@ -156,13 +157,42 @@ function createPlace(
  * band only). Its values are still the field's, so that a caller can tell
  * whether a new value is a change. A field without a config or of a type
  * that isn't supported (e.g. 'table') has a no-op override with empty values.
+ *
+ * The override is resolved for the page as it is now: what shows the field,
+ * its elements and the values to put back. When the field's block is rendered
+ * anew (a field in proxy mode shows another block), restore it and create
+ * another one with `createEditableFieldOverride`.
  */
 export function useEditableFieldOverride(
   fieldName: string,
   host: EntityContext,
 ): EditableFieldOverride {
+  return createEditableFieldOverride(useBlokkli(), fieldName, host)
+}
+
+/** The providers an override works with. */
+export type EditableFieldOverrideApp = Pick<
+  BlokkliApp,
+  | 'eventBus'
+  | 'state'
+  | 'types'
+  | 'definitions'
+  | 'directive'
+  | 'fieldValue'
+  | 'blocks'
+>
+
+/**
+ * `useEditableFieldOverride` for after a component's setup, where the editor's
+ * app can't be injected any more.
+ */
+export function createEditableFieldOverride(
+  app: EditableFieldOverrideApp,
+  fieldName: string,
+  host: EntityContext,
+): EditableFieldOverride {
   const { eventBus, state, types, definitions, directive, fieldValue, blocks } =
-    useBlokkli()
+    app
 
   // Get field config.
   const cfg = types.getEditableField(host, fieldName)

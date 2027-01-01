@@ -144,8 +144,11 @@ it's disabled.
 - **While editing,** a component that hides content (an inactive panel, a closed
   overlay, another step) shows the selected block: `onReveal()`,
   `onSelection()`, `holderIndex()`; `useOneAtATime()` for widgets with triggers.
-  Its buttons take `v-blokkli-clickable` (`docs/define-blokkli/clickable.md`),
-  or a click selects instead.
+  The same handlers get an element that the editor asks to be shown (its
+  `reveal` event, which `CompositionRenderer` listens to: the text of a change
+  that is being approved), so they may assume nothing about an element but where
+  it is (`contains`). Its buttons take `v-blokkli-clickable`
+  (`docs/define-blokkli/clickable.md`), or a click selects instead.
 - **Controls** (prev, next, close, handle) carry `data-bkc-control`; the site
   styles them through the composition adapter's `styles`, and `unstyled` opts a
   mechanic out.

@@ -327,26 +327,51 @@ if (isEditing && entity && props.fieldName) {
 // composition (its tab, slide, overlay, step or side), and an overlay closes
 // once nothing in it is selected. Before the render, so the editor measures
 // the block shown. Not while dragging, which selects what it presses.
+//
+// They follow what the editor asks to be shown in the same way (its `reveal`
+// event: a text whose change is being approved), as if that element were the
+// selected block. Once nothing is asked for any more, the selection counts
+// again.
 if (isEditing) {
-  const { dom, selection } = useBlokkli()
+  const { dom, selection, eventBus } = useBlokkli()
   const handlers = new Set<SelectionHandler>()
   provide(INJECT_COMPOSITION_SELECTION, {
     add: (handler) => handlers.add(handler),
     remove: (handler) => handlers.delete(handler),
   })
+
+  const notify = (shown: Element[]) => {
+    for (const handler of handlers) handler(shown)
+  }
+
+  /** The selected blocks inside the composition. */
+  const selectedBlocks = (): Element[] => {
+    const el = root.value
+    const selected: Element[] = []
+    for (const uuid of selection.uuids.value) {
+      const block = dom.registeredBlocks.value[uuid]
+      if (block && el?.contains(block)) selected.push(block)
+    }
+    return selected
+  }
+
   watch(
     () => (selection.isDragging.value ? null : selection.uuids.value.join(',')),
     (key) => {
       if (key === null) return
-      const el = root.value
-      const selected: Element[] = []
-      for (const uuid of selection.uuids.value) {
-        const block = dom.registeredBlocks.value[uuid]
-        if (block && el?.contains(block)) selected.push(block)
-      }
-      for (const handler of handlers) handler(selected)
+      notify(selectedBlocks())
     },
   )
+
+  const onReveal = (e: { element: HTMLElement | null }) => {
+    if (!e.element) {
+      notify(selectedBlocks())
+      return
+    }
+    notify(root.value?.contains(e.element) ? [e.element] : [])
+  }
+  eventBus.on('reveal', onReveal)
+  onBeforeUnmount(() => eventBus.off('reveal', onReveal))
 }
 
 // While editing, an open dialog is centred over the composition, inside its

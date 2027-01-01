@@ -20,6 +20,11 @@ export const INJECT_COMPOSITION_SELECTION: InjectionKey<CompositionSelection> =
  * composition or there is none. Not while dragging, which selects what it
  * presses. Called before the render, so the editor measures the blocks shown.
  * On the page, nothing.
+ *
+ * It also gets an element that the editor asks to be shown, in place of the
+ * selection: the text of a change that is being approved, which needn't be a
+ * block. So test what holds an element with `contains()`, and assume nothing
+ * else about it.
  */
 export function onSelection(handler: SelectionHandler): void {
   const selection = inject(INJECT_COMPOSITION_SELECTION, null)
@@ -30,9 +35,10 @@ export function onSelection(handler: SelectionHandler): void {
 
 /**
  * While editing: the handler gets the element of a block that becomes the
- * only selected one inside the composition. A placed paragraph in an inactive
- * panel or a closed overlay has no box to point at, so the mechanic shows
- * what holds it: a tab, a slide, an overlay, a step, a side.
+ * only selected one inside the composition, or an element that the editor
+ * asks to be shown (`onSelection`). A placed paragraph in an inactive panel or
+ * a closed overlay has no box to point at, so the mechanic shows what holds
+ * it: a tab, a slide, an overlay, a step, a side.
  */
 export function onReveal(handler: (element: Element) => void): void {
   onSelection((selected) => {

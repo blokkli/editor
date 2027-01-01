@@ -29,7 +29,7 @@
         :is-active="currentKey === unit.key"
         :hidden="unit.item.id === editingItemId"
         :can-edit="editableKeys[unit.key]"
-        @activate="currentKey = unit.key"
+        @activate="emit('activate', unit.key)"
         @toggle="emit('toggle', unit.key)"
         @edit="emit('edit')"
       />
@@ -52,6 +52,8 @@ import HighlightUnit from './Unit/index.vue'
 const props = defineProps<{
   /** All changes, in the list's order. */
   units: ApprovalUnit[]
+  /** The key of the current change. */
+  currentKey: string | null
   /** By unit key. Anything but `false` is accepted. */
   selected: Record<string, boolean>
   /** Resolves each item's elements. */
@@ -63,12 +65,13 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  (e: 'toggle', key: string): void
+  /**
+   * `activate`: a click on a change's rectangle, which is to be the current
+   * one. `toggle`: what is decided about it is to be the opposite.
+   */
+  (e: 'activate' | 'toggle', key: string): void
   (e: 'edit'): void
 }>()
-
-/** The key of the current change. */
-const currentKey = defineModel<string | null>({ required: true })
 
 const { ui } = useBlokkli()
 
@@ -119,11 +122,11 @@ function unitElement(unit: ApprovalUnit): HTMLElement | null {
 }
 
 const currentUnit = computed<ApprovalUnit | null>(
-  () => props.units.find((unit) => unit.key === currentKey.value) ?? null,
+  () => props.units.find((unit) => unit.key === props.currentKey) ?? null,
 )
 
 const currentSelected = computed<boolean>(
-  () => !!currentKey.value && props.selected[currentKey.value] !== false,
+  () => !!props.currentKey && props.selected[props.currentKey] !== false,
 )
 
 /** Counts the measurements: what is read from the page isn't reactive. */

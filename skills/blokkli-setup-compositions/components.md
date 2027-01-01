@@ -122,10 +122,12 @@ onReveal((element) => {
 - **Buttons** take `v-blokkli-clickable`: while editing, a click on anything
   else selects the paragraph instead of reaching the element.
 - **Hidden content** (an inactive panel, a closed dialog) shows a paragraph
-  that's selected while editing, e.g. from the structure panel. From
-  `#blokkli/composition/mechanics`: `onReveal((element) => …)` runs when exactly
-  one paragraph in the composition is selected; `holderIndex(holders, element)`
-  says which holder has it, or `-1`; `useOneAtATime()` is the state, roles and
+  that's selected while editing, e.g. from the structure panel, and a text whose
+  proposed change is being approved. From `#blokkli/composition/mechanics`:
+  `onReveal((element) => …)` runs when exactly one paragraph in the composition
+  is selected, and with the element of such a text (not always a paragraph's:
+  only test which holder contains it); `holderIndex(holders, element)` says
+  which holder has it, or `-1`; `useOneAtATime()` is the state, roles and
   keyboard of a tab list.
 
 ## The guide

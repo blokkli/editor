@@ -209,6 +209,33 @@ describe('following the selection', () => {
     ).toBe('gallery2')
   })
 
+  // Every change of the page's state renews its fields. The selected block
+  // is where it was: what was shown since stays shown.
+  it('shows nothing anew when the state changes around the selected block', async () => {
+    const { pager, tree, uuids } = createProvider()
+    uuids.value = ['image1']
+    await nextTick()
+    pager.show('image2')
+    tree['page:field_paragraphs']!.list.push({ uuid: 'added' } as never)
+    await nextTick()
+    expect(pager.getShown('gallery1:field_images', ['image1', 'image2'])).toBe(
+      'image2',
+    )
+  })
+
+  it('shows the selected block again when it moved in its field', async () => {
+    const { pager, tree, uuids } = createProvider()
+    uuids.value = ['image1']
+    await nextTick()
+    pager.show('image2')
+    const images = tree['gallery1:field_images']!.list
+    images.push(images.shift()!)
+    await nextTick()
+    expect(pager.getShown('gallery1:field_images', ['image2', 'image1'])).toBe(
+      'image1',
+    )
+  })
+
   it('shows the selected block in the field it was moved to', async () => {
     const { pager, tree, uuids } = createProvider()
     uuids.value = ['image1']
