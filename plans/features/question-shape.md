@@ -1,7 +1,9 @@
 # The agent's question: its finding, and several at once
 
-Proposed 2027-01-01. Jan picked the entry and asked whether one call should take
-several questions, as Claude Code's own tool does. Three decisions are open.
+Proposed 2027-01-01, decided the same day (Jan): 1 A, 2 A, and the card's UX
+first. **Step 1, now:** Jan tries the card in the styleguide (the entry
+"Question", its variants "MOCK …": `Mock.story.vue` and the story's additions,
+throwaway and not committed, so only on the laptop). **Step 2:** the build.
 
 ## What happens today
 
@@ -36,7 +38,7 @@ conversations), and read in the code.
   field for a finding: the question carries it, and is shown as text below its
   header.
 
-## To decide
+## Decided
 
 1. **Where the finding goes.**
    - **A, the question is text** (recommended): it moves from the header into

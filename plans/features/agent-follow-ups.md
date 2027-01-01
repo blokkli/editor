@@ -106,8 +106,9 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
 ## The current entry
 
 **The agent's question: its finding, and several at once** (picked 2027-01-01):
-`question-shape.md`, proposed, three decisions open. A long question is a wall
-of header today, since the model has no other place for what it found.
+`question-shape.md`, decided: the question becomes the card's text below a short
+header, and a call takes 1 to 4 questions. Jan tries the card's UX in the
+styleguide first (mocks, not committed), then it's built.
 
 **Waiting for `artboard-deluxe` 0.2.1: a scroll to a block keeps the zoom**
 (picked 2027-01-01): `scroll-keeps-zoom.md`. Every scroll of the editor ends at
