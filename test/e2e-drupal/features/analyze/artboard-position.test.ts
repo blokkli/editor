@@ -90,10 +90,15 @@ const QUESTION: MockScript = [
         id: 'tu_ask',
         name: 'ask_question',
         input: {
-          question: 'Keep this one?',
-          options: [{ label: 'Yes' }, { label: 'No' }],
-          multiSelect: false,
-          paragraphUuids: [ASKED_ABOUT],
+          questions: [
+            {
+              header: 'This one',
+              question: 'Keep this one?',
+              options: [{ label: 'Yes' }, { label: 'No' }],
+              multiSelect: false,
+              paragraphUuids: [ASKED_ABOUT],
+            },
+          ],
         },
       },
     ],

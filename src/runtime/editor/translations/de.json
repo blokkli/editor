@@ -93,6 +93,8 @@
   "aiAgentApprovalTitle": "Änderungen prüfen",
   "aiAgentApprove": "Bestätigen",
   "aiAgentApprovePlan": "Plan akzeptieren",
+  "aiAgentAskQuestionBack": "Zurück",
+  "aiAgentAskQuestionNext": "Weiter",
   "aiAgentAskQuestionOther": "Keine der Optionen",
   "aiAgentAskQuestionOtherPlaceholder": "Eigene Antwort eingeben",
   "aiAgentAskQuestionRunning": "Auf Antwort warten",

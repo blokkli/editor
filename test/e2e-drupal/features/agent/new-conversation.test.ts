@@ -28,9 +28,14 @@ const question: MockScript[number] = {
       id: 'tu_ask',
       name: 'ask_question',
       input: {
-        question: 'Which one?',
-        options: [{ label: 'The first' }, { label: 'The second' }],
-        multiSelect: false,
+        questions: [
+          {
+            header: 'Which one',
+            question: 'Which one?',
+            options: [{ label: 'The first' }, { label: 'The second' }],
+            multiSelect: false,
+          },
+        ],
       },
     },
   ],

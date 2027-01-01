@@ -105,10 +105,13 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
 
 ## The current entry
 
-**The agent's question: its finding, and several at once** (picked 2027-01-01):
-`question-shape.md`, decided: the question becomes the card's text below a short
-header, and a call takes 1 to 4 questions. Jan tries the card's UX in the
-styleguide first (mocks, not committed), then it's built.
+**The agent's question: its finding, and several at once** (picked and built
+2027-01-01). A call of `ask_question` has one to four questions, each with a
+short header, and the question is text in the card. **Open: its check with the
+model,** cases 8, 13 and 21. To see: a header of two or three words, what the
+agent found in the question's text, a question per decision, and that the
+unclear request of case 8 doesn't become four questions. The tool's definition
+is about 250 tokens larger (estimated from its characters).
 
 **Waiting for `artboard-deluxe` 0.2.1: a scroll to a block keeps the zoom**
 (picked 2027-01-01): `scroll-keeps-zoom.md`. Every scroll of the editor ends at
@@ -258,6 +261,9 @@ The panel:
   message is edited. A whole page as one screenshot can't be read (scaled to 464
   px in width); split into several images it could, at about 15,000 tokens.
 - A toast lies over the panel's buttons for six seconds.
+- A question's text is plain: no markdown, and a paragraph's UUID in it is no
+  link (`paragraphUuids` shows the paragraphs on the page instead). They stay
+  selected when the next question of the call names none.
 - A response that was stopped because it was bad can't be rated.
 - The notice of an editor that another tab locks shows `bk_mdi_select_window`.
   Whether that is the better icon Jan asked for was never said.

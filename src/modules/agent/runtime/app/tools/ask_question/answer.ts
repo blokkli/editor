@@ -1,23 +1,43 @@
 type Option = { label: string; description?: string }
 
-type Question = {
+export type Question = {
+  header: string
   question: string
   options: Option[]
   multiSelect?: boolean
 }
 
-/**
- * What the agent gets for its question. `label` is also the tool's row in the
- * conversation: the question with the answer, once the card is gone.
- */
-export type Answer = {
+/** What the user gave for a question, in the card. */
+export type Given = {
+  /** The positions of the picked options. */
+  picked: number[]
+
+  /**
+   * The user's own words in place of an option. Null while an option is what
+   * they pick.
+   */
+  ownAnswer: string | null
+}
+
+/** What the agent gets for one of its questions. */
+export type QuestionAnswer = {
+  header: string
   selected: string | string[] | null
   ownAnswer?: string
+}
+
+/**
+ * What the agent gets for its call. `label` is also the tool's row in the
+ * conversation, once the card is gone: a line per question, its header with
+ * the answer.
+ */
+export type Answers = {
+  answers: QuestionAnswer[]
   label: string
 }
 
 /** Why the options can't be asked, or null. */
-export function optionsError(options: Option[]): string | null {
+function optionsError(options: Option[]): string | null {
   if (options.length < 2) {
     return 'Questions must have at least 2 options. Either add more options or rephrase as a yes/no question.'
   }
@@ -33,30 +53,69 @@ export function optionsError(options: Option[]): string | null {
   return null
 }
 
-function withQuestion(question: string, answer: string): string {
-  return `${question} -> ${answer}`
+/** Why the questions can't be asked, or null. */
+export function questionsError(questions: Question[]): string | null {
+  for (const question of questions) {
+    const error = optionsError(question.options)
+    if (error) {
+      return questions.length > 1
+        ? `The question "${question.header}": ${error}`
+        : error
+    }
+  }
+  return null
+}
+
+export function blankAnswer(): Given {
+  return { picked: [], ownAnswer: null }
+}
+
+export function isAnswered(question: Question, given: Given): boolean {
+  if (given.ownAnswer !== null) {
+    return given.ownAnswer.trim().length > 0
+  }
+  return given.picked.length > 0
 }
 
 /**
- * The answer for the options at the picked positions: their labels in the
- * order of the options, however they were clicked.
+ * The answer to a question: the labels of the picked options in the order of
+ * the options, however they were clicked, or the words that the user typed.
  */
-export function pickedAnswer(question: Question, picked: number[]): Answer {
+export function answerOf(question: Question, given: Given): QuestionAnswer {
+  if (given.ownAnswer !== null) {
+    return {
+      header: question.header,
+      selected: null,
+      ownAnswer: given.ownAnswer.trim(),
+    }
+  }
   const labels = question.options
-    .filter((_, index) => picked.includes(index))
+    .filter((_, index) => given.picked.includes(index))
     .map((option) => option.label)
   return {
+    header: question.header,
     selected: question.multiSelect ? labels : (labels[0] ?? null),
-    label: withQuestion(question.question, labels.join(', ')),
   }
 }
 
-/** The answer that the user typed in place of an option. */
-export function typedAnswer(question: string, text: string): Answer {
-  const ownAnswer = text.trim()
+function answerText(answer: QuestionAnswer): string {
+  if (answer.ownAnswer !== undefined) {
+    return answer.ownAnswer
+  }
+  return Array.isArray(answer.selected)
+    ? answer.selected.join(', ')
+    : (answer.selected ?? '')
+}
+
+/** The answers to the call's questions, in their order. */
+export function answered(questions: Question[], given: Given[]): Answers {
+  const answers = questions.map((question, index) =>
+    answerOf(question, given[index] ?? blankAnswer()),
+  )
   return {
-    selected: null,
-    ownAnswer,
-    label: withQuestion(question, ownAnswer),
+    answers,
+    label: answers
+      .map((answer) => `${answer.header} -> ${answerText(answer)}`)
+      .join('\n'),
   }
 }

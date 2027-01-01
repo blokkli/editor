@@ -400,6 +400,14 @@ msgctxt "aiAgentApprovePlan"
 msgid "Accept plan"
 msgstr "Accetta il piano"
 
+msgctxt "aiAgentAskQuestionBack"
+msgid "Back"
+msgstr "Indietro"
+
+msgctxt "aiAgentAskQuestionNext"
+msgid "Next"
+msgstr "Avanti"
+
 msgctxt "aiAgentAskQuestionOther"
 msgid "None of the above"
 msgstr "Nessuna di queste opzioni"

@@ -395,6 +395,14 @@ msgctxt "aiAgentApprovePlan"
 msgid "Accept plan"
 msgstr "Accepter le plan"
 
+msgctxt "aiAgentAskQuestionBack"
+msgid "Back"
+msgstr "Précédent"
+
+msgctxt "aiAgentAskQuestionNext"
+msgid "Next"
+msgstr "Suivant"
+
 msgctxt "aiAgentAskQuestionOther"
 msgid "None of the above"
 msgstr "Aucune de ces options"

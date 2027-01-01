@@ -93,6 +93,8 @@
   "aiAgentApprovalTitle": "Vérifier les modifications",
   "aiAgentApprove": "Approuver",
   "aiAgentApprovePlan": "Accepter le plan",
+  "aiAgentAskQuestionBack": "Précédent",
+  "aiAgentAskQuestionNext": "Suivant",
   "aiAgentAskQuestionOther": "Aucune de ces options",
   "aiAgentAskQuestionOtherPlaceholder": "Saisissez votre réponse",
   "aiAgentAskQuestionRunning": "En attente d'une réponse",

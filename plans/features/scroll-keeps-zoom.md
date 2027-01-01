@@ -41,8 +41,8 @@ Proposed 2027-01-01. Jan hands the fix to the agent that works on
      copy of the library's alignment and of its maths for the area beside the
      sidebars (neither is exported), about 60 lines, and the library keeps the
      bug.
-3. **Who changes the library:** the agent that works on it, from a brief of
-   this finding. Jan releases.
+3. **Who changes the library:** the agent that works on it, from a brief of this
+   finding. Jan releases.
 
 ## blökkli's part, after the release
 

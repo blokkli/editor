@@ -579,7 +579,7 @@ export function rejectedWithoutReasonMessage(
     return `The user rejected ${describe(it)} without a reason. Use the ask_question tool to present the user with 2 or more alternative texts.`
   }
   if (entries.length === 2) {
-    return `The user rejected ${describe(entries[0]!)} and ${describe(entries[1]!)} without a reason. Use the ask_question tool to present 2 or more alternative texts for each.`
+    return `The user rejected ${describe(entries[0]!)} and ${describe(entries[1]!)} without a reason. Use the ask_question tool to present 2 or more alternative texts for each, in a question of its own.`
   }
   return 'Some changes were rejected without a reason. Ask the user what they would like to change instead.'
 }

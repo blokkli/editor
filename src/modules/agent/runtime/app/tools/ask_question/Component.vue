@@ -1,48 +1,59 @@
 <template>
+  <!-- The header of the question in view is the card's title. -->
   <ToolCard
     icon="bk_mdi_help"
-    :title="params.question"
+    :title="current.header"
     data-test="agent-ask-question"
     @cancel="cancel"
   >
-    <div class="p-10 bk-agent-tool-question-list">
-      <FormCheckboxes
-        v-if="params.multiSelect"
-        id="ask-question"
-        v-model="selectedMulti"
-        :options="choices"
-        class="bk-agent-tool-question-options"
-      />
+    <template v-if="hasSeveral" #header>
+      <!-- As wide as its widest text, so that the button beside it stays
+           where it is from question to question. -->
+      <span
+        class="mr-5 min-w-[5ch] text-center text-xs font-normal text-mono-600 whitespace-nowrap tabular-nums"
+        data-test="agent-ask-question-position"
+      >
+        {{ step + 1 }} / {{ params.questions.length }}
+      </span>
+    </template>
 
-      <template v-else>
-        <FormRadio
-          id="ask-question"
-          v-model="selectedSingle"
-          :options="radioOptions"
-          class="bk-agent-tool-question-options"
-        />
-        <div v-if="isOtherSelected" class="px-10 py-5">
-          <textarea
-            ref="otherTextarea"
-            v-model="otherText"
-            class="bk-form-input bk-is-small mt-10"
-            data-test="agent-ask-question-own-answer"
-            :rows="2"
-            :placeholder="
-              $t('aiAgentAskQuestionOtherPlaceholder', 'Type your answer', {
-                more: true,
-              })
-            "
-          />
-        </div>
-      </template>
-    </div>
+    <Question
+      :id="'ask-question-' + step"
+      :key="step"
+      v-model="currentGiven"
+      :question="current.question"
+      :options="current.options"
+      :multi-select="current.multiSelect"
+    />
 
+    <!-- Several questions always have two buttons, grey but for the last
+         question's "Confirm". -->
     <template #actions>
       <button
+        v-if="hasSeveral"
+        class="bk-button bk-is-small bk-is-fullwidth"
+        data-test="agent-ask-question-back"
+        :disabled="step === 0"
+        @click="show(step - 1)"
+      >
+        <Icon name="bk_mdi_arrow_back" />
+        {{ $t('aiAgentAskQuestionBack', 'Back') }}
+      </button>
+      <button
+        v-if="!isLast"
+        class="bk-button bk-is-small bk-is-fullwidth"
+        data-test="agent-ask-question-next"
+        :disabled="!isCurrentAnswered"
+        @click="show(step + 1)"
+      >
+        {{ $t('aiAgentAskQuestionNext', 'Next') }}
+        <Icon name="bk_mdi_arrow_forward" />
+      </button>
+      <button
+        v-else
         class="bk-button bk-is-small bk-scheme-lime bk-is-fullwidth"
         data-test="agent-ask-question-confirm"
-        :disabled="!hasSelection"
+        :disabled="!isAllAnswered"
         @click="confirm"
       >
         <Icon name="bk_mdi_check" />
@@ -53,22 +64,13 @@
 </template>
 
 <script lang="ts" setup>
-import {
-  ref,
-  computed,
-  watch,
-  nextTick,
-  onMounted,
-  useBlokkli,
-  useTemplateRef,
-} from '#imports'
-import { Icon, FormRadio, FormCheckboxes } from '#blokkli/editor/components'
+import { ref, computed, onMounted, useBlokkli } from '#imports'
+import { Icon } from '#blokkli/editor/components'
 import ToolCard from '../../features/agent/Panel/ToolCard/index.vue'
+import Question from './Question/index.vue'
 import type { McpToolContext } from '#blokkli/agent/app/types'
 import type { AskQuestionParams, AskQuestionResult } from './index'
-import { pickedAnswer, typedAnswer } from './answer'
-
-const OTHER_VALUE = '__other__'
+import { answered, blankAnswer, isAnswered, type Given } from './answer'
 
 const props = defineProps<{
   context: McpToolContext
@@ -81,82 +83,51 @@ const emit = defineEmits<{
 
 const { $t, eventBus } = useBlokkli()
 
-onMounted(() => {
-  if (props.params.paragraphUuids?.length) {
-    eventBus.emit('select', props.params.paragraphUuids)
-    eventBus.emit('scrollSelectionIntoView', { inView: 'some' })
-  }
+/** The question in view: the user answers one at a time. */
+const step = ref(0)
+
+/** What the user gave so far, per question. Going back keeps it. */
+const given = ref<Given[]>(props.params.questions.map(blankAnswer))
+
+const current = computed(() => props.params.questions[step.value]!)
+
+const currentGiven = computed({
+  get: () => given.value[step.value] ?? blankAnswer(),
+  set: (value: Given) => {
+    given.value[step.value] = value
+  },
 })
 
-const selectedSingle = ref<string>('')
-const selectedMulti = ref<string[]>([])
-const otherText = ref('')
-const otherTextarea = useTemplateRef('otherTextarea')
+const hasSeveral = computed(() => props.params.questions.length > 1)
+const isLast = computed(() => step.value === props.params.questions.length - 1)
 
-// An option has no id: in the form, its key is its position.
-const choices = computed(() =>
-  props.params.options.map((option, index) => ({
-    ...option,
-    value: String(index),
-  })),
+const isCurrentAnswered = computed(() =>
+  isAnswered(current.value, currentGiven.value),
 )
 
-const radioOptions = computed(() => [
-  ...choices.value,
-  {
-    value: OTHER_VALUE,
-    label: $t('aiAgentAskQuestionOther', 'None of the above'),
-  },
-])
+const isAllAnswered = computed(() =>
+  props.params.questions.every((question, index) =>
+    isAnswered(question, given.value[index] ?? blankAnswer()),
+  ),
+)
 
-const isOtherSelected = computed(() => selectedSingle.value === OTHER_VALUE)
+/** Shows a question, and on the page the paragraphs it is about. */
+function show(index: number) {
+  step.value = index
+  const uuids = props.params.questions[index]?.paragraphUuids
+  if (uuids?.length) {
+    eventBus.emit('select', uuids)
+    eventBus.emit('scrollSelectionIntoView', { inView: 'some' })
+  }
+}
 
-watch(isOtherSelected, (isOther) => {
-  if (isOther) {
-    nextTick(() => {
-      otherTextarea.value?.focus()
-    })
-  }
-})
-
-const hasSelection = computed(() => {
-  if (props.params.multiSelect) {
-    return selectedMulti.value.length > 0
-  }
-  if (isOtherSelected.value) {
-    return otherText.value.trim().length > 0
-  }
-  return selectedSingle.value !== ''
-})
+onMounted(() => show(0))
 
 function confirm() {
-  if (props.params.multiSelect) {
-    emit('done', pickedAnswer(props.params, selectedMulti.value.map(Number)))
-  } else if (isOtherSelected.value) {
-    emit('done', typedAnswer(props.params.question, otherText.value))
-  } else {
-    emit('done', pickedAnswer(props.params, [Number(selectedSingle.value)]))
-  }
+  emit('done', answered(props.params.questions, given.value))
 }
 
 function cancel() {
-  emit('done', { selected: null, label: $t('aiAgentCancelled', 'Cancelled') })
+  emit('done', { answers: null, label: $t('aiAgentCancelled', 'Cancelled') })
 }
 </script>
-
-<style lang="postcss">
-.bk-agent-tool-question-list {
-  .bk-radio,
-  .bk-checkbox {
-    input + span {
-      @apply text-sm;
-    }
-  }
-}
-
-.bk-agent-tool-question-options {
-  > div {
-    @apply grid gap-5;
-  }
-}
-</style>

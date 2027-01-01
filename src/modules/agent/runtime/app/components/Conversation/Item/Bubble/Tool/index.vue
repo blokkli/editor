@@ -8,7 +8,12 @@
           :name="icon"
           class="shrink-0 size-20 text-mono-500"
         />
-        <span class="flex-1 break-words min-w-0">{{ text }}</span>
+        <!-- A label can have lines: an answer per question of a call. -->
+        <span
+          class="flex-1 break-words min-w-0 whitespace-pre-line"
+          data-test="agent-row-text"
+          >{{ text }}</span
+        >
         <button
           v-if="$slots.default && expandable"
           class="shrink-0 size-18 flex items-center justify-center rounded text-mono-500 hover:text-mono-900 hover:bg-mono-200"

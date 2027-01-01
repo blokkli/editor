@@ -469,6 +469,11 @@ Where a helper takes a field, it defaults to `field_paragraphs`.
   postMessage listener only registers on hydration — events emitted right after
   blocks appear can be dropped. Re-emit inside `expect.poll` with a generous
   timeout.
+- **A click that times out with `<nuxt-error-overlay> intercepts pointer
+  events`:** the dev server shows an error at the bottom right of the window,
+  over what is there. Usually a compile error for a file that was deleted while
+  the server had it loaded (a throwaway mock): `ddev nuxt restart`. Clicks
+  higher up still work, so it looks like a bug of the component.
 - Browser pinned by `playwright-core`. If missing:
   `node node_modules/playwright-core/cli.js install chromium chromium-headless-shell`.
   **Do NOT** `bunx playwright install chrome` (purges + needs sudo).

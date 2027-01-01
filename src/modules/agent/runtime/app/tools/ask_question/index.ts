@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
 import { booleanParamWithDefault } from '../../../shared/toolParams'
 import Component from './Component.vue'
-import { optionsError } from './answer'
+import { questionsError } from './answer'
 
 const optionSchema = z.object({
   label: z
@@ -18,8 +18,18 @@ const optionSchema = z.object({
     ),
 })
 
-export const paramsSchema = z.object({
-  question: z.string().describe('The question to ask the user'),
+const questionSchema = z.object({
+  header: z
+    .string()
+    .min(1)
+    .describe(
+      'Two or three words that name what the question is about. The title above the question, and what stands for it in the conversation once it is answered.',
+    ),
+  question: z
+    .string()
+    .describe(
+      'The question to ask the user, and before it what they have to know to answer: what you found, or why you ask. Shown as text below the header.',
+    ),
   options: z
     .array(optionSchema)
     .describe('The options to choose from, each with a label of its own'),
@@ -35,21 +45,43 @@ export const paramsSchema = z.object({
     ),
 })
 
-export const resultSchema = z.object({
+export const paramsSchema = z.object({
+  questions: z
+    .array(questionSchema)
+    .min(1)
+    .max(4)
+    .describe(
+      'One question per decision, 1 to 4. Ask decisions that do not depend on each other in the same call: the user answers them one after the other and confirms once.',
+    ),
+})
+
+const answerSchema = z.object({
+  header: z.string().describe('The header of the question it answers'),
   selected: z
     .union([z.string(), z.array(z.string())])
     .nullable()
     .describe(
-      'The label of the picked option, or the labels where several can be picked. Null when the user typed an answer or cancelled.',
+      'The label of the picked option, or the labels where several can be picked. Null when the user typed an answer.',
     ),
   ownAnswer: z
     .string()
     .optional()
     .describe('What the user typed in place of an option'),
+})
+
+export const resultSchema = z.object({
+  answers: z
+    .array(answerSchema)
+    .nullable()
+    .describe(
+      'An answer per question, in the order of the questions. Null when the user cancelled.',
+    ),
   label: z
     .string()
     .optional()
-    .describe('Human-readable label of what was selected (for UI display)'),
+    .describe(
+      'Human-readable label of what was selected (for UI display): a line per question',
+    ),
 })
 
 export type AskQuestionParams = z.infer<typeof paramsSchema>
@@ -58,7 +90,7 @@ export type AskQuestionResult = z.infer<typeof resultSchema>
 export default defineBlokkliAgentTool({
   name: 'ask_question',
   description:
-    'Ask the user a question with options to pick from. Say what an option means in its description, not in a text before the call.',
+    'Ask the user a question with options to pick from, or several questions at once. Say what an option means in its description, not in a text before the call.',
   category: 'query',
   modes: ['readonly', 'editing', 'translating', 'review'],
   label($t) {
@@ -68,7 +100,7 @@ export default defineBlokkliAgentTool({
   resultSchema,
   component: Component,
   execute(_ctx, params) {
-    const error = optionsError(params.options)
+    const error = questionsError(params.questions)
     return error ? { error } : params
   },
 })

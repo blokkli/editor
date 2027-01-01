@@ -857,34 +857,34 @@ Most tools are lazy: the system prompt lists them, and the LLM loads them with
 
 ### Query Tools
 
-| Tool                          | Description                                                                          |
-| ----------------------------- | ------------------------------------------------------------------------------------ |
-| `find_paragraphs`             | Find paragraphs matching filters (bundle, structure, content, options)               |
-| `search_text`                 | Search the paragraphs' texts: a match per field, with its whole text where short     |
-| `get_selected_paragraphs`     | Get the paragraphs the user selected                                                 |
-| `get_paragraphs_in_viewport`  | Get the paragraphs visible in the viewport                                           |
-| `get_child_paragraphs`        | Get all child fields and paragraphs of the page or a paragraph                       |
-| `get_paragraph_context`       | Context of one paragraph: parent chain, siblings, children, content fields, options  |
-| `get_content_fields`          | Get the content fields (text, media, links) of paragraphs                            |
-| `get_paragraph_options`       | Get the available options and their current values                                   |
-| `get_bundle_info`             | Which paragraph types can be added to a field                                        |
-| `get_page_structure`          | The page as a tree of paragraphs, fields and content previews                        |
-| `get_all_page_content`        | Every paragraph with its own text and what it shows, nested as on the page           |
-| `get_source_language_texts`   | In a translation: the source language's texts, each beside its translation           |
-| `get_referenced_entities`     | The entities (media, nodes, terms) that paragraphs reference                         |
-| `get_all_fragments`           | Get all available fragments                                                          |
-| `get_mutation_history`        | Get undo/redo history information                                                    |
-| `get_page_issues`             | What the page's analyzers flag: every check of the "Analyze" panel                   |
-| `get_readability_issues`      | The texts that are hard to read, by field: the start of a fix                        |
-| `take_screenshot`             | Pictures of the page as visitors see it, on a phone, a tablet or a desktop           |
-| `check_readability_for_texts` | Readability scores for given texts                                                   |
-| `search_content`              | Search content items in a content search tab                                         |
-| `search_media`                | Search the media library                                                             |
-| `select_media`                | Let the user pick from media items                                                   |
-| `search_templates`            | Search available templates                                                           |
-| `search_reusable_paragraphs`  | Search reusable paragraphs from the library                                          |
-| `ask_question`                | Ask the user a question with options to pick from, each with an optional description |
-| `web_fetch`                   | Fetch and extract content from web pages (`allowedFetchOrigins`)                     |
+| Tool                          | Description                                                                         |
+| ----------------------------- | ----------------------------------------------------------------------------------- |
+| `find_paragraphs`             | Find paragraphs matching filters (bundle, structure, content, options)              |
+| `search_text`                 | Search the paragraphs' texts: a match per field, with its whole text where short    |
+| `get_selected_paragraphs`     | Get the paragraphs the user selected                                                |
+| `get_paragraphs_in_viewport`  | Get the paragraphs visible in the viewport                                          |
+| `get_child_paragraphs`        | Get all child fields and paragraphs of the page or a paragraph                      |
+| `get_paragraph_context`       | Context of one paragraph: parent chain, siblings, children, content fields, options |
+| `get_content_fields`          | Get the content fields (text, media, links) of paragraphs                           |
+| `get_paragraph_options`       | Get the available options and their current values                                  |
+| `get_bundle_info`             | Which paragraph types can be added to a field                                       |
+| `get_page_structure`          | The page as a tree of paragraphs, fields and content previews                       |
+| `get_all_page_content`        | Every paragraph with its own text and what it shows, nested as on the page          |
+| `get_source_language_texts`   | In a translation: the source language's texts, each beside its translation          |
+| `get_referenced_entities`     | The entities (media, nodes, terms) that paragraphs reference                        |
+| `get_all_fragments`           | Get all available fragments                                                         |
+| `get_mutation_history`        | Get undo/redo history information                                                   |
+| `get_page_issues`             | What the page's analyzers flag: every check of the "Analyze" panel                  |
+| `get_readability_issues`      | The texts that are hard to read, by field: the start of a fix                       |
+| `take_screenshot`             | Pictures of the page as visitors see it, on a phone, a tablet or a desktop          |
+| `check_readability_for_texts` | Readability scores for given texts                                                  |
+| `search_content`              | Search content items in a content search tab                                        |
+| `search_media`                | Search the media library                                                            |
+| `select_media`                | Let the user pick from media items                                                  |
+| `search_templates`            | Search available templates                                                          |
+| `search_reusable_paragraphs`  | Search reusable paragraphs from the library                                         |
+| `ask_question`                | Ask the user one to four questions, each with a header and options to pick from     |
+| `web_fetch`                   | Fetch and extract content from web pages (`allowedFetchOrigins`)                    |
 
 ### Mutation Tools
 
