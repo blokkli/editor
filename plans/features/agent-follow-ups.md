@@ -105,11 +105,15 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
 
 ## The current entry
 
-**A scroll to a block keeps the zoom** (picked 2027-01-01):
-`scroll-keeps-zoom.md`. Every scroll of the editor ends at 100 % today, since
-`artboard-deluxe` takes `scale: 'none'` as the scale 1. The fix is the
-library's (its own agent, from a brief); blökkli's part, the version and two
-E2E checks, waits for the release 0.2.1.
+**The agent's question: its finding, and several at once** (picked 2027-01-01):
+`question-shape.md`, proposed, three decisions open. A long question is a wall
+of header today, since the model has no other place for what it found.
+
+**Waiting for `artboard-deluxe` 0.2.1: a scroll to a block keeps the zoom**
+(picked 2027-01-01): `scroll-keeps-zoom.md`. Every scroll of the editor ends at
+100 % today, since the library takes `scale: 'none'` as the scale 1. The fix is
+the library's (its own agent, from a brief); blökkli's part, the version and two
+E2E checks, waits for the release.
 
 ## Proposed or noted, left for later (Jan)
 
@@ -150,9 +154,6 @@ E2E checks, waits for the release 0.2.1.
   before their block closed. The long wait is a large call, not the thinking: a
   composition's source takes up to about 22 seconds. If the wait comes up: show
   how far a large call is. Not tried: `"summarized"`.
-- **A long question has no place for its reasoning.** 5 of 22 stored questions
-  are over 200 characters: the model puts what it found into the question, since
-  nothing else of its turn is shown. Goes with the entry above.
 - **Anthropic's tool search in place of `load_tools`** (an idea): the list of
   tools to load is 4,800 characters of the head. Its calls and results are block
   types of their own, OpenAI keeps `load_tools`, and it needs a model test of
