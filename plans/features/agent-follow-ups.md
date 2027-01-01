@@ -103,11 +103,13 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
     although the save's request was sent. Not reproduced in 14 runs alone; by
     the code, the save didn't change the state.
 
-- **A scroll to a block sets the zoom to 100 %** (found 2026-12-31). Every
-  scroll to a block does it: to what the agent changed or read, to a search
-  result, to a finding. `artboard-deluxe`'s `scrollIntoView` takes
-  `scale: 'none'` as the scale 1 (`targetScale` in its `createArtboard.ts`); its
-  docs say "Keeps the current artboard scale". Not decided whether it's meant.
+## The current entry
+
+**A scroll to a block keeps the zoom** (picked 2027-01-01):
+`scroll-keeps-zoom.md`. Every scroll of the editor ends at 100 % today, since
+`artboard-deluxe` takes `scale: 'none'` as the scale 1. The fix is the
+library's (its own agent, from a brief); blökkli's part, the version and two
+E2E checks, waits for the release 0.2.1.
 
 ## Proposed or noted, left for later (Jan)
 
