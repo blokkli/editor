@@ -1,6 +1,6 @@
 # The agent: what's left
 
-State on 2026-12-30, branch `poc-editorial-editing`. The system prompt was
+State on 2027-01-01, branch `poc-editorial-editing`. The system prompt was
 written anew on 2026-12-26 and checked with the model, and everything that came
 out of that check is built or closed. This file has only what is open. A done
 entry is deleted, and so is its plan file: git has the record
@@ -81,6 +81,11 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
   The tool's line in the head: 25 tokens. `edit_composition`'s definition, which
   the composition skill loads: 1,200 tokens.
 
+## The current entry
+
+- **The approval shows a change that the page doesn't show** (picked by Jan,
+  2027-01-01): `approval-show-unseen.md`, proposed, to decide.
+
 ## Candidates for the next entry
 
 - **E2E specs that fail when the whole suite runs, and pass alone.** Not looked
@@ -107,14 +112,6 @@ Claude Sonnet 5.6 at `medium`, Claude Haiku 5.5 for the routing and rewrites.
 
 ## Proposed or noted, left for later (Jan)
 
-- **The approval doesn't show the place of a change that the page doesn't show**
-  (Jan, 2026-12-31): its row in the approval's panel has the old and the new
-  text and says "Not shown on the page", and the page marks the block's page in
-  the band. Showing it (the slider moves to that image, a composition's tab or
-  dialog opens) needs the approval's previews resolved again after `pager.show`:
-  they are resolved once, when it opens (measured: the other fields' rectangles
-  moved to the page's corner). Known gap of "not shown": a box isn't being seen
-  (a composition's other slide in a scrolling track, a clamped text).
 - **The agent can't put an attached image on the page:**
   `agent-attached-image-upload.md`, undecided.
 - **axe doesn't test what is hidden** (a composition's closed dialog and
