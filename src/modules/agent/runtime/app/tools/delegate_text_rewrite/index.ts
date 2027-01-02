@@ -2,9 +2,10 @@ import { z } from 'zod'
 import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
 import { readAgentFieldValue, resolveHost } from '../helpers'
 import { runReadabilityAnalysis } from '../readability'
+import { withSourceTexts } from './sourceTexts'
 import {
   requireBundlePermission,
-  requireCanChangeBlockField,
+  requireCanChangeBlockContent,
 } from '../../helpers/validation'
 import { onlyUnique } from '#blokkli/helpers'
 import { fieldDiffResultSchema } from '../schemas'
@@ -37,42 +38,46 @@ const requestSchema = z
       template: z.literal('translate'),
       targetLanguage: z
         .string()
-        .describe('The language to translate every field into, e.g. "German".'),
+        .describe(
+          'The language to translate every field into, e.g. "German". While a translation is edited, it is always that translation\'s language.',
+        ),
     }),
     z.object({
       template: z.literal('rewrite'),
       instruction: z
         .string()
         .describe(
-          'Free-form instruction describing how to rewrite the fields.',
+          'What to change about the texts, in a sentence or two. The writer has the texts, and the writing rules that the site set for it: repeat neither.',
         ),
     }),
     z.object({
       template: z.literal('generate_content'),
       instruction: z
         .string()
-        .describe('What content to write for the (typically empty) fields.'),
+        .describe(
+          'What to write into the fields. The writer has the writing rules that the site set for it: leave them out.',
+        ),
       context: z
         .string()
         .optional()
         .describe(
-          'Optional page or topic context to ground the generated content.',
+          'What the writer has to know of the page or the topic: it sees only the fields, and states nothing that it is not given.',
         ),
     }),
   ])
   .describe(
-    'The transform to perform. Pick a template and provide its parameters:\n' +
-      '- fix_readability: fix flagged readability issues (no extra params — issues are resolved automatically).\n' +
-      '- translate: translate all fields into `targetLanguage`.\n' +
-      '- rewrite: general-purpose rewrite using `instruction`.\n' +
-      '- generate_content: write new content using `instruction` (optional `context`).',
+    'What the writer does with the fields, and what that takes:\n' +
+      '- fix_readability: rewrites what the readability check flags in them. No parameters: the editor adds the flagged passages.\n' +
+      "- translate: translates them into `targetLanguage`. While a translation is edited, from the page's source language, whatever the fields have now. A field without a translation gets one. A translation that still says what the text in the source language says stays as it is; one that is outdated, incomplete or in another language is corrected. For another wording of a translation that is right, use rewrite and say what to change.\n" +
+      '- rewrite: changes their texts as `instruction` says.\n' +
+      '- generate_content: writes them anew as `instruction` says, from what `context` gives it.',
   )
 
 export const paramsSchema = z.object({
   request: requestSchema,
   fields: z
     .array(fieldSchema)
-    .describe('The fields to transform (UUIDs and field names only)'),
+    .describe('The fields to write, each by its paragraph and its name.'),
 })
 
 export type StreamTextFieldsParams = z.infer<typeof paramsSchema>
@@ -82,6 +87,13 @@ export type ResolvedField = {
   uuid: string
   fieldName: string
   currentValue: string
+  /**
+   * In a translation, the text in the page's source language: what a
+   * translation is made from.
+   * The current text is the translation the field has, which the writer gets
+   * beside it (`requestField`).
+   */
+  sourceValue?: string
   fieldType: 'plain' | 'markup'
   entityType: string
   entityBundle: string
@@ -99,13 +111,13 @@ export const resultSchema = fieldDiffResultSchema
 
 export default defineBlokkliAgentTool({
   name: 'delegate_text_rewrite',
+  summary:
+    'Have texts rewritten, translated or written while the user watches: for several texts, or long ones.',
   description:
-    'Rewrite, translate, fix readability, or generate text fields with live streaming preview. Set `request` to the chosen template and its parameters (see the request field). The content will be streamed live into the page for immediate visual feedback.',
+    "Have another model rewrite, translate or write texts, or make them easier to read. It writes them into the page while the user watches, and the user then accepts or rejects each. `request` says which of the four it does. The writer gets the current text of every field in `fields` and the site's writing rules by itself.",
   category: 'mutation',
   lazy: true,
   modes: ['editing', 'translating'],
-  prunedSummary: (r) =>
-    `${r.acceptedCount || 0} accepted, ${Object.keys(r.rejectedByUser || {}).length} rejected`,
   label($t) {
     return $t('aiAgentDelegateRewriteRunning', 'Rewriting texts', {
       more: true,
@@ -137,7 +149,7 @@ export default defineBlokkliAgentTool({
       .filter((uuid) => uuid !== context.value.entityUuid)
       .filter(onlyUnique)
     if (blockUuids.length) {
-      const ancestorDenied = requireCanChangeBlockField(ctx.app, blockUuids)
+      const ancestorDenied = requireCanChangeBlockContent(ctx.app, blockUuids)
       if (ancestorDenied) return ancestorDenied
     }
 
@@ -164,8 +176,10 @@ export default defineBlokkliAgentTool({
         continue
       }
       if (
-        ctx.app.types.editableFieldConfig.forName(entityType, bundle, fieldName)
-          ?.readOnly
+        ctx.app.types.getEditableField(
+          { type: entityType, bundle, uuid },
+          fieldName,
+        )?.readOnly
       ) {
         skipped.push({ uuid, fieldName, reason: SKIPPED_READ_ONLY })
         continue
@@ -239,10 +253,37 @@ export default defineBlokkliAgentTool({
       }
     }
 
+    // In a translation, a text is translated from the host's source
+    // language into the language that is edited: neither is the model's to
+    // say. Without the source language's texts (no such adapter method, or
+    // the request fails), the fields' own texts are translated.
+    let fields = resolvedFields
+    const sourceLanguage = ctx.app.state.translation.value.sourceLanguage
+    const targetLanguage = context.value.language
+    const loadTexts = ctx.adapter.loadTextFieldValuesForLanguage
+    if (
+      template === 'translate' &&
+      ctx.app.state.editMode.value === 'translating' &&
+      loadTexts &&
+      sourceLanguage &&
+      sourceLanguage !== targetLanguage
+    ) {
+      try {
+        const sourceTexts = ctx.app.fieldValue.withDefaultTexts(
+          await loadTexts(sourceLanguage),
+          sourceLanguage,
+        )
+        fields = withSourceTexts(resolvedFields, sourceTexts)
+        templateParams = { targetLanguage, sourceLanguage }
+      } catch {
+        fields = resolvedFields
+      }
+    }
+
     return {
       template,
       templateParams,
-      fields: resolvedFields,
+      fields,
       skipped,
     } satisfies ComponentParams
   },

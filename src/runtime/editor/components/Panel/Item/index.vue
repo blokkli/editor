@@ -11,7 +11,7 @@
     >
       <button
         v-if="handleProps"
-        class="absolute top-0 left-0 w-panel-gap bottom-0 py-panel-gap overflow-hidden text-mono-400 hover:text-accent-600 invisible group-hover/panel-item:visible group/handle"
+        class="absolute left-0 w-panel-gap py-panel-gap overflow-hidden text-mono-400 hover:text-accent-600 invisible group-hover/panel-item:visible group/handle inset-y-0"
         v-bind="handleProps"
         :title="$t('dragToMove', 'Drag to move')"
       >
@@ -28,7 +28,7 @@
           </div>
         </div>
       </button>
-      <Component
+      <component
         :is="renderAsButton ? 'button' : 'div'"
         class="p-panel-gap flex gap-8 w-full col-start-1 -col-end-1 row-start-1"
         type="button"
@@ -59,7 +59,7 @@
             <slot name="description">{{ description }}</slot>
           </div>
         </div>
-      </Component>
+      </component>
       <div
         v-if="$slots.actions"
         class="row-start-1 col-start-2 flex items-center pr-15 relative opacity-50 group-hover/panel-item:opacity-100"

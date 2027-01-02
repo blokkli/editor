@@ -1,0 +1,17 @@
+# A composition with the site's own <Flip>, at /en/flip-composition
+# (features/composition/own-component). Its source is
+# compositions/flip.composition; its link, on the back, is a paragraph here.
+key: flip-composition
+type: editorial
+title: Flip composition
+field_paragraphs:
+  - type: blokkli_composition
+    key: flip-composition
+    composition: flip
+    options: { width: wide }
+    field_blokkli_composition_parts:
+      - type: link
+        key: flip-behind
+        options: { bkCompositionKey: behind }
+        field_link: { node: blank }
+        field_title: Behind

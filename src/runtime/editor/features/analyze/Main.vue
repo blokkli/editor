@@ -104,6 +104,7 @@ import {
 import { renderCycle } from '#blokkli/editor/helpers/vue'
 import { defineHighlight, onBlokkliEvent } from '#blokkli/editor/composables'
 import { falsy } from '#blokkli/helpers'
+import { notShownFieldBlock } from '#blokkli/helpers/notShown'
 import type { HighlightItem } from '#blokkli/editor/providers/plugin'
 
 const AnalyzeSummary = defineAsyncComponent(() => import('./Summary/index.vue'))
@@ -235,6 +236,14 @@ defineHighlight(() => {
           if (item) {
             targetElement = dom.getDragElement(item) ?? null
           }
+        }
+
+        // A target in a block that its field doesn't show has no place on
+        // the page: the block's page in the field's band stands in for it.
+        const notShown = targetElement && notShownFieldBlock(targetElement)
+        if (notShown) {
+          targetUuid = notShown
+          targetElement = dom.registeredBlocks.value[notShown] ?? null
         }
 
         if (targetElement) {

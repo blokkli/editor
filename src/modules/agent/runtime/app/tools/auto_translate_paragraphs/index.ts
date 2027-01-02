@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
 import {
   requireBundlePermission,
-  requireCanChangeBlockField,
+  requireCanChangeBlockContent,
 } from '../../helpers/validation'
 import { onlyUnique } from '#blokkli/helpers'
 import { fieldDiffResultSchema, stringArrayParam } from '../schemas'
@@ -13,7 +13,7 @@ import DetailsComponent from '../../components/FieldDiffDetails/index.vue'
 
 export const paramsSchema = z.object({
   uuids: stringArrayParam(
-    "UUIDs of paragraphs to auto-translate. Every editable text field on each paragraph is sent to the backend's translation service. The user reviews and accepts/rejects each translation before it is applied. The source language is always the host entity's source language; the target language is the currently-edited language.",
+    'The paragraphs to translate, by UUID: those that have no translation yet. Every text of each is translated.',
   ),
 })
 
@@ -35,12 +35,10 @@ export const resultSchema = fieldDiffResultSchema
 export default defineBlokkliAgentTool({
   name: 'auto_translate_paragraphs',
   description:
-    "Translate every editable text field of one or more paragraphs into the currently-edited language using the backend's configured translation service (e.g. DeepL via Drupal) — not the agent's own LLM. The user reviews each translation in a diff approval UI before it is applied. Only available in translating mode and only when the adapter exposes a translation service. Prefer this when the user asks for an automatic translation; use `delegate_text_rewrite` with `template: 'translate'` only when the user specifically wants the agent to do the translation, or when no backend translation service is configured.",
+    "Have the site's translation service (such as DeepL) translate paragraphs that have no translation yet, from the page's source language into the language that is edited: their texts are still in the source language. The user sees each translation, to accept or reject. It isn't for a paragraph that has a translation, be it up to date or outdated (`translationOutdated: true` in get_all_page_content), also when the user asks to translate it anew: the service replaces every text of a paragraph by its own translation, and with it the names and terms that the translation uses. Such a paragraph is for delegate_text_rewrite with the template `translate`, which translates from the source language as well, keeps what the translation still says rightly and changes only the rest. Use delegate_text_rewrite too when the service fails.",
   category: 'mutation',
   lazy: false,
   modes: ['translating'],
-  prunedSummary: (r) =>
-    `${r.acceptedCount || 0} accepted, ${Object.keys(r.rejectedByUser || {}).length} rejected`,
   label($t) {
     return $t('aiAgentAutoTranslateRunning', 'Auto-translating', {
       more: true,
@@ -93,7 +91,7 @@ export default defineBlokkliAgentTool({
       if (denied) return denied
     }
 
-    const ancestorDenied = requireCanChangeBlockField(ctx.app, keptUuids)
+    const ancestorDenied = requireCanChangeBlockContent(ctx.app, keptUuids)
     if (ancestorDenied) return ancestorDenied
 
     return {
@@ -101,10 +99,4 @@ export default defineBlokkliAgentTool({
       skipped,
     } satisfies ComponentParams
   },
-  mockParams: () => ({
-    uuids: [
-      '4526d2d0-f122-4093-902f-e2f00a433981',
-      '9485812c-0ecd-4699-85b2-3a031d47a0a1',
-    ],
-  }),
 })

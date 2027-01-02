@@ -48,7 +48,7 @@
       <slot v-bind="slotProps" />
     </template>
   </PagerList>
-  <Component
+  <component
     :is="tag"
     v-else
     ref="root"
@@ -73,7 +73,7 @@
       :data-bk-uuid="item.uuid"
       :data-bk-is-muted="isMuted(item)"
     />
-  </Component>
+  </component>
 </template>
 
 <script lang="ts" setup>
@@ -185,6 +185,7 @@ const data = computed<RegisterFieldData>(() => {
     dropAlignment: props.dropAlignment ?? null,
     zIndex: Number.isNaN(zIndex) ? 0 : zIndex,
     isPager: false,
+    hostPlacesBlocks: false,
   }
 })
 

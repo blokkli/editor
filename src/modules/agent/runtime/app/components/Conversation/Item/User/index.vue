@@ -11,12 +11,14 @@
         v-if="canRollback"
         icon="bk_mdi_replay"
         :label="$t('aiAgentRetry', 'Retry')"
+        data-test="agent-message-retry"
         @click="onRetry"
       />
       <InlineActionsButton
         v-if="canRollback"
         icon="bk_mdi_edit"
         :label="$t('edit', 'Edit')"
+        data-test="agent-message-edit"
         @click="startEdit"
       />
       <InlineActionsButton
@@ -34,12 +36,13 @@
         :min-height="60"
         submit-on-enter
         autofocus
+        data-test="agent-message-edit-input"
         class="w-full resize-none text-base p-10 border-none bg-transparent appearance-none text-mono-900 placeholder:text-mono-300 focus:outline-none"
         @submit="submitEdit"
         @keydown="onEditKeydown"
       />
       <div
-        class="flex justify-end gap-5 px-10 py-10 border-t border-t-mono-400 border-dashed"
+        class="flex justify-end gap-5 border-t border-t-mono-400 border-dashed p-10"
       >
         <button
           type="button"
@@ -52,6 +55,7 @@
           type="button"
           class="bk-button bk-scheme-accent bk-is-small"
           :disabled="!editValue.trim() || editValue.trim() === content.trim()"
+          data-test="agent-message-edit-save"
           @click="submitEdit"
         >
           {{ $t('save', 'Save') }}
@@ -62,6 +66,7 @@
       <Markdown
         v-if="content"
         class="bk-agent-message-text"
+        data-test="agent-message-text"
         :content="content"
       />
       <div
@@ -89,6 +94,7 @@ import InlineActions from '#blokkli/editor/components/InlineActions/index.vue'
 import InlineActionsButton from '#blokkli/editor/components/InlineActions/Button/index.vue'
 import { FlexTextarea } from '#blokkli/editor/components'
 import { useAgent } from '#blokkli/agent/app/composables/useAgent'
+import { promptWithAttachments } from '#blokkli/agent/app/helpers/attachments'
 import { isHistorySnapshotReachable } from '#blokkli/agent/app/helpers/historySignature'
 
 const props = defineProps<{
@@ -99,6 +105,7 @@ const props = defineProps<{
   attachments?: Attachment[]
   historyIndexAtSend?: number
   historySignatureAtSend?: string
+  summarised?: boolean
 }>()
 
 const { $t, state, ui } = useBlokkli()
@@ -111,6 +118,8 @@ const canRollback = computed(
   () =>
     agent &&
     !agent.isProcessing.value &&
+    // The server has a summarised message only in its summary.
+    !props.summarised &&
     isHistorySnapshotReachable(
       state.mutations.value,
       props.historyIndexAtSend,
@@ -148,6 +157,8 @@ function submitEdit(): void {
     cancelEdit()
     return
   }
+  // What the user wrote stays when it's too long.
+  if (!agent.checkLength(promptWithAttachments(next, props.attachments))) return
   isEditing.value = false
   agent.rollbackAndSend(props.id, next)
 }

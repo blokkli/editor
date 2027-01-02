@@ -5,6 +5,7 @@ import {
   shallowReactive,
   type ComputedRef,
   onMounted,
+  onBeforeUnmount,
 } from '#imports'
 import type { EntityContext } from '#blokkli/types'
 import { falsy, onlyUnique } from '#blokkli/helpers'
@@ -16,9 +17,14 @@ import {
   onBlokkliEvent,
   useDelayedIntersectionObserver,
 } from '#blokkli/editor/composables'
+import {
+  CLICKABLE_ATTRIBUTE,
+  KEEPS_SELECTION_ATTRIBUTE,
+} from '#blokkli/helpers/directiveEntity'
 import type { DebugProvider } from './debug'
 import type { StateProvider } from './state'
 import type { ElementProvider } from './element'
+import type { BlokkliEventBus } from '#blokkli/editor/events'
 import type { Coord, Rectangle } from '../types/geometry'
 import type { DraggableExistingBlock, DraggableItem } from '../types/draggable'
 import type {
@@ -264,6 +270,49 @@ export type DomProvider = {
   getPointerAreas(): BlockPointerArea[]
 
   /**
+   * The block the browser shows at a point, where the given block's host
+   * places it with its own markup (a composition), or where the given block
+   * places blocks itself and the point is in that field. There, blocks can lie on
+   * top of each other or under the host's markup (stacked pictures, a clipped
+   * side, an open overlay), so their rectangles don't tell which one is seen:
+   * the browser's hit testing does. A fully transparent element doesn't count.
+   * The host's block when its own markup is on top; null when it's the own
+   * markup of an element that keeps the selection (`KEEPS_SELECTION_ATTRIBUTE`,
+   * an open dialog's box). Elsewhere, and where the browser finds nothing of
+   * the field, the given block.
+   *
+   * @param uuid - The block whose rectangle contains the point
+   * @param x - The point's x, relative to the viewport
+   * @param y - The point's y, relative to the viewport
+   */
+  getShownBlockAt(uuid: string, x: number, y: number): string | null
+
+  /**
+   * Of elements that lie on top of each other inside a field whose host
+   * places its blocks (the drop areas of Compare's two pictures), the one the
+   * browser shows at a point, as `getShownBlockAt()` finds blocks. Null when
+   * something else is on top there (the host's open dialog); undefined when
+   * the elements aren't in such a field, or nothing of it is there.
+   *
+   * @param elements - The elements whose rectangles contain the point
+   * @param x - The point's x, relative to the viewport
+   * @param y - The point's y, relative to the viewport
+   */
+  getShownElementAt(
+    elements: HTMLElement[],
+    x: number,
+    y: number,
+  ): HTMLElement | null | undefined
+
+  /**
+   * The uuid of the innermost registered block whose element is or holds the
+   * element: the block that an image or a text inside it belongs to.
+   *
+   * @param element - Any element on the page
+   */
+  getClosestBlockUuid(element: Element): string | undefined
+
+  /**
    * Where a block is in its field, among its siblings. The block that a field
    * in proxy mode shows is where its page is in the band; any other block is
    * where its element is.
@@ -452,6 +501,7 @@ export default function (
   debug: DebugProvider,
   state: StateProvider,
   element: ElementProvider,
+  eventBus: BlokkliEventBus,
 ): DomProvider {
   const logger = debug.createLogger('DomProvider')
   const mutationsReady = ref(true)
@@ -512,13 +562,26 @@ export default function (
       .filter(falsy)
   })
 
+  /** The artboard, observed once the editor is mounted. */
+  let artboard: HTMLElement | null = null
+
   // Keeps the sizes of measured blocks up to date. Where a block is comes from
-  // measuring it (getBlockRect(), the IntersectionObserver).
+  // measuring it (getBlockRect(), the IntersectionObserver), and so does where
+  // the others are after one changed its size: the blocks after it move, at
+  // their own size, and no observer reports that.
   const resizeObserver = new ResizeObserver(function (
     entries: ResizeObserverEntry[],
   ) {
+    let resized = false
     for (const entry of entries) {
       if (!(entry.target instanceof HTMLElement)) {
+        continue
+      }
+
+      // Its height follows the page's. A block's margin that grows moves the
+      // block and the ones after it, and changes no box but the page's.
+      if (entry.target === artboard) {
+        resized = true
         continue
       }
 
@@ -532,6 +595,10 @@ export default function (
       if (!registeredBlocks[uuid]) {
         continue
       }
+
+      // The others move for a block that isn't measured yet too: one that was
+      // just added and grows.
+      resized = true
 
       // A block that was just registered isn't measured yet. The entry only
       // has its size, not where it is.
@@ -557,7 +624,37 @@ export default function (
       )
       currentRect.time = now
     }
+
+    if (resized) {
+      // Once per frame, after the layout: measuring doesn't make the browser
+      // lay out the page again.
+      measureMovedBlocks()
+    }
   })
+
+  /** Measures the blocks again, after they may have moved. */
+  function measureMovedBlocks() {
+    updateVisibleRects()
+    eventBus.emit('block:resize')
+  }
+
+  let moveFrame: number | null = null
+
+  // What moves blocks without changing a size: a box in the page that scrolls
+  // (a carousel's track), a transition or an animation (of a transform). At
+  // most once per frame, however many there were; a transition counts once it
+  // has ended.
+  function onMove() {
+    if (moveFrame !== null) {
+      return
+    }
+    moveFrame = window.requestAnimationFrame(() => {
+      moveFrame = null
+      measureMovedBlocks()
+    })
+  }
+
+  const MOVE_EVENTS = ['scroll', 'transitionend', 'animationend'] as const
 
   function intersectionCallback(entries: IntersectionObserverEntry[]) {
     const scale = ui.artboardScale.value
@@ -1033,6 +1130,119 @@ export default function (
     return areas
   }
 
+  function getClosestBlockUuid(element: Element | null): string | undefined {
+    for (let el = element; el; el = el.parentElement) {
+      const uuid = el instanceof HTMLElement && blockElementToUuid.get(el)
+      if (uuid) return uuid
+    }
+  }
+
+  /** Whether the element is fully transparent, up to the given ancestor. */
+  function isTransparent(element: Element, until: Element): boolean {
+    let opacity = 1
+    for (let el: Element | null = element; el; el = el.parentElement) {
+      opacity *= Number(getComputedStyle(el).opacity)
+      if (el === until) break
+    }
+    return opacity < 0.01
+  }
+
+  /**
+   * The first element of a field whose host places its blocks that the
+   * browser shows at a point. The page takes no pointer events while editing:
+   * the field does, for this call.
+   */
+  function firstShownInField(
+    fieldElement: HTMLElement,
+    x: number,
+    y: number,
+  ): Element | undefined {
+    const previous = fieldElement.style.pointerEvents
+    fieldElement.style.pointerEvents = 'auto'
+    let hits: Element[]
+    try {
+      hits = document.elementsFromPoint(x, y)
+    } finally {
+      fieldElement.style.pointerEvents = previous
+    }
+    return hits.find(
+      (hit) => fieldElement.contains(hit) && !isTransparent(hit, fieldElement),
+    )
+  }
+
+  /** The closest field around the element whose host places its blocks. */
+  function closestHostPlacedField(element: Element): HTMLElement | undefined {
+    for (let el: Element | null = element; el; el = el.parentElement) {
+      const key = el instanceof HTMLElement && fieldElementToFieldKey.get(el)
+      if (key && registeredFields[key]?.hostPlacesBlocks) {
+        return el as HTMLElement
+      }
+    }
+  }
+
+  /**
+   * Whether the hit is the own markup of an element that keeps the selection:
+   * not inside a block inside it, nor a clickable (its close button).
+   */
+  function keepsSelection(
+    hit: Element,
+    blockUuid: string | undefined,
+  ): boolean {
+    const box = hit.closest(`[${KEEPS_SELECTION_ATTRIBUTE}]`)
+    if (!box || hit.closest(`[${CLICKABLE_ATTRIBUTE}]`)) return false
+    const block = blockUuid ? registeredBlocks[blockUuid] : undefined
+    return !block || !box.contains(block)
+  }
+
+  /**
+   * The field to hit-test for a block at a point: the field holding it, where
+   * its host places it, or one of its own where it places blocks and the
+   * point is (its own markup, such as an open dialog's box).
+   */
+  function hostPlacedFieldAt(
+    uuid: string,
+    x: number,
+    y: number,
+  ): HTMLElement | undefined {
+    const fieldList = state.getFieldListForBlock(uuid)
+    const holding = fieldList
+      ? registeredFields[`${fieldList.entityUuid}:${fieldList.name}`]
+      : undefined
+    if (holding?.hostPlacesBlocks) return holding.element
+    for (const field of Object.values(registeredFields)) {
+      if (
+        field?.hostPlacesBlocks &&
+        field.entity.uuid === uuid &&
+        isInsideRect(x, y, field.element.getBoundingClientRect())
+      ) {
+        return field.element
+      }
+    }
+  }
+
+  function getShownBlockAt(uuid: string, x: number, y: number): string | null {
+    const fieldElement = hostPlacedFieldAt(uuid, x, y)
+    if (!fieldElement) return uuid
+    const hit = firstShownInField(fieldElement, x, y)
+    if (!hit) return uuid
+    const blockUuid = getClosestBlockUuid(hit)
+    if (keepsSelection(hit, blockUuid)) return null
+    return blockUuid || uuid
+  }
+
+  function getShownElementAt(
+    elements: HTMLElement[],
+    x: number,
+    y: number,
+  ): HTMLElement | null | undefined {
+    const first = elements[0]
+    const fieldElement = first && closestHostPlacedField(first)
+    if (!fieldElement) return undefined
+    const hit = firstShownInField(fieldElement, x, y)
+    if (!hit) return undefined
+    return elements.find((el) => el.contains(hit)) ?? null
+  }
+
   function getRectInField(uuid: string): Rectangle | undefined {
     return getStandInRect(uuid) ?? getBlockRect(uuid)
   }
@@ -1132,7 +1342,9 @@ export default function (
     registeredBlocks[uuid] = el
     observedElements[uuid] = el
     intersectionObserver.observe(el)
-    resizeObserver.observe(el)
+    // The border box, as measuring gives it: a padding that grows leaves the
+    // content box as it is.
+    resizeObserver.observe(el, { box: 'border-box' })
   }
 
   function unregisterBlock(key: string, uuid: string) {
@@ -1267,7 +1479,22 @@ export default function (
   }
 
   onMounted(() => {
+    artboard = ui.artboardElement()
+    resizeObserver.observe(artboard, { box: 'border-box' })
+    // A scroll doesn't bubble: in the capture phase, of any box in the page.
+    for (const name of MOVE_EVENTS) {
+      artboard.addEventListener(name, onMove, { capture: true, passive: true })
+    }
     doInitTimeout()
+  })
+
+  onBeforeUnmount(() => {
+    for (const name of MOVE_EVENTS) {
+      artboard?.removeEventListener(name, onMove, { capture: true })
+    }
+    if (moveFrame !== null) {
+      window.cancelAnimationFrame(moveFrame)
+    }
   })
 
   return {
@@ -1291,6 +1518,9 @@ export default function (
     getAddAreaFieldKeys,
     getAddAreaRect,
     getPointerAreas,
+    getShownBlockAt,
+    getShownElementAt,
+    getClosestBlockUuid,
     getRectInField,
     getBlockOrder,
     isReady: computed(

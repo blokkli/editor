@@ -19,7 +19,8 @@ frame-timed drop logic, DOM lifecycle.
   `diff`, `events`, `toolbar`, `menu`, `sidebar`, `overlays`, `options`,
   `preview`, `schedule`, `publish`, `selection`, `clipboard`, `bundleSelector`,
   `history`, `itemActions`, `keyboard`, `translations`, `agent`, `charts`,
-  `complexOptions`, `dropAreas`, `library`, `drupal`.
+  `complexOptions`, `commands`, `dropAreas`, `droppable`, `library`, `drupal`,
+  `pointer`, `readability`.
 - Fixtures: `test/e2e-drupal/content` (see "Fixtures" below).
 
 For the agent's tests (`features/agent/`) see `/agent-e2e-testing` — covers the
@@ -105,6 +106,7 @@ so reorder-by-mistake doesn't break it.
 | Lingering drag                                                                          | `if (await withApp(page, a => a.selection.isDragging.value)) emitEvent(page, 'dragging:end')` |
 | App menu                                                                                | `closeAppMenu(page)`                                                                          |
 | `BlokkliTransition` leave-DOM ghost (e.g. `BundleSelector` via `caret-tooltip`, ~150ms) | `loc.waitFor({ state: 'detached' })`                                                          |
+| An approval of text changes left open                                                   | `cancelLeftoverDiff(page)`                                                                    |
 
 ### Reset without reloading
 
@@ -122,7 +124,9 @@ so reorder-by-mistake doesn't break it.
 
 ## Test seams: `window.__BLOKKLI__`
 
-- **`.app`** — full `BlokkliApp` from `useBlokkli()`. Drive and assert.
+- **`.app`** — full `BlokkliApp` from `useBlokkli()`. Drive and assert. It's
+  there while an editor is open: an editor that closes takes it away, also when
+  the page stays (another tab took the editor over).
 - **`.test`** — the API of the `test-cases` feature (below). Each case is a
   component inside the feature's `PluginSidebar`, so its API only registers once
   you `openSidebar(page, 'test-cases')`. `.test` is `{}` before that.
@@ -221,6 +225,11 @@ matches either; assert exact: `getAttribute === 'true'`.
   image host (the clipboard's thumbnails) with an image of the fixtures. It and
   `openPage` turn Nuxt DevTools off: its panel can throw, and Nuxt's dev error
   layer then takes the clicks.
+- `openTab(page, address?)` — another tab of the page's browser, with its
+  session, storage and locks: every other page of the tests is a browser of its
+  own. The page has to come from `openEditor` with `tabs: true`, and its browser
+  is closed with `page.context().close()`. It doesn't wait for the editor: a
+  second tab on the same page shows a notice instead (`features/edit-lock`).
 - `openPage(sandbox, user, path)` — logs the user in and opens the path outside
   the editor, e.g. to check what visitors see.
 - `openAnonymousPage(sandbox, { public?, viewport? })` — a page without a
@@ -246,8 +255,37 @@ matches either; assert exact: `getAttribute === 'true'`.
 - `toolbarButton`, `undo`, `openAppMenu`, `closeAppMenu`, `appMenuButton`,
   `openSidebar`, `dialog`, `dialogSubmit`, `closeFormOverlay`,
   `dismissMessages`, `plaintextEditor`.
-- Editable/diff: `openEditableField`, `editableText`, `waitForEditableText`,
-  `runDiffApproval`, `applyFieldDiff`, `applyDiff`, `cancelDiff`.
+- Editable: `openEditableField`, `editableText`, `waitForEditableText`.
+- The approval of text changes (`support/diff.ts`): `runDiffApproval`,
+  `applyFieldDiff`, `applyChunkFieldDiff` and `runFieldsDiffApproval` open one
+  from the Test Cases sidebar (an agent tool: `runComponentTool`); `applyDiff`,
+  `cancelDiff` and `editDiff` click in its panel. End an approval with
+  `applyDiff` or `cancelDiff`, not with a click of your own: after "Apply" the
+  panel slides out for 300 ms with all its hooks (after "Cancel" it's gone at
+  once), and the two wait until it's gone. An approval that opens meanwhile
+  would otherwise be a second match of every locator. The panel (`diffPanel`,
+  `data-test="diff-approval-panel"`) lists every change as a row (`diffRows`,
+  `currentDiffRow`, `diffSegmentRow`; `diffGroup(page, uuid)` is a block's):
+  `data-test-key`, `-active`, `-selected`, `-kind`, `-shown`, `-can-show`.
+  `toggleDiffRow(row)` and `rejectDiffSegment` click a row's square; a rejection
+  by a click puts the cursor into the reason's field (`diff-approval-reason`, or
+  `diff-approval-shared-reason` when all of a block's changes are rejected), so
+  keys pressed after it are typed there. On the page, only a change whose field
+  has an element has a rectangle (`diff-approval-highlight-item`); the current
+  one without has `diff-approval-marker`. In an `afterEach`:
+  `cancelLeftoverDiff(page)`.
+  - A change that the page doesn't show (`data-test-shown="false"`: another
+    image of a slider, a composition's other tab or closed dialog) is shown once
+    it's the current one, a render and two frames later: poll what follows a go
+    (`diff-approval-show.test.ts`). The approval then scrolls to it, so another
+    change's rectangle can be out of view: click it through
+    `diff-approval-highlight-activate` with `dispatchEvent('click')`.
+  - `-shown` is what the page shows right now. The note "Not shown on the page"
+    is `data-test-can-show="false"`: only a change that the page can't show at
+    all has it (the Structure view, a field that nothing renders, one that
+    stayed out of sight when it was the current change).
+  - A field of `runFieldsDiffApproval` can name its own block (`uuid`), for an
+    approval with the changes of several blocks.
 - `getPreviewFrame(page)` — preview iframe `Frame`, gated on hydration.
 - `dragNewBlockIntoPage(page, bundle, { fieldName, entityUuid? })` — real
   pointer drag onto a canvas-rendered drop slot. Use ONLY when the drag gesture
@@ -309,13 +347,13 @@ Where a helper takes a field, it defaults to `field_paragraphs`.
   `story`, an `editorial` node does; only editorial and office nodes allow
   fragments (the front page, `home`, is editorial). The story
   (`Paragraph/Story`) renders its shown section itself while editing
-  (`proxy-mode="slot"`); its fixture is `nodes/story.yml`, a story per layout
-  (split, images, tabs; `features/pager/scene.test.ts`). While editing, a `page`
-  always shows an H2 ("Related topics"); blökkli doesn't manage its
-  `field_related`: the editor shows it as it's stored, and it takes no
-  paragraphs. Text fields are `frame`, string fields `plain`; a paragraph's
-  `field_title` holds 255 characters at most. A converted paragraph gets a new
-  UUID.
+  (`proxy-mode="slot"`), and the other ones hidden: count what a test sees with
+  `isVisible()`. Its fixture is `nodes/story.yml`, a story per layout (split,
+  images, tabs; `features/pager/scene.test.ts`). While editing, a `page` always
+  shows an H2 ("Related topics"); blökkli doesn't manage its `field_related`:
+  the editor shows it as it's stored, and it takes no paragraphs. Text fields
+  are `frame`, string fields `plain`; a paragraph's `field_title` holds 255
+  characters at most. A converted paragraph gets a new UUID.
 - **Media:** numeric IDs follow the order of creation; don't rely on them.
   Adding one through the adapter needs its ID: find it in the media library by
   its name (`mediaLibraryGetResults`, see `features/analyze/alt-text`).
@@ -341,12 +379,28 @@ Where a helper takes a field, it defaults to `field_paragraphs`.
 - **The widget** (`sandbox/frontend/app/components/Paragraph/Widget`): a
   paragraph type for the tests only. It has an option of every type, each value
   in a cell of its own (`data-test="widget-option-<key>"`), a `field_title`
-  bound to an element, a `field_lead` that is only prop-mapped, a `field_link`
-  with a title (`field_link.title`), and documents and links that take several
-  values (`field_media_items`, `field_link_items`; an entity mapping allows
-  documents in the links, so a dropped document can also become a widget). Only
-  E2E sandboxes allow it, on pages. Seeded ones are on `nodes/widgets.yml`;
+  bound to an element (to a second one when the link has a URI), a `field_lead`
+  that is only prop-mapped, a `field_link` with a title (`field_link.title`),
+  and documents and links that take several values (`field_media_items`,
+  `field_link_items`; an entity mapping allows documents in the links, so a
+  dropped document can also become a widget). Its documents are shown in three
+  places: a hidden one, the main one (`widget-media-items`) and one below the
+  options (`widget-media-again`), for `features/droppable-field-edit/places`.
+  Only E2E sandboxes allow it, on pages. Seeded ones are on `nodes/widgets.yml`;
   `setupWidget(page)` adds one. A new option type goes here first.
+- **The page of the editable fields** (`nodes/editables.yml`,
+  `/en/editable-fields`): two titles, a text and a widget with three documents,
+  for what the pointer does with a field (`features/editable-field/open`,
+  `features/droppable-field-edit/overlay`). The fragment `editable_component`
+  (`nodes/editable-component.yml`) shows its texts with `<BlokkliEditable>`. The
+  fragment `repeated_texts` (`nodes/repeated-texts.yml`, `/en/repeated-texts`)
+  shows each of its texts in several places (`features/editable-field/places`);
+  the composition below it does too (`compositions/repeated.composition`,
+  `features/composition/repeated`).
+- **The composition with texts out of sight** (`nodes/hidden-composition.yml`,
+  `/en/hidden-composition`): a text in its second tab and one in its dialog,
+  which is closed. The other composition fixtures have no text that is only out
+  of sight; the flip composition's link is a block on the card's back.
 - **The hydration page** (`nodes/hydration.yml`, `/en/hydration`): the test
   fragments `hydrate_default` (no `hydrate`), `hydrate_never`, `hydrate_idle`
   and, below the fold, `hydrate_visible`
@@ -359,6 +413,11 @@ Where a helper takes a field, it defaults to `field_paragraphs`.
 
 ## Gotchas
 
+- **`if (await x.isVisible()) await x.click()` can hang until the hook's
+  timeout:** an element that leaves with a transition is still visible for its
+  duration and takes no click, and once it's gone the click waits for another
+  one. Decide by the state behind it (`cancelLeftoverDiff` reads
+  `ui.isApproving`), or give the click a `timeout`.
 - Dropping a block with `addBehaviour` opens its editable, whose overlay
   intercepts pointer input. The text's frame editor has no Escape handler in the
   main document: close it with `saveByClickAway` (an unchanged overlay saves
@@ -369,6 +428,10 @@ Where a helper takes a field, it defaults to `field_paragraphs`.
   moves it whenever the layout under it changes, so a drag can end where an
   earlier click left the pointer (the toolbar). `support/dropAreas.ts` puts it
   in the middle first (`startDrag`, `pointerToCenter`); drop with `dropOnArea`.
+  For a drop with the real pointer, press the button before `startDrag`, beside
+  what can be dragged itself: pressed on an item of a list, it moves that item.
+- **Two double clicks on the same text** need more than 400 ms between them: the
+  editor counts the click before, also after the text was closed.
 - **Drop logic without a canvas drop:**
   `app.dragdrop.getDropHandler('<itemType>')` returns the handler; you can
   `await handler.execute({ items, host, afterUuid, field, bundle })` in
@@ -377,6 +440,12 @@ Where a helper takes a field, it defaults to `field_paragraphs`.
   assert the _decision_ to begin a drag, emit the trigger and read
   `app.selection.isDragging` / `dragItems` (then
   `emitEvent(page, 'dragging:end')`).
+- **The artboard's position:** to start a page at a position and zoom, store
+  them before the editor loads, with `openEditor`'s `localStorage`:
+  `blokkli:artboard:<the node's uuid>desktop` holds
+  `{ offset: { x, y }, scale }` (`features/analyze/artboard-position.test.ts`).
+  A wheel and a scroll to a block animate: read `ui.artboardOffset` and
+  `ui.artboardScale` once they no longer change.
 - **Deterministic time:** `setFixedTime(page, instant)` fakes only `Date`
   (rAF/timers keep running). Pair with `openEditor`'s `timezoneId: 'UTC'`.
   **TRAP**: a frozen `Date.now()` stalls the canvas drag (move throttling reads
@@ -400,6 +469,11 @@ Where a helper takes a field, it defaults to `field_paragraphs`.
   postMessage listener only registers on hydration — events emitted right after
   blocks appear can be dropped. Re-emit inside `expect.poll` with a generous
   timeout.
+- **A click that times out with `<nuxt-error-overlay> intercepts pointer
+  events`:** the dev server shows an error at the bottom right of the window,
+  over what is there. Usually a compile error for a file that was deleted while
+  the server had it loaded (a throwaway mock): `ddev nuxt restart`. Clicks
+  higher up still work, so it looks like a bug of the component.
 - Browser pinned by `playwright-core`. If missing:
   `node node_modules/playwright-core/cli.js install chromium chromium-headless-shell`.
   **Do NOT** `bunx playwright install chrome` (purges + needs sudo).

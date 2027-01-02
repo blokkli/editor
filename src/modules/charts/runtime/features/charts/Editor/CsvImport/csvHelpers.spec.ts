@@ -1,5 +1,11 @@
 import { describe, test, expect } from 'vitest'
-import { inferSmartConfig, type CsvGrid } from './csvHelpers'
+import {
+  columnLabelWithSample,
+  gridToImportPayload,
+  inferSmartConfig,
+  type ColumnRole,
+  type CsvGrid,
+} from './csvHelpers'
 
 // Header for the Winterthur age-pyramid dataset (KTZH_00002605_00005330).
 // Columns: jahr, stichtag, gemeinde_bfs_nr, gemeinde, altersklasse, heimat,
@@ -35,6 +41,59 @@ function ageRow(
     'False',
   ]
 }
+
+describe('columnLabelWithSample', () => {
+  const grid: CsvGrid = [
+    ['year', ''],
+    ['2024', 'a'],
+    ['2025', 'b'],
+  ]
+  const $t = (key: string) =>
+    key === 'chartsCsvColumnNumber' ? 'Spalte @number' : key
+
+  test('names a column by its header', () => {
+    expect(columnLabelWithSample(grid, 0, $t)).toBe('year (2024, 2025)')
+  })
+
+  test('names a column without a header by its number, translated', () => {
+    expect(columnLabelWithSample(grid, 1, $t)).toBe('Spalte 2 (a, b)')
+  })
+})
+
+describe('gridToImportPayload: the names of the series', () => {
+  const texts: Record<string, string> = {
+    chartsCsvValueSeries: 'Wert',
+    chartsSeriesNumber: 'Datenreihe @number',
+  }
+
+  function seriesNames(header: string[], roles: ColumnRole[]): string[] {
+    const { series } = gridToImportPayload(
+      [header, ['Bern', '1', '2'], ['Basel', '3', '4']],
+      { roles, filters: [], sort: 'firstOccurrence', groupBySeparator: ' · ' },
+      [],
+      (key) => texts[key] ?? key,
+    )
+    return series.map((v) => v.name)
+  }
+
+  test('are the headers of the columns', () => {
+    expect(
+      seriesNames(['city', 'women', 'men'], ['category', 'series', 'series']),
+    ).toEqual(['women', 'men'])
+    expect(
+      seriesNames(['city', 'people', ''], ['category', 'value', 'ignore']),
+    ).toEqual(['people'])
+  })
+
+  test('are translated for columns without a header', () => {
+    expect(
+      seriesNames(['city', 'women', ''], ['category', 'series', 'series']),
+    ).toEqual(['women', 'Datenreihe 2'])
+    expect(
+      seriesNames(['city', '', ''], ['category', 'value', 'ignore']),
+    ).toEqual(['Wert'])
+  })
+})
 
 describe('inferSmartConfig', () => {
   test('age-pyramid CSV: picks altersklasse, anzahl, [heimat, geschlecht], jahr=latest', () => {

@@ -29,7 +29,8 @@ export type ReplaceMediaTarget = {
 /**
  * The droppable fields whose media can be replaced with a media of the bundle:
  * those with a single value that allow the bundle and that the user may edit,
- * of the page's entity or of a block the user may edit.
+ * of the page's entity or of a block the user may edit. A field that is shown
+ * in several places is a target in each.
  */
 export function getReplaceMediaTargets(
   {
@@ -55,7 +56,7 @@ export function getReplaceMediaTargets(
   // return !el.closest('[data-bk-in-proxy="true"]')
 
   return directive
-    .getDroppableElements()
+    .getDroppablePlaces()
     .map<ReplaceMediaTarget | undefined>((field) => {
       const config = types.getDroppableFieldConfig(field.fieldName, field)
 

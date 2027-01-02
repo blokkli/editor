@@ -1,11 +1,12 @@
 <template>
-  <Component
+  <component
     :is="tag"
     ref="providerEl"
     :data-provider-uuid="entityUuid"
     :data-provider-entity-type="entityType"
     :data-provider-entity-bundle="entityBundle"
     :data-blokkli-provider-active="isInEditor ? 'true' : 'false'"
+    :data-bk-preview-ready="isPreviewing && isReady ? '' : undefined"
   >
     <ClientOnly v-if="isInEditor">
       <BlokkliRootErrorBoundary :language>
@@ -27,29 +28,46 @@
             :is-preview="isPreviewing"
           />
         </PreviewProvider>
-        <EditProvider
+        <EditLock
           v-else-if="isEditing && shouldRender && providerEl"
-          v-slot="{ mutatedEntity }"
-          :provider-el
-          :entity
           :entity-type
           :entity-uuid
-          :entity-bundle
           :language
-          :isolate
-          :permissions
-          :provider-type
-          @ready="isReady = true"
         >
-          <slot
-            :is-editing
-            :can-edit
-            :is-preview="isPreviewing"
-            :entity="mutatedEntity"
-          />
-        </EditProvider>
+          <EditProvider
+            v-slot="{ mutatedEntity }"
+            :provider-el
+            :entity
+            :entity-type
+            :entity-uuid
+            :entity-bundle
+            :language
+            :isolate
+            :permissions
+            :provider-type
+            @ready="isReady = true"
+          >
+            <slot
+              :is-editing
+              :can-edit
+              :is-preview="isPreviewing"
+              :entity="mutatedEntity"
+            />
+          </EditProvider>
+        </EditLock>
       </BlokkliRootErrorBoundary>
       <div v-if="!isReady" style="height: 100vh" />
+    </ClientOnly>
+
+    <ClientOnly v-else-if="isMeasuring">
+      <MeasureProvider>
+        <slot
+          :is-editing="false"
+          :can-edit
+          :is-preview="false"
+          :entity="entity as any"
+        />
+      </MeasureProvider>
     </ClientOnly>
 
     <slot
@@ -71,7 +89,7 @@
         @edit="edit"
       />
     </ClientOnly>
-  </Component>
+  </component>
 </template>
 
 <script lang="ts" setup generic="T">
@@ -98,8 +116,10 @@ import type {
 import type { ValidProviderTypes } from '#blokkli-build/generated-types'
 import type PreviewProviderSFC from './../editor/components/PreviewProvider.vue'
 import type EditProviderSFC from './../editor/components/EditProvider.vue'
+import type EditLockSFC from './../editor/components/EditLock/index.vue'
 import type BlokkliRootErrorBoundarySFC from './../editor/components/BlokkliRootErrorBoundary.vue'
 import type EditIndicatorSFC from './../editor/components/EditIndicator.vue'
+import type MeasureProviderSFC from './../editor/components/MeasureProvider.vue'
 
 type BlokkliProviderProps = {
   /**
@@ -202,7 +222,8 @@ defineSlots<{
 
 const isClient = import.meta.client
 
-const providerEl = useTemplateRef('providerEl')
+// The tag is an element's: the dynamic component's ref has no type of its own.
+const providerEl = useTemplateRef<HTMLElement>('providerEl')
 
 // Guard editor imports with import.meta.client so the server build
 // tree-shakes the entire editor — these components only render inside
@@ -224,6 +245,16 @@ const EditProvider = (
     : null
 ) as typeof EditProviderSFC
 
+// One editor per page and browser: the editor renders in the tab that has
+// the page's lock.
+const EditLock = (
+  import.meta.client
+    ? defineAsyncComponent(
+        () => import('./../editor/components/EditLock/index.vue'),
+      )
+    : null
+) as typeof EditLockSFC
+
 const BlokkliRootErrorBoundary = (
   import.meta.client
     ? defineAsyncComponent(
@@ -231,6 +262,14 @@ const BlokkliRootErrorBoundary = (
       )
     : null
 ) as typeof BlokkliRootErrorBoundarySFC
+
+const MeasureProvider = (
+  import.meta.client
+    ? defineAsyncComponent(
+        () => import('./../editor/components/MeasureProvider.vue'),
+      )
+    : null
+) as typeof MeasureProviderSFC
 
 const EditIndicator = (
   import.meta.client
@@ -270,11 +309,22 @@ const isPreviewing = computed<boolean>(
   () => !!props.entityUuid && route.query.blokkliPreview === props.entityUuid,
 )
 
+// The page as a visitor sees it, but only the field the editor measures in
+// renders, and only what it asks for.
+const isMeasuring = computed<boolean>(
+  () =>
+    isClient &&
+    !isInEditor.value &&
+    !!props.entityUuid &&
+    route.query.blokkliMeasure === props.entityUuid,
+)
+
 const showIndicator = computed<boolean>(
   () =>
     !!props.permissions.length &&
     !route.query.blokkliEditing &&
-    !route.query.blokkliPreview,
+    !route.query.blokkliPreview &&
+    !route.query.blokkliMeasure,
 )
 
 function edit(): void {

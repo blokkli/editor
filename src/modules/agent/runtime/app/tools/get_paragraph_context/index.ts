@@ -161,13 +161,12 @@ export const resultSchema = z.object({
 
 export default defineBlokkliAgentTool({
   name: 'get_paragraph_context',
+  summary:
+    'All about one paragraph: its parents, siblings, children, fields and options.',
   description:
     'Get comprehensive context for a single paragraph including parent chain, siblings, children, content fields, and options. Preferred over multiple individual tool calls.',
   category: 'query',
   lazy: true,
-  volatile: true,
-  prunedSummary: (r) =>
-    `context for ${r.bundle || 'paragraph'} (${r.uuid?.slice(0, 8) || '?'})`,
   modes: ['readonly', 'editing', 'translating', 'review'],
   label($t) {
     return $t('aiAgentGetBlockContextRunning', 'Getting block context', {
@@ -368,6 +367,7 @@ export default defineBlokkliAgentTool({
           availableOptions,
           state.mutatedOptions,
           params.uuid,
+          ctx.app.definitions.resolveDefinitionString,
         )
       }
     }

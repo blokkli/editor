@@ -11,34 +11,54 @@ import {
   getAgentTranscript,
   openAgentPanel,
   submitAgentPrompt,
+  transcriptNotes,
+  transcriptText,
   waitForAgentReply,
 } from '../../support/agent'
-import type { Transcript } from '#blokkli/agent/shared/types'
-import { resetSandbox, sandboxHost, workerSandbox } from '../../support/sandbox'
+import { blockCount } from '../../support/blocks'
+import type {
+  GenericToolResultBlock,
+  Transcript,
+} from '#blokkli/agent/shared/types'
+import {
+  resetSandbox,
+  sandboxHost,
+  seedUuid,
+  workerSandbox,
+} from '../../support/sandbox'
 
 const EMPTY_PATH = editorPath('/en/empty', 'empty')
+
+/** A call that adds a title to the page: only allowed when editing. */
+const addText = (id: string) => ({
+  type: 'tool_use' as const,
+  id,
+  name: 'add_paragraphs',
+  input: {
+    parent: {
+      type: 'node',
+      uuid: seedUuid('node', 'empty'),
+      field: 'field_paragraphs',
+    },
+    position: 'end',
+    paragraphs: [{ bundle: 'title', contentFields: { field_title: 'Trams' } }],
+  },
+})
 
 /**
  * The reported bug: the user opens the editor NOT owning the edit state (agent
  * session starts in readonly), takes ownership mid-conversation, and the agent
- * must follow — mutation tools become available, the system prompt flips to
- * "full editing access", and the next user message carries an
- * `[Editor context changed: …]` note announcing the transition.
+ * must follow: its mutation tools are no longer refused, and the next user
+ * message comes with a note that says the edit mode changed.
  *
- * This works because every user message carries the live page state and the
- * server re-filters tools by edit mode on every turn — nothing is pinned at
- * WebSocket init anymore.
+ * This works because every user message carries the live page state. The
+ * system prompt and the tools stay as they were: they are written once for a
+ * conversation, and every tool is declared whatever the mode.
  *
  * Lea opens the page "Empty", whose edit state is Anna's. She takes ownership
  * programmatically (the same call the banner button makes,
  * `features/ownership/index.vue`): the open agent sidebar covers the banner
  * here, and the banner UI has its own coverage in ownership/base.test.ts.
- *
- * The restore→baseline-note path (a resumed conversation gets a full
- * `[Editor context: …]` note) can't be E2E'd: mock sessions deliberately skip
- * auto-restore, and non-mock sessions can't send prompts without an API key.
- * It is covered by `pageStateNote.spec.ts` plus the baseline flag wiring in
- * `Session.restoreConversation`.
  */
 describe('agent: follows ownership change mid-conversation', async () => {
   const sandbox = workerSandbox()
@@ -52,8 +72,10 @@ describe('agent: follows ownership change mid-conversation', async () => {
     page = await openEditor(sandbox, 'Lea Steiner', EMPTY_PATH, {
       mockScript: [
         { type: 'user', content: 'what can you do?' },
+        { type: 'agent', content: [addText('tu_readonly')] },
         { type: 'agent', content: [{ type: 'text', text: 'Reply one.' }] },
         { type: 'user', content: 'add a text paragraph' },
+        { type: 'agent', content: [addText('tu_editing')] },
         { type: 'agent', content: [{ type: 'text', text: 'Reply two.' }] },
       ],
     })
@@ -63,22 +85,31 @@ describe('agent: follows ownership change mid-conversation', async () => {
     await page.close()
   })
 
-  function systemSection(transcript: Transcript, id: string): string {
-    const section = transcript.system.find((s) => s.id === id)
-    expect(section, `system prompt section "${id}"`).toBeTruthy()
-    return section!.content
+  /** The result of a call, as the model got it. */
+  function resultOf(transcript: Transcript, id: string) {
+    const block = transcript.messages
+      .flatMap((row) => row.seen)
+      .find((b) => b.type === 'tool_result' && b.tool_use_id === id)
+    expect(block, `the result of "${id}"`).toBeTruthy()
+    return block as GenericToolResultBlock
   }
 
-  test('readonly at start, editing tools + context note after taking ownership', async () => {
+  test('readonly at start, the tools run and a note says so after taking ownership', async () => {
     await openAgentPanel(page)
 
-    // Turn 1 — not the owner, session is readonly.
+    // Turn 1 — not the owner, session is readonly: the call is refused.
     await submitAgentPrompt(page, 'what can you do?')
     await waitForAgentReply(page, 'Reply one.')
 
     const before = await getAgentTranscript(page)
-    expect(systemSection(before, 'page-context')).toContain('read-only access')
-    expect(before.tools.map((t) => t.name)).not.toContain('add_paragraphs')
+    expect(resultOf(before, 'tu_readonly').is_error).toBe(true)
+    expect(resultOf(before, 'tu_readonly').content).toContain(
+      'is not available in the current edit mode (\\"readonly\\")',
+    )
+    expect(await blockCount(page)).toBe(0)
+    expect(transcriptNotes(before.messages[0]!)[0]).toMatch(
+      /^Editor state: the edit mode is "readonly"/,
+    )
 
     await withApp(page, (app) =>
       app.state.mutateWithLoadingState(() => app.adapter.takeOwnership!()),
@@ -88,9 +119,9 @@ describe('agent: follows ownership change mid-conversation', async () => {
       .toBe('editing')
 
     // Turn 2 — same conversation, same socket. The message carries the
-    // fresh page state; the server must re-gate tools and announce the flip.
+    // fresh page state: the server tells the model, and lets the call run.
     await page
-      .locator('[data-test="agent-input"] textarea')
+      .locator('[data-test="agent-input-text"]')
       .fill('add a text paragraph')
     await expect
       .poll(() => page.locator('[data-test="agent-submit"]').isEnabled())
@@ -102,21 +133,20 @@ describe('agent: follows ownership change mid-conversation', async () => {
     await waitForAgentReply(page, 'Reply two.')
 
     const after = await getAgentTranscript(page)
-    expect(systemSection(after, 'page-context')).toContain(
-      'full editing access',
-    )
-    expect(after.tools.map((t) => t.name)).toContain('add_paragraphs')
+    expect(resultOf(after, 'tu_editing').is_error).toBeUndefined()
+    expect(await blockCount(page)).toBe(1)
 
-    const secondUserMessage = after.messages.find(
-      (m) =>
-        m.type === 'user' &&
-        typeof m.seen === 'string' &&
-        m.seen.includes('add a text paragraph'),
+    // The note is an entry of its own, right before the user's message.
+    const index = after.messages.findIndex(
+      (row) => transcriptText(row) === 'add a text paragraph',
     )
-    expect(secondUserMessage).toBeTruthy()
-    const text = secondUserMessage!.seen as string
-    expect(text).toContain('[Editor context changed:')
-    expect(text).toContain('"editing"')
-    expect(text).toContain('"readonly"')
+    expect(transcriptNotes(after.messages[index - 1]!)).toEqual([
+      'Editor state changed: the edit mode is now "editing" (was "readonly").',
+    ])
+
+    // Nothing of the system prompt or the tools changed with the mode.
+    expect(after.system).toEqual(before.system)
+    expect(after.tools).toEqual(before.tools)
+    expect(after.requests.every((r) => r.verdict.unchanged)).toBe(true)
   }, 30000)
 })

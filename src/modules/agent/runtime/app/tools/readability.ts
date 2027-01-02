@@ -12,7 +12,6 @@ type ReadabilityIssue = {
 }
 
 type ReadabilityFieldResult = {
-  fieldValue?: string
   issues: ReadabilityIssue[]
 }
 
@@ -92,8 +91,9 @@ function mapAnalysisToResult(
     if (!result[uuid]) {
       result[uuid] = {}
     }
+    // Only the flagged chunks: the field's whole value would say each of them
+    // a second time, and whoever fixes them reads the field itself.
     result[uuid][fieldName] = {
-      fieldValue: fieldResult.rawValue || undefined,
       issues: issueChunks.map((c) => ({
         text: c.text,
         impact: c.impact,

@@ -22,6 +22,7 @@ import {
   type OptionValidationError,
 } from '../validation/validateOptions'
 import { BLOCK_HYDRATION, type BlockHydration } from '../../global/constants'
+import { validateFragmentTexts } from '../validation/validateFragmentTexts'
 
 export type ExtractedDefinition =
   | BlockDefinitionInputBase
@@ -164,6 +165,10 @@ export function validateBlockDefinition(
         severity: 'error',
       })
     }
+  }
+
+  if (isFragment(definition)) {
+    errors.push(...validateFragmentTexts(definition.texts))
   }
 
   // Check for deprecated fieldList in renderFor (blocks only)

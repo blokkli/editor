@@ -9,8 +9,9 @@
     :icon="config!.editorIcon"
     theme="accent"
     :element
-    @submit="onSubmit"
-    @close="onSubmit"
+    :before-close="save"
+    @submit="onClosed"
+    @close="onClosed"
   >
     <component
       :is="config!.editorComponent"
@@ -42,7 +43,7 @@ defineBlokkliFeature({
   requiredAdapterMethods: ['updateOptions'],
 })
 
-const { $t, state, adapter, dom, blocks, permissions } = useBlokkli()
+const { $t, state, adapter, dom, blocks, permissions, types } = useBlokkli()
 const getText = $t
 
 const uuid = ref<string | null>(null)
@@ -86,29 +87,76 @@ const data = computed(() => {
   return null
 })
 
-const editorRef = useTemplateRef('editorRef')
+/**
+ * What the editor component of a complex option type exposes.
+ */
+type ComplexOptionEditor = {
+  /** The value of the option, as the editor has it. */
+  getData: () => unknown
 
-async function onSubmit() {
-  if (!uuid.value || !editorRef.value) return
-  const editorData = (editorRef.value as any).getData()
-  await state.mutateWithLoadingState(
+  /**
+   * Saves what the editor changed itself, instead of the option's value.
+   * Resolves to `false` to keep the overlay open.
+   */
+  save?: () => Promise<boolean>
+}
+
+const editorRef = useTemplateRef<ComplexOptionEditor>('editorRef')
+
+/**
+ * Saves on close, before the overlay hides: a refused save keeps it open.
+ */
+async function save(): Promise<boolean> {
+  const editor = editorRef.value
+  if (!uuid.value || !editor) {
+    return true
+  }
+  if (editor.save) {
+    return editor.save()
+  }
+
+  const value = JSON.stringify(editor.getData())
+  if (value === JSON.stringify(data.value)) {
+    return true
+  }
+  const blockUuid = uuid.value
+  return state.mutateWithLoadingState(
     () =>
       adapter.updateOptions!([
-        {
-          uuid: uuid.value!,
-          key: optionKey.value,
-          value: JSON.stringify(editorData),
-        },
+        { uuid: blockUuid, key: optionKey.value, value },
       ]),
     $t('complexOptionsSaveError', 'The data could not be saved.'),
   )
+}
+
+function onClosed() {
   uuid.value = null
+}
+
+/**
+ * Outside of editing mode, only a type whose editor edits translations
+ * opens, on a block whose translations differ: an untranslatable block's
+ * values are the same in every language.
+ */
+function canOpenInMode(blockUuid: string, type: string): boolean {
+  if (state.editMode.value === 'editing') {
+    return true
+  }
+  if (state.editMode.value !== 'translating') {
+    return false
+  }
+  if (!COMPLEX_OPTION_TYPES[type]?.translatable) {
+    return false
+  }
+  const bundle = blocks.getBlock(blockUuid)?.bundle
+  return !!bundle && !!types.getBlockBundleDefinition(bundle)?.isTranslatable
 }
 
 onBlokkliEvent('option:edit-complex', (e) => {
   if (
     !(e.dataType in COMPLEX_OPTION_TYPES) ||
-    !permissions.canEditBlock(e.uuid)
+    !permissions.canEditBlock(e.uuid) ||
+    !canOpenInMode(e.uuid, e.dataType)
   ) {
     return
   }

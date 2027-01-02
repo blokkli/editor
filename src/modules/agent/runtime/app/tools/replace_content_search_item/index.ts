@@ -3,7 +3,7 @@ import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
 import { mutationResultSchema } from '../schemas'
 import {
   requireBundlePermission,
-  requireCanChangeBlockField,
+  requireCanChangeBlockContent,
 } from '../../helpers/validation'
 import type { SearchContentItem } from '#blokkli/editor/features/search/types'
 
@@ -27,10 +27,10 @@ export const resultSchema = mutationResultSchema
 
 export default defineBlokkliAgentTool({
   name: 'replace_content_search_item',
+  summary: 'Replace the content item a paragraph refers to.',
   description:
     'Replace a content reference on an existing paragraph field. Use get_content_fields first to see available reference fields, then search_content_* to find content items.',
   category: 'mutation',
-  prunedSummary: (r) => (r.success ? 'replaced content reference' : 'rejected'),
   modes: ['editing'],
   label($t) {
     return $t(
@@ -57,7 +57,7 @@ export default defineBlokkliAgentTool({
     if (denied) return denied
 
     // Check ancestor restrictions
-    const ancestorDenied = requireCanChangeBlockField(ctx.app, [params.uuid])
+    const ancestorDenied = requireCanChangeBlockContent(ctx.app, [params.uuid])
     if (ancestorDenied) return ancestorDenied
 
     // Validate field exists and is a droppable field.

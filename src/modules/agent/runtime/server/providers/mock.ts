@@ -7,7 +7,7 @@ import type {
 import type {
   GenericContentBlock,
   MockScript,
-  MockStreamEntry,
+  MockUsage,
 } from '../../shared/types'
 
 /**
@@ -22,6 +22,13 @@ type MockTurn = {
     name: string
     input: Record<string, unknown>
   }>
+  usage?: MockUsage
+  /** The response reaches its output limit. */
+  cutOff?: boolean
+  /** The request fails after the content, with this message. */
+  error?: string
+  /** The provider's safeguards decline the request, after the content. */
+  refused?: boolean
 }
 
 function toolUseFromBlock(
@@ -37,9 +44,16 @@ function toolUseFromBlock(
 function normaliseScript(script: MockScript): MockTurn[] {
   const turns: MockTurn[] = []
   for (const entry of script) {
-    if (entry.type !== 'agent') continue
+    // An entry the server wrote itself is no response of the model.
+    if (entry.type !== 'agent' || entry.harness) continue
     if (typeof entry.content === 'string') {
-      turns.push({ text: entry.content })
+      turns.push({
+        text: entry.content,
+        usage: entry.usage,
+        cutOff: entry.cutOff,
+        error: entry.error,
+        refused: entry.refused,
+      })
       continue
     }
     const textParts: string[] = []
@@ -54,6 +68,10 @@ function normaliseScript(script: MockScript): MockTurn[] {
     turns.push({
       text: textParts.length ? textParts.join('') : undefined,
       toolUses: toolUses.length ? toolUses : undefined,
+      usage: entry.usage,
+      cutOff: entry.cutOff,
+      error: entry.error,
+      refused: entry.refused,
     })
   }
   return turns
@@ -61,63 +79,151 @@ function normaliseScript(script: MockScript): MockTurn[] {
 
 /**
  * Build a mock provider that replays a scripted conversation. The mock is
- * stateless across `createStream` calls — the next turn to play is derived
- * from the assistant-message count in `options.messages`, so the standard
- * Session loop drives it naturally.
+ * stateless across `createStream` calls: the entry to play is the request's
+ * `turn`, the number of responses the model has given in the conversation so
+ * far (the first entry without one, as for a field edit stream). Entries
+ * marked `harness` aren't played: a transcript has them for the calls the
+ * server made itself.
  *
  * When the script is exhausted (turn index >= number of agent turns in the
  * script), the provider yields a single `message_end { end_turn }` and exits,
  * which terminates the Session loop.
  *
- * Every `message_end` reports `usage`, if given: the tokens of a mocked field
- * edit stream (the script's `stream` entry).
+ * An entry with `cutOff` ends with `max_tokens`: after its text, or inside
+ * the last of its tool calls, which then has no block.
+ * An entry with `error` ends with an `error` event in place of
+ * `message_end`: the request failed after what it had written.
+ * An entry with `refused` ends with `refusal` after its content: the
+ * provider's safeguards declined the request.
+ *
+ * A `message_end` reports its entry's `usage`, if it has one, and a
+ * `message_start` before the response what of it the request took: as a
+ * provider that reports it when a response begins.
+ *
+ * A request for a summary (`purpose`) is answered with the script's `summary`
+ * entry, or with a fixed sentence: it's no response of the conversation, so
+ * it doesn't take an entry of the script's turns.
  */
-export function createMockProvider(
-  script: MockScript,
-  usage?: MockStreamEntry['usage'],
-): AIProvider {
+/**
+ * The beginning of a response whose entry has a usage: what the request
+ * took, before anything of the response.
+ */
+function* began(usage: MockUsage | undefined): Iterable<StreamEvent> {
+  if (usage?.inputTokens === undefined) return
+  yield {
+    type: 'message_start',
+    inputTokens: usage.inputTokens,
+    cacheCreationInputTokens: usage.cacheCreationInputTokens,
+    cacheCreation1hInputTokens: usage.cacheCreation1hInputTokens,
+    cacheReadInputTokens: usage.cacheReadInputTokens,
+  }
+}
+
+/**
+ * An image without its bytes is an error of the server: it either has them,
+ * or says in the image's place that it's gone.
+ */
+function assertImages({ messages, images }: StreamOptions): void {
+  for (const { content } of messages) {
+    if (typeof content === 'string') continue
+    for (const block of content) {
+      const named =
+        block.type === 'image'
+          ? [block]
+          : block.type === 'tool_result'
+            ? (block.images ?? []).filter((image) => !image.lost)
+            : []
+      for (const { id } of named) {
+        if (images?.(id)) continue
+        throw new Error(`The request has no bytes of the image "${id}".`)
+      }
+    }
+  }
+}
+
+export function createMockProvider(script: MockScript): AIProvider {
   const agentTurns = normaliseScript(script)
+  const summary = script.find((entry) => entry.type === 'summary')
 
   return {
     name: 'mock',
+    // As the current models: the tests run the main path.
+    capabilities: () => ({
+      deferredTools: true,
+      systemMessages: true,
+      thinking: true,
+    }),
     async *createStream(
       _config: ProviderConfig,
       options: StreamOptions,
     ): AsyncIterable<StreamEvent> {
-      const turnIndex = options.messages.filter(
-        (m) => m.role === 'assistant',
-      ).length
-      const turn = agentTurns[turnIndex]
-
       if (options.signal?.aborted) return
+      assertImages(options)
 
-      if (!turn) {
-        yield { type: 'message_end', stop_reason: 'end_turn', ...usage }
+      if (options.purpose === 'summary') {
+        yield* began(summary?.usage)
+        yield {
+          type: 'block',
+          block: {
+            type: 'text',
+            text: summary?.content ?? 'The summary of the conversation.',
+          },
+        }
+        yield {
+          type: 'message_end',
+          stop_reason: 'end_turn',
+          ...summary?.usage,
+        }
         return
       }
 
-      if (turn.text) {
-        if (options.signal?.aborted) return
-        yield { type: 'text_start' }
-        yield { type: 'text_delta', text: turn.text }
-        yield { type: 'text_end' }
+      const turn = agentTurns[options.turn ?? 0]
+
+      if (!turn) {
+        yield { type: 'message_end', stop_reason: 'end_turn' }
+        return
       }
 
-      for (const tu of turn.toolUses ?? []) {
+      yield* began(turn.usage)
+
+      if (turn.text) {
+        if (options.signal?.aborted) return
+        yield { type: 'text_delta', text: turn.text }
+        yield { type: 'block', block: { type: 'text', text: turn.text } }
+      }
+
+      const calls = turn.toolUses ?? []
+      for (const [index, tu] of calls.entries()) {
         if (options.signal?.aborted) return
         yield { type: 'tool_use_start', id: tu.id, name: tu.name }
-        yield {
-          type: 'tool_use_delta',
-          partial_json: JSON.stringify(tu.input),
-        }
-        yield { type: 'tool_use_end' }
+        // The limit is reached while the last call's input is written: the
+        // call is never complete.
+        if (turn.cutOff && index === calls.length - 1) break
+        yield { type: 'block', block: { type: 'tool_use', ...tu } }
       }
 
       if (options.signal?.aborted) return
+      if (turn.error) {
+        yield { type: 'error', error: new Error(turn.error) }
+        return
+      }
+      if (turn.refused) {
+        yield {
+          type: 'message_end',
+          stop_reason: 'refusal',
+          refusalCategory: null,
+          ...turn.usage,
+        }
+        return
+      }
       yield {
         type: 'message_end',
-        stop_reason: turn.toolUses?.length ? 'tool_use' : 'end_turn',
-        ...usage,
+        stop_reason: turn.cutOff
+          ? 'max_tokens'
+          : calls.length
+            ? 'tool_use'
+            : 'end_turn',
+        ...turn.usage,
       }
     },
   }

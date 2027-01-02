@@ -41,11 +41,13 @@ Pages that don't fit at 72 × 48 are cut off, with no marker (the user,
 2026-11-08: a "+12" adds complexity the dots should remove). The band never
 scrolls sideways: with 30 blocks, scrolling through thumbnails is no better.
 
-- **What cut off costs today:** a block whose page is cut off has no element
-  unless it's shown. No outline, hover, drag, drop slot, comment marker or
-  analysis; Tab skips it and the CSV export puts it last. Navigation still
-  reaches it (the scroll shows it and waits). If it's the shown block, no page
-  is marked; the count says which one it is. The band's add button adds past it.
+- **What cut off costs today:** a block whose page is cut off has no page in the
+  band unless it's shown. No outline, hover, drag, drop slot or comment marker;
+  Tab skips it and the CSV export puts it last. Navigation still reaches it (the
+  scroll shows it and waits). If it's the shown block, no page is marked; the
+  count says which one it is. The band's add button adds past it. The checks and
+  the agent's read have it (below, "Accepted limits"), but a finding's highlight
+  has no page to be drawn on.
 - **Hit targets:** if dots stand in for blocks as pages do, each one is a hit
   target, and every block's rectangle is at least 24 × 24 (`MIN_RECT_SIZE`,
   `helpers/geometry`). 30 dots need about 720px plus the label, which a narrow
@@ -81,9 +83,9 @@ be a dead end once pages render the real component.
   - Some blocks look wrong at 3:2: a short title is a strip, a tall block is cut
     off.
   - The shown block renders twice.
-  - The page's text is what search and the agent find for a block that isn't
-    shown (today the type's name), so it gets better, but it's the thumbnail's
-    text. The band carries `bk-skip-analyze` and `aria-hidden`; keep both.
+  - The page's text is what search finds for a block that isn't shown (today the
+    type's name), so it gets better, but it's the thumbnail's text. The band
+    carries `bk-skip-analyze` and `aria-hidden`; keep both.
 
 ### The responsive preview shows the shown block
 
@@ -123,8 +125,12 @@ image.
 
 Not planned; listed so they aren't rediscovered.
 
-- **Blocks that aren't shown** aren't analyzed, their anchors aren't listed, and
-  search and the agent find only their type's name.
+- **Blocks that aren't shown** are rendered out of sight since 2026-12-28, by
+  the editor or by an opted-in slot (`data-bk-not-shown`,
+  `docs/define-blokkli/proxy-mode.md`): the checks and the agent's read have
+  them. axe doesn't test what is hidden
+  (`plans/features/axe-hidden-content.md`), and their anchors and what search
+  finds of them weren't looked at again.
 - **Swapping the shown block** re-runs analyze and recomputes the add buttons.
 - **In an opted-in slot:**
   - places outside the shown block's `<BlokkliItem>` are decoration: pressing
@@ -133,8 +139,8 @@ Not planned; listed so they aren't rediscovered.
     warning says so otherwise. Nothing teleported out of it counts as the block;
   - a slider that renders every slide shows them all, but only the shown one is
     a block;
-  - children that aren't shown render their nested fields from their props, as
-    on the site. While editing, svv's props have no nested children;
+  - children that aren't shown read their nested fields from the edit state,
+    when the slot renders them;
   - `editTitle` and analysis read the scene's markup, not the type's component.
 
 ## Outside this repository

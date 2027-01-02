@@ -1,5 +1,9 @@
+import { fileURLToPath } from 'node:url'
 import { describe, it, expect } from 'vitest'
-import { transformToolSource } from './AgentToolStripPlugin'
+import {
+  agentToolStripPlugin,
+  transformToolSource,
+} from './AgentToolStripPlugin'
 
 // Helper: simulate esbuild output for a tool source.
 // esbuild converts `export default X` → `var stdin_default = X; export { stdin_default as default }`
@@ -41,6 +45,28 @@ var stdin_default = defineBlokkliAgentTool({
     // The defineBlokkliAgentTool wrapper should be unwrapped
     expect(result).not.toContain('defineBlokkliAgentTool')
   })
+
+  // The system prompt lists a tool to load with its summary.
+  it("keeps a tool's summary", () => {
+    const input = esbuildStyle(`
+import { z } from "zod";
+import { defineBlokkliAgentTool } from "#blokkli/agent/app/composables";
+var stdin_default = defineBlokkliAgentTool({
+  name: "my_tool",
+  description: "Does something, and says a lot about how.",
+  summary: "Do something.",
+  category: "query",
+  modes: [],
+  paramsSchema: z.object({}),
+  execute(ctx, params) { return { result: {} }; }
+});
+`)
+
+    const result = transformToolSource(input)
+
+    expect(result).toContain('summary: "Do something."')
+    expect(result).not.toContain('execute')
+  })
 })
 
 // ============================================================================
@@ -57,6 +83,7 @@ var stdin_default = defineBlokkliAgentTool({
   name: "test",
   description: "test",
   category: "query",
+  modes: ["editing"],
   paramsSchema
 });
 `)
@@ -75,6 +102,7 @@ var stdin_default = defineBlokkliAgentTool({
   name: "test",
   description: "test",
   category: "query",
+  modes: ["editing"],
   paramsSchema
 });
 `)
@@ -92,6 +120,7 @@ var stdin_default = defineBlokkliAgentTool({
   name: "test",
   description: "test",
   category: "query",
+  modes: ["editing"],
   paramsSchema
 });
 `)
@@ -112,6 +141,7 @@ var stdin_default = defineBlokkliAgentTool({
   name: "test",
   description: "test",
   category: "query",
+  modes: ["editing"],
   paramsSchema,
   execute() { resolvePosition(); useSomething(); uuid(); }
 });
@@ -133,6 +163,7 @@ var stdin_default = defineBlokkliAgentTool({
   name: "test",
   description: "test",
   category: "query",
+  modes: ["editing"],
   paramsSchema,
   component: Component
 });
@@ -152,6 +183,7 @@ var stdin_default = defineBlokkliAgentTool({
   name: "test",
   description: "test",
   category: "query",
+  modes: ["editing"],
   paramsSchema,
   execute() { something(); }
 });
@@ -171,6 +203,7 @@ var stdin_default = defineBlokkliAgentTool({
   name: "test",
   description: "test",
   category: "query",
+  modes: ["editing"],
   paramsSchema
 });
 `)
@@ -193,6 +226,7 @@ var stdin_default = defineBlokkliAgentTool({
   name: "test",
   description: "test",
   category: "mutation",
+  modes: ["editing"],
   paramsSchema,
   execute(ctx, params) { validateTree(ctx); buildBlocks(ctx); }
 });
@@ -221,6 +255,7 @@ var stdin_default = defineBlokkliAgentTool({
   name: "test",
   description: "test",
   category: "query",
+  modes: ["editing"],
   paramsSchema
 });
 `)
@@ -244,6 +279,7 @@ var stdin_default = defineBlokkliAgentTool({
   name: "test",
   description: "test",
   category: "query",
+  modes: ["editing"],
   paramsSchema
 });
 `)
@@ -263,6 +299,7 @@ export default defineBlokkliAgentTool({
   name: "test",
   description: "test",
   category: "query",
+  modes: ["editing"],
   paramsSchema
 });
 `
@@ -289,6 +326,36 @@ var stdin_default = defineBlokkliAgentTool({
     expect(() => transformToolSource(input)).toThrow(
       'missing required properties',
     )
+  })
+
+  // Without them every conversation would hang, with the tool or without it.
+  it('throws when a tool has no modes', () => {
+    const input = esbuildStyle(`
+import { z } from "zod";
+var stdin_default = defineBlokkliAgentTool({
+  name: "test",
+  description: "test",
+  category: "query",
+  paramsSchema: z.object({})
+});
+`)
+    expect(() => transformToolSource(input)).toThrow(
+      'missing required properties: modes',
+    )
+  })
+
+  it("doesn't miss what a tool may get from a spread object", () => {
+    const input = esbuildStyle(`
+import { z } from "zod";
+import { shared } from "./shared";
+var stdin_default = defineBlokkliAgentTool({
+  ...shared,
+  name: "test",
+  description: "test",
+  paramsSchema: z.object({})
+});
+`)
+    expect(transformToolSource(input)).toContain('...shared')
   })
 
   it('includes file path in error when provided', () => {
@@ -319,12 +386,11 @@ var stdin_default = defineBlokkliAgentTool({
   name: "test",
   description: "test",
   category: "query",
+  modes: ["editing"],
   paramsSchema,
   resultSchema,
   label() { return "Running..."; },
-  prunedSummary: (r) => "done",
-  mockParams: { id: "123" },
-  mockParamsVariants: [{ id: "456" }],
+  buildDetails: (r) => r,
   requiresApproval: true,
   icon: "edit",
   execute(ctx, params) { return {}; }
@@ -343,14 +409,12 @@ var stdin_default = defineBlokkliAgentTool({
     expect(objectBody).not.toContain('resultSchema')
     expect(objectBody).not.toContain('execute')
     expect(objectBody).not.toMatch(/\blabel\b/)
-    expect(objectBody).not.toContain('prunedSummary')
-    expect(objectBody).not.toContain('mockParams')
-    expect(objectBody).not.toContain('mockParamsVariants')
+    expect(objectBody).not.toContain('buildDetails')
     expect(objectBody).not.toContain('requiresApproval')
     expect(objectBody).not.toContain('icon')
   })
 
-  it('keeps non-stripped properties like modes, lazy, volatile', () => {
+  it('keeps non-stripped properties like modes and lazy', () => {
     const input = esbuildStyle(`
 import { z } from "zod";
 var paramsSchema = z.object({});
@@ -360,7 +424,6 @@ var stdin_default = defineBlokkliAgentTool({
   category: "query",
   modes: ["editing", "translating"],
   lazy: true,
-  volatile: true,
   paramsSchema
 });
 `)
@@ -368,6 +431,42 @@ var stdin_default = defineBlokkliAgentTool({
     const result = transformToolSource(input)
     expect(result).toContain('modes')
     expect(result).toContain('lazy')
-    expect(result).toContain('volatile')
+  })
+})
+
+describe('agentToolStripPlugin', () => {
+  it("watches the tool's file, which its id alone doesn't name", () => {
+    const file = fileURLToPath(
+      new URL(
+        '../runtime/app/tools/get_all_page_content/index.ts',
+        import.meta.url,
+      ),
+    )
+    const watched: string[] = []
+
+    const code = (agentToolStripPlugin().load as any).call(
+      { addWatchFile: (path: string) => watched.push(path) },
+      `${file}?blokkliAgentTool`,
+    )
+    expect(code).toContain('"get_all_page_content"')
+    expect(watched).toEqual([file])
+  })
+
+  // The tool's helpers draw in the browser, and its availability reads the
+  // editor's build: none of it may reach the server's.
+  it("leaves the screenshot tool's browser code out", () => {
+    const file = fileURLToPath(
+      new URL('../runtime/app/tools/take_screenshot/index.ts', import.meta.url),
+    )
+    const code: string = (agentToolStripPlugin().load as any).call(
+      { addWatchFile: () => {} },
+      `${file}?blokkliAgentTool`,
+    )
+    expect(code).toContain('"take_screenshot"')
+    expect(code).toContain('paramsSchema')
+    const imported = [...code.matchAll(/from\s+["']([^"']+)["']/g)].map(
+      (match) => match[1],
+    )
+    expect(imported).toEqual(['zod'])
   })
 })

@@ -421,6 +421,8 @@ export function createBuiltinReadabilityAnalyzer(): ReadabilityAnalyzer {
     id: 'builtin',
     label: (langcode: string) => {
       if (langcode === 'de') return 'Lesbarkeit'
+      if (langcode === 'fr') return 'Lisibilité'
+      if (langcode === 'it') return 'Leggibilità'
       return 'Readability'
     },
     description:

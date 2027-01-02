@@ -32,6 +32,7 @@ import type { DroppableFieldConfig } from '#blokkli/editor/features/editable-fie
 import type { EntityContext } from '#blokkli/types'
 import type { DropArea } from '#blokkli/editor/types/ui'
 import type { BlokkliItemHost } from '#blokkli/editor/types/field'
+import type { FieldPlace } from '#blokkli/editor/providers/directive'
 import { BlokkliTransition } from '#blokkli/editor/components'
 
 const Overlay = defineAsyncComponent(() => import('./Overlay/index.vue'))
@@ -137,10 +138,13 @@ onBlokkliEvent('droppable:open', (e) => {
     return
   }
 
-  const droppableElements = directive.getDroppableElements()
-  const field = droppableElements.find(
-    (f) => f.uuid === e.uuid && f.fieldName === e.fieldName,
-  )
+  const isField = (f: FieldPlace) =>
+    f.uuid === e.uuid && f.fieldName === e.fieldName
+  const field =
+    directive
+      .getDroppablePlaces()
+      .find((f) => isField(f) && f.element === e.element) ??
+    directive.getDroppableElements().find(isField)
   if (!field) {
     return
   }
@@ -179,7 +183,8 @@ watch(activeField, (v) => {
   }
 })
 
-// Drop areas: "Add to {field}" for multi-value droppable reference fields.
+// Drop areas: "Add to {field}" for multi-value droppable reference fields, on
+// every place that shows the field.
 // Suppressed when the overlay is open — the Overlay registers its own drop area.
 defineDropAreas((dragItems) => {
   if (activeField.value) {
@@ -200,7 +205,7 @@ defineDropAreas((dragItems) => {
   }
 
   return directive
-    .getDroppableElements()
+    .getDroppablePlaces()
     .map<DropArea | undefined>((field) => {
       if (field.type !== itemEntityType) {
         return

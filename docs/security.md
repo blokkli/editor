@@ -94,6 +94,59 @@ server, that's a style element in the head, which needs the page's nonce:
 [nuxt-security](#nuxt-security) adds it. In the browser, it's a constructable
 stylesheet, which the policy doesn't restrict.
 
+### Compositions
+
+A [composition](/modules/composition/) is markup and CSS that the agent writes.
+Nuxt's server compiles it, refuses what isn't allowed, and signs the result; the
+page verifies the signature and checks the tree again before it renders it. A
+composition has no scripts, no event handlers and no expressions, and its CSS
+loads nothing (`url()`, `@import`, `@font-face` are refused).
+
+- **Keys:** the private key is in Nuxt's server only, one per environment
+  ([Setup](/modules/composition/setup#_2-make-keys)). A key that leaks lets its
+  holder sign compositions, but the page's second check still keeps scripts and
+  event handlers off the page. Revoke it: its compositions then render without
+  their CSS until they're compiled again.
+- **Who writes:** the compile route signs only with a token from the backend for
+  compositions, which Drupal gives to users with "Write blökkli compositions".
+- **Texts:** a composition's words render as text, a markup text
+  (`v-html="texts.intro"`) as the HTML the backend filtered with its field's
+  text format.
+
+## The agent's server
+
+The [agent](/modules/agent/overview)'s conversations are in the memory of Nuxt's
+server while their connection is open. What limits them:
+
+- **A connection opens only with a token** that your backend makes for a user
+  who may use the agent. Without one, the server answers 401 and reads nothing.
+- **A message has 16 MB at most** (this applies to every WebSocket of the app).
+- **A conversation has 32 MB of images at most,** and a message a million
+  characters.
+
+A user with a token can still open many connections. When you don't know your
+users (a public demo), limit the connections in the web server. In nginx, for 20
+of them per host:
+
+```nginx
+# Only the WebSockets count, not the requests to the agent's other routes.
+map $http_upgrade $blokkli_agent_socket {
+  default $host;
+  ''      '';
+}
+limit_conn_zone $blokkli_agent_socket zone=blokkli_agent:1m;
+
+location ^~ /api/blokkli/agent {
+  limit_conn blokkli_agent 20;
+  limit_conn_status 503;
+  # …
+}
+```
+
+An open agent panel is one connection. To limit them per visitor instead, use
+`$binary_remote_addr` in place of `$host`, if nginx sees the visitors' own
+addresses.
+
 ## Content-Security-Policy
 
 The editor works under a strict policy: scripts only with the page's nonce, no
@@ -107,6 +160,7 @@ default-src 'none';
 script-src 'nonce-…' 'strict-dynamic';
 script-src-attr 'none';
 style-src 'self' 'nonce-…';
+style-src-attr 'unsafe-inline';
 img-src 'self' blob: https://i.ytimg.com;
 font-src 'self';
 connect-src 'self';
@@ -129,14 +183,20 @@ What the editor needs:
 - **`style-src`:** the editor's stylesheet loads from your app. The styles it
   sets at runtime go through the CSSOM, which the policy doesn't restrict, so it
   needs no `'unsafe-inline'`. Nuxt's own style elements need the nonce.
-- **`img-src`:** `blob:` for the previews of uploads and pasted images.
-  `https://i.ytimg.com` for the thumbnail of a pasted YouTube link; without it,
-  the item shows the provider's icon instead.
+- **`img-src`:** `blob:` for the previews of uploads and pasted images, also in
+  the agent's conversation. `https://i.ytimg.com` for the thumbnail of a pasted
+  YouTube link; without it, the item shows the provider's icon instead.
 - **`connect-src`:** the editor's requests go to your Nuxt app. `'self'` covers
   the [agent's](/modules/agent/quick-start) WebSocket on the same origin.
 - **`frame-src`:** the editor frames the forms and the rich text editor of your
   backend. Add its origin if it isn't the frontend's. The same goes for
   `img-src` and `media-src`, if your backend serves the files.
+- **`style-src-attr`:**
+  [compositions](/modules/composition/setup#_4-the-content-security-policy)
+  render style attributes on the server (`style="--i: 3"`). Allow them with
+  `style-src-attr 'unsafe-inline'`, a directive of its own: next to a nonce,
+  browsers ignore `'unsafe-inline'` in `style-src`. Their `<style>` elements
+  take the page's nonce.
 - **No `eval`:** the agent module sets zod's `jitless` mode when the app starts,
   so zod doesn't compile schemas with `new Function`. That's zod's global
   setting, so your own zod schemas on the client run without compiling too.
@@ -185,6 +245,8 @@ export default defineNuxtConfig({
         'script-src': ["'nonce-{{nonce}}'", "'strict-dynamic'"],
         'script-src-attr': ["'none'"],
         'style-src': ["'self'", "'nonce-{{nonce}}'"],
+        // For compositions only.
+        'style-src-attr': ["'unsafe-inline'"],
         'img-src': ["'self'", 'blob:', 'https://i.ytimg.com'],
         'font-src': ["'self'"],
         'connect-src': ["'self'"],
@@ -208,6 +270,12 @@ export default defineNuxtConfig({
     // agent's prompts.
     '/api/graphql_middleware/**': { security: { xssValidator: false } },
     '/api/blokkli/agent/**': { security: { xssValidator: false } },
+    // The agent's conversation, saved whole.
+    '/api/graphql_middleware/mutation/pbAgentConversationUpsert': {
+      security: { requestSizeLimiter: { maxRequestSizeInBytes: 16_000_000 } },
+    },
+    // A composition's source, which the server compiles and checks.
+    '/api/blokkli/composition/**': { security: { xssValidator: false } },
   },
 })
 ```
@@ -215,6 +283,11 @@ export default defineNuxtConfig({
 - **The XSS validator** answers 400 to any request with markup that its filter
   would change. The editor's GraphQL operations and the agent's messages carry
   markup, so turn it off for their routes.
+- **The request size limiter** answers 413 to a request of 2 MB or more. The
+  agent saves a conversation whole, with every tool result, and a long one is
+  larger than that: raise the limit for its route (the Drupal adapter's is
+  `pbAgentConversationUpsert`). A conversation that can't be saved isn't
+  restored when the editor opens again.
 - **The rate limiter** counts requests per IP address. Behind a proxy, every
   request may come from the proxy's address, and all users then share one limit.
   The sandbox turns it off.

@@ -11,6 +11,8 @@ edit, move, and delete blocks — all through natural language.
 - **Edit content** — batch rewrite text across multiple blocks at once
 - **Move & rearrange** — move, swap, and reorder blocks
 - **Delete blocks** — remove one or many blocks
+- **Look at images** — the user pastes a screenshot or drops a photo into the
+  conversation, and the agent looks at it
 - **Plans** — break complex tasks into multi-step plans with user approval
 - **Skills** — load domain-specific knowledge on demand (style guides, brand
   rules, etc.)
@@ -30,7 +32,7 @@ page.
 └─────────────┘                └────────────┘            └──────────┘
 ```
 
-1. The client sends page context and tool definitions on connect
+1. The client sends the page context and the names of its tools on connect
 2. The user types a message
 3. The server forwards it to the LLM provider with the system prompt
 4. The LLM streams text and tool calls back

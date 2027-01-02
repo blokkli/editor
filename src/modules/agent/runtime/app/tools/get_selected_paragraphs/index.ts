@@ -17,12 +17,11 @@ export const resultSchema = z.object({
 
 export default defineBlokkliAgentTool({
   name: 'get_selected_paragraphs',
+  summary: 'The paragraphs that are selected right now.',
   description:
     'Get the paragraphs currently selected by the user. Returns an empty array if nothing is selected.',
   category: 'query',
   lazy: true,
-  volatile: true,
-  prunedSummary: (r) => `${r.paragraphs?.length || 0} paragraphs selected`,
   modes: ['readonly', 'editing', 'translating', 'review'],
   label($t) {
     return $t('aiAgentGetSelectedBlocksRunning', 'Getting selected blocks', {
@@ -44,12 +43,15 @@ export default defineBlokkliAgentTool({
     })
 
     const count = paragraphs.length
-    const label = count
-      ? $t('aiAgentGetSelectedBlocksDone', '@count block(s) selected').replace(
-          '@count',
-          String(count),
-        )
-      : $t('aiAgentGetSelectedBlocksNone', 'No blocks selected')
+    const label =
+      count === 0
+        ? $t('aiAgentGetSelectedBlocksNone', 'No blocks selected')
+        : count === 1
+          ? $t('aiAgentGetSelectedBlocksDoneOne', '1 block selected')
+          : $t(
+              'aiAgentGetSelectedBlocksDone',
+              '@count blocks selected',
+            ).replace('@count', String(count))
 
     return {
       label,

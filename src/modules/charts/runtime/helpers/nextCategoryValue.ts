@@ -1,9 +1,12 @@
+import type { TextProvider } from '#blokkli/editor/providers/texts'
+import { defaultCategoryName } from './index'
+
 /**
  * Detect a deterministic series in `categories` and return the next value.
  *
  * Conservative: any ambiguity (mixed formats, fewer than 2 entries, no constant
- * step, non-monotonic) falls back to `Category N+1`. Wrong guesses are worse
- * than no guess.
+ * step, non-monotonic) falls back to `Category N+1`, in the editor's
+ * language. Wrong guesses are worse than no guess.
  *
  * Footnote markers (`{1}`, `{2}`, …) are stripped before detection, since they
  * are display-only annotations and the raw category drives the pattern.
@@ -16,8 +19,11 @@
  *
  * Returns a single string suitable for the new category cell.
  */
-export function nextCategoryValue(categories: string[]): string {
-  const fallback = `Category ${categories.length + 1}`
+export function nextCategoryValue(
+  categories: string[],
+  $t: TextProvider,
+): string {
+  const fallback = defaultCategoryName($t, categories.length + 1)
 
   if (categories.length < 2) {
     return fallback

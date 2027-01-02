@@ -6,6 +6,7 @@ core_version_requirement: ^11
 dependencies:
   - focal_point:focal_point
   - graphql_core_schema:graphql_core_schema
+  - paragraphs_blokkli:paragraphs_blokkli_composition
   - scheduler:scheduler
   - search_api:search_api
   - translatable_config_pages:translatable_config_pages

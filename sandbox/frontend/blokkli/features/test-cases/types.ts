@@ -62,10 +62,11 @@ export interface BlokkliTestApi {
    * their highlight to the block, so several of them merge into one stop.
    *
    * Applying persists every accepted field. Omit `uuid` for host-entity fields.
+   * A field's own `uuid` is its block, in place of the target's.
    */
   runFieldsDiffApproval: (target: {
     uuid?: string
-    fields: Array<{ fieldName: string; value: string }>
+    fields: Array<{ uuid?: string; fieldName: string; value: string }>
   }) => Promise<{ applied: boolean }>
 
   /**
@@ -80,6 +81,22 @@ export interface BlokkliTestApi {
   ) => Promise<AgentToolMap[T]['result']>
 
   /**
+   * The images that the last call of `runAgentTool` returned beside its
+   * result (a screenshot), as the model would get them: each with its size
+   * and a coarse picture of it, to compare two of them by.
+   */
+  agentToolImages: () => AgentToolImage[]
+
+  /**
+   * A tool's description and parameters (JSON Schema) as the server sends them
+   * to the model.
+   */
+  getAgentToolDefinition: (name: AgentToolName) => {
+    description: string
+    input_schema: Record<string, unknown>
+  }
+
+  /**
    * Invoke a component tool (one that renders its own approval UI, e.g.
    * `update_text_fields`): validates and prepares params via the tool's
    * `execute`, mounts the tool's component, and resolves with the raw
@@ -91,4 +108,16 @@ export interface BlokkliTestApi {
     name: AgentToolName,
     params: Record<string, unknown>,
   ) => Promise<Record<string, unknown>>
+}
+
+/** An image that a tool returned, for a test to look at. */
+export type AgentToolImage = {
+  name?: string
+  width: number
+  height: number
+  /**
+   * The image as 8 × 8 cells, row by row: the brightness of each, from 0
+   * (black) to 255 (white).
+   */
+  cells: number[]
 }

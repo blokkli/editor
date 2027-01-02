@@ -54,8 +54,6 @@ export default defineBlokkliAgentTool({
     'replace_media_field.',
   category: 'query',
   lazy: false,
-  volatile: true,
-  prunedSummary: (r) => `${r.entities?.length ?? 0} referenced entities`,
   modes: ['readonly', 'editing', 'translating', 'review'],
   requiredAdapterMethods: ['getReferencedEntities'],
   label($t) {
@@ -78,10 +76,16 @@ export default defineBlokkliAgentTool({
         referencedBy: e.uuids,
       })),
     }
-    const label = $t(
-      'aiAgentGetReferencedEntitiesDone',
-      'Resolved @count referenced entities',
-    ).replace('@count', String(result.entities.length))
+    const label =
+      result.entities.length === 1
+        ? $t(
+            'aiAgentGetReferencedEntitiesDoneOne',
+            'Resolved 1 referenced entity',
+          )
+        : $t(
+            'aiAgentGetReferencedEntitiesDone',
+            'Resolved @count referenced entities',
+          ).replace('@count', String(result.entities.length))
     return { label, result, affectedUuids: params.uuids }
   },
 })

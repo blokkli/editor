@@ -1,19 +1,33 @@
-import type { Peer, Message } from 'crossws'
-import { defineWebSocketHandler } from 'h3'
+import type { Hooks, Message, Peer } from 'crossws'
+import { createError, defineEventHandler, getHeader } from 'h3'
 import { useRuntimeConfig } from '#imports'
+import { TOKEN_HEADER, tokenIn } from '../shared/connection'
 import { clientMessageSchema } from '../shared/types'
 import { SessionManager } from './classes/SessionManager'
 import { send } from './helpers/socket'
+import { validateAuthToken } from '#blokkli/server/helpers/authToken'
 import { enableMock, toolDefinitions } from '#blokkli-build/agent-server'
 
 const sessionManager = new SessionManager(toolDefinitions)
 
 const config = useRuntimeConfig()
-const authSecret = config.blokkli?.agent?.authSecret || ''
+const authSecret = config.blokkli?.authSecret || ''
 const apiKey = config.blokkli?.agent?.apiKey || ''
 
-export default defineWebSocketHandler({
-  open(_peer: Peer) {},
+const websocket: Partial<Hooks> = {
+  /**
+   * The connection opens only with a token: without one, the request ends
+   * here, and the server never reads a message.
+   */
+  upgrade(request) {
+    const token = tokenIn(request.headers.get('sec-websocket-protocol'))
+    if (token && sessionManager.authenticate(token, authSecret)) return
+    return new Response('Unauthorized', { status: 401 })
+  },
+
+  open(peer: Peer) {
+    sessionManager.create(peer)
+  },
 
   async message(peer: Peer, message: Message) {
     try {
@@ -28,40 +42,9 @@ export default defineWebSocketHandler({
       }
       const data = parsed.data
 
-      // Handle authentication before any other message.
-      if (data.type === 'authenticate') {
-        if (
-          !authSecret ||
-          !sessionManager.authenticate(data.authToken, authSecret)
-        ) {
-          send(peer, {
-            type: 'error',
-            errorType: 'unauthorized',
-            message: 'Authentication required.',
-          })
-          peer.close()
-          return
-        }
-        // Cleanup existing session if re-authenticating.
-        if (sessionManager.get(peer.id)) {
-          sessionManager.cleanup(peer.id)
-        }
-        sessionManager.create(peer.id)
-        send(peer, { type: 'authenticated' })
-        return
-      }
-
-      // Reject all other messages if no session exists (not authenticated).
+      // The connection is being closed, since it was idle for too long.
       const session = sessionManager.get(peer.id)
-      if (!session) {
-        send(peer, {
-          type: 'error',
-          errorType: 'unauthorized',
-          message: 'Authentication required.',
-        })
-        peer.close()
-        return
-      }
+      if (!session) return
 
       // Update activity timestamp for idle timeout.
       sessionManager.touch(peer.id)
@@ -70,24 +53,18 @@ export default defineWebSocketHandler({
         return
       }
 
-      // Reject state-mutating messages while the agent is processing.
-      // `new_conversation` is intentionally allowed through: it aborts the
-      // in-flight LLM call and clears pending tool calls, which is exactly
-      // what the user wants when they hit "new conversation" mid-approval.
-      if (session.isProcessing) {
-        switch (data.type) {
-          case 'init':
-          case 'accept':
-          case 'reject':
-          case 'restore_conversation':
-            send(peer, {
-              type: 'error',
-              errorType: 'bad_request',
-              message:
-                'Cannot perform this action while the agent is processing.',
-            })
-            return
-        }
+      // The page and its tools can't change under a response.
+      // `new_conversation` is intentionally allowed through: it ends the
+      // conversation with what runs of it, which is exactly what the user
+      // wants when they hit "new conversation" mid-approval. A restore
+      // says itself that the agent is busy.
+      if (session.isProcessing && data.type === 'init') {
+        send(peer, {
+          type: 'error',
+          errorType: 'bad_request',
+          message: 'Cannot perform this action while the agent is processing.',
+        })
+        return
       }
 
       switch (data.type) {
@@ -114,15 +91,18 @@ export default defineWebSocketHandler({
           }
           session.start(peer, {
             prompt: data.prompt,
+            images: data.images,
             apiKey,
             authSecret,
             selectedBlocks: data.selectedBlocks,
             pageState: data.pageState,
             autoLoadTools: data.autoLoadTools,
             autoLoadSkills: data.autoLoadSkills,
+            userLanguage: data.userLanguage,
             preSeededResults: data.preSeededResults,
             autoExecuteTools: data.autoExecuteTools,
-            rollbackToUserMessageIndex: data.rollbackToUserMessageIndex,
+            replaces: data.replaces,
+            pageChanges: data.pageChanges,
           })
           break
 
@@ -130,7 +110,10 @@ export default defineWebSocketHandler({
           session.resolveToolResult(data.callId, {
             result: data.result,
             error: data.error,
+            denied: data.denied,
             skipLlmResponse: data.skipLlmResponse,
+            pageChanges: data.pageChanges,
+            images: data.images,
           })
           break
 
@@ -138,32 +121,38 @@ export default defineWebSocketHandler({
           session.cancel(peer)
           break
 
-        case 'accept':
-          session.acceptChanges(peer, authSecret)
-          break
-
-        case 'reject':
-          session.rejectChanges(peer, authSecret)
-          break
-
         case 'get_transcript':
           session.getTranscript(peer)
           break
 
         case 'new_conversation':
-          session.newConversation(peer, authSecret)
+          // Another session: what still runs of the conversation before
+          // can't reach this one. The answer tells the editor that every
+          // message from here on is the new conversation's.
+          sessionManager.replace(peer.id, session.successor())
+          send(peer, { type: 'conversation_started' })
+          break
+
+        case 'image':
+          session.receiveImage(data.image)
           break
 
         case 'restore_conversation': {
-          const result = session.restoreConversation(data.state, authSecret)
-          if (result.success) {
-            send(peer, { type: 'conversation_restored' })
-          } else {
+          // The stored conversation gets a session of its own, or the
+          // connection keeps the one it has.
+          const restored = session.successorFrom(data.state, authSecret)
+          if (typeof restored === 'string') {
             send(peer, {
               type: 'conversation_restore_failed',
-              reason: result.reason || 'Unknown error',
+              reason: restored,
             })
+            break
           }
+          sessionManager.replace(peer.id, restored)
+          send(peer, { type: 'conversation_restored' })
+          // The plan that ran when the conversation was stored, or none:
+          // the client may still show another conversation's.
+          restored.sendPlan(peer)
           break
         }
 
@@ -172,7 +161,7 @@ export default defineWebSocketHandler({
           break
 
         case 'plan_reject':
-          session.rejectPlan()
+          session.rejectPlan(data.reason)
           break
       }
     } catch (error) {
@@ -194,4 +183,19 @@ export default defineWebSocketHandler({
     console.error(`[WebSocket] Error for ${peer.id}:`, error)
     sessionManager.cleanup(peer.id)
   },
+}
+
+export default defineEventHandler({
+  /**
+   * The answer to a request that isn't for a WebSocket. A browser doesn't
+   * tell a page why a connection was refused, so the editor asks here
+   * whether it was for its token.
+   */
+  handler(event) {
+    const token = tokenIn(getHeader(event, TOKEN_HEADER))
+    throw validateAuthToken(token, authSecret, 'agent')
+      ? createError({ statusCode: 426, statusMessage: 'Upgrade Required' })
+      : createError({ statusCode: 401, statusMessage: 'Unauthorized' })
+  },
+  websocket,
 })

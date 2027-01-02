@@ -5,6 +5,7 @@ import type {
   AssistantConversationItem,
   ToolConversationItem,
   ServerToolConversationItem,
+  ConversationNotice,
   ErrorConversationItem,
   Attachment,
   UserConversationItem,
@@ -12,6 +13,7 @@ import type {
 import type {
   ConversationStateSnapshot,
   UsageTurn,
+  FieldStreamRecord,
   Transcript,
 } from '#blokkli/agent/shared/types'
 import type {
@@ -19,8 +21,11 @@ import type {
   AgentConversationItemSummary,
 } from '#blokkli/agent/app/features/agent/types'
 import type { FullBlokkliAdapter } from '#blokkli/editor/adapter'
+import type { BlokkliApp } from '#blokkli/editor/types/app'
 import { generateUUID } from '#blokkli/editor/helpers/uuid'
+import type { PageChangesTracker } from '#blokkli/agent/app/helpers/pageChanges'
 import { generateId } from '#blokkli/agent/app/helpers/id'
+import { addRequestUsage } from '#blokkli/agent/app/helpers/requestUsage'
 import {
   parseConversationData,
   type ParsedConversation,
@@ -46,29 +51,76 @@ export type ConversationProvider = {
   showTranscript: Ref<boolean>
 
   // History mutation
+  /** Adds the user's message and returns its item's id. */
   pushUser: (
     content: string,
     attachments?: Attachment[],
     history?: { index: number; signature: string },
     sendContext?: UserConversationItem['sendContext'],
-  ) => void
+  ) => string
+  /** The id under which the server recorded a message of the user. */
+  setUserEntryId: (itemId: string, entryId: string) => void
+  /**
+   * The server no longer has the entry of a message of the user: the
+   * provider declined the request for it, and the turn left the server's
+   * conversation. The panel keeps showing the message. A retry or an edit of
+   * it then replaces nothing on the server.
+   */
+  forgetUserEntry: (itemId: string) => void
+  /**
+   * The server replaced the conversation by a summary of it. Everything
+   * before `keptItemId` (the message the user just sent), or everything so
+   * far without one, is marked: the user still reads it, the server has only
+   * the summary.
+   */
+  markSummarised: (keptItemId: string | null) => void
   appendToActive: (text: string) => void
   setActive: (item: ActiveItem | null) => void
   finalizeActive: () => void
-  pushAssistant: (content: string) => void
+  /**
+   * A request to the model begins: the texts from here on are its
+   * response's. What the response before it said stays.
+   */
+  beginResponse: () => void
+  /** Removes the texts of the response: the server doesn't keep it. */
+  discardResponse: () => void
   pushAssistantUnlessDuplicate: (content: string) => void
   pushTool: (item: ToolConversationItem) => void
   pushServerTool: (
     item: Pick<ServerToolConversationItem, 'tool' | 'label'>,
   ) => void
-  pushError: (
-    item: Pick<ErrorConversationItem, 'errorType' | 'retryable'>,
-  ) => void
+  /**
+   * A line of the panel's own, at the conversation's end. `reason`: the
+   * user's words that belong to it (a rejected plan's).
+   */
+  pushNotice: (notice: ConversationNotice, reason?: string) => void
+  pushError: (item: Pick<ErrorConversationItem, 'errorType'>) => void
   pushUsage: (turn: UsageTurn) => void
+  /**
+   * The records of the conversation's field edit streams, which the server
+   * sends only where the mock is on. Not stored with the conversation: a
+   * restored one has none.
+   */
+  pushStream: (record: FieldStreamRecord) => void
+  streams: () => FieldStreamRecord[]
+  /**
+   * The usage of a request to the model, as the server tells it: what the
+   * request took when its response begins (`partial`), then all of it,
+   * which replaces the first.
+   */
+  pushRequestUsage: (turn: UsageTurn, partial: boolean) => void
   setToolDetail: (callId: string, details: unknown) => void
 
   // Resets
   clearAll: () => void
+  /**
+   * Which of the conversations that the panel has shown it shows now: another
+   * number after the panel was cleared, and after a stored conversation
+   * replaced what it showed. What began in one conversation and ends in
+   * another (a tool call, a request) compares the two, and writes nothing
+   * into a conversation that isn't its own.
+   */
+  generation: () => number
   ensureConversationId: () => string
 
   // Transcript dialog
@@ -79,20 +131,35 @@ export type ConversationProvider = {
   parseFromAdapter: (data: AgentConversationData) => ParsedConversation | null
 
   // Adapter-backed persistence
-  saveToAdapter: (serverState: ConversationStateSnapshot) => Promise<void>
+  /**
+   * Stores the conversation. Resolves with whether it's stored: false when
+   * the adapter fails or says that it stored nothing. `images` are the ids
+   * of the images that the server needs when the conversation is restored.
+   */
+  saveToAdapter: (
+    serverState: ConversationStateSnapshot,
+    images: string[],
+  ) => Promise<boolean>
+  /** Resolves when no save is under way: what is stored is then the latest. */
+  saved: () => Promise<void>
   loadFromAdapter: (uuid: string) => Promise<ParsedConversation | null>
   loadLatestFromAdapter: () => Promise<{
     parsed: ParsedConversation
     uuid: string
   } | null>
-  deleteFromAdapter: (uuid: string) => Promise<void>
+  /** Returns whether the conversation was deleted. */
+  deleteFromAdapter: (uuid: string) => Promise<boolean>
   refreshList: () => Promise<void>
 }
 
 export default function conversationProvider({
+  $t,
   adapter,
+  pageChanges,
 }: {
+  $t: BlokkliApp['$t']
   adapter: FullBlokkliAdapter<any>
+  pageChanges: PageChangesTracker
 }): ConversationProvider {
   const items = ref<ConversationItem[]>([])
   const activeItem = ref<ActiveItem | null>(null)
@@ -107,15 +174,24 @@ export default function conversationProvider({
   const transcriptContent = ref<Transcript | null>(null)
   const showTranscript = ref(false)
 
+  let shownGeneration = 0
+
+  let streamRecords: FieldStreamRecord[] = []
+
+  function generation(): number {
+    return shownGeneration
+  }
+
   function pushUser(
     content: string,
     attachments?: Attachment[],
     history?: { index: number; signature: string },
     sendContext?: UserConversationItem['sendContext'],
-  ): void {
+  ): string {
+    const id = generateId()
     items.value.push({
       type: 'user',
-      id: generateId(),
+      id,
       content,
       timestamp: Date.now(),
       attachments: attachments?.length ? attachments : undefined,
@@ -123,6 +199,44 @@ export default function conversationProvider({
       historySignatureAtSend: history?.signature,
       sendContext,
     })
+    return id
+  }
+
+  function setUserEntryId(itemId: string, entryId: string): void {
+    items.value = items.value.map((item) =>
+      item.id === itemId && item.type === 'user' ? { ...item, entryId } : item,
+    )
+  }
+
+  function forgetUserEntry(itemId: string): void {
+    items.value = items.value.map((item) =>
+      item.id === itemId && item.type === 'user'
+        ? { ...item, entryId: undefined }
+        : item,
+    )
+  }
+
+  function markSummarised(keptItemId: string | null): void {
+    const all = items.value
+    const kept = keptItemId ? all.findIndex((it) => it.id === keptItemId) : -1
+    const end = kept < 0 ? all.length : kept
+    items.value = [
+      // The server has no entry of these messages any more.
+      ...all
+        .slice(0, end)
+        .map((item) =>
+          item.type === 'user'
+            ? { ...item, entryId: undefined, summarised: true }
+            : item,
+        ),
+      {
+        type: 'notice',
+        id: generateId(),
+        timestamp: Date.now(),
+        notice: 'conversation_summarised',
+      },
+      ...all.slice(end),
+    ]
   }
 
   function appendToActive(text: string): void {
@@ -156,23 +270,36 @@ export default function conversationProvider({
         timestamp: item.timestamp,
       }
       items.value.push(finalized)
+      responseTexts.add(finalized.id)
     }
     activeItem.value = null
   }
 
-  function pushAssistant(content: string): void {
+  // The items of the current response's texts. A text before a tool call is
+  // an item as soon as the model writes the call, when the request can still
+  // fail.
+  const responseTexts = new Set<string>()
+
+  function beginResponse(): void {
+    finalizeActive()
+    responseTexts.clear()
+  }
+
+  function discardResponse(): void {
+    activeItem.value = null
+    items.value = items.value.filter((item) => !responseTexts.has(item.id))
+    responseTexts.clear()
+  }
+
+  function pushAssistantUnlessDuplicate(content: string): void {
+    const last = items.value[items.value.length - 1]
+    if (last?.type === 'assistant' && last.content === content) return
     items.value.push({
       type: 'assistant',
       id: generateId(),
       content,
       timestamp: Date.now(),
     })
-  }
-
-  function pushAssistantUnlessDuplicate(content: string): void {
-    const last = items.value[items.value.length - 1]
-    if (last?.type === 'assistant' && last.content === content) return
-    pushAssistant(content)
   }
 
   function pushTool(item: ToolConversationItem): void {
@@ -191,15 +318,22 @@ export default function conversationProvider({
     })
   }
 
-  function pushError(
-    item: Pick<ErrorConversationItem, 'errorType' | 'retryable'>,
-  ): void {
+  function pushNotice(notice: ConversationNotice, reason?: string): void {
+    items.value.push({
+      type: 'notice',
+      id: generateId(),
+      timestamp: Date.now(),
+      notice,
+      ...(reason ? { reason } : {}),
+    })
+  }
+
+  function pushError(item: Pick<ErrorConversationItem, 'errorType'>): void {
     items.value.push({
       type: 'error',
       id: generateId(),
       timestamp: Date.now(),
       errorType: item.errorType,
-      ...(item.retryable ? { retryable: true } : {}),
     })
   }
 
@@ -207,17 +341,42 @@ export default function conversationProvider({
     usageTurns.value = [...usageTurns.value, turn]
   }
 
+  // The turn that is a request's partial usage, which its end replaces.
+  let openUsage: number | null = null
+
+  function pushRequestUsage(turn: UsageTurn, partial: boolean): void {
+    const list = addRequestUsage(
+      { turns: usageTurns.value, open: openUsage },
+      turn,
+      partial,
+    )
+    usageTurns.value = list.turns
+    openUsage = list.open
+  }
+
   function setToolDetail(callId: string, details: unknown): void {
     toolDetails.set(callId, details)
   }
 
+  function pushStream(record: FieldStreamRecord): void {
+    streamRecords.push(record)
+  }
+
+  function streams(): FieldStreamRecord[] {
+    return [...streamRecords]
+  }
+
   function clearAll(): void {
+    shownGeneration++
+    streamRecords = []
     items.value = []
     activeItem.value = null
     activeConversationId.value = null
     usageTurns.value = []
+    openUsage = null
     feedbackItemIds.value = new Set()
     toolDetails.clear()
+    pageChanges.reset()
   }
 
   function ensureConversationId(): string {
@@ -235,42 +394,81 @@ export default function conversationProvider({
   const parseFromAdapter = parseConversationData
 
   function applyRestoredData(parsed: ParsedConversation): void {
+    shownGeneration++
     items.value = parsed.conversation
     usageTurns.value = parsed.usageTurns
+    openUsage = null
     feedbackItemIds.value = new Set(parsed.feedbackItemIds)
     activeItem.value = null
+    // The details of the calls that the panel showed before.
+    toolDetails.clear()
+    // The model knows the page as it was when the conversation was saved.
+    pageChanges.resume(parsed.pageCursor)
   }
 
-  async function saveToAdapter(
+  /** The saves that are under way. None of them rejects. */
+  const saves = new Set<Promise<boolean>>()
+
+  function saveToAdapter(
     serverState: ConversationStateSnapshot,
-  ): Promise<void> {
-    if (!adapter.agentConversations) return
-    if (!items.value.length) return
+    images: string[],
+  ): Promise<boolean> {
+    const save = store(serverState, images).finally(() => saves.delete(save))
+    saves.add(save)
+    return save
+  }
+
+  async function saved(): Promise<void> {
+    while (saves.size) {
+      await Promise.all(saves)
+    }
+  }
+
+  /** The user's first words, or what they attached when there are none. */
+  function titleOf(all: ConversationItem[]): string {
+    const messages = all.filter((item) => item.type === 'user')
+    const words = messages.find((message) => message.content.trim())
+    if (words) return words.content
+    const attachment = messages[0]?.attachments?.[0]
+    if (!attachment) return ''
+    return attachment.type === 'image'
+      ? $t('aiAgentImage', 'Image')
+      : $t('aiAgentPastedText', 'Pasted text')
+  }
+
+  async function store(
+    serverState: ConversationStateSnapshot,
+    images: string[],
+  ): Promise<boolean> {
+    // Nothing to store, or nowhere to: not a save that failed.
+    if (!adapter.agentConversations) return true
+    if (!items.value.length) return true
 
     const id = ensureConversationId()
 
-    const firstUser = items.value.find((item) => item.type === 'user')
-    const titleText =
-      firstUser && 'content' in firstUser ? firstUser.content : ''
+    const titleText = titleOf(items.value)
     const title =
       titleText.length > 80 ? titleText.slice(0, 80) + '…' : titleText
 
     try {
-      await adapter.agentConversations.upsert({
+      return await adapter.agentConversations.upsert({
         uuid: id,
         title,
         clientState: JSON.stringify({
           conversation: items.value.filter((item) => item.type !== 'error'),
           usageTurns: usageTurns.value,
+          // Up to where the server has the page's changes.
+          pageCursor: pageChanges.cursor(),
+          images,
         }),
-        serverState: JSON.stringify({
-          messages: serverState.messages,
-          activatedLazyTools: serverState.activatedLazyTools,
-        }),
+        // The server's own string and its signature, stored as they are:
+        // only the server reads them.
+        serverState: serverState.state,
         hash: serverState.hash,
       })
     } catch (e) {
       console.warn('[blokkli agent] Failed to save conversation:', e)
+      return false
     }
   }
 
@@ -305,12 +503,13 @@ export default function conversationProvider({
     }
   }
 
-  async function deleteFromAdapter(uuid: string): Promise<void> {
-    if (!adapter.agentConversations) return
+  async function deleteFromAdapter(uuid: string): Promise<boolean> {
+    if (!adapter.agentConversations) return false
     try {
-      await adapter.agentConversations.delete(uuid)
+      return await adapter.agentConversations.delete(uuid)
     } catch (e) {
       console.warn('[blokkli agent] Failed to delete conversation:', e)
+      return false
     }
   }
 
@@ -345,18 +544,27 @@ export default function conversationProvider({
     showTranscript,
 
     pushUser,
+    setUserEntryId,
+    forgetUserEntry,
+    markSummarised,
     appendToActive,
     setActive,
     finalizeActive,
-    pushAssistant,
+    beginResponse,
+    discardResponse,
     pushAssistantUnlessDuplicate,
     pushTool,
     pushServerTool,
+    pushNotice,
     pushError,
     pushUsage,
+    pushStream,
+    streams,
+    pushRequestUsage,
     setToolDetail,
 
     clearAll,
+    generation,
     ensureConversationId,
 
     setTranscript,
@@ -365,6 +573,7 @@ export default function conversationProvider({
     parseFromAdapter,
 
     saveToAdapter,
+    saved,
     loadFromAdapter,
     loadLatestFromAdapter,
     deleteFromAdapter,

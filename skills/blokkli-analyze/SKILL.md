@@ -97,10 +97,10 @@ factory function; call it to get the analyzer.
 
 | Analyzer                     | Checks                                                    | Type       |
 | ---------------------------- | --------------------------------------------------------- | ---------- |
-| `headingStructureAnalyzer()` | Exactly one H1, at least one H2, no skipped levels        | Continuous |
+| `headingStructureAnalyzer()` | Exactly one H1, no skipped levels in what editors write   | Continuous |
 | `altTextAnalyzer()`          | Images without alt text                                   | Continuous |
 | `readabilityAnalyzer()`      | Hard-to-read text (needs a readability engine, see above) | Continuous |
-| `axeAnalyzer(options?)`      | axe-core accessibility rules on the raw page              | Manual     |
+| `axeAnalyzer(options?)`      | axe-core accessibility rules, of what editors can change  | Manual     |
 
 With the Drupal adapter, extend the adapter it returns:
 
@@ -137,6 +137,23 @@ export default defineBlokkliEditAdapter(async (ctx) => {
 })
 ```
 
+`axeAnalyzer()` reports a finding by where its element is: the rules that the
+content decides (alt texts, names, tables and their header cells, the order of
+headings) in paragraphs and the page's fields, every rule in markup that is
+content (the class `bk-analyze-full`, which compositions have), and nothing of
+the site's template. It leaves out a rule that another analyzer of the page
+covers, so that an element isn't reported twice: the order of headings with
+`headingStructureAnalyzer()`, an image without an `alt` attribute with
+`altTextAnalyzer()`. `axeAnalyzer({ scope: 'page' })` reports every rule on the
+whole document, for developers: offer it when the developer wants an audit of
+the site, not a check for editors.
+
+`headingStructureAnalyzer()` counts every heading of the page for the order, the
+template's too, and reports a heading that skips a level where an editor decides
+it: in a paragraph, a field of the page or markup that is content. One of the
+template's (a list's H3 right below the page's H1) isn't reported: the
+developer's audit has it. A page without an H2 is no finding.
+
 Only add the analyzers the developer actually wants. Ask if unclear; e.g. the
 heading structure analyzer makes no sense if the page layout renders the H1
 outside of blökkli.
@@ -152,10 +169,21 @@ implement both methods, and return the stored identifiers as
 ### Excluding content
 
 - Add the class `bk-skip-analyze` to an element to exclude it and its children
-  from text and heading analysis (e.g. a teaser that repeats another page's
+  from the analysis, axe's too (e.g. a teaser that repeats another page's
   heading).
+- An empty field's element is checked as a visitor's would be: a heading without
+  a text is a finding. If the element is only there while editing
+  (`v-if="title || isEditing"`), give it `bk-skip-analyze` while it's empty. If
+  a visitor gets a default in its place, give the element that default as its
+  `aria-label` while it's empty. A placeholder drawn by CSS is no text for the
+  checks.
 - Add the class `bk-skip-heading-structure` to the provider root element to
   disable the heading structure analyzer for the whole page.
+- Add the class `bk-analyze-full` to markup that is content, such as an HTML
+  embed that editors write: the axe analyzer then applies every rule inside it.
+- With the agent and compositions: the agent's tools run the analyzers on a
+  composition they wrote and tell the agent what they flag, so a custom
+  analyzer's findings inside a composition reach the agent too.
 
 ## Creating a custom analyzer
 

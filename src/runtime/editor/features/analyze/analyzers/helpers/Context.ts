@@ -23,6 +23,7 @@ import type {
   AnalyzeResult,
   AnalyzeStatus,
 } from '../types'
+import { closestBlockUuid } from '#blokkli/helpers/notShown'
 import { collectTextElements, type TextElement } from './collectTextElements'
 import { isSkipped } from './skip'
 
@@ -76,6 +77,11 @@ export class AnalyzerContext {
     private dom: DomProvider,
     private blocks: BlocksProvider,
     private definitions: DefinitionProvider,
+    /**
+     * The ids of the page's analyzers. With them an analyzer can leave to
+     * another what both would report (axe, the order of headings).
+     */
+    public readonly analyzerIds: readonly string[],
   ) {
     this.readability = readability
     this.mutatedFields = JSON.parse(JSON.stringify(state.mutatedFields.value))
@@ -127,10 +133,14 @@ export class AnalyzerContext {
    * For nested blocks this is the innermost block, so comparing the result
    * with a block's UUID tells whether the block renders the element itself
    * or one of its children does.
+   *
+   * Also for an element of a block that the editor renders out of sight: a
+   * block of a field in proxy mode that the field doesn't show, or one inside
+   * it. For such a block, `getBlockElement()` returns its page in the field's
+   * band, or nothing.
    */
   public getBlockUuid(element: Element): string | undefined {
-    const block = element.closest('[data-bk-uuid]')
-    return block instanceof HTMLElement ? block.dataset.bkUuid : undefined
+    return closestBlockUuid(element)
   }
 
   /**
@@ -264,11 +274,7 @@ export class AnalyzerContext {
    * the host entity. Returns null if the field is not an editable text field.
    */
   public readRawValue(host: EntityContext, fieldName: string): string | null {
-    const fieldType = this.fieldValue.resolveFieldType(
-      host.type,
-      host.bundle,
-      fieldName,
-    )
+    const fieldType = this.fieldValue.resolveFieldType(host, fieldName)
     if (!fieldType) {
       return null
     }

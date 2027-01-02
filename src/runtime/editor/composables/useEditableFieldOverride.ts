@@ -1,11 +1,15 @@
 import type { EntityContext } from '#blokkli/types'
+import type { BlokkliApp } from '#blokkli/editor/types/app'
 import { useBlokkli } from '#imports'
 import { itemEntityType } from '#blokkli-build/config'
 import { sanitizeHtml, setSanitizedHtml } from '#blokkli/editor/helpers/html'
 import type { PropsFieldMapping } from './../../../global/types/definitions'
 
 export type EditableFieldOverride = {
-  /** The resolved DOM element, or null if not found. */
+  /**
+   * The element that shows the field, or null if none does. The main one, if
+   * the field is shown in several places.
+   */
   element: HTMLElement | null
   /**
    * The original value captured when the override was created, as RENDERED.
@@ -28,14 +32,20 @@ export type EditableFieldOverride = {
   /** The field type (plain or markup). */
   fieldType: 'plain' | 'markup'
   /**
+   * What shows the field: an element of its own (`element`), a prop of its
+   * component, or nothing (`none`), as for a block that a field in proxy mode
+   * renders as a page of its band only.
+   */
+  shownBy: 'element' | 'prop' | 'none'
+  /**
    * Apply a value — updates live preview via the correct strategy. A formatted
    * field's value is sanitised first: the preview shows its markup, but never
    * runs it.
    */
   setValue(value: string): void
   /**
-   * Apply pre-built diff HTML (with <ins>/<del> tags) to the DOM element,
-   * sanitised.
+   * Apply pre-built diff HTML (with <ins>/<del> tags) to the DOM element, in
+   * every place of the field, sanitised.
    */
   setDiffHtml(html: string): void
   /** Restore the original value (shorthand for setValue(originalValue)). */
@@ -53,10 +63,78 @@ const NOOP_OVERRIDE: EditableFieldOverride = {
   originalValue: '',
   rawOriginalValue: '',
   fieldType: 'plain',
+  shownBy: 'none',
   setValue() {},
   setDiffHtml() {},
   restore() {},
   release() {},
+}
+
+/**
+ * An element that shows the field, and what the editor writes into it.
+ */
+type OverridePlace = {
+  element: HTMLElement
+  /** Shown with `<BlokkliEditable>`, which renders the value itself. */
+  isComponent: boolean
+  /**
+   * Write into the element, keeping Vue's nodes aside on the first write.
+   * Markup is sanitised.
+   */
+  write(property: 'textContent' | 'innerHTML', value: string): void
+  /**
+   * Re-insert the preserved original child nodes, undoing a write without
+   * destroying Vue's node identity; unless the component re-rendered the
+   * element since, which leaves it as it is. Returns true if a write was undone.
+   */
+  reattach(): boolean
+}
+
+function createPlace(
+  element: HTMLElement,
+  isComponent: boolean,
+): OverridePlace {
+  // The element's Vue-managed child nodes, captured before the first write that
+  // replaces them (a diff preview, or a value written to the DOM directly). We
+  // keep the live node objects (not a clone) so that re-inserting them in
+  // restore() preserves Vue's vnode → element references — a fresh
+  // textContent/innerHTML write would detach them for good, and every later
+  // render (the stored value, an undo) would patch a node no longer in the
+  // document, e.g. one rendered with `{{ title }}`.
+  let savedNodes: ChildNode[] | null = null
+
+  // The child nodes of the last write. If the element no longer holds them, its
+  // component re-rendered it in the meantime (`v-text` and `v-html` replace the
+  // children), and the saved nodes are outdated.
+  let writtenNodes: ChildNode[] = []
+
+  return {
+    element,
+    isComponent,
+    write(property, value) {
+      savedNodes ??= Array.from(element.childNodes)
+      if (property === 'textContent') {
+        element.textContent = value
+      } else {
+        setSanitizedHtml(element, value, 'richText')
+      }
+      writtenNodes = Array.from(element.childNodes)
+    },
+    reattach() {
+      if (!savedNodes) {
+        return false
+      }
+      const current = element.childNodes
+      const isWritten =
+        current.length === writtenNodes.length &&
+        writtenNodes.every((node, i) => current[i] === node)
+      if (isWritten) {
+        element.replaceChildren(...savedNodes)
+      }
+      savedNodes = null
+      return true
+    },
+  }
 }
 
 /**
@@ -72,22 +150,52 @@ const NOOP_OVERRIDE: EditableFieldOverride = {
  *   reactively into the component's props. No DOM is touched and diff markup
  *   cannot render (`setDiffHtml` is a no-op) — only real values.
  *
- * If neither strategy applies or the field type is unsupported (e.g.
- * 'table'), returns a no-op override with empty values.
+ * A field can be shown in several places: each of them shows the preview.
+ *
+ * If neither strategy applies, the override previews nothing: nothing shows
+ * the field (a block that a field in proxy mode renders as a page of its
+ * band only). Its values are still the field's, so that a caller can tell
+ * whether a new value is a change. A field without a config or of a type
+ * that isn't supported (e.g. 'table') has a no-op override with empty values.
+ *
+ * The override is resolved for the page as it is now: what shows the field,
+ * its elements and the values to put back. When the field's block is rendered
+ * anew (a field in proxy mode shows another block), restore it and create
+ * another one with `createEditableFieldOverride`.
  */
 export function useEditableFieldOverride(
   fieldName: string,
   host: EntityContext,
 ): EditableFieldOverride {
+  return createEditableFieldOverride(useBlokkli(), fieldName, host)
+}
+
+/** The providers an override works with. */
+export type EditableFieldOverrideApp = Pick<
+  BlokkliApp,
+  | 'eventBus'
+  | 'state'
+  | 'types'
+  | 'definitions'
+  | 'directive'
+  | 'fieldValue'
+  | 'blocks'
+>
+
+/**
+ * `useEditableFieldOverride` for after a component's setup, where the editor's
+ * app can't be injected any more.
+ */
+export function createEditableFieldOverride(
+  app: EditableFieldOverrideApp,
+  fieldName: string,
+  host: EntityContext,
+): EditableFieldOverride {
   const { eventBus, state, types, definitions, directive, fieldValue, blocks } =
-    useBlokkli()
+    app
 
   // Get field config.
-  const cfg = types.editableFieldConfig.forName(
-    host.type,
-    host.bundle,
-    fieldName,
-  )
+  const cfg = types.getEditableField(host, fieldName)
   if (!cfg || cfg.type === 'table') {
     return NOOP_OVERRIDE
   }
@@ -217,20 +325,23 @@ export function useEditableFieldOverride(
     }
   }
 
-  // Resolve the element and editable data.
-  const el = directive.findEditableElement(fieldName, host)
-  if (!el) {
+  // Resolve the elements that show the field.
+  const mainElement = directive.findEditableElement(fieldName, host)
+  if (!mainElement) {
     // Props-based strategy: the field is not rendered with the editable
     // directive, but its value flows into the component via propsFieldMapping.
     // Everything goes through the reactive prop — the DOM is never touched.
     if (!matchingProp) {
-      return NOOP_OVERRIDE
+      // Nothing shows the field: there is nothing to preview in. What is
+      // stored is still its value.
+      return { ...NOOP_OVERRIDE, originalValue, rawOriginalValue, fieldType }
     }
     return {
       element: null,
       originalValue,
       rawOriginalValue,
       fieldType,
+      shownBy: 'prop',
       setValue: (value) => setMutatedProp(toShown(value)),
       // Diff markup needs an element to render into; a prop can only carry a
       // real value (the component may escape it, e.g. via v-text).
@@ -239,139 +350,102 @@ export function useEditableFieldOverride(
       release() {},
     }
   }
-  // Re-assign after guard so TypeScript knows it's defined inside closures.
-  const element: HTMLElement = el
 
-  const editableData = directive.findEditable(fieldName, host)
-  const isComponent = !!editableData?.isComponent
+  const places = directive
+    .findEditablePlaces(fieldName, host)
+    .map((place) => createPlace(place.element, place.isComponent))
   const usesMutatedProps = !!matchingProp
-  const usesDirectDom = !isComponent && !matchingProp
+  const hasComponent = places.some((place) => place.isComponent)
 
-  // The element's Vue-managed child nodes, captured before the first write that
-  // replaces them (a diff preview, or a value written to the DOM directly). We
-  // keep the live node objects (not a clone) so that re-inserting them in
-  // restore() preserves Vue's vnode → element references — a fresh
-  // textContent/innerHTML write would detach them for good, and every later
-  // render (the stored value, an undo) would patch a node no longer in the
-  // document, e.g. one rendered with `{{ title }}`.
-  let savedNodes: ChildNode[] | null = null
+  /** The places that nothing renders anew: the preview is written into them. */
+  const directPlaces = usesMutatedProps
+    ? []
+    : places.filter((place) => !place.isComponent)
 
-  // The child nodes of the last write. If the element no longer holds them, its
-  // component re-rendered it in the meantime (`v-text` and `v-html` replace the
-  // children), and the saved nodes are outdated.
-  let writtenNodes: ChildNode[] = []
-
-  /**
-   * Write into the element, keeping Vue's nodes aside on the first write.
-   * Markup is sanitised.
-   */
-  function writeDom(property: 'textContent' | 'innerHTML', value: string) {
-    savedNodes ??= Array.from(element.childNodes)
-    if (property === 'textContent') {
-      element.textContent = value
-    } else {
-      setSanitizedHtml(element, value, 'richText')
-    }
-    writtenNodes = Array.from(element.childNodes)
-  }
-
-  /**
-   * Re-insert the preserved original child nodes, undoing a write without
-   * destroying Vue's node identity; unless the component re-rendered the
-   * element since, which leaves it as it is. Returns true if a write was undone.
-   */
-  function reattachOriginalNodes(): boolean {
-    if (!savedNodes) {
-      return false
-    }
-    const current = element.childNodes
-    const isWritten =
-      current.length === writtenNodes.length &&
-      writtenNodes.every((node, i) => current[i] === node)
-    if (isWritten) {
-      element.replaceChildren(...savedNodes)
-    }
-    savedNodes = null
-    return true
-  }
-
-  function setValue(value: string): void {
-    element.removeAttribute('data-bk-diff-active')
-
-    if (usesDirectDom) {
-      writeDom(fieldType === 'plain' ? 'textContent' : 'innerHTML', value)
-      return
-    }
-
-    // The reactive strategies patch Vue's nodes: if a diff preview is active,
-    // put them back first.
-    reattachOriginalNodes()
-
-    if (usesMutatedProps) {
-      setMutatedProp(toShown(value))
-    }
-
-    if (isComponent) {
+  /** Tell the components what to show; null for the stored value again. */
+  function updateComponents(value: string | null) {
+    if (hasComponent) {
       eventBus.emit('editable:update', {
         name: fieldName,
         entityUuid: host.uuid,
-        value: toShown(value),
+        value,
       })
+    }
+  }
+
+  function setValue(value: string): void {
+    for (const place of places) {
+      place.element.removeAttribute('data-bk-diff-active')
+      if (directPlaces.includes(place)) {
+        place.write(fieldType === 'plain' ? 'textContent' : 'innerHTML', value)
+      } else {
+        // The reactive strategies patch Vue's nodes: if a diff preview is
+        // active, put them back first.
+        place.reattach()
+      }
+    }
+
+    if (usesMutatedProps || hasComponent) {
+      const shown = toShown(value)
+      setMutatedProp(shown)
+      updateComponents(shown)
     }
   }
 
   function setDiffHtml(html: string): void {
-    element.setAttribute('data-bk-diff-active', '')
-    // Use innerHTML directly so the <ins>/<del> tags render as markup rather than
-    // being escaped by a v-text binding. The original nodes are kept aside once
-    // (never the diff markup itself on re-apply, nor what another override wrote
-    // in between, e.g. the editable overlay opened from the diff) and are
-    // re-inserted verbatim by restore(), so Vue's vnode references survive and
-    // there is no VDOM/DOM mismatch to repair afterwards.
-    writeDom('innerHTML', html)
+    for (const place of places) {
+      place.element.setAttribute('data-bk-diff-active', '')
+      // Use innerHTML directly so the <ins>/<del> tags render as markup rather
+      // than being escaped by a v-text binding. The original nodes are kept
+      // aside once (never the diff markup itself on re-apply, nor what another
+      // override wrote in between, e.g. the editable overlay opened from the
+      // diff) and are re-inserted verbatim by restore(), so Vue's vnode
+      // references survive and there is no VDOM/DOM mismatch to repair
+      // afterwards.
+      place.write('innerHTML', html)
+    }
   }
 
   function restore(): void {
-    const wasDiffActive = element.hasAttribute('data-bk-diff-active')
-    element.removeAttribute('data-bk-diff-active')
+    // A diff is written into every place, or none.
+    let wasDiff = false
+    for (const place of places) {
+      const isDiff = place.element.hasAttribute('data-bk-diff-active')
+      place.element.removeAttribute('data-bk-diff-active')
+      // Re-insert the exact original nodes, if a diff preview or a direct write
+      // replaced them. This restores the DOM *and* Vue's node identity, so
+      // subsequent reactive patches (e.g. inline edits) land on live nodes.
+      const reattached = place.reattach()
+      wasDiff ||= isDiff && reattached
+    }
 
-    // Re-insert the exact original nodes, if a diff preview or a direct write
-    // replaced them. This restores the DOM *and* Vue's node identity, so
-    // subsequent reactive patches (e.g. inline edits) land on live nodes. For
-    // the direct DOM strategy that's all there is to undo; setDiffHtml never
-    // touched mutatedItemProps either.
-    const reattached = reattachOriginalNodes()
-    if (usesDirectDom || (wasDiffActive && reattached)) {
+    // That's all there is to undo of a diff: it never touches the props or the
+    // components.
+    if (wasDiff) {
       return
     }
 
-    // setValue path: undo the live-preview write via the same strategy used to
-    // apply it.
+    // setValue path: undo the live-preview write via the same strategies used
+    // to apply it.
     if (usesMutatedProps) {
       restoreMutatedProp()
     }
-
-    if (isComponent) {
-      eventBus.emit('editable:update', {
-        name: fieldName,
-        entityUuid: host.uuid,
-        value: originalValue,
-      })
-    }
+    updateComponents(null)
   }
 
   function release(): void {
-    if (usesDirectDom) {
-      element.removeAttribute('data-bk-diff-active')
-      reattachOriginalNodes()
+    for (const place of directPlaces) {
+      place.element.removeAttribute('data-bk-diff-active')
+      place.reattach()
     }
   }
 
   return {
-    element,
+    element: mainElement,
     originalValue,
     rawOriginalValue,
     fieldType,
+    shownBy: 'element',
     setValue,
     setDiffHtml,
     restore,

@@ -73,8 +73,12 @@ export function buildPageStructure(app: BlokkliApp): PageStructure {
   }
 
   // Collect entity-level content fields (page entity itself).
-  const entityEditableConfigs = app.types.editableFieldConfig
-    .forEntityTypeAndBundle(entityType, entityBundle)
+  const entityEditableConfigs = app.types
+    .getEditableFields({
+      type: entityType,
+      bundle: entityBundle,
+      uuid: pageUuid,
+    })
     .filter((f) => f.type !== 'table')
 
   let entityContentFields: Record<string, string> | undefined

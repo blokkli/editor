@@ -7,7 +7,8 @@
 # Installs into a scratch sandbox instead of the dev site's database, seeds
 # test/e2e-drupal/content and writes the template to
 # sandbox/drupal/sandboxes/_template/e2e. The E2E specs copy it into their
-# sandboxes (test/e2e-drupal/support/sandbox.ts).
+# sandboxes (test/e2e-drupal/support/sandbox.ts). The fixtures' compositions
+# are compiled and signed first, by the frontend's daemon, as in `ddev bake`.
 
 set -euo pipefail
 
@@ -18,6 +19,15 @@ directory="$PWD/sandboxes/$id"
 files="$PWD/web/sites/default/files/sandboxes/$id"
 template="$PWD/sandboxes/_template/e2e"
 start=$(date +%s)
+content=/var/www/html/test/e2e-drupal/content
+
+compositions=$(mktemp)
+trap 'rm -f "$compositions"' EXIT
+bash /var/www/html/.ddev/compile-compositions.sh "$content" "$compositions" http://127.0.0.1:3000
+seed_options=(--content="$content")
+if [ -s "$compositions" ]; then
+  seed_options+=(--compositions="$compositions")
+fi
 
 rm -rf "$directory" "$files"
 mkdir -p "$directory/private" "$directory/tmp"
@@ -31,7 +41,7 @@ drush --uri="$uri" site:install --existing-config --yes
 # detail pages.
 drush --uri="$uri" pm:install --yes paragraphs_blokkli_deepl_test blokkli_playground_test
 drush --uri="$uri" cache:rebuild
-drush --uri="$uri" blokkli-playground:seed --content=/var/www/html/test/e2e-drupal/content
+drush --uri="$uri" blokkli-playground:seed "${seed_options[@]}"
 drush --uri="$uri" search-api:index
 drush --uri="$uri" cache:rebuild
 drush --uri="$uri" blokkli-playground:template "$template"

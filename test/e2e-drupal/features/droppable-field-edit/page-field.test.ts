@@ -1,7 +1,8 @@
 import { setup } from '@nuxt/test-utils/e2e'
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest'
 import type { Page } from 'playwright-core'
-import { mediaLibraryItem } from '../../support/dropAreas'
+import { mediaId } from '../../support/dropAreas'
+import { droppableList, listedIds } from '../../support/droppable'
 import { emitEvent } from '../../support/events'
 import {
   resetSandbox,
@@ -15,17 +16,6 @@ import { editorPath, openEditor } from '../../support/session'
 const HERO = seedUuid('node', 'hero')
 const PATH = editorPath('/en/news/hero', 'hero')
 
-const LIST = '[data-test="droppable-field-edit-list"]'
-
-/** The ID of a media in the media library. */
-async function mediaId(page: Page, name: string): Promise<string> {
-  const item = await mediaLibraryItem(page, name)
-  if (item.itemType !== 'media_library') {
-    throw new Error(`${name} is no media.`)
-  }
-  return item.mediaId
-}
-
 /** Opens the dialog of the hero image, as a double-click on it does. */
 function openHeroImage(page: Page): Promise<void> {
   return emitEvent(page, 'droppable:open', {
@@ -33,15 +23,6 @@ function openHeroImage(page: Page): Promise<void> {
     entityType: 'node',
     fieldName: 'field_hero_image',
   })
-}
-
-/** The IDs of the items that the dialog lists. */
-function listedIds(page: Page): Promise<(string | null)[]> {
-  return page
-    .locator(`${LIST} [data-test="droppable-field-edit-item"]`)
-    .evaluateAll((items) =>
-      items.map((item) => item.getAttribute('data-test-id')),
-    )
 }
 
 /**
@@ -71,7 +52,7 @@ describe('Editing a field of the page', async () => {
     const close = page.locator('[data-test="artboard-tooltip-close"]')
     if (await close.isVisible()) {
       await close.click()
-      await page.locator(LIST).waitFor({ state: 'detached' })
+      await droppableList(page).waitFor({ state: 'detached' })
     }
   })
 

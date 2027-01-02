@@ -159,6 +159,19 @@ export interface BlokkliAdapter<T> {
   getBlokkliUsers?: () => Promise<BlokkliUser[]>
 
   /**
+   * Get a token that lets the user into a route of Nuxt's server, for one
+   * purpose: `agent` (the agent's WebSocket and routes) or `composition` (the
+   * compile route of compositions).
+   *
+   * The token is `<timestamp>:<nonce>:<purpose>:<hmac>`, the HMAC-SHA256 of
+   * the first three parts with the secret the backend shares with Nuxt's
+   * server (`runtimeConfig.blokkli.authSecret`). It's valid for five minutes,
+   * and only for its purpose. The backend makes one only for a user with the
+   * purpose's permission, and returns null otherwise.
+   */
+  getAuthToken?: (purpose: string) => Promise<string | null>
+
+  /**
    * Get disabled features at runtime.
    *
    * For example, the "Translation" feature can be disabled if the current

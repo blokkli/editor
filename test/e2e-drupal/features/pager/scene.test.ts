@@ -257,8 +257,10 @@ describe('A field in proxy mode whose slot renders the shown block', async () =>
     expect(await registeredAs(page, ACCORDION)).toBe('page')
     expect(await registeredAs(page, IMAGE)).toBe('page')
 
-    // The split layout shows one section while editing.
-    expect(await section(page, ACCORDION).count()).toBe(0)
+    // The split layout shows one section while editing. It renders the other
+    // ones out of sight, for what reads the page.
+    expect(await section(page, ACCORDION).count()).toBe(1)
+    expect(await section(page, ACCORDION).isVisible()).toBe(false)
     const bandBox = (await band(page, SPLIT).boundingBox())!
     const sectionBox = (await section(page, TEASER).boundingBox())!
     expect(sectionBox.y).toBeGreaterThanOrEqual(bandBox.y + bandBox.height)
@@ -325,7 +327,7 @@ describe('A field in proxy mode whose slot renders the shown block', async () =>
     await expect.poll(() => selectedUuids(page)).toEqual([IMAGE])
     await expect.poll(() => registeredAsSection(page, IMAGE)).toBe(true)
     expect(await registeredAs(page, TEASER)).toBe('page')
-    expect(await section(page, TEASER).count()).toBe(0)
+    expect(await section(page, TEASER).isVisible()).toBe(false)
   })
 
   test('a drag of the shown section shows what it starts on: the section, or its page', async () => {

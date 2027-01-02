@@ -1,10 +1,6 @@
-import type { PageContext } from '../../shared/types'
+import type { StablePageContext } from '../../shared/types'
 import type { ResolvedSkill, SkillDefinition } from '../skills/types'
 import { skills } from '#blokkli-build/agent-server'
-
-/**
- * Resolve the configured skills against the current page context.
- */
 
 /**
  * Resolve a skill label to a string, optionally using the given language.
@@ -24,7 +20,7 @@ export function resolveSkillLabel(
  * Resolve skills for the given page context.
  * Calls getContents on each skill and filters out nulls.
  */
-export function resolveSkills(context: PageContext): ResolvedSkill[] {
+export function resolveSkills(context: StablePageContext): ResolvedSkill[] {
   return skills
     .map((skill) => {
       const content = skill.getContents(context)

@@ -1,5 +1,5 @@
 import { defineConfig, type MarkdownRenderer } from 'vitepress'
-import features from './../../.nuxt/blokkli/features-data.json'
+import features from './../../.nuxt/blokkli/features-data.json' with { type: 'json' }
 import fs from 'fs'
 import path from 'path'
 
@@ -29,8 +29,8 @@ const featureMenuItems = features
 
 const getTypeFiles = () => {
   const allFiles = TYPE_FILES.flatMap((relativePath) => {
-    const rootPath = path.resolve(__dirname, '../..')
-    const filePath = path.resolve(__dirname, relativePath)
+    const rootPath = path.resolve(import.meta.dirname, '../..')
+    const filePath = path.resolve(import.meta.dirname, relativePath)
     const githubUrl = filePath.replace(
       rootPath,
       'https://www.github.com/blokkli/editor/tree/main',
@@ -61,7 +61,7 @@ const getTypeFiles = () => {
 const typesMap = getTypeFiles()
 
 const getAdapterDocs = () => {
-  const adapterDocsPath = path.resolve(__dirname, '../adapter')
+  const adapterDocsPath = path.resolve(import.meta.dirname, '../adapter')
   const files = fs.readdirSync(adapterDocsPath)
 
   // Exclude overview and minimal-example as they're listed separately
@@ -82,7 +82,7 @@ const getAdapterDocs = () => {
 const adapterDocs = getAdapterDocs()
 
 const getPluginDocs = () => {
-  const pluginDocsPath = path.resolve(__dirname, '../plugins')
+  const pluginDocsPath = path.resolve(import.meta.dirname, '../plugins')
   const files = fs.readdirSync(pluginDocsPath)
 
   return files
@@ -248,6 +248,16 @@ export default defineConfig({
           ],
         },
         {
+          text: 'Composition',
+          collapsed: true,
+          items: [
+            { text: 'Overview', link: '/modules/composition/' },
+            { text: 'Setup', link: '/modules/composition/setup' },
+            { text: "The Site's Files", link: '/modules/composition/site' },
+            { text: 'Components', link: '/modules/composition/components' },
+          ],
+        },
+        {
           text: 'Drupal',
           collapsed: true,
           items: [
@@ -301,6 +311,7 @@ export default defineConfig({
           items: [
             { text: 'Configuration', link: '/configuration' },
             { text: 'Security', link: '/security' },
+            { text: 'CLI', link: '/cli' },
           ],
         },
         {
@@ -319,6 +330,7 @@ export default defineConfig({
             { text: 'Hydration', link: '/define-blokkli/hydration' },
             { text: 'Block Context', link: '/define-blokkli/block-context' },
             { text: 'Editable / Droppable', link: '/define-blokkli/editable' },
+            { text: 'Clickable', link: '/define-blokkli/clickable' },
             { text: 'Editor behaviour', link: '/define-blokkli/editor' },
             { text: 'Icons', link: '/define-blokkli/icons' },
             { text: 'Proxy Mode', link: '/define-blokkli/proxy-mode' },

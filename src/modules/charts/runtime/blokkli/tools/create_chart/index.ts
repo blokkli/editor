@@ -21,10 +21,10 @@ const paramsSchema = z.object({
 
 export default defineBlokkliAgentTool({
   name: 'create_chart',
+  summary: 'Create a chart: bar, line, area, pie and more.',
   description:
     'Create a new chart on the page. Series colors are auto-assigned if omitted. For pie/donut/radialBar charts, only the first series is used and each category gets its own color (auto-assigned if categoryColors is omitted). Use get_chart_type_options to discover available typeOptions for the chosen chart type before setting them.',
   category: 'mutation',
-  prunedSummary: (r) => (r.success ? 'created chart' : 'rejected'),
   modes: ['editing'],
   lazy: true,
   label($t) {

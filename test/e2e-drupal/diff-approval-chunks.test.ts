@@ -2,7 +2,15 @@ import { setup } from '@nuxt/test-utils/e2e'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import type { Page, Locator } from 'playwright-core'
 import { addBlock } from './support/blocks'
-import { applyChunkFieldDiff, applyDiff, cancelDiff } from './support/diff'
+import {
+  applyChunkFieldDiff,
+  applyDiff,
+  cancelDiff,
+  diffPanel,
+  diffRows,
+  diffSegmentRow,
+  rejectDiffSegment,
+} from './support/diff'
 import { openSidebar } from './support/sidebar'
 import { editableState, blockHost, storedFieldValue } from './support/editable'
 import { nextMutation } from './support/mutations'
@@ -37,23 +45,6 @@ describe('DiffApproval chunk-level approval', async () => {
     return page.locator('[data-test="diff-approval-highlight-item"]')
   }
 
-  function segmentRect(segmentId: string): Locator {
-    return page.locator(
-      `[data-test="diff-approval-highlight-item"][data-test-segment-id="${segmentId}"]`,
-    )
-  }
-
-  /** Click a segment's overlay to activate it, then click the toggle pill. */
-  async function rejectSegment(segmentId: string): Promise<void> {
-    const rect = segmentRect(segmentId)
-    await rect.locator('button').first().click() // activate
-    await rect.locator('button').nth(1).waitFor({ state: 'visible' }) // toggle pill appears
-    await rect.locator('button').nth(1).click() // toggle → reject
-    await expect
-      .poll(() => rect.getAttribute('data-test-selected'))
-      .toBe('false')
-  }
-
   beforeAll(async () => {
     resetSandbox(sandbox)
     page = await openEditor(
@@ -84,13 +75,33 @@ describe('DiffApproval chunk-level approval', async () => {
       after,
     })
 
-    await page.locator('[data-test="diff-approval-toolbar"]').waitFor()
+    await diffPanel(page).waitFor()
 
     // 5 chunks: <p>Intro</p>, three <li>, <p>Outro</p>. The <ul> wrapper is
     // not toggleable — it's structure, not a choice.
     await expect.poll(() => highlightItems().count()).toBe(5)
     expect(await highlightItems().first().getAttribute('data-test-kind')).toBe(
       'segment',
+    )
+
+    // The list has a row per chunk, in the text's order, each with its own
+    // change: what goes and what comes.
+    expect(
+      await diffRows(page).evaluateAll((rows) =>
+        rows.map((row) => row.getAttribute('data-test-key')),
+      ),
+    ).toEqual(['0:0', '0:1/0', '0:1/1', '0:1/2', '0:2'])
+    const second = diffSegmentRow(page, '1/1')
+    expect(await second.getAttribute('data-test-kind')).toBe('segment')
+    expect(await second.textContent()).toContain('Bullet B')
+    expect(await second.textContent()).not.toContain('Bullet A')
+    expect((await second.locator('ins').allTextContents()).join('')).toContain(
+      'new',
+    )
+    expect(await second.locator('del').count()).toBe(0)
+    const intro = diffSegmentRow(page, '0')
+    expect((await intro.locator('del').allTextContents()).join('')).toContain(
+      'Intro',
     )
 
     await cancelDiff(page)
@@ -117,12 +128,12 @@ describe('DiffApproval chunk-level approval', async () => {
       after,
     })
 
-    await page.locator('[data-test="diff-approval-toolbar"]').waitFor()
+    await diffPanel(page).waitFor()
     await expect.poll(() => highlightItems().count()).toBe(5)
 
     // Reject the middle <li> — segment id "1/1" (top-level block 1 is the
     // <ul>, child 1 is the second <li>).
-    await rejectSegment('1/1')
+    await rejectDiffSegment(page, '1/1')
 
     const stored = nextMutation(page, 'pbUpdateFieldValue')
     await applyDiff(page)

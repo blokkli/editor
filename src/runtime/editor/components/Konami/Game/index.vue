@@ -994,13 +994,6 @@ onMounted(async () => {
   keyboard.lockKeyboardEvents('konami')
   document.addEventListener('keydown', handleKeyPress, { capture: true })
 
-  console.log(
-    'Virtual screen resolution:',
-    canvasWidth.value,
-    'x',
-    canvasHeight.value,
-  )
-
   await initIcons()
   await initLogo()
 

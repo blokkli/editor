@@ -31,11 +31,14 @@
           <Icon name="bk_mdi_chevron_backward" />
           <span>{{ $t('tourPrev', 'Previous') }}</span>
           <Tooltip
-            :label="$t('arrowRight', 'Arrow Right')"
+            :label="$t('arrowLeft', 'Arrow Left')"
             placement="below-left"
           >
             <template #shortcut>
-              <ShortcutIndicator label="Prev Tour Item" key-code="ArrowLeft" />
+              <ShortcutIndicator
+                :label="$t('tourPrevStep', 'Previous tour step')"
+                key-code="ArrowLeft"
+              />
             </template>
           </Tooltip>
         </button>
@@ -48,11 +51,14 @@
           <span>{{ $t('tourNext', 'Next') }}</span>
           <Icon name="bk_mdi_chevron_forward" />
           <Tooltip
-            :label="$t('arrowLeft', 'Arrow Left')"
+            :label="$t('arrowRight', 'Arrow Right')"
             placement="below-right"
           >
             <template #shortcut>
-              <ShortcutIndicator label="Next Tour Item" key-code="ArrowRight" />
+              <ShortcutIndicator
+                :label="$t('tourNextStep', 'Next tour step')"
+                key-code="ArrowRight"
+              />
             </template>
           </Tooltip>
         </button>

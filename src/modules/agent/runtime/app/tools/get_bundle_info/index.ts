@@ -3,7 +3,7 @@ import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
 import { getRuntimeOptionValue } from '#blokkli/runtime-helpers'
 import { blockOptionsMapSchema } from '../schemas'
 import type { BlockOptionsMap } from '../schemas'
-import { extractOptionLabels, getResolvedOptions } from '../helpers'
+import { buildBlockOptionEntry, getResolvedOptions } from '../helpers'
 import type { BlockBundleWithNested } from '#blokkli-build/generated-types'
 
 export const paramsSchema = z.object({
@@ -76,6 +76,7 @@ export const resultSchema = z.object({
 
 export default defineBlokkliAgentTool({
   name: 'get_bundle_info',
+  summary: 'The bundles a field takes, with their fields and options.',
   description:
     'Get detailed information about which paragraph types can be added to a specific field, including their content fields and paragraph fields (for nested paragraphs).',
   category: 'query',
@@ -171,34 +172,11 @@ export default defineBlokkliAgentTool({
                 opt.option,
                 opt.option.default,
               )
-              const entry: BlockOptionsMap[string] = {
-                type: opt.option.type,
-                label: ctx.app.definitions.resolveDefinitionString(
-                  opt.option.label,
-                ),
-                currentValue: resolvedValue ?? '',
-              }
-              if (opt.option.description) {
-                entry.description = ctx.app.definitions.resolveDefinitionString(
-                  opt.option.description,
-                )
-              }
-              const labels = extractOptionLabels(opt.option)
-              if (labels) {
-                entry.options = labels
-              }
-              const optMin = (opt.option as { min?: unknown }).min
-              const optMax = (opt.option as { max?: unknown }).max
-              if (typeof optMin === 'number') {
-                entry.min = optMin
-              }
-              if (typeof optMax === 'number') {
-                entry.max = optMax
-              }
-              if ('step' in opt.option && opt.option.type === 'range') {
-                entry.step = opt.option.step
-              }
-              options[opt.property] = entry
+              options[opt.property] = buildBlockOptionEntry(
+                opt.option,
+                resolvedValue ?? '',
+                ctx.app.definitions.resolveDefinitionString,
+              )
             }
           }
         }

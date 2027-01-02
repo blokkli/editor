@@ -1,61 +1,78 @@
 <template>
-  <slot
-    v-if="!isGlobalProxyMode && !rendersPager"
-    :items="filteredList"
-    :shown-index="null"
-  />
-  <Component
-    :is="DraggableList"
-    v-if="rendersEditorList"
-    :list="filteredList"
-    :name
-    :entity
-    :field-key
-    :allowed-fragments
-    :nesting-level
-    :drop-alignment
-    :field-list-type
-    :class="proxyMode ? attrs.class : [attrs.class, editorListClass]"
-    :list-class="proxyMode ? editorListClass : undefined"
-    :is-nested
-    :z-index
-    :language="providerEntity?.language"
-    :proxy-mode
-    :tag
-    :global-proxy-mode="!!isGlobalProxyMode"
-    :should-render-item="shouldRenderItem"
-  >
-    <!-- The slot renders the shown block below the band. -->
-    <template v-if="rendersSlot" #default="slotProps">
-      <slot v-bind="slotProps" />
-    </template>
-  </Component>
-  <component
-    :is="tag"
-    v-else-if="
-      !editOnly &&
-      (filteredList.length || isEditing || isPreview) &&
-      !proxyMode &&
-      !isGlobalProxyMode
-    "
-    :class="[
-      attrs.class,
-      {
-        [nonEmptyClass]: filteredList.length,
-      },
-      listClass,
-    ]"
-  >
-    <BlokkliItem
-      v-for="(item, i) in filteredList"
-      :key="item.uuid + fieldListType"
-      v-bind="item"
-      :parent-type
-      :data-bk-uuid="isPreview ? item.uuid : undefined"
-      :index="i"
+  <!-- Measuring: the field the editor measures in renders what it asked for. -->
+  <template v-if="isMeasuring">
+    <component
+      :is="tag"
+      v-if="measured"
+      :class="[attrs.class, listClass, nonEmptyClass]"
+    >
+      <component
+        :is="measured.component"
+        :key="measured.id"
+        v-bind="measured.props"
+        @ready="measured.ready"
+      />
+    </component>
+  </template>
+  <template v-else>
+    <slot
+      v-if="!isGlobalProxyMode && !rendersPager"
+      :items="filteredList"
+      :shown-index="null"
     />
-  </component>
-  <slot v-if="!isGlobalProxyMode" name="after" :items="filteredList" />
+    <component
+      :is="DraggableList"
+      v-if="rendersEditorList"
+      :list="filteredList"
+      :name
+      :entity
+      :field-key
+      :allowed-fragments
+      :nesting-level
+      :drop-alignment
+      :field-list-type
+      :class="proxyMode ? attrs.class : [attrs.class, editorListClass]"
+      :list-class="proxyMode ? editorListClass : undefined"
+      :is-nested
+      :z-index
+      :language="providerEntity?.language"
+      :proxy-mode
+      :tag
+      :global-proxy-mode="!!isGlobalProxyMode"
+      :should-render-item="shouldRenderItem"
+    >
+      <!-- The slot renders the shown block below the band. -->
+      <template v-if="rendersSlot" #default="slotProps">
+        <slot v-bind="slotProps" />
+      </template>
+    </component>
+    <component
+      :is="tag"
+      v-else-if="
+        !editOnly &&
+        (filteredList.length || isEditing || isPreview) &&
+        !proxyMode &&
+        !isGlobalProxyMode
+      "
+      :class="[
+        attrs.class,
+        {
+          [nonEmptyClass]: filteredList.length,
+        },
+        listClass,
+      ]"
+    >
+      <BlokkliItem
+        v-for="(item, i) in filteredList"
+        :key="item.uuid + fieldListType"
+        v-bind="item"
+        :parent-type
+        :data-bk-uuid="isPreview ? item.uuid : undefined"
+        :index="i"
+      />
+    </component>
+    <slot v-if="!isGlobalProxyMode" name="after" :items="filteredList" />
+  </template>
 </template>
 
 <script lang="ts" setup>
@@ -74,6 +91,7 @@ import {
   INJECT_FIELD_LIST_TYPE,
   INJECT_FIELD_Z_INDEX,
   INJECT_IS_EDITING,
+  INJECT_IS_NOT_SHOWN,
   INJECT_IS_OUTSIDE_STATE,
   INJECT_IS_NESTED,
   INJECT_IS_PREVIEW,
@@ -87,6 +105,7 @@ import {
   INJECT_GLOBAL_PROXY_MODE,
   INJECT_FIELD_USES_PROXY,
   INJECT_FIELD_PARENT_TYPE,
+  INJECT_MEASURE_TARGET,
 } from '../helpers/injections'
 import type { FieldDropAlignment } from '#blokkli/types/field'
 import type { VueClassProp } from '#blokkli/types/vue'
@@ -230,6 +249,7 @@ defineSlots<{
 const isEditing = inject(INJECT_IS_EDITING, false)
 const isGlobalProxyMode = inject(INJECT_GLOBAL_PROXY_MODE, null)
 const isOutsideState = inject(INJECT_IS_OUTSIDE_STATE, false)
+const isNotShown = inject(INJECT_IS_NOT_SHOWN, false)
 const isPreview = inject(INJECT_IS_PREVIEW, null)
 const isNested = inject(INJECT_IS_NESTED, false)
 const nestingLevel = inject(INJECT_NESTING_LEVEL, 0)
@@ -240,6 +260,17 @@ const entity = inject(INJECT_ENTITY_CONTEXT)
 if (!entity) {
   throw new Error('Missing entity context.')
 }
+
+// In the measuring mode: what the editor asked this field to render, if
+// anything.
+const measure = inject(INJECT_MEASURE_TARGET, null)
+const isMeasuring = !!measure
+const measured = computed(() => {
+  const target = measure?.value
+  return target && target.host === entity.uuid && target.field === props.name
+    ? target
+    : null
+})
 
 // The type of the block that holds the field: its blocks are nested in it.
 const parentType = isNested ? entity.bundle : ''
@@ -307,13 +338,13 @@ function filterVisible(
 }
 
 const filteredList = computed<FieldListItemTyped[]>(() => {
-  if (
-    mutatedFields &&
-    !isOutsideState &&
-    editContext &&
-    fieldKey.value &&
-    (isPreview?.value || isEditing)
-  ) {
+  // The field's blocks come from the edit state where the editor renders the
+  // field, and in a block that it renders out of sight: while editing, a
+  // block's props don't have the blocks of its fields.
+  const readsEditState =
+    isNotShown || (!isOutsideState && (isPreview?.value || isEditing))
+
+  if (mutatedFields && editContext && fieldKey.value && readsEditState) {
     return ((mutatedFields[fieldKey.value] || {}).list || []).map((v) => {
       const mutatedOptions = editContext.mutatedOptions[v.uuid] || {}
       return {
@@ -334,7 +365,7 @@ const filteredList = computed<FieldListItemTyped[]>(() => {
 const editorListClass = computed(() => [
   props.listClass,
   props.editClass,
-  { [props.nonEmptyClass]: filteredList.value.length },
+  { [props.nonEmptyClass]: filteredList.value.length > 0 },
 ])
 
 provide(INJECT_IS_NESTED, true)

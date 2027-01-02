@@ -2,7 +2,7 @@ import { setup } from '@nuxt/test-utils/e2e'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import type { Page } from 'playwright-core'
 import { getHostContext, editorPath, openEditor } from './support/session'
-import { addBlock } from './support/blocks'
+import { addBlock, blockCount } from './support/blocks'
 import {
   editableState,
   editableText,
@@ -20,13 +20,17 @@ import {
   applyChunkFieldDiff,
   cancelDiff,
   applyDiff,
+  currentDiffRow,
+  diffPanel,
+  diffRows,
   editDiff,
   editDiffFromHighlight,
 } from './support/diff'
-import { undo } from './support/toolbar'
+import { pressShortcut } from './support/keyboard'
+import { toolbarButton, undo } from './support/toolbar'
 import { openSidebar } from './support/sidebar'
 import type { EntityContext } from '../../src/runtime/types'
-import { nextMutation } from './support/mutations'
+import { countMutations, nextMutation } from './support/mutations'
 import { resetSandbox, sandboxHost, workerSandbox } from './support/sandbox'
 
 /**
@@ -184,6 +188,10 @@ describe('DiffApproval manual edit', async () => {
     // Reject the active (first changed) chunk, then edit the field.
     await page.keyboard.press('Space')
     await editDiff(page)
+    // The list takes no input while the text is edited.
+    await expect
+      .poll(() => diffPanel(page).getAttribute('data-test-inert'))
+      .toBe('true')
 
     // The frame editor mounts and receives the merged seed: rejected chunk →
     // original text, accepted chunk → proposed text. Drupal's form echoes the
@@ -219,9 +227,10 @@ describe('DiffApproval manual edit', async () => {
     )
     await saveByClickAway(page)
     await editableOverlay(page).waitFor({ state: 'detached' })
+    expect(await diffPanel(page).getAttribute('data-test-inert')).toBe('false')
 
     // The item collapsed: the chunk toggles are gone, one whole-field unit
-    // remains and the toolbar reflects it.
+    // remains, and the list has it as its one row, the current one.
     await expect.poll(() => segmentRects.count()).toBe(0)
     await expect
       .poll(() =>
@@ -232,11 +241,17 @@ describe('DiffApproval manual edit', async () => {
           .count(),
       )
       .toBe(1)
-    expect(
-      await page
-        .locator('[data-test="diff-approval-toolbar"]')
-        .getAttribute('data-test-unit-kind'),
-    ).toBe('whole')
+    await expect.poll(() => diffRows(page).count()).toBe(1)
+    expect(await currentDiffRow(page).getAttribute('data-test-kind')).toBe(
+      'whole',
+    )
+    // A manual revision is accepted, whatever was decided about its chunks.
+    expect(await currentDiffRow(page).getAttribute('data-test-selected')).toBe(
+      'true',
+    )
+    expect(await currentDiffRow(page).textContent()).toContain(
+      'Completely revised by hand.',
+    )
 
     const stored = nextMutation(page, 'pbUpdateFieldValue')
     await applyDiff(page)
@@ -250,5 +265,26 @@ describe('DiffApproval manual edit', async () => {
       )
       .toContain('Completely revised by hand.')
     expect(await page.locator('[data-bk-diff-active]').count()).toBe(0)
+  })
+
+  test("undo and redo do nothing while it's open", async () => {
+    const before = await blockCount(page)
+    await addBlock(page, { bundle: 'text' })
+    const moves = countMutations(page, 'pbSetHistoryIndex')
+
+    const done = applyFieldDiff(page, 'field_lead', 'A suggestion.')
+    await page
+      .locator('[data-test="diff-approval-apply"]')
+      .waitFor({ state: 'visible' })
+    expect(await toolbarButton(page, 'undo').isDisabled()).toBe(true)
+    await pressShortcut(page, 'ControlOrMeta+z')
+    await cancelDiff(page)
+    await done
+    expect(moves()).toBe(0)
+    expect(await blockCount(page)).toBe(before + 1)
+
+    // The same keys, once it's closed.
+    await pressShortcut(page, 'ControlOrMeta+z')
+    await expect.poll(() => blockCount(page)).toBe(before)
   })
 })

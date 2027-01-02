@@ -367,7 +367,7 @@ function getCurrentData(): BlokkliChartData {
       return parsed
     }
   }
-  const fresh = getDefaultChartData(colorOptions)
+  const fresh = getDefaultChartData(colorOptions, $t)
   if (!fresh.translations) {
     fresh.translations = {}
   }
@@ -429,7 +429,7 @@ const {
   removeFootnote,
   updateFootnote,
   setType,
-} = useChartEditorState(getCurrentData(), colorOptions)
+} = useChartEditorState(getCurrentData(), colorOptions, $t)
 
 // The active "mode" the user is in. The tab is the source of truth for
 // what is shown and what is persisted — it doesn't mutate chartData. The

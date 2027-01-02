@@ -6,6 +6,10 @@ import {
   countBlocks,
 } from '#blokkli/agent/app/helpers/pageStructure'
 import type { PageStructureBlock } from '#blokkli/agent/shared/types'
+import { getAvailableOptions } from '#blokkli/editor/helpers/options'
+import type { TextProvider } from '#blokkli/editor/providers/texts'
+import type { BlokkliApp } from '#blokkli/editor/types/app'
+import { buildBlockOptionsMap } from '../helpers'
 
 export const paramsSchema = z.object({
   uuid: z
@@ -30,6 +34,42 @@ export const resultSchema = z.object({
 // ---------------------------------------------------------------------------
 // XML formatting helpers
 // ---------------------------------------------------------------------------
+
+/**
+ * The page's own options (the host's, e.g. whether it shows a header), with
+ * their values: a section may depend on them.
+ */
+function formatPageOptions(app: BlokkliApp): string[] {
+  const { entityType, entityBundle } = app.context.value
+  const definition = app.definitions.getProviderDefinition(
+    entityType,
+    entityBundle,
+  )
+  if (!definition?.options) return []
+  const available = getAvailableOptions(
+    definition.options,
+    definition.globalOptions as string[] | undefined,
+    app.definitions.globalOptions.value as Record<string, any>,
+  )
+  // In the user's interface language, as the options form shows them.
+  const current = buildBlockOptionsMap(
+    available,
+    app.state.mutatedOptions,
+    'HOST',
+    app.definitions.resolveDefinitionString,
+  )
+  return available.flatMap(({ property }) => {
+    const option = current[property]
+    if (!option) return []
+    const choices = Object.entries(option.options ?? {}).map(
+      ([value, label]) => `${value}: ${label}`,
+    )
+    const values = choices.length
+      ? ` values="${escapeXml(choices.join('; '))}"`
+      : ''
+    return `  <PageOption name="${escapeXml(property)}" label="${escapeXml(option.label)}" value="${escapeXml(String(option.currentValue))}"${values} />`
+  })
+}
 
 function escapeXml(s: string): string {
   return s
@@ -72,14 +112,27 @@ function formatBlock(block: PageStructureBlock, indent: string): string {
   return lines.join('\n')
 }
 
+function doneLabel($t: TextProvider, count: number): string {
+  if (count === 1) {
+    return $t(
+      'aiAgentGetPageStructureDoneOne',
+      'Got page structure (1 paragraph)',
+    )
+  }
+  return $t(
+    'aiAgentGetPageStructureDone',
+    'Got page structure (@count paragraphs)',
+  ).replace('@count', String(count))
+}
+
 export default defineBlokkliAgentTool({
   name: 'get_page_structure',
+  summary:
+    'The page, or one paragraph with what is in it, as a tree with short previews: for where things are.',
   description:
-    'Get page structure as an XML tree of paragraphs, their fields, and content previews. Without a UUID, returns the full page. With a UUID, returns that paragraph and its subtree.',
+    'Get page structure as an XML tree of paragraphs, their fields, and content previews. Without a UUID, returns the full page with its own options (<PageOption>, e.g. whether the page shows a header). With a UUID, returns that paragraph and its subtree.',
   category: 'query',
   lazy: true,
-  volatile: true,
-  prunedSummary: (r) => `page structure (${r.totalParagraphs ?? 0} paragraphs)`,
   modes: ['readonly', 'editing', 'translating', 'review'],
   label($t) {
     return $t('aiAgentGetPageStructureRunning', 'Getting page structure', {
@@ -97,12 +150,7 @@ export default defineBlokkliAgentTool({
       const paragraph = buildBlock(ctx.app, params.uuid, block.bundle)
       const total = countBlocks(paragraph)
       return {
-        label: ctx.app
-          .$t(
-            'aiAgentGetPageStructureDone',
-            'Got page structure (@count paragraphs)',
-          )
-          .replace('@count', String(total)),
+        label: doneLabel(ctx.app.$t, total),
         result: {
           totalParagraphs: total,
           structure: formatBlock(paragraph, ''),
@@ -117,6 +165,8 @@ export default defineBlokkliAgentTool({
     lines.push(
       `<Page uuid="${pageContext.entityUuid}" type="${escapeXml(pageContext.entityType)}" bundle="${escapeXml(pageContext.entityBundle)}">`,
     )
+
+    lines.push(...formatPageOptions(ctx.app))
 
     if (ps.entityContentFields) {
       for (const [name, value] of Object.entries(ps.entityContentFields)) {
@@ -137,12 +187,7 @@ export default defineBlokkliAgentTool({
     lines.push(`</Page>`)
 
     return {
-      label: ctx.app
-        .$t(
-          'aiAgentGetPageStructureDone',
-          'Got page structure (@count paragraphs)',
-        )
-        .replace('@count', String(ps.totalParagraphs)),
+      label: doneLabel(ctx.app.$t, ps.totalParagraphs),
       result: {
         totalParagraphs: ps.totalParagraphs,
         structure: lines.join('\n'),

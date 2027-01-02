@@ -14,12 +14,11 @@ export const resultSchema = z.record(
 
 export default defineBlokkliAgentTool({
   name: 'get_paragraph_options',
+  summary: 'The options of paragraphs, with their current values.',
   description:
     'Get available options and their current values for one or more paragraphs',
   category: 'query',
   lazy: true,
-  volatile: true,
-  prunedSummary: (r) => `options for ${Object.keys(r || {}).length} paragraphs`,
   modes: ['readonly', 'editing', 'translating', 'review'],
   label($t) {
     return $t('aiAgentGetBlockOptionsRunning', 'Getting block options', {
@@ -29,7 +28,7 @@ export default defineBlokkliAgentTool({
   paramsSchema,
   resultSchema,
   execute(ctx, params) {
-    const { blocks, state, selection, types, $t } = ctx.app
+    const { blocks, state, selection, types, definitions, $t } = ctx.app
 
     const result: z.infer<typeof resultSchema> = {}
     const affectedUuids: string[] = []
@@ -54,6 +53,7 @@ export default defineBlokkliAgentTool({
         availableOptions,
         state.mutatedOptions,
         uuid,
+        definitions.resolveDefinitionString,
       )
       affectedUuids.push(uuid)
     }

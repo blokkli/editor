@@ -67,11 +67,7 @@
 <script lang="ts" setup>
 import { useBlokkli, defineBlokkliFeature, computed } from '#imports'
 import { Icon } from '#blokkli/editor/components'
-import { useStateBasedCache } from '#blokkli/editor/composables'
-import {
-  fragmentBlockBundle,
-  fromLibraryBlockBundle,
-} from '#blokkli-build/config'
+import { useBlockLabel, useStateBasedCache } from '#blokkli/editor/composables'
 import Crumb from './Crumb/index.vue'
 import type { Crumb as CrumbType, CrumbBlock, CrumbField } from './types'
 
@@ -83,34 +79,20 @@ defineBlokkliFeature({
   viewports: ['desktop'],
 })
 
-const { ui, selection, state, types, definitions, eventBus, context } =
-  useBlokkli()
+const { ui, selection, state, types, eventBus, context, $t } = useBlokkli()
 
 // Cache stores the full chain including field crumbs.
 const getChainCache = useStateBasedCache(
   () => new Map<string, Array<CrumbField | CrumbBlock>>(),
 )
 
-function getBlockLabel(bundle: string, props?: Record<string, any>): string {
-  // Fragment: Use fragment definition label.
-  if (bundle === fragmentBlockBundle && props?.name) {
-    const fragmentDef = definitions.getFragmentDefinition(props.name)
-    if (fragmentDef?.label) {
-      return fragmentDef.label
-    }
-  }
-
-  // Reusable block: Use library item label.
-  if (bundle === fromLibraryBlockBundle && props?.libraryItem?.label) {
-    return props.libraryItem.label
-  }
-
-  // Default: Use bundle definition label.
-  return types.getBlockBundleDefinition(bundle)?.label || bundle
-}
+const getBlockLabel = useBlockLabel()
 
 const hostLabel = computed(
-  () => state.entity.value.bundleLabel || state.entity.value.label || 'Host',
+  () =>
+    state.entity.value.bundleLabel ||
+    state.entity.value.label ||
+    $t('entityTitleTourTitle', 'Page'),
 )
 
 function getFieldLabel(

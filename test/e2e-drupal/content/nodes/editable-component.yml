@@ -1,0 +1,15 @@
+# A fragment that shows its texts with <BlokkliEditable>, at
+# /en/editable-component (features/editable-field/component): the test fragment
+# `editable_component`
+# (sandbox/frontend/app/components/Paragraph/BlokkliFragment/EditableComponent).
+# Only editorial and office nodes allow fragments.
+key: editable-component
+type: editorial
+title: Editable component
+field_paragraphs:
+  - type: blokkli_fragment
+    key: editable-component
+    field_blokkli_fragment_name: editable_component
+    field_blokkli_fragment_texts:
+      title: A $stored$ title
+      intro: '<p>A <strong>stored</strong> intro</p>'

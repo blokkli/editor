@@ -1,0 +1,31 @@
+/*
+ * The site's handle of <Compare>, in every composition: a white line, and a
+ * white knob with the arrows. Its place is the module's. Selectors in
+ * :where().
+ */
+:where([data-bkc-control='handle']) {
+  --bkc-knob-size: 3rem;
+}
+
+:where([data-bkc-control='handle'] > [data-part='line']) {
+  width: 3px;
+  background: var(--color-white);
+  box-shadow: 0 0 0.5rem rgb(0 0 0 / 0.4);
+}
+
+:where([data-bkc-control='handle'] > [data-part='knob']) {
+  border-radius: 9999px;
+  background: var(--color-white);
+  color: var(--color-ink);
+  box-shadow: 0 0 0.5rem rgb(0 0 0 / 0.4);
+  font-size: 1.25rem;
+}
+
+:where(
+  [data-part='input']:focus-visible
+    ~ [data-bkc-control='handle']
+    > [data-part='knob']
+) {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}

@@ -4,13 +4,20 @@
     :persist="settings.persist"
     :momentum="settings.momentum"
     :scroll-speed="settings.scrollSpeed"
+    :resume-at
+    @leave="resumeAt = $event"
   />
 </template>
 
 <script lang="ts" setup>
-import { computed, useBlokkli, defineBlokkliFeature } from '#imports'
+import {
+  computed,
+  shallowRef,
+  useBlokkli,
+  defineBlokkliFeature,
+} from '#imports'
 
-import Renderer from './Renderer.vue'
+import Renderer, { type ArtboardPosition } from './Renderer.vue'
 import { defineShortcut } from '#blokkli/editor/composables'
 
 const { settings } = defineBlokkliFeature({
@@ -54,7 +61,15 @@ const { settings } = defineBlokkliFeature({
 
 const { ui, $t } = useBlokkli()
 
+// A check that needs the page without the editor (`ui.isAnalyzing`) takes the
+// artboard off the page.
 const renderArtboard = computed(() => !ui.isAnalyzing.value)
+
+/**
+ * Where the artboard was when it was taken off the page: it comes back there.
+ * Also when its position isn't persisted: that setting is for the next visit.
+ */
+const resumeAt = shallowRef<ArtboardPosition | null>(null)
 
 defineShortcut(
   [

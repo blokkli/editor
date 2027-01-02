@@ -52,10 +52,22 @@ Skills.`
 | `getLabel`      | `(app) => string`         | Label shown on the button                                          |
 | `getPrompt`     | `(app) => string`         | Full prompt text sent to the LLM                                   |
 | `getUserPrompt` | `(app) => string`         | Optional. Text shown in the conversation. Defaults to `getPrompt`. |
+| `tools`         | `string[]`                | Optional. Lazy tools to load with the prompt.                      |
+| `skills`        | `string[]`                | Optional. Skills to load with the prompt.                          |
+| `preExecute`    | `(ctx) => Promise<…>`     | Optional. Runs in the editor before the prompt is sent (below).    |
 
 The `getUserPrompt` property is useful when the actual prompt contains detailed
 tool instructions that would clutter the conversation UI. The user sees the
 short version while the LLM receives the detailed one.
+
+A prompt that names `tools` or `skills` says what it needs: the routing request,
+which otherwise picks them for a conversation's first message, isn't made.
+
+`preExecute` gets `{ app, selectedBlocks, runTool }` and saves the model round
+trips for calls that the prompt always begins with. It can return
+`preSeededResults` (tools it ran itself with `runTool`: the model gets the calls
+with their results) and `autoExecuteTools` (calls the editor makes before the
+model's first response).
 
 ### Where a Prompt Is Offered
 
@@ -90,7 +102,7 @@ import { defineBlokkliAgentPrompt } from '#blokkli/agent/app/composables'
 
 export default defineBlokkliAgentPrompt({
   resolve: (app) => {
-    const lang = app.state.language.value
+    const lang = app.context.value.language
     return {
       id: `translate_to_${lang}`,
       getLabel: () => `Translate to ${lang}`,
@@ -139,12 +151,11 @@ import { defineBlokkliAgentSystemPrompt } from '#blokkli/agent/server/system-pro
 export default defineBlokkliAgentSystemPrompt({
   id: 'project-rules',
   title: 'Project Rules',
-  weight: 550,
-  cacheGroup: 'static',
+  weight: 800,
+  scope: 'site',
   getPrompt: () => {
-    return `## Project Rules
-
-- Always use formal language (Sie/Vous) in German and French content
+    // The title becomes the section's heading ("## Project Rules").
+    return `- Always use formal language (Sie/Vous) in German and French content
 - Image blocks must always have alt text
 - Never delete the hero section
 `
@@ -154,83 +165,125 @@ export default defineBlokkliAgentSystemPrompt({
 
 ### Properties
 
-| Property     | Type                          | Description                                              |
-| ------------ | ----------------------------- | -------------------------------------------------------- |
-| `id`         | `string`                      | Unique section identifier                                |
-| `title`      | `string`                      | Section heading in the assembled prompt                  |
-| `weight`     | `number`                      | Position in the prompt (lower = earlier)                 |
-| `modes`      | `EditMode[]?`                 | Optional. Only include this section in these edit modes. |
-| `cacheGroup` | `'static' \| 'per-page'?`     | Cache strategy (see below)                               |
-| `getPrompt`  | `(context) => string \| null` | Returns the prompt text, or `null` to exclude            |
+| Property    | Type                                          | Description                                                |
+| ----------- | --------------------------------------------- | ---------------------------------------------------------- |
+| `id`        | `string`                                      | Unique section identifier                                  |
+| `title`     | `string`                                      | Section heading in the assembled prompt                    |
+| `weight`    | `number`                                      | Position among the sections of its scope (lower = earlier) |
+| `scope`     | `'site' \| 'skills' \| 'pageType' \| 'page'?` | What the section is written from (see below)               |
+| `getPrompt` | `(context) => string \| null`                 | Returns the prompt text, or `null` to exclude              |
+
+### Scopes
+
+A section's `scope` says what it's written from, and its `getPrompt` gets only
+that:
+
+| Scope        | Written from                                     | Its context                                                   | The same text for              |
+| ------------ | ------------------------------------------------ | ------------------------------------------------------------- | ------------------------------ |
+| `'site'`     | Nothing of the page                              | `tools`, `isDebugMode`                                        | every conversation of a site   |
+| `'skills'`   | The page's skills                                | also `skills`                                                 | the pages with the same skills |
+| `'pageType'` | The page's type, not which page it is            | also `pageContext`, without `entityUuid` and `sourceLanguage` | the pages of a type            |
+| `'page'`     | The page itself. The default when it's left out. | all of `pageContext`                                          | the conversations on a page    |
+
+The system prompt is the `site` sections, then the `skills` ones, then the
+`pageType` ones, then the `page` ones. A provider's cache reads the beginning of
+a request that is the same as an earlier request's, so what more conversations
+share stands first: every conversation of a site reads the tools and the `site`
+sections from the cache, whatever the page and whoever the user, and every
+conversation on a page of a type everything up to the page's own part
+(Anthropic: a breakpoint where each of the first three scopes ends; OpenAI:
+automatic prefix caching).
+
+- **A project's rules are a `site` section.** What you say about a kind of page
+  is a `pageType` section. `skills` is there for the list of skills: a project
+  rarely needs it.
+- **`page` is for what names the one page:** its UUID, its source language. The
+  `page` sections stand last and have no breakpoint of their own, since no other
+  page could read them: a provider caches them with the conversation's messages,
+  and every conversation writes them anew. A section without a `scope` is a
+  `page` section, so give a section about a kind of page its `pageType`.
+- **The types do the checking:** a `site` section whose `getPrompt` reads
+  `context.pageContext` doesn't compile, nor does a `pageType` section that
+  reads `pageContext.entityUuid`.
+- **Don't get around them.** A `site` section that has something of the page or
+  the user another way (a value from a request, a global) is another text on
+  every page, and ends there what conversations share, without a sign.
+- **`pageContext.interfaceLanguage` is the user's:** a text written from it is
+  shared only by the users with that language.
 
 ### Weight System
 
-The `weight` determines where the section appears in the assembled system
-prompt. Lower weights come first. The built-in sections use these ranges:
+Within its scope, the `weight` says where a section stands: lower weights come
+first. The built-in sections:
 
-| Weight  | Built-in Section                       |
-| ------- | -------------------------------------- |
-| 100     | Introduction                           |
-| 150     | Plan mode (dynamic)                    |
-| 200     | Architecture concepts                  |
-| 300     | Workflow guidelines                    |
-| 400     | Interaction rules                      |
-| 600     | Important rules                        |
-| 700     | Security                               |
-| 800–820 | Page context, block bundles, fragments |
-| 900     | Available skills                       |
-| 1000    | Available lazy tools                   |
+| Scope      | Weight  | Built-in Section                                                    |
+| ---------- | ------- | ------------------------------------------------------------------- |
+| `site`     | 100     | Who the agent is, and for whom                                      |
+| `site`     | 200     | How a page is built                                                 |
+| `site`     | 300     | What the editor tells the agent: its notes, the edit modes, history |
+| `site`     | 400     | How the agent works                                                 |
+| `site`     | 500     | When to make a plan                                                 |
+| `site`     | 600     | Talking to the user                                                 |
+| `site`     | 700     | What the agent doesn't do                                           |
+| `site`     | 10000   | Tools to load                                                       |
+| `skills`   | 900     | Skills                                                              |
+| `pageType` | 810–830 | The paragraph types, fragments and search tabs                      |
+| `page`     | 800     | The page: its UUID, its fields, its source language                 |
 
-Place custom sections where they make sense. For general project rules, a weight
-around 550 (between workflow and important rules) works well.
+Place custom sections where they make sense. For general project rules, a `site`
+section with a weight around 800 works well: after the built-in rules, which it
+can then refine, and before the list of tools.
 
-### Cache Groups
+Write a section for the model that reads it: plain sentences, a rule with its
+reason, each fact once. The built-in sections hold only what every conversation
+needs; what only some tasks need is a [skill](./custom-skills), which the model
+loads for them.
 
-The `cacheGroup` controls how the section is cached for prompt caching
-optimization:
+### Rendered Once
 
-| Value        | Behavior                                                                             |
-| ------------ | ------------------------------------------------------------------------------------ |
-| `'static'`   | Content never changes. Cached indefinitely within TTL.                               |
-| `'per-page'` | Content is stable across turns within a conversation. Changes when the page changes. |
-| _(omit)_     | Content changes every turn (e.g. plan progress). Not cached.                         |
+The system prompt is rendered once, with a conversation's first message, and
+sent as it is with every request after it. A request has to begin exactly as the
+one before it did: the provider's cache only reads an unchanged beginning, and
+the model can only rely on instructions that stay what they were.
 
-Prompts are sorted by cache group (`static` → `per-page` → per-turn), then by
-weight within each group. This ensures stable prefixes for efficient caching
-with both Anthropic (explicit breakpoints) and OpenAI (automatic prefix
-caching).
+So `getPrompt` is called once per conversation, and its context holds nothing
+that changes while a conversation runs. The page's title, its language, whether
+it's published and the edit mode reach the model with the user's messages, as
+notes of the editor; a plan's progress is in the results of the plan's tools;
+what is loaded is in the conversation. A section can't read them (the types
+don't have them), and it must not get them another way (a timestamp, a counter,
+a value from a request).
+
+To give the model rules for a language or a mode, write the rule with its
+condition ("For German content: …"), or put the rules into a
+[skill](./custom-skills).
 
 ### Context Object
 
-The `getPrompt` function receives a `SystemPromptContext`:
+The `getPrompt` function receives the context of the section's scope. Each scope
+has what the one before it has, and more:
 
-| Property         | Type                      | Description                                            |
-| ---------------- | ------------------------- | ------------------------------------------------------ |
-| `pageContext`    | `PageContext`             | Current page metadata (title, language, bundles, etc.) |
-| `resolvedSkills` | `ResolvedSkill[]`         | Skills that are available for this page                |
-| `lazyTools`      | `{ name, description }[]` | Lazy tools that haven't been loaded yet                |
-| `isDebugMode`    | `boolean`                 | Whether debug mode is enabled                          |
-| `activePlan`     | `ActivePlanContext?`      | Current plan state, if a plan is active                |
-| `loadedSkills`   | `ReadonlySet<string>`     | Names of skills already loaded in this conversation    |
+| Property      | Scopes                       | Type                                                           | Description                                                                                                                                                                                                                                                    |
+| ------------- | ---------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tools`       | all                          | `{ name, description, summary?, category, modes, deferred }[]` | Every tool of the conversation. `deferred`: the model loads it with `load_tools` before using it. `summary`: what the tool is for, if its definition says                                                                                                      |
+| `isDebugMode` | all                          | `boolean`                                                      | Whether debug mode is enabled                                                                                                                                                                                                                                  |
+| `skills`      | `skills`, `pageType`, `page` | `{ name, label, description, tools }[]`                        | Every skill of the page, with its English label. Not its text: the model loads that                                                                                                                                                                            |
+| `pageContext` | `pageType`, `page`           | `StablePageContext`                                            | What stays as it is while the editor is open: the page's type and bundle, its fields, the bundles, the UI language. Only in a `page` section: the page's UUID (`entityUuid`) and its source language (`sourceLanguage`, for a page that can have translations) |
 
 ### Context-Aware Example
 
 ```ts
 export default defineBlokkliAgentSystemPrompt({
-  id: 'language-rules',
-  title: 'Language Rules',
+  id: 'news-rules',
+  title: 'News Rules',
   weight: 550,
-  cacheGroup: 'per-page',
+  scope: 'pageType',
   getPrompt: (context) => {
-    const lang = context.pageContext.entityLanguage
-    if (lang === 'de') {
-      return `## Language Rules\n\n- Use formal German (Sie-Form)\n- Follow Duden guidelines`
+    // Only for news pages: every news page gets this text.
+    if (context.pageContext.entityBundle !== 'news') {
+      return null
     }
-    if (lang === 'fr') {
-      return `## Language Rules\n\n- Use formal French (vouvoiement)\n- Follow Académie française guidelines`
-    }
-    // No special rules for other languages
-    return null
+    return `- A news page starts with a lead of at most two sentences\n- For German content: use formal German (Sie-Form)`
   },
 })
 ```

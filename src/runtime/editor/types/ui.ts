@@ -51,6 +51,10 @@ export type DropAreaDropOptions = {
 }
 
 export type DropArea = {
+  /**
+   * What the area is for. The areas of a field that is shown in several places
+   * can have the same: the editor numbers them.
+   */
   id: string
   label: string
   icon?: BlokkliIcon

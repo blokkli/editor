@@ -1,15 +1,34 @@
 <template>
-  <BubbleTool :status="toolStatus" :text :expandable="!!detailsComponent">
+  <BubbleTool
+    :status="toolStatus"
+    :text
+    :expandable="!!detailsComponent"
+    data-test="agent-tool"
+    :data-test-tool="tool"
+    :data-test-status="toolStatus"
+  >
     <component
       :is="detailsComponent"
       v-if="detailsComponent"
       :details="details"
     />
+    <!-- What the model saw: small, a click shows one large. -->
+    <template v-if="images?.length" #below>
+      <div class="flex flex-wrap gap-5">
+        <Attachment
+          v-for="image in images"
+          :key="image.id"
+          :attachment="image"
+        />
+      </div>
+    </template>
   </BubbleTool>
 </template>
 
 <script lang="ts" setup>
 import { computed, type Component } from '#imports'
+import Attachment from '#blokkli/agent/app/components/Attachment/index.vue'
+import type { ImageAttachment } from '#blokkli/agent/app/types'
 import BubbleTool from '../Bubble/Tool/index.vue'
 
 const props = defineProps<{
@@ -20,6 +39,8 @@ const props = defineProps<{
   tool: string
   label: string
   status: 'active' | 'success' | 'error'
+  /** The images that the tool returned beside its result. */
+  images?: ImageAttachment[]
   isActive?: boolean
   details?: unknown
   detailsComponent?: Component

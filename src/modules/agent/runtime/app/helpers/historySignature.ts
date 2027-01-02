@@ -5,6 +5,9 @@ import type { MutationItem } from '#blokkli/editor/types/state'
  * detect whether a previously snapshotted rollback target is still reachable —
  * the index alone is not enough because manual undo + new edits can replace
  * mutations in place while keeping the array length similar.
+ *
+ * Without the mutation's label: the backend may translate it, so the same
+ * mutation has another one on the page's translation.
  */
 export function computeHistorySignature(
   mutations: MutationItem[],
@@ -13,7 +16,9 @@ export function computeHistorySignature(
   if (index < 0) return 'pristine'
   const m = mutations[index]
   if (!m) return 'unknown'
-  return `${m.timestamp ?? ''}|${m.pluginId ?? ''}|${m.plugin?.label ?? ''}`
+  return [m.timestamp, m.pluginId, m.plugin?.affectedItemUuid]
+    .map((part) => part ?? '')
+    .join('|')
 }
 
 /**

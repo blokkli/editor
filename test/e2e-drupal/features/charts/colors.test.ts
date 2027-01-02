@@ -15,15 +15,15 @@ import {
   openChartEditor,
   setChartSeriesColor,
 } from '../../support/charts'
-import { nextMutation } from '../../support/mutations'
+import { countMutations, nextMutation } from '../../support/mutations'
 import { resetSandbox, sandboxHost, workerSandbox } from '../../support/sandbox'
 
 /** A chart, added to the page's paragraphs field. */
 const CHART = { bundle: 'chart', fieldName: 'field_paragraphs' }
 
 /**
- * Close the chart editor, and wait until Drupal has stored the chart: closing
- * always saves its `data` option.
+ * Close the chart editor after a change, and wait until Drupal has stored the
+ * chart's `data` option.
  */
 async function closeAndStoreChart(page: Page): Promise<void> {
   const stored = nextMutation(page, 'pbUpdateParagraphOption')
@@ -69,7 +69,7 @@ describe('Charts colour persistence', async () => {
         .isVisible()
         .catch(() => false)
     ) {
-      await closeAndStoreChart(page)
+      await closeChartEditor(page)
     }
     await emitEvent(page, 'select:unselect')
   })
@@ -102,5 +102,20 @@ describe('Charts colour persistence', async () => {
 
     await openChartEditor(page, uuid!)
     expect(await chartSeriesColorId(page, 0)).toBe('red.300')
+  })
+
+  test('closing the chart editor without a change stores nothing', async () => {
+    const uuid = await addBlock(page, CHART)
+    expect(uuid).toBeTruthy()
+
+    // The editor completes a new chart's data when it opens: store it first.
+    await openChartEditor(page, uuid!)
+    await setChartSeriesColor(page, 0, 'red.500')
+    await closeAndStoreChart(page)
+
+    const stored = countMutations(page, 'pbUpdateParagraphOption')
+    await openChartEditor(page, uuid!)
+    await closeChartEditor(page)
+    expect(stored()).toBe(0)
   })
 })

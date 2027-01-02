@@ -25,11 +25,11 @@
           !disabled && !isChecked && color === 'yellow',
         'border-lime-normal text-lime-normal group-hover:bg-lime-light':
           !disabled && !isChecked && color === 'lime',
-        'bg-red-normal text-red-light border-red-dark ring-4 ring-red-normal/30 outline outline-1 outline-red-dark/60':
+        'bg-red-normal text-red-light border-red-dark ring-4 ring-red-normal/30 outline outline-red-dark/60':
           !disabled && isChecked && color === 'red',
-        'bg-yellow-normal text-yellow-dark ring-4 ring-yellow-normal/30 outline outline-1 outline-yellow-dark/70':
+        'bg-yellow-normal text-yellow-dark ring-4 ring-yellow-normal/30 outline outline-yellow-dark/70':
           !disabled && isChecked && color === 'yellow',
-        'bg-lime-normal text-white ring-4 ring-lime-normal/30 outline outline-1 outline-lime-dark':
+        'bg-lime-normal text-white ring-4 ring-lime-normal/30 outline outline-lime-dark':
           !disabled && isChecked && color === 'lime',
       }"
     >

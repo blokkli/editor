@@ -52,6 +52,10 @@ mutations and queries go through GraphQL. Methods are conditionally registered
 based on what the schema supports — the adapter only exposes operations that the
 backend can handle.
 
+The composition methods (`addComposition`, `updateComposition`,
+`getCompositionSource`) and their documents serve the composition module: the
+`composition` skill.
+
 ## Bundles
 
 - **A bundle is known by its entity type and its name.** A content type and a

@@ -284,6 +284,8 @@ ${configInputFocalPoint}
     addMutation('update_host_entity_field_value')
     addMutation('update_host_options')
     addMutation('add_multiple')
+    addMutation('update_composition')
+    addMutation('add_composition')
     addMutation('replace_entity_reference')
     addMutation('update_droppable_field')
     addMutation('bulk_update_field_values')
@@ -303,6 +305,8 @@ ${configInputFocalPoint}
         'entityType',
         'entityBundle',
         'isTranslatable',
+        'langcode',
+        'isOutdated',
       ].filter((field) =>
         getTypeFields('ParagraphsBlokkliTextFieldValue').has(field),
       )
@@ -336,18 +340,55 @@ fragment blokkliTextFieldValue on ParagraphsBlokkliTextFieldValue {
       disableFeature('notifications')
     }
 
-    // Feature: Agent.
-    if (mutationFields.has('paragraphsBlokkliAgentToken')) {
+    // The tokens for Nuxt's server (the agent, compositions).
+    const hasAuthToken = mutationFields.has('paragraphsBlokkliAuthToken')
+    if (hasAuthToken) {
+      addGraphqlDocument('features/authToken.graphql')
+    }
+
+    // Feature: Agent. Its conversations come from its own Drupal module, the
+    // tokens from paragraphs_blokkli.
+    if (
+      hasAuthToken &&
+      mutationFields.has('paragraphsBlokkliAgentConversationUpsert')
+    ) {
       addGraphqlDocument('features/agent.graphql')
     } else {
       disableFeature('agent')
     }
 
-    // Feature: Fragments.
-    if (graphql.schemaHasType('ParagraphBlokkliFragment')) {
-      addGraphqlDocument('features/fragments.graphql')
-    } else {
+    // Feature: Fragments. Its document has the fragment's name, which the
+    // GraphQL server only has when it exposes the field.
+    if (!graphql.schemaHasType('ParagraphBlokkliFragment')) {
       disableFeature('fragments')
+    } else if (
+      !getTypeFields('ParagraphBlokkliFragment').has('fieldBlokkliFragmentName')
+    ) {
+      helper.logger.warn(
+        'Missing GraphQL field "fieldBlokkliFragmentName" on type "ParagraphBlokkliFragment". Please enable the field "field_blokkli_fragment_name" in your Drupal GraphQL schema configuration. The "fragments" feature will be disabled.',
+      )
+      disableFeature('fragments')
+    } else {
+      addGraphqlDocument('features/fragments.graphql')
+
+      // An app's fragment of the same name would override the module's, and
+      // blökkli's fragment component reads its fields: the build fails, as it
+      // does for an invalid document.
+      const fragmentsDocument = resolver.resolve('features/fragments.graphql')
+      helper.nuxt.hook('nuxt-graphql-middleware:build', ({ output }) => {
+        const fragment = output
+          .getGeneratedCode()
+          .find(
+            (code) =>
+              code.identifier === 'fragment' &&
+              code.graphqlName === 'paragraphBlokkliFragment',
+          )
+        if (fragment?.filePath && fragment.filePath !== fragmentsDocument) {
+          throw new Error(
+            `blökkli's Drupal module provides the GraphQL fragment "paragraphBlokkliFragment": remove its definition in ${fragment.filePath}. To query more fields of a fragment paragraph, define a fragment with another name on "ParagraphBlokkliFragment" and spread it next to "...paragraphBlokkliFragment".`,
+          )
+        }
+      })
     }
 
     // Feature: Transform.
@@ -426,6 +467,11 @@ fragment blokkliTextFieldValue on ParagraphsBlokkliTextFieldValue {
 
     if (editStateFields.has('droppableFieldItems')) {
       addGraphqlDocument('features/droppable-field-items.graphql')
+    }
+
+    // Compositions: their sources, stored beside the signed output.
+    if (editStateFields.has('compositionSource')) {
+      addGraphqlDocument('features/composition.graphql')
     }
 
     // Feature: Preview Grant.

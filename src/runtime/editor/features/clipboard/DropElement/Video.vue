@@ -17,7 +17,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from '#imports'
+import { computed, ref, useBlokkli } from '#imports'
 import { Icon } from '#blokkli/editor/components'
 import type { BlokkliIcon } from '#blokkli-build/icons'
 const props = defineProps<{
@@ -25,6 +25,8 @@ const props = defineProps<{
   videoService?: string
   videoId: string
 }>()
+
+const { $t } = useBlokkli()
 
 // A Content-Security-Policy has to allow the host (`img-src`). Without it, the
 // item shows the provider's icon and the URL, as for the other providers.
@@ -63,6 +65,6 @@ const providerLabel = computed(() => {
       return 'TikTok'
   }
 
-  return props.videoService || 'Video'
+  return props.videoService || $t('video', 'Video')
 })
 </script>

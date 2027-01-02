@@ -3,7 +3,7 @@ import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
 import { mutationResultSchema } from '../schemas'
 import {
   requireBundlePermission,
-  requireCanChangeBlockField,
+  requireCanChangeBlockContent,
 } from '../../helpers/validation'
 
 export const paramsSchema = z.object({
@@ -25,10 +25,10 @@ export const resultSchema = mutationResultSchema
 
 export default defineBlokkliAgentTool({
   name: 'replace_media_field',
+  summary: "Replace a paragraph's media.",
   description:
     'Replace the media on an existing paragraph field. Use get_content_fields first to see available reference fields, then search_media to find media items.',
   category: 'mutation',
-  prunedSummary: (r) => (r.success ? 'replaced media' : 'rejected'),
   modes: ['editing'],
   lazy: true,
   label($t) {
@@ -54,7 +54,9 @@ export default defineBlokkliAgentTool({
       if (denied) return denied
 
       // Check ancestor restrictions
-      const ancestorDenied = requireCanChangeBlockField(ctx.app, [params.uuid])
+      const ancestorDenied = requireCanChangeBlockContent(ctx.app, [
+        params.uuid,
+      ])
       if (ancestorDenied) return ancestorDenied
     }
 

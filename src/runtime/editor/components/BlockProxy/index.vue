@@ -5,7 +5,7 @@
       {{ type?.label }}
     </div>
     <div v-if="proxyComponent" class="bk-block-proxy-component">
-      <Component :is="proxyComponent" v-bind="proxyComponentProps" />
+      <component :is="proxyComponent" v-bind="proxyComponentProps" />
     </div>
     <div v-if="fieldLayout.length" class="bk-block-proxy-fields">
       <div

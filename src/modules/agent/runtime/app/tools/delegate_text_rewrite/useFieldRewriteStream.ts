@@ -5,8 +5,13 @@ import { enableMock, routeStream } from '#blokkli-build/agent-client'
 import { readMockStream } from '#blokkli/agent/app/helpers/mockScript'
 import type { EntityContext } from '#blokkli/types'
 import { useEditableFieldOverride } from '#blokkli/editor/composables'
-import { applyOperations, resolveHost as resolveBlockHost } from '../helpers'
+import {
+  applyOperations,
+  applyOperationsTraced,
+  resolveHost as resolveBlockHost,
+} from '../helpers'
 import { worstReadability, type ReadabilityResult } from '../readability'
+import { requestField, type RequestField } from './sourceTexts'
 import type { TextFieldValue } from '#blokkli/editor/providers/fieldValue'
 
 export type Phase = 'streaming' | 'approval' | 'error'
@@ -15,16 +20,49 @@ export type FieldState = {
   uuid: string
   fieldName: string
   fieldLabel: string
-  status: 'pending' | 'streaming' | 'done'
+  /**
+   * `cut_off`, `failed`: the response ended before the field's new text was
+   * complete, or before it got to the field: it reached its output limit, or
+   * the request failed. Such a field has no new text.
+   *
+   * `unmatched`, `unread`: the response was complete, and the field has no
+   * new text all the same, though one may have been meant. None of its edits
+   * found the text it searches for (`unmatched`), or the response had no edit
+   * for it and text that was no edit of any field (`unread`).
+   */
+  status:
+    | 'pending'
+    | 'streaming'
+    | 'done'
+    | 'cut_off'
+    | 'failed'
+    | 'unmatched'
+    | 'unread'
   mode: 'full' | 'patch' | null
   fullValue: string
   operations: Array<{ search: string; replace: string }>
+  /**
+   * How many of `operations` found nothing to replace: the field's new text
+   * has the others only.
+   */
+  unmatched: number
   /** Accumulated operations across all retry attempts (for details display). */
   allOperations: Array<{ search: string; replace: string }>
   currentSearch: string
   baseValue: string
   /** The original value before any streaming attempts. */
   originalBaseValue: string
+  /**
+   * The field's complete new text so far, while a retry asks for a better
+   * one. The field falls back to it when the retry has no new text for it.
+   * `null` in the rewrite's first request.
+   */
+  attempt: string | null
+  /**
+   * No retry asks for the field again: one had no new text for it, and its
+   * text is the one of the attempt before.
+   */
+  settled: boolean
 }
 
 type OverrideEntry = {
@@ -73,9 +111,13 @@ export function useFieldRewriteStream(options: {
   const isFixReadability = params.template === 'fix_readability'
   const retryAttempt = ref(0)
   const streamingTitle = ref(
-    $t('aiAgentDelegateRewriteStreaming', 'Rewriting @count fields', {
-      more: true,
-    }).replace('@count', String(params.fields.length)),
+    params.fields.length === 1
+      ? $t('aiAgentDelegateRewriteStreamingOne', 'Rewriting 1 field', {
+          more: true,
+        })
+      : $t('aiAgentDelegateRewriteStreaming', 'Rewriting @count fields', {
+          more: true,
+        }).replace('@count', String(params.fields.length)),
   )
 
   function resolveHost(uuid: string): EntityContext | null {
@@ -88,11 +130,7 @@ export function useFieldRewriteStream(options: {
   function resolveFieldLabel(uuid: string, fieldName: string): string {
     const host = resolveHost(uuid)
     if (!host) return fieldName
-    const config = types.editableFieldConfig.forName(
-      host.type,
-      host.bundle,
-      fieldName,
-    )
+    const config = types.getEditableField(host, fieldName)
     return config?.label || fieldName
   }
 
@@ -105,10 +143,13 @@ export function useFieldRewriteStream(options: {
       mode: null,
       fullValue: '',
       operations: [],
+      unmatched: 0,
       allOperations: [],
       currentSearch: '',
       baseValue: f.currentValue,
       originalBaseValue: f.currentValue,
+      attempt: null,
+      settled: false,
     })),
   )
 
@@ -118,6 +159,34 @@ export function useFieldRewriteStream(options: {
 
   /** Set when the user aborts mid-stream; surfaced via `start()`. */
   let cancelled = false
+
+  /** How many requests the rewrite has made: a mock script answers each. */
+  let requests = 0
+
+  // How the response of the request under way ended: with its `done`, at
+  // its output limit, or with a failure (its message).
+  let responseEnded = false
+  let responseCutOff = false
+  let responseFailure: string | null = null
+  // Whether that failure is the provider's: its safeguards declined the
+  // request.
+  let responseRefused = false
+  // Whether the complete response had text that became no edit of a field.
+  let responseUnusedText = false
+
+  /** The message of the last request that failed after it had begun. */
+  let failure = ''
+  /**
+   * Whether that request was declined by the provider's safeguards: the
+   * same request would be declined again.
+   */
+  const refused = ref(false)
+
+  /**
+   * Whether a response was cut off whose request asked for one field: that
+   * field's new text doesn't fit in a response.
+   */
+  let cutOffAlone = false
 
   // Create overrides upfront during setup for all fields.
   for (const field of params.fields) {
@@ -350,7 +419,11 @@ export function useFieldRewriteStream(options: {
     const override = findOverride(uuid, fieldName)
     if (!override?.element) {
       // Fall back to block-level scroll.
-      eventBus.emit('scrollIntoView', { uuid, immediate: false })
+      eventBus.emit('scrollIntoView', {
+        uuid,
+        immediate: false,
+        inView: 'some',
+      })
       return
     }
     const target =
@@ -361,7 +434,11 @@ export function useFieldRewriteStream(options: {
       uuid + ':' + fieldName + ':' + (target?.textContent?.slice(0, 20) || '')
     if (key === lastScrollTarget) return
     lastScrollTarget = key
-    eventBus.emit('scrollIntoView', { element: target, immediate: false })
+    eventBus.emit('scrollIntoView', {
+      element: target,
+      immediate: false,
+      inView: 'some',
+    })
   }
 
   function handleSSEEvent(eventType: string, data: string) {
@@ -434,23 +511,40 @@ export function useFieldRewriteStream(options: {
           if (fs) {
             fs.status = 'done'
 
+            // A field written in full ends with its whole text. The last
+            // delta still had the line break before what follows.
+            if (fs.mode === 'full' && typeof parsed.value === 'string') {
+              fs.fullValue = parsed.value
+            }
+
             // Compute final value.
-            const override = findOverride(parsed.uuid, parsed.fieldName)
-            if (override) {
-              let finalValue: string
-              if (fs.mode === 'patch') {
-                finalValue = applyOperations(fs.baseValue, fs.operations)
-              } else {
-                finalValue = fs.fullValue
+            let finalValue = fs.fullValue
+            if (fs.mode === 'patch') {
+              const applied = applyOperationsTraced(fs.baseValue, fs.operations)
+              finalValue = applied.value
+              fs.unmatched = applied.unmatched.length
+              // None of its edits found its text: a change was meant, and
+              // the field has none. Not the same as a field that is done
+              // without a change.
+              if (fs.unmatched === fs.operations.length) {
+                fs.status = 'unmatched'
               }
-              override.setValue(finalValue)
+            }
+            if (fs.status === 'done') {
+              findOverride(parsed.uuid, parsed.fieldName)?.setValue(finalValue)
             }
           }
           break
         }
         case 'error': {
-          phase.value = 'error'
-          errorMessage.value = parsed.message || 'Stream error'
+          // The request failed after it had begun: what is complete of its
+          // response stays (`ended`). A request that the provider declined
+          // is billed for what it wrote until then.
+          responseFailure = parsed.message || 'Stream error'
+          responseRefused = parsed.refused === true
+          if (parsed.usage) {
+            context.reportUsage(parsed.usage)
+          }
           break
         }
         case 'done': {
@@ -459,6 +553,18 @@ export function useFieldRewriteStream(options: {
           if (parsed.usage) {
             context.reportUsage(parsed.usage)
           }
+          responseEnded = true
+          if (parsed.cutOff) {
+            responseCutOff = true
+          }
+          if (parsed.unusedText) {
+            responseUnusedText = true
+          }
+          break
+        }
+        case 'record': {
+          // Only where the mock is on: the request as the model got it.
+          context.recordStream(parsed)
           break
         }
       }
@@ -473,15 +579,18 @@ export function useFieldRewriteStream(options: {
    */
   async function fetchStream(
     authToken: string,
-    requestFields: Array<{
-      uuid: string
-      fieldName: string
-      currentValue: string
-      fieldType: 'plain' | 'markup'
-    }>,
+    requestFields: RequestField[],
     templateParams: Record<string, unknown>,
   ): Promise<boolean> {
     abortController = new AbortController()
+    responseEnded = false
+    responseCutOff = false
+    responseFailure = null
+    responseRefused = false
+    responseUnusedText = false
+    // Whether the response has begun: from then on, what is complete of it
+    // stays, however it ends.
+    let began = false
 
     try {
       const response = await fetch(routeStream, {
@@ -494,7 +603,7 @@ export function useFieldRewriteStream(options: {
           fields: requestFields,
           pageContext: context.pageContext,
           // With a mock script, the server replays its `stream` entry.
-          mockStream: enableMock ? readMockStream() : undefined,
+          mockStream: enableMock ? readMockStream(requests++) : undefined,
         }),
         signal: abortController.signal,
       })
@@ -504,6 +613,7 @@ export function useFieldRewriteStream(options: {
         errorMessage.value = `Server returned ${response.status}`
         return false
       }
+      began = true
 
       const reader = response.body.getReader()
       const decoder = new TextDecoder()
@@ -535,8 +645,7 @@ export function useFieldRewriteStream(options: {
         }
       }
 
-      // Flush any remaining markup buffer.
-      flushMarkupBuffer()
+      ended(requestFields)
       return true
     } catch (error) {
       if (abortController?.signal.aborted) {
@@ -545,11 +654,111 @@ export function useFieldRewriteStream(options: {
         cancelled = true
         return false
       }
+      const message = error instanceof Error ? error.message : 'Unknown error'
+      if (began) {
+        // The connection broke: in the middle of the response, unless its
+        // end had arrived.
+        if (!responseEnded) {
+          responseFailure = message
+        }
+        ended(requestFields)
+        return true
+      }
       phase.value = 'error'
-      errorMessage.value =
-        error instanceof Error ? error.message : 'Unknown error'
+      errorMessage.value = message
       return false
     }
+  }
+
+  /**
+   * The response to the request of these fields is over. A field of the
+   * request that it didn't finish has no new text:
+   *
+   * - In a retry, the field keeps the text of its attempt before, whatever
+   *   the reason: the response left it out (it needs no change), or ended
+   *   early.
+   * - In the first request, a response that ended early leaves it without
+   *   one: the field it was writing has half a text, and one it didn't write
+   *   may be one it never got to. The page shows them as they were. A
+   *   complete response leaves out the fields that need no change.
+   * - A complete response can still have meant a change that the field
+   *   doesn't get: none of its edits found the field's text (`unmatched`), or
+   *   the response had text that was no edit of any field (`unread`: the
+   *   field may be the one it was for).
+   */
+  function ended(requested: Array<{ uuid: string; fieldName: string }>): void {
+    // Flush any remaining markup buffer.
+    flushMarkupBuffer()
+
+    // A response without its end failed, whatever ended it.
+    if (!responseEnded && !responseFailure) {
+      responseFailure = 'The response ended before it was complete.'
+    }
+    const early = !!responseFailure || responseCutOff
+
+    let withoutText = 0
+    for (const { uuid, fieldName } of requested) {
+      const fs = findFieldState(uuid, fieldName)
+      if (!fs || fs.status === 'done') continue
+      if (fs.attempt !== null) {
+        keepAttempt(fs, fs.attempt)
+        continue
+      }
+      if (fs.status === 'unmatched') {
+        findOverride(uuid, fieldName)?.restore()
+        continue
+      }
+      if (early) {
+        fs.status = responseFailure ? 'failed' : 'cut_off'
+        findOverride(uuid, fieldName)?.restore()
+        withoutText++
+        continue
+      }
+      if (responseUnusedText) {
+        fs.status = 'unread'
+        findOverride(uuid, fieldName)?.restore()
+      }
+    }
+    if (!withoutText) return
+
+    if (responseFailure) {
+      failure = responseFailure
+      refused.value = responseRefused
+    } else if (requested.length === 1) {
+      cutOffAlone = true
+    }
+  }
+
+  /**
+   * A retry had no new text for the field: its text is the one of the attempt
+   * before, which is complete. No retry asks for it again: the model left it
+   * as it is, or the same request would end the same way.
+   */
+  function keepAttempt(fs: FieldState, attempt: string): void {
+    fs.status = 'done'
+    fs.mode = 'full'
+    fs.fullValue = attempt
+    fs.operations = []
+    fs.unmatched = 0
+    fs.currentSearch = ''
+    fs.settled = true
+    findOverride(fs.uuid, fs.fieldName)?.setValue(attempt)
+  }
+
+  /**
+   * The fields that have no new text though one may have been meant: a
+   * response ended early, or was complete without an edit of theirs that
+   * could be used.
+   */
+  function unfinished(
+    status: 'cut_off' | 'failed' | 'unmatched' | 'unread',
+  ): FieldState[] {
+    return fieldStates.filter((fs) => fs.status === status)
+  }
+
+  /** The fields whose new text lacks edits that found nothing to replace. */
+  function partlyUnmatched(): FieldState[] {
+    return fieldStates.filter((fs) => fs.status === 'done' && fs.unmatched > 0)
   }
 
   /**
@@ -558,10 +767,9 @@ export function useFieldRewriteStream(options: {
    */
   async function readabilityRetryLoop(authToken: string) {
     for (let attempt = 0; attempt < MAX_READABILITY_RETRIES; attempt++) {
-      streamingTitle.value = $t(
-        'checkingReadability',
-        'Checking readability...',
-      )
+      streamingTitle.value = $t('checkingReadability', 'Checking readability', {
+        more: true,
+      })
 
       // Run readability analysis on proposed values.
       const analysis = await analyzeReadability()
@@ -581,6 +789,9 @@ export function useFieldRewriteStream(options: {
 
       for (const fs of fieldStates) {
         if (fs.status !== 'done') continue
+        // A retry had no new text for it: it isn't asked for again, and it
+        // didn't pass either.
+        if (fs.settled) continue
         const field = params.fields.find(
           (f) => f.uuid === fs.uuid && f.fieldName === fs.fieldName,
         )
@@ -635,9 +846,11 @@ export function useFieldRewriteStream(options: {
         f.fs.allOperations.push(...f.fs.operations)
         f.fs.status = 'pending'
         f.fs.mode = null
+        f.fs.attempt = f.proposedValue
         f.fs.baseValue = f.proposedValue
         f.fs.fullValue = ''
         f.fs.operations = []
+        f.fs.unmatched = 0
         f.fs.currentSearch = ''
       }
 
@@ -670,18 +883,27 @@ export function useFieldRewriteStream(options: {
         }
       }
 
-      streamingTitle.value = $t(
-        'aiAgentDelegateRewriteRetrying',
-        'Retrying @count fields (attempt @attempt)',
-        { more: true },
+      const retrying =
+        failing.length === 1
+          ? $t(
+              'aiAgentDelegateRewriteRetryingOne',
+              'Retrying 1 field (attempt @attempt)',
+              { more: true },
+            )
+          : $t(
+              'aiAgentDelegateRewriteRetrying',
+              'Retrying @count fields (attempt @attempt)',
+              { more: true },
+            ).replace('@count', String(failing.length))
+      streamingTitle.value = retrying.replace(
+        '@attempt',
+        String(retryAttempt.value + 1),
       )
-        .replace('@count', String(failing.length))
-        .replace('@attempt', String(retryAttempt.value + 1))
 
       // Get a fresh auth token for the retry.
       let retryToken = authToken
-      if (context.adapter.getAgentAuthToken) {
-        const fresh = await context.adapter.getAgentAuthToken()
+      if (context.adapter.getAuthToken) {
+        const fresh = await context.adapter.getAuthToken('agent')
         if (fresh) retryToken = fresh
       }
 
@@ -694,6 +916,8 @@ export function useFieldRewriteStream(options: {
       })
 
       if (!retrySuccess) return
+      // No more requests after one that failed.
+      if (responseFailure) break
     }
   }
 
@@ -712,8 +936,8 @@ export function useFieldRewriteStream(options: {
   async function start(): Promise<{ cancelled: boolean }> {
     // Get auth token.
     let authToken: string | null = null
-    if (context.adapter.getAgentAuthToken) {
-      authToken = await context.adapter.getAgentAuthToken()
+    if (context.adapter.getAuthToken) {
+      authToken = await context.adapter.getAuthToken('agent')
     }
     if (!authToken) {
       phase.value = 'error'
@@ -722,12 +946,7 @@ export function useFieldRewriteStream(options: {
     }
 
     // First pass: stream all fields.
-    const requestFields = params.fields.map((f) => ({
-      uuid: f.uuid,
-      fieldName: f.fieldName,
-      currentValue: f.currentValue,
-      fieldType: f.fieldType,
-    }))
+    const requestFields = params.fields.map(requestField)
 
     const success = await fetchStream(
       authToken,
@@ -737,7 +956,7 @@ export function useFieldRewriteStream(options: {
     if (!success) return { cancelled }
 
     // For fix_readability: verify and retry if needed.
-    if (isFixReadability) {
+    if (isFixReadability && !responseFailure) {
       await readabilityRetryLoop(authToken)
       // If cancelled or errored during retry, don't transition to approval.
       if (phase.value !== 'streaming') return { cancelled }
@@ -769,6 +988,14 @@ export function useFieldRewriteStream(options: {
     fieldStates,
     findFieldState,
     findOverride,
+    unfinished,
+    partlyUnmatched,
+    /** How many fields the request asked for whose response was cut off. */
+    cutOffRequested: () => (cutOffAlone ? 1 : params.fields.length),
+    /** The message of the last request that failed after it had begun. */
+    failure: () => failure,
+    /** Whether the provider's safeguards declined that request. */
+    refused,
     start,
     restoreAll,
     abort,

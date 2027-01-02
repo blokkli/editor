@@ -1,0 +1,205 @@
+<template>
+  <section class="chronicle">
+    <h2 class="title">{{ texts.title }}</h2>
+
+    <Steps class="steps" offset="0.6">
+      <div class="visual">
+        <div class="pics">
+          <div class="pic" style="--i: 0">
+            <ParagraphImage key="year-1227" class="pic-image" />
+          </div>
+          <div class="pic" style="--i: 1">
+            <ParagraphImage key="year-1476" class="pic-image" />
+          </div>
+          <div class="pic" style="--i: 2">
+            <ParagraphImage key="year-1652" class="pic-image" />
+          </div>
+          <div class="pic" style="--i: 3">
+            <ParagraphImage key="year-1864" class="pic-image" />
+          </div>
+          <div class="pic" style="--i: 4">
+            <ParagraphImage key="year-1911" class="pic-image" />
+          </div>
+          <div class="pic" style="--i: 5">
+            <ParagraphImage key="year-2027" class="pic-image" />
+          </div>
+        </div>
+        <div class="progress"></div>
+      </div>
+
+      <ol class="moments">
+        <li>
+          <Step class="moment">
+            <p class="year">1227</p>
+            <h3 class="moment-title">{{ texts.year_1227_title }}</h3>
+            <p>{{ texts.year_1227_text }}</p>
+          </Step>
+        </li>
+        <li>
+          <Step class="moment">
+            <p class="year">1476</p>
+            <h3 class="moment-title">{{ texts.year_1476_title }}</h3>
+            <p>{{ texts.year_1476_text }}</p>
+          </Step>
+        </li>
+        <li>
+          <Step class="moment">
+            <p class="year">1652</p>
+            <h3 class="moment-title">{{ texts.year_1652_title }}</h3>
+            <p>{{ texts.year_1652_text }}</p>
+          </Step>
+        </li>
+        <li>
+          <Step class="moment">
+            <p class="year">1864</p>
+            <h3 class="moment-title">{{ texts.year_1864_title }}</h3>
+            <p>{{ texts.year_1864_text }}</p>
+          </Step>
+        </li>
+        <li>
+          <Step class="moment">
+            <p class="year">1911</p>
+            <h3 class="moment-title">{{ texts.year_1911_title }}</h3>
+            <p>{{ texts.year_1911_text }}</p>
+          </Step>
+        </li>
+        <li>
+          <Step class="moment">
+            <p class="year">2027</p>
+            <h3 class="moment-title">{{ texts.year_2027_title }}</h3>
+            <p>{{ texts.year_2027_text }}</p>
+          </Step>
+        </li>
+      </ol>
+    </Steps>
+  </section>
+</template>
+
+<style>
+.chronicle {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.title {
+  font-family: var(--font-serif);
+  font-size: var(--text-h2);
+  line-height: var(--text-h2--line-height);
+  font-weight: var(--text-h2--font-weight);
+}
+
+.steps {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.visual {
+  position: sticky;
+  top: var(--space-sm);
+  z-index: 1;
+  align-self: start;
+  display: grid;
+  gap: var(--space-xs);
+  padding-bottom: var(--space-xs);
+  background: var(--color-white);
+}
+
+.pics {
+  display: grid;
+  aspect-ratio: 4 / 3;
+  max-height: 40vh;
+  overflow: hidden;
+}
+
+.pic {
+  grid-area: 1 / 1;
+  min-height: 0;
+  opacity: calc(
+    1 - min(1, max(var(--index) - var(--i), var(--i) - var(--index)))
+  );
+  transition: opacity 0.5s;
+}
+
+.pic-image {
+  height: 100%;
+}
+
+.progress {
+  height: 4px;
+  background: linear-gradient(var(--color-primary), var(--color-primary))
+    no-repeat left / calc((var(--index) + 1) / var(--count) * 100%) 100%,
+    var(--color-line);
+  transition: background-size 0.4s;
+}
+
+.moments {
+  display: grid;
+  gap: 40vh;
+  padding-bottom: 20vh;
+}
+
+.moment {
+  display: grid;
+  gap: var(--space-xs);
+  transition: opacity 0.3s;
+}
+.moment[data-state='inactive'] {
+  opacity: 0.35;
+}
+
+.year {
+  color: var(--color-primary);
+  font-family: var(--font-serif);
+  font-size: var(--text-h1);
+  line-height: 1;
+  font-weight: var(--text-h1--font-weight);
+}
+
+.moment-title {
+  font-size: var(--text-h3);
+  line-height: var(--text-h3--line-height);
+  font-weight: var(--text-h3--font-weight);
+}
+
+@container (min-width: 48rem) {
+  .steps {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-lg);
+  }
+  .visual {
+    top: 15vh;
+  }
+  .pics {
+    max-height: none;
+  }
+  .moments {
+    padding: 20vh var(--space-none);
+  }
+}
+
+/* The editor doesn't scroll: each picture beside its moment. */
+@editing {
+  .visual,
+  .pics,
+  .moments {
+    display: contents;
+  }
+  .steps {
+    grid-template-columns: 1fr 1fr;
+    grid-auto-flow: dense;
+  }
+  .pic {
+    grid-area: auto / 1;
+    opacity: 1;
+  }
+  .moments > li {
+    grid-column: 2;
+  }
+  .moment[data-state='inactive'] {
+    opacity: 1;
+  }
+  .progress {
+    display: none;
+  }
+}
+</style>

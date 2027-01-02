@@ -2,7 +2,7 @@
   <FileDropHandler
     icon="bk_mdi_attach_file"
     :label="$t('aiAgentDropFiles', 'Drop files to attach')"
-    :accept="acceptTextFile"
+    :accept="acceptFile"
     @drop="onDrop"
   >
     <slot />
@@ -15,8 +15,13 @@ import { FileDropHandler } from '#blokkli/editor/components'
 import { generateUUID } from '#blokkli/editor/helpers/uuid'
 import type { Attachment, AttachmentFormat } from '#blokkli/agent/app/types'
 
+const props = defineProps<{
+  takesImages: boolean
+}>()
+
 const emit = defineEmits<{
   drop: [attachments: Attachment[]]
+  'drop-images': [files: File[]]
 }>()
 
 const { $t } = useBlokkli()
@@ -182,8 +187,9 @@ async function extractDocxText(file: File): Promise<string> {
   return cleaned
 }
 
-function acceptTextFile(item: DataTransferItem): boolean {
+function acceptFile(item: DataTransferItem): boolean {
   if (item.kind !== 'file') return false
+  if (props.takesImages && item.type.startsWith('image/')) return true
   if (
     item.type.startsWith('text/') ||
     TEXT_MIME_TYPES.has(item.type) ||
@@ -197,6 +203,13 @@ function acceptTextFile(item: DataTransferItem): boolean {
 
 async function onDrop(files: File[]) {
   const dropped: Attachment[] = []
+
+  // What isn't text is an image, also when its type isn't known (a photo of
+  // an iPhone): the user is told if the browser can't read it.
+  const images = props.takesImages ? files.filter((f) => !isTextFile(f)) : []
+  if (images.length) {
+    emit('drop-images', images)
+  }
 
   for (const file of files) {
     if (!isTextFile(file)) continue

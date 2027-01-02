@@ -132,10 +132,11 @@ describe('agent: text field values are always unprocessed', async () => {
 
   test('get_all_page_content reports raw markup', async () => {
     const result = await runAgentTool(page, 'get_all_page_content', {})
-    const entry = result.content.find((b) => b.uuid === READ)
+    const entry = result.content.field_paragraphs?.find((b) => b.uuid === READ)
     expect(entry, 'text should appear in get_all_page_content').toBeDefined()
-    expect(entry!.text).toContain('Omega')
-    expect(isProcessed(entry!.text)).toBe(false)
+    const text = entry!.text ?? ''
+    expect(text).toContain('Omega')
+    expect(isProcessed(text)).toBe(false)
   })
 
   test('get_paragraph_context reports raw markup', async () => {
@@ -189,19 +190,22 @@ describe('agent: text field values are always unprocessed', async () => {
     expect(result.structure).toContain(RAW_TITLE)
   })
 
-  test('search_text returns stored snippets for field matches', async () => {
+  test("search_text returns the stored text of a field's match", async () => {
     const result = await runAgentTool(page, 'search_text', {
       query: 'Alpha',
       limit: 20,
     })
     const match = result.matches.find((r) => r.uuid === READ)
     expect(match, 'the text should match the query').toBeDefined()
-    // The snippet is a real substring of the stored value, so the model can
-    // reuse it as a search/replace target.
-    expect(match!.source).toBe('field')
-    expect(match!.fieldName).toBe('field_text')
-    expect(isProcessed(match!.matchedText)).toBe(false)
-    expect(RAW).toContain(match!.matchedText.replace(/^\.\.\.|\.\.\.$/g, ''))
+    // The whole stored value, so the model can change the field from it
+    // without reading the paragraph again.
+    expect(match).toMatchObject({
+      source: 'field',
+      fieldName: 'field_text',
+      text: RAW,
+      matchCount: 1,
+    })
+    expect(match!.snippet).toBeUndefined()
   })
 
   test('find_paragraphs matches containsText against raw text', async () => {
@@ -216,16 +220,27 @@ describe('agent: text field values are always unprocessed', async () => {
 
   // ── DOM-derived reads ─────────────────────────────────────────────────────
 
-  test('get_page_text reports rendered text, and says so', async () => {
-    // Deliberately still processed: the hint and the spelling are genuinely
-    // part of the page, and `get_page_text` is the only tool that captures
-    // content belonging to no field. The payload has to carry its own
-    // provenance, so the model knows it cannot use the text as an edit target
-    // — a tool description is read once, far from the point of use.
-    const result = await runAgentTool(page, 'get_page_text', {})
-    expect(result.source).toBe('rendered')
-    expect(result.text).toContain(HINT)
-    expect(result.text).toContain('Alpha Fussweg')
+  test('get_all_page_content has the rendered page apart from the stored texts', async () => {
+    // What the page shows is processed: the spelling of its lead is the
+    // resolver's. The read tells it as `rendered`, by that name, so that the
+    // model can't take it for a field's value: a tool's description is read
+    // once, far from the point of use.
+    const result = await runAgentTool(page, 'get_all_page_content', {})
+    expect(result.page!.rendered).toContain('Alpha Strasse Beta')
+    expect(result.page!.rendered).not.toContain(RAW_LEAD)
+
+    // A paragraph's `text` is its stored value. Where the page shows other
+    // words than those (the spelling, the link's hint), the read has them
+    // too, as `rendered` beside it.
+    const paragraphs = result.content.field_paragraphs!
+    const title = paragraphs.find((b) => b.uuid === TITLE)!
+    expect(title.text).toBe(RAW_TITLE)
+    expect(title.rendered).toContain('Alpha Fussweg')
+    expect(title.rendered).not.toContain(RAW_TITLE)
+
+    const read = paragraphs.find((b) => b.uuid === READ)!
+    expect(isProcessed(read.text ?? '')).toBe(false)
+    expect(read.rendered).toContain(HINT)
   })
 
   // ── Writes: what gets persisted ───────────────────────────────────────────

@@ -2,12 +2,14 @@
   <DropHandler
     v-if="hasBeenReady"
     class="bk flex flex-col h-full min-h-[200px] select-text relative bk-agent-panel"
+    :takes-images="agent.images.isAvailable"
     @mousedown.capture.stop
     @pointerdown.capture.stop
     @pointerup.capture.stop
     @mouseup.capture.stop
     @contextmenu.capture.stop
     @drop="onFileDrop"
+    @drop-images="onImageDrop"
   >
     <div
       ref="scrollContainer"
@@ -28,6 +30,7 @@
           :history="conversation"
           :active-item="activeItem"
           :is-thinking="isThinking"
+          :thinking-label
           :tool-details
           @retry="agent.retry"
         />
@@ -65,15 +68,19 @@
       <SidebarFloater>
         <AgentInput
           ref="inputEl"
-          v-model="inputValue"
-          v-model:attachments="attachments"
+          v-model="draft"
+          v-model:attachments="draftAttachments"
           :is-processing="isProcessing"
-          :is-connected
+          :is-ready
+          :is-attaching
+          :takes-images="agent.images.isAvailable"
           :has-pending-approval="!!(pendingMutation || pendingToolCall)"
           :has-conversation="conversation.length > 0"
           :usage-turns
           :has-active-plan="!!plan"
+          :plan-awaits-answer
           @submit="onSubmit"
+          @attach-images="agent.attachImages"
           @cancel="agent.cancel"
           @new-conversation="onNewConversation"
           @show-transcript="agent.getTranscript"
@@ -81,8 +88,9 @@
         >
           <TransitionHeight opacity :duration="300">
             <div
-              v-if="!isConnected && hasBeenReady"
-              class="border-b border-b-mono-300 border-dashed flex items-center gap-8 px-10 py-10 text-mono-500 text-sm bg-red-light font-medium text-red-normal"
+              v-if="isConnecting"
+              data-test="agent-reconnecting"
+              class="border-b border-b-mono-300 border-dashed flex items-center gap-8 text-sm bg-red-light font-medium text-red-normal p-10"
             >
               <Icon name="loader" class="size-18" />
               <span>{{
@@ -97,6 +105,7 @@
               v-if="plan"
               :plan
               :pending-approval="isPlanPendingApproval"
+              :can-answer="planAwaitsAnswer && isReady"
               @approve="agent.plan.approve"
               @reject="agent.plan.reject"
             />
@@ -119,10 +128,10 @@
       </PanelSheet>
     </BlokkliTransition>
   </DropHandler>
-  <div
-    v-else-if="!hasBeenReady"
-    class="flex items-center justify-center gap-8 p-20 text-mono-500"
-  >
+  <div v-else-if="connectionError" class="bk p-10">
+    <ConversationError v-bind="connectionError" @retry="connect" />
+  </div>
+  <div v-else class="flex items-center justify-center gap-8 p-20 text-mono-500">
     <Icon name="loader" />
     <span>{{ $t('aiAgentConnecting', 'Connecting', { more: true }) }}</span>
   </div>
@@ -144,6 +153,7 @@ import {
   BlokkliTransition,
 } from '#blokkli/editor/components'
 import Conversation from '#blokkli/agent/app/components/Conversation/index.vue'
+import ConversationError from '#blokkli/agent/app/components/Conversation/Item/Error/index.vue'
 import PendingMutation from './PendingMutation/index.vue'
 import Welcome from './Welcome/index.vue'
 import AgentInput from './Input/index.vue'
@@ -161,6 +171,7 @@ import { agentName } from '#blokkli-build/agent-prompts'
 import PanelSheet from '#blokkli/editor/components/Panel/Sheet/index.vue'
 import SidebarFloater from '#blokkli/editor/components/SidebarFloater/index.vue'
 import { useAgent } from '#blokkli/agent/app/composables/useAgent'
+import { promptWithAttachments } from '#blokkli/agent/app/helpers/attachments'
 import { snapshotSelectedBlocks } from '#blokkli/agent/app/helpers/snapshotSelectedBlocks'
 import { runAgentPrompt } from '#blokkli/agent/app/helpers/runAgentPrompt'
 
@@ -172,8 +183,17 @@ const app = useBlokkli()
 const { $t } = app
 
 const agent = useAgent()
-const { isThinking, isProcessing, hasBeenReady } = agent
-const { isConnected } = agent.socket
+const {
+  isThinking,
+  thinkingLabel,
+  isProcessing,
+  isReady,
+  hasBeenReady,
+  draft,
+  draftAttachments,
+  isAttaching,
+} = agent
+const { isConnecting } = agent.socket
 const {
   items: conversation,
   activeItem,
@@ -190,12 +210,25 @@ const supportsFeedback = computed(
   () => !!app.adapter.agentConversations?.submitFeedback,
 )
 
+// Why the agent was never ready: the conversation, which has the errors
+// afterwards, isn't shown before.
+const connectionError = computed(() =>
+  hasBeenReady.value
+    ? undefined
+    : conversation.value.findLast((item) => item.type === 'error'),
+)
+
+function connect() {
+  if (connectionError.value) agent.conversation.clearAll()
+  agent.connect()
+}
+
 // Connect when sidebar first becomes visible (provider guards against duplicate calls)
 watch(
   () => props.isShown,
   (isShown) => {
     if (isShown) {
-      agent.connect()
+      connect()
     }
   },
   { immediate: true },
@@ -210,8 +243,6 @@ const pendingToolComponent = computed(() => {
   return tool?.component || null
 })
 
-const inputValue = ref('')
-const attachments = ref<Attachment[]>([])
 const inputEl = useTemplateRef('inputEl')
 const scrollContainer = useTemplateRef('scrollContainer')
 
@@ -272,6 +303,15 @@ const isPlanPendingApproval = computed(() => {
   )
 })
 
+/**
+ * The agent waits for the user's answer to a plan. Not while the connection
+ * is lost: the plan then stays in view until the conversation is restored,
+ * and nothing waits for an answer.
+ */
+const planAwaitsAnswer = computed(
+  () => isPlanPendingApproval.value && isProcessing.value,
+)
+
 const showWelcome = computed(() => {
   return !conversation.value.length && !activeItem.value && !isThinking.value
 })
@@ -312,28 +352,23 @@ async function onWelcomePromptDefinition(prompt: AgentPromptDefinition) {
 }
 
 function onSubmit(submitAttachments: Attachment[]) {
-  const text = inputValue.value.trim()
+  const text = draft.value.trim()
+  // Not while the agent can't take it: the text stays in the input.
   if (
     (!text && !submitAttachments.length) ||
     isProcessing.value ||
-    !isConnected.value
+    !isReady.value
   )
     return
+
+  const prompt = promptWithAttachments(text, submitAttachments)
+  if (!agent.checkLength(prompt)) return
 
   const selectedBlocks = snapshotSelectedBlocks(app)
 
   if (!submitAttachments.length) {
-    agent.sendPrompt({ prompt: inputValue.value, selectedBlocks })
+    agent.sendPrompt({ prompt: draft.value, selectedBlocks })
   } else {
-    const attachmentBlocks = submitAttachments
-      .map(
-        (att) =>
-          `<attachment type="${att.type}">\n${att.content}\n</attachment>`,
-      )
-      .join('\n\n')
-
-    const prompt = text ? `${text}\n\n${attachmentBlocks}` : attachmentBlocks
-
     agent.sendPrompt({
       prompt,
       displayPrompt: text,
@@ -342,13 +377,18 @@ function onSubmit(submitAttachments: Attachment[]) {
     })
   }
 
-  inputValue.value = ''
-  attachments.value = []
+  draft.value = ''
+  draftAttachments.value = []
   scrollToBottomOnSend()
 }
 
 function onFileDrop(dropped: Attachment[]) {
-  attachments.value.push(...dropped)
+  draftAttachments.value.push(...dropped)
+  nextTick(() => inputEl.value?.focus())
+}
+
+function onImageDrop(files: File[]) {
+  agent.attachImages(files)
   nextTick(() => inputEl.value?.focus())
 }
 

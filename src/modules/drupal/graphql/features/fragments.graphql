@@ -1,3 +1,16 @@
+# What blökkli's fragment component reads of a fragment paragraph. Projects
+# spread it in their `paragraph` fragment, and in each fragment of a paragraphs
+# field that allows fragments.
+fragment paragraphBlokkliFragment on ParagraphBlokkliFragment {
+  name: fieldBlokkliFragmentName
+  texts: paragraphsBlokkliTexts {
+    key
+    value
+    processed
+    langcode
+  }
+}
+
 mutation pbAddFragmentParagraph(
   $entityType: EntityType!
   $entityUuid: String!

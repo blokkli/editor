@@ -14,6 +14,11 @@ The Drupal module automatically registers:
 - **`blokkliProps`** fragment — provides entity context for `<BlokkliProvider>`
 - **`paragraphsFieldItem`** fragment — provides paragraph metadata (UUID,
   bundle, options)
+- **`paragraphBlokkliFragment`** fragment — a fragment paragraph's name and
+  texts, which blökkli's fragment component reads. Registered when the schema
+  has fragments (`paragraphs_blokkli_fragments`). Spread it in the `paragraph`
+  union and in each fragment whose paragraphs field allows fragments. The build
+  fails if the app defines a fragment of that name
 - **All feature-specific GraphQL** (comments, library, media, search, etc.) —
   conditionally registered based on your Drupal schema
 

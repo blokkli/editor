@@ -1,0 +1,40 @@
+# A composition's whole state: its signed output, its source and the keys of its
+# texts (stored beside it), its texts and the paragraphs it places
+# (update_composition, from paragraphs_blokkli_composition). The keys, the texts
+# and the children come as JSON; texts are written in the editor's language.
+# The composition's own options (its frame) come along, as a JSON object.
+mutation pbUpdateComposition(
+  $entityType: EntityType!
+  $entityUuid: String!
+  $langcode: String!
+  $uuid: String!
+  $optionKey: String!
+  $value: String!
+  $source: String!
+  $fieldName: String!
+  $children: String!
+  $textKeys: String
+  $texts: String
+  $options: String
+) {
+  state: paragraphsEditMutationState(
+    entityType: $entityType
+    entityUuid: $entityUuid
+    langcode: $langcode
+  ) {
+    action: update_composition(
+      uuid: $uuid
+      langcode: $langcode
+      optionKey: $optionKey
+      value: $value
+      source: $source
+      fieldName: $fieldName
+      children: $children
+      textKeys: $textKeys
+      texts: $texts
+      options: $options
+    ) {
+      ...paragraphsBlokkliMutationResult
+    }
+  }
+}

@@ -7,15 +7,24 @@ import { getRuntimeOptionValue } from '#blokkli/runtime-helpers'
 import { parseHtmlDocument, setInertHtml } from '#blokkli/editor/helpers/html'
 import type { BlokkliApp } from '#blokkli/editor/types/app'
 import { itemEntityType } from '#blokkli-build/config'
+import { unixLines } from '../../shared/textEdits'
 import type { BlockOptionsMap } from './schemas'
 import type { FieldValueType } from '#blokkli/editor/providers/fieldValue'
 
 /**
- * Extract a simple key→label map from the various radios/checkboxes option formats.
- * Handles plain strings, icon objects, color objects, grid objects, etc.
+ * Resolves a text of a definition, which is one text or one per language
+ * (`{ en, de }`), to the text of the user's interface language: the editor's
+ * `definitions.resolveDefinitionString`.
+ */
+export type LabelResolver = BlokkliApp['definitions']['resolveDefinitionString']
+
+/**
+ * The choices of a radios or checkboxes option, as key → label. A choice is
+ * its label, or an object with a label (a column layout, a colour, an icon).
  */
 export function extractOptionLabels(
   option: Record<string, unknown>,
+  resolve: LabelResolver,
 ): Record<string, string> | undefined {
   if (!('options' in option) || !option.options) return undefined
 
@@ -23,17 +32,14 @@ export function extractOptionLabels(
   const labels: Record<string, string> = {}
 
   for (const [key, value] of Object.entries(raw)) {
-    if (typeof value === 'string') {
-      labels[key] = value
-    } else if (
-      typeof value === 'object' &&
-      value !== null &&
-      'label' in value
-    ) {
-      labels[key] = String((value as { label: string }).label)
-    } else {
-      labels[key] = key
-    }
+    const label =
+      typeof value === 'object' && value !== null && 'label' in value
+        ? value.label
+        : value
+    labels[key] =
+      typeof label === 'string' || (typeof label === 'object' && label !== null)
+        ? resolve(label as Parameters<LabelResolver>[0]) || key
+        : key
   }
 
   return labels
@@ -46,6 +52,7 @@ export function buildBlockOptionsMap(
   availableOptions: OptionItem[],
   mutatedOptions: Record<string, Record<string, string>>,
   uuid: string,
+  resolve: LabelResolver,
 ): BlockOptionsMap {
   const result: BlockOptionsMap = {}
 
@@ -58,7 +65,11 @@ export function buildBlockOptionsMap(
     )
     const currentValue = getRuntimeOptionValue(opt.option, rawValue) ?? ''
 
-    result[opt.property] = buildBlockOptionEntry(opt.option, currentValue)
+    result[opt.property] = buildBlockOptionEntry(
+      opt.option,
+      currentValue,
+      resolve,
+    )
   }
 
   return result
@@ -69,6 +80,7 @@ export function buildBlockOptionsMap(
  */
 export function buildBlockOptionsMapFromDefinitions(
   options: Record<string, Record<string, unknown>>,
+  resolve: LabelResolver,
 ): BlockOptionsMap {
   const result: BlockOptionsMap = {}
 
@@ -76,6 +88,7 @@ export function buildBlockOptionsMapFromDefinitions(
     result[key] = buildBlockOptionEntry(
       opt,
       opt.default as string | boolean | number | string[],
+      resolve,
     )
   }
 
@@ -83,23 +96,26 @@ export function buildBlockOptionsMapFromDefinitions(
 }
 
 /**
- * Build a single block option entry from an option definition and a current value.
+ * One option as the model gets it: its type, its label, description and
+ * choices in the user's interface language, and a value.
  */
-function buildBlockOptionEntry(
+export function buildBlockOptionEntry(
   opt: Record<string, unknown>,
   currentValue: string | boolean | number | string[],
+  resolve: LabelResolver,
 ): BlockOptionsMap[string] {
+  type Text = Parameters<LabelResolver>[0]
   const entry: BlockOptionsMap[string] = {
     type: opt.type as string,
-    label: opt.label as string,
+    label: resolve(opt.label as Text),
     currentValue,
   }
 
   if (opt.description) {
-    entry.description = opt.description as string
+    entry.description = resolve(opt.description as Text)
   }
 
-  const labels = extractOptionLabels(opt)
+  const labels = extractOptionLabels(opt, resolve)
   if (labels) {
     entry.options = labels
   }
@@ -210,19 +226,74 @@ export function getParagraphChildren(
   return result
 }
 
+type TextOperation = { search: string; replace: string; selector?: boolean }
+
 /**
  * Apply completed search/replace operations to an original value.
  * For each operation, tries exact match first, then whitespace-normalized.
  * When `selector` is true, uses CSS selector matching on parsed HTML.
+ *
+ * The result has the value's line endings. A text that a form saved has
+ * `\r\n`, while the model and the HTML parser write `\n`: the operations are
+ * applied to the text with `\n`.
  */
 export function applyOperations(
   originalValue: string,
-  operations: Array<{ search: string; replace: string; selector?: boolean }>,
+  operations: TextOperation[],
 ): string {
-  let result = originalValue
-  for (const op of operations) {
+  return applyOperationsTraced(originalValue, operations).value
+}
+
+/**
+ * `applyOperations`, with the operations that found nothing to change, by
+ * their place in `operations`: a search that isn't in the text, a selector
+ * without an element (or one whose replacement would rewrite the text around
+ * it). Such an operation leaves the value as it is, which looks like no
+ * change was wanted.
+ */
+export function applyOperationsTraced(
+  originalValue: string,
+  operations: TextOperation[],
+): { value: string; unmatched: number[] } {
+  const value = unixLines(originalValue)
+  const isWindows =
+    value !== originalValue && windowsLines(value) === originalValue
+  // With both line endings in one text, the untouched lines couldn't get
+  // theirs back.
+  if (value !== originalValue && !isWindows) {
+    return applyInOrder(originalValue, operations)
+  }
+
+  const result = applyInOrder(
+    value,
+    operations.map((op) => ({
+      ...op,
+      search: unixLines(op.search),
+      replace: unixLines(op.replace),
+    })),
+  )
+  return isWindows ? { ...result, value: windowsLines(result.value) } : result
+}
+
+/** A text that has `\n` for every line's end, with `\r\n` instead. */
+function windowsLines(text: string): string {
+  return text.replace(/\n/g, '\r\n')
+}
+
+function applyInOrder(
+  value: string,
+  operations: TextOperation[],
+): { value: string; unmatched: number[] } {
+  let result = value
+  const unmatched: number[] = []
+  for (const [index, op] of operations.entries()) {
     if (op.selector) {
-      result = applySelectorOperation(result, op.search, op.replace)
+      const replaced = selectorOperation(result, op.search, op.replace)
+      if (replaced === null) {
+        unmatched.push(index)
+      } else {
+        result = replaced
+      }
       continue
     }
 
@@ -278,12 +349,13 @@ export function applyOperations(
       }
       if (origStart !== -1 && origEnd !== -1) {
         result = result.slice(0, origStart) + op.replace + result.slice(origEnd)
+        continue
       }
-      // If normalization also fails, skip silently.
     }
-    // No match — skip silently.
+    // No match: the value stays as it is.
+    unmatched.push(index)
   }
-  return result
+  return { value: result, unmatched }
 }
 
 /**
@@ -296,11 +368,20 @@ export function applySelectorOperation(
   selector: string,
   replacement: string,
 ): string {
+  return selectorOperation(html, selector, replacement) ?? html
+}
+
+/** `applySelectorOperation`, or null when it can't be applied. */
+function selectorOperation(
+  html: string,
+  selector: string,
+  replacement: string,
+): string | null {
   try {
     const doc = parseHtmlDocument(`<body>${html}</body>`)
     const el = doc.querySelector(selector)
     if (!el) {
-      return html
+      return null
     }
 
     // Serializing the parse tree rewrites the WHOLE field, including content
@@ -330,9 +411,9 @@ export function applySelectorOperation(
       return doc.body.innerHTML
     }
   } catch {
-    // If parsing or selection fails, return unchanged.
+    // If parsing or selection fails, it can't be applied.
   }
-  return html
+  return null
 }
 
 /**
@@ -463,7 +544,8 @@ export function getResolvedOptions(
  * end up written back, baking that output into the stored content.
  *
  * Returns null for fields with no text payload (`table`), matching the way
- * callers skip them.
+ * callers skip them. `isDefault`: the value is a fragment's default, as the
+ * text isn't stored.
  */
 export function readAgentFieldValue(
   app: BlokkliApp,
@@ -471,12 +553,9 @@ export function readAgentFieldValue(
   uuid: string,
   bundle: string,
   fieldName: string,
-): { fieldType: FieldValueType; value: string } | null {
-  const cfg = app.types.editableFieldConfig.forName(
-    entityType,
-    bundle,
-    fieldName,
-  )
+): { fieldType: FieldValueType; value: string; isDefault: boolean } | null {
+  const host = { type: entityType, bundle, uuid }
+  const cfg = app.types.getEditableField(host, fieldName)
   if (!cfg || cfg.type === 'table') {
     return null
   }
@@ -491,13 +570,15 @@ export function readAgentFieldValue(
       fieldName,
       fieldType,
     ),
+    isDefault: app.fieldValue.isDefaultText(host, fieldName),
   }
 }
 
 /**
  * Read every editable content field of a block (or entity), skipping `table`
- * fields (no text payload). Iterates the declared `editableFieldConfig` rather
- * than the runtime `v-blokkli-editable` directive registry — the former is the
+ * fields (no text payload). Iterates the declared editable fields (the
+ * bundle's and the block's texts) rather than the runtime
+ * `v-blokkli-editable` directive registry — the former is the
  * canonical declaration (it sees fields exposed via `propsFieldMapping` even
  * when no directive is present in the template), while the latter only sees
  * fields whose template marks them with the directive.
@@ -507,16 +588,23 @@ export function readBlockContentFields(
   uuid: string,
   entityType: string,
   bundle: string,
-): Array<{ fieldName: string; fieldType: FieldValueType; value: string }> {
+): Array<{
+  fieldName: string
+  fieldType: FieldValueType
+  value: string
+  isDefault: boolean
+}> {
   const result: Array<{
     fieldName: string
     fieldType: FieldValueType
     value: string
+    isDefault: boolean
   }> = []
-  const configs = app.types.editableFieldConfig.forEntityTypeAndBundle(
-    entityType,
+  const configs = app.types.getEditableFields({
+    type: entityType,
     bundle,
-  )
+    uuid,
+  })
   for (const cfg of configs) {
     const read = readAgentFieldValue(app, entityType, uuid, bundle, cfg.name)
     if (!read) continue
@@ -524,6 +612,7 @@ export function readBlockContentFields(
       fieldName: cfg.name,
       fieldType: read.fieldType,
       value: read.value,
+      isDefault: read.isDefault,
     })
   }
   return result

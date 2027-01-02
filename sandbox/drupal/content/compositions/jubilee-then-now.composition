@@ -1,0 +1,87 @@
+<template>
+  <section class="then-now">
+    <div class="copy">
+      <h2 class="title">{{ texts.title }}</h2>
+      <div class="rich-text" v-html="texts.text" />
+      <blockquote class="quote">
+        <p>{{ texts.quote }}</p>
+        <footer class="quote-by">{{ texts.quote_by }}</footer>
+      </blockquote>
+    </div>
+
+    <Compare class="compare" :label="texts.compare_label" value="40">
+      <template #before>
+        <ParagraphImage key="then" class="picture" />
+      </template>
+      <template #after>
+        <ParagraphImage key="now" class="picture" />
+      </template>
+      <p class="tag tag-then">{{ texts.then }}</p>
+      <p class="tag tag-now">{{ texts.now }}</p>
+    </Compare>
+  </section>
+</template>
+
+<style>
+.then-now {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.copy {
+  display: grid;
+  align-content: start;
+  gap: var(--space-sm);
+}
+
+.title {
+  font-family: var(--font-serif);
+  font-size: var(--text-h2);
+  line-height: var(--text-h2--line-height);
+  font-weight: var(--text-h2--font-weight);
+}
+
+.quote {
+  display: grid;
+  gap: var(--space-xs);
+  margin-top: var(--space-xs);
+  padding-left: var(--space-sm);
+  border-left: 4px solid var(--color-primary);
+  font-family: var(--font-serif);
+  font-size: var(--text-lead);
+  line-height: var(--text-lead--line-height);
+}
+.quote-by {
+  color: var(--color-muted);
+  font-family: var(--font-sans);
+  font-size: var(--text-small);
+  line-height: var(--text-small--line-height);
+}
+
+.compare {
+  aspect-ratio: 3 / 2;
+}
+.picture {
+  height: 100%;
+}
+
+.tag {
+  margin: var(--space-sm);
+  padding: var(--space-none) var(--space-xs);
+  background: var(--color-ink);
+  color: var(--color-white);
+  font-size: var(--text-small);
+  line-height: var(--text-small--line-height);
+  font-weight: 700;
+}
+.tag-now {
+  justify-self: end;
+}
+
+@container (min-width: 64rem) {
+  .then-now {
+    grid-template-columns: 2fr 3fr;
+    align-items: center;
+  }
+}
+</style>

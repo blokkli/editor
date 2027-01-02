@@ -1,0 +1,16 @@
+# A composition's source, as the edit state has it: stored beside the signed
+# output, which the page's queries load without it.
+query pbCompositionSource(
+  $entityType: EntityType!
+  $entityUuid: String!
+  $langcode: String!
+  $uuid: String!
+) {
+  state: getParagraphsEditState(
+    entityType: $entityType
+    entityUuid: $entityUuid
+    langcode: $langcode
+  ) {
+    compositionSource(uuid: $uuid)
+  }
+}

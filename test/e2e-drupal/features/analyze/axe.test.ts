@@ -39,9 +39,12 @@ describe('Analyze — axe in German', async () => {
   })
 
   test('reports a violation with its German summary', async () => {
-    // A button without a name, outside the editor's UI.
+    // A button without a name, in a paragraph: axe reports what is the
+    // content's (axe-scope.test.ts).
     await page.evaluate(() => {
-      document.body.append(document.createElement('button'))
+      document
+        .querySelector('[data-bk-uuid]')!
+        .append(document.createElement('button'))
     })
     await page.locator('[data-test="analyze-run"]').click()
 

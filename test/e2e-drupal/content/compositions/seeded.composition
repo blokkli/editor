@@ -1,0 +1,22 @@
+<template>
+  <section class="intro">
+    <h2 class="title">A seeded composition</h2>
+    <ParagraphImage key="picture" class="picture" />
+    <ParagraphLink key="more" />
+    <Tabs default="first">
+      <Tab value="first" label="First"><p>The first panel.</p></Tab>
+      <Tab value="second" label="Second"><p>The second panel.</p></Tab>
+    </Tabs>
+  </section>
+</template>
+
+<style>
+.intro {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.title {
+  color: var(--color-primary);
+}
+</style>

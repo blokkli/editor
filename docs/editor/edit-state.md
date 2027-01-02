@@ -248,7 +248,10 @@ preview link.
 
 The mutated values of editable text fields. Each entry has a `uuid`,
 `fieldName`, `value`, `fieldType` (`'plain'` or `'markup'`), `entityType` and
-`entityBundle`.
+`entityBundle`, and optionally the value's `langcode`: a translation that lacks
+a text, or a block without a translation, shows the source language's value,
+which then has the source's language. Without it, a value is the current
+language's own.
 
 ## droppableFieldValues
 
@@ -390,6 +393,27 @@ available as `state.editMode`. It can be one of four values:
 - `translating` – the user is editing a translation of the host entity, so only
   blocks can be translated and most structural mutations are disabled.
 - `review` – the content is shown in a review mode.
+
+## One editor per page and browser
+
+A page can be open in the editor in one tab of a browser only. Every change is
+saved at once, but only the editor that made it gets the new state: a second
+editor on the same page would show a page that is no longer what is stored.
+
+- **The lock:** the editor holds a lock of the browser (the
+  [Web Locks API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API))
+  for as long as it's open, named after the host entity's type and UUID. The
+  languages of a page share its edit state, so they are one page here too.
+- **A second tab** shows a notice instead of the editor. "Edit here" takes the
+  editor over: it closes in the other tab, which shows the notice from then on.
+  What was still open there, such as a form, isn't saved; what was saved stays.
+- **A tab that shows the notice** gets the editor by itself when the user comes
+  back to it and the other tab is closed by then.
+- **What it doesn't cover:** a second browser, a private window or another
+  device, since the lock is the browser's. Between users, the edit state's
+  [owner](#currentuserisowner) decides who edits.
+- **A site on `http`** (other than `localhost`) has no lock: browsers offer it
+  on secure origins only. Every tab then gets its editor.
 
 ## Full example
 

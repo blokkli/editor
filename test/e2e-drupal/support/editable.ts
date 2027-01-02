@@ -136,6 +136,24 @@ export function plaintextEditor(page: Page): Locator {
   return page.locator('[data-test="editable-plaintext"]')
 }
 
+/** The element that shows a paragraph's field. */
+export function editableElement(
+  page: Page,
+  uuid: string,
+  fieldName: string,
+): Locator {
+  return page.locator(
+    `[data-bk-uuid="${uuid}"] [data-blokkli-editable-field="${fieldName}"], [data-bk-uuid="${uuid}"][data-blokkli-editable-field="${fieldName}"]`,
+  )
+}
+
+/** The element that shows a field of the page: outside of its paragraphs. */
+export function pageEditableElement(page: Page, fieldName: string): Locator {
+  return page
+    .locator(`[data-blokkli-editable-field="${fieldName}"]`)
+    .and(page.locator(':not([data-bk-uuid] *, [data-bk-uuid])'))
+}
+
 /** The open editable overlay's form (carries `data-test-type` = the field type). */
 export function editableOverlay(page: Page): Locator {
   return page.locator('[data-test="editable-overlay"]')

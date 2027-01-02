@@ -3,10 +3,18 @@
     <!--
       One <BlokkliItem> around both halves of a section: while editing, the
       section is the block, the visual on the left and the text on the right.
+      Every section stays rendered; while editing, the ones the field doesn't
+      show are hidden, so that the editor's checks and its assistant read
+      every section, whichever one is shown. A class, not v-show: on a page
+      rendered on the server, the CSP blocks the style attribute that v-show
+      renders.
     -->
-    <BlokkliItem v-for="item in sections" :key="item.uuid" v-bind="item">
+    <BlokkliItem v-for="item in items" :key="item.uuid" v-bind="item">
       <div
-        class="grid items-center gap-grid md:grid-cols-[7fr_5fr]"
+        class="items-center gap-grid md:grid-cols-[7fr_5fr]"
+        :class="
+          shownUuid !== null && item.uuid !== shownUuid ? 'hidden' : 'grid'
+        "
         data-test="story-section"
         :data-test-uuid="item.uuid"
       >
@@ -81,11 +89,9 @@ const props = defineProps<{
 
 const isEditing = import.meta.blokkliEditing
 
-const sections = computed(() => {
-  if (props.shownIndex === null) {
-    return props.items
-  }
-  const shown = props.items[props.shownIndex]
-  return shown ? [shown] : []
-})
+const shownUuid = computed(() =>
+  props.shownIndex === null
+    ? null
+    : (props.items[props.shownIndex]?.uuid ?? null),
+)
 </script>

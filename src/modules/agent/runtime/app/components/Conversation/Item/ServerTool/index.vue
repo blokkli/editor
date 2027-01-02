@@ -1,5 +1,5 @@
 <template>
-  <BubbleTool :text :icon />
+  <BubbleTool :text :icon :data-test-server-tool="tool" />
 </template>
 
 <script lang="ts" setup>
@@ -26,6 +26,9 @@ const text = computed(() => {
     )
   }
   if (props.tool === 'load_tools') {
+    if (props.label === '1') {
+      return $t('aiAgentLoadToolsOne', '1 tool loaded')
+    }
     return $t('aiAgentLoadTools', '@count tools loaded').replace(
       '@count',
       props.label,

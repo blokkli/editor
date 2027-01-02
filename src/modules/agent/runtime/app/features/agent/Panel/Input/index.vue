@@ -33,14 +33,18 @@
           rows="2"
           :placeholder="placeholder"
           class="min-h-60 w-full resize-none text-base p-10 pb-0 border-none bg-transparent appearance-none text-mono-800 rounded-t-lg focus:outline-none focus:shadow-none placeholder:text-mono-400"
+          data-test="agent-input-text"
           @submit="onSubmit"
         />
       </div>
     </TransitionHeight>
 
+    <!-- Not while a plan waits for its answer: its card has the two ways to
+    go on, and a new conversation or a stop would be a third and a fourth. -->
     <Actions
+      v-if="!planAwaitsAnswer"
       :is-processing="isProcessing"
-      :is-connected="isConnected"
+      :is-ready
       :can-submit="canSubmit"
       :usage-turns="usageTurns"
       :has-text
@@ -68,10 +72,16 @@ const ATTACHMENT_THRESHOLD = 500
 
 const props = defineProps<{
   isProcessing: boolean
-  isConnected: boolean
+  /** The agent takes messages (`AgentOrchestrator.isReady`). */
+  isReady: boolean
+  /** Images are being attached: the message waits for them. */
+  isAttaching: boolean
+  takesImages: boolean
   hasPendingApproval: boolean
   hasConversation: boolean
   hasActivePlan: boolean
+  /** The agent waits for the user's answer to a plan. */
+  planAwaitsAnswer: boolean
   usageTurns: UsageTurn[]
 }>()
 
@@ -94,6 +104,7 @@ const placeholder = computed(() => {
 
 const emit = defineEmits<{
   (e: 'submit', attachments: Attachment[]): void
+  (e: 'attach-images', files: File[]): void
   (
     e: 'cancel' | 'new-conversation' | 'show-transcript' | 'show-conversations',
   ): void
@@ -103,11 +114,18 @@ const model = defineModel<string>({ required: true })
 const attachments = defineModel<Attachment[]>('attachments', { required: true })
 
 function onPaste(data: ClipboardData): boolean {
+  const images = props.takesImages ? data.images() : []
+  if (images.length) {
+    emit('attach-images', images)
+    return true
+  }
   const content = data.toMarkdown()
   if (!content || content.length < ATTACHMENT_THRESHOLD) {
     return false
   }
-  if (attachments.value.some((a) => a.content === content)) {
+  if (
+    attachments.value.some((a) => a.type === 'text' && a.content === content)
+  ) {
     return true
   }
   attachments.value.push({
@@ -129,7 +147,8 @@ const canSubmit = computed<boolean>(() => {
   return (
     (hasText.value || attachments.value.length > 0) &&
     !props.isProcessing &&
-    props.isConnected
+    !props.isAttaching &&
+    props.isReady
   )
 })
 

@@ -48,11 +48,10 @@ const resultSchema = z.object({
 
 export default defineBlokkliAgentTool({
   name: 'get_chart_data',
+  summary: "Read a chart's data and settings.",
   description:
     'Get the current data of a chart. Returns chart type, categories, series, colors, footnotes, typeOptions, optional number/date formatting, and any bound dynamic data source. Use this to inspect a chart before updating it.',
   category: 'query',
-  volatile: true,
-  prunedSummary: (r) => `chart data (${r.type})`,
   modes: ['readonly', 'editing', 'translating', 'review'],
   lazy: true,
   label($t) {
@@ -78,10 +77,10 @@ export default defineBlokkliAgentTool({
       try {
         data = JSON.parse(rawData)
       } catch {
-        data = getDefaultChartData(options)
+        data = getDefaultChartData(options, $t)
       }
     } else {
-      data = getDefaultChartData(options)
+      data = getDefaultChartData(options, $t)
     }
 
     // The `advanced` chart type stores raw ECharts config with no structured

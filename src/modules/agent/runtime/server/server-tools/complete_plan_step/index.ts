@@ -1,56 +1,46 @@
 import { z } from 'zod'
 import { defineServerSideTool } from '..'
+import { STEP_CALL_FAILED } from '../../helpers/plan'
+import { transformText } from '../../helpers/text'
+import { ToolResult } from '../../../shared/toolResult'
 
 const schema = z.object({})
 
 export default defineServerSideTool({
   name: 'complete_plan_step',
   description:
-    'Mark the current plan step as completed and get the next step. Call this when you have finished all work for the current step.',
+    'Mark the current plan step as completed and get the next step. Call this when you have finished all work for the current step. Only while a plan runs.',
 
   inputSchema() {
     return schema
   },
 
-  isAvailable(ctx) {
-    return (
-      !!ctx.plan &&
-      ctx.plan.steps.some(
-        (s) => s.status === 'in_progress' || s.status === 'pending',
-      )
-    )
-  },
-
   handle(ctx) {
-    // Find current in_progress step
+    // Find current in_progress step. The tool is declared for the whole
+    // conversation, so a call without one is refused here.
     const currentStep = ctx.plan?.steps.find((s) => s.status === 'in_progress')
     if (!ctx.plan || !currentStep) {
       return {
-        toolResults: [
-          {
-            type: 'tool_result',
-            tool_use_id: ctx.toolUseId,
-            content: JSON.stringify({ error: 'No active plan step' }),
-            is_error: true,
-          },
-        ],
+        result: ToolResult.error(
+          'No plan is running, so there is no step to complete. A plan starts with create_plan and the approval of the user.',
+        ),
       }
     }
 
+    // The model sends a step's calls and its completion in one response.
+    // A step has work with its first call that succeeds (a read), so the
+    // check below would let the completion through beside a write that
+    // failed: the step was ticked before the model had seen the error.
+    if (ctx.callFailed) {
+      return { result: ToolResult.error(STEP_CALL_FAILED) }
+    }
+
     // Prevent advancing without doing any real work
-    if (!ctx.planStepHasWork) {
+    if (!ctx.plan.stepHasWork) {
       return {
-        toolResults: [
-          {
-            type: 'tool_result',
-            tool_use_id: ctx.toolUseId,
-            content: JSON.stringify({
-              error:
-                'You have not performed any work for this step yet. Use the appropriate tools to complete the step before marking it as done.',
-            }),
-            is_error: true,
-          },
-        ],
+        result: ToolResult.error(
+          'You have not performed any work for this step yet. Use the appropriate tools to complete the step before marking it as done.',
+        ),
       }
     }
 
@@ -63,14 +53,14 @@ export default defineServerSideTool({
       nextStep.status = 'in_progress'
     }
 
-    // Reset work tracking for the next step
-    ctx.resetPlanStepWork()
+    // The next step's work hasn't begun.
+    ctx.plan.stepHasWork = false
 
     // Send server_tool_result for UI
     ctx.send({
       type: 'server_tool_result',
       tool: 'complete_plan_step',
-      label: currentStep.label,
+      label: transformText(currentStep.label),
     })
 
     // Send updated plan to client
@@ -81,19 +71,13 @@ export default defineServerSideTool({
 
     if (nextStep) {
       return {
-        toolResults: [
-          {
-            type: 'tool_result',
-            tool_use_id: ctx.toolUseId,
-            content: JSON.stringify({
-              completed: currentStep.label,
-              next_step: {
-                label: nextStep.label,
-                description: nextStep.description,
-              },
-            }),
+        result: ToolResult.of({
+          completed: currentStep.label,
+          next_step: {
+            label: nextStep.label,
+            description: nextStep.description,
           },
-        ],
+        }),
       }
     }
 
@@ -105,17 +89,11 @@ export default defineServerSideTool({
     })
 
     return {
-      toolResults: [
-        {
-          type: 'tool_result',
-          tool_use_id: ctx.toolUseId,
-          content: JSON.stringify({
-            completed: currentStep.label,
-            all_steps_completed: true,
-            message: 'All plan steps are completed. Summarize what was done.',
-          }),
-        },
-      ],
+      result: ToolResult.of({
+        completed: currentStep.label,
+        all_steps_completed: true,
+        message: 'All plan steps are completed. Summarize what was done.',
+      }),
     }
   },
 })

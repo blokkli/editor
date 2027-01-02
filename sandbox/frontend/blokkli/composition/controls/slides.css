@@ -1,0 +1,50 @@
+/*
+ * The site's arrows and dots of <Slides>, in every composition. Selectors in
+ * :where(), so that the composition's own CSS outweighs them.
+ */
+:where([data-bkc-control='prev'], [data-bkc-control='next']) {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--color-white);
+  color: var(--color-ink);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.2);
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+:where(
+  [data-bkc-control='prev'][aria-disabled='true'],
+  [data-bkc-control='next'][aria-disabled='true']
+) {
+  opacity: 0.4;
+  cursor: default;
+}
+
+:where(
+  [data-bkc-control='prev']:focus-visible,
+  [data-bkc-control='next']:focus-visible,
+  [data-bkc-control='dot']:focus-visible
+) {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+:where([data-bkc-control='dot']) {
+  width: 0.625rem;
+  height: 0.625rem;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--color-ink);
+  opacity: 0.25;
+  cursor: pointer;
+}
+
+:where([data-bkc-control='dot'][data-state='active']) {
+  opacity: 1;
+}

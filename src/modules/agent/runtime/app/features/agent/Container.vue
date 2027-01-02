@@ -6,7 +6,7 @@
       <DialogModal
         v-if="conversation.showTranscript.value"
         id="agent-transcript"
-        title="Agent Transcript"
+        :title="$t('aiAgentTranscriptTitle', 'Agent Transcript')"
         :width="1200"
         hide-buttons
         mono
@@ -38,10 +38,12 @@ import {
 import { DialogModal, BlokkliTransition } from '#blokkli/editor/components'
 import socketProvider from '#blokkli/agent/app/providers/socketProvider'
 import conversationProvider from '#blokkli/agent/app/providers/conversationProvider'
+import imagesProvider from '#blokkli/agent/app/providers/imagesProvider'
 import planProvider from '#blokkli/agent/app/providers/planProvider'
 import toolsProvider from '#blokkli/agent/app/providers/toolsProvider'
 import agentProvider from '#blokkli/agent/app/providers/agentProvider'
 import { INJECT_AGENT_APP } from '#blokkli/agent/app/helpers/injections'
+import { createPageChangesTracker } from '#blokkli/agent/app/helpers/pageChanges'
 import type { AgentApp } from '#blokkli/agent/app/types'
 import AgentPanel from './Panel/index.vue'
 import type { PendingPromptRequest } from './types'
@@ -64,16 +66,31 @@ const emit = defineEmits<{
 }>()
 
 const blokkli = useBlokkli()
-const { ui } = blokkli
+const { ui, $t } = blokkli
 
-const socket = socketProvider()
-const conversation = conversationProvider({ adapter: props.adapter })
+const socket = socketProvider(
+  async () => (await props.adapter.getAuthToken?.('agent')) ?? null,
+)
+// What changed on the page between two reports to the server, read from
+// the editor's history.
+const pageChanges = createPageChangesTracker(() => ({
+  mutations: blokkli.state.mutations.value,
+  index: blokkli.state.currentMutationIndex.value,
+}))
+const images = imagesProvider()
+const conversation = conversationProvider({
+  $t,
+  adapter: props.adapter,
+  pageChanges,
+})
 const plan = planProvider({ socket, conversation })
 const tools = toolsProvider({
   app: blokkli,
   adapter: props.adapter,
   socket,
   conversation,
+  images,
+  pageChanges,
 })
 const agent = agentProvider({
   app: blokkli,
@@ -83,6 +100,8 @@ const agent = agentProvider({
   conversation,
   plan,
   tools,
+  images,
+  pageChanges,
 })
 
 const agentApp: AgentApp = {
@@ -90,6 +109,7 @@ const agentApp: AgentApp = {
   conversation,
   plan,
   tools,
+  images,
   ...agent,
 }
 provide(INJECT_AGENT_APP, agentApp)
@@ -134,6 +154,7 @@ onBeforeUnmount(() => {
     uninstallAgentTestSeam()
   }
   agent.disconnect()
+  images.dispose()
 })
 </script>
 

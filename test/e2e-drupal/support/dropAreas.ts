@@ -5,7 +5,8 @@ import type { DraggableSearchContentItem } from '../../../src/runtime/editor/fea
 
 // Drops onto drop areas: the fields whose value a dragged media, search result
 // or file replaces. The canvas draws the areas, so a drop goes through the
-// event bus, as the dragging overlay's pointer hit-test sends it.
+// event bus, as the dragging overlay's pointer hit-test sends it. A drop with
+// the real pointer: features/droppable-field-edit/places.
 
 /** A media from the library or a search result, as a drag carries it. */
 export type DragItem =
@@ -35,6 +36,15 @@ export function mediaLibraryItem(page: Page, name: string): Promise<DragItem> {
       label: media.label,
     }
   }, name)
+}
+
+/** The ID of a media of the library, found by its name. */
+export async function mediaId(page: Page, name: string): Promise<string> {
+  const item = await mediaLibraryItem(page, name)
+  if (item.itemType !== 'media_library') {
+    throw new Error(`${name} is no media.`)
+  }
+  return item.mediaId
 }
 
 /** A search result of the content search, found by its title. */
@@ -78,13 +88,29 @@ export async function pointerToCenter(
   return center
 }
 
-/** Start dragging an item, from the middle of the viewport. */
+/**
+ * Start dragging an item, from the middle of the viewport. It comes from an
+ * invisible element of a card's size, as the library's or the search's: the
+ * dragging overlay copies it. Not the page, which the copy would double: every
+ * locator would find its element twice while the drag lasts.
+ */
 export async function startDrag(page: Page, item: DragItem): Promise<void> {
   const center = await pointerToCenter(page)
   await page.evaluate(
     ({ item, center }) => {
+      let source = document.querySelector<HTMLElement>(
+        '[data-test="drag-source"]',
+      )
+      if (!source) {
+        source = document.createElement('div')
+        source.setAttribute('data-test', 'drag-source')
+        source.style.cssText =
+          'position: fixed; top: 0; left: 0; width: 160px; height: 90px; opacity: 0; pointer-events: none;'
+        document.body.append(source)
+      }
+      const element = source
       window.__BLOKKLI__!.app!.eventBus.emit('dragging:start', {
-        items: [{ ...item, element: () => document.body }],
+        items: [{ ...item, element: () => element }],
         coords: center,
         mode: 'mouse',
       })

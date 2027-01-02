@@ -19,23 +19,29 @@
         />
       </template>
     </FieldPager>
-    <!-- The field's slot renders the shown block (proxy-mode="slot"). -->
+    <!--
+      The field's slot renders the shown block (proxy-mode="slot"), and the
+      other ones if it wants to.
+    -->
     <slot v-if="rendersSlot" :items="slotItems" :shown-index />
-    <Component :is="tag" v-else-if="shownItem" ref="list" :class="listClass">
-      <BlokkliItem
-        :key="shownItem.uuid + fieldData.fieldListType"
-        class="bk-field-list-item"
-        :uuid="shownItem.uuid"
-        :bundle="shownItem.bundle"
-        :options="shownItem.options"
-        :props="shownItem.props"
-        is-editing
-        :index="shownIndex"
-        :parent-type="fieldData.isNested ? entity.bundle : ''"
-        :data-bk-uuid="shownItem.uuid"
-        :data-bk-is-muted="isMuted(shownItem)"
-      />
-    </Component>
+    <template v-else>
+      <component :is="tag" v-if="shownItem" ref="list" :class="listClass">
+        <BlokkliItem
+          :key="shownItem.uuid + fieldData.fieldListType"
+          class="bk-field-list-item"
+          :uuid="shownItem.uuid"
+          :bundle="shownItem.bundle"
+          :options="shownItem.options"
+          :props="shownItem.props"
+          is-editing
+          :index="shownIndex"
+          :parent-type="fieldData.isNested ? entity.bundle : ''"
+          :data-bk-uuid="shownItem.uuid"
+          :data-bk-is-muted="isMuted(shownItem)"
+        />
+      </component>
+      <Others v-if="otherItems.length" :items="otherItems" />
+    </template>
   </div>
 </template>
 
@@ -61,6 +67,7 @@ import FieldPager from '../FieldPager/index.vue'
 import type { FieldPagerItem } from '../FieldPager/types'
 import type { RegisterFieldData } from '../../types/field'
 import BlockPage from './BlockPage/index.vue'
+import Others from './Others/index.vue'
 import ShownPage from './ShownPage/index.vue'
 import SlotItem from './SlotItem/index.vue'
 
@@ -98,7 +105,7 @@ const { dom, pager, types, state, fields, permissions, adapter } = useBlokkli()
 
 const band = useTemplateRef('band')
 const wrapper = useTemplateRef('wrapper')
-const listElement = useTemplateRef('list')
+const listElement = useTemplateRef<HTMLElement>('list')
 const addArea = useTemplateRef<HTMLDivElement>('addArea')
 
 const maxNestingLevel = adapter.getMaxNestingLevel?.()
@@ -149,9 +156,10 @@ function getPageBundle(item: FieldListItem): string {
 }
 
 /**
- * The slot's items: with the props being edited, as a block's component gets
- * them (BlokkliItem). An inline edit of a field that the type maps to a prop
- * writes there too.
+ * The field's blocks as the slot gets them, and as the ones out of sight
+ * render: with the props being edited, as a block's component gets them
+ * (BlokkliItem). An inline edit of a field that the type maps to a prop writes
+ * there too.
  */
 const slotItems = computed<FieldListItemTyped[]>(
   () =>
@@ -159,6 +167,14 @@ const slotItems = computed<FieldListItemTyped[]>(
       const mutated = state.mutatedItemProps[item.uuid]
       return mutated ? { ...item, props: { ...item.props, ...mutated } } : item
     }) as FieldListItemTyped[],
+)
+
+/**
+ * The blocks the field doesn't show. The editor renders them out of sight,
+ * unless the field's slot renders its blocks.
+ */
+const otherItems = computed<FieldListItemTyped[]>(() =>
+  slotItems.value.filter((item) => item.uuid !== shownUuid.value),
 )
 
 if (props.rendersSlot) {
@@ -195,6 +211,7 @@ onMounted(() => {
       // The pages are always a row.
       dropAlignment: null,
       isPager: true,
+      hostPlacesBlocks: false,
     })
   }
 })

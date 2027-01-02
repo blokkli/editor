@@ -1,18 +1,59 @@
 import OpenAI from 'openai'
 import type {
+  ResponseInputContent,
+  ResponseInputImage,
   ResponseInputItem,
+  ResponseInputText,
   ResponseReasoningItem,
   Tool as ResponseTool,
 } from 'openai/resources/responses/responses'
 import type {
   AIProvider,
   GenericMessage,
+  ProviderCapabilities,
   ProviderConfig,
   StreamOptions,
   StreamEvent,
 } from './types'
 import type { ClientToolDefinition } from '../../shared/types'
 import type { ResponseCreateAndStreamParams } from 'openai/lib/responses/ResponseStream.mjs'
+import { toolUseEvent } from './toolUse'
+import {
+  hiddenBytes,
+  IMAGE_MEDIA_TYPE,
+  LOST_IMAGE,
+  pictureName,
+} from '../helpers/images'
+import type { ImageSource } from '../helpers/images'
+import { noteAsText } from '../helpers/notes'
+
+/** The name reasoning blocks of this provider are recorded under. */
+const PROVIDER = 'openai'
+
+/**
+ * The content of a user's message: one text, or a list where it has images.
+ */
+function userContent(
+  parts: ResponseInputContent[],
+): string | ResponseInputContent[] {
+  const texts = parts.flatMap((part) =>
+    part.type === 'input_text' ? [part.text] : [],
+  )
+  return texts.length === parts.length ? texts.join('\n') : parts
+}
+
+/** An image with its bytes, or the sentence that stands for a lost one. */
+function imagePart(
+  data: string | undefined,
+): ResponseInputText | ResponseInputImage {
+  return data
+    ? {
+        type: 'input_image',
+        image_url: `data:${IMAGE_MEDIA_TYPE};base64,${data}`,
+        detail: 'auto',
+      }
+    : { type: 'input_text', text: LOST_IMAGE }
+}
 
 /**
  * Convert generic messages to OpenAI Responses API input items.
@@ -21,7 +62,10 @@ import type { ResponseCreateAndStreamParams } from 'openai/lib/responses/Respons
  * messages. Assistant text → EasyInputMessage, tool calls → function_call items,
  * tool results → function_call_output items.
  */
-function convertMessages(messages: GenericMessage[]): ResponseInputItem[] {
+export function convertMessages(
+  messages: GenericMessage[],
+  images?: ImageSource,
+): ResponseInputItem[] {
   const result: ResponseInputItem[] = []
 
   for (const msg of messages) {
@@ -40,6 +84,8 @@ function convertMessages(messages: GenericMessage[]): ResponseInputItem[] {
         if (block.type === 'text' || block.type === 'skill') {
           textParts.push(block.text)
         } else if (block.type === 'reasoning') {
+          // Another provider's reasoning is nothing this API can read.
+          if (block.provider !== PROVIDER) continue
           // Flush accumulated text before the reasoning item
           if (textParts.length > 0) {
             result.push({
@@ -48,17 +94,10 @@ function convertMessages(messages: GenericMessage[]): ResponseInputItem[] {
             })
             textParts.length = 0
           }
-          // Feed reasoning back with encrypted_content for stateless
-          // multi-turn reasoning (store: false + include encrypted).
-          const reasoningItem: ResponseReasoningItem = {
-            type: 'reasoning',
-            id: block.id,
-            summary: [{ type: 'summary_text', text: block.text }],
-          }
-          if (block.encryptedContent) {
-            reasoningItem.encrypted_content = block.encryptedContent
-          }
-          result.push(reasoningItem)
+          // The reasoning item as it was received: its encrypted content is
+          // what the API needs for reasoning across requests that it doesn't
+          // store (`store: false`).
+          result.push(block.block as unknown as ResponseReasoningItem)
         } else if (block.type === 'tool_use') {
           // Flush accumulated text as an assistant message before the tool call
           if (textParts.length > 0) {
@@ -84,28 +123,43 @@ function convertMessages(messages: GenericMessage[]): ResponseInputItem[] {
         })
       }
     } else if (msg.role === 'user') {
-      const textParts: string[] = []
+      let parts: ResponseInputContent[] = []
+      const addText = (text: string) => parts.push({ type: 'input_text', text })
+      const flush = () => {
+        if (!parts.length) return
+        result.push({ role: 'user', content: userContent(parts) })
+        parts = []
+      }
 
       for (const block of msg.content) {
         if (block.type === 'text' || block.type === 'skill') {
-          textParts.push(block.text)
+          addText(block.text)
+        } else if (block.type === 'note') {
+          addText(noteAsText(block))
+        } else if (block.type === 'image') {
+          parts.push(imagePart(images?.(block.id)))
         } else if (block.type === 'tool_result') {
-          // Flush text before the tool result
-          if (textParts.length > 0) {
-            result.push({ role: 'user', content: textParts.join('\n') })
-            textParts.length = 0
-          }
+          // What comes before the tool result
+          flush()
           result.push({
             type: 'function_call_output',
             call_id: block.tool_use_id,
-            output: block.content,
+            // The text, after the result's images if it has any: each after
+            // its name, by which the text can tell them apart.
+            output: block.images?.length
+              ? [
+                  ...block.images.flatMap((image, index) => [
+                    { type: 'input_text' as const, text: pictureName(index) },
+                    imagePart(image.lost ? undefined : images?.(image.id)),
+                  ]),
+                  { type: 'input_text', text: block.content },
+                ]
+              : block.content,
           })
         }
       }
 
-      if (textParts.length > 0) {
-        result.push({ role: 'user', content: textParts.join('\n') })
-      }
+      flush()
     }
   }
 
@@ -130,7 +184,17 @@ function convertTools(tools: ClientToolDefinition[]): ResponseTool[] {
  * OpenAI provider using the Responses API.
  */
 export class OpenAIProvider implements AIProvider {
-  readonly name = 'openai'
+  readonly name = PROVIDER
+
+  /**
+   * None of it is built for this provider: every tool is declared in full, a
+   * note is text of the user's message, and no request asks the model to
+   * think. The reasoning items it returns are kept and sent back all the same.
+   * A request without an effort gets `low`, so nothing needs to name one.
+   */
+  capabilities(): ProviderCapabilities {
+    return { deferredTools: false, systemMessages: false, thinking: false }
+  }
 
   async *createStream(
     config: ProviderConfig,
@@ -138,7 +202,7 @@ export class OpenAIProvider implements AIProvider {
   ): AsyncIterable<StreamEvent> {
     const client = new OpenAI({ apiKey: config.apiKey })
 
-    const input = convertMessages(options.messages)
+    const input = convertMessages(options.messages, options.images)
     const tools = convertTools(options.tools)
     const instructions = options.systemPrompt.map((b) => b.text).join('\n\n')
 
@@ -151,14 +215,18 @@ export class OpenAIProvider implements AIProvider {
       store: false,
       include: ['reasoning.encrypted_content'],
       parallel_tool_calls: false,
-      reasoning: { effort: 'low', summary: 'auto' },
-      ...(options.toolChoice === 'any'
-        ? { tool_choice: 'required' as const }
-        : {}),
+      reasoning: { effort: options.effort ?? 'low', summary: 'auto' },
     }
 
     if (import.meta.dev) {
-      yield { type: 'debug_request', payload: requestParams }
+      // Without the images' bytes.
+      yield {
+        type: 'debug_request',
+        payload: {
+          ...requestParams,
+          input: convertMessages(options.messages, hiddenBytes),
+        },
+      }
     }
 
     try {
@@ -168,9 +236,21 @@ export class OpenAIProvider implements AIProvider {
       )
 
       let hasFunctionCalls = false
-      let inTextBlock = false
-      let currentToolCallId: string | null = null
-      let currentReasoningContent = ''
+      // The text block and the tool call that are being received: each is
+      // handed over as one block when it is complete.
+      let text: string | null = null
+      let call: { id: string; name: string; json: string } | null = null
+
+      const endText = function* (): Generator<StreamEvent> {
+        if (text === null) return
+        yield { type: 'block', block: { type: 'text', text } }
+        text = null
+      }
+      const endCall = function* (): Generator<StreamEvent> {
+        if (!call) return
+        yield toolUseEvent(call.id, call.name, call.json)
+        call = null
+      }
 
       for await (const event of stream) {
         if (options.signal?.aborted) break
@@ -179,78 +259,74 @@ export class OpenAIProvider implements AIProvider {
           // Text streaming
           case 'response.content_part.added':
             if (event.part.type === 'output_text') {
-              inTextBlock = true
-              yield { type: 'text_start' }
+              text = ''
             }
             break
 
           case 'response.output_text.delta':
+            text = (text ?? '') + event.delta
             yield { type: 'text_delta', text: event.delta }
             break
 
           case 'response.output_text.done':
-            inTextBlock = false
-            yield { type: 'text_end' }
+            yield* endText()
             break
 
           // Refusal streaming — map to text events so the user sees the
           // refusal message instead of getting an empty/silent response.
           case 'response.refusal.delta':
-            if (!inTextBlock) {
-              inTextBlock = true
-              yield { type: 'text_start' }
-            }
+            text = (text ?? '') + event.delta
             yield { type: 'text_delta', text: event.delta }
             break
 
           case 'response.refusal.done':
-            if (inTextBlock) {
-              inTextBlock = false
-              yield { type: 'text_end' }
-            }
+            yield* endText()
             break
 
           // Tool call streaming
           case 'response.output_item.added':
             if (event.item.type === 'function_call') {
               hasFunctionCalls = true
-              currentToolCallId = event.item.call_id
-              yield {
-                type: 'tool_use_start',
+              call = {
                 id: event.item.call_id,
                 name: event.item.name,
+                json: '',
               }
+              yield { type: 'tool_use_start', id: call.id, name: call.name }
             }
             break
 
           case 'response.function_call_arguments.delta':
-            yield { type: 'tool_use_delta', partial_json: event.delta }
+            if (call) call.json += event.delta
             break
 
           case 'response.function_call_arguments.done':
-            currentToolCallId = null
-            yield { type: 'tool_use_end' }
+            yield* endCall()
             break
 
           // Safety net: if a function_call item completes but we still
           // have an open tool call (e.g. arguments.done was missed),
-          // close it here. Also flush accumulated reasoning when the
-          // reasoning output item completes.
+          // close it here. A reasoning item is handed over when it is
+          // complete.
           case 'response.output_item.done':
             if (
               event.item.type === 'function_call' &&
-              currentToolCallId === event.item.call_id
+              call?.id === event.item.call_id
             ) {
-              currentToolCallId = null
-              yield { type: 'tool_use_end' }
+              yield* endCall()
             } else if (event.item.type === 'reasoning') {
+              // The reasoning is part of the response: it's recorded as it
+              // was received and sent back with it. Its encrypted content is
+              // what the API needs for reasoning across requests that it
+              // doesn't store (`store: false`).
               yield {
-                type: 'reasoning_summary',
-                id: event.item.id,
-                text: currentReasoningContent,
-                encryptedContent: event.item.encrypted_content ?? undefined,
+                type: 'block',
+                block: {
+                  type: 'reasoning',
+                  provider: PROVIDER,
+                  block: { ...event.item },
+                },
               }
-              currentReasoningContent = ''
             }
             break
 
@@ -277,14 +353,8 @@ export class OpenAIProvider implements AIProvider {
           // could not finish normally. Close any open blocks and yield
           // message_end so Session.ts can continue the agent loop.
           case 'response.incomplete': {
-            if (inTextBlock) {
-              inTextBlock = false
-              yield { type: 'text_end' }
-            }
-            if (currentToolCallId) {
-              currentToolCallId = null
-              yield { type: 'tool_use_end' }
-            }
+            yield* endText()
+            yield* endCall()
 
             const usage = event.response.usage
             const stopReason = hasFunctionCalls ? 'tool_use' : 'max_tokens'
@@ -351,19 +421,11 @@ export class OpenAIProvider implements AIProvider {
             console.debug('[blokkli:agent] Unhandled response event: ', event)
             break
 
-          // Reasoning summary — capture and yield so Session.ts can
-          // persist it in the conversation history for multi-turn coherence.
+          // The reasoning's summary: its item has it when it is complete
+          // (`response.output_item.done`).
           case 'response.reasoning_summary_part.added':
-            break
-
           case 'response.reasoning_summary_text.delta':
-            // Accumulate across all summary parts (don't reset per part).
-            currentReasoningContent += event.delta
-            break
-
           case 'response.reasoning_summary_text.done':
-            break
-
           case 'response.reasoning_summary_part.done':
             break
 
@@ -382,12 +444,8 @@ export class OpenAIProvider implements AIProvider {
 
       // Recovery guard: if the stream ended without a terminal event
       // (e.g. abrupt network disconnect), close any open blocks.
-      if (inTextBlock) {
-        yield { type: 'text_end' }
-      }
-      if (currentToolCallId) {
-        yield { type: 'tool_use_end' }
-      }
+      yield* endText()
+      yield* endCall()
     } catch (error) {
       yield { type: 'error', error: error as Error }
     }

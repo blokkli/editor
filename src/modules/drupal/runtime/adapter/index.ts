@@ -54,7 +54,12 @@ import { toValidNotificationType } from '#blokkli/editor/features/notifications/
 import type { BlokkliUser } from '#blokkli/editor/types/user'
 import type { BlockTransferImportSummary } from '#blokkli/editor/features/block-transfer/types'
 import { isFileAccepted } from '../helpers/clipboard'
-import { mapBlockToGraphQL } from '../helpers/addNewBlocks'
+import { mapBlockToGraphQL, mapBlockValues } from '../helpers/addNewBlocks'
+// The composition module declares its methods on the adapter.
+import type {
+  AddCompositionEvent,
+  UpdateCompositionEvent,
+} from '../../../composition/runtime/helpers/adapterTypes'
 
 type DrupalAdapter = FullBlokkliAdapter<ParagraphsBlokkliEditStateFragment>
 
@@ -116,6 +121,7 @@ const PERMISSION_FIELDS: Record<
   list_users: 'list_users',
   list_entities: 'list_entities',
   transfer_blocks: 'transfer_blocks',
+  write_compositions: 'write_compositions',
 }
 
 function mapUserPermissions(
@@ -266,10 +272,6 @@ function plainTextLength(html: string): number {
 
 export default defineBlokkliEditAdapter<ParagraphsBlokkliEditStateFragment>(
   async (providedContext) => {
-    if (import.meta.dev) {
-      console.log('initialise Drupal blökkli adapter')
-    }
-
     const availableFeatureIds = new Set(availableFeaturesAtBuild)
     const availableGraphqlOperations = new Set(Object.keys(operationSources))
 
@@ -314,6 +316,7 @@ export default defineBlokkliEditAdapter<ParagraphsBlokkliEditStateFragment>(
         fieldConfig: v.data.fieldConfig || [],
         editableFieldConfig: v.data.editableFieldConfig || [],
         droppableFieldConfig: v.data.droppableFieldConfig || [],
+        textsFieldConfig: v.data.textsFieldConfig || [],
         urlPrefixes: v.data.urlPrefixes.reduce<Record<string, string>>(
           (acc, item) => {
             if (item?.langcode) {
@@ -363,6 +366,7 @@ export default defineBlokkliEditAdapter<ParagraphsBlokkliEditStateFragment>(
     config.fieldConfig = config.fieldConfig.map(withReadOnly)
     config.editableFieldConfig = config.editableFieldConfig.map(withReadOnly)
     config.droppableFieldConfig = config.droppableFieldConfig.map(withReadOnly)
+    config.textsFieldConfig = config.textsFieldConfig.map(withReadOnly)
 
     const loadState: DrupalAdapter['loadState'] = async () => {
       const response = await useGraphqlQuery('pbEditState', {
@@ -489,6 +493,7 @@ export default defineBlokkliEditAdapter<ParagraphsBlokkliEditStateFragment>(
           fieldType: v.fieldType as 'plain' | 'markup',
           entityType: v.entityType,
           entityBundle: v.entityBundle,
+          langcode: v.langcode,
         })),
         droppableFieldValues: (state.droppableFieldValues || []).map((v) => ({
           uuid: v.uuid,
@@ -647,6 +652,10 @@ export default defineBlokkliEditAdapter<ParagraphsBlokkliEditStateFragment>(
         return Promise.resolve(config.editableFieldConfig)
       }
 
+    const getTextsFieldConfig: DrupalAdapter['getTextsFieldConfig'] = () => {
+      return Promise.resolve(config.textsFieldConfig)
+    }
+
     // @TODO: Required property.
     const getDroppableFieldConfig: DrupalAdapter['getDroppableFieldConfig'] =
       () => {
@@ -740,6 +749,7 @@ export default defineBlokkliEditAdapter<ParagraphsBlokkliEditStateFragment>(
       getDisabledFeatures,
       getDroppableFieldConfig,
       getEditableFieldConfig,
+      getTextsFieldConfig,
       getFieldConfig,
       getMaxNestingLevel,
       getLastChanged,
@@ -967,6 +977,8 @@ export default defineBlokkliEditAdapter<ParagraphsBlokkliEditStateFragment>(
               fieldType: tfv.fieldType as 'plain' | 'markup',
               entityType: tfv.entityType,
               entityBundle: tfv.entityBundle,
+              langcode: tfv.langcode,
+              isOutdated: tfv.isOutdated,
             })),
         )
     }
@@ -2114,11 +2126,87 @@ export default defineBlokkliEditAdapter<ParagraphsBlokkliEditStateFragment>(
         }).then(mapMutation)
     }
 
-    if (hasMutation('paragraphsBlokkliAgentToken')) {
-      adapter.getAgentAuthToken = function () {
-        return useGraphqlMutation('paragraphsBlokkliAgentToken').then(
-          (v) => v.data.token ?? null,
-        )
+    // A composition's signed output, its source and the paragraphs it places,
+    // in one mutation (paragraphs_blokkli_composition). The values as for new
+    // blocks.
+    const compositionChildren = (
+      children: UpdateCompositionEvent['children'],
+    ) =>
+      JSON.stringify(
+        children.map((child) => ({
+          uuid: child.blockUuid,
+          bundle: child.bundle,
+          options: child.options ?? {},
+          values: mapBlockValues(child, config.droppableFieldConfig),
+        })),
+      )
+    // The composition's own options, as a JSON object; none leaves them.
+    const compositionOptions = (options: UpdateCompositionEvent['options']) =>
+      options && Object.keys(options).length ? JSON.stringify(options) : null
+
+    if (hasMutation('pbUpdateComposition')) {
+      adapter.updateComposition = (e: UpdateCompositionEvent) =>
+        useGraphqlMutation('pbUpdateComposition', {
+          entityType: ctx.value.entityType,
+          entityUuid: ctx.value.entityUuid,
+          langcode: ctx.value.langcode,
+          uuid: e.uuid,
+          optionKey: e.optionKey,
+          value: e.value,
+          source: e.source,
+          fieldName: e.fieldName,
+          children: compositionChildren(e.children),
+          textKeys: JSON.stringify(e.textKeys),
+          texts: JSON.stringify(e.texts),
+          options: compositionOptions(e.options),
+        }).then(mapMutation)
+    }
+
+    if (hasMutation('pbAddComposition')) {
+      adapter.addComposition = (e: AddCompositionEvent) =>
+        useGraphqlMutation('pbAddComposition', {
+          entityType: ctx.value.entityType,
+          entityUuid: ctx.value.entityUuid,
+          langcode: ctx.value.langcode,
+          hostType: e.host.type,
+          hostUuid: e.host.uuid,
+          hostFieldName: e.host.fieldName,
+          afterUuid: e.afterUuid,
+          uuid: e.uuid,
+          bundle: e.bundle,
+          optionKey: e.optionKey,
+          value: e.value,
+          source: e.source,
+          fieldName: e.fieldName,
+          children: compositionChildren(e.children),
+          textKeys: JSON.stringify(e.textKeys),
+          texts: JSON.stringify(e.texts),
+          options: compositionOptions(e.options),
+        }).then(mapMutation)
+    }
+
+    // The source, stored beside the output: pages don't load it. Who may not
+    // edit the page gets an error, which isn't a composition without a source.
+    if (hasQuery('pbCompositionSource')) {
+      adapter.getCompositionSource = (uuid: string) =>
+        useGraphqlQuery('pbCompositionSource', {
+          entityType: ctx.value.entityType,
+          entityUuid: ctx.value.entityUuid,
+          langcode: ctx.value.langcode,
+          uuid,
+        }).then((v) => {
+          if (v.errors?.length) {
+            throw new Error(v.errors.map((error) => error.message).join(' '))
+          }
+          return v.data.state?.compositionSource ?? null
+        })
+    }
+
+    if (hasMutation('paragraphsBlokkliAuthToken')) {
+      adapter.getAuthToken = function (purpose) {
+        return useGraphqlMutation('paragraphsBlokkliAuthToken', {
+          purpose,
+        }).then((v) => v.data.token ?? null)
       }
     }
 

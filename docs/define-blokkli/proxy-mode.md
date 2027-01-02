@@ -17,7 +17,8 @@ field then renders as a pager:
   field, whatever is selected.
 - Clicking a page selects its block, which shows it. The field also shows a
   block when the block, or a block inside it, is selected anywhere else: in the
-  structure, search, history or comments.
+  structure, search, history or comments. While proposed text changes are
+  approved, it shows the block of the change the user is looking at.
 - When the pages don't fit, they get smaller. The ones that still don't fit are
   cut off.
 
@@ -63,6 +64,12 @@ While editing, the slot doesn't render: the editor renders the band and the
 block the field shows. A field whose layout matters can render the shown block
 itself (below).
 
+The editor also renders the blocks the field doesn't show, out of sight, as
+their types' components. What reads the page reads them too: the analyzers
+report an image without an alt text whichever block the field shows, and so does
+the assistant. Nothing in them can be selected or edited: their pages stand in
+for them.
+
 - `class` goes on the element that holds the band and the block. It takes the
   field's place in its parent, so put classes for that place here, such as a
   grid cell's.
@@ -107,8 +114,15 @@ select it, edit it inline and add to its nested fields where it is.
 ```vue [Story/Scene.vue]
 <template>
   <div class="grid gap-12">
-    <BlokkliItem v-for="item in visible" :key="item.uuid" v-bind="item">
-      <div class="grid grid-cols-2">
+    <!--
+      On the site, every section. While editing, the one the field shows: the
+      others stay rendered, hidden.
+    -->
+    <BlokkliItem v-for="(item, index) in items" :key="item.uuid" v-bind="item">
+      <div
+        v-show="shownIndex === null || index === shownIndex"
+        class="grid grid-cols-2"
+      >
         <img :src="item.props.imageUrl" alt="" />
         <div>
           <h3 v-blokkli-editable:field_title>{{ item.props.title }}</h3>
@@ -122,19 +136,10 @@ select it, edit it inline and add to its nested fields where it is.
 <script lang="ts" setup>
 import type { FieldListItemTyped } from '#blokkli-build/generated-types'
 
-const props = defineProps<{
+defineProps<{
   items: FieldListItemTyped[]
   shownIndex: number | null
 }>()
-
-// On the site, every section; while editing, the one the field shows.
-const visible = computed(() => {
-  if (props.shownIndex === null) {
-    return props.items
-  }
-  const shown = props.items[props.shownIndex]
-  return shown ? [shown] : []
-})
 </script>
 ```
 
@@ -148,17 +153,22 @@ const visible = computed(() => {
   `<BlokkliItem :key="item.uuid" v-bind="item" />`, without a slot: its type's
   component, as the editor would render it. In development, the editor warns
   when the shown block isn't rendered as a `<BlokkliItem>`.
+- **Render the other blocks too, and hide them.** The analyzers and the
+  assistant read the page as it's rendered. A block that the slot doesn't render
+  is one they can't read: an image without an alt text is then only reported
+  while its block is shown. A slider that renders every slide can keep doing so.
 - **The other blocks' `<BlokkliItem>`s render as on the site.** They can't be
-  selected or edited where they are: their pages stand in for them. A slider
-  that renders every slide can keep doing so.
+  selected or edited where they are: their pages stand in for them. What an
+  analyzer finds in one is shown on its page.
 - `class` goes on the element that holds the band and the slot. `tag`,
   `list-class`, `edit-class` and `non-empty-class` do nothing, as on the site.
 - **Limits:**
   - The first node inside the `<BlokkliItem>` must be an element or a component
     with a single root: it's the block's element. Nothing teleported out of it
     counts as the block.
-  - The blocks that aren't shown render their nested fields from their props, as
-    on the site.
+  - A block that isn't shown renders the blocks of its nested fields as on the
+    site too. A block that a nested field's slot renders from its props, without
+    a `<BlokkliItem>`, is read as a part of the block around it.
 
 ## Structure View (`proxy.vue`)
 

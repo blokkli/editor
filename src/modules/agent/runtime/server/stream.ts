@@ -7,17 +7,22 @@ import {
   models,
   skills,
 } from '#blokkli-build/agent-server'
-import {
-  FieldStreamParser,
-  type ParserEvent,
-} from './classes/FieldStreamParser'
+import { fieldStreamEvents } from './helpers/fieldStream'
+import { logRefusal } from './helpers/refusal'
 import { resolveTemplate, type TemplateCall } from './templates'
-import { validateToken } from './helpers/security'
-import { getDefaultModel, createUsageTurn } from './helpers/models'
-import type { MockStreamEntry, UsageTurn } from '../shared/types'
+import type { FieldInput } from './templates/types'
+import { validateAuthToken } from '#blokkli/server/helpers/authToken'
+import { getStreamModel, createUsageTurn, outputLimit } from './helpers/models'
+import type {
+  FieldStreamRecord,
+  MockStreamEntry,
+  PageContext,
+} from '../shared/types'
+import type { StreamEvent } from './providers/types'
+import { stablePageContext } from '../shared/types'
 
 const config = useRuntimeConfig()
-const authSecret = config.blokkli?.agent?.authSecret || ''
+const authSecret = config.blokkli?.authSecret || ''
 const apiKey = config.blokkli?.agent?.apiKey || ''
 
 /**
@@ -31,13 +36,36 @@ function writeSSE(
   res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
 }
 
+/** A model's stream as it is, with each piece of its text also for `onText`. */
+async function* withText(
+  stream: AsyncIterable<StreamEvent>,
+  onText: (text: string) => void,
+): AsyncIterable<StreamEvent> {
+  for await (const event of stream) {
+    if (event.type === 'text_delta') onText(event.text)
+    yield event
+  }
+}
+
+/** A model's stream as it is, with a request that was declined logged. */
+async function* withRefusalLogged(
+  stream: AsyncIterable<StreamEvent>,
+  model: string,
+): AsyncIterable<StreamEvent> {
+  for await (const event of stream) {
+    if (event.type === 'message_end' && event.stop_reason === 'refusal') {
+      logRefusal('rewrite', model, event.refusalCategory)
+    }
+    yield event
+  }
+}
+
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
   const {
     authToken,
     template,
     templateParams,
-    model,
     fields,
     pageContext,
     mockStream,
@@ -45,13 +73,7 @@ export default defineEventHandler(async (event) => {
     authToken?: string
     template?: string
     templateParams?: Record<string, unknown>
-    model?: string
-    fields?: Array<{
-      uuid: string
-      fieldName: string
-      currentValue: string
-      fieldType: 'plain' | 'markup'
-    }>
+    fields?: FieldInput[]
     pageContext?: Record<string, unknown>
     mockStream?: Omit<MockStreamEntry, 'type'>
   }
@@ -64,7 +86,7 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  if (!authSecret || !validateToken(authToken, authSecret)) {
+  if (!validateAuthToken(authToken, authSecret, 'agent')) {
     throw createError({
       statusCode: 401,
       message: 'Unauthorized',
@@ -77,10 +99,16 @@ export default defineEventHandler(async (event) => {
   // populated `.env`.
   const mockProvider =
     enableMock && createMockProvider && typeof mockStream?.content === 'string'
-      ? createMockProvider(
-          [{ type: 'agent', content: mockStream.content }],
-          mockStream.usage,
-        )
+      ? createMockProvider([
+          {
+            type: 'agent',
+            content: mockStream.content,
+            usage: mockStream.usage,
+            cutOff: mockStream.cutOff,
+            error: mockStream.error,
+            refused: mockStream.refused,
+          },
+        ])
       : null
 
   if (!mockProvider && !apiKey) {
@@ -90,9 +118,10 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  // Resolve the model to use.
-  const resolvedModel = model || models[0]?.name
-  if (!resolvedModel) {
+  // The stream's model, which also prices its usage. The client can't name
+  // one: the request runs on the server's key.
+  const streamModel = getStreamModel(models)
+  if (!streamModel) {
     throw createError({
       statusCode: 500,
       message: 'No model configured',
@@ -113,15 +142,16 @@ export default defineEventHandler(async (event) => {
     abortController.abort()
   })
 
-  const parser = new FieldStreamParser()
-
   // Collect additional context from skills that provide stream templates.
   let skillContext: string | undefined
   if (pageContext) {
+    // As for a conversation: a skill is written from what stays as it is
+    // while the editor is open.
+    const context = stablePageContext(pageContext as unknown as PageContext)
     const skillContextParts: string[] = []
     for (const skill of skills) {
       if (skill.streamTemplates?.includes(template as never)) {
-        const content = skill.getContents(pageContext as never)
+        const content = skill.getContents(context)
         if (content) {
           skillContextParts.push(content)
         }
@@ -145,89 +175,58 @@ export default defineEventHandler(async (event) => {
   )
 
   try {
-    const stream = (mockProvider ?? provider).createStream(
-      { apiKey, model: resolvedModel },
+    const streaming = mockProvider ?? provider
+    const response = streaming.createStream(
+      { apiKey, model: streamModel.name },
       {
         systemPrompt: [{ text: systemPrompt }],
         messages: [{ role: 'user', content: userMessage }],
         tools: [],
-        maxTokens: 16384,
+        // Every field's new text has to fit in the one response.
+        maxTokens: outputLimit(
+          streamModel,
+          streaming.capabilities(streamModel.name),
+        ),
+        effort: streamModel.effort,
         signal: abortController.signal,
       },
     )
 
-    const emitParserEvents = (parserEvents: ParserEvent[]) => {
-      for (const pe of parserEvents) {
-        const field = fields[pe.index]
-        if (!field) continue
+    const stream = withRefusalLogged(response, streamModel.name)
 
-        switch (pe.type) {
-          case 'field_start':
-            writeSSE(res, 'field_start', {
-              uuid: field.uuid,
-              fieldName: field.fieldName,
-              mode: pe.mode,
-            })
-            break
-          case 'full_delta':
-            writeSSE(res, 'field_delta', {
-              uuid: field.uuid,
-              fieldName: field.fieldName,
-              value: pe.value,
-            })
-            break
-          case 'replace_delta':
-            writeSSE(res, 'replace_delta', {
-              uuid: field.uuid,
-              fieldName: field.fieldName,
-              search: pe.search,
-              value: pe.value,
-            })
-            break
-          case 'operation_end':
-            writeSSE(res, 'operation_end', {
-              uuid: field.uuid,
-              fieldName: field.fieldName,
-              search: pe.search,
-              replace: pe.replace,
-            })
-            break
-          case 'field_end':
-            writeSSE(res, 'field_end', {
-              uuid: field.uuid,
-              fieldName: field.fieldName,
-            })
-            break
-        }
+    // The response's text is kept where it's shown: the dev server logs one
+    // that the editor can't use, and with the mock on, the editor gets the
+    // request's record.
+    let text = ''
+    const events = fieldStreamEvents(
+      import.meta.dev || enableMock
+        ? withText(stream, (delta) => (text += delta))
+        : stream,
+      fields,
+      (end) => createUsageTurn(end, streamModel),
+      abortController.signal,
+    )
+    for await (const { event: name, data } of events) {
+      if (import.meta.dev && name === 'done' && data.unusedText) {
+        console.warn(
+          `[blokkli agent] A field edit response had text that is no edit of a field of the request (template "${template}", ${fields.length} field(s)):\n${text}`,
+        )
       }
+      writeSSE(res, name, data)
     }
-
-    let usage: UsageTurn | undefined
-
-    for await (const streamEvent of stream) {
-      if (abortController.signal.aborted) break
-
-      if (streamEvent.type === 'text_delta') {
-        emitParserEvents(parser.feed(streamEvent.text))
+    // What the model got and what it wrote, for the model test's files and
+    // the E2E specs. Never from a hosted build: it has the site's prompts.
+    if (enableMock && !abortController.signal.aborted) {
+      const record: FieldStreamRecord = {
+        at: Date.now(),
+        template,
+        model: streamModel.name,
+        system: systemPrompt,
+        message: userMessage,
+        response: text,
       }
-
-      if (streamEvent.type === 'message_end') {
-        usage = createUsageTurn(streamEvent, getDefaultModel(models)) ?? usage
-      }
-
-      if (streamEvent.type === 'error') {
-        writeSSE(res, 'error', {
-          message: streamEvent.error.message,
-        })
-        break
-      }
+      writeSSE(res, 'record', record)
     }
-
-    // Flush the last field and emit its events.
-    emitParserEvents(parser.flush())
-
-    // Send done event with usage.
-    writeSSE(res, 'done', { usage })
   } catch (error) {
     if (!abortController.signal.aborted) {
       writeSSE(res, 'error', {

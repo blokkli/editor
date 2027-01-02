@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
 import {
   requireBundlePermission,
-  requireCanChangeBlockField,
+  requireCanChangeBlockContent,
 } from '../../helpers/validation'
 import { onlyUnique } from '#blokkli/helpers'
 import { fieldDiffResultSchema } from '../schemas'
@@ -13,6 +13,7 @@ import {
   skippedFieldsMessage,
   type SkippedField,
 } from '../fieldDiffApproval'
+import type { CallOperation } from './operations'
 import Component from './Component.vue'
 import DetailsComponent from '../../components/FieldDiffDetails/index.vue'
 
@@ -53,7 +54,7 @@ export const paramsSchema = z.object({
     .array(operationSchema)
     .optional()
     .describe(
-      "Patch mode: search/replace operations applied to each field's CURRENT value, so `search` must match the existing content exactly. Best for small targeted edits like typo fixes — avoids re-sending the whole value. If `search` is not found, that field is left unchanged.",
+      "Patch mode: search/replace operations applied to each field's CURRENT value, so `search` must match the existing content exactly. Best for small targeted edits like typo fixes — avoids re-sending the whole value. An operation whose `search` is not found changes nothing, and the result names it.",
     ),
   requireApproval: optionalBooleanParam(
     'The approval UI is shown by default. Set to false to apply the changes immediately without confirmation — only when the user supplied the exact text themselves.',
@@ -71,7 +72,8 @@ export type BatchRewriteResult = z.infer<typeof fieldDiffResultSchema>
  */
 export type ComponentParams = {
   updates?: z.infer<typeof updateSchema>[]
-  operations?: z.infer<typeof operationSchema>[]
+  /** Each with its place in the call's `operations`, which the result names. */
+  operations?: CallOperation[]
   requireApproval?: boolean
   skipped: SkippedField[]
 }
@@ -80,12 +82,12 @@ export const resultSchema = fieldDiffResultSchema
 
 export default defineBlokkliAgentTool({
   name: 'update_text_fields',
+  summary:
+    'Change texts: a whole field, or a search and its replacement within one.',
   description:
     'Update text content fields on one or more paragraphs. Two modes, which may be combined in a single call:\n- Full replacement via `updates`: a list of { uuid, fieldName, value } entries, each overwriting the entire field with a complete new value. Use when the value changes substantially or you already have the final text.\n- Patch via `operations`: search/replace pairs applied to each field\'s CURRENT value (so `search` must match the existing content). Best for small edits like typo fixes, since you only send the changed part. Set `selector: true` on an operation to treat `search` as a CSS selector (e.g. "p:nth-child(3)") and `replace` as the matched element\'s innerHTML.\nThe approval UI is shown by default; set requireApproval to false to apply immediately (only when the user supplied the exact text).',
   category: 'mutation',
   lazy: true,
-  prunedSummary: (r) =>
-    `${r.acceptedCount || 0} accepted, ${Object.keys(r.rejectedByUser || {}).length} rejected`,
   modes: ['editing', 'translating'],
   label($t) {
     return $t('aiAgentBatchRewriteTextRunning', 'Rewriting multiple texts', {
@@ -110,9 +112,8 @@ export default defineBlokkliAgentTool({
     ): string | undefined => {
       const host = resolveHost(ctx.app, uuid)
       if (!host) return 'paragraph not found'
-      const field = ctx.app.types.editableFieldConfig.forName(
-        host.entityType,
-        host.bundle,
+      const field = ctx.app.types.getEditableField(
+        { type: host.entityType, bundle: host.bundle, uuid },
         fieldName,
       )
       if (!field) return 'field not found'
@@ -133,7 +134,9 @@ export default defineBlokkliAgentTool({
       })
 
     const updates = keep(params.updates)
-    const operations = keep(params.operations)
+    const operations = keep(
+      params.operations?.map((operation, index) => ({ ...operation, index })),
+    )
 
     // Nothing valid left — don't render an empty approval UI. Report the invalid
     // references (or the empty input) so the agent can correct them.
@@ -162,7 +165,7 @@ export default defineBlokkliAgentTool({
     }
 
     // Check ancestor restrictions
-    const ancestorDenied = requireCanChangeBlockField(ctx.app, blockUuids)
+    const ancestorDenied = requireCanChangeBlockContent(ctx.app, blockUuids)
     if (ancestorDenied) return ancestorDenied
 
     return {
@@ -172,37 +175,4 @@ export default defineBlokkliAgentTool({
       skipped,
     } satisfies ComponentParams
   },
-  mockParams: () => ({
-    updates: [
-      {
-        uuid: '4526d2d0-f122-4093-902f-e2f00a433981',
-        fieldName: 'title',
-        value: 'Seamlessly integrates in any Nuxt setup',
-      },
-      {
-        uuid: '4526d2d0-f122-4093-902f-e2f00a433981',
-        fieldName: 'tagline',
-        value: 'Great Developer Experience',
-      },
-      {
-        uuid: '9485812c-0ecd-4699-85b2-3a031d47a0a1',
-        fieldName: 'text',
-        value:
-          '<ul><li>Fully responsive design</li><li>Touch gestures and smooth interactions</li><li>All editing features available on mobile</li><li>Optimized for tablets</li></ul>',
-      },
-      {
-        uuid: '67a9e26f-8028-4283-8b7d-8f836355b949',
-        fieldName: 'text',
-        value:
-          '<p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</p><p>Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.</p><p>Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.</p><p>Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p><p>Curabitur pretium tincidunt lacus. Nulla gravida orci a odio. Nullam varius, turpis et commodo pharetra.</p>',
-      },
-      {
-        uuid: '3a2617ed-6844-4d39-859c-82869f4ea5aa',
-        fieldName: 'text',
-        value:
-          '<ul><li>Auto import block components</li><li>Directly define options inside the component</li><li>Support for import chunks</li></ul>',
-      },
-    ],
-    requireApproval: true,
-  }),
 })

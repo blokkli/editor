@@ -15,7 +15,7 @@
     key-code="0"
     region="artboard"
     weight="100"
-    class="!px-0"
+    class="px-0!"
     @click="onClickToolbarButton"
   >
     <PluginContextMenu
@@ -39,13 +39,14 @@
 import {
   watch,
   computed,
+  nextTick,
   useBlokkli,
   onMounted,
   onBeforeUnmount,
   defineAsyncComponent,
 } from '#imports'
 import {
-  calculateIntersection,
+  calculateShownShare,
   isInsideRect,
   subtractRectFromViewport,
 } from '#blokkli/editor/helpers/geometry'
@@ -57,7 +58,6 @@ import {
   defineViewOption,
   onBlokkliEvent,
 } from '#blokkli/editor/composables'
-import { asValidNumber } from '#blokkli/editor/helpers/math'
 import {
   createArtboard,
   type ArtboardOptions,
@@ -69,14 +69,32 @@ import {
   mouse,
   dom as domPlugin,
 } from 'artboard-deluxe'
-import type { Coord } from '#blokkli/editor/types/geometry'
+import type { Coord, Rectangle } from '#blokkli/editor/types/geometry'
+import type { ScrollInView } from '#blokkli/editor/events'
 
 const Overview = defineAsyncComponent(() => import('./Overview/index.vue'))
+
+/** Where the artboard has the page, and at which zoom. */
+export type ArtboardPosition = {
+  offset: Coord
+  scale: number
+}
 
 const props = defineProps<{
   persist: boolean
   momentum: boolean
   scrollSpeed: number
+
+  /**
+   * Where the artboard was when it was last taken off the page. It starts
+   * there, rather than at the stored position.
+   */
+  resumeAt: ArtboardPosition | null
+}>()
+
+const emit = defineEmits<{
+  /** The artboard is taken off the page, from this position. */
+  (e: 'leave', position: ArtboardPosition): void
 }>()
 
 addElementClasses(document.documentElement, 'bk-is-artboard')
@@ -119,7 +137,6 @@ const zoomMenu = computed<ContextMenu[]>(() => [
         targetScale,
         true,
       )
-      animation.requestDraw()
     },
   })),
   { type: 'rule' },
@@ -129,7 +146,6 @@ const zoomMenu = computed<ContextMenu[]>(() => [
     icon: 'bk_mdi_fit_screen',
     callback: () => {
       artboard.scaleToFit()
-      animation.requestDraw()
     },
   },
 ])
@@ -166,17 +182,13 @@ watch(options, function (newOptions) {
   artboard.setOptions(newOptions)
 })
 
-type SavedState = {
-  offset: Coord
-  scale: number
-}
 const storageKey = computed(
   () =>
     'artboard:' +
     context.value.entityUuid +
     (ui.isMobile.value ? 'mobile' : 'desktop'),
 )
-const savedState = storage.use<SavedState | null>(storageKey, null)
+const savedState = storage.use<ArtboardPosition | null>(storageKey, null)
 
 const saveState = () => {
   if (!props.persist) {
@@ -214,6 +226,7 @@ watch(selection.uuids, function () {
 
 function getArtboard(): Artboard {
   pluginWheel = wheel(wheelOptions.value)
+  const start = props.resumeAt ?? (props.persist ? savedState.value : null)
   return createArtboard(
     ui.rootElement(),
     [
@@ -227,24 +240,19 @@ function getArtboard(): Artboard {
       }),
     ],
     {
-      initTransform:
-        savedState.value && props.persist
-          ? {
-              x: asValidNumber(savedState.value.offset.x, 0),
-              y: asValidNumber(savedState.value.offset.y, 0),
-              scale: asValidNumber(savedState.value?.scale, 1),
-            }
-          : undefined,
+      initTransform: start
+        ? {
+            x: start.offset.x,
+            y: start.offset.y,
+            scale: start.scale,
+          }
+        : undefined,
       ...options.value,
     },
   )
 }
 
 const artboard = getArtboard()
-
-watch(options, function (newOptions) {
-  artboard.setOptions(newOptions)
-})
 
 const AUTOSCROLL_EDGE_ZONE = 80
 const AUTOSCROLL_SPEED = 12
@@ -326,25 +334,36 @@ function handleAutoScroll(mouseX: number, mouseY: number) {
   }
 }
 
-onBlokkliEvent('animationFrame:before', ({ time, mouseY, mouseX }) => {
-  handleAutoScroll(mouseX, mouseY)
-
-  artboard.loop(time)
-  const artboardSize = artboard.getArtboardSize()
-  if (artboardSize) {
-    ui.artboardSize.value.height = artboardSize.height
-    ui.artboardSize.value.width = artboardSize.width
-  }
-
-  const offset = artboard.getOffset()
+/** A frame of the artboard: it places the page, and the editor knows where. */
+function runFrame(time: number) {
+  const frame = artboard.loop(time)
 
   // We don't need much precision here, so we can round it.
   // This also prevents updating rects in WebGL buffers for small changes.
-  ui.artboardOffset.value.x = asValidNumber(Math.ceil(offset.x), 0)
-  ui.artboardOffset.value.y = asValidNumber(Math.ceil(offset.y), 0)
-  ui.artboardScale.value = asValidNumber(artboard.getScale(), 1)
-  animation.requestDraw()
+  ui.artboardOffset.value.x = Math.ceil(frame.offset.x)
+  ui.artboardOffset.value.y = Math.ceil(frame.offset.y)
+  ui.artboardScale.value = frame.scale
+
+  // Moving (an animation, momentum): the next frame too.
+  if (frame.changed) {
+    animation.requestDraw()
+  }
+}
+
+onBlokkliEvent('animationFrame:before', ({ time, mouseY, mouseX }) => {
+  handleAutoScroll(mouseX, mouseY)
+  runFrame(time)
 })
+
+// The canvas draws on request: the artboard requests a frame whenever it
+// changes (a scroll, a zoom, a new size).
+const stopFrameRequests = artboard.onRequestFrame(animation.requestDraw)
+
+// The first frame at once: until it, the page's element has the stylesheet's
+// transform, and a block that is measured meanwhile has a wrong rect. The
+// scroll to the agent's selection, right after a check that took the artboard
+// off the page, then moved the page away.
+runFrame(performance.now())
 
 onMounted(() => {
   window.addEventListener('beforeunload', saveState)
@@ -352,6 +371,12 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   saveState()
+  // Where a running animation ends, not where it is.
+  emit('leave', {
+    offset: artboard.getFinalOffset(),
+    scale: artboard.getFinalScale(),
+  })
+  stopFrameRequests()
   artboard.destroy()
   window.removeEventListener('beforeunload', saveState)
 })
@@ -365,7 +390,6 @@ const resetZoom = () => {
   artboard.resetZoom({
     duration: 500,
   })
-  animation.requestDraw()
 }
 
 onBlokkliEvent('keyPressed', (e) => {
@@ -376,27 +400,21 @@ onBlokkliEvent('keyPressed', (e) => {
   if (e.code === 'Home') {
     e.originalEvent.preventDefault()
     artboard.scrollToTop()
-    animation.requestDraw()
   } else if (e.code === 'End') {
     e.originalEvent.preventDefault()
     artboard.scrollToEnd()
-    animation.requestDraw()
   } else if (e.code === 'PageUp') {
     e.originalEvent.preventDefault()
     artboard.scrollPageUp()
-    animation.requestDraw()
   } else if (e.code === 'PageDown') {
     e.originalEvent.preventDefault()
     artboard.scrollPageDown()
-    animation.requestDraw()
   } else if (e.code === 'ArrowUp' && !ui.isApproving.value) {
     e.originalEvent.preventDefault()
     artboard.scrollUp()
-    animation.requestDraw()
   } else if (e.code === 'ArrowDown' && !ui.isApproving.value) {
     e.originalEvent.preventDefault()
     artboard.scrollDown()
-    animation.requestDraw()
   } else if (e.code === '0' && e.meta) {
     e.originalEvent.preventDefault()
     resetZoom()
@@ -406,14 +424,17 @@ onBlokkliEvent('keyPressed', (e) => {
 /**
  * Run the callback once the blocks have an element. A block without one, e.g.
  * inside a block that a field in proxy mode doesn't show, is shown first. The
- * callback runs once it's registered, or after a second without it.
+ * callback runs once it's registered, or after a second without it. A block
+ * with one may be hidden until the render its selection causes (a placed
+ * paragraph in a composition's inactive tab): the callback runs after that
+ * render, so it measures the block shown.
  */
 function whenRendered(uuids: string[], callback: () => void) {
   const missing = uuids.filter(
     (uuid) => !dom.registeredBlocks.value[uuid] && state.getFieldListItem(uuid),
   )
   if (!missing.length) {
-    callback()
+    void nextTick(callback)
     return
   }
 
@@ -437,20 +458,46 @@ function whenRendered(uuids: string[], callback: () => void) {
   )
 }
 
-function scrollToBlock(uuid: string, immediate?: boolean) {
+/** How much of a scroll's target has to be in view for nothing to scroll. */
+const IN_VIEW: Record<ScrollInView, number> = {
+  most: 0.75,
+  some: 0.2,
+}
+
+/**
+ * The axes on which a rect of the window isn't in view: the part of the window
+ * that shows the page has less than asked for of what it can show of it. The
+ * artboard scrolls on these only. On the others the page stays where the user
+ * has it: a block that fills the view, or one of the page's width beside a
+ * sidebar, can't be shown any better.
+ */
+function axesOutOfView(
+  rect: Rectangle,
+  inView: ScrollInView = 'most',
+): 'x' | 'y' | 'both' | null {
+  const shown = calculateShownShare(rect, ui.visibleViewport.value)
+  const x = shown.x < IN_VIEW[inView]
+  const y = shown.y < IN_VIEW[inView]
+  if (x && y) {
+    return 'both'
+  }
+  return x ? 'x' : y ? 'y' : null
+}
+
+/** Scrolls to the block, up or down. */
+function scrollToBlock(
+  uuid: string,
+  immediate?: boolean,
+  inView?: ScrollInView,
+) {
   dom.refreshBlockRect(uuid)
   const rect = dom.getBlockRect(uuid)
   if (!rect) {
     return
   }
 
-  const viewportRelativeRect = ui.getViewportRelativeRect(rect)
-
-  // Skip scrolling if at least half of the block is already visible.
-  if (
-    calculateIntersection(viewportRelativeRect, ui.visibleViewport.value) >=
-    0.75
-  ) {
+  const axis = axesOutOfView(ui.getViewportRelativeRect(rect), inView)
+  if (axis !== 'y' && axis !== 'both') {
     return
   }
 
@@ -464,7 +511,7 @@ function scrollToBlock(uuid: string, immediate?: boolean) {
 
 onBlokkliEvent('scrollIntoView', (e) => {
   if ('uuid' in e) {
-    whenRendered([e.uuid], () => scrollToBlock(e.uuid, e.immediate))
+    whenRendered([e.uuid], () => scrollToBlock(e.uuid, e.immediate, e.inView))
   } else if ('rect' in e) {
     // Always center the given artboard-space rect on both axes within the full
     // viewport, regardless of how much of it is already visible.
@@ -478,16 +525,14 @@ onBlokkliEvent('scrollIntoView', (e) => {
     })
   } else {
     if (artboardElement.contains(e.element)) {
-      const elRect = e.element.getBoundingClientRect()
-
-      // Skip scrolling if at least half of the element is already visible.
-      if (calculateIntersection(elRect, ui.visibleViewport.value) >= 0.75) {
+      const axis = axesOutOfView(e.element.getBoundingClientRect(), e.inView)
+      if (!axis) {
         return
       }
 
       artboard.scrollElementIntoView(e.element, {
         scale: 'none',
-        axis: 'both',
+        axis,
         behavior: e.immediate ? 'instant' : 'auto',
         area: 'blocking',
         block: 'auto',
@@ -503,7 +548,6 @@ onBlokkliEvent('scrollIntoView', (e) => {
 
 onBlokkliEvent('setArtboardOffset', (e) => {
   artboard.setOffset(e.x ?? null, e.y ?? null, e.immediate ?? false)
-  animation.requestDraw()
 })
 
 onBlokkliEvent('scrollSelectionIntoView', (e) => {
@@ -512,10 +556,14 @@ onBlokkliEvent('scrollSelectionIntoView', (e) => {
     return
   }
 
-  whenRendered(uuids, () => scrollToBlocks(uuids, e.immediate))
+  whenRendered(uuids, () => scrollToBlocks(uuids, e.immediate, e.inView))
 })
 
-function scrollToBlocks(uuids: string[], immediate?: boolean) {
+function scrollToBlocks(
+  uuids: string[],
+  immediate?: boolean,
+  inView?: ScrollInView,
+) {
   // Calculate the bounding rect that covers all selected blocks.
   let minX = Infinity
   let minY = Infinity
@@ -546,20 +594,17 @@ function scrollToBlocks(uuids: string[], immediate?: boolean) {
     height: maxY - minY,
   }
 
-  const viewportRelativeRect = ui.getViewportRelativeRect(boundingRect)
-
-  // Skip scrolling if most of the selection is already visible.
-  if (
-    calculateIntersection(viewportRelativeRect, ui.visibleViewport.value) >=
-    0.75
-  ) {
+  const axis = axesOutOfView(ui.getViewportRelativeRect(boundingRect), inView)
+  if (!axis) {
     return
   }
 
+  // Sideways, into the middle of what the sidebars leave of the window.
   artboard.scrollIntoView(boundingRect, {
     scale: 'none',
-    axis: 'both',
+    axis,
     behavior: immediate ? 'instant' : 'auto',
+    area: 'blocking',
   })
 }
 </script>

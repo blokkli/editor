@@ -21,11 +21,11 @@ export const resultSchema = mutationResultSchema
 
 export default defineBlokkliAgentTool({
   name: 'rearrange_paragraphs',
+  summary: 'Put the paragraphs of one field into another order.',
   description:
     'Rearrange paragraphs within a single field by specifying the desired order. You must provide ALL paragraph UUIDs that are currently in the field — use get_child_paragraphs to get them. This only reorders, it does not add or remove paragraphs.',
   category: 'mutation',
   lazy: true,
-  prunedSummary: (r) => (r.success ? 'rearranged paragraphs' : 'rejected'),
   modes: ['editing'],
   label($t) {
     return $t('aiAgentRearrangeBlocksRunning', 'Rearranging blocks', {

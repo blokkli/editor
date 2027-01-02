@@ -1,4 +1,4 @@
-import type { PageContext } from '../../shared/types'
+import type { StablePageContext } from '../../shared/types'
 
 /**
  * Translatable label: either a plain string or an object keyed by language code.
@@ -34,8 +34,12 @@ export type SkillDefinition = {
   /**
    * Get the skill content for the given page context.
    * Return null if the skill is not applicable for this context.
+   *
+   * Called once, when a conversation begins. The context holds what stays
+   * as it is while the editor is open: not the page's title, status or
+   * language, nor the edit mode.
    */
-  getContents: (context: PageContext) => string | null
+  getContents: (context: StablePageContext) => string | null
   /** Tool names that should be auto-loaded when this skill is activated. */
   tools?: string[]
   /**

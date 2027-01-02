@@ -16,11 +16,10 @@ export const resultSchema = mutationResultSchema
 
 export default defineBlokkliAgentTool({
   name: 'go_to_history_index',
+  summary: 'Go to an entry of the history: undo and redo.',
   description: `Navigate to a specific point in mutation history (undo/redo). -1 = pristine state, 0 = first mutation, etc.`,
   category: 'mutation',
   lazy: true,
-  prunedSummary: (r) =>
-    r.success ? `navigated to index ${r.historyIndex ?? '?'}` : 'rejected',
   modes: ['editing', 'translating'],
   label($t) {
     return $t('aiAgentGoToHistoryIndexRunning', 'Navigating history', {
@@ -57,15 +56,14 @@ export default defineBlokkliAgentTool({
     const isUndo = params.index < currentIndex
     const steps = Math.abs(currentIndex - params.index)
 
-    const label = isUndo
-      ? $t('aiAgentUndoDone', 'Undid @count changes').replace(
-          '@count',
-          String(steps),
-        )
-      : $t('aiAgentRedoDone', 'Redid @count changes').replace(
-          '@count',
-          String(steps),
-        )
+    const template = isUndo
+      ? steps === 1
+        ? $t('aiAgentUndoDoneOne', 'Undid 1 change')
+        : $t('aiAgentUndoDone', 'Undid @count changes')
+      : steps === 1
+        ? $t('aiAgentRedoDoneOne', 'Redid 1 change')
+        : $t('aiAgentRedoDone', 'Redid @count changes')
+    const label = template.replace('@count', String(steps))
 
     return {
       type: 'move' as const,

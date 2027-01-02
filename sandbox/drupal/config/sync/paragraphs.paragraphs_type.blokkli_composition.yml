@@ -1,0 +1,18 @@
+uuid: a6ddd658-ed36-485e-8a25-9d410357819a
+langcode: en
+status: true
+dependencies:
+  module:
+    - paragraphs_blokkli
+    - paragraphs_library
+third_party_settings:
+  paragraphs_library:
+    allow_library_conversion: true
+id: blokkli_composition
+label: Composition
+icon_uuid: null
+icon_default: null
+description: 'A bespoke section built from primitives and design tokens.'
+behavior_plugins:
+  paragraphs_blokkli_data:
+    enabled: true

@@ -1,7 +1,7 @@
 <template>
   <button
     type="button"
-    class="hidden lg:flex absolute top-1 bottom-1 z-actions w-40 cursor-pointer bg-mono-950/90 hover:bg-mono-700 items-center justify-center"
+    class="hidden lg:flex absolute z-actions w-40 cursor-pointer bg-mono-950/90 hover:bg-mono-700 items-center justify-center inset-y-1"
     :class="
       side === 'left'
         ? 'left-0 border-r border-r-mono-700'

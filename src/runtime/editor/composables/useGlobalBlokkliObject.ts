@@ -7,8 +7,9 @@ export interface BlokkliGlobalWindowObject {
   /**
    * The full editor API (the object returned by `useBlokkli()`).
    *
-   * Assigned (see `setApp`) so E2E tests can both drive the editor (mutations,
-   * event bus) and assert against live state. The sandbox frontend's
+   * Assigned while an editor is open (see `setApp`, `unsetApp`) so E2E tests
+   * can both drive the editor (mutations, event bus) and assert against live
+   * state. The sandbox frontend's
    * `test-cases` feature augments this interface with a `test` namespace.
    *
    * The assignment is a test-only seam: its call site (in `EditProvider.vue`)
@@ -57,6 +58,17 @@ export function useGlobalBlokkliObject() {
     }
   }
 
+  /**
+   * Takes the editor API away again when its editor closes: `.app` says that
+   * an editor is open. Unless another editor has set its own by then (after a
+   * switch of the language, the new editor is there before the old one goes).
+   */
+  function unsetApp(app: BlokkliApp) {
+    if (typeof window !== 'undefined' && window.__BLOKKLI__?.app === app) {
+      delete window.__BLOKKLI__.app
+    }
+  }
+
   function cleanup() {
     if (typeof window !== 'undefined') {
       delete window.__BLOKKLI__
@@ -68,6 +80,7 @@ export function useGlobalBlokkliObject() {
     pushMessage,
     getMessages,
     setApp,
+    unsetApp,
     cleanup,
   }
 }

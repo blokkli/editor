@@ -15,13 +15,14 @@ export const resultSchema = mutationResultSchema
 
 export default defineBlokkliAgentTool({
   name: 'detach_reusable_paragraph',
+  summary:
+    'Turn a paragraph from the library into a copy of this page that can be changed.',
   description:
     'Detach one or more library paragraphs to create editable copies. ' +
     'IMPORTANT: The original library paragraph UUIDs will no longer exist after detaching. ' +
     'The result includes newParagraphs containing the UUIDs and bundles of the newly created editable paragraph. ' +
     'Use these new UUIDs for any subsequent operations.',
   category: 'mutation',
-  prunedSummary: (r) => (r.success ? 'detached paragraphs' : 'rejected'),
   lazy: true,
   modes: ['editing'],
   label($t) {

@@ -50,7 +50,7 @@ function getGroup(status: AnalyzeStatus): ResultGroup {
 
 function getGroupLabel(group: ResultGroup): string {
   if (group === 'problems') {
-    return 'Problems'
+    return $t('analyzeStatusProblems', 'Problems')
   } else if (group === 'success') {
     return $t('analyzeStatusPass', 'Pass')
   }

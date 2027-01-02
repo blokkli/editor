@@ -20,6 +20,7 @@ import type {
   BlockDefinitionRenderForProviderTypeBase,
   BlokkliDefinitionInputEditorBase,
   FragmentDefinitionInputBase,
+  FragmentTextsDefinition,
   ProviderDefinitionInputBase,
 } from './../../global/types/definitions'
 
@@ -127,6 +128,53 @@ export type DefineBlokkliContext<
    * Whether the block is currently selected in the editor. Only available during editing.
    */
   isSelected?: ComputedRef<boolean>
+}
+
+/**
+ * A text of a fragment, for its element and its value.
+ *
+ * Mark the element that shows the text with the handle,
+ * `v-blokkli-editable="texts.title"`, and use `.value` everywhere else: in
+ * the template, in computeds, in attributes and props.
+ */
+export type FragmentTextHandle = {
+  /**
+   * The text's field name in the editor, e.g.
+   * `field_blokkli_fragment_texts:title`.
+   */
+  readonly name: string
+
+  /**
+   * The text: what an editor stored in the page's language, else the
+   * default. A plain text is raw text: never for `v-html`. A markup text is
+   * HTML: what the backend filtered from the stored text, or the default.
+   */
+  readonly value: string
+
+  /**
+   * Whether the text is markup (`markup: true` in the definition): its
+   * `value` is HTML, for `v-html`.
+   */
+  readonly markup: boolean
+}
+
+/**
+ * The handles of a fragment's texts, by key.
+ */
+export type FragmentTexts<X extends FragmentTextsDefinition> = {
+  readonly [K in keyof X]: FragmentTextHandle
+}
+
+export type DefineBlokkliFragmentContext<
+  T extends BlockDefinitionOptionsInput = BlockDefinitionOptionsInput,
+  G extends ValidGlobalConfigKeys | undefined = undefined,
+  X extends FragmentTextsDefinition = Record<never, never>,
+> = DefineBlokkliContext<T, G> & {
+  /**
+   * The texts that editors change, by key, as the definition's `texts` has
+   * them.
+   */
+  texts: FragmentTexts<X>
 }
 
 export type DefineProviderContext<
@@ -237,12 +285,14 @@ export type RuntimeBlockDefinitionInput = {
 export type FragmentDefinitionInput<
   Options extends BlockDefinitionOptionsInput = BlockDefinitionOptionsInput,
   GlobalOptions extends GlobalOptionsKey[] | undefined = undefined,
+  Texts extends FragmentTextsDefinition = FragmentTextsDefinition,
 > = Omit<
   FragmentDefinitionInputBase<
     Options,
     GlobalOptions,
     ValidChunkNames,
-    BlokkliIcon
+    BlokkliIcon,
+    Texts
   >,
   'editor'
 > & {

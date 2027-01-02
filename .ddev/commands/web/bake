@@ -1,22 +1,29 @@
 #!/usr/bin/env bash
 
 ## Description: Install the Drupal site from config, seed its content and write a template for "ddev reset"
-## Usage: bake [--source=en|de|fr]
+## Usage: bake [--source=en|de|fr] [--compile-url=<url>]
 ## Example: "ddev bake" or "ddev bake --source=de"
 
 # Replaces the site's database and media files. --source is the original
 # language of the seeded content (sandbox/drupal/content); the others are
 # translations. The template goes to
 # sandbox/drupal/sandboxes/_template/<source>.
+#
+# The content's compositions are compiled and signed first, by the Nuxt app at
+# --compile-url (the frontend's daemon by default): it must run, with the auth
+# secret and the composition keys (.ddev/compile-compositions.sh). A source
+# that doesn't compile leaves the site as it was.
 
 set -euo pipefail
 
 source=en
+compile_url=http://127.0.0.1:3000
 for argument in "$@"; do
   case "$argument" in
     --source=en | --source=de | --source=fr) source="${argument#--source=}" ;;
+    --compile-url=?*) compile_url="${argument#--compile-url=}" ;;
     *)
-      echo "Usage: ddev bake [--source=en|de|fr]" >&2
+      echo "Usage: ddev bake [--source=en|de|fr] [--compile-url=<url>]" >&2
       exit 1
       ;;
   esac
@@ -27,6 +34,14 @@ files=web/sites/default/files
 template="$PWD/sandboxes/_template/$source"
 start=$(date +%s)
 
+compositions=$(mktemp)
+trap 'rm -f "$compositions"' EXIT
+bash /var/www/html/.ddev/compile-compositions.sh "$PWD/content" "$compositions" "$compile_url"
+seed_options=(--source="$source")
+if [ -s "$compositions" ]; then
+  seed_options+=(--compositions="$compositions")
+fi
+
 rm -f db/site.sqlite db/site.sqlite-wal db/site.sqlite-shm
 rm -rf "$files/media" "$files/media-icons" "$files/styles"
 # Also imports the interface translations: drupal.org's (downloaded once into
@@ -36,7 +51,7 @@ drush site:install --existing-config --yes
 # container from before the last modules were installed, e.g. without the
 # language module. The seed needs the complete one.
 drush cache:rebuild
-drush blokkli-playground:seed --source="$source"
+drush blokkli-playground:seed "${seed_options[@]}"
 # The site search's index (search_api), in the database like the content.
 drush search-api:index
 drush cache:rebuild

@@ -17,10 +17,7 @@
     :total-pages="totalPages"
   >
     <template #header>
-      <div
-        v-if="items.length"
-        class="px-15 py-15 border-b border-mono-200 bg-white"
-      >
+      <div v-if="items.length" class="border-b border-mono-200 bg-white p-15">
         <div class="flex items-center gap-15">
           <DonutChart
             :data="chartData"

@@ -31,6 +31,9 @@ bun run texts -- missing <language>
 
 # Update specific translations
 bun run texts -- update <language> key1="value1" key2="value2"
+
+# Find texts that the user sees and that aren't in a $t() (a gate of verify)
+bun run texts -- check
 ```
 
 ## Workflows
@@ -65,6 +68,28 @@ bun run texts -- update <language> key1="value1" key2="value2"
 
 Run `bun run texts` to re-extract all keys, add new ones to PO files, remove
 stale ones, and regenerate all JSON files.
+
+### When the check for untranslated texts fails
+
+`bun run texts -- check` (the gate `texts` of `bun run verify`) reads the
+scripts and templates of `src/` and reports:
+
+- **Texts that aren't translated:** put them into a `$t()`. That includes what
+  is saved with the content (the name of a new chart's series).
+- **Texts with a `@count` without one for 1:** give 1 a text of its own, with
+  the suffix `One`:
+  `count === 1 ? $t('fooOne', '1 block') : $t('foo', '@count blocks')…`. The
+  check looks for that condition around the `$t()`.
+- **Exceptions that nothing needs any more:** remove them.
+
+A text that the user never sees, or that is right as it is, goes into
+`scripts/texts/exceptions.ts` with the reason. If a whole kind of place is
+reported wrongly, change the rules in `scripts/texts/untranslated.ts` instead
+(tests: `test/unit/untranslated-texts.test.ts`). In files whose texts are for
+the model (the agent's tools), only labels and templates are checked.
+
+The check can't see single lowercase words in scripts, nor texts that come from
+the backend.
 
 ## Important Notes
 

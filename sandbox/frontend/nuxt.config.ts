@@ -9,6 +9,7 @@ import { removeSizes } from 'nuxt-svg-icon-sprite/processors'
 import drupal from './../../src/modules/drupal'
 import agent from './../../src/modules/agent'
 import charts from './../../src/modules/charts'
+import composition from './../../src/modules/composition'
 import iframes from './../../src/modules/iframes'
 import readability from './../../src/modules/readability'
 import tableOfContents from './../../src/modules/table-of-contents'
@@ -27,9 +28,15 @@ const optionsSchemaPath = fileURLToPath(
   new URL('../drupal/blokkli-options-schema.json', import.meta.url),
 )
 
+// The runs of the agent's model test, in the repository's `tmp` (gitignored).
+const modelTestDirectory = fileURLToPath(
+  new URL('../../tmp/agent-test', import.meta.url),
+)
+
 // The E2E build (`SANDBOX_E2E_BUILD=true`): a production build with what the
-// E2E tests need from the dev server, the agent's mock and the Test Cases
-// sidebar. GitHub runs the tests against it (.github/workflows/ci.yml).
+// E2E tests need from the dev server, the agent's mock, the Test Cases sidebar
+// and Vue's hydration checks. GitHub runs the tests against it
+// (.github/workflows/ci.yml).
 const e2eBuild = process.env.SANDBOX_E2E_BUILD === 'true'
 if (e2eBuild && process.env.IS_DDEV_HOSTED === 'true') {
   throw new Error(
@@ -59,6 +66,11 @@ const contentSecurityPolicy = {
   'style-src': devServer
     ? ["'self'", "'unsafe-inline'"]
     : ["'self'", "'nonce-{{nonce}}'", "'report-sample'"],
+  // Style attributes, which compositions render on the server (a value per
+  // element, `style="--i: 3"`). A browser ignores 'unsafe-inline' next to a
+  // nonce in style-src, so it's a directive of its own. An attribute only
+  // styles its own element: it has no selectors to read the page with.
+  'style-src-attr': ["'unsafe-inline'"],
   'img-src': ["'self'", 'blob:', 'https://i.ytimg.com'],
   'font-src': ["'self'"],
   'connect-src': ["'self'"],
@@ -107,6 +119,11 @@ export default defineNuxtConfig({
     // Behind nginx every request comes from 127.0.0.1: one limit for all
     // users, which the E2E tests' workers exceed in minutes.
     rateLimiter: false,
+    // Builds keep their console calls. The option sets `vite.esbuild.drop`,
+    // which Vite 8 ignores (nuxt-security#737), and a working drop would hide
+    // the errors Vue logs for hydration mismatches from the E2E tests
+    // (test/e2e-drupal/support/hydration.ts).
+    removeLoggers: false,
   },
 
   routeRules: {
@@ -116,6 +133,23 @@ export default defineNuxtConfig({
     // change.
     '/api/graphql_middleware/**': { security: { xssValidator: false } },
     '/api/blokkli/agent/**': { security: { xssValidator: false } },
+    // The agent's conversation is saved whole, as it was sent to the model: a
+    // long one is megabytes. nuxt-security answers 413 to a request of 2 MB
+    // or more.
+    '/api/graphql_middleware/mutation/pbAgentConversationUpsert': {
+      security: { requestSizeLimiter: { maxRequestSizeInBytes: 16_000_000 } },
+    },
+    // A composition's source, which the server compiles and checks.
+    '/api/blokkli/composition/**': { security: { xssValidator: false } },
+    // A conversation of the model test, with its transcript: markup, and
+    // megabytes when it is long. And its pictures, one request each. The dev
+    // server's only (`serverHandlers`).
+    '/api/model-test/**': {
+      security: {
+        xssValidator: false,
+        requestSizeLimiter: { maxRequestSizeInBytes: 16_000_000 },
+      },
+    },
   },
 
   // Self-hosted fonts: Source Serif 4 with its optical size axis.
@@ -129,7 +163,34 @@ export default defineNuxtConfig({
   runtimeConfig: {
     // Drupal, through nginx in the same container.
     drupalUrl: 'http://127.0.0.1',
+    // Where the model test's files are stored (server/utils/modelTest.ts).
+    modelTestDirectory: devServer ? modelTestDirectory : '',
   },
+
+  // The routes that store a conversation of the agent's model test, its
+  // pictures, and what the routing picked for its cases, as files (the panel
+  // "Model test",
+  // blokkli/features/model-test). They write what a client sends to the disk,
+  // so only the dev server has them.
+  serverHandlers: devServer
+    ? [
+        {
+          route: '/api/model-test/transcript',
+          method: 'post',
+          handler: '~~/server/dev/modelTest.ts',
+        },
+        {
+          route: '/api/model-test/picture',
+          method: 'post',
+          handler: '~~/server/dev/modelTestPicture.ts',
+        },
+        {
+          route: '/api/model-test/routing',
+          method: 'post',
+          handler: '~~/server/dev/modelTestRouting.ts',
+        },
+      ]
+    : [],
 
   // `bun run drupal:schema` rewrites the schema; restart so that the Drupal
   // module detects the features again.
@@ -301,8 +362,11 @@ export default defineNuxtConfig({
       },
     },
     // The blocks of the rare group load only on pages that have one. The chart
-    // has `hydrate` instead, which gives it a chunk of its own.
-    chunkNames: ['global', 'rare'],
+    // has `hydrate` instead, which gives it a chunk of its own. The composition
+    // group holds the composition paragraph (its renderer, the signature check
+    // and the components' definitions) and the link it places: a page without
+    // a composition loads none of it.
+    chunkNames: ['global', 'rare', 'composition'],
     // The fields outside the main content: the page's sidebar, the footer, the
     // site-wide notice, the header's service links, the home page's
     // frequently searched links and the detail page's related topics.
@@ -328,20 +392,33 @@ export default defineNuxtConfig({
         // Prices in USD per million tokens, from Anthropic's pricing page.
         models: [
           {
-            name: 'claude-haiku-4-5',
-            label: 'Claude Haiku 4.5',
+            // The small model: routing, and as the first one also rewrites
+            // and translations. Its prices are those of prompts up to 100,000
+            // tokens (longer ones cost five times as much): neither use comes
+            // near that.
+            name: 'claude-haiku-5-5',
+            label: 'Claude Haiku 5.5',
             routing: true,
-            pricing: { input: 1, cacheWrite: 1.25, cacheRead: 0.1, output: 5 },
+            pricing: {
+              input: 0.1,
+              cacheWrite: 0.125,
+              cacheRead: 0.01,
+              output: 0.5,
+            },
           },
           {
-            name: 'claude-sonnet-5-5',
-            label: 'Claude Sonnet 5.5',
+            name: 'claude-sonnet-5-6',
+            label: 'Claude Sonnet 5.6',
             isDefault: true,
-            pricing: { input: 2, cacheWrite: 2.5, cacheRead: 0.2, output: 10 },
+            // Set, since the default differs by model: `medium` on this one,
+            // `high` on Claude Sonnet 5.5.
+            effort: 'medium',
+            pricing: { input: 2, cacheWrite: 2.5, cacheRead: 0.1, output: 10 },
           },
         ],
       }),
       charts(),
+      composition(),
       tableOfContents(),
       iframes({
         viewports: {
@@ -412,6 +489,20 @@ export default defineNuxtConfig({
       // The agent talks to its server over a WebSocket.
       websocket: true,
     },
+    typescript: {
+      tsConfig: {
+        // The composition module's server code: only this app installs it.
+        // And the CLI (`bun run blokkli`), which posts to its compile route:
+        // the root's build typecheck can't take it (composite, without the
+        // runtime code it imports).
+        include: [
+          '../../../src/modules/composition/runtime/server/**/*',
+          '../../../src/modules/composition/runtime/shared/**/*',
+          '../../../src/cli/**/*',
+          '../../../src/modules/*/cli/**/*',
+        ],
+      },
+    },
   },
 
   typescript: {
@@ -420,16 +511,31 @@ export default defineNuxtConfig({
       // The E2E tests against the sandboxes run against this app, and use the
       // test-cases feature's `window.__BLOKKLI__.test`. So does the script
       // that takes the pictures of the blocks.
+      //
+      // The composition module's code, which only this app installs. The
+      // typecheck reaches most of it through imports, but an editor (through
+      // the repository's tsconfig.json) finds a project only for the files
+      // listed here.
       include: [
         '../blokkli/features/**/*',
         '../../../test/e2e-drupal/**/*',
         '../../../scripts/block-images/**/*',
+        '../../../src/modules/composition/runtime/**/*',
       ],
+      exclude: [
+        '../../../src/modules/composition/runtime/server/**/*',
+        '../../../src/modules/composition/runtime/blokkli/skills/**/*',
+      ],
+      // A component that a template uses without importing it fails the
+      // typecheck. Vue only warns in the browser, and renders nothing.
+      vueCompilerOptions: {
+        checkUnknownComponents: true,
+      },
     },
   },
 
   // The Test Cases sidebar (blokkli/features/test-cases) and the fragments of
-  // the hydration tests, only where the agent's mock is. blökkli finds its
+  // the hydration and texts tests, only where the agent's mock is. blökkli finds its
   // features and blocks through Nuxt, which skips what it ignores; `devOnly`
   // would leave them out of the E2E build too. The page that the pictures of
   // the blocks are taken of, only on the dev server.
@@ -438,7 +544,10 @@ export default defineNuxtConfig({
       ? []
       : [
           'blokkli/features/test-cases',
+          'app/components/Paragraph/BlokkliFragment/EditableComponent',
           'app/components/Paragraph/BlokkliFragment/Hydration',
+          'app/components/Paragraph/BlokkliFragment/RepeatedTexts',
+          'app/components/Paragraph/BlokkliFragment/Texts',
         ]),
     ...(devServer ? [] : ['app/pages/block-image']),
   ],
@@ -453,6 +562,13 @@ export default defineNuxtConfig({
       output: { dir: process.env.SANDBOX_OUTPUT_DIR || '.output' },
     },
   },
+
+  // Vue's check of the attributes at hydration, which a production build
+  // leaves out, in the E2E build too: the specs that expect no hydration
+  // messages (test/e2e-drupal/support/hydration.ts) run against it on GitHub,
+  // and an id from useId() that differs between the server and the browser is
+  // only an attribute.
+  debug: e2eBuild ? { hydration: true } : undefined,
 
   compatibilityDate: '2026-09-26',
 

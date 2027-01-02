@@ -10,7 +10,7 @@
 </template>
 
 <script lang="ts" setup>
-import { useBlokkli, ref, onMounted } from '#imports'
+import { useBlokkli, onMounted } from '#imports'
 import { DiffApproval } from '#blokkli/editor/components'
 import {
   segmentsHaveChanges,
@@ -23,10 +23,14 @@ import type {
 } from '#blokkli/agent/app/types'
 import type { ComponentParams, BatchRewriteResult } from './index'
 import {
-  applyOperations,
   readAgentFieldValue,
   resolveHost as resolveBlockHost,
 } from '../helpers'
+import {
+  applyCallOperations,
+  missedOperationsMessage,
+  type MissedOperation,
+} from './operations'
 import {
   applyFieldDiffs,
   rejectedWithoutReasonMessage,
@@ -54,16 +58,24 @@ const emit = defineEmits<{
 const blokkli = useBlokkli()
 const { $t, state, types } = blokkli
 
-const isApplying = ref(false)
-
 // References that `execute` dropped because the paragraph/field doesn't exist.
 // Appended to every terminal agentMessage so the agent learns what was skipped.
 const skippedNote = skippedFieldsMessage(props.params.skipped)
 
+// The operations whose search found nothing: named in every result, since a
+// field that they left as it was looks like one that needed no change.
+const missed: MissedOperation[] = []
+
 function emitDone(result: ComponentToolResult<BatchRewriteResult>): void {
   emit('done', {
     ...result,
-    agentMessage: appendAgentNote(result.agentMessage, skippedNote),
+    agentMessage: appendAgentNote(
+      appendAgentNote(
+        result.agentMessage,
+        missedOperationsMessage(missed, items.length > 0),
+      ),
+      skippedNote,
+    ),
   })
 }
 
@@ -74,10 +86,16 @@ function emitFailure(failure: string): void {
 
 onMounted(() => {
   // No applicable changes (e.g. the proposed values already match the current
-  // field values, so every item was filtered out). DiffApproval renders no
-  // toolbar — and therefore no cancel button — for an empty item list, so emit
-  // immediately to avoid a stuck state with no way out.
+  // field values, so every item was filtered out). There is nothing to
+  // approve: the tool ends at once, rather than with an empty approval.
   if (items.length === 0) {
+    // A change was meant, and none came of it: not the same as a call whose
+    // values are the stored ones.
+    const nothingFound = missedOperationsMessage(missed, false)
+    if (nothingFound) {
+      emitFailure(nothingFound)
+      return
+    }
     emitDone({
       acceptedCount: 0,
       rejectedByUser: {},
@@ -93,9 +111,6 @@ onMounted(() => {
       selected: Object.fromEntries(items.map((item) => [item.id, true])),
       reasons: Object.fromEntries(items.map((item) => [item.id, ''])),
       edited: {},
-      // Nothing was merged: there is no approval UI on this path, so every
-      // item keeps its own per-chunk resolution.
-      atomicItemIds: [],
     })
   }
 })
@@ -109,9 +124,8 @@ function resolveHost(
 function resolveFieldLabel(uuid: string, fieldName: string): string {
   const host = resolveHost(uuid)
   if (!host) return fieldName
-  const config = types.editableFieldConfig.forName(
-    host.entityType,
-    host.bundle,
+  const config = types.getEditableField(
+    { type: host.entityType, bundle: host.bundle, uuid },
     fieldName,
   )
   return config?.label || fieldName
@@ -123,9 +137,8 @@ function getFieldType(
 ): 'plain' | 'markup' | null {
   const host = resolveHost(uuid)
   if (!host) return null
-  const cfg = types.editableFieldConfig.forName(
-    host.entityType,
-    host.bundle,
+  const cfg = types.getEditableField(
+    { type: host.entityType, bundle: host.bundle, uuid },
     fieldName,
   )
   if (!cfg || cfg.type === 'table') return null
@@ -191,40 +204,21 @@ function buildItems(): DraftItem[] {
     }
   }
 
-  // Process patch operations — group by uuid+fieldName, apply to current value.
+  // Process patch operations: each field's are applied to its current value.
   if (props.params.operations?.length) {
-    const grouped = new Map<
-      string,
-      {
-        uuid: string
-        fieldName: string
-        ops: Array<{ search: string; replace: string; selector?: boolean }>
-      }
-    >()
-    for (const op of props.params.operations) {
-      const key = `${op.uuid}::${op.fieldName}`
-      let entry = grouped.get(key)
-      if (!entry) {
-        entry = { uuid: op.uuid, fieldName: op.fieldName, ops: [] }
-        grouped.set(key, entry)
-      }
-      entry.ops.push({
-        search: op.search,
-        replace: op.replace,
-        selector: op.selector,
-      })
-    }
+    const applied = applyCallOperations(
+      props.params.operations,
+      (uuid, fieldName) =>
+        getFieldType(uuid, fieldName) === null
+          ? null
+          : getCurrentValue(uuid, fieldName),
+    )
+    missed.push(...applied.missed)
 
-    for (const { uuid, fieldName, ops } of grouped.values()) {
-      const current = getCurrentValue(uuid, fieldName)
-      if (current === null) continue
+    for (const { uuid, fieldName, current, value } of applied.fields) {
       const fieldType = getFieldType(uuid, fieldName)
-      if (fieldType === null) continue
-
-      const newValue = applyOperations(current, ops)
-      if (newValue === current) continue
-
-      pushItem(uuid, fieldName, newValue, fieldType)
+      if (fieldType === null || value === current) continue
+      pushItem(uuid, fieldName, value, fieldType)
     }
   }
 
@@ -258,9 +252,7 @@ for (const draft of buildItems()) {
 }
 
 async function applySelected(data: DiffApplyPayload) {
-  const { selected, reasons, edited, atomicItemIds } = data
-
-  isApplying.value = true
+  const { selected, reasons, edited } = data
 
   const {
     acceptedCount,
@@ -269,15 +261,7 @@ async function applySelected(data: DiffApplyPayload) {
     appliedByItemId,
     editedFields,
     failure,
-  } = await applyFieldDiffs(
-    blokkli,
-    props.context.adapter,
-    items,
-    selected,
-    reasons,
-    edited,
-    atomicItemIds,
-  )
+  } = await applyFieldDiffs(props.context, items, selected, reasons, edited)
 
   if (failure) {
     emitFailure(failure)

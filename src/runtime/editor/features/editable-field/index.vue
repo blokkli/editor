@@ -88,6 +88,7 @@ const getHost = (uuid?: string): EntityContext | undefined => {
 const buildEditable = (
   fieldName: string,
   uuid?: string,
+  element?: HTMLElement,
 ): Editable | undefined => {
   const host = getHost(uuid)
   if (!host) {
@@ -104,11 +105,7 @@ const buildEditable = (
     return
   }
 
-  const config = types.editableFieldConfig.forName(
-    host.type,
-    host.bundle,
-    fieldName,
-  )
+  const config = types.getEditableField(host, fieldName)
 
   if (!config) {
     let message = `Failed to load editable field config for field "${fieldName}" on entity type "${host.type}" of bundle "${host.bundle}"`
@@ -123,13 +120,11 @@ const buildEditable = (
     return
   }
 
-  const element = directive.findEditableElement(fieldName, host)
-
-  if (!(element instanceof HTMLElement)) {
-    return
-  }
-
-  const editable = directive.findEditable(fieldName, host)
+  const editable =
+    directive
+      .findEditablePlaces(fieldName, host)
+      .find((place) => place.element === element) ??
+    directive.findEditable(fieldName, host)
   if (!editable) {
     return
   }
@@ -137,7 +132,7 @@ const buildEditable = (
   return {
     fieldName,
     host,
-    element,
+    element: editable.element,
     isComponent: editable.isComponent,
     value: editable.getValue ? editable.getValue() : '',
     config,
@@ -149,7 +144,7 @@ onBlokkliEvent('editable:open', (e) => {
     return
   }
   hasTransition.value = !selectedEditable.value
-  selectedEditable.value = buildEditable(e.fieldName, e.uuid) || null
+  selectedEditable.value = buildEditable(e.fieldName, e.uuid, e.element) || null
   if (selectedEditable.value) {
     selection.activeEditableLabel.value = selectedEditable.value.config.label
   }

@@ -7,7 +7,11 @@ export default defineBlokkliAgentPrompt({
   id: 'blockingen_style_guide',
   contexts: ['item', 'welcome'],
   skills: ['blockingen-style-guide', 'rewrite-and-translate'],
-  tools: ['get_page_text', 'delegate_text_rewrite', 'update_text_fields'],
+  tools: [
+    'get_all_page_content',
+    'delegate_text_rewrite',
+    'update_text_fields',
+  ],
   getLabel: ({ $t }) =>
     $t('blockingenAgentStyleGuide', 'Check the style guide'),
   getPrompt: ({ $t, selection }) =>

@@ -1,21 +1,16 @@
 import type { StreamTemplateDefinition } from './types'
 
 /**
- * Define a stream template.
- *
- * Templates provide the system prompt and user message for the streaming
- * sub-agent that performs text rewrites. The optional `defaultInstructions`
- * field is appended to the system prompt only when no skill provides
- * context for this template.
+ * Define a stream template: a kind of request that `delegate_text_rewrite`
+ * hands to the writing model. See `StreamTemplateDefinition` for what goes
+ * into the system prompt and what into the user's message.
  *
  * @example
  * ```ts
  * export default defineStreamTemplate<{ instruction: string }>({
  *   name: 'rewrite',
- *   build: (params, fields) => ({
- *     systemPrompt: `You are a text editing assistant.\n\n${buildOutputFormatBlock(fields)}`,
- *     userMessage: params.instruction,
- *   }),
+ *   system: 'You rewrite texts of a page of a website. …',
+ *   task: (params) => params.instruction,
  * })
  * ```
  */

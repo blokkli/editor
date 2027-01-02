@@ -9,7 +9,6 @@ const issueSchema = z.object({
 })
 
 const fieldResultSchema = z.object({
-  fieldValue: z.string().optional(),
   issues: z.array(issueSchema),
 })
 
@@ -31,10 +30,14 @@ type Result = z.infer<typeof resultSchema>
 
 export default defineBlokkliAgentTool({
   name: 'get_readability_issues',
+  // For the fix: a review reads get_page_issues, which has every check's
+  // findings, these in brief. What a review reads with is said once, in
+  // get_all_page_content's line: said here, the routing also picked the
+  // page's read for a fix of hard texts.
+  summary: 'Find the texts of the page that are hard to read.',
   description:
-    'Run all readability analyzers against the full page. Returns an object keyed by paragraph UUID and field name, with the current field value and a list of issues. Each issue contains the flagged text segment, impact, and scores. Use the result to call update_text_fields directly.',
+    'Run all readability analyzers against the full page. Returns an object keyed by paragraph UUID and field name, with a list of issues for each field. Each issue contains the flagged text segment, impact, and scores. Only the flagged segments are returned: a field can hold more text than its issues show. To fix what it finds, give the fields to delegate_text_rewrite with the template fix_readability.',
   category: 'query',
-  volatile: true,
   lazy: true,
   modes: ['readonly', 'editing', 'translating', 'review'],
   requiredAdapterMethods: ['getAnalyzers'],
@@ -43,15 +46,6 @@ export default defineBlokkliAgentTool({
     return $t('aiAgentAnalyzeContentRunning', 'Analyzing content', {
       more: true,
     })
-  },
-  prunedSummary: (r) => {
-    let count = 0
-    for (const fields of Object.values(r)) {
-      for (const field of Object.values(fields)) {
-        count += field.issues.length
-      }
-    }
-    return `found ${count} issues`
   },
   paramsSchema,
   resultSchema,
@@ -79,10 +73,13 @@ export default defineBlokkliAgentTool({
     }
 
     return {
-      label: $t('aiAgentAnalyzeContentDone', 'Analyzed @count results').replace(
-        '@count',
-        String(issueCount),
-      ),
+      label:
+        issueCount === 1
+          ? $t('aiAgentAnalyzeContentDoneOne', 'Analyzed 1 result')
+          : $t('aiAgentAnalyzeContentDone', 'Analyzed @count results').replace(
+              '@count',
+              String(issueCount),
+            ),
       result,
     }
   },

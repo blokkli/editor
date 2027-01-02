@@ -272,6 +272,16 @@ main:
               de: 'Rund 60 Vereine und die Vereinsförderung.'
               fr: 'Quelque 60 sociétés locales et le soutien que leur apporte la commune.'
             link: { node: clubs }
+          - key: public-ground-events
+            title:
+              en: 'Events on public land'
+              de: 'Anlässe auf öffentlichem Grund'
+              fr: 'Manifestations sur le domaine public'
+            description:
+              en: 'When you need a permit, and how to apply.'
+              de: 'Wann es eine Bewilligung braucht, und wie Sie sie beantragen.'
+              fr: 'Quand il faut une autorisation, et comment la demander.'
+            link: { node: public-ground-events }
           - key: history
             title: { en: 'History', de: 'Geschichte', fr: 'Histoire' }
             description:
@@ -425,3 +435,8 @@ main:
           de: Baugesuche, Verkehrsmassnahmen und Reglemente.
           fr: Demandes de permis, mesures de circulation et règlements.
         link: { node: publications }
+  # German and English, like its page: the French menu leaves it out.
+  - key: jubilee
+    source: de
+    title: { de: 800 Jahre, en: 800 years }
+    link: { node: jubilee }

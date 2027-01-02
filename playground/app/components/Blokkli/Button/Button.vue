@@ -4,7 +4,7 @@
     class="container mt-25 text-left"
     v-blokkli-droppable:url
   >
-    <Component
+    <component
       :is="isExternal ? 'a' : NuxtLink"
       v-bind="attributes"
       class="button playground-button"
@@ -20,7 +20,7 @@
         </template>
       </ClientOnly>
       <span v-blokkli-editable:title>{{ title || 'Learn more' }}</span>
-    </Component>
+    </component>
   </div>
   <div
     v-else
@@ -31,7 +31,7 @@
       'text-right': options.align === 'right',
     }"
   >
-    <Component
+    <component
       :is="isExternal ? 'a' : NuxtLink"
       v-bind="attributes"
       ref="blokkliDraggable"
@@ -48,7 +48,7 @@
         </template>
       </ClientOnly>
       <span v-blokkli-editable:title>{{ title || 'Learn more' }}</span>
-    </Component>
+    </component>
   </div>
 </template>
 

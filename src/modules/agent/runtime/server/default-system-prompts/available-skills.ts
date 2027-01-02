@@ -1,23 +1,21 @@
 import { defineBlokkliAgentSystemPrompt } from '../system-prompts'
-import { formatItems } from '../system-prompts/helpers'
+import { formatItem, formatList } from '../system-prompts/helpers'
 
 export default defineBlokkliAgentSystemPrompt({
   id: 'available-skills',
-  title: 'Available Skills',
+  title: 'Skills',
   weight: 900,
-  cacheGroup: 'per-page',
+  scope: 'skills',
   getPrompt: (context) => {
-    return formatItems(
-      context.resolvedSkills.map((s) => ({
-        id: s.name,
-        label: context.loadedSkills.has(s.name)
-          ? `${s.englishLabel} (loaded)`
-          : s.englishLabel,
-        description: context.loadedSkills.has(s.name)
-          ? 'Already loaded in the conversation. Do NOT load again.'
-          : s.description,
-      })),
-      'You can load detailed guidelines using the `load_skills` tool. Use skills when the task requires following specific rules or guidelines. Load skills when you feel they help you achieve a goal or when the user mentions it.',
+    return formatList(
+      'A skill is a set of guidelines for a kind of task. Load it with load_skills before you start such a task: the tools it needs are loaded with it. A skill stays loaded for the rest of the conversation. When its text ("# Skill: <name>") is in the conversation, don\'t load it again.',
+      context.skills.map((skill) =>
+        formatItem({
+          id: skill.name,
+          label: skill.label,
+          description: skill.description,
+        }),
+      ),
     )
   },
 })

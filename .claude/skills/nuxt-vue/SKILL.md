@@ -30,7 +30,13 @@ description: Rules when creating or editing Vue components
 - Generally: Components should always be `index.vue` in a folder, e.g.
   `MyComponent/index.vue` instead of `MyComponent.vue`.
 - Component can and should be nested. Without auto-imports (see above), the
-  components need to be imported as needed.
+  components need to be imported as needed. A tag that a template doesn't know
+  fails the typecheck (`checkUnknownComponents`): "Property 'Foo' does not exist
+  on type '{}'". In the browser, Vue would only warn and render nothing.
+- The dynamic component is `<component :is="…">`, in lower case. Vue's compiler
+  takes `<Component>` too, but vue-tsc reports it as an unknown component and
+  checks neither its props nor its ref. A template ref on one whose `:is` is a
+  tag's name needs its type: `useTemplateRef<HTMLElement>('list')`.
 
 ## Using watchers
 
@@ -44,6 +50,14 @@ Exposing component internals via `defineExpose` is often a symptom of an
 underlying architecture problem and can be seen as a "dirty workaround". There
 are valid use cases, so doing that is not forbidden, but it needs a very good
 reason.
+
+## Events on an ancestor
+
+Between two listeners of one event from the user, microtasks run. What a child's
+handler does after `await nextTick()` (a render, a `focus()`) has happened by
+the time an ancestor's handler for the same click runs, and the clicked element
+may no longer be in the document. An ancestor that has to see the state from
+before the click listens in the capture phase (`@click.capture`).
 
 ## Props
 

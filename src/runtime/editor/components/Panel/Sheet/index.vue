@@ -13,6 +13,7 @@
         <span>{{ title }}</span>
         <button
           class="size-40 flex items-center justify-center border-none cursor-pointer bg-transparent text-mono-500 hover:bg-mono-100 hover:text-mono-700"
+          data-test="panel-sheet-close"
           @click.prevent="$emit('close')"
         >
           <Icon name="bk_mdi_close" class="size-15" />

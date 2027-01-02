@@ -2,7 +2,7 @@
   <Teleport to="#bk-canvas-overlay">
     <div
       ref="overlay"
-      class="bk bk-comments-overlay bk-control fixed top-0 left-0 w-full h-full pointer-events-none z-comments-overlay"
+      class="bk bk-comments-overlay bk-control fixed top-0 left-0 pointer-events-none z-comments-overlay size-full"
     >
       <Item
         v-for="item in indicators"

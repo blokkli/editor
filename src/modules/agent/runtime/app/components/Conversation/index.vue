@@ -19,7 +19,7 @@
       :tool-details
       is-active
     />
-    <Thinking v-if="isThinking" />
+    <Thinking v-if="isThinking" :label="thinkingLabel" />
   </div>
 </template>
 
@@ -35,6 +35,8 @@ const props = defineProps<{
   history: ConversationItem[]
   activeItem: ActiveItem | null
   isThinking: boolean
+  /** What it's doing meanwhile: a tool whose call the model writes. */
+  thinkingLabel?: string | null
   toolDetails: Map<string, unknown>
   inlineFeedback?: AgentConversationFeedbackItem[]
 }>()
@@ -69,7 +71,7 @@ function onClick(e: MouseEvent) {
   if (!UUID_REGEX.test(uuid)) return
 
   e.preventDefault()
-  eventBus.emit('scrollIntoView', { uuid, center: true })
+  eventBus.emit('scrollIntoView', { uuid, center: true, inView: 'some' })
 
   const block = blocks.getBlock(uuid)
   if (!block) return

@@ -1,6 +1,7 @@
 # Three stories (sandbox/frontend's Paragraph/Story), at /en/story. While
 # editing, their field renders the shown section itself (proxy-mode="slot",
-# features/pager/scene.test.ts):
+# features/pager/scene.test.ts), and the other sections it has a place for out
+# of sight:
 # - the split story: each section's visual and text in one block. Its accordion,
 #   between a teaser and an image, holds a text and a gallery as a slider, a
 #   pager of its own;

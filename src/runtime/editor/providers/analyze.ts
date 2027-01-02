@@ -105,6 +105,7 @@ export default function analyzeProvider(
       dom,
       blocks,
       definitions,
+      all.map((analyzer) => analyzer.id),
     )
 
     await Promise.all(
@@ -146,6 +147,7 @@ export default function analyzeProvider(
       dom,
       blocks,
       definitions,
+      analyzers.value.map((analyzer) => analyzer.id),
     )
   }
 

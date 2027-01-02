@@ -10,6 +10,8 @@ import {
   selectedBlockSchema,
   type SelectedBlock,
   type UsageTurn,
+  type FieldStreamRecord,
+  turnEndSchema,
 } from '#blokkli/agent/shared/types'
 import { z } from 'zod'
 import type { Component } from 'vue'
@@ -43,7 +45,6 @@ export type McpToolCategory = 'query' | 'mutation'
 
 /**
  * Result shape for mutation tools after the framework applies the mutation.
- * This is the type passed to `prunedSummary` for non-component mutation tools.
  */
 export type MutationToolResult =
   | {
@@ -71,6 +72,20 @@ export type QueryResult<T = unknown> = {
    * the selection — that belongs to the user.
    */
   affectedUuids?: string[]
+  /**
+   * Images that the model gets beside the result, and the user in the
+   * tool's row: a screenshot. The model reads them before the result's
+   * text, each named by its place ("Picture 1"), which is how the text
+   * refers to them. `MAX_RESULT_IMAGES` at most; none where the agent takes
+   * no images.
+   */
+  images?: ToolImage[]
+}
+
+/** An image that a tool returns: what it's made of, and its name for the user. */
+export type ToolImage = {
+  source: Blob | HTMLCanvasElement
+  name?: string
 }
 
 /**
@@ -78,6 +93,13 @@ export type QueryResult<T = unknown> = {
  */
 export type ToolError = {
   error: string
+  /**
+   * The user may not do what the call asks: no change of its input can make
+   * it succeed. The model then isn't offered to make the call again with
+   * changes (`retry_tool_call`), which it is for other errors of a call
+   * with a long input.
+   */
+  denied?: true
 }
 
 /**
@@ -108,8 +130,8 @@ export type ComponentToolResult<T = Record<string, unknown>> = T & {
  * on `ok` instead of runtime-checking the shape of an `unknown` result.
  */
 export type ToolOutcome =
-  | { ok: false; error: string }
-  | { ok: true; result: unknown; meta: ToolMeta }
+  | { ok: false; error: string; denied?: true }
+  | { ok: true; result: unknown; meta: ToolMeta; images?: ToolImage[] }
 
 /**
  * Hierarchical API surface exposed via `provide(INJECT_AGENT_APP, ...)`.
@@ -121,6 +143,7 @@ export type AgentApp = {
   conversation: import('../providers/conversationProvider').ConversationProvider
   plan: import('../providers/planProvider').PlanProvider
   tools: import('../providers/toolsProvider').ToolsProvider
+  images: import('../providers/imagesProvider').ImagesProvider
 } & import('../providers/agentProvider').AgentOrchestrator
 
 /**
@@ -153,6 +176,13 @@ export type MutationAction<
   /** Data to include in the success result sent to AI */
   result?: Record<string, unknown>
   /**
+   * What the tool adds to that result once the change is saved, from the page
+   * as the change left it. Called after a successful apply; what it returns
+   * joins `result`. It can't fail the call: the change is saved, so an error
+   * it throws only leaves its part out.
+   */
+  after?: () => Promise<Record<string, unknown> | undefined>
+  /**
    * UUIDs of blocks affected by this mutation.
    * The framework will select these blocks and scroll them into view after apply.
    */
@@ -163,6 +193,15 @@ export type MutationAction<
  * Context provided to tool execute functions.
  * The adapter type has required methods marked as non-optional.
  */
+/** What comes of a change that a tool saves (`applyMutation`). */
+export type AppliedMutation = MutationResponseLike<any> & {
+  /**
+   * Why the request itself failed: the connection broke, or the server had an
+   * error. Whether the change was saved isn't known then.
+   */
+  requestFailed?: string
+}
+
 export type McpToolContext<
   Methods extends readonly AdapterMethods[] = readonly [],
 > = {
@@ -186,6 +225,23 @@ export type McpToolContext<
    * the tool ends afterwards, they were spent.
    */
   reportUsage: (usage: UsageTurn) => void
+
+  /**
+   * Keep the record of a field edit stream's request with the conversation.
+   * The server sends one only where the mock is on.
+   */
+  recordStream: (record: FieldStreamRecord) => void
+
+  /**
+   * Save a change that the tool makes itself (a tool with a component). The
+   * editor is locked meanwhile and gets the new state, and the change counts as
+   * the agent's: one that is saved another way is reported to the model as the
+   * user's. It never throws and shows no message: the response says what the
+   * backend objected to, or that the request failed.
+   */
+  applyMutation: (
+    callback: () => Promise<MutationResponseLike<any>> | undefined,
+  ) => Promise<AppliedMutation | undefined>
 }
 
 /**
@@ -215,6 +271,14 @@ export type McpToolDefinition<
 
   /** Description shown to the AI model */
   description: string
+
+  /**
+   * What the tool is for, in a sentence. The system prompt lists a `lazy`
+   * tool with it, in place of the description, which the model gets when it
+   * loads the tool: so the list says what there is, and the description how
+   * to use it. Without one, the tool is listed with its description.
+   */
+  summary?: string
 
   /** Optional icon name */
   icon?: string
@@ -293,9 +357,12 @@ export type McpToolDefinition<
   requiresApproval?: boolean
 
   /**
-   * If true, this tool is not sent to the LLM until activated via load_tools.
-   * Lazy tools are listed by name + description in the system prompt so the
-   * LLM knows they exist and can load them on demand.
+   * If true, the LLM loads this tool before it uses it, with `load_tools` (a
+   * skill or a prompt can load it too). The system prompt lists it by name
+   * and description. Like every tool it's declared with the conversation's
+   * first request, but deferred: its parameters stay out of the LLM's
+   * context until it's loaded. With a provider or model that can't defer
+   * tools, it's declared in full and this has no effect.
    */
   lazy?: boolean
 
@@ -309,33 +376,14 @@ export type McpToolDefinition<
    *
    * Use this for capabilities that may be switched off at the project level.
    * For static dependencies on adapter methods, prefer `requiredAdapterMethods`.
+   *
+   * Not for what a user may do. The tools are the beginning of every
+   * conversation, which the conversations of a site share in the provider's
+   * cache: a list that differs by user is shared by nobody. A tool that
+   * needs a permission checks it in `execute` and returns
+   * `{ error, denied: true }`.
    */
   isAvailable?: (app: BlokkliApp) => boolean | Promise<boolean>
-
-  /**
-   * Whether results become stale after any mutation.
-   * When true, old results from this tool are marked as stale during pruning.
-   * Typical for query tools that return page structure (e.g. get_child_blocks).
-   */
-  volatile?: boolean
-
-  /**
-   * Callback to compute a pruning summary from the tool result.
-   * Called client-side after tool execution. The returned string is included
-   * as `_summary` in the result sent to the server, and used during pruning
-   * instead of the generic fallback.
-   *
-   * The result type depends on the tool category:
-   * - Query tools / component tools: `z.infer<TResultSchema>`
-   * - Mutation tools (no component): `MutationToolResult`
-   */
-  prunedSummary?: (
-    result: TComponent extends Component
-      ? z.infer<TResultSchema>
-      : TCategory extends 'query'
-        ? z.infer<TResultSchema>
-        : MutationToolResult,
-  ) => string
 
   /**
    * Optional callback that extracts detail data from the tool result.
@@ -349,18 +397,6 @@ export type McpToolDefinition<
    * Receives { details: unknown } as props (the value from buildDetails).
    */
   detailsComponent?: Component
-
-  /**
-   * Optional function returning mock params for styling/debugging.
-   * When provided, the debug view will render the component with these params.
-   */
-  mockParams?: () => z.infer<TParamsSchema>
-
-  /**
-   * Optional additional mock param variants for the debug gallery.
-   * Each entry renders an extra instance of the component.
-   */
-  mockParamsVariants?: () => z.infer<TParamsSchema>[]
 }
 
 // ============================================================================
@@ -469,20 +505,45 @@ const conversationItemBase = z.object({
   timestamp: z.number(),
 })
 
+/** An image of the conversation: only its name, see {@link ImageAttachment}. */
+const imageAttachmentSchema = z.object({
+  type: z.literal('image'),
+  id: z.string(),
+  width: z.number(),
+  height: z.number(),
+  name: z.string().optional(),
+})
+
 /**
  * A user message in the conversation history.
  */
 const userConversationItemSchema = conversationItemBase.extend({
   type: z.literal('user'),
   content: z.string(),
+  /**
+   * The id under which the server recorded this message. A retry or an edit
+   * names it, so that the server replaces the message. Not set for a message
+   * that never reached the server (stopped while its tools were picked).
+   */
+  entryId: z.string().optional(),
+  /**
+   * The server replaced this message, with the conversation up to it, by a
+   * summary: the conversation was over its context ceiling. The user still
+   * reads the message, but it can't be retried or edited: the server has no
+   * entry to replace, and what the model did since is in the summary.
+   */
+  summarised: z.boolean().optional(),
   attachments: z
     .array(
-      z.object({
-        type: z.literal('text'),
-        id: z.string(),
-        content: z.string(),
-        format: z.enum(['plaintext', 'markdown', 'html', 'csv', 'code']),
-      }),
+      z.discriminatedUnion('type', [
+        z.object({
+          type: z.literal('text'),
+          id: z.string(),
+          content: z.string(),
+          format: z.enum(['plaintext', 'markdown', 'html', 'csv', 'code']),
+        }),
+        imageAttachmentSchema,
+      ]),
     )
     .optional(),
   /**
@@ -557,12 +618,14 @@ const toolConversationItemSchema = conversationItemBase.extend({
   tool: z.string(),
   label: z.string(),
   status: z.enum(['active', 'success', 'error']),
+  /** The images that the tool returned beside its result: what the model saw. */
+  images: z.array(imageAttachmentSchema).optional(),
 })
 
 /**
- * Names of server-side tools, plus `plan_completed` which is synthesized
- * client-side (not a wire value). Single source for the conversation item and
- * the components that render it.
+ * Names of server-side tools, plus one that is synthesized client-side (not
+ * a wire value): `plan_completed`.
+ * Single source for the conversation item and the components that render it.
  */
 export const serverToolNameSchema = z.enum([
   'load_skills',
@@ -584,12 +647,44 @@ const serverToolConversationItemSchema = conversationItemBase.extend({
 })
 
 /**
+ * What a notice tells the user about the conversation itself:
+ *
+ * - `conversation_summarised`: where the server replaced the conversation by
+ *   a summary of it;
+ * - `connection_lost`: the connection was lost, and the conversation is back
+ *   at its last saved state;
+ * - `stopped`: the user stopped the response;
+ * - `plan_rejected`: the user rejected a plan, with the item's `reason` or
+ *   without one;
+ * - how a turn ended, if not with a reply that the model finished (`TurnEnd`).
+ */
+export const conversationNoticeSchema = z.enum([
+  'conversation_summarised',
+  'connection_lost',
+  'stopped',
+  'plan_rejected',
+  ...turnEndSchema.options,
+])
+
+export type ConversationNotice = z.infer<typeof conversationNoticeSchema>
+
+/**
+ * A notice in the conversation history: a line of the panel's own, neither
+ * the user's nor the assistant's.
+ */
+const noticeConversationItemSchema = conversationItemBase.extend({
+  type: z.literal('notice'),
+  notice: conversationNoticeSchema,
+  /** The user's own words that belong to it: why they rejected a plan. */
+  reason: z.string().optional(),
+})
+
+/**
  * An error message in the conversation history.
  */
 const errorConversationItemSchema = conversationItemBase.extend({
   type: z.literal('error'),
   errorType: agentErrorTypeSchema,
-  retryable: z.boolean().optional(),
 })
 
 /**
@@ -600,6 +695,7 @@ export const conversationItemSchema = z.discriminatedUnion('type', [
   assistantConversationItemSchema,
   toolConversationItemSchema,
   serverToolConversationItemSchema,
+  noticeConversationItemSchema,
   errorConversationItemSchema,
 ])
 
@@ -610,6 +706,9 @@ export type AssistantConversationItem = z.infer<
 export type ToolConversationItem = z.infer<typeof toolConversationItemSchema>
 export type ServerToolConversationItem = z.infer<
   typeof serverToolConversationItemSchema
+>
+export type NoticeConversationItem = z.infer<
+  typeof noticeConversationItemSchema
 >
 export type ErrorConversationItem = z.infer<typeof errorConversationItemSchema>
 
@@ -654,4 +753,18 @@ export type TextAttachment = {
   format: AttachmentFormat
 }
 
-export type Attachment = TextAttachment
+/**
+ * An image the user attached, or one that a tool returned. Only its name:
+ * `agent.images` has its bytes, for as long as the browser keeps them.
+ */
+export type ImageAttachment = {
+  type: 'image'
+  /** The SHA-256 of its bytes. */
+  id: string
+  width: number
+  height: number
+  /** The file's name, or what the tool calls it. */
+  name?: string
+}
+
+export type Attachment = TextAttachment | ImageAttachment

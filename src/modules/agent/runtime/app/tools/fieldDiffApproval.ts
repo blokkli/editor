@@ -1,11 +1,7 @@
-import type { BlokkliApp } from '#blokkli/editor/types/app'
-import type {
-  FullBlokkliAdapter,
-  MutationResponseLike,
-} from '#blokkli/editor/adapter'
 import type { ApprovalItem } from '#blokkli/editor/components/DiffApproval/types'
 import { flattenSegments, reassembleValue } from '#blokkli/editor/helpers/diff'
 import { formatMutationFailure } from '../helpers/mutationResult'
+import type { AppliedMutation, McpToolContext } from '../types'
 
 export type RejectedSegment = {
   tag: string
@@ -18,10 +14,13 @@ export type RejectedSegment = {
 export type FieldRejection = {
   reasonForRejection: string
   /**
-   * Present when the user evaluated a segmented field chunk-by-chunk. When
-   * `accepted > 0` the field was updated with a hybrid value; when
-   * `accepted === 0` every chunk was rejected and the field stayed at its
-   * original value.
+   * Present when the user decided a segmented field chunk by chunk, and the
+   * chunks need telling apart. When `accepted > 0` the field was updated with a
+   * hybrid value. When `accepted === 0` every chunk was rejected, for reasons
+   * that differ, and the field stayed at its original value. A field whose
+   * every chunk was rejected with one reason between them (see `sharedReason`)
+   * has no `partial`: it is a rejected field, and `reasonForRejection` has the
+   * reason.
    */
   partial?: {
     accepted: number
@@ -122,11 +121,8 @@ export type FieldDecisionResult = {
    */
   acceptedCount: number
   /**
-   * Total number of toggle units the user could have selected.
-   *
-   * Unit-level, and therefore not necessarily what the approval UI showed: when
-   * several changes share one highlight they collapse into a single stop there,
-   * so the toolbar can offer fewer decisions than there are units here.
+   * Total number of toggle units the user could have selected: the changes
+   * that the approval listed.
    */
   totalCount: number
   /**
@@ -151,19 +147,16 @@ export type FieldDecisionResult = {
  * unit with the revised value — any segments on the item are ignored, matching
  * the collapse the approval UI performed.
  *
- * `atomicItemIds` lists items the user decided in one go because their changes
- * shared a single highlight. They are treated as whole-field decisions even if
- * they carry segments, so the agent isn't told the user judged chunks they never
- * saw individually.
+ * A reason is put on one line: the approval's field has several, and the
+ * message to the agent lists a rejection as a line.
  */
 export function decideFieldUpdates(
   items: ApprovalItem[],
   selected: Record<string, boolean>,
   reasons: Record<string, string>,
   edited: Record<string, string> = {},
-  atomicItemIds: number[] = [],
 ): FieldDecisionResult {
-  const atomic = new Set(atomicItemIds)
+  const reasonOf = (key: string) => oneLine(reasons[key] ?? '')
   const rejectedByUser: RejectedByUser = {}
   const updates: DecidedUpdate[] = []
   const editedFields: EditedField[] = []
@@ -195,40 +188,7 @@ export function decideFieldUpdates(
         // Drafted, then discarded: reported as a plain rejection.
         const fields = rejectedByUser[item.uuid] ?? {}
         fields[item.fieldName] = {
-          reasonForRejection: reasons[key] || '',
-        }
-        rejectedByUser[item.uuid] = fields
-      }
-      continue
-    }
-
-    if (item.segments && atomic.has(item.id)) {
-      // The field's chunks shared one highlight, so the user made a single
-      // decision for the whole field. Read it off any chunk key — they move
-      // together — and report a field-level verdict: claiming the user judged
-      // each chunk would fabricate feedback, and would also downgrade the
-      // agent's follow-up guidance to the generic "some changes were rejected".
-      const atoms = flattenSegments(item.segments).filter((s) => s.changed)
-      const first = atoms[0]
-      if (!first) continue
-      totalCount++
-      const key = `${item.id}:${first.id}`
-      const isAccepted = selected[key] !== false
-
-      if (isAccepted) {
-        acceptedCount++
-        // The proposed value verbatim. Reassembling would round-trip the whole
-        // field through the DOM and rewrite content the user never touched.
-        updates.push({
-          itemId: item.id,
-          uuid: item.uuid,
-          fieldName: item.fieldName,
-          fieldValue: item.value,
-        })
-      } else {
-        const fields = rejectedByUser[item.uuid] ?? {}
-        fields[item.fieldName] = {
-          reasonForRejection: reasons[key] || '',
+          reasonForRejection: reasonOf(key),
         }
         rejectedByUser[item.uuid] = fields
       }
@@ -255,7 +215,7 @@ export function decideFieldUpdates(
             beforeHtml: atom.beforeHtml,
             afterHtml: atom.afterHtml,
             status: atom.status,
-            reasonForRejection: reasons[key] || '',
+            reasonForRejection: reasonOf(key),
           })
         }
       }
@@ -282,14 +242,22 @@ export function decideFieldUpdates(
 
       if (rejectedSegments.length > 0) {
         const fields = rejectedByUser[item.uuid] ?? {}
-        fields[item.fieldName] = {
-          reasonForRejection: '',
-          partial: {
-            accepted,
-            total: atoms.length,
-            rejectedSegments,
-          },
-        }
+        // Every change of the text rejected, with one reason between them:
+        // that is a rejected text. Its reason is said once, and its chunks
+        // need no naming, since the field is as it was.
+        const reason =
+          accepted === 0 ? sharedReason(rejectedSegments) : undefined
+        fields[item.fieldName] =
+          reason !== undefined
+            ? { reasonForRejection: reason }
+            : {
+                reasonForRejection: '',
+                partial: {
+                  accepted,
+                  total: atoms.length,
+                  rejectedSegments,
+                },
+              }
         rejectedByUser[item.uuid] = fields
       }
     } else {
@@ -308,7 +276,7 @@ export function decideFieldUpdates(
       } else {
         const fields = rejectedByUser[item.uuid] ?? {}
         fields[item.fieldName] = {
-          reasonForRejection: reasons[key] || '',
+          reasonForRejection: reasonOf(key),
         }
         rejectedByUser[item.uuid] = fields
       }
@@ -339,8 +307,11 @@ export type FieldDiffApplyResult = FieldDecisionResult & {
  * different adapter method.
  */
 export function fieldUpdateFailure(
-  response: MutationResponseLike<any> | undefined,
+  response: AppliedMutation | undefined,
 ): string {
+  if (response?.requestFailed !== undefined) {
+    return formatMutationFailure(response)
+  }
   return `${formatMutationFailure(response)}\nNone of the values were written. Correct the rejected values and call the tool again.`
 }
 
@@ -351,24 +322,17 @@ export function fieldUpdateFailure(
  * directly because it imports through a different adapter method.
  */
 export async function applyFieldDiffs(
-  app: BlokkliApp,
-  adapter: FullBlokkliAdapter<any>,
+  toolContext: McpToolContext,
   items: ApprovalItem[],
   selected: Record<string, boolean>,
   reasons: Record<string, string>,
   edited: Record<string, string> = {},
-  atomicItemIds: number[] = [],
 ): Promise<FieldDiffApplyResult> {
-  const { $t, state, context } = app
+  const { app, adapter } = toolContext
+  const { $t, context } = app
   const entityUuid = context.value.entityUuid
 
-  const decision = decideFieldUpdates(
-    items,
-    selected,
-    reasons,
-    edited,
-    atomicItemIds,
-  )
+  const decision = decideFieldUpdates(items, selected, reasons, edited)
 
   const batchItems: Array<{
     uuid: string
@@ -394,9 +358,19 @@ export async function applyFieldDiffs(
     }
   }
 
+  // Nothing accepted, nothing to write: an update without a value would
+  // still be a step of the page's history, one that undoes nothing.
+  if (decision.updates.length === 0) {
+    return {
+      ...decision,
+      label: $t('aiAgentBatchRewriteAllRejected', 'All changes rejected'),
+      appliedByItemId,
+    }
+  }
+
   // Without the editor's own error message: the conversation shows that the
   // tool failed, and the agent gets what the backend said.
-  const response = await state.applyMutationSilently(() =>
+  const response = await toolContext.applyMutation(() =>
     adapter.updateFieldValueBatched!({ items: batchItems, entityItems }),
   )
   if (!response?.success) {
@@ -410,10 +384,12 @@ export async function applyFieldDiffs(
 
   const label =
     decision.acceptedCount === decision.totalCount
-      ? $t(
-          'aiAgentBatchRewriteAllApplied',
-          'All @count changes applied',
-        ).replace('@count', String(decision.acceptedCount))
+      ? decision.totalCount === 1
+        ? $t('aiAgentBatchRewriteAllAppliedOne', 'Change applied')
+        : $t(
+            'aiAgentBatchRewriteAllApplied',
+            'All @count changes applied',
+          ).replace('@count', String(decision.acceptedCount))
       : $t(
           'aiAgentBatchRewriteSomeApplied',
           '@applied of @total changes applied',
@@ -426,6 +402,61 @@ export async function applyFieldDiffs(
     label,
     appliedByItemId,
   }
+}
+
+/** A reason on one line, without the space around its lines. */
+function oneLine(reason: string): string {
+  return reason
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join(' ')
+}
+
+/**
+ * The one reason that a text's rejected chunks have between them: the same at
+ * each, given at some of them only, or none (`''`). The approval asks for a
+ * reason at every change, or for one for all of a block's changes, which it
+ * hands on as the reason of each. Undefined when the reasons differ: the
+ * chunks then need telling apart.
+ */
+function sharedReason(segments: RejectedSegment[]): string | undefined {
+  const reasons = new Set(
+    segments
+      .map((segment) => segment.reasonForRejection.trim())
+      .filter(Boolean),
+  )
+  if (reasons.size > 1) return undefined
+  return reasons.values().next().value ?? ''
+}
+
+/** A rejected chunk's line in the message to the agent. */
+export function rejectedSegmentLine(segment: RejectedSegment): string {
+  const reason = segment.reasonForRejection
+    ? ` (reason: ${segment.reasonForRejection})`
+    : ' (no reason given)'
+  return `  · rejected <${segment.tag}> (${segment.status})${reason}`
+}
+
+/**
+ * The lines of the message to the agent for a field of which nothing was
+ * written: its reason, or each chunk's when they differ.
+ */
+export function rejectedFieldLines(
+  uuid: string,
+  fieldName: string,
+  rejection: FieldRejection,
+): string[] {
+  if (rejection.partial) {
+    return [
+      `- ${uuid} "${fieldName}": every change rejected`,
+      ...rejection.partial.rejectedSegments.map(rejectedSegmentLine),
+    ]
+  }
+  const reason = rejection.reasonForRejection
+    ? ` (reason: ${rejection.reasonForRejection})`
+    : ' (no reason given)'
+  return [`- ${uuid} "${fieldName}"${reason}`]
 }
 
 /**
@@ -548,7 +579,7 @@ export function rejectedWithoutReasonMessage(
     return `The user rejected ${describe(it)} without a reason. Use the ask_question tool to present the user with 2 or more alternative texts.`
   }
   if (entries.length === 2) {
-    return `The user rejected ${describe(entries[0]!)} and ${describe(entries[1]!)} without a reason. Use the ask_question tool to present 2 or more alternative texts for each.`
+    return `The user rejected ${describe(entries[0]!)} and ${describe(entries[1]!)} without a reason. Use the ask_question tool to present 2 or more alternative texts for each, in a question of its own.`
   }
   return 'Some changes were rejected without a reason. Ask the user what they would like to change instead.'
 }

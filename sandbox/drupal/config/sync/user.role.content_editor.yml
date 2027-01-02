@@ -23,6 +23,7 @@ dependencies:
     - paragraphs_blokkli
     - paragraphs_blokkli_agent
     - paragraphs_blokkli_comment
+    - paragraphs_blokkli_composition
     - paragraphs_blokkli_template
     - paragraphs_library
     - paragraphs_type_permissions
@@ -124,3 +125,4 @@ permissions:
   - 'view the administration theme'
   - 'view translatable config pages'
   - 'view unpublished paragraphs'
+  - 'write blokkli compositions'

@@ -88,7 +88,7 @@
       </li>
     </ul>
     <div v-else class="bk-history-empty-message" data-test="history-empty">
-      {{ $t('historyEmpty', 'There are now changes yet.') }}
+      {{ $t('historyEmpty', 'There are no changes yet.') }}
     </div>
   </div>
 </template>

@@ -1,0 +1,18 @@
+# The German translation of a fragment's texts (features/fragments/
+# translations), at /en/fragment-translations: the test fragment `texts_test`
+# (sandbox/frontend/app/components/Paragraph/BlokkliFragment/Texts). Its title
+# is translated. Its heading is stored in English only. Its intro is stored in
+# German only: it translates the English default. Its subtitle and label show
+# their defaults in both languages, its closing the English default, which has
+# no German one. Only editorial and office nodes allow fragments.
+key: fragment-translations
+type: editorial
+title: { en: Fragment translations, de: Fragment-Uebersetzungen }
+field_paragraphs:
+  - type: blokkli_fragment
+    key: fragment-translations
+    field_blokkli_fragment_name: texts_test
+    field_blokkli_fragment_texts:
+      title: { en: 'A stored title', de: 'Ein gespeicherter Titel' }
+      heading: { en: 'A stored heading', de: null }
+      intro: { en: null, de: '<p>Eine übersetzte Einleitung</p>' }

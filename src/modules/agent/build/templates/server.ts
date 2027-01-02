@@ -1,4 +1,5 @@
 import { defineCodeTemplate } from '../../../../../src/build/templates/defineTemplate'
+import { DEFAULT_CONTEXT_CEILING } from '../types'
 import type { AgentModuleOptions } from '../types'
 import type { AgentCollector } from '../AgentCollector'
 
@@ -34,6 +35,7 @@ export default function (options: AgentServerTemplateOptions) {
     mcpToolsCollector,
   } = options
   const { allowedFetchOrigins, provider, models, enableMock } = moduleOptions
+  const contextCeiling = moduleOptions.contextCeiling ?? DEFAULT_CONTEXT_CEILING
 
   return defineCodeTemplate(
     'agent-server',
@@ -117,6 +119,8 @@ export const enableMock = ${!!enableMock}
 
 ${createMockExport}
 
+export const contextCeiling = ${contextCeiling}
+
 export const models = ${JSON.stringify(models)}
 export const debugPrompt = ${!!moduleOptions.debugPrompt}
 
@@ -134,12 +138,13 @@ ${toolDefinitionsExport}
       return `import type { AIProvider } from '${rel(providersPath)}/types'
 import type { SkillDefinition } from '${rel(skillsTypesPath)}'
 import type { SystemPromptDefinition } from '${rel(systemPromptTypesPath)}'
-import type { AgentModelDefinition, MockScript, MockStreamEntry, ServerToolMetadata } from '${rel(sharedTypesPath)}'
+import type { AgentModelDefinition, MockScript, ServerToolMetadata } from '${rel(sharedTypesPath)}'
 
 export const allowedFetchOrigins: string[]
 export const provider: AIProvider
 export const enableMock: boolean
-export const createMockProvider: ((script: MockScript, usage?: MockStreamEntry['usage']) => AIProvider) | undefined
+export const createMockProvider: ((script: MockScript) => AIProvider) | undefined
+export const contextCeiling: number
 export const models: AgentModelDefinition[]
 export const debugPrompt: boolean
 export const skills: SkillDefinition[]

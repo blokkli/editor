@@ -6,7 +6,7 @@ import { validateOptionValue, getResolvedOptions } from '../helpers'
 import { onlyUnique } from '#blokkli/helpers'
 import {
   requireBundlePermission,
-  requireCanChangeBlockField,
+  requireCanChangeBlockContent,
 } from '../../helpers/validation'
 
 const paragraphOptionsSchema = z.object({
@@ -26,10 +26,10 @@ export const resultSchema = mutationResultSchema
 
 export default defineBlokkliAgentTool({
   name: 'set_paragraph_options',
+  summary: 'Set options of paragraphs.',
   description:
     'Set options on one or more paragraphs. Each paragraph entry contains a UUID and an options object with key-value pairs.',
   category: 'mutation',
-  prunedSummary: (r) => (r.success ? 'updated options' : 'rejected'),
   modes: ['editing'],
   label($t) {
     return $t('aiAgentSetBlockOptionsRunning', 'Setting block options', {
@@ -72,7 +72,7 @@ export default defineBlokkliAgentTool({
       if (denied) return denied
 
       // Check ancestor restrictions
-      const ancestorDenied = requireCanChangeBlockField(ctx.app, [
+      const ancestorDenied = requireCanChangeBlockContent(ctx.app, [
         blockEntry.uuid,
       ])
       if (ancestorDenied) return ancestorDenied

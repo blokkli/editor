@@ -24,10 +24,10 @@ export const resultSchema = z.object({
 
 export default defineBlokkliAgentTool({
   name: 'search_templates',
+  summary: 'Search the templates.',
   description:
     'Search for available templates. Templates are reusable paragraph collections created by users that can be added to the page.',
   category: 'query',
-  prunedSummary: (r) => `found ${r.total || 0} templates`,
   modes: ['readonly', 'editing', 'translating', 'review'],
   lazy: true,
   label($t) {

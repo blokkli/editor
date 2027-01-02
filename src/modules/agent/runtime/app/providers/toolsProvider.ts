@@ -1,11 +1,16 @@
 import { ref, shallowRef, readonly, type Ref } from '#imports'
 import type {
+  AppliedMutation,
+  ImageAttachment,
   McpToolContext,
   McpToolDefinition,
   MutationAction,
+  ToolError,
+  ToolImage,
   ToolOutcome,
 } from '#blokkli/agent/app/types'
-import type { PageContext } from '#blokkli/agent/shared/types'
+import { MAX_RESULT_IMAGES } from '#blokkli/agent/shared/types'
+import type { ImageUpload, PageContext } from '#blokkli/agent/shared/types'
 import type { BlokkliApp } from '#blokkli/editor/types/app'
 import type { FullBlokkliAdapter } from '#blokkli/editor/adapter'
 import {
@@ -21,20 +26,38 @@ import {
   splitMeta,
 } from '#blokkli/agent/app/helpers'
 import {
-  buildNewParagraphsTree,
+  buildMutationResult,
   formatMutationFailure,
 } from '#blokkli/agent/app/helpers/mutationResult'
 import { mcpTools } from '#blokkli-build/agent-client'
 import type { AgentToolName, AgentToolMap } from '#blokkli-build/agent-client'
 import { itemEntityType } from '#blokkli-build/config'
 import { generateId } from '#blokkli/agent/app/helpers/id'
+import type { PageChangesTracker } from '#blokkli/agent/app/helpers/pageChanges'
 import type { SocketProvider } from './socketProvider'
 import type { ConversationProvider } from './conversationProvider'
+import type { ImagesProvider } from './imagesProvider'
 
 export type PendingMutationState = {
   action: MutationAction
-  resolve: (approved: boolean) => void
+  /** The user's answer, or that they stopped the response before giving one. */
+  resolve: (answer: 'approved' | 'rejected' | 'stopped') => void
 }
+
+/**
+ * What the agent gets as the result of a call that the user's stop ended
+ * before it ran or before the user answered it.
+ */
+const STOPPED_BEFORE_RUN =
+  "The user stopped your response before this call ran. It wasn't made."
+const STOPPED_BEFORE_ANSWER =
+  'The user stopped your response before they answered.'
+/**
+ * What the agent gets when an image of a result can't be made: the result's
+ * text refers to its images, so it isn't sent without them.
+ */
+const IMAGES_NOT_MADE =
+  "The tool's images couldn't be made, so its result isn't shown. Go on without them."
 
 export type PendingToolCall = {
   toolName: string
@@ -56,6 +79,8 @@ export type ToolsProvider = {
     tool: string,
     params: Record<string, unknown>,
   ) => Promise<void>
+  /** A client tool's label while it runs; null for the server's tools. */
+  getToolLabel: (tool: string) => string | null
   runForPrompt: <T extends AgentToolName>(
     toolName: T,
     params: AgentToolMap[T]['params'],
@@ -69,7 +94,22 @@ export type ToolsProvider = {
   reject: () => void
   setAutoApprove: (value: boolean) => void
   onComponentDone: (result: unknown) => void
+  /**
+   * Ends what waits for the user (an approval, a tool's component). The
+   * call it belongs to then returns its result, like every call: that the
+   * user stopped the response.
+   */
   cancelPending: () => void
+  /**
+   * The user stops the response: `cancelPending`, but a change that is being
+   * saved can't be taken back. Its call returns what came of it.
+   */
+  stop: () => Promise<void>
+  /**
+   * Answers a call that arrives after the user stopped the response: it
+   * doesn't run, and the agent is told so.
+   */
+  refuse: (callId: string) => void
 }
 
 export default function toolsProvider({
@@ -77,11 +117,15 @@ export default function toolsProvider({
   adapter,
   socket,
   conversation,
+  images,
+  pageChanges,
 }: {
   app: BlokkliApp
   adapter: FullBlokkliAdapter<any>
   socket: SocketProvider
   conversation: ConversationProvider
+  images: ImagesProvider
+  pageChanges: PageChangesTracker
 }): ToolsProvider {
   const { $t, state } = app
 
@@ -92,14 +136,46 @@ export default function toolsProvider({
 
   let toolMap: Record<string, McpToolDefinition> = {}
   let pendingToolCallResolve: ((result: unknown) => void) | null = null
+  /** The change of a tool that is being saved. Never rejects. */
+  let saving: Promise<unknown> | null = null
 
-  function createToolContext(): McpToolContext {
+  /** Saves a change of a tool. A request that fails is a result, too. */
+  async function save(
+    callback: Parameters<McpToolContext['applyMutation']>[0],
+    isOwn: boolean,
+  ): Promise<AppliedMutation | undefined> {
+    const apply = () => state.applyMutationSilently(callback)
+    try {
+      return await (isOwn ? pageChanges.own(apply) : apply())
+    } catch (error) {
+      console.error(error)
+      return {
+        success: false,
+        state: null,
+        requestFailed: error instanceof Error ? error.message : String(error),
+      }
+    }
+  }
+
+  /**
+   * @param isGone - Whether the conversation that made the call is gone. A
+   *   change that is saved then isn't the current conversation's own.
+   */
+  function createToolContext(isGone?: () => boolean): McpToolContext {
     return {
       app,
       itemEntityType,
       adapter,
       pageContext: pageContext.value,
       reportUsage: conversation.pushUsage,
+      recordStream: conversation.pushStream,
+      applyMutation: async (callback) => {
+        const saved = save(callback, !isGone?.())
+        saving = saved
+        const response = await saved
+        if (saving === saved) saving = null
+        return response
+      },
     }
   }
 
@@ -123,10 +199,21 @@ export default function toolsProvider({
     })
   }
 
-  function waitForApproval(action: MutationAction): Promise<boolean> {
+  function waitForApproval(
+    action: MutationAction,
+  ): Promise<'approved' | 'rejected' | 'stopped'> {
     return new Promise((resolve) => {
       pendingMutation.value = { action, resolve }
     })
+  }
+
+  /** A tool's own error as the call's outcome, with whether it's a denial. */
+  function refusal(error: ToolError): ToolOutcome {
+    return {
+      ok: false,
+      error: error.error,
+      ...(error.denied ? { denied: true as const } : {}),
+    }
   }
 
   /** Component-rendering tool: prepare params, await the component, split meta. */
@@ -139,7 +226,7 @@ export default function toolsProvider({
     const preparedParams = await executeTool(toolMap, toolDef.name, ctx, params)
 
     if (isToolError(preparedParams)) {
-      return { ok: false, error: preparedParams.error }
+      return refusal(preparedParams)
     }
 
     const raw = await waitForToolComponent(
@@ -179,9 +266,16 @@ export default function toolsProvider({
       if (setLabel) setLabel(result.label)
       const uuid = result.affectedUuids?.[0]
       if (uuid) {
-        app.eventBus.emit('scrollIntoView', { uuid })
+        // So that the user can spot what the agent reads: nothing scrolls
+        // when some of it is in view. As with every scroll of the agent's.
+        app.eventBus.emit('scrollIntoView', { uuid, inView: 'some' })
       }
-      return { ok: true, result: result.result, meta: {} }
+      return {
+        ok: true,
+        result: result.result,
+        meta: {},
+        ...(result.images?.length ? { images: result.images } : {}),
+      }
     }
     return { ok: true, result, meta: {} }
   }
@@ -190,6 +284,7 @@ export default function toolsProvider({
   async function executeMutationTool(
     result: unknown,
     toolDef: McpToolDefinition,
+    ctx: McpToolContext,
     setLabel?: (label: string) => void,
   ): Promise<ToolOutcome> {
     if (!isMutationAction(result)) {
@@ -206,9 +301,7 @@ export default function toolsProvider({
     // editor toast would be redundant.
     async function applyMutation(): Promise<ToolOutcome> {
       const uuidsBefore = state.getAllUuids()
-      const response = await state.applyMutationSilently(() =>
-        action.apply(adapter),
-      )
+      const response = await ctx.applyMutation(() => action.apply(adapter))
 
       if (!response || !response.success) {
         return { ok: false, error: formatMutationFailure(response) }
@@ -217,49 +310,52 @@ export default function toolsProvider({
       const newUuids = state
         .getAllUuids()
         .filter((uuid) => !uuidsBefore.includes(uuid))
+      // Before the selection scrolls into view: what a tool adds to its
+      // result may show the page without the artboard for a moment.
+      const result = await buildMutationResult(
+        action,
+        newUuids,
+        app,
+        itemEntityType,
+      )
       const selectUuids = newUuids.length
         ? newUuids
         : action.affectedUuids || []
       if (selectUuids.length) {
         app.eventBus.emit('select', selectUuids)
-        app.eventBus.emit('scrollSelectionIntoView', {})
+        // So that the user can spot what the agent changed: nothing scrolls
+        // when some of it is in view.
+        app.eventBus.emit('scrollSelectionIntoView', { inView: 'some' })
       }
-      return { ok: true, result: buildMutationResult(newUuids), meta: {} }
-    }
-
-    function buildMutationResult(newUuids: string[]) {
-      const newParagraphs =
-        action.type === 'add'
-          ? buildNewParagraphsTree(newUuids, app, itemEntityType)
-          : []
-
-      return {
-        success: true,
-        historyIndex: state.currentMutationIndex.value,
-        newParagraphs: newParagraphs.length ? newParagraphs : undefined,
-        ...action.result,
-      }
+      return { ok: true, result, meta: {} }
     }
 
     if (autoApprove.value || !toolDef.requiresApproval) {
       return applyMutation()
     }
 
-    const approved = await waitForApproval(action)
-    if (approved) {
+    const answer = await waitForApproval(action)
+    if (answer === 'approved') {
       return applyMutation()
     }
 
     if (action.revert) action.revert()
+    if (answer === 'stopped') {
+      return {
+        ok: false,
+        error: `${STOPPED_BEFORE_ANSWER} The change wasn't made.`,
+      }
+    }
     return { ok: true, result: { success: false, rejected: true }, meta: {} }
   }
 
   async function executeLocally(
     toolName: string,
     params: Record<string, unknown>,
+    isGone: () => boolean,
     setLabel?: (label: string) => void,
   ): Promise<ToolOutcome> {
-    const ctx = createToolContext()
+    const ctx = createToolContext(isGone)
     const toolDef = getToolDefinition(toolMap, toolName)
 
     if (toolDef.component) {
@@ -269,13 +365,34 @@ export default function toolsProvider({
     const category = getToolCategory(toolMap, toolName)
     const result = await executeTool(toolMap, toolName, ctx, params)
 
-    if (isToolError(result)) return { ok: false, error: result.error }
+    if (isToolError(result)) return refusal(result)
 
     if (category === 'query') {
       return executeQueryTool(result, setLabel)
     }
 
-    return executeMutationTool(result, toolDef, setLabel)
+    return executeMutationTool(result, toolDef, ctx, setLabel)
+  }
+
+  function getToolLabel(tool: string): string | null {
+    return toolMap[tool]?.label($t) ?? null
+  }
+
+  /**
+   * The images of a result as the conversation names them, their bytes with
+   * the images provider. None where the agent takes no images. Null when one
+   * of them can't be made.
+   */
+  async function attachImages(
+    sources: ToolImage[],
+  ): Promise<ImageAttachment[] | null> {
+    if (!images.isAvailable) return []
+    const attached = await Promise.all(
+      sources
+        .slice(0, MAX_RESULT_IMAGES)
+        .map(({ source, name }) => images.attach(source, name)),
+    )
+    return attached.every((image) => image !== null) ? attached : null
   }
 
   async function dispatch(
@@ -283,8 +400,23 @@ export default function toolsProvider({
     tool: string,
     params: Record<string, unknown>,
   ): Promise<void> {
-    const toolDef = getToolDefinition(toolMap, tool)
-    const initialLabel = toolDef.label($t)
+    // The server waits for the answer to a call without a limit, so a call
+    // that can't begin is answered too: a tool this editor doesn't have (the
+    // server sends none), or one whose label throws.
+    let toolDef: McpToolDefinition
+    let initialLabel: string
+    try {
+      toolDef = getToolDefinition(toolMap, tool)
+      initialLabel = toolDef.label($t)
+    } catch (error) {
+      socket.send({
+        type: 'tool_result',
+        callId,
+        result: null,
+        error: (error as Error).message,
+      })
+      return
+    }
     const toolId = generateId()
     const timestamp = Date.now()
 
@@ -300,7 +432,10 @@ export default function toolsProvider({
       timestamp,
     })
 
-    function finishItem(status: 'success' | 'error') {
+    function finishItem(
+      status: 'success' | 'error',
+      pictures: ImageAttachment[] = [],
+    ) {
       conversation.pushTool({
         type: 'tool',
         id: toolId,
@@ -309,18 +444,27 @@ export default function toolsProvider({
         label: currentLabel,
         status,
         timestamp,
+        ...(pictures.length ? { images: pictures } : {}),
       })
       conversation.setActive(null)
     }
 
+    // The conversation that made the call. If the panel shows another one
+    // when the tool ends (the user began a new one, a stored one was
+    // restored), the call ends without a trace: its row, its result and its
+    // place in the page's changes belong to a conversation that is gone.
+    const made = conversation.generation()
+    const isGone = () => conversation.generation() !== made
+
     try {
-      const outcome = await executeLocally(tool, params, (label) => {
+      const outcome = await executeLocally(tool, params, isGone, (label) => {
         currentLabel = label
         const active = conversation.activeItem.value
         if (active?.type === 'tool' && active.callId === callId) {
           conversation.setActive({ ...active, label })
         }
       })
+      if (isGone()) return
 
       if (!outcome.ok) {
         finishItem('error')
@@ -329,11 +473,33 @@ export default function toolsProvider({
           callId,
           result: null,
           error: outcome.error,
+          ...(outcome.denied ? { denied: true } : {}),
+          pageChanges: pageChanges.take(),
         })
         return
       }
 
-      finishItem('success')
+      // The images of the result, while the tool's row still says that it
+      // works: encoding them takes a moment. A result without any is sent
+      // at once.
+      let pictures: ImageAttachment[] = []
+      let uploads: ImageUpload[] = []
+      if (outcome.images?.length) {
+        const attached = await attachImages(outcome.images)
+        if (isGone()) return
+        if (!attached) throw new Error(IMAGES_NOT_MADE)
+        pictures = attached
+        // Kept where the conversation is, as a message's images are: a
+        // restore asks for them again.
+        const conversationId = conversation.activeConversationId.value
+        if (pictures.length && conversationId && adapter.agentConversations) {
+          images.keep(conversationId, pictures)
+        }
+        uploads = await images.uploads(pictures)
+        if (isGone()) return
+      }
+
+      finishItem('success', pictures)
 
       if (toolDef.buildDetails) {
         try {
@@ -347,33 +513,35 @@ export default function toolsProvider({
         }
       }
 
-      // The server reads `_summary` from the wire payload during pruning.
-      let resultForServer = outcome.result
-      const resultObj = asRecord(resultForServer)
-      if (toolDef.prunedSummary && resultObj) {
-        try {
-          const summary = toolDef.prunedSummary(resultObj)
-          if (summary) {
-            resultForServer = { ...resultObj, _summary: summary }
-          }
-        } catch {
-          // prunedSummary is user code — fall back to the raw payload.
-        }
-      }
-
+      // Their bytes go ahead of the result that names them.
+      for (const image of uploads) socket.send({ type: 'image', image })
       socket.send({
         type: 'tool_result',
         callId,
-        result: resultForServer,
+        result: outcome.result,
         skipLlmResponse: outcome.meta.skipLlmResponse,
+        // What the user changed until now: before the call, and while it ran
+        // (a text was written, a question waited for its answer).
+        pageChanges: pageChanges.take(),
+        ...(pictures.length
+          ? {
+              images: pictures.map(({ id, width, height }) => ({
+                id,
+                width,
+                height,
+              })),
+            }
+          : {}),
       })
     } catch (error) {
+      if (isGone()) return
       finishItem('error')
       socket.send({
         type: 'tool_result',
         callId,
         result: null,
         error: (error as Error).message,
+        pageChanges: pageChanges.take(),
       })
     }
   }
@@ -401,14 +569,14 @@ export default function toolsProvider({
 
   function approve(): void {
     if (pendingMutation.value) {
-      pendingMutation.value.resolve(true)
+      pendingMutation.value.resolve('approved')
       pendingMutation.value = null
     }
   }
 
   function reject(): void {
     if (pendingMutation.value) {
-      pendingMutation.value.resolve(false)
+      pendingMutation.value.resolve('rejected')
       pendingMutation.value = null
     }
   }
@@ -428,17 +596,35 @@ export default function toolsProvider({
 
   function cancelPending(): void {
     if (pendingMutation.value) {
-      if (pendingMutation.value.action.revert) {
-        pendingMutation.value.action.revert()
-      }
-      pendingMutation.value.resolve(false)
+      // The call reverts its preview and returns that the user stopped.
+      pendingMutation.value.resolve('stopped')
       pendingMutation.value = null
     }
     if (pendingToolCallResolve) {
-      pendingToolCallResolve({ cancelled: true })
+      pendingToolCallResolve({ error: STOPPED_BEFORE_ANSWER })
       pendingToolCallResolve = null
     }
     pendingToolCall.value = null
+  }
+
+  async function stop(): Promise<void> {
+    const waiting = pendingToolCallResolve
+    while (saving) {
+      await saving
+      // The component ends the call with what came of the change.
+      await new Promise((resolve) => setTimeout(resolve))
+    }
+    // Unless it did, and another call waits by now.
+    if (pendingToolCallResolve === waiting) cancelPending()
+  }
+
+  function refuse(callId: string): void {
+    socket.send({
+      type: 'tool_result',
+      callId,
+      result: null,
+      error: STOPPED_BEFORE_RUN,
+    })
   }
 
   return {
@@ -451,11 +637,14 @@ export default function toolsProvider({
     setPageContext,
     createToolContext,
     dispatch,
+    getToolLabel,
     runForPrompt,
     approve,
     reject,
     setAutoApprove,
     onComponentDone,
     cancelPending,
+    stop,
+    refuse,
   }
 }

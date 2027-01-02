@@ -3,6 +3,7 @@ import { falsy } from '#blokkli/helpers'
 import { escapeHtml } from '#blokkli/editor/helpers/string'
 import { defineAnalyzer } from './defineAnalyzer'
 import { hashString } from './helpers/hashString'
+import { placeOf } from './helpers/place'
 import { isSkipped } from './helpers/skip'
 
 /**
@@ -27,6 +28,16 @@ type Heading = {
   text: string
 }
 
+/**
+ * The page's headings: exactly one H1, and none that skips a level.
+ *
+ * Every heading in the page's root counts for the order, the ones of the
+ * site's template too. A skipped level is reported where the content decides
+ * it (`placeOf`): in a paragraph, a field of the page or markup that is
+ * content. A heading of the template keeps its level whatever the content is.
+ *
+ * A page needs no H2: headings are for the sections of a page that has some.
+ */
 export default defineAnalyzer(() => {
   return {
     id: 'blokkli:heading-structure',
@@ -97,7 +108,7 @@ export default defineAnalyzer(() => {
 
       // Check heading order (no skipped levels). The first heading is compared
       // against the root level so a page starting at H3 is also reported.
-      const orderIssues: Array<{
+      const skips: Array<{
         current: Heading
         previous: Heading | undefined
       }> = []
@@ -111,9 +122,14 @@ export default defineAnalyzer(() => {
 
         const previousLevel = previous ? previous.level : ROOT_LEVEL
         if (current.level > previousLevel + 1) {
-          orderIssues.push({ current, previous })
+          skips.push({ current, previous })
         }
       }
+
+      // The ones to report: not a heading of the site's template.
+      const orderIssues = skips.filter(
+        ({ current }) => placeOf(current.element) !== 'template',
+      )
 
       if (orderIssues.length > 0) {
         results.push({
@@ -154,47 +170,17 @@ export default defineAnalyzer(() => {
         })
       }
 
-      // Check for H2s
-      const h2Elements = allHeadings.filter((h) => h.level === 2)
-
-      if (h2Elements.length === 0) {
-        results.push({
-          id: 'blokkli:heading-structure:no-h2',
-          title: $t('analyzeHeadingNoH2', 'Missing H2 headings'),
-          category: 'seo' as const,
-          description: $t(
-            'analyzeHeadingNoH2Description',
-            'The page contains no H2 headings. A clear heading structure is important for SEO and accessibility.',
-          ),
-          status: 'violation' as const,
-          impact: 'moderate' as const,
-          nodes: {
-            description: $t('analyzeHeadingNoH2Found', 'No H2 headings found'),
-            targets: root,
-          },
-        })
-      }
-
-      // Only report a pass when the whole structure is correct.
-      if (
-        h1Elements.length === 1 &&
-        orderIssues.length === 0 &&
-        h2Elements.length > 0
-      ) {
+      // Only report a pass when the whole structure is correct: not with a
+      // skipped level of the template's either, which isn't reported.
+      if (h1Elements.length === 1 && skips.length === 0) {
         results.push({
           id: 'blokkli:heading-structure:valid',
           title: $t('analyzeHeadingValid', 'Correct heading structure'),
           category: 'seo' as const,
-          description:
-            h2Elements.length === 1
-              ? $t(
-                  'analyzeHeadingValidDescriptionOne',
-                  'The page has a correct heading structure: one H1, one H2 heading, no skipped levels.',
-                )
-              : $t(
-                  'analyzeHeadingValidDescription',
-                  'The page has a correct heading structure: one H1, @count H2 headings, no skipped levels.',
-                ).replace('@count', String(h2Elements.length)),
+          description: $t(
+            'analyzeHeadingValidDescription',
+            'The page has a correct heading structure: one H1, no skipped levels.',
+          ),
           status: 'pass' as const,
           nodes: allHeadings.map((h) => ({
             description: `${h.element.tagName}: ${escapeHtml(h.text)}`,

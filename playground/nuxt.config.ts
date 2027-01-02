@@ -95,6 +95,11 @@ export default defineNuxtConfig({
       compilerOptions: {
         noUncheckedIndexedAccess: true,
       },
+      // A component that a template uses without importing it fails the
+      // typecheck. Vue only warns in the browser, and renders nothing.
+      vueCompilerOptions: {
+        checkUnknownComponents: true,
+      },
     },
   },
 
@@ -116,20 +121,28 @@ export default defineNuxtConfig({
         debugPrompt: true,
         provider: 'anthropic',
         models: [
+          // The same models and prices as the sandbox's
+          // (sandbox/frontend/nuxt.config.ts).
           {
-            name: 'claude-haiku-4-5',
+            name: 'claude-haiku-5-5',
             // name: 'claude-sonnet-4-6',
-            label: 'Claude Haiku 4.5',
+            label: 'Claude Haiku 5.5',
             isDefault: false,
             routing: true,
-            pricing: { input: 1, cacheWrite: 1.25, cacheRead: 0.1, output: 5 },
+            pricing: {
+              input: 0.1,
+              cacheWrite: 0.125,
+              cacheRead: 0.01,
+              output: 0.5,
+            },
           },
           {
-            name: 'claude-sonnet-5',
-            label: 'Claude Sonnet 5',
+            name: 'claude-sonnet-5-6',
+            label: 'Claude Sonnet 5.6',
             isDefault: true,
             routing: false,
-            pricing: { input: 2, cacheWrite: 2.5, cacheRead: 0.2, output: 10 },
+            effort: 'medium',
+            pricing: { input: 2, cacheWrite: 2.5, cacheRead: 0.1, output: 10 },
           },
         ],
         // provider: 'openai',

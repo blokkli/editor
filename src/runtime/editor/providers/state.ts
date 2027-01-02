@@ -618,6 +618,8 @@ export default async function (
 
     eventBus.emit('updatePreviewState', {
       fields: newMutatedFields,
+      mutatedOptions: options,
+      mutatedHostOptions: hostOptions,
       mutatedEntity: mutatedEntity.value,
     })
 
@@ -775,7 +777,7 @@ export default async function (
       }
       return true
     } catch (e) {
-      console.log(e)
+      console.error(e)
       if (errorMessage !== false) {
         emitMessage(
           errorMessage ||

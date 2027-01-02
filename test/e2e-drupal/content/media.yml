@@ -21,3 +21,17 @@
   name: The guide
   field_media_document:
     file: documents/guide.pdf
+
+# Two more documents: the widget's media take several
+# (features/droppable-field-edit/overlay).
+- key: plan
+  type: document
+  name: The plan
+  field_media_document:
+    file: documents/plan.pdf
+
+- key: map
+  type: document
+  name: The map
+  field_media_document:
+    file: documents/map.pdf

@@ -80,6 +80,31 @@ describe('An edited field', async () => {
     await expect.poll(() => shownText(page, TITLE)).toBe('First title')
   })
 
+  test('that was closed without a change before shows the stored text', async () => {
+    const closed = () => editableOverlay(page).waitFor({ state: 'detached' })
+    // By a click beside it, then with Escape.
+    await openEditableField(page, 'field_title', TITLE)
+    await plaintextEditor(page).waitFor({ state: 'visible' })
+    await saveByClickAway(page)
+    await closed()
+    await openEditableField(page, 'field_title', TITLE)
+    await plaintextEditor(page).press('Escape')
+    await closed()
+
+    await openEditableField(page, 'field_title', TITLE)
+    await plaintextEditor(page).fill('Edited later')
+    const stored = nextMutation(page, 'pbUpdateFieldValue')
+    await page.keyboard.press('Enter')
+    await stored
+    await closed()
+    await expect.poll(() => shownText(page, TITLE)).toBe('Edited later')
+
+    const undone = nextMutation(page, 'pbSetHistoryIndex')
+    await undo(page)
+    await undone
+    await expect.poll(() => shownText(page, TITLE)).toBe('First title')
+  })
+
   test('rendered with v-html, shows the stored text, then the previous text after an undo', async () => {
     // Vue re-renders the element with the stored text before the overlay hands
     // it back: the nodes it kept aside are outdated then.

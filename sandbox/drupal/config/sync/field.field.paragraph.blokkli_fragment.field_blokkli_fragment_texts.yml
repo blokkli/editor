@@ -1,0 +1,24 @@
+uuid: b4a7feb9-24cf-48b9-aeb0-3d7423aa1960
+langcode: en
+status: true
+dependencies:
+  config:
+    - field.storage.paragraph.field_blokkli_fragment_texts
+    - filter.format.basic_html
+    - paragraphs.paragraphs_type.blokkli_fragment
+  module:
+    - paragraphs_blokkli
+id: paragraph.blokkli_fragment.field_blokkli_fragment_texts
+field_name: field_blokkli_fragment_texts
+entity_type: paragraph
+bundle: blokkli_fragment
+label: Texts
+description: "The fragment's texts that editors changed, by the key its code refers to them with. A text that isn't stored shows the default of the fragment's code."
+required: false
+translatable: true
+default_value: {  }
+default_value_callback: ''
+settings:
+  format: basic_html
+  source_fallback: false
+field_type: paragraphs_blokkli_texts

@@ -24,6 +24,7 @@ import type {
   DiffApplyPayload,
 } from '#blokkli/editor/components/DiffApproval/types'
 import type { TextFieldValue } from '#blokkli/editor/providers/fieldValue'
+import { needsAutoTranslation } from '#blokkli/editor/helpers/translations'
 import {
   skippedFieldsMessage,
   appendAgentNote,
@@ -34,6 +35,10 @@ import {
   fieldUpdateFailure,
   type RejectedByUser,
 } from '../fieldDiffApproval'
+import {
+  outdatedAmong,
+  stillOutdatedMessage,
+} from '../../helpers/outdatedTranslations'
 import type { ComponentParams, AutoTranslateResult } from './index'
 import type { FieldDiffDetailItem } from '../../components/FieldDiffDetails/index.vue'
 
@@ -50,7 +55,7 @@ const emit = defineEmits<{
 }>()
 
 const blokkli = useBlokkli()
-const { $t, state, context: entityContext, types } = blokkli
+const { $t, state, context: entityContext, types, fieldValue } = blokkli
 
 const phase = ref<'loading' | 'approving'>('loading')
 const approvalItems = ref<ApprovalItem[]>([])
@@ -64,6 +69,17 @@ const plainKeys = new Set<string>()
 const adapter = props.context.adapter
 
 const skippedNote = skippedFieldsMessage(props.params.skipped)
+
+/**
+ * What the model is told when the service translated nothing: the service's
+ * own reason, since the same call fails the same way without one.
+ */
+function serviceFailure(errors: string[] | undefined): string {
+  const reason = errors?.length
+    ? `The site's translation service failed: ${errors.join(' ')}`
+    : "The site's translation service returned no translation."
+  return `${reason} Don't call it again for these texts. Tell the user, or translate them with delegate_text_rewrite and the template \`translate\`, which translates from the source language too.`
+}
 
 function emitDone(result: ComponentToolResult<AutoTranslateResult>): void {
   emit('done', {
@@ -80,11 +96,11 @@ function emitFailure(failure: string): void {
 function resolveFieldLabel(
   entityType: string,
   bundle: string,
+  uuid: string,
   fieldName: string,
 ): string {
-  const config = types.editableFieldConfig.forName(
-    entityType,
-    bundle,
+  const config = types.getEditableField(
+    { type: entityType, bundle, uuid },
     fieldName,
   )
   return config?.label || fieldName
@@ -107,9 +123,18 @@ onMounted(async () => {
 
   const requestedUuids = new Set(props.params.uuids)
 
-  const sourceValues =
-    await adapter.loadTextFieldValuesForLanguage!(sourceLanguage)
-  const toTranslate = sourceValues.filter(
+  const [sourceValues, targetValues] = await Promise.all([
+    adapter.loadTextFieldValuesForLanguage!(sourceLanguage).then((rows) =>
+      fieldValue.withDefaultTexts(rows, sourceLanguage),
+    ),
+    adapter.loadTextFieldValuesForLanguage!(targetLanguage).then((rows) =>
+      fieldValue.withDefaultTexts(rows, targetLanguage),
+    ),
+  ])
+  const targetByKey = new Map(
+    targetValues.map((v) => [`${v.uuid}:${v.fieldName}`, v]),
+  )
+  const candidates = sourceValues.filter(
     (v) =>
       requestedUuids.has(v.uuid) &&
       v.value.trim().length > 0 &&
@@ -119,13 +144,38 @@ onMounted(async () => {
       ),
   )
 
-  if (!toTranslate.length) {
+  if (!candidates.length) {
     emitDone({
       acceptedCount: 0,
       rejectedByUser: {},
       label: $t('aiAgentAutoTranslateNoFields', 'No text fields to translate'),
       agentMessage:
         'No text fields were found on the requested paragraphs in the source language. Use get_page_structure or get_content_fields to inspect what is editable.',
+    })
+    return
+  }
+
+  const toTranslate = candidates.filter((v) =>
+    needsAutoTranslation(
+      v,
+      targetByKey.get(`${v.uuid}:${v.fieldName}`),
+      targetLanguage,
+      !!blokkli.blocks
+        .getBlock(v.uuid)
+        ?.outdatedTranslations.includes(targetLanguage),
+    ),
+  )
+
+  if (!toTranslate.length) {
+    emitDone({
+      acceptedCount: 0,
+      rejectedByUser: {},
+      label: $t(
+        'aiAgentAutoTranslateUpToDate',
+        'Every text is translated and up to date',
+      ),
+      agentMessage:
+        'Every text of these paragraphs is translated and up to date, and the service only translates what is missing or outdated. To translate a text anew, use delegate_text_rewrite with the template `translate`: it translates from the source language, and changes a translation only where it is wrong.',
     })
     return
   }
@@ -149,8 +199,7 @@ onMounted(async () => {
       acceptedCount: 0,
       rejectedByUser: {},
       label: $t('aiAgentAutoTranslateFailed', 'Translation request failed'),
-      agentMessage:
-        'The backend translation service returned no results. Inform the user — they may need to retry, or use delegate_text_rewrite with template "translate" instead.',
+      agentMessage: serviceFailure(response.errors),
     })
     return
   }
@@ -179,7 +228,12 @@ onMounted(async () => {
       uuid,
       fieldName,
       fieldLabel: source
-        ? resolveFieldLabel(source.entityType, source.entityBundle, fieldName)
+        ? resolveFieldLabel(
+            source.entityType,
+            source.entityBundle,
+            uuid,
+            fieldName,
+          )
         : fieldName,
       value: result.translatedText,
       segments,
@@ -194,18 +248,12 @@ async function onApply(data: DiffApplyPayload) {
   const items = approvalItems.value
 
   const { updates, rejectedByUser, acceptedCount, totalCount, editedFields } =
-    decideFieldUpdates(
-      items,
-      data.selected,
-      data.reasons,
-      data.edited,
-      data.atomicItemIds,
-    )
+    decideFieldUpdates(items, data.selected, data.reasons, data.edited)
 
   if (updates.length) {
     // Without the editor's own error message: the conversation shows that the
     // tool failed, and the agent gets what the backend said.
-    const response = await state.applyMutationSilently(() =>
+    const response = await props.context.applyMutation(() =>
       adapter.importTranslationsBatched!({
         items: updates.map((u) => ({
           langcode: targetLanguage,
@@ -223,10 +271,12 @@ async function onApply(data: DiffApplyPayload) {
 
   const label =
     acceptedCount === totalCount
-      ? $t(
-          'aiAgentAutoTranslateAllApplied',
-          'All @count translations applied',
-        ).replace('@count', String(acceptedCount))
+      ? totalCount === 1
+        ? $t('aiAgentAutoTranslateAllAppliedOne', 'Translation applied')
+        : $t(
+            'aiAgentAutoTranslateAllApplied',
+            'All @count translations applied',
+          ).replace('@count', String(acceptedCount))
       : $t(
           'aiAgentAutoTranslateSomeApplied',
           '@applied of @total translations applied',
@@ -263,10 +313,25 @@ async function onApply(data: DiffApplyPayload) {
     label,
     agentMessage: appendAgentNote(
       appendAgentNote(
-        partialRejectionGuidance(rejectedByUser),
-        rejectedWithoutReasonMessage(rejectedByUser),
+        appendAgentNote(
+          partialRejectionGuidance(rejectedByUser),
+          rejectedWithoutReasonMessage(rejectedByUser),
+        ),
+        manualEditsMessage(editedFields),
       ),
-      manualEditsMessage(editedFields),
+      // The service's texts are saved like any other: the editor's mark of
+      // an outdated translation stays, and is the user's to clear. Not while
+      // they rejected a text: the translation isn't settled yet.
+      Object.keys(rejectedByUser).length
+        ? undefined
+        : stillOutdatedMessage(
+            outdatedAmong(
+              blokkli.blocks.getBlock,
+              props.params.uuids,
+              targetLanguage,
+            ),
+            !!adapter.markTranslationUpToDate,
+          ),
     ),
     historyIndex: state.currentMutationIndex.value,
     _details,

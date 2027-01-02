@@ -1,0 +1,43 @@
+<template>
+  <section class="repeated">
+    <Tabs default="plan" class="both">
+      <Tab value="plan" :label="texts.plan">
+        <h3 class="head">{{ texts.plan }}</h3>
+        <p>The first panel.</p>
+      </Tab>
+      <Tab value="visit" label="Second"><p>The second panel.</p></Tab>
+    </Tabs>
+    <div class="notice" v-html="texts.notice" />
+    <Tabs default="mon" class="days">
+      <Tab value="mon" :label="texts.mon">
+        <h3 class="head">{{ texts.mon }}</h3>
+        <p>{{ texts.hours }}</p>
+      </Tab>
+      <Tab value="tue" :label="texts.tue">
+        <h3 class="head">{{ texts.tue }}</h3>
+        <p>Closed.</p>
+      </Tab>
+    </Tabs>
+    <aside class="notice" v-html="texts.notice" />
+  </section>
+</template>
+
+<style>
+.repeated {
+  display: grid;
+  gap: var(--space-lg);
+}
+.head {
+  margin-top: var(--space-xl);
+}
+.days {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.days [data-part='list'] {
+  display: none;
+}
+.days [data-part='panel'] {
+  display: block;
+}
+</style>

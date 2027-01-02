@@ -1,0 +1,19 @@
+uuid: 6870e42a-44f8-4888-bec3-0041083d539f
+langcode: en
+status: true
+dependencies:
+  module:
+    - paragraphs
+    - paragraphs_blokkli
+id: paragraph.field_blokkli_fragment_texts
+field_name: field_blokkli_fragment_texts
+entity_type: paragraph
+type: paragraphs_blokkli_texts
+settings: {  }
+module: paragraphs_blokkli
+locked: false
+cardinality: -1
+translatable: true
+indexes: {  }
+persist_with_no_fields: false
+custom_storage: false

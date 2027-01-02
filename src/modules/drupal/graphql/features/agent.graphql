@@ -40,10 +40,6 @@ fragment pbAgentFeedbackItem on ParagraphsBlokkliAgentFeedback {
   }
 }
 
-mutation paragraphsBlokkliAgentToken {
-  token: paragraphsBlokkliAgentToken
-}
-
 mutation pbAgentConversationUpsert(
   $uuid: String!
   $title: String!

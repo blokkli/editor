@@ -3,6 +3,7 @@ import {
   type ConversationItem,
 } from '#blokkli/agent/app/types'
 import { generateId } from '#blokkli/agent/app/helpers/id'
+import type { HistoryCursor } from '#blokkli/agent/app/helpers/pageChanges'
 import type {
   ConversationStateSnapshot,
   UsageTurn,
@@ -23,9 +24,24 @@ export type ParsedConversation = {
   author: BlokkliUser | null
   conversation: ConversationItem[]
   usageTurns: UsageTurn[]
+  /**
+   * The place in the editor's history up to which the server has the page's
+   * changes. Null if the conversation was stored without one.
+   */
+  pageCursor: HistoryCursor | null
+  /** The ids of the images that the server needs to restore it. */
+  images: string[]
   serverState: ConversationStateSnapshot
   feedbackItemIds: string[]
   feedback: AgentConversationFeedbackItem[]
+}
+
+function readCursor(value: unknown): HistoryCursor | null {
+  if (!value || typeof value !== 'object') return null
+  const { index, signature } = value as Record<string, unknown>
+  return typeof index === 'number' && typeof signature === 'string'
+    ? { index, signature }
+    : null
 }
 
 /**
@@ -44,6 +60,8 @@ export function parseConversationData(
     const parsed: {
       conversation?: unknown[]
       usageTurns?: UsageTurn[]
+      pageCursor?: unknown
+      images?: string[]
     } = JSON.parse(data.clientState)
 
     if (!parsed.conversation?.length) return null
@@ -60,12 +78,8 @@ export function parseConversationData(
       },
     )
 
-    const serverParsed: {
-      messages: ConversationStateSnapshot['messages']
-      activatedLazyTools: ConversationStateSnapshot['activatedLazyTools']
-    } = JSON.parse(data.serverState)
-
-    if (!serverParsed?.messages?.length) return null
+    // The server's state is its own string: it isn't read here.
+    if (!data.serverState) return null
 
     return {
       uuid: data.uuid,
@@ -76,13 +90,11 @@ export function parseConversationData(
       author: data.author,
       conversation: clientConversation,
       usageTurns: parsed.usageTurns ?? [],
+      pageCursor: readCursor(parsed.pageCursor),
+      images: parsed.images ?? [],
       feedbackItemIds: data.feedbackItemIds ?? [],
       feedback: data.feedback ?? [],
-      serverState: {
-        messages: serverParsed.messages,
-        activatedLazyTools: serverParsed.activatedLazyTools,
-        hash: data.hash,
-      },
+      serverState: { state: data.serverState, hash: data.hash },
     }
   } catch {
     return null

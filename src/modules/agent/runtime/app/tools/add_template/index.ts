@@ -2,7 +2,6 @@ import { z } from 'zod'
 import { defineBlokkliAgentTool } from '#blokkli/agent/app/composables'
 import { mutationResultSchema, parentSchema, positionSchema } from '../schemas'
 import { resolvePosition } from '../helpers'
-import { countNewParagraphs } from '#blokkli/agent/app/helpers/mutationResult'
 import { requireCanChangeField } from '../../helpers/validation'
 
 export const paramsSchema = z.object({
@@ -19,13 +18,10 @@ export const resultSchema = mutationResultSchema
 
 export default defineBlokkliAgentTool({
   name: 'add_template',
+  summary: "Add a copy of a template's paragraphs.",
   description:
     "Add a template to the page. Templates are copied when added, so changes to the added paragraphs won't affect other pages using the same template.",
   category: 'mutation',
-  prunedSummary: (r) =>
-    r.success
-      ? `added template (${countNewParagraphs(r.newParagraphs ?? [])} paragraphs)`
-      : 'rejected',
   lazy: true,
   modes: ['editing'],
   label($t) {

@@ -221,6 +221,50 @@ describe('A field in proxy mode', async () => {
     expect(await page.locator(`[data-bk-uuid="${IMAGES[1]}"]`).count()).toBe(1)
   })
 
+  // What reads the page (the analyzers, the agent) reads every block of the
+  // field, whichever one it shows.
+  test('renders the other blocks out of sight, as on the site', async () => {
+    await show(page, IMAGES[0]!)
+    const other = page.locator(`[data-bk-not-shown="${IMAGES[1]}"]`)
+
+    await expect.poll(() => other.count()).toBe(1)
+    expect(await other.isVisible()).toBe(false)
+    expect(await other.locator('img').count()).toBe(1)
+    // With the third image, beside the shown one.
+    expect(
+      await band(page, GALLERY)
+        .locator('xpath=..')
+        .locator('[data-test="pager-others"] > *')
+        .count(),
+    ).toBe(2)
+    expect(
+      await page.locator(`[data-bk-not-shown="${IMAGES[0]}"]`).count(),
+    ).toBe(0)
+
+    // Its page stays its element: nothing out of sight is registered or
+    // edited.
+    expect(await registeredAs(page, IMAGES[1]!)).toBe('page')
+    expect(
+      await other
+        .locator('[data-bk-uuid], [data-blokkli-droppable-field]')
+        .count(),
+    ).toBe(0)
+    expect(
+      await other.evaluate(
+        (el) =>
+          el.matches('[data-bk-uuid]') ||
+          !!el.closest('[data-blokkli-droppable-field]'),
+      ),
+    ).toBe(false)
+
+    // Showing it swaps the two.
+    await show(page, IMAGES[1]!)
+    await expect.poll(() => other.count()).toBe(0)
+    expect(
+      await page.locator(`[data-bk-not-shown="${IMAGES[0]}"]`).count(),
+    ).toBe(1)
+  })
+
   test('clicking a page selects its block and shows it', async () => {
     await show(page, IMAGES[0]!)
     await emitEvent(page, 'select:unselect')

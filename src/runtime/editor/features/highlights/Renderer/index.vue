@@ -4,6 +4,7 @@
       v-if="tooltipHighlights.length"
       v-show="showTooltip"
       class="bk fixed top-0 left-0 z-analyze-tooltip flex flex-row -mt-25 shadow-lg"
+      data-test="highlight-tooltip"
       :style="{
         transform: `translate(${tooltipPosition.x}px, ${tooltipPosition.y}px)`,
       }"
@@ -132,16 +133,77 @@ const groups = computed<ResolvedHighlightGroup[]>(() => {
   return result
 })
 
+/** A highlighted element that isn't its block's drag element, as measured. */
+type MeasuredChild = {
+  /** The block that holds it, if any. */
+  blockUuid: string | undefined
+  /** The time of the block's rectangle it was measured with; 0 without one. */
+  time: number
+  /** Relative to the block's rectangle; the artboard's without one. */
+  rect: Rectangle
+}
+
+/**
+ * The boxes last drawn, as a key: the cache isn't reactive, and the tooltip
+ * follows its outline when it moves under a pointer that stays.
+ */
+const drawnKey = ref('')
+
 class HighlightsRectangleBufferCollector extends RectangleBufferCollector<HighlightRectangle> {
   prevKey = ''
   rectCache = new Map<HTMLElement, Rectangle | null>()
+  children = new Map<HTMLElement, MeasuredChild>()
   color1Data: number[] = []
   color2Data: number[] = []
   activeData: number[] = []
 
   clearCache() {
     this.rectCache.clear()
+    this.children.clear()
     this.prevKey = ''
+  }
+
+  /**
+   * Where a highlighted element inside a block is (an image, a text): relative
+   * to the block's rectangle, which the observers keep up to date, so it moves
+   * with the block. Measured again when the block's rectangle was: its size
+   * changed (an image that loaded late, an opened panel), or it was measured
+   * anew. Outside any block: measured once, until clearCache.
+   */
+  measureChild(element: HTMLElement): Rectangle {
+    let child = this.children.get(element)
+    const blockUuid = child ? child.blockUuid : dom.getClosestBlockUuid(element)
+    const blockRect = blockUuid ? dom.getBlockRect(blockUuid) : undefined
+
+    if (!blockRect) {
+      if (!child || child.time) {
+        child = { blockUuid, time: 0, rect: ui.getAbsoluteElementRect(element) }
+        this.children.set(element, child)
+      }
+      return child.rect
+    }
+
+    if (!child || child.time !== blockRect.time) {
+      const rect = ui.getAbsoluteElementRect(element)
+      child = {
+        blockUuid,
+        time: blockRect.time,
+        rect: {
+          x: rect.x - blockRect.x,
+          y: rect.y - blockRect.y,
+          width: rect.width,
+          height: rect.height,
+        },
+      }
+      this.children.set(element, child)
+    }
+
+    return {
+      x: blockRect.x + child.rect.x,
+      y: blockRect.y + child.rect.y,
+      width: child.rect.width,
+      height: child.rect.height,
+    }
   }
 
   override reset() {
@@ -257,17 +319,8 @@ class HighlightsRectangleBufferCollector extends RectangleBufferCollector<Highli
             }
           }
 
-          // Arbitrary/child elements: measure once, cache until clearCache.
-          if (!this.rectCache.has(group.element)) {
-            const rect = ui.getAbsoluteElementRect(group.element)
-            this.rectCache.set(group.element, rect)
-          }
-
-          const rect = this.rectCache.get(group.element)
-          if (!rect) {
-            return `${index}_no_rect`
-          }
-
+          const rect = this.measureChild(group.element)
+          this.rectCache.set(group.element, rect)
           return `${index}_${rect.x}_${rect.y}_${rect.width}_${rect.height}_${colors}`
         })
         .join('_')
@@ -308,6 +361,7 @@ class HighlightsRectangleBufferCollector extends RectangleBufferCollector<Highli
       }
 
       this.prevKey = key
+      drawnKey.value = key
     }
 
     if (hasChanged && gl && twgl) {
@@ -412,6 +466,7 @@ const tooltipHighlights = computed<HighlightItem[]>(() => {
 })
 
 const tooltipPosition = computed<{ x: number; y: number }>(() => {
+  void drawnKey.value
   if (hoveredGroupIndex.value === null) {
     return { x: 0, y: 0 }
   }

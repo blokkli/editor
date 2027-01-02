@@ -19,3 +19,8 @@ field_paragraphs:
       - type: text
         key: field-access-control-right
         field_text: '<p>A text on the right.</p>'
+  - type: widget
+    key: field-access-control-widget
+    field_title: An open title
+    field_media_items:
+      - { media: guide }

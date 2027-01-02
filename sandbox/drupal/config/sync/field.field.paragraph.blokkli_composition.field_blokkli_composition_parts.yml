@@ -1,0 +1,29 @@
+uuid: 92423b77-936b-4bfb-a905-844c32ffd4ce
+langcode: en
+status: true
+dependencies:
+  config:
+    - field.storage.paragraph.field_blokkli_composition_parts
+    - paragraphs.paragraphs_type.blokkli_composition
+    - paragraphs.paragraphs_type.image
+    - paragraphs.paragraphs_type.link
+  module:
+    - entity_reference_revisions
+id: paragraph.blokkli_composition.field_blokkli_composition_parts
+field_name: field_blokkli_composition_parts
+entity_type: paragraph
+bundle: blokkli_composition
+label: Parts
+description: 'The images and links that the composition places in its markup.'
+required: false
+translatable: false
+default_value: {  }
+default_value_callback: ''
+settings:
+  handler: 'default:paragraph'
+  handler_settings:
+    target_bundles:
+      image: image
+      link: link
+    negate: 0
+field_type: entity_reference_revisions

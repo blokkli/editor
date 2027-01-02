@@ -76,10 +76,10 @@ const paramsSchema = z.object({
 
 export default defineBlokkliAgentTool({
   name: 'update_chart',
+  summary: "Change a chart's data or settings.",
   description:
     'Update an existing chart. Provide only the properties you want to change — they will be merged with the current chart data. Arrays (series, categories, footnotes) are replaced entirely when provided, not merged element-by-element.',
   category: 'mutation',
-  prunedSummary: (r) => (r.success ? 'updated chart' : 'rejected'),
   modes: ['editing'],
   lazy: true,
   label($t) {
@@ -89,7 +89,7 @@ export default defineBlokkliAgentTool({
   resultSchema: mutationResultSchema,
   requiredAdapterMethods: ['updateOptions'],
   execute(ctx, params) {
-    const { state } = ctx.app
+    const { state, $t } = ctx.app
     const options = ctx.app.config.colorOptions.value
 
     // Find the chart option key on this block.
@@ -106,10 +106,10 @@ export default defineBlokkliAgentTool({
       try {
         current = JSON.parse(rawData)
       } catch {
-        current = getDefaultChartData(options)
+        current = getDefaultChartData(options, $t)
       }
     } else {
-      current = getDefaultChartData(options)
+      current = getDefaultChartData(options, $t)
     }
 
     // Charts with a dynamic data source ignore inline categories/series at
@@ -168,8 +168,6 @@ export default defineBlokkliAgentTool({
     // Validate and normalize.
     const result = validateChartData(merged, options)
     if ('error' in result) return result
-
-    const { $t } = ctx.app
 
     return {
       type: 'options' as const,

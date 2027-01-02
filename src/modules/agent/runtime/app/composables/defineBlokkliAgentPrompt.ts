@@ -25,8 +25,8 @@ import type {
  *     return [
  *       {
  *         id: 'translate_to_current',
- *         getLabel: () => `Translate to ${app.state.language.value}`,
- *         getPrompt: () => `Translate all blocks to ${app.state.language.value}.`,
+ *         getLabel: () => `Translate to ${app.context.value.language}`,
+ *         getPrompt: () => `Translate all blocks to ${app.context.value.language}.`,
  *       },
  *     ]
  *   },

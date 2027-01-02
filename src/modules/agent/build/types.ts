@@ -11,9 +11,13 @@ export type AgentModelDefinition = {
   pricing?: {
     input: number
     cacheWrite: number
+    cacheWrite1h?: number
     cacheRead: number
     output: number
   }
+  maxOutputTokens?: number
+  effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+  images?: boolean
 }
 
 export type AgentModuleOptionsRoutes = {
@@ -80,5 +84,28 @@ export type AgentModuleOptions = {
    */
   enableMock?: boolean
 
+  /**
+   * How many tokens of the model's context a conversation may take before it
+   * starts again from a summary of itself.
+   *
+   * Nothing of a conversation is shortened or dropped along the way. When a
+   * request took more than this (its whole input, as the provider counted
+   * it), the model is asked once for a summary, and the conversation goes on
+   * from that. Every such cut loses what the summary leaves out, so a lower
+   * value loses more, and a higher one costs more per request.
+   *
+   * At least 50,000: the system prompt, the tools and a single large tool
+   * result must fit below it.
+   *
+   * @default 150000
+   */
+  contextCeiling?: number
+
   routes?: Partial<AgentModuleOptionsRoutes>
 }
+
+/** The default of {@link AgentModuleOptions.contextCeiling}. */
+export const DEFAULT_CONTEXT_CEILING = 150_000
+
+/** The lowest {@link AgentModuleOptions.contextCeiling} a build accepts. */
+export const MIN_CONTEXT_CEILING = 50_000

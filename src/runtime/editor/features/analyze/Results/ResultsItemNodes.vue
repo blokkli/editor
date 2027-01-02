@@ -18,7 +18,15 @@
       />
     </summary>
 
-    <div v-if="shouldRender" class="bk-analyze-results-item-nodes-list">
+    <!--
+      A single node is open from the start: rendered right away, not after the
+      browser's later `toggle` event, which would push the results below it
+      down after a target there has scrolled into view.
+    -->
+    <div
+      v-if="shouldRender || isSingle"
+      class="bk-analyze-results-item-nodes-list"
+    >
       <ul
         v-for="(group, i) in grouped"
         :key="i"

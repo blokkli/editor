@@ -17,6 +17,7 @@ file and path.
 | `menu.yml`         | menu links, as a tree per menu                      |
 | `comments.yml`     | comment threads on paragraphs                       |
 | `texts.csv`        | the frontend's UI texts, in the texts module format |
+| `compositions/`    | the sources of compositions (see "Compositions")    |
 
 They're created in that order. Nodes that reference other nodes are created
 after them.
@@ -39,8 +40,8 @@ field_paragraphs:
 ```
 
 - **Everything but `key`, `type`, `id`, `source`, `options`, `outdated`,
-  `frontend_route`, `invalid` and `deleted` is a field.** A field the bundle
-  doesn't have is an error.
+  `frontend_route`, `invalid`, `deleted` and `composition` is a field.** A field
+  the bundle doesn't have is an error.
 - **`invalid: true`:** broken on purpose, only for the E2E tests' fixtures
   (`test/e2e-drupal/content`). The seed doesn't check whether the field allows
   the paragraph, nor the entity's constraints. Its own paragraphs are still
@@ -77,7 +78,8 @@ field_paragraphs:
   translated node: the editor shows it as untranslated there.
 - **A plain value on a translatable field** is the same in every language.
 - **`outdated: [fr]`** flags the French translation of the entity and its
-  paragraphs as outdated.
+  paragraphs as outdated. A composition is outdated while one of its texts is:
+  there, it makes every French text outdated.
 - The UI texts in `texts.csv` stay English-based, like the defaults in the
   frontend's code.
 
@@ -104,6 +106,72 @@ to the bake, like a date field: `'+35 days 19:30'`. A chart keeps
 its texts in the source language and translations of them: give every language
 in its `translations`, and the seed moves the source language's texts into the
 chart itself.
+
+## Compositions
+
+A composition paragraph (`blokkli_composition`, the type of Drupal's
+`paragraphs_blokkli_composition`) names its source in `compositions/`, and
+lists the paragraphs that the source places, with their fields:
+
+```yaml
+- type: blokkli_composition
+  key: jubilee-then-now
+  composition: jubilee-then-now # compositions/jubilee-then-now.composition
+  field_blokkli_composition_texts:
+    title: Damals und heute # <h2>{{ texts.title }}</h2>
+  field_blokkli_composition_parts:
+    - type: image
+      key: jubilee-then
+      options: { bkCompositionKey: then } # <ParagraphImage key="then" … />
+      field_media: { media: lakeshore-1900 }
+```
+
+- **The source only places them:** `<ParagraphImage key="then" />`, without
+  `media` (or a link's `link` and label). Their fields are here, like every
+  other paragraph's; a field in the source is an error.
+- **Each tag the source places needs one paragraph** with its key in
+  `bkCompositionKey` and the tag's paragraph type, and every paragraph needs
+  one of its tags.
+- **The bake compiles and signs the sources first** (`blokkli composition
+  compile --strict`, through the Nuxt app's compile route, with the
+  environment's key), and the seed stores the signed values, and each source
+  beside its value, for the editor. Warnings fail it too; a source no paragraph
+  uses is an error. So the frontend must run, with the composition keys
+  (`.ddev/compile-compositions.sh`).
+- **The texts the source refers to** (`{{ texts.title }}`,
+  `:label="texts.year"`) are in `field_blokkli_composition_texts`, a map by
+  key, each text a language map (`title: { en: …, de: … }`), or a string on a
+  page in one language. A `null` leaves a text out of its language, which then
+  shows the source's. A key the source doesn't refer to, or one it refers to
+  without a text in the source language, is an error.
+- **`outdated_texts: { en: [lead] }`** makes texts of a translation outdated:
+  they translate an earlier source text (the jubilee's hero). Each must have a
+  text of its own in that language.
+- **Literal text in the source** is the same in every language: write only
+  what isn't words there (a year, `800`). The jubilee (`nodes/jubilee.yml`)
+  has its words in `field_blokkli_composition_texts`, in German (`source: de`)
+  and English: neither the page nor its menu link has a French translation
+  yet.
+- **A countdown's moment must be in the future** (its `future` check): the
+  jubilee's on 27 August 2027 fails the bake once it has passed. Move it then.
+
+## Fragments
+
+A fragment paragraph (`blokkli_fragment`) names its fragment, and stores the
+texts that editors changed in `field_blokkli_fragment_texts`, a map by key like
+a composition's (`title: { en: …, de: … }`). Leave out what the fragment's code
+has as its default: only changed texts are stored.
+
+```yaml
+- type: blokkli_fragment
+  field_blokkli_fragment_name: today
+  field_blokkli_fragment_texts:
+    collection: { en: Next pickup, de: null }
+```
+
+A language the map lacks gets the source language's text, as Drupal copies it
+into a new translation. A `null` stores nothing in its language, which then
+shows the fragment's default in that language, never the source's text.
 
 ## Menus and comments
 

@@ -44,10 +44,12 @@
     </table>
     <div v-if="hiddenRows > 0" class="bk-csv-preview-more">
       {{
-        $t('chartsCsvMoreRows', '+ @count more rows').replace(
-          '@count',
-          String(hiddenRows),
-        )
+        hiddenRows === 1
+          ? $t('chartsCsvMoreRowsOne', '+ 1 more row')
+          : $t('chartsCsvMoreRows', '+ @count more rows').replace(
+              '@count',
+              String(hiddenRows),
+            )
       }}
     </div>
   </div>

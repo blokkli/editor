@@ -1,6 +1,6 @@
 import type { BlokkliApp } from '#blokkli/editor/types/app'
-import type { MutationResponseLike } from '#blokkli/editor/adapter'
 import type { Validation } from '#blokkli/editor/types/state'
+import type { AppliedMutation, MutationAction } from '../types'
 
 /**
  * Tree-shaped entry in the `newParagraphs` payload returned by mutation tools.
@@ -114,12 +114,20 @@ function violationLocation(violation: Validation): string {
  * list (e.g. Drupal's catch-all "Entity Violations") is only used as a
  * fallback when no violations are present. The result is surfaced to the LLM
  * so it can correct the mutation (e.g. supply the missing required field).
+ *
+ * When the request itself failed there is nothing to correct. The editor's page
+ * doesn't show whether the change was saved either, so the LLM isn't to read it
+ * or to try again.
  */
 export function formatMutationFailure(
-  response: MutationResponseLike<any> | undefined,
+  response: AppliedMutation | undefined,
 ): string {
   if (!response) {
     return 'The mutation failed: the backend returned no response.'
+  }
+
+  if (response.requestFailed !== undefined) {
+    return `The request to save the change failed: ${response.requestFailed}\nIt isn't known whether the change was saved. Don't make it again: tell the user, who can reload the page and see.`
   }
 
   const violations = response.violations ?? []
@@ -143,22 +151,38 @@ export function formatMutationFailure(
 }
 
 /**
- * Count every node in a `newParagraphs` tree, including nested children.
+ * What the model gets of a change that was saved: a mutation tool's result.
+ * The tools provider and the test cases' runner both build it here, so a spec
+ * of a tool's result reads what the model reads.
  *
- * The tree-shaped envelope means a top-level array of length 1 can still
- * represent dozens of added blocks (one parent with many children). Callers
- * that report "added N paragraphs" should count recursively so the figure
- * stays honest.
+ * The tool's own addition (`after`) is from the page as the change left it. An
+ * error it throws leaves its part out: the change is saved.
  */
-export function countNewParagraphs(nodes: NewParagraphNode[]): number {
-  let total = 0
-  for (const node of nodes) {
-    total += 1
-    if (node.children) {
-      for (const childList of Object.values(node.children)) {
-        total += countNewParagraphs(childList)
-      }
+export async function buildMutationResult(
+  action: MutationAction,
+  newUuids: string[],
+  app: BlokkliApp,
+  itemEntityType: string,
+): Promise<Record<string, unknown>> {
+  let added: Record<string, unknown> | undefined
+  if (action.after) {
+    try {
+      added = await action.after()
+    } catch {
+      // Without the tool's addition.
     }
   }
-  return total
+
+  const newParagraphs =
+    action.type === 'add'
+      ? buildNewParagraphsTree(newUuids, app, itemEntityType)
+      : []
+
+  return {
+    success: true,
+    historyIndex: app.state.currentMutationIndex.value,
+    newParagraphs: newParagraphs.length ? newParagraphs : undefined,
+    ...action.result,
+    ...added,
+  }
 }

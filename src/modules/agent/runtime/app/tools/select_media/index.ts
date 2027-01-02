@@ -35,6 +35,7 @@ export type SelectMediaItem = z.infer<typeof mediaItemSchema>
 
 export default defineBlokkliAgentTool({
   name: 'select_media',
+  summary: 'Let the user pick one of several media.',
   description:
     'Show a thumbnail grid of media items for the user to select from. Use this when search_media returns multiple results and you want the user to choose one.',
   category: 'query',
@@ -49,45 +50,4 @@ export default defineBlokkliAgentTool({
   execute(_ctx, params) {
     return params
   },
-  mockParams: () => ({
-    items: [
-      {
-        mediaId: '1',
-        label: 'Sunset Beach',
-        mediaBundle: 'image',
-        thumbnail: 'https://picsum.photos/seed/1/200',
-      },
-      {
-        mediaId: '2',
-        label: 'Mountain View',
-        mediaBundle: 'image',
-        thumbnail: 'https://picsum.photos/seed/2/200',
-      },
-      {
-        mediaId: '3',
-        label: 'City Lights',
-        mediaBundle: 'image',
-        thumbnail: 'https://picsum.photos/seed/3/200',
-      },
-      {
-        mediaId: '4',
-        label: 'Forest Path',
-        mediaBundle: 'image',
-        thumbnail: 'https://picsum.photos/seed/4/200',
-      },
-      {
-        mediaId: '5',
-        label: 'Ocean Waves',
-        mediaBundle: 'image',
-        thumbnail: 'https://picsum.photos/seed/5/200',
-      },
-      {
-        mediaId: '6',
-        label: 'Desert Dunes',
-        mediaBundle: 'image',
-        thumbnail: 'https://picsum.photos/seed/6/200',
-      },
-    ],
-    prompt: 'Select an image for the hero section',
-  }),
 })

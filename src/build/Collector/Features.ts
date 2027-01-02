@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import { resolveFiles } from '@nuxt/kit'
 import { CollectedFile, Collector } from './index'
 import type { TemplateDependency } from '../templates/defineTemplate'
@@ -76,16 +77,23 @@ export class FeatureCollector extends Collector<CollectedFeatureFile> {
 
   private disabledFeatures = new Set<string>()
 
-  private srcFromModule: string
-  private srcFromBlokkliDir: string
+  /**
+   * Where a feature's component can be, as absolute patterns: the module's
+   * own features, the project's `blokkli/features`, and `featureImports` (a
+   * path or a pattern of the project's config, relative to its source
+   * folder, or a module's absolute path).
+   */
+  private patterns: string[]
 
   constructor(helper: ModuleHelper) {
     super(helper)
-    this.srcFromModule = helper.resolvers.module.resolve(
-      './runtime/editor/features',
-    )
-
-    this.srcFromBlokkliDir = helper.resolvers.root.resolve('./blokkli/features')
+    this.patterns = [
+      helper.resolvers.module.resolve('./runtime/editor/features/*/index.vue'),
+      helper.resolvers.root.resolve('./blokkli/features/*/index.vue'),
+      ...(helper.options.featureImports ?? []).map((pattern) =>
+        resolve(helper.paths.srcDir, pattern),
+      ),
+    ]
   }
 
   public getEnabledFeatures(): ExtractedFeatureDefinition[] {
@@ -97,37 +105,11 @@ export class FeatureCollector extends Collector<CollectedFeatureFile> {
   }
 
   override async init() {
-    const builtinFeatures = await resolveFiles(
-      this.srcFromModule,
-      ['*/index.vue'],
-      {
-        followSymbolicLinks: false,
-      },
-    )
+    const files = await resolveFiles(this.helper.paths.srcDir, this.patterns, {
+      followSymbolicLinks: false,
+    })
 
-    const blokkliDirFeatures = await resolveFiles(
-      this.srcFromBlokkliDir,
-      ['*/index.vue'],
-      {
-        followSymbolicLinks: false,
-      },
-    )
-
-    const customFeatures = this.helper.options.featureImports
-      ? await resolveFiles(
-          this.helper.paths.srcDir,
-          this.helper.options.featureImports,
-          {
-            followSymbolicLinks: false,
-          },
-        )
-      : []
-
-    await Promise.all(
-      [...builtinFeatures, ...blokkliDirFeatures, ...customFeatures].map((v) =>
-        this.addFile(v),
-      ),
-    )
+    await Promise.all(files.map((v) => this.addFile(v)))
 
     const features = [...this.files.values()]
 
@@ -154,11 +136,13 @@ export class FeatureCollector extends Collector<CollectedFeatureFile> {
     return new CollectedFeatureFile(filePath, fileContents)
   }
 
+  /**
+   * The files that `init()` collects, and no others. A watched file that
+   * doesn't apply is taken out of the collection: a project's feature would
+   * be gone from the dev server when its file changes.
+   */
   public override applies(filePath: string): Promise<boolean> {
-    return Promise.resolve(
-      filePath.startsWith(this.srcFromModule) ||
-        micromatch.isMatch(filePath, 'icon-blokkli-*.svg'),
-    )
+    return Promise.resolve(micromatch.isMatch(filePath, this.patterns))
   }
 
   override getDependencyTypes(): TemplateDependency[] {

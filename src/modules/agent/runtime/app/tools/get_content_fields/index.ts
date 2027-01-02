@@ -22,10 +22,23 @@ const readOnlySchema = z
   .optional()
   .describe('The user may not change this field')
 
+const textLabelSchema = z
+  .string()
+  .describe('Human-readable field label: what the text is for')
+
+const isDefaultSchema = z
+  .boolean()
+  .optional()
+  .describe(
+    "The value is the fragment's default: no text is stored. Writing an empty value keeps showing the default",
+  )
+
 const fieldSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('plain').describe('Plain text field'),
+    label: textLabelSchema,
     currentValue: z.string().describe('Current field value'),
+    isDefault: isDefaultSchema,
     required: z.boolean().describe('Whether this field is required'),
     maxLength: z
       .number()
@@ -34,7 +47,9 @@ const fieldSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('markup').describe('Rich text / HTML field'),
+    label: textLabelSchema,
     currentValue: z.string().describe('Current field value'),
+    isDefault: isDefaultSchema,
     required: z.boolean().describe('Whether this field is required'),
     maxLength: z
       .number()
@@ -96,12 +111,11 @@ function addField(
 
 export default defineBlokkliAgentTool({
   name: 'get_content_fields',
+  summary: "Read a paragraph's content fields: its texts, media and links.",
   description:
     'Get all content fields (text, media, links) for a paragraph and optionally its nested children',
   category: 'query',
   lazy: true,
-  volatile: true,
-  prunedSummary: (r) => `fields for ${Object.keys(r || {}).length} paragraphs`,
   modes: ['readonly', 'editing', 'translating', 'review'],
   label($t) {
     return $t('aiAgentGetContentFieldsRunning', 'Getting content fields', {
@@ -133,8 +147,8 @@ export default defineBlokkliAgentTool({
         uuid: entityUuid,
       }
 
-      const editableConfigs = types.editableFieldConfig
-        .forEntityTypeAndBundle(entityType, entityBundle)
+      const editableConfigs = types
+        .getEditableFields(entityHost)
         .filter((f) => f.type !== 'table')
 
       for (const config of editableConfigs) {
@@ -149,7 +163,9 @@ export default defineBlokkliAgentTool({
 
         addField(result, entityUuid, config.name, {
           type: read.fieldType,
+          label: config.label,
           currentValue: read.value,
+          ...(read.isDefault ? { isDefault: true } : {}),
           required: config.required,
           maxLength: config.maxLength,
           ...readOnly(entityHost, config.name),
@@ -189,15 +205,13 @@ export default defineBlokkliAgentTool({
         ctx.itemEntityType,
         block.bundle,
       )) {
-        const config = types.editableFieldConfig.forName(
-          ctx.itemEntityType,
-          block.bundle,
-          f.fieldName,
-        )
+        const config = types.getEditableField(blockHost, f.fieldName)
 
         addField(result, blockUuid, f.fieldName, {
           type: f.fieldType,
+          label: config?.label || f.fieldName,
           currentValue: f.value,
+          ...(f.isDefault ? { isDefault: true } : {}),
           required: config?.required ?? false,
           maxLength: config?.maxLength ?? 0,
           ...readOnly(blockHost, f.fieldName),

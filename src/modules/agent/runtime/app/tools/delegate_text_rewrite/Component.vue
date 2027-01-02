@@ -5,7 +5,7 @@
     :title="streamingTitle"
     @cancel="onCancel"
   >
-    <div class="flex flex-col gap-3 px-10 py-10">
+    <div class="flex flex-col gap-3 p-10">
       <div
         v-for="field in fieldStates"
         :key="field.uuid + field.fieldName"
@@ -13,11 +13,22 @@
         :class="{
           'text-accent-700 font-medium': field.status === 'streaming',
           'text-lime-dark': field.status === 'done',
+          'text-yellow-dark': isWithoutText(field.status),
         }"
       >
         <Icon
           v-if="field.status === 'done'"
           name="bk_mdi_check"
+          class="size-15"
+        />
+        <Icon
+          v-else-if="field.status === 'cut_off'"
+          name="bk_mdi_content_cut"
+          class="size-15"
+        />
+        <Icon
+          v-else-if="isWithoutText(field.status)"
+          name="bk_mdi_error"
           class="size-15"
         />
         <Icon
@@ -38,7 +49,33 @@
     editable
     @apply="applySelected"
     @cancel="rejectAllFromApproval"
-  />
+  >
+    <!-- The approval offers fewer fields than were asked for. Said in its
+         panel, which covers the conversation. -->
+    <template v-if="hasNotices" #notices>
+      <NoticeBubble
+        v-if="cutOffCount > 0"
+        icon="bk_mdi_content_cut"
+        :text="cutOffText"
+        data-test="agent-rewrite-cut-off"
+        :data-test-count="cutOffCount"
+      />
+      <NoticeBubble
+        v-if="failedCount > 0"
+        :icon="refused ? 'bk_mdi_block' : 'bk_mdi_error'"
+        :text="failedText"
+        :data-test="refused ? 'agent-rewrite-refused' : 'agent-rewrite-failed'"
+        :data-test-count="failedCount"
+      />
+      <NoticeBubble
+        v-if="unusedCount > 0"
+        icon="bk_mdi_error"
+        :text="unusedText"
+        data-test="agent-rewrite-unused"
+        :data-test-count="unusedCount"
+      />
+    </template>
+  </DiffApproval>
 
   <ToolCard
     v-if="phase === 'error'"
@@ -51,13 +88,14 @@
 </template>
 
 <script lang="ts" setup>
-import { useBlokkli, ref, onMounted, onBeforeUnmount } from '#imports'
+import { useBlokkli, computed, ref, onMounted, onBeforeUnmount } from '#imports'
 import { Icon, DiffApproval } from '#blokkli/editor/components'
 import {
   segmentsHaveChanges,
   splitIntoSegments,
 } from '#blokkli/editor/helpers/diff'
 import ToolCard from '../../features/agent/Panel/ToolCard/index.vue'
+import NoticeBubble from '../../components/Conversation/Item/NoticeBubble/index.vue'
 import type {
   McpToolContext,
   ComponentToolResult,
@@ -68,6 +106,8 @@ import { applyOperations } from '../helpers'
 import {
   applyFieldDiffs,
   rejectedWithoutReasonMessage,
+  rejectedFieldLines,
+  rejectedSegmentLine,
   partialRejectionGuidance,
   skippedFieldsMessage,
   appendAgentNote,
@@ -78,7 +118,20 @@ import type {
   DiffApplyPayload,
 } from '#blokkli/editor/components/DiffApproval/types'
 import type { FieldDiffDetailItem } from '../../components/FieldDiffDetails/index.vue'
-import { useFieldRewriteStream } from './useFieldRewriteStream'
+import { useFieldRewriteStream, type FieldState } from './useFieldRewriteStream'
+import {
+  outdatedAmong,
+  stillOutdatedMessage,
+} from '../../helpers/outdatedTranslations'
+import {
+  cutOffFieldsMessage,
+  failedFieldsMessage,
+  partlyUnmatchedMessage,
+  refusedFieldsMessage,
+  unchangedFieldsMessage,
+  unmatchedFieldsMessage,
+  unreadFieldsMessage,
+} from './unfinishedNotes'
 
 const props = defineProps<{
   context: McpToolContext
@@ -99,20 +152,99 @@ const { $t, state } = blokkli
 // Appended to every terminal agentMessage so the agent learns what was skipped.
 const skippedNote = skippedFieldsMessage(props.params.skipped)
 
+/**
+ * A terminal message for the model, with what it has to know whatever the
+ * outcome: the fields that have no new text since a response was cut off, a
+ * request failed or the provider declined it, those that a complete response
+ * had no edit for that
+ * could be used, the edits that found nothing to replace, and the references
+ * that were skipped.
+ */
+function withNotes(message: string | undefined): string | undefined {
+  const notes = [
+    cutOffFieldsMessage(unfinished('cut_off'), cutOffRequested()),
+    refused.value
+      ? refusedFieldsMessage(unfinished('failed'))
+      : failedFieldsMessage(unfinished('failed'), failure()),
+    unreadFieldsMessage(unfinished('unread')),
+    unmatchedFieldsMessage(unfinished('unmatched')),
+    partlyUnmatchedMessage(
+      partlyUnmatched().map((fs) => ({
+        uuid: fs.uuid,
+        fieldName: fs.fieldName,
+        unmatched: fs.unmatched,
+        edits: fs.operations.length,
+      })),
+    ),
+    skippedNote,
+  ]
+  return notes.reduce(appendAgentNote, message)
+}
+
+/** Whether a field ended without a new text, though one may have been meant. */
+function isWithoutText(status: FieldState['status']): boolean {
+  return (
+    status === 'failed' ||
+    status === 'cut_off' ||
+    status === 'unmatched' ||
+    status === 'unread'
+  )
+}
+
 function emitDone(result: ComponentToolResult<StreamTextFieldsResult>): void {
   emit('done', {
     ...result,
-    agentMessage: appendAgentNote(result.agentMessage, skippedNote),
+    agentMessage: withNotes(result.agentMessage),
   })
 }
 
-/** The backend rejected the values: the tool ends with an error. */
+/** Nothing was written: the tool ends with an error. */
 function emitFailure(failure: string): void {
-  emit('done', { error: appendAgentNote(failure, skippedNote) ?? failure })
+  emit('done', { error: withNotes(failure) ?? failure })
 }
 
 const completedItems = ref<ApprovalItem[]>([])
 const beforeValues = new Map<number, string>()
+
+// A translation that is made from the source language: the writer keeps a
+// field's translation that is still right.
+const keepsTranslations =
+  props.params.template === 'translate' &&
+  props.params.fields.some((field) => field.sourceValue !== undefined)
+
+/**
+ * What the model is told about the fields of the request that the approval
+ * didn't offer since the writer left them as they are: it left them out of
+ * a complete response, or wrote the text they had.
+ */
+function unchangedNote(): string | undefined {
+  const offered = new Set(
+    completedItems.value.map((item) => `${item.uuid}:${item.fieldName}`),
+  )
+  const unchanged = fieldStates.filter(
+    (fs) =>
+      (fs.status === 'done' || fs.status === 'pending') &&
+      !offered.has(`${fs.uuid}:${fs.fieldName}`),
+  )
+  return unchangedFieldsMessage(unchanged.length, keepsTranslations)
+}
+
+/**
+ * What the model is told after a translation from the source language about
+ * the request's paragraphs that the editor still marks as outdated: a new
+ * text doesn't clear the mark, and it is the user's to clear.
+ */
+function outdatedNote(): string | undefined {
+  if (!keepsTranslations) return undefined
+  return stillOutdatedMessage(
+    outdatedAmong(
+      blokkli.blocks.getBlock,
+      props.params.fields.map((field) => field.uuid),
+      blokkli.context.value.language,
+    ),
+    !!blokkli.adapter.markTranslationUpToDate,
+  )
+}
 
 // The streaming subsystem (SSE transport, markup buffering, live-DOM overrides,
 // readability retry) lives in the composable. `transitionToApproval` is the seam
@@ -134,7 +266,57 @@ const {
   restoreAll,
   abort,
   dispose,
+  unfinished,
+  partlyUnmatched,
+  cutOffRequested,
+  failure,
+  refused,
 } = stream
+
+// What the approval says when it offers fewer fields than were asked for.
+const cutOffCount = computed(() => unfinished('cut_off').length)
+const failedCount = computed(() => unfinished('failed').length)
+// The request failed, or the provider's safeguards declined it.
+const failedText = computed(() =>
+  (refused.value
+    ? $t(
+        'aiAgentDelegateRewriteRefusedFields',
+        "Fields not rewritten: @count of @total. The model's provider declined the request.",
+      )
+    : $t(
+        'aiAgentDelegateRewriteFailedFields',
+        'Fields not rewritten: @count of @total. The request failed.',
+      )
+  )
+    .replace('@count', String(failedCount.value))
+    .replace('@total', String(props.params.fields.length)),
+)
+const cutOffText = computed(() =>
+  $t(
+    'aiAgentDelegateRewriteCutOff',
+    'Fields not rewritten: @count of @total. The response reached its length limit.',
+  )
+    .replace('@count', String(cutOffCount.value))
+    .replace('@total', String(props.params.fields.length)),
+)
+// The response was complete, and these fields have no new text all the same:
+// their edits found nothing to replace, or a part of the response was no edit.
+const unusedCount = computed(
+  () => unfinished('unmatched').length + unfinished('unread').length,
+)
+const unusedText = computed(() =>
+  $t(
+    'aiAgentDelegateRewriteUnusedFields',
+    'Fields not rewritten: @count of @total. A part of the response could not be applied.',
+  )
+    .replace('@count', String(unusedCount.value))
+    .replace('@total', String(props.params.fields.length)),
+)
+
+/** Whether the approval has something to say above its list. */
+const hasNotices = computed<boolean>(
+  () => cutOffCount.value > 0 || failedCount.value > 0 || unusedCount.value > 0,
+)
 
 function transitionToApproval() {
   let idCounter = 0
@@ -192,13 +374,40 @@ function transitionToApproval() {
   }
 
   if (items.length === 0) {
-    // No changes — restore and finish.
     restoreAll()
+    const endedEarly = failedCount.value > 0 || cutOffCount.value > 0
+    const unfinishedText = failedCount.value
+      ? failedText.value
+      : cutOffCount.value
+        ? cutOffText.value
+        : unusedCount.value
+          ? unusedText.value
+          : undefined
+    // No field was written in full: the rewrite failed.
+    if (unfinishedText && !fieldStates.some((fs) => fs.status === 'done')) {
+      emitFailure(
+        endedEarly
+          ? 'The rewrite produced no complete text.'
+          : 'The rewrite produced no edit that could be applied.',
+      )
+      return
+    }
+    // No changes: in no field, or in none of those that were written in full.
+    // No approval says how many weren't, so the tool's row does.
     emitDone({
       acceptedCount: 0,
       rejectedByUser: {},
-      label: $t('aiAgentDelegateRewriteNoChanges', 'No changes detected'),
-      agentMessage: 'The rewriting produced no changes to any fields.',
+      label:
+        unfinishedText ??
+        $t('aiAgentDelegateRewriteNoChanges', 'No changes detected'),
+      agentMessage: unfinishedText
+        ? 'The rewriting produced no changes to the fields it completed.'
+        : keepsTranslations
+          ? appendAgentNote(
+              'The rewriting produced no changes to any fields: the writer found that every translation still says what the text in the source language says.',
+              outdatedNote(),
+            )
+          : 'The rewriting produced no changes to any fields.',
     })
     return
   }
@@ -244,13 +453,15 @@ function rejectAllFromApproval() {
     acceptedCount: 0,
     rejectedByUser,
     label: $t('aiAgentDelegateRewriteAllRejected', 'All changes rejected'),
-    agentMessage:
+    agentMessage: appendAgentNote(
       'All proposed changes were rejected by the user. Ask the user what they would like to change instead.',
+      unchangedNote(),
+    ),
   })
 }
 
 async function applySelected(data: DiffApplyPayload) {
-  const { selected, reasons, edited, atomicItemIds } = data
+  const { selected, reasons, edited } = data
 
   const {
     acceptedCount,
@@ -260,13 +471,11 @@ async function applySelected(data: DiffApplyPayload) {
     editedFields,
     failure,
   } = await applyFieldDiffs(
-    blokkli,
-    props.context.adapter,
+    props.context,
     completedItems.value,
     selected,
     reasons,
     edited,
-    atomicItemIds,
   )
 
   if (failure) {
@@ -328,20 +537,16 @@ async function applySelected(data: DiffApplyPayload) {
       parts.push(
         `- ${item.uuid} "${item.fieldName}": ${accepted}/${total} chunks accepted`,
       )
-      for (const seg of rejectedSegments) {
-        const reasonText = seg.reasonForRejection
-          ? ` (reason: ${seg.reasonForRejection})`
-          : ' (no reason given)'
-        parts.push(`  · rejected <${seg.tag}> (${seg.status})${reasonText}`)
-      }
+      parts.push(...rejectedSegments.map(rejectedSegmentLine))
     }
   }
 
-  // Fully rejected fields: nothing written, no partial info.
+  // Rejected fields: nothing written. One whose chunks were rejected for
+  // reasons that differ has them chunk by chunk.
   const fullyRejected = completedItems.value
     .map((item) => {
       const entry = rejectedByUser[item.uuid]?.[item.fieldName]
-      if (!entry || entry.partial || appliedByItemId[item.id] !== undefined) {
+      if (!entry || appliedByItemId[item.id] !== undefined) {
         return null
       }
       return { item, entry }
@@ -353,10 +558,7 @@ async function applySelected(data: DiffApplyPayload) {
   if (fullyRejected.length > 0) {
     parts.push('Rejected fields:')
     for (const { item, entry } of fullyRejected) {
-      const reasonText = entry.reasonForRejection
-        ? ` (reason: ${entry.reasonForRejection})`
-        : ' (no reason given)'
-      parts.push(`- ${item.uuid} "${item.fieldName}"${reasonText}`)
+      parts.push(...rejectedFieldLines(item.uuid, item.fieldName, entry))
     }
   }
 
@@ -371,6 +573,13 @@ async function applySelected(data: DiffApplyPayload) {
   if (editedFields.length > 0) {
     agentMessage +=
       '\n\nThe manually revised fields show what the user wanted instead of your suggestion — treat them as feedback on wording and style and calibrate future suggestions accordingly.'
+  }
+
+  agentMessage = appendAgentNote(agentMessage, unchangedNote()) ?? agentMessage
+
+  // Not while the user rejected a text: the translation isn't settled yet.
+  if (!Object.keys(rejectedByUser).length) {
+    agentMessage = appendAgentNote(agentMessage, outdatedNote()) ?? agentMessage
   }
 
   const _details: FieldDiffDetailItem[] = completedItems.value
@@ -417,10 +626,14 @@ async function applySelected(data: DiffApplyPayload) {
     agentMessage,
     historyIndex: state.currentMutationIndex.value,
     _details,
-    // Let the agent respond if anything was rejected, skipped or manually
-    // revised, so it can retry references and calibrate to the revisions.
+    // Let the agent respond if anything was rejected, skipped, left without
+    // a new text or manually revised, so it can retry and calibrate.
     _skipLlmResponse:
-      !anyRejection && !skippedNote && editedFields.length === 0,
+      !anyRejection &&
+      !skippedNote &&
+      !cutOffCount.value &&
+      !failedCount.value &&
+      editedFields.length === 0,
   })
 }
 

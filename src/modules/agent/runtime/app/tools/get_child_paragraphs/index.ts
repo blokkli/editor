@@ -36,19 +36,12 @@ export const resultSchema = z.object({
 
 export default defineBlokkliAgentTool({
   name: 'get_child_paragraphs',
+  summary:
+    'The fields of the page or of a paragraph, with the paragraphs in them.',
   description:
     'Get all child fields and paragraphs for the page or a paragraph. Returns parent objects ready for use with add_paragraphs. Use this to understand structure before adding paragraphs.',
   category: 'query',
   lazy: true,
-  volatile: true,
-  prunedSummary: (r) => {
-    const fieldCount = Object.keys(r.fields).length
-    const paragraphCount = Object.values(r.fields).reduce(
-      (s, f) => s + f.paragraphs.length,
-      0,
-    )
-    return `${paragraphCount} paragraphs across ${fieldCount} fields`
-  },
   modes: ['readonly', 'editing', 'translating', 'review'],
   label($t) {
     return $t('aiAgentGetChildBlocks', 'Get child blocks')
@@ -81,10 +74,11 @@ export default defineBlokkliAgentTool({
     }
 
     // Get all defined fields for this bundle (includes empty fields)
-    const fieldConfigs = types.fieldConfig.forEntityTypeAndBundle(
-      parentEntityType,
-      parentBundle,
-    )
+    // Only the fields that blökkli manages: another one is outside the edit
+    // state, so it has no paragraphs here and takes none.
+    const fieldConfigs = types.fieldConfig
+      .forEntityTypeAndBundle(parentEntityType, parentBundle)
+      .filter((field) => field.canEdit)
 
     // If no field configs found for a block (not page), return informative message
     if (fieldConfigs.length === 0 && !isPage && params.uuid) {

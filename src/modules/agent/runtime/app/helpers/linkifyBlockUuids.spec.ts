@@ -55,8 +55,27 @@ describe('linkifyBlockUuids', () => {
     expect(linkifyBlockUuids(input, resolver, DELETED)).toBe(input)
   })
 
-  it('does not touch UUIDs inside an inline code span', () => {
-    const input = 'literal `' + UUID_A + '` here'
+  // A model writes an identifier as code: the reference is meant all the same.
+  it("renders a code span that holds one block's UUID as the link", () => {
+    expect(
+      linkifyBlockUuids(`The table is \`${UUID_A}\`.`, resolver, DELETED),
+    ).toBe(
+      `The table is <a class="bk-agent-block-ref" href="#${UUID_A}">Text Block</a>.`,
+    )
+    expect(linkifyBlockUuids(`\` ${UUID_B} \``, resolver, DELETED)).toBe(
+      `<a class="bk-agent-block-ref" href="#${UUID_B}">Image Card</a>`,
+    )
+  })
+
+  it('does not touch a code span that holds more than the UUID', () => {
+    const input = 'literal `uuid: ' + UUID_A + '` and `' + UUID_A + ',` here'
+    expect(linkifyBlockUuids(input, resolver, DELETED)).toBe(input)
+  })
+
+  // Code shows a value as it is: one that is no block of the page (the
+  // page's own UUID, a media's) isn't a block that was deleted.
+  it('does not touch a code span whose UUID is no block of the page', () => {
+    const input = 'The page is `' + UUID_UNKNOWN + '`.'
     expect(linkifyBlockUuids(input, resolver, DELETED)).toBe(input)
   })
 

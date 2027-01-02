@@ -3,11 +3,12 @@ import type { Page } from 'playwright-core'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { MockScript } from '#blokkli/agent/shared/types'
 import {
+  expectAgentTokenUsage,
   openAgentPanel,
   submitAgentPrompt,
   waitForAgentReply,
 } from '../../support/agent'
-import { applyDiff } from '../../support/diff'
+import { applyDiff, cancelDiff } from '../../support/diff'
 import { nextMutation } from '../../support/mutations'
 import {
   resetSandbox,
@@ -62,22 +63,6 @@ async function startRewrite(page: Page): Promise<void> {
     .waitFor({ state: 'visible' })
 }
 
-/** The conversation's token counts, in the agent's menu "Show more". */
-async function expectTokenUsage(
-  page: Page,
-  expected: typeof USAGE,
-): Promise<void> {
-  await page.locator('[data-test="agent-more"]').click()
-  const usage = page.locator('[data-test="agent-token-usage"]')
-  await usage.waitFor({ state: 'visible' })
-  await expect
-    .poll(async () => ({
-      inputTokens: Number(await usage.getAttribute('data-test-input-tokens')),
-      outputTokens: Number(await usage.getAttribute('data-test-output-tokens')),
-    }))
-    .toEqual(expected)
-}
-
 /**
  * The tokens of a field edit stream (`delegate_text_rewrite`) count in the
  * conversation's usage however the tool ends: the stream spent them.
@@ -110,7 +95,7 @@ describe('agent: the usage of a field edit stream', async () => {
     await stored
     await waitForAgentReply(page, 'Rewritten.')
 
-    await expectTokenUsage(page, USAGE)
+    await expectAgentTokenUsage(page, USAGE)
   })
 
   it('counts the tokens of a rewrite that Drupal rejects', async () => {
@@ -128,20 +113,23 @@ describe('agent: the usage of a field edit stream', async () => {
     await waitForAgentReply(page, 'Not written.')
     await expect.poll(() => block.textContent()).toBe(before)
 
-    await expectTokenUsage(page, USAGE)
+    await expectAgentTokenUsage(page, USAGE)
   })
 
-  it('counts the tokens of a rewrite that is stopped during its approval', async () => {
+  // The approval's panel covers the conversation, with its stop button: the
+  // way out of an approval is its own "Cancel".
+  it('counts the tokens of a rewrite that is cancelled at its approval', async () => {
     page = await openEditor(sandbox, 'Anna Keller', BLOCKS_EDITOR_PATH, {
-      mockScript: rewriteScript('Never applied', 'Unreachable.'),
+      mockScript: rewriteScript('Never applied', 'Then not.'),
     })
     await startRewrite(page)
 
-    await page.locator('[data-test="agent-cancel"]').click()
+    await cancelDiff(page)
     await page
       .locator('[data-test="diff-approval-apply"]')
       .waitFor({ state: 'detached' })
+    await waitForAgentReply(page, 'Then not.')
 
-    await expectTokenUsage(page, USAGE)
+    await expectAgentTokenUsage(page, USAGE)
   })
 })

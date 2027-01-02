@@ -19,7 +19,7 @@
     <div
       v-if="dropIndex !== null"
       data-reorder-indicator
-      class="absolute left-0 right-0 h-2 bg-accent-600 rounded-full pointer-events-none"
+      class="absolute h-2 bg-accent-600 rounded-full pointer-events-none inset-x-0"
       :style="{ top: indicatorTop + 'px' }"
     />
   </div>

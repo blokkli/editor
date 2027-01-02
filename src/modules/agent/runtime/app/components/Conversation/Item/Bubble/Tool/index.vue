@@ -8,7 +8,12 @@
           :name="icon"
           class="shrink-0 size-20 text-mono-500"
         />
-        <span class="flex-1 break-words min-w-0">{{ text }}</span>
+        <!-- A label can have lines: an answer per question of a call. -->
+        <span
+          class="flex-1 break-words min-w-0 whitespace-pre-line"
+          data-test="agent-row-text"
+          >{{ text }}</span
+        >
         <button
           v-if="$slots.default && expandable"
           class="shrink-0 size-18 flex items-center justify-center rounded text-mono-500 hover:text-mono-900 hover:bg-mono-200"
@@ -23,6 +28,18 @@
             }"
           />
         </button>
+      </div>
+      <!-- Below the icon's column: 20px and the gap. -->
+      <div
+        v-if="detail"
+        class="pl-25 pt-3 text-sm text-mono-600 whitespace-pre-line break-words"
+        data-test="agent-row-detail"
+      >
+        {{ detail }}
+      </div>
+      <!-- What the tool made for the user to look at: always in view. -->
+      <div v-if="$slots.below" class="pl-25 pt-5">
+        <slot name="below" />
       </div>
       <TransitionHeight
         v-if="$slots.default && expandable"
@@ -46,6 +63,8 @@ import { Icon, StatusIcon, TransitionHeight } from '#blokkli/editor/components'
 
 defineProps<{
   text: string
+  /** A second line, always in view: the user's own words that belong to it. */
+  detail?: string
   icon?: BlokkliIcon
   status?: 'pending' | 'active' | 'success' | 'error'
   expandable?: boolean

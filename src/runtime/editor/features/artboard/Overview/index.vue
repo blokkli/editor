@@ -10,7 +10,7 @@
   >
     <div
       ref="overviewArtboardEl"
-      class="bg-white absolute top-0 left-0 outline-mono-400 outline-1 outline pointer-events-none overflow-hidden"
+      class="bg-white absolute top-0 left-0 outline-mono-400 outline pointer-events-none overflow-hidden"
     >
       <canvas ref="canvas" class="absolute top-0 left-0 size-full" />
     </div>

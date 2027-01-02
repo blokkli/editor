@@ -1,18 +1,32 @@
-import { ref, watch, type Ref } from '#imports'
+import { computed, ref, watch, type ComputedRef, type Ref } from '#imports'
 import type {
   Attachment,
   PreSeededToolResult,
   AutoExecuteTool,
+  UserConversationItem,
 } from '#blokkli/agent/app/types'
 import type {
+  ImageUpload,
   ServerMessage,
   PageContext,
+  RestoreRefusal,
+  RoutingResponse,
   SelectedBlock,
-  UsageTurn,
+} from '#blokkli/agent/shared/types'
+import {
+  MAX_MESSAGE_IMAGES,
+  MAX_PROMPT_LENGTH,
 } from '#blokkli/agent/shared/types'
 import type { BlokkliApp } from '#blokkli/editor/types/app'
+import { emitMessage } from '#blokkli/editor/events'
 import type { FullBlokkliAdapter } from '#blokkli/editor/adapter'
 import { enableMock, mcpTools, routeRoute } from '#blokkli-build/agent-client'
+import {
+  attachedImages,
+  conversationImages,
+  hasWords,
+  promptWithAttachments,
+} from '#blokkli/agent/app/helpers/attachments'
 import { buildPageContext } from '#blokkli/agent/app/helpers/buildPageContext'
 import { snapshotSelectedBlocks } from '#blokkli/agent/app/helpers/snapshotSelectedBlocks'
 import { snapshotPageState } from '#blokkli/agent/app/helpers/snapshotPageState'
@@ -22,12 +36,18 @@ import {
   readMockScript,
   restoresConversation,
 } from '#blokkli/agent/app/helpers/mockScript'
+import { isHistorySnapshotReachable } from '#blokkli/agent/app/helpers/historySignature'
 import {
-  computeHistorySignature,
-  isHistorySnapshotReachable,
-} from '#blokkli/agent/app/helpers/historySignature'
+  lostMessages,
+  messageToReturn,
+} from '#blokkli/agent/app/helpers/lostMessage'
+import type { PageChangesTracker } from '#blokkli/agent/app/helpers/pageChanges'
 import type { SocketProvider } from './socketProvider'
-import type { ConversationProvider } from './conversationProvider'
+import type {
+  ConversationProvider,
+  ParsedConversation,
+} from './conversationProvider'
+import type { ImagesProvider } from './imagesProvider'
 import type { PlanProvider } from './planProvider'
 import type { ToolsProvider } from './toolsProvider'
 
@@ -41,10 +61,10 @@ export type SendPromptOptions = {
   preSeededResults?: PreSeededToolResult[]
   autoExecuteTools?: AutoExecuteTool[]
   /**
-   * When set, the server truncates Session.messages at the Nth real user
-   * turn (0-based) before processing this prompt. Used by retry/edit.
+   * The message this one replaces (a retry or an edit), by the id the
+   * server recorded it under: the server removes it and what followed it.
    */
-  rollbackToUserMessageIndex?: number
+  replaces?: string
   /**
    * Id of the prompt definition that triggered this send, if any. Stored on
    * the user message so retry can re-run `preExecute` against current
@@ -53,16 +73,50 @@ export type SendPromptOptions = {
   promptId?: string
 }
 
-type PendingInit = {
-  toolNames: string[]
-  pageContext: PageContext
+/** A conversation as the adapter has it stored. */
+type StoredConversation = { uuid: string; parsed: ParsedConversation }
+
+/**
+ * A stored conversation that the server is asked for: the one the panel
+ * opens with (`open`), one the user picks from the list (`switch`), or the
+ * one the panel shows, after the connection closed (`reconnect`).
+ */
+type PendingRestore = StoredConversation & {
+  origin: 'open' | 'switch' | 'reconnect'
 }
 
 export type AgentOrchestrator = {
+  /**
+   * The agent takes messages: the connection has its session on the server,
+   * and the panel and the server hold the same conversation. Not while a
+   * stored conversation is asked for.
+   */
   isReady: Ref<boolean>
+  /** The panel has what it opens with: it's shown from then on. */
   hasBeenReady: Ref<boolean>
   isProcessing: Ref<boolean>
   isThinking: Ref<boolean>
+  /** What the agent is doing while it thinks: a tool whose call it writes. */
+  thinkingLabel: Ref<string | null>
+  /**
+   * What the user is writing in the panel's input, and what they attached
+   * to it. Here, so that a message which a closed connection lost can be
+   * given back.
+   */
+  draft: Ref<string>
+  draftAttachments: Ref<Attachment[]>
+  /**
+   * Attaches images to what the user is writing. Tells the user about a file
+   * that isn't an image to the browser, and when there are too many.
+   */
+  attachImages: (files: File[]) => Promise<void>
+  /** Images are being attached: the message isn't complete without them. */
+  isAttaching: ComputedRef<boolean>
+  /**
+   * Whether a message isn't longer than the server takes, as the model gets
+   * it. Tells the user when it is.
+   */
+  checkLength: (prompt: string) => boolean
 
   connect: () => void
   disconnect: () => void
@@ -73,6 +127,16 @@ export type AgentOrchestrator = {
   cancel: () => void
   newConversation: () => void
   getTranscript: () => void
+  /**
+   * What the routing would load for a message that began a conversation
+   * now: on this page, in its edit mode, with paragraphs of these types
+   * selected (none by default). It sends and loads nothing. Null until the
+   * agent has the page's context.
+   */
+  route: (
+    prompt: string,
+    selectedBundles?: string[],
+  ) => Promise<RoutingResponse | null>
 
   switchConversation: (id: string) => Promise<void>
   deleteConversation: (id: string) => Promise<void>
@@ -128,6 +192,9 @@ function buildSendContext(options: SendPromptOptions) {
  * Routing calls the model with the server's key, so it needs a fresh token
  * from the adapter, like the WebSocket. Without one, there's no routing.
  *
+ * It's told the types of the selected paragraphs (`selectedBundles`, empty
+ * when nothing is selected): what "this" in the message is.
+ *
  * When `enableMock` is on and a mock script is active, we forward its routing
  * entry (or an empty one) in the body so the server can short-circuit and
  * return it without touching the configured LLM. The full HTTP round-trip
@@ -137,12 +204,13 @@ function buildSendContext(options: SendPromptOptions) {
 async function fetchRouting(
   adapter: FullBlokkliAdapter<any>,
   prompt: string,
+  selectedBundles: string[],
   toolNames: string[],
   pageContext: PageContext,
-): Promise<{ tools: string[]; skills: string[]; usage: UsageTurn | null }> {
-  const empty = { tools: [], skills: [], usage: null }
+): Promise<RoutingResponse> {
+  const empty = { tools: [], skills: [], language: null, usage: null }
   try {
-    const authToken = await adapter.getAgentAuthToken?.()
+    const authToken = await adapter.getAuthToken?.('agent')
     if (!authToken) {
       return empty
     }
@@ -153,6 +221,7 @@ async function fetchRouting(
       body: JSON.stringify({
         authToken,
         prompt,
+        selectedBundles,
         toolNames,
         pageContext,
         mockRouting,
@@ -161,11 +230,7 @@ async function fetchRouting(
     if (!response.ok) {
       return empty
     }
-    return (await response.json()) as {
-      skills: string[]
-      tools: string[]
-      usage: UsageTurn | null
-    }
+    return (await response.json()) as RoutingResponse
   } catch {
     // Routing failed — proceed without preloaded skills/tools.
     return empty
@@ -180,6 +245,8 @@ export default function agentProvider({
   conversation,
   plan,
   tools,
+  images,
+  pageChanges,
 }: {
   app: BlokkliApp
   adapter: FullBlokkliAdapter<any>
@@ -188,6 +255,8 @@ export default function agentProvider({
   conversation: ConversationProvider
   plan: PlanProvider
   tools: ToolsProvider
+  images: ImagesProvider
+  pageChanges: PageChangesTracker
 }): AgentOrchestrator {
   const { ui } = app
 
@@ -195,10 +264,52 @@ export default function agentProvider({
   const hasBeenReady = ref(false)
   const isProcessing = ref(false)
   const isThinking = ref(false)
+  const thinkingLabel = ref<string | null>(null)
+  const draft = ref('')
+  const draftAttachments = ref<Attachment[]>([])
+  const attaching = ref(0)
+  const isAttaching = computed(() => attaching.value > 0)
 
   let pendingPrompt: SendPromptOptions | null = null
-  let pendingInit: PendingInit | null = null
   let sentToolNames: string[] = []
+  /** The item of the user's message that the agent is working on. */
+  let inFlight: string | null = null
+  /**
+   * The item of the message that the agent was working on when the
+   * connection closed. Kept over attempts to connect that fail, until the
+   * connection that is back has settled what the panel shows.
+   */
+  let interrupted: string | null = null
+  /**
+   * The user stopped the response, and the server hasn't confirmed it yet
+   * (`done`): it records first what the response did, which can wait for a
+   * tool that still runs.
+   */
+  let isStopping = false
+  /**
+   * How many "new conversation" messages the server hasn't answered yet.
+   * Until it has, what arrives is the earlier conversation's: sent before
+   * the server knew of the new one.
+   */
+  let unansweredStarts = 0
+  /**
+   * How many connections have closed. What begins with a connection and finds
+   * another count when it goes on belongs to an earlier one.
+   */
+  let closedConnections = 0
+  /** The server has this connection's session: `init` was sent. */
+  let isInitialised = false
+  /**
+   * The stored conversation that the server is asked for. The panel shows
+   * it once the server has accepted it, and stays as it is otherwise.
+   */
+  let pendingRestore: PendingRestore | null = null
+  /**
+   * Counts what ends a restore that is under way: the connection's close,
+   * and a panel that the user cleared. A restore that finds another count
+   * when its conversation is loaded goes no further.
+   */
+  let restoreTicket = 0
 
   // Mirror processing state into the editor's transform-blocking flag so
   // editing is disabled while the agent is busy.
@@ -206,14 +317,51 @@ export default function agentProvider({
     ui.setTransform(processing ? agentName : null)
   })
 
+  /**
+   * The server's conversation no longer has the turn of this message: the
+   * provider declined it. The message stays in the panel, without the id
+   * of an entry that is gone, so a retry or an edit of it replaces nothing
+   * there.
+   *
+   * The model knows the page as it was when the message was sent. What the
+   * turn changed before it was declined stays on the page, so what changed
+   * since is reported with the next message, as after a message that was
+   * replaced on a page that couldn't go back.
+   */
+  function declined(itemId: string): void {
+    const item = conversation.items.value.find((it) => it.id === itemId)
+    if (!item || item.type !== 'user') return
+    conversation.forgetUserEntry(itemId)
+    if (
+      item.historyIndexAtSend !== undefined &&
+      item.historySignatureAtSend !== undefined
+    ) {
+      pageChanges.resume({
+        index: item.historyIndexAtSend,
+        signature: item.historySignatureAtSend,
+      })
+    }
+  }
+
   function resetActivityFlags(): void {
     isProcessing.value = false
     isThinking.value = false
+    thinkingLabel.value = null
+    inFlight = null
+    isStopping = false
   }
 
   // Cleanup applied on both intentional disconnect and unexpected close.
   function teardown(): void {
+    closedConnections++
     isReady.value = false
+    isInitialised = false
+    // The next connection's session knows of no earlier conversation, and
+    // answers no question of this one.
+    unansweredStarts = 0
+    restoreTicket++
+    pendingRestore = null
+    if (inFlight) interrupted = inFlight
     resetActivityFlags()
     ui.setTransform(null)
     tools.cancelPending()
@@ -233,6 +381,7 @@ export default function agentProvider({
   // --------------------------------------------------------------------------
 
   async function onSocketOpen(): Promise<void> {
+    const connection = closedConnections
     const { toolNames } = await tools.init()
     sentToolNames = toolNames
 
@@ -245,27 +394,8 @@ export default function agentProvider({
       }
     }
 
-    if (adapter.getAgentAuthToken) {
-      try {
-        const authToken = await adapter.getAgentAuthToken()
-        if (!authToken) {
-          conversation.pushError({ errorType: 'unauthorized' })
-          disconnect()
-          return
-        }
-        // Build pageContext before sending authenticate so pendingInit is
-        // ready when the 'authenticated' response arrives.
-        const pageContext = await buildPageContext(app, contentSearchTabs)
-        tools.setPageContext(pageContext)
-        pendingInit = { toolNames, pageContext }
-        socket.send({ type: 'authenticate', authToken })
-        return
-      } catch (e) {
-        console.error('Failed to obtain agent auth token:', e)
-      }
-    }
-
-    const pageContext = await buildPageContext(app, contentSearchTabs)
+    const pageContext = buildPageContext(app, contentSearchTabs)
+    if (connection !== closedConnections) return
     tools.setPageContext(pageContext)
     sendInit(toolNames, pageContext)
   }
@@ -280,30 +410,38 @@ export default function agentProvider({
       pageContext,
       mockScript: enableMock ? readMockScript() : undefined,
     })
-    isReady.value = true
-    hasBeenReady.value = true
+    isInitialised = true
+
+    // The connection is back: the server's session is a new one.
+    if (hasBeenReady.value) {
+      await resume()
+      return
+    }
 
     // Skip auto-restore if a prompt is already queued — the panel was just
     // opened from a dropdown action and should start fresh. Also skip when
     // the session is mock-driven, unless its script asks for the restore:
-    // tests want a deterministic empty history (the mock provider derives its
-    // turn index from the assistant-message count), and the adapter's
+    // tests want a deterministic empty history (the mock provider's turn is
+    // the number of responses in the conversation), and the adapter's
     // `loadLatest` keys conversations by entity UUID, so multiple parallel
     // mock tests against the same page would otherwise restore each other's
     // state.
     const restores = !enableMock || restoresConversation()
     if (adapter.agentConversations && !pendingPrompt && restores) {
-      const latest = await conversation.loadLatestFromAdapter()
-      if (latest) {
-        conversation.activeConversationId.value = latest.uuid
-        conversation.applyRestoredData(latest.parsed)
-        socket.send({
-          type: 'restore_conversation',
-          state: latest.parsed.serverState,
-        })
-      }
+      await restoreStored('open', conversation.loadLatestFromAdapter)
+      return
     }
 
+    becomeReady()
+  }
+
+  /**
+   * The panel and the server hold the same conversation: the agent takes
+   * messages, and a prompt that waited for it is sent.
+   */
+  function becomeReady(): void {
+    isReady.value = true
+    hasBeenReady.value = true
     if (pendingPrompt) {
       const queued = pendingPrompt
       pendingPrompt = null
@@ -312,64 +450,313 @@ export default function agentProvider({
   }
 
   // --------------------------------------------------------------------------
+  // Stored conversations
+  // --------------------------------------------------------------------------
+
+  /**
+   * Asks the server for a stored conversation. The agent isn't ready until
+   * the server has answered: the panel shows the conversation when the
+   * server has it, so the two never hold different ones.
+   */
+  async function restoreStored(
+    origin: PendingRestore['origin'],
+    load: () => Promise<StoredConversation | null>,
+  ): Promise<void> {
+    const ticket = ++restoreTicket
+    isReady.value = false
+    const stored = await load()
+    // The connection closed, or the user cleared the panel: neither waits
+    // for this conversation any more.
+    if (ticket !== restoreTicket) return
+
+    if (!stored) {
+      // Nothing is stored, or it couldn't be loaded.
+      if (origin === 'reconnect') {
+        startOver()
+      } else if (origin === 'switch') {
+        // The user asked for the one they picked.
+        tellNotOpened()
+      }
+      becomeReady()
+      return
+    }
+
+    // The panel shows all of its images. The server needs those it named:
+    // the others are in what it replaced by a summary.
+    const attached = conversationImages(stored.parsed.conversation)
+    await images.load(stored.uuid, attached)
+    const named = new Map(
+      attached
+        .filter((image) => stored.parsed.images.includes(image.id))
+        .map((image) => [image.id, image]),
+    )
+    const uploads = await images.uploads([...named.values()])
+    if (ticket !== restoreTicket) return
+
+    pendingRestore = { ...stored, origin }
+    sendImages(uploads)
+    socket.send({
+      type: 'restore_conversation',
+      state: stored.parsed.serverState,
+    })
+  }
+
+  /** Sends the bytes of images, ahead of the message that needs them. */
+  function sendImages(uploads: ImageUpload[]): void {
+    for (const image of uploads) socket.send({ type: 'image', image })
+  }
+
+  /** The server has the stored conversation: the panel shows it. */
+  function restoreAccepted(): void {
+    const restore = pendingRestore
+    if (!restore) return
+    pendingRestore = null
+    // What the panel showed and the stored conversation doesn't have.
+    const lost =
+      restore.origin === 'reconnect'
+        ? lostMessages(conversation.items.value, restore.parsed.conversation)
+        : []
+    conversation.applyRestoredData(restore.parsed)
+    conversation.activeConversationId.value = restore.uuid
+    if (restore.origin === 'switch') {
+      conversation.showConversationList.value = false
+    }
+    if (lost.length) {
+      conversation.pushNotice('connection_lost')
+      giveBack(messageToReturn(lost, interrupted))
+    }
+    interrupted = null
+    becomeReady()
+  }
+
+  /**
+   * The server keeps the conversation it has, and so does the panel. A
+   * stored conversation that can never be read again is deleted; one that
+   * may be read later (with another secret, by a newer server) is kept.
+   */
+  function restoreRefused(reason: RestoreRefusal | null): void {
+    const restore = pendingRestore
+    if (!restore) return
+    pendingRestore = null
+    if (reason === 'unreadable') {
+      deleteStored(restore.uuid)
+    }
+    if (restore.origin === 'reconnect') {
+      startOver()
+    } else if (reason === 'unreadable') {
+      emitMessage(
+        app.$t(
+          'aiAgentConversationRemoved',
+          'This conversation can no longer be opened and was removed.',
+        ),
+        'error',
+      )
+    } else {
+      tellNotOpened()
+    }
+    becomeReady()
+  }
+
+  // --------------------------------------------------------------------------
+  // After a closed connection
+  // --------------------------------------------------------------------------
+
+  /**
+   * The connection is back, with a new session on the server: it gets the
+   * conversation that the panel shows, as it was last stored. What the
+   * panel showed beyond that is lost with the connection.
+   */
+  async function resume(): Promise<void> {
+    const uuid = conversation.activeConversationId.value
+    if (!uuid) {
+      // No conversation: the panel and the server are both empty.
+      interrupted = null
+      becomeReady()
+      return
+    }
+
+    await restoreStored('reconnect', async () => {
+      // A turn that ended just before the connection closed is stored
+      // first: otherwise the conversation comes back without it.
+      await conversation.saved()
+      const parsed = await conversation.loadFromAdapter(uuid)
+      return parsed && { uuid, parsed }
+    })
+  }
+
+  /**
+   * The conversation that the panel shows can't be brought back: it was
+   * never stored, or the server refuses it. The server's session is empty,
+   * so the panel is too.
+   */
+  function startOver(): void {
+    const working = conversation.items.value.filter(
+      (item): item is UserConversationItem =>
+        item.type === 'user' && item.id === interrupted,
+    )
+    interrupted = null
+    conversation.clearAll()
+    plan.clear()
+    emitMessage(
+      app.$t(
+        'aiAgentConnectionLostNew',
+        "The connection was lost and the conversation couldn't be continued.",
+      ),
+      'error',
+    )
+    giveBack(messageToReturn(working, working[0]?.id ?? null))
+  }
+
+  /** Puts a message back into the input, unless the user wrote another. */
+  function giveBack(message: UserConversationItem | null): void {
+    if (!message) return
+    if (draft.value.trim() || draftAttachments.value.length) return
+    draft.value = message.content
+    draftAttachments.value = [...(message.attachments ?? [])]
+  }
+
+  /** Deletes a stored conversation, and then its images. */
+  async function deleteStored(uuid: string): Promise<void> {
+    if (await conversation.deleteFromAdapter(uuid)) await images.remove(uuid)
+    await conversation.refreshList()
+  }
+
+  function tellNotOpened(): void {
+    emitMessage(
+      app.$t(
+        'aiAgentConversationNotOpened',
+        "This conversation can't be opened.",
+      ),
+      'error',
+    )
+  }
+
+  // --------------------------------------------------------------------------
   // Server message routing
   // --------------------------------------------------------------------------
 
   function handleServerMessage(data: ServerMessage): void {
+    if (data.type === 'conversation_started') {
+      unansweredStarts = Math.max(0, unansweredStarts - 1)
+      return
+    }
+    // A message of a conversation that the user has left: the panel shows
+    // the new one. The socket keeps the order, so everything after the
+    // server's answer is the new conversation's.
+    if (unansweredStarts > 0 && data.type !== 'transcript') {
+      return
+    }
+
     switch (data.type) {
-      case 'authenticated':
-        if (pendingInit) {
-          sendInit(pendingInit.toolNames, pendingInit.pageContext)
-          pendingInit = null
-        }
+      case 'prompt_recorded':
+        if (inFlight) conversation.setUserEntryId(inFlight, data.entryId)
+        break
+
+      case 'summarising':
+        if (isStopping) break
+        // The conversation is over its context ceiling: the server asks the
+        // model for a summary of it, of which the user sees no text.
+        isThinking.value = true
+        thinkingLabel.value = app.$t(
+          'aiAgentSummarising',
+          'Summarising the conversation',
+        )
+        break
+
+      case 'conversation_summarised':
+        // What was shown so far is before the summary.
+        conversation.finalizeActive()
+        conversation.markSummarised(data.keepsPrompt ? inFlight : null)
+        thinkingLabel.value = null
         break
 
       case 'thinking':
-        // Discard any partial streaming text from a failed stream attempt —
-        // do not finalize, the partial text is incomplete.
-        conversation.setActive(null)
+        // Also after a stop: a text that still arrives is this response's.
+        conversation.beginResponse()
+        if (isStopping) break
         isThinking.value = true
+        thinkingLabel.value = null
         break
 
       case 'text_delta':
+        // Also after a stop: the server records the text it sent.
         isThinking.value = false
+        thinkingLabel.value = null
         conversation.appendToActive(data.content)
         break
 
-      case 'tool_call':
+      case 'response_discarded':
+        // Also after a stop: the server doesn't record it.
+        conversation.discardResponse()
+        break
+
+      case 'tool_start':
+        if (isStopping) break
+        // The model writes the call's input, which can take a while: show
+        // the tool meanwhile. The text before it is complete.
         conversation.finalizeActive()
+        isThinking.value = true
+        thinkingLabel.value = tools.getToolLabel(data.tool)
+        break
+
+      case 'tool_call':
+        // A call that crossed the user's stop doesn't run. It still gets
+        // its result: the server has it in the response it records.
+        if (isStopping) {
+          tools.refuse(data.callId)
+          break
+        }
+        conversation.finalizeActive()
+        thinkingLabel.value = null
         tools.dispatch(data.callId, data.tool, data.params)
         break
 
       case 'usage':
-        // `usage` is sent at message_end — i.e. the assistant turn completed
-        // successfully. Commit its streamed text now, decoupled from whether a
-        // `tool_call` follows. Without this, a turn whose tool call is not sent
-        // to the client (e.g. rejected by server-side validation) would have its
-        // text discarded by the next turn's `thinking` (which clears partial
-        // text from *failed* streams — those never emit `usage`).
-        conversation.finalizeActive()
-        conversation.pushUsage(data.usage)
+        // Partial: what the request took, told when the response begins,
+        // which may still fail.
+        conversation.pushRequestUsage(data.usage, data.partial === true)
         break
 
-      case 'done':
+      case 'done': {
+        // What was shown of a stopped response stays: the server has it.
         conversation.finalizeActive()
+        const stopped = isStopping
+        const answered = inFlight
         resetActivityFlags()
-        if (data.message) {
+        // The provider declined the request, and the server's conversation
+        // no longer has the turn. A stop that came with it changes nothing
+        // about that.
+        if (data.ended === 'refused') {
+          if (answered) declined(answered)
+          conversation.pushNotice('refused')
+          break
+        }
+        if (stopped) {
+          conversation.pushNotice('stopped')
+        } else if (data.message) {
           conversation.pushAssistantUnlessDuplicate(data.message)
         }
+        // The turn didn't end with a reply that the model finished: a line
+        // after it says how. A stop has its own.
+        if (data.ended && !stopped) {
+          conversation.pushNotice(data.ended)
+        }
         break
+      }
 
       case 'error':
-        conversation.finalizeActive()
-        resetActivityFlags()
         if (data.detail) {
           console.warn(`[blokkli agent] ${data.errorType} error:`, data.detail)
         }
-        conversation.pushError({
-          errorType: data.errorType,
-          retryable: data.retryable,
-        })
+        // Nothing else is under way while a stored conversation is asked
+        // for: the error is that request's.
+        if (pendingRestore) {
+          restoreRefused(null)
+          break
+        }
+        conversation.finalizeActive()
+        resetActivityFlags()
+        conversation.pushError({ errorType: data.errorType })
         break
 
       case 'server_tool_result':
@@ -379,6 +766,16 @@ export default function agentProvider({
 
       case 'plan_update':
         plan.applyUpdate(data.plan)
+        // The user rejected it. Said here, with the server's answer, and
+        // not with the click: a click whose message never arrives would
+        // leave a notice for a rejection that didn't happen.
+        if (data.rejected) {
+          conversation.finalizeActive()
+          conversation.pushNotice(
+            'plan_rejected',
+            data.rejected.reason ?? undefined,
+          )
+        }
         break
 
       case 'transcript':
@@ -386,24 +783,30 @@ export default function agentProvider({
         break
 
       case 'conversation_state':
-        conversation.saveToAdapter(data.state)
+        // No retry: the next turn's end stores all of it again.
+        conversation.saveToAdapter(data.state, data.images).then((isStored) => {
+          if (isStored) return
+          emitMessage(
+            app.$t(
+              'aiAgentConversationNotSaved',
+              "The conversation couldn't be saved.",
+            ),
+            'error',
+          )
+        })
         break
 
       case 'conversation_restored':
+        restoreAccepted()
         break
 
-      case 'conversation_restore_failed': {
+      case 'conversation_restore_failed':
         console.warn(
           '[blokkli agent] Conversation restore failed:',
           data.reason,
         )
-        const failedId = conversation.activeConversationId.value
-        conversation.clearAll()
-        if (failedId) {
-          conversation.deleteFromAdapter(failedId).catch(() => {})
-        }
+        restoreRefused(data.reason)
         break
-      }
     }
   }
 
@@ -417,11 +820,73 @@ export default function agentProvider({
     onMaxReconnects: () => {
       conversation.pushError({ errorType: 'connection' })
     },
+    onUnauthorized: () => {
+      conversation.pushError({ errorType: 'unauthorized' })
+      disconnect()
+    },
   })
 
   // --------------------------------------------------------------------------
   // User actions
   // --------------------------------------------------------------------------
+
+  async function attachImages(files: File[]): Promise<void> {
+    const unreadable: string[] = []
+    const isFull = () =>
+      attachedImages(draftAttachments.value).length >= MAX_MESSAGE_IMAGES
+    let isTooMany = false
+    attaching.value++
+    try {
+      for (const file of files) {
+        // Before it's read, which takes a moment, and after: the user may
+        // have pasted others meanwhile.
+        isTooMany = isFull()
+        if (isTooMany) break
+        const image = await images.attach(file, file.name)
+        if (!image) {
+          unreadable.push(file.name)
+          continue
+        }
+        if (draftAttachments.value.some((a) => a.id === image.id)) continue
+        isTooMany = isFull()
+        if (isTooMany) break
+        draftAttachments.value.push(image)
+      }
+    } finally {
+      attaching.value--
+    }
+    if (isTooMany) {
+      emitMessage(
+        app
+          .$t('aiAgentTooManyImages', 'A message can have @max images at most.')
+          .replace('@max', String(MAX_MESSAGE_IMAGES)),
+        'error',
+      )
+    }
+    if (unreadable.length) {
+      emitMessage(
+        app
+          .$t(
+            'aiAgentImageUnreadable',
+            "The browser can't read this as an image: @name",
+          )
+          .replace('@name', unreadable.join(', ')),
+        'error',
+      )
+    }
+  }
+
+  function checkLength(prompt: string): boolean {
+    if (prompt.length <= MAX_PROMPT_LENGTH) return true
+    emitMessage(
+      app.$t(
+        'aiAgentMessageTooLong',
+        'The message is too long. Shorten it, or attach less text.',
+      ),
+      'error',
+    )
+    return false
+  }
 
   async function sendPrompt(options: SendPromptOptions): Promise<void> {
     const {
@@ -433,10 +898,11 @@ export default function agentProvider({
       autoLoadSkills,
       preSeededResults,
       autoExecuteTools,
-      rollbackToUserMessageIndex,
+      replaces,
     } = options
 
-    if (!prompt.trim() || isProcessing.value) return
+    const attached = attachedImages(attachments)
+    if ((!prompt.trim() && !attached.length) || isProcessing.value) return
 
     if (!isReady.value) {
       pendingPrompt = options
@@ -444,59 +910,62 @@ export default function agentProvider({
     }
 
     isProcessing.value = true
-    conversation.ensureConversationId()
+    const conversationId = conversation.ensureConversationId()
+    // Kept where the conversation is: without a stored one, nothing asks
+    // for them again.
+    if (adapter.agentConversations) images.keep(conversationId, attached)
 
-    // Snapshot editor history at send time so retry/edit can later restore
-    // the state to this point.
-    const historyMutations = app.state.mutations.value
-    const historyIndex = app.state.currentMutationIndex.value
-    const historySignature = computeHistorySignature(
-      historyMutations,
-      historyIndex,
-    )
+    // Where the editor's history is now, and what changed on the page since
+    // the last report. The message keeps the place, so that a retry or an
+    // edit can take the page back to it.
+    const page = pageChanges.read()
 
     // Capture the original send context so retry can replay it byte-for-byte.
     const sendContext = buildSendContext(options)
 
     // Push user message + show thinking before any async work so the UI
     // stays responsive while routing fetches.
-    conversation.pushUser(
+    const itemId = conversation.pushUser(
       displayPrompt ?? prompt,
       attachments,
-      { index: historyIndex, signature: historySignature },
+      page.cursor,
       sendContext,
     )
+    inFlight = itemId
     isThinking.value = true
 
+    // The first one with words: of an image alone, the routing learns
+    // neither the task nor the user's language.
     const isFirstMessage =
-      conversation.items.value.filter((v) => v.type === 'user').length === 1
+      !!prompt.trim() &&
+      conversation.items.value.filter((v) => v.type === 'user' && hasWords(v))
+        .length === 1
     const hasClientDirectives = !!(
       autoLoadTools?.length || autoLoadSkills?.length
     )
 
     let resolvedAutoLoadTools = autoLoadTools
     let resolvedAutoLoadSkills = autoLoadSkills
+    // The language of a conversation's first message, where the routing
+    // found one: the agent talks to the user in it.
+    let userLanguage: string | undefined
 
-    if (isFirstMessage && !hasClientDirectives && tools.pageContext.value) {
-      // The init tool list is capability-filtered but mode-agnostic, and the
-      // stored pageContext may predate a mode/language change (taking
-      // ownership happens exactly in this first-message window). Correct both
-      // with the live state so routing only suggests tools and skills the
-      // server would actually offer for this message.
-      const routingResult = await fetchRouting(
-        adapter,
-        prompt,
-        filterToolNamesByEditMode(
-          mcpTools,
-          sentToolNames,
-          app.state.editMode.value,
-        ),
-        { ...tools.pageContext.value, ...snapshotPageState(app) },
-      )
+    const asked = conversation.generation()
+    const routingResult =
+      isFirstMessage && !hasClientDirectives
+        ? await route(
+            prompt,
+            (selectedBlocks ?? []).map((block) => block.bundle),
+          )
+        : null
 
-      if (routingResult.usage) {
+    if (routingResult) {
+      // The usage of the conversation that asked: not of one that the
+      // panel shows by now.
+      if (routingResult.usage && conversation.generation() === asked) {
         conversation.pushUsage(routingResult.usage)
       }
+      userLanguage = routingResult.language ?? undefined
       if (routingResult.tools.length) {
         resolvedAutoLoadTools = [
           ...(resolvedAutoLoadTools || []),
@@ -519,9 +988,20 @@ export default function agentProvider({
         }))
       : undefined
 
+    const uploads = await images.uploads(attached)
+
+    // The user stopped while the message was made ready, or left the
+    // conversation: the message isn't sent. (A retry of it then replaces
+    // nothing.)
+    if (inFlight !== itemId || isStopping) return
+
+    sendImages(uploads)
     socket.send({
       type: 'start',
       prompt,
+      images: attached.length
+        ? attached.map(({ id, width, height }) => ({ id, width, height }))
+        : undefined,
       selectedBlocks: selectedBlocks?.length ? selectedBlocks : undefined,
       // Always live — page state describes the editor NOW, so even a
       // retried/edited message must not replay an old snapshot.
@@ -532,10 +1012,15 @@ export default function agentProvider({
       autoLoadSkills: resolvedAutoLoadSkills?.length
         ? resolvedAutoLoadSkills
         : undefined,
+      userLanguage,
       preSeededResults: serverPreSeeded,
       autoExecuteTools: autoExecuteTools?.length ? autoExecuteTools : undefined,
-      rollbackToUserMessageIndex,
+      replaces,
+      pageChanges: page.changes,
     })
+    // Reported up to the message's place: what changed since (while the
+    // tools were picked) comes with the next report.
+    pageChanges.reported(page.cursor)
   }
 
   /**
@@ -554,12 +1039,17 @@ export default function agentProvider({
     if (targetIdx < 0) return
     const target = items[targetIdx]
     if (!target || target.type !== 'user') return
+    // The server has this message only in its summary: there is nothing to
+    // replace, and the page can't go back behind what the summary tells.
+    if (target.summarised) return
 
-    // 0-based index of this user message among user-typed items, matching
-    // the count the server uses to identify real user turns.
-    const userMessageIndex = items
-      .slice(0, targetIdx)
-      .filter((it) => it.type === 'user').length
+    // What the server removes: this message and everything after it. A
+    // message that never reached the server has no id there; the first one
+    // after it that has is where the server's part to remove begins.
+    const replaces = items
+      .slice(targetIdx)
+      .find((it) => it.type === 'user' && it.entryId)
+    const replacesId = replaces?.type === 'user' ? replaces.entryId : undefined
 
     // Restore editor history if the snapshot is still reachable. Use
     // mutateWithLoadingState so the rest of the editor state syncs.
@@ -583,6 +1073,21 @@ export default function agentProvider({
       }
     }
 
+    // The server's conversation ends before the message it removes: the
+    // model knows the page as it was when that one was sent. If the page
+    // couldn't go back there, what changed since is reported.
+    if (
+      replaces?.type === 'user' &&
+      replaces.entryId &&
+      replaces.historyIndexAtSend !== undefined &&
+      replaces.historySignatureAtSend !== undefined
+    ) {
+      pageChanges.resume({
+        index: replaces.historyIndexAtSend,
+        signature: replaces.historySignatureAtSend,
+      })
+    }
+
     // Drop everything from the target onwards. sendPrompt() will push the
     // new user message itself with a fresh history snapshot.
     conversation.items.value = items.slice(0, targetIdx)
@@ -594,25 +1099,31 @@ export default function agentProvider({
     const displayedText = newPrompt ?? target.content
     // Retry: replay the original server prompt (which may differ from the
     // user-visible label) plus preSeeded/autoExecute results. Edit: the
-    // intent changed, so drop preSeeded/autoExecute and treat the new text
-    // as the prompt itself.
+    // intent changed, so drop preSeeded/autoExecute and send the new text,
+    // with what is attached to the message.
     const serverPrompt = isEdit
-      ? displayedText
+      ? promptWithAttachments(displayedText, target.attachments)
       : (ctx?.serverPrompt ?? displayedText)
 
     await sendPrompt({
       prompt: serverPrompt,
-      displayPrompt: isEdit ? undefined : displayedText,
+      displayPrompt: displayedText,
       attachments: target.attachments,
-      rollbackToUserMessageIndex: userMessageIndex,
+      replaces: replacesId,
       // Retry replays the message as originally sent, so the original
       // selection is the honest answer. An edit is a new message being sent
-      // now — the marker claims "when this message was sent", so it must
-      // reflect the live selection, snapshotted after the history restore
-      // above.
+      // now — the note claims "when the user sent their message", so it
+      // must reflect the live selection, snapshotted after the history
+      // restore above. Either way only what the page has now: the restore
+      // can remove a selected paragraph, and a page that couldn't go back
+      // may have lost one of the original selection.
       selectedBlocks: isEdit
         ? snapshotSelectedBlocks(app)
-        : ctx?.selectedBlocks,
+        : ctx?.selectedBlocks &&
+          snapshotSelectedBlocks(
+            app,
+            ctx.selectedBlocks.map((block) => block.uuid),
+          ),
       autoLoadTools: ctx?.autoLoadTools,
       autoLoadSkills: ctx?.autoLoadSkills,
       preSeededResults: isEdit ? undefined : ctx?.preSeededResults,
@@ -622,54 +1133,104 @@ export default function agentProvider({
   }
 
   /**
-   * Retry button on error states: re-run the last user message in place.
-   * Strips retryable error items first so they don't pile up.
+   * The retry of a message, or of an error: the user's last message then.
+   * The message is sent again in the place of the one it replaces, with
+   * what came after it (the error too) removed, so it's never there twice.
    */
   function retry(targetItemId?: string): void {
+    if (!socket.isConnected.value && !socket.isConnecting.value) {
+      // The error says that there is no connection. The conversation goes on
+      // with the next one, and the message it interrupted is in the input.
+      conversation.items.value = conversation.items.value.filter(
+        (item) => item.type !== 'error',
+      )
+      connect()
+      return
+    }
     if (isProcessing.value || !isReady.value) return
 
-    if (targetItemId) {
-      rollbackAndSend(targetItemId)
+    const items = conversation.items.value
+    const target = targetItemId
+      ? items.find((item) => item.id === targetItemId)
+      : items.findLast((item) => item.type === 'user')
+    if (target?.type !== 'user') return
+    if (!target.summarised) {
+      rollbackAndSend(target.id)
       return
     }
 
-    const lastUserItem = [...conversation.items.value]
-      .reverse()
-      .find((item) => item.type === 'user')
-    if (!lastUserItem || lastUserItem.type !== 'user') return
-
-    conversation.items.value = conversation.items.value.filter(
-      (item) =>
-        !(item.type === 'error' && 'retryable' in item && item.retryable),
-    )
-
-    isProcessing.value = true
-    // Replay the original selection: omitting it would tell the agent nothing
-    // was selected when the user wrote this, rather than leaving it unstated.
-    // Page state is the opposite — always a live snapshot, since it describes
-    // the editor at (re)send time, not the message being replayed.
-    socket.send({
-      type: 'start',
-      prompt: lastUserItem.content,
-      selectedBlocks: lastUserItem.sendContext?.selectedBlocks,
-      pageState: snapshotPageState(app),
+    // The message was summarised while the agent worked on it: the server
+    // has no entry to replace, and its summary tells what was done since.
+    // So nothing is taken back: the message is sent once more, as a new one
+    // after the summary. What it loaded then is loaded again already.
+    conversation.items.value = items.filter((item) => item.type !== 'error')
+    sendPrompt({
+      prompt: target.sendContext?.serverPrompt ?? target.content,
+      displayPrompt: target.content,
+      attachments: target.attachments,
+      selectedBlocks: target.sendContext?.selectedBlocks,
+      promptId: target.sendContext?.promptId,
     })
   }
 
+  /**
+   * Stops the response. The agent stays busy until the server has recorded
+   * what the response did, and says so (`done`): a tool that runs still
+   * ends, and returns its result.
+   */
   function cancel(): void {
-    tools.cancelPending()
-    conversation.setActive(null)
+    if (isStopping || !isProcessing.value) return
+    isStopping = true
+    isThinking.value = false
+    thinkingLabel.value = null
+    // What waits for the user ends: its call returns that the user stopped.
+    tools.stop()
     socket.send({ type: 'cancel' })
-    resetActivityFlags()
-    conversation.pushAssistant(app.$t('aiAgentCancelled', 'Cancelled'))
   }
 
+  /**
+   * The panel shows a new, empty conversation. The server is told when the
+   * connection is ready; without one there is nothing to tell, since the
+   * next connection's session is new.
+   */
   function newConversation(): void {
     tools.cancelPending()
     conversation.clearAll()
     plan.clear()
     resetActivityFlags()
+    // A stored conversation that is asked for isn't the panel's any more:
+    // its answer comes before the server's answer to this message.
+    restoreTicket++
+    pendingRestore = null
+    interrupted = null
+    if (!isInitialised) return
+    unansweredStarts++
     socket.send({ type: 'new_conversation' })
+    if (!isReady.value) becomeReady()
+  }
+
+  function route(
+    prompt: string,
+    selectedBundles: string[] = [],
+  ): Promise<RoutingResponse | null> {
+    const pageContext = tools.pageContext.value
+    if (!pageContext) return Promise.resolve(null)
+    // The init tool list is capability-filtered but mode-agnostic, and the
+    // stored pageContext may predate a mode/language change (taking
+    // ownership happens exactly in a conversation's first-message window).
+    // Correct both with the live state so routing only suggests tools and
+    // skills the server would actually offer for this message.
+    return fetchRouting(
+      adapter,
+      prompt,
+      selectedBundles,
+      filterToolNamesByEditMode(
+        mcpTools,
+        sentToolNames,
+        app.state.editMode.value,
+      ),
+      { ...pageContext, ...snapshotPageState(app) },
+    )
   }
 
   function getTranscript(): void {
@@ -681,27 +1242,22 @@ export default function agentProvider({
   // --------------------------------------------------------------------------
 
   async function switchConversation(id: string): Promise<void> {
-    if (isProcessing.value) return
+    if (isProcessing.value || !isReady.value) return
 
-    const parsed = await conversation.loadFromAdapter(id)
-    if (!parsed) return
-
-    conversation.applyRestoredData(parsed)
-    conversation.activeConversationId.value = id
-    socket.send({ type: 'restore_conversation', state: parsed.serverState })
-    conversation.showConversationList.value = false
+    await restoreStored('switch', async () => {
+      const parsed = await conversation.loadFromAdapter(id)
+      return parsed && { uuid: id, parsed }
+    })
   }
 
   async function deleteConversation(id: string): Promise<void> {
-    await conversation.deleteFromAdapter(id)
-
+    // Before it's deleted: a response that ends meanwhile would store the
+    // conversation again.
     if (conversation.activeConversationId.value === id) {
-      conversation.clearAll()
-      resetActivityFlags()
-      socket.send({ type: 'new_conversation' })
+      newConversation()
     }
 
-    await conversation.refreshList()
+    await deleteStored(id)
   }
 
   return {
@@ -709,6 +1265,12 @@ export default function agentProvider({
     hasBeenReady,
     isProcessing,
     isThinking,
+    thinkingLabel,
+    draft,
+    draftAttachments,
+    attachImages,
+    isAttaching,
+    checkLength,
 
     connect,
     disconnect,
@@ -719,6 +1281,7 @@ export default function agentProvider({
     cancel,
     newConversation,
     getTranscript,
+    route,
 
     switchConversation,
     deleteConversation,

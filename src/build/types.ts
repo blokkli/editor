@@ -154,6 +154,14 @@ export type ModuleOptions = {
   fragmentBlockBundle?: string
 
   /**
+   * The field of the fragment block bundle that holds a fragment's texts that
+   * editors changed, by key (`texts` in `defineBlokkliFragment()`).
+   *
+   * @default 'field_blokkli_fragment_texts'
+   */
+  fragmentTextsField?: string
+
+  /**
    * Provide overrides for the translations.
    */
   translations?: Record<string, Record<string, string>>

@@ -25,9 +25,9 @@ export function openComplexOption(
 }
 
 /**
- * Close the complex-option editor. Closing always saves through
- * `updateOptions`: wait for the backend's mutation in the spec (in the Drupal
- * suite, `nextMutation(page, 'pbUpdateParagraphOption')`).
+ * Close the complex-option editor, which saves before it hides: the value
+ * through `updateOptions` if it changed (`pbUpdateParagraphOption`), or what
+ * the editor's own `save()` stores. Nothing when nothing changed.
  */
 export function closeComplexOption(
   page: Page,

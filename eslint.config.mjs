@@ -20,11 +20,11 @@ export default createConfigForNuxt(
     },
   },
   [
-    ...tailwind.configs['flat/recommended'],
+    tailwind.configs.recommended,
     {
       settings: {
         tailwindcss: {
-          config: tailwindEntryCSS,
+          cssConfigPath: tailwindEntryCSS,
         },
       },
     },
@@ -71,10 +71,15 @@ export default createConfigForNuxt(
       '@typescript-eslint/no-invalid-void-type': 'off',
     },
   })
-  .override('tailwindcss:rules', {
+  .override('tailwindcss/recommended', {
     rules: {
       'tailwindcss/classnames-order': 'off',
       'tailwindcss/no-custom-classname': 'off',
+      // Both read the theme's spacing as Tailwind's default steps of 4px, but
+      // its keys are pixels: they would turn `w-[160px]` into `w-40`, which is
+      // 40px here.
+      'tailwindcss/no-unnecessary-arbitrary-value': 'off',
+      'tailwindcss/enforces-canonical-classname': 'off',
     },
   })
   .overrideRules({
@@ -89,7 +94,7 @@ export default createConfigForNuxt(
   })
   .append({
     files: ['src/**/*.ts', 'src/**/*.vue'],
-    ignores: ['**/*.spec.ts'],
+    ignores: ['**/*.spec.ts', '**/*.bench.ts'],
     plugins: {
       'import-x': importX,
     },

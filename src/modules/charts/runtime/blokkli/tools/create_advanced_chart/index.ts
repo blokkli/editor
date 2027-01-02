@@ -22,10 +22,11 @@ const paramsSchema = z.object({
 
 export default defineBlokkliAgentTool({
   name: 'create_advanced_chart',
+  summary:
+    "Create a chart from an ECharts configuration, for what create_chart can't do.",
   description:
     'Create a new advanced chart that renders a raw ECharts option object. Use this only when the user needs a chart type or layout not covered by the structured chart types (bar, line, pie, area, donut, heatmap, radialBar, radar, agePyramid). For those, use create_chart instead.',
   category: 'mutation',
-  prunedSummary: (r) => (r.success ? 'created advanced chart' : 'rejected'),
   modes: ['editing'],
   lazy: true,
   label($t) {
@@ -56,10 +57,12 @@ export default defineBlokkliAgentTool({
     const validated = validateAdvancedConfig(params.config)
     if ('error' in validated) return validated
 
+    const { $t } = ctx.app
+
     // Start from a structured default so required fields (categories, series,
     // categoryColors) are present — they're ignored at render for advanced
     // charts but the type requires them.
-    const base = getDefaultChartData(ctx.app.config.colorOptions.value)
+    const base = getDefaultChartData(ctx.app.config.colorOptions.value, $t)
     const chartData: BlokkliChartData = {
       ...base,
       type: 'advanced',
@@ -74,7 +77,6 @@ export default defineBlokkliAgentTool({
     )
     if ('error' in resolved) return resolved
 
-    const { $t } = ctx.app
     const blockUuid = crypto.randomUUID()
 
     return {

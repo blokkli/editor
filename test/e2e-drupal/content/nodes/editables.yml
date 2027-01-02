@@ -1,0 +1,24 @@
+# Every kind of field that opens where it is, at /en/editable-fields: the page's title
+# and lead, a plain text, a rich text, and a widget's media, which take several
+# values (features/editable-field/open, features/diff-approval,
+# features/droppable-field-edit/overlay).
+key: editables
+type: page
+title: Editable fields
+field_lead: The lead of the page.
+field_paragraphs:
+  - type: title
+    key: editables-title
+    field_title: The first title
+  - type: text
+    key: editables-text
+    field_text: '<p>A rich text.</p>'
+  - type: widget
+    key: editables-widget
+    field_title: Widget with documents
+    field_lead: The lead of the widget.
+    field_media_items: [{ media: guide }, { media: plan }, { media: map }]
+  # Far below the others: a proposal for it has to be scrolled to.
+  - type: title
+    key: editables-last
+    field_title: The last title

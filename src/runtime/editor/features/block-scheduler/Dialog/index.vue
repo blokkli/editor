@@ -356,7 +356,7 @@ async function onSubmit() {
   )
 
   if (!isSuccess) {
-    error.value = 'An unexpected error happened.'
+    error.value = $t('unexpectedMutationError', 'An unexpected error happened.')
     return
   }
 

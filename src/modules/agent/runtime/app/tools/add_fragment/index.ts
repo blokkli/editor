@@ -15,9 +15,9 @@ export const resultSchema = mutationResultSchema
 
 export default defineBlokkliAgentTool({
   name: 'add_fragment',
+  summary: 'Add a fragment.',
   description: 'Add a fragment paragraph to the page.',
   category: 'mutation',
-  prunedSummary: (r) => (r.success ? 'added fragment' : 'rejected'),
   modes: ['editing'],
   lazy: true,
   label($t) {

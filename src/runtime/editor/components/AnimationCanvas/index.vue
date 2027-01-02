@@ -19,7 +19,11 @@
 
 <script lang="ts" setup>
 import { falsy } from '#blokkli/helpers'
-import { getDistance, isInsideRect } from '#blokkli/editor/helpers/geometry'
+import {
+  getDistance,
+  isDoubleClick,
+  isInsideRect,
+} from '#blokkli/editor/helpers/geometry'
 import {
   MOUSE_BUTTON,
   MOUSE_BUTTONS,
@@ -94,9 +98,18 @@ function buildRects() {
 watch(dom.isReady, buildRects)
 
 type InteractedElement = {
+  /**
+   * On the own markup of an element that keeps the selection (an open
+   * dialog's box): the click changes nothing.
+   */
+  kept?: boolean
   uuid?: string
   editableFieldName?: string
+  /** The place of the editable: a field can be shown in several. */
+  editableElement?: HTMLElement
   droppableFieldName?: string
+  /** The place of the droppable: a field can be shown in several. */
+  droppableElement?: HTMLElement
   droppableEntityType?: string
   droppableEntityUuid?: string
   timestamp: number
@@ -152,6 +165,16 @@ function getInteractedElement(
     }
   }
 
+  // Where a host places its blocks with its own markup, they can lie on top
+  // of each other: the one the browser shows there.
+  if (deepestUuid) {
+    const shown = dom.getShownBlockAt(deepestUuid, x, y)
+    if (shown === null) {
+      return { kept: true, timestamp: Date.now(), x, y }
+    }
+    deepestUuid = shown
+  }
+
   // While Ctrl is held, skip editable/droppable fields so double-click goes
   // straight to the block (item:doubleClick — opens the block's edit form).
   const skipFields = keyboard.isPressingControl.value
@@ -175,6 +198,7 @@ function getInteractedElement(
     if (canEdit && (!editableUuid || editableUuid === deepestUuid)) {
       return {
         editableFieldName: editableField.fieldName,
+        editableElement: editableField.element,
         uuid: editableUuid,
         timestamp: Date.now(),
         x,
@@ -203,6 +227,7 @@ function getInteractedElement(
       if (!droppableUuid || droppableUuid === deepestUuid) {
         return {
           droppableFieldName: droppableField.fieldName,
+          droppableElement: droppableField.element,
           droppableEntityType: droppableField.type,
           droppableEntityUuid: droppableField.uuid,
           uuid: droppableUuid,
@@ -385,7 +410,7 @@ function onPointerDown(e: PointerEvent) {
   // - using the left mouse button
   if (!e.shiftKey && e.buttons === MOUSE_BUTTONS.PRIMARY) {
     const interacted = getInteractedElement(e)
-    pointerDownElement = interacted
+    pointerDownElement = interacted?.kept ? null : interacted
     if (interacted) {
       return
     }
@@ -475,6 +500,10 @@ function onPointerUp(e: PointerEvent) {
   }
 
   const clicked = getInteractedElement(e)
+  if (clicked?.kept) {
+    lastInteractedElement = null
+    return
+  }
 
   // Handle double clicking: both clicks on the same block, editable or
   // droppable. What's under the pointer can change between them, such as the
@@ -485,15 +514,18 @@ function onPointerUp(e: PointerEvent) {
     lastInteractedElement &&
     isSameTarget(clicked, lastInteractedElement)
   ) {
-    const deltaTime = Date.now() - pointerUpTimestamp
-    const deltaX = Math.abs(lastInteractedElement.x - e.clientX)
-    const deltaY = Math.abs(lastInteractedElement.y - e.clientY)
-    if (deltaTime < 400 && deltaX < 3 && deltaY < 3) {
+    if (
+      isDoubleClick(
+        { ...lastInteractedElement, time: pointerUpTimestamp },
+        { x: e.clientX, y: e.clientY, time: Date.now() },
+      )
+    ) {
       if (clicked.editableFieldName) {
         pointerDownOnCanvas = false
         eventBus.emit('editable:open', {
           fieldName: clicked.editableFieldName,
           uuid: clicked.uuid,
+          element: clicked.editableElement,
         })
         return
       }
@@ -507,6 +539,7 @@ function onPointerUp(e: PointerEvent) {
           fieldName: clicked.droppableFieldName,
           uuid: clicked.droppableEntityUuid,
           entityType: clicked.droppableEntityType,
+          element: clicked.droppableElement,
         })
         return
       }
@@ -665,6 +698,9 @@ function onTouchEnd(e: PointerEvent) {
   }
 
   const interacted = getInteractedElement(e)
+  if (interacted?.kept) {
+    return
+  }
   if (interacted?.uuid) {
     // Prevent unselecting the block after a long press interaction, which has already selected the block.
     if (longPressInteraction && longPressInteraction.uuid === interacted.uuid) {
@@ -689,20 +725,6 @@ function onClick(e: MouseEvent) {
   e.preventDefault()
   e.stopImmediatePropagation()
   e.stopPropagation()
-  if (ui.isApproving.value) {
-    const { x, y } = getInteractionCoordinates(e)
-    const editableField = directive.getEditableAtPoint(x, y)
-    if (editableField) {
-      eventBus.emit('editable:focus', {
-        fieldName: editableField.fieldName,
-        uuid:
-          editableField.type === itemEntityType
-            ? editableField.uuid
-            : undefined,
-      })
-    }
-    return
-  }
   if (
     canvasEl.value &&
     !selection.activeFieldLabel.value &&

@@ -27,6 +27,29 @@ export default defineEditorComponent({
       },
     },
     {
+      label: 'Options with a description',
+      description:
+        'An option may say what it means below its label. Not every option needs to.',
+      props: {
+        id: 'fruits-described',
+        label: 'Favorite fruits',
+        options: [
+          {
+            value: 'apple',
+            label: 'Apple',
+            description: 'Crisp and a little sour. Keeps for weeks.',
+          },
+          {
+            value: 'banana',
+            label: 'Banana',
+            description: 'Sweet, and best when its skin has brown spots.',
+          },
+          { value: 'cherry', label: 'Cherry' },
+        ],
+        modelValue: ['apple'],
+      },
+    },
+    {
       label: 'Inline',
       description: 'Options laid out horizontally.',
       props: {

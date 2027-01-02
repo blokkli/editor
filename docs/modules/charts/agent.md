@@ -9,16 +9,18 @@ which are discovered automatically — no extra wiring is needed.
 
 The module registers a skill named `charts`. Skills are loaded on demand: the
 LLM pulls in the charts skill when the user asks about charts or when a chart
-needs to be created or edited. Loading it injects chart-specific guidance and
-makes the chart tools available.
+needs to be created or edited. Its text is short: what the tools' descriptions
+don't say (which tool a task takes, the kinds of chart types, advanced charts,
+data sources). It loads the two tools that a new chart takes, `create_chart` and
+`get_chart_data`; the agent loads the others when a task needs them.
 
 See [Custom Skills](/modules/agent/custom-skills) for how the skill system works
 in general.
 
 ## Tools
 
-The skill exposes seven tools — four for structured charts and three for
-`advanced` (raw ECharts) charts:
+The module has seven tools — four for structured charts and three for `advanced`
+(raw ECharts) charts:
 
 | Tool                        | Kind     | Purpose                                                                                                                               |
 | --------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -47,6 +49,16 @@ The skill exposes seven tools — four for structured charts and three for
   (title, type, `typeOptions`, footnotes, number/date format) stay editable.
 - **Nullable options** — options like `yaxisMin` and `agePyramid`'s `splitIndex`
   can be reset to "auto" by passing `null`.
+- **What a chart shows on the page** — when the agent reads the page, a chart is
+  what a screen reader gets of it: the label of its element (`role="img"` with
+  an `aria-label`), and nothing of its drawing, whose texts are an axis and a
+  legend. ECharts writes that label when its
+  [`aria` option](https://echarts.apache.org/handbook/en/best-practices/aria/)
+  is on, which your [`transform`](/modules/charts/setup#styling-theming) sets
+  (register ECharts' `AriaComponent` too). Without a label the agent has only
+  what your component renders around the chart, such as a caption and the
+  footnotes. For a chart bound to a data source the page is the only place with
+  its values: `get_chart_data` has none of them.
 
 ## See also
 

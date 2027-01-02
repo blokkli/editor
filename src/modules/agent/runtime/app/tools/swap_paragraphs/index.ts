@@ -12,10 +12,10 @@ export const resultSchema = mutationResultSchema
 
 export default defineBlokkliAgentTool({
   name: 'swap_paragraphs',
+  summary: 'Swap the places of two paragraphs.',
   description:
     'Swap the positions of two paragraphs, either in the same field or different fields.',
   category: 'mutation',
-  prunedSummary: (r) => (r.success ? 'swapped paragraphs' : 'rejected'),
   modes: ['editing'],
   label($t) {
     return $t('aiAgentSwapBlocksRunning', 'Swapping blocks', { more: true })

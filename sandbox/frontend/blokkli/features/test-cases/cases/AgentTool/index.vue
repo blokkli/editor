@@ -27,23 +27,27 @@
 </template>
 
 <script setup lang="ts">
+import { z } from 'zod'
 import { ref, useBlokkli, onMounted } from '#imports'
 import {
   createToolMap,
   executeTool,
   getToolDefinition,
   isMutationAction,
+  isQueryResult,
   isToolError,
 } from '#blokkli/agent/app/helpers/index'
-import { buildNewParagraphsTree } from '#blokkli/agent/app/helpers/mutationResult'
+import { buildMutationResult } from '#blokkli/agent/app/helpers/mutationResult'
+import { stripSchemaOverhead } from '#blokkli/agent/server/server-tools'
 import { mcpTools } from '#blokkli-build/agent-client'
 import { itemEntityType } from '#blokkli-build/config'
 import type { AgentToolMap, AgentToolName } from '#blokkli-build/agent-client'
 import type {
   McpToolContext,
   McpToolDefinition,
+  ToolImage,
 } from '#blokkli/agent/app/types'
-import type { BlokkliTestApi } from '../../types'
+import type { AgentToolImage, BlokkliTestApi } from '../../types'
 
 /**
  * AgentTool test case: lets E2E specs invoke an agent client tool directly,
@@ -58,9 +62,9 @@ import type { BlokkliTestApi } from '../../types'
  * pruning, system prompts, and conversation projection aren't involved.
  *
  * Mutation tools are applied via `state.mutateWithLoadingState` (auto-approved
- * — no diff/approval UI), then the success envelope is built with the same
- * `buildNewParagraphsTree` helper the runtime `toolsProvider` uses, so a test
- * asserting the result shape pins the same code path that ships to the LLM.
+ * — no diff/approval UI), then the result is built with the same
+ * `buildMutationResult` helper the runtime `toolsProvider` uses, so a test
+ * asserting the result pins the same code path that ships to the LLM.
  */
 const emit = defineEmits<{
   register: [api: Partial<BlokkliTestApi>]
@@ -74,9 +78,37 @@ const ctx: McpToolContext = {
   adapter: blokkli.adapter,
   pageContext: null,
   reportUsage: () => {},
+  recordStream: () => {},
+  applyMutation: blokkli.state.applyMutationSilently,
 }
 
 const lastResult = ref<string | null>(null)
+let lastImages: AgentToolImage[] = []
+
+/** An image's size, and what it shows as a few cells of brightness. */
+async function describeImage({
+  source,
+  name,
+}: ToolImage): Promise<AgentToolImage> {
+  const bitmap = await createImageBitmap(source)
+  const SIDE = 8
+  const canvas = document.createElement('canvas')
+  canvas.width = SIDE
+  canvas.height = SIDE
+  const context = canvas.getContext('2d', { willReadFrequently: true })!
+  context.imageSmoothingQuality = 'high'
+  context.drawImage(bitmap, 0, 0, SIDE, SIDE)
+  const { data } = context.getImageData(0, 0, SIDE, SIDE)
+  const cells: number[] = []
+  for (let index = 0; index < data.length; index += 4) {
+    cells.push(
+      Math.round((data[index]! + data[index + 1]! + data[index + 2]!) / 3),
+    )
+  }
+  const image = { name, width: bitmap.width, height: bitmap.height, cells }
+  bitmap.close()
+  return image
+}
 
 async function runAgentTool<T extends AgentToolName>(
   name: T,
@@ -89,6 +121,10 @@ async function runAgentTool<T extends AgentToolName>(
     params as Record<string, unknown>,
   )) as unknown
 
+  lastImages = await Promise.all(
+    isQueryResult(raw) ? (raw.images ?? []).map(describeImage) : [],
+  )
+
   let result: AgentToolMap[T]['result']
   if (isMutationAction(raw)) {
     const action = raw
@@ -99,16 +135,12 @@ async function runAgentTool<T extends AgentToolName>(
     const newUuids = blokkli.state
       .getAllUuids()
       .filter((uuid) => !uuidsBefore.includes(uuid))
-    const newParagraphs =
-      action.type === 'add'
-        ? buildNewParagraphsTree(newUuids, blokkli, itemEntityType)
-        : []
-    result = {
-      success: true,
-      historyIndex: blokkli.state.currentMutationIndex.value,
-      ...(newParagraphs.length ? { newParagraphs } : {}),
-      ...action.result,
-    } as unknown as AgentToolMap[T]['result']
+    result = (await buildMutationResult(
+      action,
+      newUuids,
+      blokkli,
+      itemEntityType,
+    )) as unknown as AgentToolMap[T]['result']
   } else {
     // Query tools return `{ label, result, affectedUuids }`; unwrap to the
     // tool-defined result shape (the same thing the LLM would see in `content`).
@@ -170,8 +202,24 @@ function onComponentDone(result: Record<string, unknown>) {
   resolveComponent = null
 }
 
+/** A tool's description and parameters as the server sends them to the model. */
+function getAgentToolDefinition(name: AgentToolName) {
+  const tool = getToolDefinition(toolMap, name)
+  return {
+    description: tool.description,
+    input_schema: stripSchemaOverhead(
+      z.toJSONSchema(tool.paramsSchema),
+    ) as Record<string, unknown>,
+  }
+}
+
 onMounted(() => {
-  emit('register', { runAgentTool, runComponentTool })
+  emit('register', {
+    runAgentTool,
+    agentToolImages: () => lastImages,
+    runComponentTool,
+    getAgentToolDefinition,
+  })
 })
 
 defineOptions({

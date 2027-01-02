@@ -49,6 +49,17 @@ describe('renderMarkdown', () => {
     )
   })
 
+  it("keeps the chip of a block's UUID that was written as code", () => {
+    const content = linkifyBlockUuids(
+      `The table is \`${UUID}\`, not \`a table\`.`,
+      () => 'Table',
+      'deleted',
+    )
+    expect(renderMarkdown(content)).toBe(
+      `<p>The table is <a class="bk-agent-block-ref" href="#${UUID}">Table</a>, not <code>a table</code>.</p>\n`,
+    )
+  })
+
   it('removes other markup, keeping its text', () => {
     expect(renderMarkdown('<div data-id="1"><section>A</section></div>')).toBe(
       'A',

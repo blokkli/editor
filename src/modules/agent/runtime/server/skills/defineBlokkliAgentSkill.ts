@@ -13,7 +13,7 @@ import type { SkillDefinition } from './types'
  *   name: 'my-skill',
  *   description: 'Guidelines for writing content.',
  *   getContents: (context) => {
- *     if (context.entityLanguage !== 'de') {
+ *     if (context.entityBundle !== 'news') {
  *       return null
  *     }
  *     return `# Guidelines\n...`

@@ -3,7 +3,7 @@
     class="bk-field-list-item @container relative overflow-hidden w-120 min-w-[72px] aspect-[3/2] bg-white rounded-sm transition-opacity"
     :class="[
       isMuted ? 'opacity-30' : isShown ? 'opacity-100' : 'opacity-60',
-      isSelected ? 'outline outline-2 outline-white outline-offset-2' : '',
+      isSelected ? 'outline-2 outline-white outline-offset-2' : '',
     ]"
     :data-bk-uuid="uuid"
     :data-test-shown="isShown"

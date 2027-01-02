@@ -16,7 +16,7 @@ compatibility: >-
   the web server's config.
 metadata:
   author: blokkli
-  version: '1.0.1'
+  version: '1.0.4'
   targets: '@blokkli/editor 2.x, paragraphs_blokkli 2.x'
   docs: https://docs.blokk.li/modules/agent/overview
 ---
@@ -43,18 +43,23 @@ drush en paragraphs_blokkli_agent
 ```
 
 - **GraphQL:** enable the extension `paragraphs_blokkli_agent` on the server
-  (`schema_configuration.core_composable.extensions`). It adds the token
-  mutation `paragraphsBlokkliAgentToken` and the saved conversations.
+  (`schema_configuration.core_composable.extensions`). It adds the saved
+  conversations; the token mutation `paragraphsBlokkliAuthToken` comes from the
+  main extension, and gives the agent's token (purpose `agent`) to users with
+  "Use blökkli AI agent".
 - **The secret** comes from the environment, in `settings.php`:
 
   ```php
-  $config['paragraphs_blokkli_agent.settings']['auth_secret'] = getenv('NUXT_BLOKKLI_AGENT_AUTH_SECRET') ?: '';
+  $config['paragraphs_blokkli.settings']['auth_secret'] = getenv('NUXT_BLOKKLI_AUTH_SECRET') ?: '';
   ```
 
+  - Drupal may read another variable, e.g. from its own `.env` in another
+    container: the names may differ, the value must be Nuxt's
+    `NUXT_BLOKKLI_AUTH_SECRET`.
   - Never put it in exported config: `drush cex` should keep writing
     `auth_secret: ''`.
-  - Don't use the module's settings form (`/admin/config/content/blokkli/agent`)
-    for it: the form stores the secret in config.
+  - Don't use the settings form (`/admin/config/content/blokkli`) for it: the
+    form stores the secret in config.
   - Without a secret, Drupal makes no tokens, and the editor hides the agent
     (`paragraphsBlokkliAvailableFeatures.agent`). That's also how to turn the
     agent off on some instances of a site.
@@ -85,16 +90,22 @@ export default defineNuxtConfig({
         provider: 'anthropic',
         models: [
           {
-            name: 'claude-haiku-4-5',
-            label: 'Claude Haiku 4.5',
+            name: 'claude-haiku-5-5',
+            label: 'Claude Haiku 5.5',
             routing: true,
-            pricing: { input: 1, cacheWrite: 1.25, cacheRead: 0.1, output: 5 },
+            pricing: {
+              input: 0.1,
+              cacheWrite: 0.125,
+              cacheRead: 0.01,
+              output: 0.5,
+            },
           },
           {
-            name: 'claude-sonnet-5-5',
-            label: 'Claude Sonnet 5.5',
+            name: 'claude-sonnet-5-6',
+            label: 'Claude Sonnet 5.6',
             isDefault: true,
-            pricing: { input: 2, cacheWrite: 2.5, cacheRead: 0.2, output: 10 },
+            effort: 'medium',
+            pricing: { input: 2, cacheWrite: 2.5, cacheRead: 0.1, output: 10 },
           },
         ],
       }),
@@ -103,20 +114,47 @@ export default defineNuxtConfig({
 })
 ```
 
-- **The provider's SDK** is a peer dependency: install `@anthropic-ai/sdk` (or
-  `openai`).
+- **Its packages** are peer dependencies: install the provider's SDK
+  (`@anthropic-ai/sdk` or `openai`), `turndown` and `mammoth` (web pages and
+  documents into text), and `zod` 4.5 or newer (the tools' schemas: the
+  project's tools and blökkli's share one copy). The module stops at start and
+  names a missing one.
 - **WebSockets:** the module throws without `nitro.experimental.websocket`.
 - **Models:**
   - The default model (`isDefault`) runs the conversation.
   - The routing model (`routing: true`) picks the skills and tools before the
-    first message, so a small one is enough.
-  - The prices (USD per million tokens, from the provider's pricing page) show
-    the cost of each turn.
+    first message, and names the language the message is written in (the agent
+    talks to the user in it), so a small one is enough. Its request forces a
+    tool call, which Claude Sonnet and Claude Opus refuse from 5.5 on: keep a
+    model that takes one, or nothing is loaded ahead and the agent talks in the
+    language of the editor's interface.
+  - The first model in the list runs rewrites and translations, whichever is the
+    default: list the small one first.
+  - The prices (USD per million tokens, from the provider's pricing page) show a
+    conversation's estimated cost. Claude Haiku 5.5's are those of prompts up to
+    100,000 tokens; longer ones cost more, and neither routing nor a rewrite
+    comes near that.
+  - A response may have 64,000 output tokens on Claude models from 4.5 on and
+    16,384 on any other model. `maxOutputTokens` on a model changes that: set it
+    for a model of another provider that allows more, never above what the model
+    allows.
+  - `effort` on a model (`'low'` to `'max'`) is how much it thinks and writes in
+    a response. Set it for the default model: without it the model's own default
+    applies, which is `medium` on Claude Sonnet 5.6 and `high` on Claude Sonnet
+    5.5. A higher level costs more output tokens and takes longer.
+  - Users can paste or drop images into the conversation; they go to the
+    provider with it, and are kept in the user's browser. The agent also takes
+    screenshots of the page to look at a layout (`take_screenshot`, in a
+    Chromium browser from version 157): they go the same way. An image from
+    another host is blank in a screenshot unless its `<img>` has
+    `crossorigin="anonymous"` and the host sends `Access-Control-Allow-Origin`.
+    `images: false` on the default model turns both off: for a model that can't
+    look at images, or a project that doesn't want them sent.
 - **The environment:**
 
   ```bash
   NUXT_BLOKKLI_AGENT_API_KEY=…      # the provider's key
-  NUXT_BLOKKLI_AGENT_AUTH_SECRET=…  # the same value as Drupal's auth_secret
+  NUXT_BLOKKLI_AUTH_SECRET=…        # the same value as Drupal's auth_secret
   ```
 
   - **The secret:** a long random string, e.g. `openssl rand -hex 32`.
@@ -129,11 +167,17 @@ export default defineNuxtConfig({
   - `agentName`;
   - `allowedFetchOrigins`: the origins the `web_fetch` tool may read; without
     it, the tool can't fetch;
+  - `contextCeiling`: how many tokens a conversation may take of the model's
+    context before it starts again from a summary of itself (150,000 by default,
+    at least 50,000). Leave it unless long conversations are too expensive or
+    lose too much: a lower value means more summaries, and each one loses what
+    it leaves out;
   - `routes`.
 - **`enableMock` is only for end-to-end tests.** It lets any client replay a
   script without the key. Keep it out of production builds.
 - **The adapter:** nothing to add. Once the schema has the mutation, the Drupal
-  adapter fetches the token (`getAgentAuthToken`) and saves the conversations.
+  adapter fetches the token (`getAuthToken('agent')`) and saves the
+  conversations.
 
 ## 3. The web server
 
@@ -155,6 +199,12 @@ paths below it (`/stream`, `/route`, `/fetch`).
 
   If Drupal answers other `/api` paths, this location must win (`^~`).
 
+- **When strangers can use the agent** (a public demo), limit the open
+  connections: each has its conversation in the memory of Nuxt's server. An open
+  panel is one. The nginx configuration is in blökkli's docs ("Security", "The
+  agent's server"). It counts only requests with an `Upgrade` header: a limit on
+  all of the location would also refuse the agent's other routes once enough
+  panels are open.
 - **Custom `routes`** fall out of this location: proxy them too.
 - **A Content-Security-Policy:** `connect-src 'self'` covers a same-origin
   WebSocket.
@@ -174,8 +224,8 @@ They go in `blokkli/` in the Nuxt app's root directory, next to
 | `blokkli/system-prompts/` | server  | `defineBlokkliAgentSystemPrompt` | rules for every message (prefer skills)                |
 
 **Names are string literals.** Tool and skill names are read at build time for
-the generated types. A file whose name is computed is left out, with a warning
-in the build log.
+the generated types. One with a computed name is missing from them, so no prompt
+can name it, and the build log has a warning.
 
 **Skills** are loaded on demand: by the agent, by routing, or by a prompt.
 
@@ -202,6 +252,12 @@ export default defineBlokkliAgentSkill({
   paragraph type to use for what, where facts come from. The paragraph types'
   fields and descriptions are already in its prompt.
 - **`tools`:** lazy tools that load with the skill.
+- **`getContents(context)`** runs once, when a conversation begins. Its context
+  is what stays the same while the editor is open (the page's type and bundle,
+  the paragraph types, the UI language): not the page's title, language or
+  status, nor the edit mode, which the agent gets with the user's messages. A
+  system prompt section's context is the same. For rules that depend on the
+  language, write the condition into the text ("For German content: …").
 - **`streamTemplates`:** the content also goes to the separate requests that
   rewrite, write and translate texts. It goes to every such request, loaded or
   not, and replaces their default instructions (e.g. "keep the tone"), so say
@@ -220,6 +276,7 @@ export const resultSchema = z.object({ fees: z.record(z.string(), z.number()) })
 
 export default defineBlokkliAgentTool({
   name: 'get_fees',
+  summary: 'The official fees of the town.',
   description: 'Get the official fees. Never invent fees.',
   category: 'query',
   lazy: true,
@@ -242,10 +299,18 @@ export default defineBlokkliAgentTool({
 
 - **Export the schemas:** the generated types read them, so that prompts can run
   the tool typed (`runTool`).
-- **`lazy: true`** keeps the tool out of the prompt until the agent, a skill or
-  a prompt loads it.
-- **`category: 'mutation'`** tools return an `apply(adapter)` and need the
-  user's approval: see the custom tools docs.
+- **`lazy: true`** keeps the tool's description and parameters out of the
+  agent's context until the agent, a skill or a prompt loads it. Keep the three
+  to five tools the agent uses most not lazy.
+- **`summary`** is a lazy tool's line in the system prompt's list of tools to
+  load: one sentence on what it's for. Without it, the list has the whole
+  description, in every conversation. The description says how to use the tool.
+- **`modes`** are the edit modes in which the tool can be called. The agent sees
+  the tool in every mode (with its modes in the description), and a call in
+  another mode is refused.
+- **`category: 'mutation'`** tools return an `apply(adapter)`, which runs at
+  once. With `requiresApproval: true`, the user approves each change first: see
+  the custom tools docs.
 
 **Prompts** appear on the welcome screen (`contexts: ['welcome']`) or in a
 paragraph's menu (`'item'`):
@@ -258,7 +323,7 @@ export default defineBlokkliAgentPrompt({
   id: 'my_project_style_guide',
   contexts: ['item', 'welcome'],
   skills: ['style-guide'],
-  tools: ['get_page_text', 'delegate_text_rewrite'],
+  tools: ['get_all_page_content', 'delegate_text_rewrite'],
   getLabel: ({ $t }) => $t('myProjectStyleGuide', 'Check the style guide'),
   getPrompt: ({ $t }) =>
     $t(
@@ -278,14 +343,15 @@ export default defineBlokkliAgentPrompt({
 
 ## 5. Check it
 
-1. The schema has `paragraphsBlokkliAgentToken`, and Nuxt doesn't list `agent`
-   in its "Features disabled because the Drupal GraphQL schema lacks support for
-   them" log line. Without that line, check that the mutation is in the schema
-   file the frontend uses.
+1. The schema has `paragraphsBlokkliAuthToken` and the agent's conversation
+   mutations (`paragraphsBlokkliAgentConversationUpsert`), and Nuxt doesn't list
+   `agent` in its "Features disabled because the Drupal GraphQL schema lacks
+   support for them" log line. Without that line, check that the mutations are
+   in the schema file the frontend uses.
 2. `.nuxt/blokkli/agent-server.js` imports the project's skills and tools.
-3. As a user with the permission, open the editor: the agent's button is in the
-   toolbar. A user without it doesn't see it, nor does anyone on an instance
-   without the secret.
+3. As a user with the permission, open the editor: the agent's button is at the
+   bottom of the sidebar on the right. A user without it doesn't see it, nor
+   does anyone on an instance without the secret.
 4. Open the chat. In the browser's developer tools, the WebSocket to
    `/api/blokkli/agent` stays open. Ask something: an answer arrives.
 5. The project's prompts are on the welcome screen, in every language.
@@ -295,7 +361,7 @@ export default defineBlokkliAgentPrompt({
 
 - **No agent button:** the user lacks `use paragraphs blokkli agent`, the schema
   lacks the token mutation, or Drupal's secret is empty (section 1).
-- **"Unauthorized":**
+- **"Authentication failed" in the panel** (a 401 for the WebSocket):
   - The two secrets differ (sections 1, 2).
   - The clocks are more than 5 minutes apart: tokens expire after 300 seconds.
   - A token was used twice. With an older `paragraphs_blokkli`, two tokens made
@@ -306,8 +372,11 @@ export default defineBlokkliAgentPrompt({
 - **A typed message fails, and only scripts work:** no API key (section 2).
 - **A skill, tool or prompt is missing:**
   - It's in `app/blokkli/` instead of `blokkli/` (section 4).
-  - Its name isn't a string literal (section 4).
   - The dev server hasn't picked up a new file: restart it.
+- **TypeScript refuses a tool's or skill's name in a prompt:** the name isn't a
+  string literal (section 4). The agent can use it all the same.
+- **The build stops with "missing required properties":** a tool lacks its
+  `name`, `description`, `category`, `modes` or `paramsSchema`.
 - **The agent answers in English after a prompt:** the prompt's text is English
   (section 4).
 - **`web_fetch` fails:** no `allowedFetchOrigins` (section 2).

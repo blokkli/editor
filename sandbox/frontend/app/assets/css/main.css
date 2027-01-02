@@ -1,5 +1,9 @@
 @import 'tailwindcss';
 
+/* The utilities the compositions may use (the classes in tokens.ts):
+   generated also where no template of the site uses them. */
+@source '../../../blokkli/composition/tokens.ts';
+
 /*
  * The design system of Blockingen / Bloquens, shown at /<lang>/design-system.
  *
@@ -9,7 +13,9 @@
  * would win over this theme while editing. For the same reason, templates use
  * no tracking-* or leading-* utilities: the text tokens carry both.
  */
-@theme {
+/* static: every variable is emitted, also the ones no class uses. The
+   compositions' CSS uses them (blokkli/composition/tokens.ts). */
+@theme static {
   /* The resets come first: a reset also removes what's declared before it. */
   --color-*: initial;
   --text-*: initial;
@@ -254,6 +260,16 @@
     @apply mr-1 text-ink;
   }
 
+  /* A text link: in formatted text, and on its own in a composition. */
+  .link,
+  .rich-text a {
+    @apply text-primary underline underline-offset-2 hover:text-primary-dark;
+
+    .on-dark & {
+      @apply text-white hover:text-on-dark;
+    }
+  }
+
   /* Formatted text from Drupal (basic_html). */
   .rich-text {
     @apply flex flex-col gap-4;
@@ -265,14 +281,6 @@
 
     h3 {
       @apply mt-2 text-h3 first:mt-0;
-    }
-
-    a {
-      @apply text-primary underline underline-offset-2 hover:text-primary-dark;
-
-      .on-dark & {
-        @apply text-white hover:text-on-dark;
-      }
     }
 
     /* The "(opens in a new tab)" after an external link, for screen readers

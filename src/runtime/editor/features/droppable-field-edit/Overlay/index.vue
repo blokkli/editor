@@ -9,97 +9,104 @@
     :close-disabled="!canConfirm"
     @close="save"
   >
-    <div
-      ref="listEl"
-      class="w-[680px] max-h-300 overflow-y-auto p-10 bg-mono-200"
-      data-test="droppable-field-edit-list"
-      @pointerup="onListPointerUp"
-    >
-      <GrowOnly class="bg-white shadow-md">
-        <div
-          v-for="(item, i) in localItems"
-          :key="item.key"
-          class="grid grid-cols-[minmax(0,1fr)_auto] items-center relative border-b border-b-mono-200 last:border-b-0 bg-white"
-          data-test="droppable-field-edit-item"
-          :data-test-id="item.id"
-        >
+    <!-- Also while dragging: an item can be dropped anywhere in the list. -->
+    <ScrollBoundary dragging>
+      <div
+        ref="listEl"
+        class="w-[680px] max-h-300 overflow-y-auto p-10 bg-mono-200"
+        data-test="droppable-field-edit-list"
+        @pointerup="onListPointerUp"
+      >
+        <GrowOnly class="bg-white shadow-md">
           <div
-            v-if="i === 0"
-            class="bk-droppable-field-edit-indicator col-span-2"
-            :class="{
-              'bk-is-visible':
-                (dragIndex !== null && dragIndex !== 0) ||
-                showExternalDropTargets,
-              'bk-is-active': activeIndicator === 0,
-            }"
-          />
-          <div
-            class="flex items-center gap-5 px-8 py-5 cursor-grab touch-none active:cursor-grabbing bg-white"
-            :class="{ 'opacity-30': dragIndex === i }"
-            @pointerdown="onPointerDown($event, i)"
+            v-for="(item, i) in localItems"
+            :key="item.key"
+            class="grid grid-cols-[minmax(0,1fr)_auto] items-center relative border-b border-b-mono-200 last:border-b-0 bg-white"
+            data-test="droppable-field-edit-item"
+            :data-test-id="item.id"
           >
             <div
-              class="size-50 rounded overflow-hidden flex items-center justify-center bg-mono-100 shrink-0 [&_img]:size-full [&_img]:object-cover [&_svg]:size-18 [&_svg]:fill-current [&_svg]:text-mono-400"
+              v-if="i === 0"
+              class="bk-droppable-field-edit-indicator col-span-2"
+              :class="{
+                'bk-is-visible':
+                  (dragIndex !== null && dragIndex !== 0) ||
+                  showExternalDropTargets,
+                'bk-is-active': activeIndicator === 0,
+              }"
+            />
+            <div
+              class="flex items-center gap-5 px-8 py-5 cursor-grab touch-none active:cursor-grabbing bg-white"
+              :class="{ 'opacity-30': dragIndex === i }"
+              data-test="droppable-field-edit-handle"
+              @pointerdown="onPointerDown($event, i)"
             >
-              <img v-if="item.thumbnailSrc" :src="item.thumbnailSrc" alt="" />
-              <Icon v-else name="bk_mdi_image" />
+              <div
+                class="size-50 rounded overflow-hidden flex items-center justify-center bg-mono-100 shrink-0 [&_img]:size-full [&_img]:object-cover [&_svg]:size-18 [&_svg]:fill-current [&_svg]:text-mono-400"
+              >
+                <img v-if="item.thumbnailSrc" :src="item.thumbnailSrc" alt="" />
+                <Icon v-else name="bk_mdi_image" />
+              </div>
+              <span class="flex-1 min-w-0 truncate text-sm text-mono-800">
+                {{ item.label }}
+              </span>
             </div>
-            <span class="flex-1 min-w-0 truncate text-sm text-mono-800">
-              {{ item.label }}
-            </span>
+            <ButtonAction
+              icon="bk_mdi_close"
+              class="mr-10 relative"
+              :label="$t('remove', 'Remove')"
+              data-test="droppable-field-edit-remove"
+              @click.stop.prevent="removeItem(i)"
+            />
+            <div
+              class="bk-droppable-field-edit-indicator col-span-2"
+              :class="{
+                'bk-is-visible':
+                  (dragIndex !== null &&
+                    i + 1 !== dragIndex &&
+                    i + 1 !== dragIndex + 1) ||
+                  showExternalDropTargets,
+                'bk-is-active': activeIndicator === i + 1,
+              }"
+            />
           </div>
-          <ButtonAction
-            icon="bk_mdi_close"
-            class="mr-10 relative"
-            :label="$t('remove', 'Remove')"
-            @click.stop.prevent="removeItem(i)"
-          />
+
           <div
-            class="bk-droppable-field-edit-indicator col-span-2"
-            :class="{
-              'bk-is-visible':
-                (dragIndex !== null &&
-                  i + 1 !== dragIndex &&
-                  i + 1 !== dragIndex + 1) ||
-                showExternalDropTargets,
-              'bk-is-active': activeIndicator === i + 1,
-            }"
-          />
-        </div>
+            v-if="canAddMore"
+            class="flex items-center gap-5 p-8 text-sm text-mono-400 [&_svg]:size-18 [&_svg]:fill-current [&_svg]:shrink-0"
+          >
+            <Icon name="bk_mdi_image" />
+            {{ $t('droppableFieldDropHint', 'Drop media here') }}
+          </div>
 
-        <div
-          v-if="canAddMore"
-          class="flex items-center gap-5 p-8 text-sm text-mono-400 [&_svg]:size-18 [&_svg]:fill-current [&_svg]:shrink-0"
-        >
-          <Icon name="bk_mdi_image" />
-          {{ $t('droppableFieldDropHint', 'Drop image here') }}
-        </div>
-
-        <div
-          v-if="config.required && localItems.length === 0"
-          class="flex items-center gap-5 p-8 text-sm text-red-dark bg-red-light [&_svg]:size-18 [&_svg]:fill-current [&_svg]:shrink-0"
-        >
-          <Icon name="bk_mdi_warning" />
-          {{
-            $t(
-              'droppableFieldRequiredWarning',
-              'This field is required. Add an item before saving, or press Discard to abort.',
-            )
-          }}
-        </div>
-      </GrowOnly>
-    </div>
+          <div
+            v-if="config.required && localItems.length === 0"
+            class="flex items-center gap-5 p-8 text-sm text-red-dark bg-red-light [&_svg]:size-18 [&_svg]:fill-current [&_svg]:shrink-0"
+          >
+            <Icon name="bk_mdi_warning" />
+            {{
+              $t(
+                'droppableFieldRequiredWarning',
+                'This field is required. Add an item before saving, or press Discard to abort.',
+              )
+            }}
+          </div>
+        </GrowOnly>
+      </div>
+    </ScrollBoundary>
 
     <div class="bk-artboard-tooltip-info">
       <button
         class="bk-artboard-tooltip-info-button bk-scheme-red"
         :disabled="!hasChanged"
+        data-test="droppable-field-edit-discard"
         @click.prevent="discard"
       >
         {{ $t('editableFieldDiscard', 'Discard') }}
       </button>
       <button
         :disabled="!undoStack.length"
+        data-test="droppable-field-edit-undo"
         class="bk-artboard-tooltip-info-button bk-scheme-mono relative group/tooltip"
         @click.prevent="undo"
       >
@@ -107,6 +114,7 @@
       </button>
       <button
         :disabled="!redoStack.length"
+        data-test="droppable-field-edit-redo"
         class="bk-artboard-tooltip-info-button bk-scheme-mono relative group/tooltip"
         @click.prevent="redo"
       >
@@ -123,10 +131,12 @@
         </template>
         <template v-else>
           {{
-            $t('droppableFieldItemCount', '@count items').replace(
-              '@count',
-              String(localItems.length),
-            )
+            localItems.length === 1
+              ? $t('droppableFieldItemCountOne', '1 item')
+              : $t('droppableFieldItemCount', '@count items').replace(
+                  '@count',
+                  String(localItems.length),
+                )
           }}
         </template>
       </div>
@@ -134,6 +144,7 @@
         v-if="canAddMore"
         class="bk-artboard-tooltip-info-button bk-scheme-mono relative group/tooltip"
         :disabled="ui.hasSidebarLeft.value"
+        data-test="droppable-field-edit-library"
         @click.prevent="onAddClick"
       >
         <Icon name="bk_mdi_image" />
@@ -150,6 +161,7 @@ import {
   GrowOnly,
   Icon,
   ButtonAction,
+  ScrollBoundary,
 } from '#blokkli/editor/components'
 import {
   computed,

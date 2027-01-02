@@ -31,33 +31,50 @@ export function readMockScript(): MockScript | undefined {
  * the server only calls the LLM for conversations without a script.
  */
 export function readMockRouting():
-  | { skills: string[]; tools: string[] }
+  | { skills: string[]; tools: string[]; language?: string }
   | undefined {
   const script = readMockScript()
   if (!script) return undefined
   const entry = script.find((e): e is MockRoutingEntry => e.type === 'routing')
-  return { skills: entry?.skills ?? [], tools: entry?.tools ?? [] }
+  return {
+    skills: entry?.skills ?? [],
+    tools: entry?.tools ?? [],
+    language: entry?.language,
+  }
 }
 
 /**
- * Extract the script's optional `stream` entry — what the stream endpoint
- * replays for every field edit stream (`delegate_text_rewrite`) instead of
- * calling the configured LLM, and the tokens it reports. A script without the
- * entry streams no edits.
+ * The script's `stream` entry for a request of a rewrite
+ * (`delegate_text_rewrite`): what the stream endpoint replays instead of
+ * calling the configured LLM, and the tokens it reports. `request` counts the
+ * requests of the one rewrite: its first gets the first entry, a retry the
+ * next, and the last entry is replayed from then on. A script without an entry
+ * streams no edits.
  */
-export function readMockStream(): Omit<MockStreamEntry, 'type'> | undefined {
+export function readMockStream(
+  request: number,
+): Omit<MockStreamEntry, 'type'> | undefined {
   const script = readMockScript()
   if (!script) return undefined
-  const entry = script.find((e): e is MockStreamEntry => e.type === 'stream')
-  return { content: entry?.content ?? '', usage: entry?.usage }
+  const entries = script.filter(
+    (e): e is MockStreamEntry => e.type === 'stream',
+  )
+  const entry = entries[Math.min(request, entries.length - 1)]
+  return {
+    content: entry?.content ?? '',
+    usage: entry?.usage,
+    cutOff: entry?.cutOff,
+    error: entry?.error,
+    refused: entry?.refused,
+  }
 }
 
 /**
  * Whether the agent restores the entity's latest conversation when it
  * connects: always without a script, and with one only when it has a
  * `restore` entry. Tests otherwise start from an empty history: the mock
- * provider derives its turn from the assistant-message count, and parallel
- * tests on the same page would restore each other's conversations.
+ * provider's turn is the number of responses in the conversation, and
+ * parallel tests on the same page would restore each other's conversations.
  */
 export function restoresConversation(): boolean {
   const script = readMockScript()

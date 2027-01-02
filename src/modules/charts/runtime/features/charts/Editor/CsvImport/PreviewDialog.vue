@@ -250,7 +250,7 @@ const categoryColumnStr = computed<string>({
 const categoryColumnOptions = computed(() =>
   headerCells.value.map((_name, i) => ({
     value: String(i),
-    label: columnLabelWithSample(orientedGrid.value, i),
+    label: columnLabelWithSample(orientedGrid.value, i, $t),
   })),
 )
 
@@ -272,7 +272,7 @@ const valueOptions = computed(() =>
     .filter((i) => i !== categoryColumn.value)
     .map((i) => ({
       value: String(i),
-      label: columnLabelWithSample(orientedGrid.value, i),
+      label: columnLabelWithSample(orientedGrid.value, i, $t),
     })),
 )
 
@@ -328,6 +328,7 @@ const outputPayload = computed<CsvImportPayload>(() =>
     orientedGrid.value,
     importConfig.value,
     config.colorOptions.value,
+    $t,
   ),
 )
 

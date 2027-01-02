@@ -21,11 +21,12 @@ export const resultSchema = mutationResultSchema
 
 export default defineBlokkliAgentTool({
   name: 'move_paragraphs',
+  summary:
+    'Move paragraphs to another place. They keep their content and their UUIDs.',
   description:
     'Move one or more paragraphs to a different parent field. All paragraphs are moved to the same location and they KEEP their UUIDs!!',
   category: 'mutation',
   lazy: true,
-  prunedSummary: (r) => (r.success ? 'moved paragraphs' : 'rejected'),
   modes: ['editing'],
   label($t) {
     return $t('aiAgentMoveBlocksRunning', 'Moving blocks', { more: true })

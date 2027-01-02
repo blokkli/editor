@@ -58,12 +58,13 @@ describe('The E2E sandbox', async () => {
   it('has the test cases', async () => {
     await openSidebar(page, 'test-cases')
     const result = await runAgentTool(page, 'get_all_page_content', {})
-    expect(result.content.map((paragraph) => paragraph.bundle)).toEqual([
+    const paragraphs = result.content.field_paragraphs ?? []
+    expect(paragraphs.map((paragraph) => paragraph.bundle)).toEqual([
       'title',
       'text',
       'text',
     ])
-    const firstText = result.content.find(
+    const firstText = paragraphs.find(
       (paragraph) => paragraph.uuid === seedUuid('paragraph', 'first-text'),
     )
     expect(firstText?.text).toContain('First text.')

@@ -91,9 +91,10 @@ drush en paragraphs_blokkli paragraphs_blokkli_graphql
   preview grants), `blokkli-setup-translations` (content translation, DeepL,
   outdated translations), `blokkli-setup-search` (the editor's content search),
   `blokkli-setup-charts` (charts and their data sources), `blokkli-setup-agent`
-  (the AI agent, its skills, tools and prompts), `blokkli-setup-comments`
-  (comments, mentions, notifications) and `blokkli-setup-permissions` (roles,
-  per-type permissions). Custom transforms and conversions:
+  (the AI agent, its skills, tools and prompts), `blokkli-setup-compositions`
+  (one-off sections the agent designs), `blokkli-setup-comments` (comments,
+  mentions, notifications) and `blokkli-setup-permissions` (roles, per-type
+  permissions). Custom transforms and conversions:
   `blokkli-write-drupal-plugin`. Start with the base; add features once the
   editor works.
 

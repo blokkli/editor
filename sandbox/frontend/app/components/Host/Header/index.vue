@@ -1,5 +1,5 @@
 <template>
-  <header>
+  <header data-test="host-header">
     <div
       class="band flex flex-col gap-4 py-8 lg:pt-10"
       :class="[

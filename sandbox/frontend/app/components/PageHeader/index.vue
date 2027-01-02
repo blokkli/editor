@@ -1,5 +1,5 @@
 <template>
-  <header>
+  <header data-test="site-header">
     <a
       href="#main"
       class="sr-only bg-white px-4 py-3 font-semibold text-primary focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-20"

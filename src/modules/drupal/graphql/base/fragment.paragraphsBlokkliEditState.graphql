@@ -17,6 +17,7 @@ fragment paragraphsBlokkliEditState on ParagraphsBlokkliEditState {
     fieldType
     entityType
     entityBundle
+    langcode
   }
   droppableFieldValues {
     uuid

@@ -23,6 +23,9 @@ You have SEVERAL skills available that you MUST use!!
   `test/e2e-drupal/features/agent/` (mock-provider scripts, tool-bypass tests)
 - **sandbox** => Use when working on `sandbox/` or `.ddev/`: how the Drupal
   site, its Nuxt app, the control app and the sandboxes are set up
+- **composition** => Use when working on `./src/modules/composition` or
+  `paragraphs_blokkli_composition`: the compiler, renderer, mechanics, the
+  agent's composition tools, composition texts and fixtures
 
 ## NON-NEGOTIABLE RULES (READ THIS EVERY TIME)
 
@@ -112,12 +115,13 @@ bun run styles:watch           # Watch and rebuild styles
 individual gates by hand.**
 
 ```bash
-bun run verify                 # format:fix, lint:fix, all 5 typechecks,
+bun run verify                 # format:fix, lint:fix, untranslated texts,
+                               # all 6 typechecks,
                                # phpcs and phpstan (Drupal's custom modules),
                                # unit tests. Does NOT run e2e (and says so).
 bun run verify -- e2e-drupal   # E2E against Drupal sandboxes (host, ddev running)
-bun run verify -- <gate>       # One gate only: format, lint, typecheck,
-                               # typecheck:runtime (etc.), php, unit,
+bun run verify -- <gate>       # One gate only: format, lint, texts,
+                               # typecheck, typecheck:runtime (etc.), php, unit,
                                # e2e-drupal
 bun run verify -- ci           # What GitHub runs (.github/workflows/ci.yml):
                                # checks instead of fixes, fails instead of
@@ -147,6 +151,7 @@ bun run docs:preview           # Preview built docs
 ```bash
 bun run texts                  # Sync translation PO/JSON files (see /translations skill)
 bun run material-icons         # Regenerate used-icons list (see /icons skill)
+bun run blokkli <module> <cmd> # blökkli's CLI (src/cli/), e.g. `composition compile`
 ```
 
 ## Architecture Overview

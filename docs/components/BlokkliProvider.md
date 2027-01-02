@@ -311,8 +311,15 @@ The provider automatically handles the edit state based on URL query parameters:
 
 - **Edit mode:** `?blokkliEditing=<entityUuid>`
 - **Preview mode:** `?blokkliPreview=<entityUuid>`
+- **Measuring mode:** `?blokkliMeasure=<entityUuid>`: the editor opens the page
+  in a hidden frame and measures what it asks a field to render (see
+  [complex option types](/modules/authoring/complex-option-types#the-measuring-component)).
+  The entity's fields render nothing else.
 
-When not in either mode, an edit button is displayed (if the user has
+Like the other two, the measuring mode only runs in the browser: render these
+URLs client-side.
+
+When not in any of these modes, an edit button is displayed (if the user has
 permissions).
 
 ## Notes

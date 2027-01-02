@@ -7,8 +7,10 @@
     :class="{ 'bk-is-hidden': !sidebarVisible }"
   />
 
+  <!-- Also while a change is approved: the approval's panel lies over this
+       column of the layout, which is then there without a sidebar too. -->
   <div
-    v-show="hasSidebarRight || hasSidebarRightBottom"
+    v-show="hasSidebarRight || hasSidebarRightBottom || isApproving"
     ref="sidebarRightWrapper"
     class="bk bk-sidebar-right-wrapper"
     :class="{

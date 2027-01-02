@@ -27,6 +27,7 @@ permissions:
   - 'view media'
   - 'view paragraph content accordion'
   - 'view paragraph content banner'
+  - 'view paragraph content blokkli_composition'
   - 'view paragraph content blokkli_fragment'
   - 'view paragraph content call_to_action'
   - 'view paragraph content chart'

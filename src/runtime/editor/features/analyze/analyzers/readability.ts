@@ -58,6 +58,7 @@ async function analyzeViaProvider(
   readabilityProvider: ReadabilityProvider,
   langcode: string,
   $t: TextProvider,
+  entityUuid: string,
 ): Promise<AnalyzeResult[]> {
   if (!readabilityProvider.isAvailable.value) {
     return []
@@ -102,7 +103,9 @@ async function analyzeViaProvider(
         impact: chunk.impact,
         score: chunk.score,
         scoreLabel,
-        uuid,
+        // The block of the field. A field of the edited entity itself (its
+        // title, its lead) is in none.
+        ...(uuid === entityUuid ? {} : { uuid }),
         identifier: hashString(chunk.text),
         targets,
       }
@@ -157,6 +160,10 @@ export default defineAnalyzer(() => {
     label: (langcode) => {
       if (langcode === 'de') {
         return 'Lesbarkeit'
+      } else if (langcode === 'fr') {
+        return 'Lisibilité'
+      } else if (langcode === 'it') {
+        return 'Leggibilità'
       }
       return 'Readability'
     },
@@ -168,6 +175,7 @@ export default defineAnalyzer(() => {
         context.readability,
         context.langcode,
         context.$t,
+        context.entity.uuid,
       )
     },
   }

@@ -1,8 +1,16 @@
 import { setup } from '@nuxt/test-utils/e2e'
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest'
-import type { Page } from 'playwright-core'
-import { selectBlock } from '../../support/blocks'
+import type { Locator, Page } from 'playwright-core'
 import {
+  doubleClick,
+  nextFrames,
+  pointAt,
+  selectBlock,
+} from '../../support/blocks'
+import { commandIds } from '../../support/commands'
+import { droppableList } from '../../support/droppable'
+import {
+  editableElement,
   editableOverlay,
   openEditableField,
   plaintextEditor,
@@ -10,6 +18,7 @@ import {
 } from '../../support/editable'
 import { emitEvent } from '../../support/events'
 import { itemActionDisabled } from '../../support/itemActions'
+import { closeFormOverlay, formOverlay } from '../../support/overlays'
 import { runComponentTool } from '../../support/agent'
 import {
   resetSandbox,
@@ -38,6 +47,7 @@ const CONTROL_ASIDE_TITLE = seedUuid(
   'paragraph',
   'field-access-control-aside-title',
 )
+const CONTROL_WIDGET = seedUuid('paragraph', 'field-access-control-widget')
 const CONTROL_COLUMNS = seedUuid('paragraph', 'field-access-control-columns')
 
 const RESTRICTED = '[data-test="item-actions-restricted"]'
@@ -89,13 +99,6 @@ async function hasDropTarget(
   await emitEvent(page, 'dragging:end')
   await label.waitFor({ state: 'detached' })
   return scrolled
-}
-
-/** The IDs of the commands that the editor offers now. */
-function commandIds(page: Page): Promise<string[]> {
-  return withApp(page, (app) =>
-    app.commands.getCommands().map((command) => command.id),
-  )
 }
 
 /**
@@ -272,10 +275,11 @@ describe('Read-only fields', async () => {
 
   test('a read-only text field does not open', async () => {
     // The widget's title, and the title of a block in a read-only field.
-    await openEditableField(page, 'field_title', WIDGET)
-    await openEditableField(page, 'field_title', ASIDE_TITLE)
-    await page.waitForTimeout(300)
-    expect(await editableOverlay(page).count()).toBe(0)
+    for (const uuid of [WIDGET, ASIDE_TITLE]) {
+      await openEditableField(page, 'field_title', uuid)
+      await page.waitForTimeout(300)
+      expect(await editableOverlay(page).count()).toBe(0)
+    }
 
     // Another title opens.
     await openEditableField(page, 'field_title', LEFT)
@@ -289,9 +293,40 @@ describe('Read-only fields', async () => {
       fieldName: 'field_media_items',
     })
     await page.waitForTimeout(300)
-    expect(
-      await page.locator('[data-test="droppable-field-edit-list"]').count(),
-    ).toBe(0)
+    expect(await droppableList(page).count()).toBe(0)
+  })
+
+  test('the pointer finds no field in a read-only one, a double click means the block', async () => {
+    const targets = (p: Page, widget: string) => [
+      editableElement(p, widget, 'field_title'),
+      p.locator(`[data-bk-uuid="${widget}"] [data-test="widget-media-items"]`),
+    ]
+    const cursor = (p: Page) => withApp(p, (app) => app.animation.cursor.value)
+    /** Point at an element, from a place without a field. */
+    const hover = async (p: Page, target: Locator) => {
+      const { x, y } = await pointAt(p, target)
+      await p.mouse.move(1, 1)
+      await expect.poll(() => cursor(p)).not.toBe('text')
+      await p.mouse.move(x, y)
+      await nextFrames(p)
+    }
+
+    // An editor can edit both where they are.
+    for (const target of targets(controlPage, CONTROL_WIDGET)) {
+      await hover(controlPage, target)
+      await expect.poll(() => cursor(controlPage)).toBe('text')
+    }
+
+    for (const target of targets(page, WIDGET)) {
+      await hover(page, target)
+      expect(await cursor(page)).not.toBe('text')
+      await doubleClick(page, target)
+      // The block's form opens, instead of the field.
+      await formOverlay(page, 'edit-form').waitFor({ state: 'visible' })
+      expect(await editableOverlay(page).count()).toBe(0)
+      expect(await droppableList(page).count()).toBe(0)
+      await closeFormOverlay(page, 'edit-form')
+    }
   })
 
   test('the agent can not change a read-only text field', async () => {

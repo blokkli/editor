@@ -1,7 +1,7 @@
 import mitt, { type Emitter } from 'mitt'
 import type { UpdateBlockOptionEvent } from '../features/options/types'
 import type { Coord, Rectangle, Size } from '../types/geometry'
-import type { MutatedField } from '../types/state'
+import type { MutatedField, MutatedOptions } from '../types/state'
 import type { DraggableExistingBlock, DraggableItem } from '../types/draggable'
 import type { InteractionMode, Message } from '../types/ui'
 import type {
@@ -16,17 +16,34 @@ export type SelectStartEvent = {
   mode: InteractionMode
 }
 
+/**
+ * How much of a scroll's target has to be in view for nothing to scroll: of
+ * what the part of the window that shows the page can show of it, on each
+ * axis. The scroll moves only the axes on which there is less.
+ *
+ * - `most`: three quarters. The user asked to see it.
+ * - `some`: a fifth. The user only has to be able to spot it. Every scroll of
+ *   the agent's asks for this: to what it changed, read, writes or asks about.
+ */
+export type ScrollInView = 'most' | 'some'
+
 export type ScrollIntoViewEvent =
   | {
       uuid: string
       center?: boolean
       immediate?: boolean
+
+      /** Defaults to `most`. */
+      inView?: ScrollInView
     }
   | {
       element: HTMLElement
       center?: boolean
       immediate?: boolean
       highlight?: boolean
+
+      /** Defaults to `most`. */
+      inView?: ScrollInView
     }
   | {
       /**
@@ -39,6 +56,19 @@ export type ScrollIntoViewEvent =
       rect: Rectangle
       immediate?: boolean
     }
+
+/**
+ * Asks whatever keeps an element out of sight to show it: a composition shows
+ * the tab, the slide or the step that holds it, and opens its dialog. With
+ * `null` nothing is asked to be shown any more: what had opened for an element
+ * can close again.
+ *
+ * A field in proxy mode isn't asked this way: its other blocks have no
+ * element, and `pager.show()` shows one.
+ */
+export type RevealEvent = {
+  element: HTMLElement | null
+}
 
 export type KeyPressedEvent = {
   code: string
@@ -57,21 +87,35 @@ export type PluginUnmountEvent = {
   id: string
 }
 
-export type EditableFieldFocusEvent = {
+export type EditableFieldOpenEvent = {
   fieldName: string
   uuid?: string
+
+  /**
+   * The element to open the field at, if it's shown in several places. Default:
+   * the first one that is displayed.
+   */
+  element?: HTMLElement
 }
 
 export type DroppableFieldOpenEvent = {
   fieldName: string
   uuid: string
   entityType: string
+
+  /**
+   * The element to open the field at, if it's shown in several places. Default:
+   * the first one that is displayed.
+   */
+  element?: HTMLElement
 }
 
 export type EditableFieldUpdateEvent = {
   name: string
   entityUuid: string
-  value: string
+
+  /** The text to show, or null for the component's own value again. */
+  value: string | null
 }
 
 export type UiResizedEvent = {
@@ -172,6 +216,10 @@ export type AddNewBlocksEvent = {
 
 export type UpdatePreviewStateEvent = {
   fields: MutatedField[]
+  /** The options of every block, by UUID. */
+  mutatedOptions: MutatedOptions
+  /** The options of the page itself. */
+  mutatedHostOptions: Record<string, string>
   mutatedEntity: Record<any, any>
 }
 
@@ -226,6 +274,9 @@ export type GlobalPointerUpEvent = GlobalPointerEvent & {
 export type ScrollSelectionIntoViewEvent = {
   center?: boolean
   immediate?: boolean
+
+  /** Defaults to `most`. */
+  inView?: ScrollInView
 }
 
 /**
@@ -288,6 +339,7 @@ export interface EventbusEvents {
 
   scrollIntoView: ScrollIntoViewEvent
   scrollSelectionIntoView: ScrollSelectionIntoViewEvent
+  reveal: RevealEvent
   setArtboardOffset: SetArtboardOffsetEvent
   'actions:scrollIntoView': ActionsScrollIntoViewEvent
   highlight: HTMLElement | null
@@ -313,8 +365,7 @@ export interface EventbusEvents {
   'plugin:mount': PluginMountEvent
   'plugin:unmount': PluginUnmountEvent
 
-  'editable:open': EditableFieldFocusEvent
-  'editable:focus': EditableFieldFocusEvent
+  'editable:open': EditableFieldOpenEvent
   'editable:update': EditableFieldUpdateEvent
   'editable:save': undefined
 
@@ -339,6 +390,14 @@ export interface EventbusEvents {
   'animator:add': AnimatorAddEvent
 
   'ui:resized': undefined
+
+  /**
+   * Emitted after the blocks were measured again because they may have moved:
+   * a block or the page changed its size, a box in the page scrolled, a
+   * transition or an animation ended. What the canvas draws around them and
+   * the fields in them may have moved too.
+   */
+  'block:resize': undefined
   'ui:update-rects': undefined
   'add-list:change': undefined
   'window:clickAway': undefined
@@ -356,6 +415,11 @@ export interface EventbusEvents {
    * Emitted when editing a fragment provided by a feature.
    */
   'fragment:edit': { name: string; uuid: string }
+
+  /**
+   * Emitted when editing the texts of a fragment that has texts.
+   */
+  'fragment:edit-texts': { uuid: string }
 
   'analyze:ignore': { resultId: string; identifier: string }
   'analyze:unignore': { resultId: string; identifier: string }

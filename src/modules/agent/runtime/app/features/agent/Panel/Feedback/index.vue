@@ -1,5 +1,8 @@
 <template>
-  <div class="mt-10 p-10 border border-mono-300 rounded-xl">
+  <div
+    class="mt-10 p-10 border border-mono-300 rounded-xl"
+    data-test="agent-feedback"
+  >
     <div class="flex items-center justify-between gap-8">
       <span class="text-sm font-semibold">
         {{
@@ -21,8 +24,8 @@
             :class="[
               'bk-scheme-' + option.theme,
               {
-                '!bg-scheme-normal !text-scheme-text': rating === option.value,
-                '!text-mono-300': submitted && option.value !== rating,
+                'bg-scheme-normal! text-scheme-text!': rating === option.value,
+                'text-mono-300!': submitted && option.value !== rating,
               },
             ]"
           >

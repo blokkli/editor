@@ -11,7 +11,7 @@
                 :checked="selectedCount === totalCount && totalCount > 0"
                 @change="$emit('toggle-all')"
               />
-              <span class="!mt-0 before:!mt-0" />
+              <span class="mt-0! before:mt-0!" />
             </div>
           </th>
           <slot name="header" />

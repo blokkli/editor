@@ -61,14 +61,6 @@ export default function (
         `export const routeRoute = ${JSON.stringify(routes.routing)}`,
       )
 
-      // Tool and skill name arrays for auto-loading
-      exports.push(
-        `export const toolNames = ${JSON.stringify(toolCollector.getNames())}`,
-      )
-      exports.push(
-        `export const skillNames = ${JSON.stringify(skillsCollector.getNames())}`,
-      )
-
       const parts: string[] = []
       if (imports.length > 0) {
         parts.push(imports.join('\n'))
@@ -135,8 +127,6 @@ export const defaultPrompts: string[]
 export const models: AgentModelDefinition[]
 export const hasWebFetch: boolean
 export const enableMock: boolean
-export const toolNames: readonly AgentToolName[]
-export const skillNames: readonly AgentSkillName[]
 `
     },
   )

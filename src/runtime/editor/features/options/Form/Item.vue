@@ -8,7 +8,7 @@
       :label
       :description
       :placement="isGrouped ? 'inline' : 'above-right'"
-      class="!whitespace-normal"
+      class="whitespace-normal!"
       :class="{
         'w-full px-10 pt-10': isGrouped,
         'min-w-full w-max max-w-300': !isGrouped,

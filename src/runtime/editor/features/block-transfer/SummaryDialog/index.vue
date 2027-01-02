@@ -180,16 +180,25 @@ defineEmits<{
 const { $t } = useBlokkli()
 
 const leadText = computed(() => {
-  const imported = $t('blocksImported', '@count blocks imported.').replace(
-    '@count',
-    String(props.summary.paragraphsImported),
-  )
+  const imported =
+    props.summary.paragraphsImported === 1
+      ? $t('blocksImportedOne', '1 block imported.')
+      : $t('blocksImported', '@count blocks imported.').replace(
+          '@count',
+          String(props.summary.paragraphsImported),
+        )
 
   if (props.summary.referencesResolvedByUuid > 0) {
-    const refs = $t(
-      'blockTransferReferencesByUuid',
-      '@count references resolved exactly.',
-    ).replace('@count', String(props.summary.referencesResolvedByUuid))
+    const refs =
+      props.summary.referencesResolvedByUuid === 1
+        ? $t(
+            'blockTransferReferencesByUuidOne',
+            '1 reference resolved exactly.',
+          )
+        : $t(
+            'blockTransferReferencesByUuid',
+            '@count references resolved exactly.',
+          ).replace('@count', String(props.summary.referencesResolvedByUuid))
     return `${imported} ${refs}`
   }
 

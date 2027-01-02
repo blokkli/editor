@@ -9,16 +9,16 @@ type DroppableField = {
 }
 
 /**
- * Maps a new block and its children to the input of `pbAddMultipleParagraphs`.
- * The value of a droppable field is a reference or a link, by the field's type;
- * any other value is a text. The config also lists the host's fields, and the
- * host's bundle can have the name of a paragraph type: only a paragraph type's
- * field counts.
+ * The field values of a block, as the mutations take them: the value of a
+ * droppable field is a reference or a link, by the field's type; any other
+ * value is a text. The config also lists the host's fields, and the host's
+ * bundle can have the name of a paragraph type: only a paragraph type's field
+ * counts.
  */
-export function mapBlockToGraphQL(
-  block: AddNewBlocksEventBlock,
+export function mapBlockValues(
+  block: Pick<AddNewBlocksEventBlock, 'bundle' | 'values'>,
   droppableFieldConfig: DroppableField[],
-): ParagraphsBlokkliAddMultipleItemInput {
+): Record<string, unknown> {
   const values: Record<string, unknown> = {}
   for (const entry of block.values ?? []) {
     const droppableConfig = droppableFieldConfig.find(
@@ -46,11 +46,20 @@ export function mapBlockToGraphQL(
       values[entry.fieldName] = entry.fieldValue
     }
   }
+  return values
+}
 
+/**
+ * Maps a new block and its children to the input of `pbAddMultipleParagraphs`.
+ */
+export function mapBlockToGraphQL(
+  block: AddNewBlocksEventBlock,
+  droppableFieldConfig: DroppableField[],
+): ParagraphsBlokkliAddMultipleItemInput {
   return {
     bundle: block.bundle,
     uuid: block.blockUuid,
-    values,
+    values: mapBlockValues(block, droppableFieldConfig),
     options: block.options,
     children: block.children
       ? Object.entries(block.children).map(([fieldName, childBlocks]) => ({

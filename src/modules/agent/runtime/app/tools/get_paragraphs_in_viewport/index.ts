@@ -250,12 +250,11 @@ function buildRootBlockTree(
 
 export default defineBlokkliAgentTool({
   name: 'get_paragraphs_in_viewport',
+  summary: "The paragraphs on the user's screen right now.",
   description:
     'Get paragraphs currently visible in the viewport with their visibility percentage. Use this for viewport-relative queries like "the paragraph at the top", "what\'s in the center", or "paragraphs near the bottom". NOT for getting all page content - use get_all_page_content for that.',
   category: 'query',
   lazy: true,
-  volatile: true,
-  prunedSummary: (r) => `${r.paragraphs?.length || 0} paragraphs in viewport`,
   modes: ['readonly', 'editing', 'translating', 'review'],
   label($t) {
     return $t(
@@ -290,10 +289,13 @@ export default defineBlokkliAgentTool({
     blockTrees.sort((a, b) => b.visibilityPercent - a.visibilityPercent)
 
     return {
-      label: $t(
-        'aiAgentGetBlocksInViewportDone',
-        'Got @count blocks in viewport',
-      ).replace('@count', String(blockTrees.length)),
+      label:
+        blockTrees.length === 1
+          ? $t('aiAgentGetBlocksInViewportDoneOne', 'Got 1 block in viewport')
+          : $t(
+              'aiAgentGetBlocksInViewportDone',
+              'Got @count blocks in viewport',
+            ).replace('@count', String(blockTrees.length)),
       result: {
         paragraphs: blockTrees,
       },

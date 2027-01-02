@@ -1,0 +1,26 @@
+<template>
+  <section class="hidden-texts">
+    <h2>{{ texts.title }}</h2>
+    <Tabs default="first">
+      <Tab value="first" label="First"><p>{{ texts.first }}</p></Tab>
+      <Tab value="second" label="Second"><p>{{ texts.second }}</p></Tab>
+    </Tabs>
+    <Dialog label="More" class="more">
+      <p>{{ texts.inside }}</p>
+    </Dialog>
+  </section>
+</template>
+
+<style>
+.hidden-texts {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.more [data-part='dialog'] {
+  width: 20rem;
+  max-width: 100%;
+  padding: var(--space-sm);
+  background: var(--color-surface);
+}
+</style>

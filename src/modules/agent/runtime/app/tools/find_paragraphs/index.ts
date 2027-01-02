@@ -79,13 +79,11 @@ export const resultSchema = z.object({
 
 export default defineBlokkliAgentTool({
   name: 'find_paragraphs',
+  summary: 'Find paragraphs by bundle, place, text or options.',
   description:
     'Find paragraphs matching multiple filter criteria. Supports filtering by bundle, structure (nesting, parent, field), content, and options. Returns paginated results. containsText does simple case-insensitive substring matching. For regex or match snippets, use search_text instead.',
   category: 'query',
-  volatile: true,
   lazy: true,
-  prunedSummary: (r) =>
-    `found ${r.total || 0} paragraphs${r.hasMore ? ' (more available)' : ''}`,
   modes: ['readonly', 'editing', 'translating', 'review'],
   label($t) {
     return $t('aiAgentFindBlocksRunning', 'Finding blocks', { more: true })
@@ -254,10 +252,13 @@ export default defineBlokkliAgentTool({
     }
 
     return {
-      label: $t('aiAgentFindBlocksDone', 'Found @count blocks').replace(
-        '@count',
-        String(total),
-      ),
+      label:
+        total === 1
+          ? $t('aiAgentFindBlocksDoneOne', 'Found 1 block')
+          : $t('aiAgentFindBlocksDone', 'Found @count blocks').replace(
+              '@count',
+              String(total),
+            ),
       result: {
         paragraphs: resultBlocks,
         total,

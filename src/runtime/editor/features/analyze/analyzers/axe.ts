@@ -9,6 +9,10 @@ import type {
 import type { AnalyzeNode, AnalyzeResult, AnalyzeStatus } from './types'
 import { falsy } from '#blokkli/helpers'
 import { escapeHtml } from '#blokkli/editor/helpers/string'
+import { contentRules, scopeResults } from './helpers/axeScope'
+import { placeOf } from './helpers/place'
+import type { Place } from './helpers/place'
+import { SKIP_ANALYZE_CLASS } from './helpers/skip'
 
 // Descriptions are HTML, axe's texts are text: its help names elements
 // ("<dl> elements must…"), and its summaries quote the page's values.
@@ -26,6 +30,27 @@ function mapAxeNode(node: NodeResult): AnalyzeNode {
         return v
       })
       .filter(falsy),
+  }
+}
+
+/**
+ * Where a node's element is. One in a frame or in a shadow tree has no element
+ * of the document: its place is its frame's or its host's.
+ */
+function placeOfNode(node: NodeResult): Place {
+  if (node.element) {
+    return placeOf(node.element)
+  }
+  const first = node.target[0]
+  const selector = Array.isArray(first) ? first[0] : first
+  if (typeof selector !== 'string') {
+    return 'template'
+  }
+  try {
+    const element = document.querySelector(selector)
+    return element ? placeOf(element) : 'template'
+  } catch {
+    return 'template'
   }
 }
 
@@ -104,6 +129,25 @@ async function getLocale(langcode: string): Promise<AxeLocale | null> {
   return null
 }
 
+/**
+ * What a run leaves out of the document: the editor's own elements, what the
+ * site takes out of the analysis (the class `bk-skip-analyze`: an element that
+ * only the editor has, such as an empty field's), and the given selectors.
+ * Everything inside such an element is left out with it.
+ */
+export function runContext(exclude: string[] = []): ContextObject {
+  return {
+    exclude: [
+      '#nuxt-devtools-container',
+      '.bk',
+      '.bk-sidebar',
+      '#bk-animation-canvas-webgl',
+      '.' + SKIP_ANALYZE_CLASS,
+      ...exclude,
+    ],
+  }
+}
+
 export default defineAnalyzer<{
   /**
    * Selectors to exclude.
@@ -114,23 +158,41 @@ export default defineAnalyzer<{
    * Run options passed to axe-core.
    */
   runOptions?: RunOptions
+
+  /**
+   * What is reported.
+   *
+   * - `content` (the default): what can be changed in the editor. Every rule
+   *   in markup that is content (the class `bk-analyze-full`, which a
+   *   composition has), the rules that the content decides in paragraphs and
+   *   the page's fields (alt texts, names, tables, the order of headings), and
+   *   nothing of the site's template. It also asks axe for its rule for a
+   *   table without header cells, which axe leaves out by itself, and leaves
+   *   out the rules that another analyzer of the page covers: the order of
+   *   headings and a missing alt text (`COVERED_RULES`).
+   * - `page`: every rule on the whole document, for the site's developers.
+   */
+  scope?: 'content' | 'page'
 }>((options) => {
-  const userExclude = options?.exclude ?? []
-  const elementContext: ContextObject = {
-    exclude: [
-      '#nuxt-devtools-container',
-      '.bk',
-      '.bk-sidebar',
-      '#bk-animation-canvas-webgl',
-      ...userExclude,
-    ],
-  }
+  const scope = options?.scope ?? 'content'
+  /** A run's options, on a page with these analyzers. */
+  const runOptionsFor = (analyzerIds: readonly string[]): RunOptions =>
+    scope === 'content'
+      ? {
+          ...options?.runOptions,
+          // A node's place is read from its element.
+          elementRef: true,
+          rules: contentRules(analyzerIds, options?.runOptions?.rules),
+        }
+      : (options?.runOptions ?? {})
+  const elementContext = runContext(options?.exclude)
 
   let axe: typeof import('axe-core')
 
   return {
     id: 'axe',
-    label: 'Axe (Accessibility Check)',
+    label: (_langcode, $t) =>
+      $t('analyzeAxeLabel', 'Axe (accessibility check)'),
     requireRawPage: true,
     run: async function (ctx) {
       if (!axe) {
@@ -143,16 +205,17 @@ export default defineAnalyzer<{
         })
       }
 
-      return axe
-        .run(elementContext, options?.runOptions ?? {})
-        .then((result) => {
-          return [
-            ...mapAxeResults(result.incomplete, 'incomplete'),
-            ...mapAxeResults(result.inapplicable, 'inapplicable'),
-            ...mapAxeResults(result.passes, 'pass'),
-            ...mapAxeResults(result.violations, 'violation'),
-          ] satisfies AnalyzeResult[]
-        })
+      const runOptions = runOptionsFor(ctx.analyzerIds)
+      return axe.run(elementContext, runOptions).then((all) => {
+        const result =
+          scope === 'content' ? scopeResults(all, placeOfNode) : all
+        return [
+          ...mapAxeResults(result.incomplete, 'incomplete'),
+          ...mapAxeResults(result.inapplicable, 'inapplicable'),
+          ...mapAxeResults(result.passes, 'pass'),
+          ...mapAxeResults(result.violations, 'violation'),
+        ] satisfies AnalyzeResult[]
+      })
     },
   }
 })

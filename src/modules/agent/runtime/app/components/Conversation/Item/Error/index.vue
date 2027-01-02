@@ -1,5 +1,10 @@
 <template>
-  <ErrorBubble :text="errorMessage" retryable @retry="$emit('retry')" />
+  <ErrorBubble
+    :text="errorMessage"
+    retryable
+    data-test="agent-error"
+    @retry="$emit('retry')"
+  />
 </template>
 
 <script lang="ts" setup>
@@ -12,7 +17,6 @@ const props = defineProps<{
   timestamp: number
   type: 'error'
   errorType: AgentErrorType
-  retryable?: boolean
 }>()
 
 defineEmits<{

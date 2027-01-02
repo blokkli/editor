@@ -5,6 +5,7 @@ import type { MockScript } from '#blokkli/agent/shared/types'
 import { pageStructure } from '../../support/blocks'
 import {
   answerAgentQuestion,
+  getAgentTranscript,
   openAgentPanel,
   submitAgentPrompt,
   waitForAgentReply,
@@ -34,19 +35,27 @@ const SCRIPT: MockScript = [
         id: 'tu_ask',
         name: 'ask_question',
         input: {
-          question: 'Which title fits best?',
-          options: [
+          questions: [
             {
-              value: 'agent',
-              label: 'Meet your new blökkli AI agent',
+              header: 'Title',
+              question: 'Which title fits best?',
+              options: [
+                {
+                  label: 'Meet your new blökkli AI agent',
+                  description: 'It says what is new.',
+                },
+                { label: 'Your AI editing partner' },
+                { label: 'AI magic, built into blökkli' },
+              ],
+              multiSelect: false,
             },
-            { value: 'partner', label: 'Your AI editing partner' },
             {
-              value: 'magic',
-              label: 'AI magic, built into blökkli',
+              header: 'Texts',
+              question: 'The page has no texts yet. How many should I write?',
+              options: [{ label: 'Two' }, { label: 'Three' }],
+              multiSelect: false,
             },
           ],
-          multiSelect: false,
         },
       },
     ],
@@ -119,7 +128,8 @@ const SCRIPT: MockScript = [
  * empty page ("Empty", content/nodes/empty.yml). The mock provider replays
  * three agent turns:
  *
- *   1. Ask the user which title to use (`ask_question` with 3 options).
+ *   1. Ask the user which title to use and how many texts to write (one
+ *      `ask_question` with two questions).
  *   2. Add columns with the chosen title on the left and 3 texts on the right
  *      (`add_paragraphs`).
  *   3. Confirm the operation is done.
@@ -153,10 +163,42 @@ describe('agent: ask_question, then add_paragraphs', async () => {
     await openAgentPanel(page)
     await submitAgentPrompt(page, PROMPT)
 
-    await answerAgentQuestion(page, 'agent')
+    // The title's first option, then the second of the texts'.
+    await answerAgentQuestion(page, [0, 1])
 
     // The reply comes after the tool's mutation, so Drupal has stored it.
     await waitForAgentReply(page, 'Done!')
+
+    // The agent got an answer per question: the label it had written.
+    const blocks = (await getAgentTranscript(page)).messages.flatMap(
+      (row) => row.seen,
+    )
+    const call = blocks.find(
+      (block) => block.type === 'tool_use' && block.name === 'ask_question',
+    )
+    const answer = blocks.find(
+      (block) =>
+        block.type === 'tool_result' &&
+        call?.type === 'tool_use' &&
+        block.tool_use_id === call.id,
+    )
+    expect(
+      answer?.type === 'tool_result' && JSON.parse(String(answer.content)),
+    ).toEqual({
+      answers: [
+        { header: 'Title', selected: 'Meet your new blökkli AI agent' },
+        { header: 'Texts', selected: 'Three' },
+      ],
+      label: 'Title -> Meet your new blökkli AI agent\nTexts -> Three',
+    })
+
+    // The conversation keeps a line per question: its header and the answer.
+    expect(
+      await page
+        .locator('[data-test="agent-tool"][data-test-tool="ask_question"]')
+        .locator('[data-test="agent-row-text"]')
+        .innerText(),
+    ).toBe('Title -> Meet your new blökkli AI agent\nTexts -> Three')
 
     expect(await pageStructure(page, { rootField: 'field_paragraphs' }))
       .toMatchInlineSnapshot(`
